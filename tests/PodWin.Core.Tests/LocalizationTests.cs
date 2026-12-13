@@ -942,6 +942,7 @@ public sealed class LocalizationTests
             ["CheckBox"] = ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText"],
             ["ComboBox"] = ["PlaceholderText", "AutomationProperties.Name", "AutomationProperties.HelpText"],
             ["ComboBoxItem"] = ["Content"],
+            ["ContentControl"] = ["AutomationProperties.Name"],
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],

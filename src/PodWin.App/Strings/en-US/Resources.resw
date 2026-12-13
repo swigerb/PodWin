@@ -2336,4 +2336,12 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
   <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
+  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
+  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
+  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
+  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
+  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
 </root>

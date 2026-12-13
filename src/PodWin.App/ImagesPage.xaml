@@ -77,6 +77,9 @@
                            AutomationProperties.LiveSetting="Polite"
                            Style="{StaticResource PodWinCaptionStyle}"
                            TextWrapping="Wrap" />
+                <ContentControl x:Name="HumanSandboxTrialProgressHost" x:Uid="ImagesTrialProgressHost"
+                                AutomationProperties.AutomationId="HumanSandboxTrialProgressHost"
+                                HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
                 <Border x:Name="ImagesPullPanel" x:Uid="ImagesPullSection"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ImagesPullSection"
@@ -333,6 +336,14 @@
                                                     Click="AddTag_Click">
                                         <MenuFlyoutItem.Icon>
                                             <FontIcon Glyph="&#xE710;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageTryInSandboxAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind TryInSandboxAutomationId}"
+                                                    Click="TryInSandbox_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE7E8;" FontFamily="Segoe Fluent Icons"
                                                       AutomationProperties.AccessibilityView="Raw" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>

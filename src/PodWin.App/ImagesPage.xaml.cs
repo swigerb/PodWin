@@ -16,6 +16,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 {
     private ShellPages pages = null!;
     private bool synchronizingRows;
+    private bool trialInProgress;
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
@@ -281,6 +282,68 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
         ImagesActionStatus.Text = model.OutcomeText(result);
+    }
+
+    private async void TryInSandbox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanUseIdentity(row))
+            return;
+        if (trialInProgress)
+        {
+            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialRunInProgress");
+            return;
+        }
+
+        HumanSandboxTrialViewModel trial;
+        string? reference = null;
+        var lifetime = pages.AppLifetimeToken;
+        ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference");
+        trialInProgress = true;
+        try
+        {
+            var inspect = await pages.InspectImageAsync(row.Image, lifetime);
+            var image = HumanSandboxTrialImage.From(row.Image, inspect);
+            trial = pages.CreateHumanSandboxTrial();
+            trial.SelectedImage = image;
+            HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference);
+
+            HumanSandboxTrialProgressHost.Content = new HumanSandboxTrialProgressView(trial);
+            HumanSandboxTrialProgressHost.Visibility = Visibility.Visible;
+            var presented = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+                () => trial.RunCommand.ExecuteAsync(null),
+                () => XamlRoot is { } root && ContentDialogPresenter.IsShowing(root),
+                async () =>
+                {
+                    await ContentDialogPresenter.ShowOwnedAsync(
+                        XamlRoot,
+                        () => new HumanSandboxTrialDialog(
+                            trial,
+                            reference ?? pages.Strings.GetString("ImagesTrialReferenceUnavailable")),
+                        prepare: null,
+                        lifetime);
+                    ImagesActionStatus.Text = trial.Status;
+                },
+                lifetime);
+            if (!presented)
+                ImagesActionStatus.Text = trial.Status;
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception failure)
+        {
+            ImagesActionStatus.Text = OperationErrorBoundary
+                .OperationFailureNotice(failure, pages.Strings).Message;
+        }
+        finally
+        {
+            trialInProgress = false;
+            HumanSandboxTrialProgressHost.Visibility = Visibility.Collapsed;
+            HumanSandboxTrialProgressHost.Content = null;
+        }
+        RestoreImageDetailsFocus(row);
     }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)

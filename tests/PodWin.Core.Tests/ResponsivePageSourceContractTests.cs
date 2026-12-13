@@ -27,8 +27,10 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "ImagesPullPanel", "ImagesInventoryToolbar"],
+        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
+                "ImagesPullPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
+        Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
 
         var search = Named(page, "ImagesSearch");
         Assert.Equal(controls.Elements().First(), search.Parent);

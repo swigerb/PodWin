@@ -128,6 +128,7 @@ internal static partial class AppServices
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
         services.ForwardHumanSandboxTrialConfirmation<AgentSandboxes.WinUiSandboxConsent>();
         services.AddTransient<HumanSandboxTrialViewModel>();
+        services.AddHumanSandboxTrialFactory();
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();

@@ -78,7 +78,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         FirstRunSetupViewModel firstRun,
         IUiStrings strings,
         PodWinChannelCapabilities channelCapabilities,
-        Func<PublishedPortLinksViewModel> createPortLinks, OwnedSessionService ownedSession,
+        Func<PublishedPortLinksViewModel> createPortLinks,
+        Func<HumanSandboxTrialViewModel> createHumanSandboxTrial,
+        OwnedSessionService ownedSession,
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
@@ -131,6 +133,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             CreatePortLinks = createPortLinks,
             ChannelCapabilities = channelCapabilities,
             CreateLogSourceAsync = CreateLogSourceAsync,
+            CreateHumanSandboxTrial = createHumanSandboxTrial,
             Strings = strings,
             AppLifetimeToken = lifetime.Token,
             GetWindowId = () => AppWindow.Id,

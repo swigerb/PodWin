@@ -22,6 +22,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.App\ImageDetailsDialog.xaml",
         @"src\PodWin.App\ImagesPage.xaml",
         @"src\PodWin.App\HumanSandboxTrialDialog.xaml",
+        @"src\PodWin.App\HumanSandboxTrialProgressView.xaml",
         @"src\PodWin.App\MainWindow.xaml",
         @"src\PodWin.App\NetworksPage.xaml",
         @"src\PodWin.App\SettingsPage.xaml",

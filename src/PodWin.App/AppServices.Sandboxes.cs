@@ -47,6 +47,7 @@ internal static partial class AppServices
         services.ForwardSandboxUserOperations();
         services.ForwardHumanSandboxTrialConfirmation<WinUiSandboxConsent>();
         services.AddTransient<HumanSandboxTrialViewModel>();
+        services.AddHumanSandboxTrialFactory();
         services.AddSingleton(provider => new AgentMcpHost(
             provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<PodWinChannelCapabilities>()));
