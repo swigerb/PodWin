@@ -135,6 +135,27 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void CallerOwnedCommandArrayMutationDoesNotChangePlan()
+    {
+        var command = new[] { "sh", "-c", "echo $HOME" };
+        var plan = AssertPlan(ValidConfiguration(command: command));
+        Assert.Equal(["sh", "-c", "echo $HOME"], plan.Command.ToArray());
+        command[0] = "changed";
+        Assert.Equal(["sh", "-c", "echo $HOME"], plan.Command.ToArray());
+    }
+
+    [Fact]
+    public void ExplicitEmptyEntrypointFailsClosed()
+    {
+        var configuration = ValidConfiguration(entrypoint: []);
+        var validation = Validate(configuration);
+        Assert.Null(validation.Plan);
+        Assert.Contains(validation.Errors, error =>
+            error.Field == nameof(ContainerRunConfiguration.Entrypoint) &&
+            error.Message == "Field is not supported in this version");
+    }
+
+    [Fact]
     public void EmptyCommandElementsIncludingInteriorElementsFail()
     {
         var cases = new[] { (Command: new[] { "" }, Index: 0), (Command: new[] { "sh", "", "-c" }, Index: 1) };
@@ -272,13 +293,15 @@ public sealed class OrdinaryContainerRunPolicyTests
     private static ContainerRunConfiguration ValidConfiguration(
         string? name = "run-261",
         IReadOnlyList<string>? command = null,
-        IReadOnlyList<ContainerPortMapping>? ports = null) =>
+        IReadOnlyList<ContainerPortMapping>? ports = null,
+        IReadOnlyList<string>? entrypoint = null) =>
         new()
         {
             Image = "synthetic/run:latest",
             Name = name,
             Command = command ?? [],
-            Ports = ports ?? []
+            Ports = ports ?? [],
+            Entrypoint = entrypoint
         };
 
     private static ContainerPortMapping Port(
