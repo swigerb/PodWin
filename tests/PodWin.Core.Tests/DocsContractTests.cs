@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.McpServer;
@@ -1992,8 +1992,11 @@ public sealed class DocsContractTests
         var security = Read("SECURITY.md");
         var flatSecurity = Flat(security);
         var support = Read("SUPPORT.rst");
+        var flatSupport = Flat(support);
         var contributing = Read("CONTRIBUTING.rst");
+        var flatContributing = Flat(contributing);
         var issueConfig = Read(".github", "ISSUE_TEMPLATE", "config.yml");
+        var flatIssueConfig = Flat(issueConfig);
         const string advisoryUrl =
             "https://github.com/swigerb/PodWin/security/advisories/new";
 
@@ -2004,7 +2007,7 @@ public sealed class DocsContractTests
             .Count(line => line.Contains(advisoryUrl, StringComparison.OrdinalIgnoreCase)) >= 2);
         Assert.DoesNotContain("PLACEHOLDER", security, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
-            "This security policy is not a production-readiness claim. It does not promise",
+            "This security policy is not a production-readiness claim. It does not promise supported release lines, security-update lifetimes, or response and remediation deadlines.",
             flatSecurity);
         Assert.Contains("Do not send reports to guessed email addresses or unverified reporting links.",
             security);
@@ -2014,14 +2017,16 @@ public sealed class DocsContractTests
         Assert.Contains("These are goals, not guaranteed response or remediation deadlines.", flatSecurity);
         Assert.DoesNotMatch(@"[\w.+-]+@[\w-]+\.[\w.]+", security);
         Assert.DoesNotContain("security@", security, StringComparison.OrdinalIgnoreCase);
-        foreach (var text in new[] { security, support, contributing, issueConfig })
+        foreach (var text in new[] { flatSecurity, flatSupport, flatContributing, flatIssueConfig })
         {
             Assert.DoesNotContain("No confidential reporting route is set up yet", text,
                 StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Once a route is verified", text,
                 StringComparison.OrdinalIgnoreCase);
         }
-        Assert.DoesNotContain("owner-verification", issueConfig,
+        Assert.DoesNotContain("owner-verification", flatIssueConfig,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("support@", flatIssueConfig,
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Never upload credentials", security);
         Assert.Contains("environment files or values", security);
