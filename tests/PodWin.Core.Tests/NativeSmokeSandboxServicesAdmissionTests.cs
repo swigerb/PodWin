@@ -68,6 +68,82 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
     }
 
     [Fact]
+    public async Task HumanDestroyRefusesAgentOwnedSlotAndConsume()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+
+        var approval = SandboxUserApproval.ForDestroy(
+            TrialConfig(), NativeSmokeRuntime.AgentOperationCreateId);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.DestroyAsync(approval, CancellationToken.None));
+
+        Assert.False(approval.IsConsumed);
+        Assert.Equal(1, authorizer.Calls);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            human.CreateAsync(CreateApproval(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task HumanDestroyRefusesMismatchedHandleWithoutConsumeOrRelease()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        var mismatched = SandboxUserApproval.ForDestroy(
+            TrialConfig(), Guid.NewGuid());
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.DestroyAsync(mismatched, CancellationToken.None));
+
+        Assert.False(mismatched.IsConsumed);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+
+        await human.DestroyAsync(
+            SandboxUserApproval.ForDestroy(TrialConfig(), created.Id), CancellationToken.None);
+        await services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AgentDestroyWhileHumanOwnsSlotThrowsAndKeepsHumanSlot()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.DestroyAsync(
+                NativeSmokeRuntime.AgentOperationExistingId, CancellationToken.None));
+
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+        await human.DestroyAsync(
+            SandboxUserApproval.ForDestroy(TrialConfig(), created.Id), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task HumanExecuteRefusesMismatchedLiveHandleWithoutConsumeOrDispatch()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        var mismatched = SandboxUserApproval.ForExecute(
+            TrialConfig(), Guid.NewGuid(), NativeSmokeRuntime.AgentOperationArgv);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            human.ExecuteAsync(mismatched, CancellationToken.None));
+
+        Assert.False(mismatched.IsConsumed);
+        Assert.Equal(0, authorizer.Calls);
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+    }
+
+    [Fact]
     public async Task FailedHumanCreateReleasesSlotForAgentAdmission()
     {
         var services = Services(operationConsent: true, out _, out var authorizer);
@@ -132,4 +208,3 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
         }
     }
 }
-

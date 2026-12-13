@@ -16,7 +16,7 @@ public sealed class HumanSandboxTrialConsentWiringTests
         Assert.Contains("IHumanSandboxTrialConfirmation", consent, StringComparison.Ordinal);
         Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n                xamlRoot, proposal.Confirmation",
             consent, StringComparison.Ordinal);
-        Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted",
+        Assert.Contains("HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
             consent, StringComparison.Ordinal);
         Assert.Contains("nameof(IHumanSandboxTrialConfirmation)", consent, StringComparison.Ordinal);
         Assert.Contains("dialog.DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close",
@@ -25,6 +25,44 @@ public sealed class HumanSandboxTrialConsentWiringTests
             consent, StringComparison.Ordinal);
         Assert.Contains("DefaultButton = ContentDialogButton.Close",
             SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs"), StringComparison.Ordinal);
+
+        var confirmMethod = ExtractMember(consent,
+            "public async Task<HumanSandboxTrialProposal?> ConfirmAsync(");
+        Assert.Equal(1, Count(confirmMethod, "return"));
+        Assert.Equal(1, Count(confirmMethod, "ConfirmAsync("));
+        Assert.Equal(1, Count(confirmMethod, "Select("));
+        Assert.DoesNotContain("if (xamlRoot is null)", confirmMethod, StringComparison.Ordinal);
+        Assert.Contains("return HumanSandboxTrialConfirmationDecision.Select(\n            proposal, xamlRoot is not null, accepted,\n            xamlRoot is not null && ReferenceEquals(root?.Invoke(), xamlRoot));",
+            confirmMethod, StringComparison.Ordinal);
+    }
+
+    private static string ExtractMember(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var openBrace = source.IndexOf('{', start);
+        Assert.True(openBrace >= 0);
+        var depth = 0;
+        for (var index = openBrace; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[(openBrace + 1)..index];
+        }
+        throw new Xunit.Sdk.XunitException("The ConfirmAsync member did not have a balanced brace body.");
+    }
+
+    private static int Count(string text, string value)
+    {
+        var count = 0;
+        var index = 0;
+        while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+        {
+            count++;
+            index += value.Length;
+        }
+        return count;
     }
 
     [Fact]
