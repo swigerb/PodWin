@@ -104,20 +104,24 @@ public static class OrdinaryContainerRunPolicy
         RuntimeCapabilityContext capabilities)
     {
         ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(configuration);
+        var command = configuration.Command?.ToArray();
+        var ports = configuration.Ports?.ToArray();
         var preview = ContainerRunCommandBuilder.BuildPreview(
-            configuration, target, capabilities, ContainerCreationMode.Create);
+            SnapshotForPreview(configuration, command, ports),
+            target, capabilities, ContainerCreationMode.Create);
         List<RunConfigurationError> errors = [.. preview.Errors];
 
         AddUnsupportedFieldErrors(configuration, errors);
         if (string.IsNullOrEmpty(configuration.Name))
             errors.Add(new(nameof(configuration.Name), "A container name is required."));
 
-        if (configuration.Command is { } command)
-            for (var index = 0; index < command.Count; index++)
+        if (command is not null)
+            for (var index = 0; index < command.Length; index++)
                 if (command[index]?.Length == 0)
                     errors.Add(new($"Command[{index}]", "Command elements cannot be empty."));
 
-        var port = ValidatePorts(configuration.Ports, errors);
+        var port = ValidatePorts(ports, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
             errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row."));
@@ -134,12 +138,58 @@ public static class OrdinaryContainerRunPolicy
                 imageReference,
                 image.Id,
                 configuration.Name!,
-                configuration.Command!.ToImmutableArray(),
+                command!.ToImmutableArray(),
                 port)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
     }
+
+    private static ContainerRunConfiguration SnapshotForPreview(
+        ContainerRunConfiguration configuration,
+        string[]? command,
+        ContainerPortMapping[]? ports) =>
+        new()
+        {
+            Image = configuration.Image,
+            Name = configuration.Name,
+            Command = command!,
+            AutoRemove = configuration.AutoRemove,
+            Detach = configuration.Detach,
+            Ports = ports!,
+            Environment = configuration.Environment,
+            EnvironmentFiles = configuration.EnvironmentFiles,
+            Mounts = configuration.Mounts,
+            Networks = configuration.Networks,
+            Entrypoint = configuration.Entrypoint,
+            WorkingDirectory = configuration.WorkingDirectory,
+            User = configuration.User,
+            Labels = configuration.Labels,
+            Cpus = configuration.Cpus,
+            MemoryBytes = configuration.MemoryBytes,
+            Gpus = configuration.Gpus,
+            HealthCheck = configuration.HealthCheck,
+            Hostname = configuration.Hostname,
+            Domainname = configuration.Domainname,
+            DnsServers = configuration.DnsServers,
+            DnsSearchDomains = configuration.DnsSearchDomains,
+            DnsOptions = configuration.DnsOptions,
+            PrimaryIpAddress = configuration.PrimaryIpAddress,
+            NetworkContainerId = configuration.NetworkContainerId,
+            Interactive = configuration.Interactive,
+            Tty = configuration.Tty,
+            PublishAll = configuration.PublishAll,
+            PullPolicy = configuration.PullPolicy,
+            ContainerIdFile = configuration.ContainerIdFile,
+            SharedMemoryBytes = configuration.SharedMemoryBytes,
+            StopSignal = configuration.StopSignal,
+            StopTimeoutSeconds = configuration.StopTimeoutSeconds,
+            Ulimits = configuration.Ulimits,
+            RestartPolicy = configuration.RestartPolicy,
+            Privileged = configuration.Privileged,
+            CapabilitiesToAdd = configuration.CapabilitiesToAdd,
+            CapabilitiesToDrop = configuration.CapabilitiesToDrop
+        };
 
     private static void AddUnsupportedFieldErrors(
         ContainerRunConfiguration configuration,
@@ -190,16 +240,16 @@ public static class OrdinaryContainerRunPolicy
     }
 
     private static OrdinaryRunPort? ValidatePorts(
-        IReadOnlyList<ContainerPortMapping>? ports,
+        ContainerPortMapping[]? ports,
         List<RunConfigurationError> errors)
     {
         if (ports is null)
             return null;
-        if (ports.Count > 1)
+        if (ports.Length > 1)
             errors.Add(new(nameof(ContainerRunConfiguration.Ports), "Only one port mapping is supported."));
 
         OrdinaryRunPort? result = null;
-        for (var index = 0; index < ports.Count; index++)
+        for (var index = 0; index < ports.Length; index++)
         {
             var port = ports[index];
             var field = $"Ports[{index}]";
@@ -241,7 +291,7 @@ public static class OrdinaryContainerRunPolicy
                 valid = false;
             }
 
-            if (valid && ports.Count == 1)
+            if (valid && ports.Length == 1)
                 result = new(port.HostAddress, port.HostPort!.Value, port.ContainerPort);
         }
 

@@ -145,6 +145,37 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void CommandValidationAndPlanUseOneCallerReadSnapshot()
+    {
+        var command = new SequenceReadList<string>(
+            ["sh", "-c", "echo validated"],
+            ["sh", "", "echo unvalidated"],
+            ["sh", "-c", "echo validated"]);
+        var validation = Validate(ValidConfiguration(command: command));
+
+        Assert.True(
+            validation.Errors.Count == 0 &&
+            validation.Plan?.Command.SequenceEqual(["sh", "-c", "echo validated"], StringComparer.Ordinal) == true,
+            $"Read sequence: {string.Join(", ", command.Reads)}");
+        Assert.Equal(["Enumerate:1"], command.Reads);
+    }
+
+    [Fact]
+    public void PortValidationAndPlanUseOneCallerReadSnapshot()
+    {
+        var ports = new SequenceReadList<ContainerPortMapping>(
+            [Port()],
+            [Port(hostPort: 9090, containerPort: 90)]);
+        var validation = Validate(ValidConfiguration(ports: ports));
+
+        Assert.True(
+            validation.Errors.Count == 0 &&
+            validation.Plan?.Port == new OrdinaryRunPort("127.0.0.1", 8080, 80),
+            $"Read sequence: {string.Join(", ", ports.Reads)}");
+        Assert.Equal(["Enumerate:1"], ports.Reads);
+    }
+
+    [Fact]
     public void ExplicitEmptyEntrypointFailsClosed()
     {
         var configuration = ValidConfiguration(entrypoint: []);
@@ -400,5 +431,49 @@ public sealed class OrdinaryContainerRunPolicyTests
             }
         }
         return !Equals(value, defaultValue);
+    }
+
+    private sealed class SequenceReadList<T>(
+        IReadOnlyList<T> firstRead,
+        IReadOnlyList<T> laterReads,
+        IReadOnlyList<T>? indexReads = null)
+        : IReadOnlyList<T>
+    {
+        private int enumerationCount;
+
+        public List<string> Reads { get; } = [];
+        public int Count
+        {
+            get
+            {
+                Reads.Add("Count");
+                return firstRead.Count;
+            }
+        }
+
+        public T this[int index]
+        {
+            get
+            {
+                Reads.Add($"Index:{index}");
+                return (indexReads ?? laterReads)[index];
+            }
+        }
+
+        public IEnumerator<T> GetEnumerator()
+        {
+            enumerationCount++;
+            Reads.Add($"Enumerate:{enumerationCount}");
+            return enumerator();
+
+            IEnumerator<T> enumerator()
+            {
+                var values = enumerationCount == 1 ? firstRead : laterReads;
+                for (var index = 0; index < values.Count; index++)
+                    yield return values[index];
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }
