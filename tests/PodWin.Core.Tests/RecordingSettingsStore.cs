@@ -8,6 +8,7 @@ internal sealed class RecordingSettingsStore(SettingsLoadResult? initial = null)
 
     public List<AppSettings> Saves { get; } = [];
     public Exception? SaveError { get; set; }
+    public TaskCompletionSource? SaveGate { get; set; }
 
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
@@ -15,12 +16,12 @@ internal sealed class RecordingSettingsStore(SettingsLoadResult? initial = null)
         return Task.FromResult(loadResult);
     }
 
-    public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
+    public async Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (SaveError is not null)
             throw SaveError;
+        if (SaveGate is not null) await SaveGate.Task.WaitAsync(cancellationToken);
         Saves.Add(settings);
-        return Task.CompletedTask;
     }
 }

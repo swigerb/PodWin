@@ -1,0 +1,946 @@
+﻿function Assert-AgentSandboxesSetupGuideJourney {
+    Initialize-KeyboardInput
+    $expectedName = Get-ResourceValue 'AgentSandboxesMcpSetupGuideLink'
+    $sectionName = 'Agent Sandboxes and opt-in MCP'
+    $link = Wait-InViewport {
+        By-Id 'AgentSandboxesMcpSetupGuideLink'
+    } 'the Agent Sandboxes MCP setup guide link'
+    if ($link.Current.Name -cne $expectedName -or $link.Current.IsOffscreen) {
+        [Console]::Error.WriteLine("AgentSandboxesSetupGuideLinkFailed; Expected=$expectedName; Actual=$($link.Current.Name); Offscreen=$($link.Current.IsOffscreen)")
+        throw 'The Agent Sandboxes MCP setup guide link is missing or below the fold.'
+    }
+    Assert-VisibleBounds $link $window.Current.BoundingRectangle 'AgentSandboxesMcpSetupGuideLink'
+    $link.SetFocus()
+    Assert-FocusedId 'AgentSandboxesMcpSetupGuideLink' 'MCP setup guide link before Enter'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $null = Wait-ForUi { By-Id 'UserGuideSections' } 'the Agent Sandboxes MCP setup guide dialog'
+    $selected = Wait-ForUi {
+        try {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            if ($focused -and (Test-PodWinOwnedElement $focused) -and
+                $focused.Current.ClassName -eq 'ListViewItem' -and
+                $focused.Current.Name -ceq $sectionName -and -not $focused.Current.IsOffscreen) { return $focused }
+            $sections = By-Id 'UserGuideSections'
+            if (-not $sections) { return }
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $sectionName)
+            $candidate = $sections.FindFirst(
+                [System.Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($candidate -and $candidate.Current.HasKeyboardFocus -and -not $candidate.Current.IsOffscreen) {
+                $candidate
+            }
+        }
+        catch [System.Windows.Automation.ElementNotAvailableException] { $null }
+    } 'the Agent Sandboxes section selected and focused in the guide'
+    $guideText = Wait-ForUi {
+        $element = By-Id 'UserGuideText'
+        if ($element) {
+            $value = (Read-ElementText $element) -join ''
+            if ($value -like '*Open Agent Sandboxes*') { $element }
+        }
+    } 'the Agent Sandboxes section text'
+    Assert-VisibleBounds $selected $window.Current.BoundingRectangle 'Agent Sandboxes guide section item'
+    Assert-Calls 0 $startupTrace
+    Close-Dialog 'Agent Sandboxes MCP setup guide' 'AgentSandboxesMcpSetupGuideLink' -Escape -GoneId 'UserGuideSections'
+    Assert-Calls 0 $startupTrace
+    if ($MinimumSize) {
+        $null = Wait-InViewport { By-Id 'AgentSandboxesPageReady' } 'the Agent Sandboxes page sentinel after the guide'
+    }
+    Write-Host 'PASS: Agent Sandboxes MCP setup guide opened from the keyboard at its section and restored link focus with zero runtime dispatch.'
+}
+
+function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, [string] $ExpectedTrace) {
+    $logsId = "AgentSandboxLogs_$($Sandbox.MachineId)"
+    $containerId = [string]::new([char] $Sandbox.ContainerCharacter, 64)
+    $expectedContainerName = "sandbox-$($Sandbox.ContainerCharacter)"
+    $logs = Wait-InViewport { By-Id $logsId } "$Theme Agent Sandboxes Logs shortcut"
+    if (-not $logs.Current.IsEnabled -or -not $logs.Current.IsKeyboardFocusable) {
+        throw "$Theme Agent Sandboxes did not expose a usable Logs shortcut for $containerId."
+    }
+    Show-Element $logs
+    Assert-FocusedId $logsId "$Theme sandbox Logs focus"
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+
+    $header = Wait-ForUi {
+        $element = By-Id 'ContainerDetailsHeaderName'
+        if ($element -and (Read-ElementText $element) -ceq $expectedContainerName) { $element }
+    } "$expectedContainerName Logs dialog from the Agent Sandboxes shortcut"
+    $logsTab = Wait-ForUi {
+        $element = By-Id 'ContainerDetailsLogsTab'
+        if ($element -and $element.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { $element }
+    } 'selected container Logs tab from the Agent Sandboxes shortcut'
+    Assert-Calls 2 "$ExpectedTrace,gate:Inspect,info"
+    Close-Dialog 'Agent Sandboxes Logs' $logsId -Escape -GoneId 'ContainerDetailsTabs'
+    Write-Host "PASS: $Theme Agent Sandboxes Logs shortcut opened $expectedContainerName with filters cleared and the Logs tab selected."
+
+    Select-Navigation 'NavigateContainers' "$Theme Containers after Agent Sandboxes Logs"
+    $containerFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ContainerFilter.AutomationProperties.Name')
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' $containerFilterName } 'restored container filter after Logs'
+    $onlyRunning = Wait-ForUi { By-Id 'ContainerOnlyRunning' } 'restored running-only filter after Logs'
+    if ((Read-ElementText $filter) -cne 'filtered-away' -or
+        $onlyRunning.GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne
+        [System.Windows.Automation.ToggleState]::On) {
+        throw 'Agent Sandboxes Logs did not restore the Containers filters after close.'
+    }
+    Select-Navigation 'NavigateAgentSandboxes' "$Theme Agent Sandboxes after Logs"
+}
+
+function Assert-AgentSandboxesJourney {
+    Initialize-KeyboardInput
+    $expectedSandboxes = @(
+        @{ MachineId = '12345678000000000000000000000001'; ContainerCharacter = 'a'; Stopping = $false },
+        @{ MachineId = '12345678000000000000000000000002'; ContainerCharacter = 'b'; Stopping = $true },
+        @{ MachineId = '9abcdef0000000000000000000000003'; ContainerCharacter = 'c'; Stopping = $false }
+    )
+    Assert-Calls 0 $startupTrace
+    Select-Navigation 'NavigateContainers' 'Containers for the Agent Sandboxes Logs fixture'
+    $sessionPicker = Open-SessionPickerReady
+    $sessionPicker.GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'Agent Sandboxes Logs fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-ForUi { By-Id 'ConnectButton' } 'Agent Sandboxes Logs connection action'
+    $sessionPicker.SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId 'ConnectButton' 'Agent Sandboxes Logs connection focus'
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+    $connectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'
+    $primary = Wait-ForUi {
+        Visible-Name $connectTitle
+        By-Id 'PrimaryButton'
+    } 'Agent Sandboxes Logs connection consent'
+    Assert-FocusedId 'CloseButton' 'Agent Sandboxes Logs consent default focus'
+    Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
+    Assert-FocusedId 'PrimaryButton' 'Agent Sandboxes Logs consent focus'
+    Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
+    $connectedTrace = "$startupTrace,gate:Inventory,info,containers,images"
+    Assert-Calls 2 $connectedTrace
+
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "$theme Containers for Agent Sandboxes Logs filters"
+        Set-UiValue 'ContainerFilter' 'filtered-away' "$theme Agent Sandboxes Logs filter"
+        $onlyRunning = Wait-ForUi { By-Id 'ContainerOnlyRunning' } "$theme running-only filter"
+        if ($onlyRunning.GetCurrentPattern(
+                [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq
+            [System.Windows.Automation.ToggleState]::Off) {
+            $onlyRunning.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        }
+        (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($theme)").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $list = Wait-ForUi {
+            $title = By-Id 'PageTitle'
+            $page = By-Id 'AgentSandboxesPageReady'
+            $items = By-Id 'AgentSandboxesList'
+            if ($title -and $title.Current.ItemStatus.Contains(";Theme=$theme;") -and
+                $page -and -not $page.Current.IsOffscreen -and $items) { $items }
+        } "$theme populated Agent Sandboxes page"
+
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $captionFormat = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxCaptionDeadline')
+        $captionPlaceholder = $captionFormat.IndexOf('{0}', [StringComparison]::Ordinal)
+        if ($captionPlaceholder -lt 0) {
+            throw 'The Agent Sandbox caption deadline resource must contain the {0} placeholder.'
+        }
+        $captionPrefix = $captionFormat.Substring(0, $captionPlaceholder)
+        $captions = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+            Where-Object {
+                $_.Current.Name.StartsWith($captionPrefix, [StringComparison]::Ordinal)
+            })
+        if ($captions.Count -ne $expectedSandboxes.Count) {
+            $observed = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+                ForEach-Object { $_.Current.Name })
+            $sample = @($observed | Select-Object -First 3) -join ' | '
+            [Console]::Error.WriteLine("AgentSandboxCaptionFailed; Theme=$theme; Expected=$($expectedSandboxes.Count); Actual=$($captions.Count); TextCount=$($observed.Count); TextSample=$sample")
+            throw 'Every populated Agent Sandbox card must expose its localized TTL deadline caption.'
+        }
+
+        foreach ($sandbox in $expectedSandboxes) {
+            $copySandboxId = "AgentSandboxCopyId_$($sandbox.MachineId)"
+            $copyContainerId = "AgentSandboxCopyContainerId_$($sandbox.MachineId)"
+            $killId = "AgentSandboxKill_$($sandbox.MachineId)"
+            $containerId = [string]::new([char] $sandbox.ContainerCharacter, 64)
+            $copyContainerNameFormat = Get-ExpectedUiText (
+                Get-ResourceValue 'AgentSandboxCopyContainerIdName')
+            $expectedName = $copyContainerNameFormat -f $containerId
+            $copySandbox = Wait-ForUiOptional { By-Id $copySandboxId } 5000
+            $copyContainer = Wait-ForUiOptional { By-Id $copyContainerId } 5000
+            $kill = Wait-ForUiOptional { By-Id $killId } 5000
+            if (-not $copySandbox -or -not $copyContainer -or -not $kill -or
+                $copyContainer.Current.Name -cne $expectedName -or
+                -not $copyContainer.Current.IsKeyboardFocusable) {
+                $actualName = if ($copyContainer) { $copyContainer.Current.Name } else { '<missing>' }
+                $focusable = if ($copyContainer) { $copyContainer.Current.IsKeyboardFocusable } else { $false }
+                [Console]::Error.WriteLine("AgentSandboxCopyContainerFailed; Theme=$theme; Id=$copyContainerId; ExpectedName=$expectedName; ActualName=$actualName; KeyboardFocusable=$focusable")
+                throw 'A populated sandbox did not expose its exact, focusable Copy container ID button.'
+            }
+
+            $kill = Wait-InViewport { By-Id $killId } 'the visible Kill Switch button'
+            $expectedKillLabel = Get-ExpectedUiText (Get-ResourceValue $(
+                    if ($sandbox.Stopping) { 'AgentSandboxKillStoppingLabel.Text' }
+                    else { 'AgentSandboxKillLabel.Text' }))
+            $killLabel = @( $kill.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+                Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq $expectedKillLabel })
+            if ($killLabel.Count -ne 1) {
+                [Console]::Error.WriteLine("AgentSandboxKillLabelFailed; Theme=$theme; Id=$($sandbox.MachineId); Actual=$($killLabel.Count)")
+                throw 'A populated sandbox did not expose its expected Kill Switch state label.'
+            }
+            if ($kill.Current.IsEnabled -eq $sandbox.Stopping) {
+                [Console]::Error.WriteLine("AgentSandboxKillEnabledFailed; Theme=$theme; Id=$($sandbox.MachineId); Stopping=$($sandbox.Stopping); Enabled=$($kill.Current.IsEnabled)")
+                throw 'A Stopping card did not disable Kill Switch, or a runnable card did not keep it enabled.'
+            }
+
+            Show-Element $copyContainer
+            $copyContainer = Wait-ForUiOptional {
+                $element = By-Id $copyContainerId
+                if ($element -and -not $element.Current.IsOffscreen) { $element }
+            } 5000
+            $containerIdTextNameFormat = Get-ExpectedUiText (
+                Get-ResourceValue 'AgentSandboxContainerIdName')
+            $containerIdTextName = $containerIdTextNameFormat -f $containerId
+            $containerIdText = Wait-ForUiOptional {
+                $element = By-Name $containerIdTextName
+                if ($element -and -not $element.Current.IsOffscreen) { $element }
+            } 5000
+            $killParent = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($kill)
+            $ttlFormatPatterns = @(
+                (Get-ResourceValue 'AgentSandboxTtlMinutes'),
+                (Get-ResourceValue 'AgentSandboxTtlHoursMinutes')
+            ) | ForEach-Object {
+                $format = Get-ExpectedUiText $_
+                $pattern = [regex]::Escape($format)
+                $pattern = $pattern.Replace('\{0}', '\d+').Replace('\{1:00}', '\d{2}')
+                "^$pattern$"
+            }
+            $killBounds = $kill.Current.BoundingRectangle
+            $killCenterY = $killBounds.Top + $killBounds.Height / 2
+            $rasterizationScale = (Get-NativeScale).Rasterization
+            $centerTolerance = 4 * $rasterizationScale
+            $ttlText = if ($killParent) {
+                @($killParent.FindAll(
+                    [System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+                    Where-Object {
+                        if ($_.Current.IsOffscreen) { return $false }
+                        $name = $_.Current.Name
+                        $matched = $false
+                        foreach ($pattern in $ttlFormatPatterns) {
+                            if ($name -match $pattern) { $matched = $true; break }
+                        }
+                        $matched
+                    } |
+                    Sort-Object {
+                        $bounds = $_.Current.BoundingRectangle
+                        [Math]::Abs(($bounds.Top + $bounds.Height / 2) - $killCenterY)
+                    } |
+                    Select-Object -First 1)
+            } else { $null }
+            $ttlBounds = if ($ttlText) { $ttlText.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+            $ttlCenterY = $ttlBounds.Top + $ttlBounds.Height / 2
+            if (-not $ttlText -or [Math]::Abs($ttlCenterY - $killCenterY) -gt $centerTolerance) {
+                [Console]::Error.WriteLine("AgentSandboxTtlFailed; Theme=$theme; Id=$($sandbox.MachineId); TtlFound=False")
+                throw 'The populated sandbox card did not expose its TTL pill text.'
+            }
+            $idBounds = if ($containerIdText) { $containerIdText.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+            $containerIdTextPattern = $null
+            if ($containerIdText -and $containerIdText.TryGetCurrentPattern(
+                    [System.Windows.Automation.TextPattern]::Pattern, [ref] $containerIdTextPattern)) {
+                $containerIdLineRects = @($containerIdTextPattern.DocumentRange.GetBoundingRectangles())
+                if ($containerIdLineRects.Count -gt 0) {
+                    $idBounds = $containerIdLineRects[0]
+                    for ($lineIndex = 1; $lineIndex -lt $containerIdLineRects.Count; $lineIndex++) {
+                        $idBounds.Union($containerIdLineRects[$lineIndex])
+                    }
+                }
+            }
+            $buttonBounds = $copyContainer.Current.BoundingRectangle
+            $idCenterY = $idBounds.Top + $idBounds.Height / 2
+            $buttonCenterY = $buttonBounds.Top + $buttonBounds.Height / 2
+            $buttonGap = if ($RightToLeft) {
+                $idBounds.Left - $buttonBounds.Right
+            } else {
+                $buttonBounds.Left - $idBounds.Right
+            }
+            $adjacencyLimit = 14 * $rasterizationScale
+            $adjacent = $containerIdText -and $buttonGap -ge -1 -and $buttonGap -le $adjacencyLimit -and
+                [Math]::Abs($buttonCenterY - $idCenterY) -le $centerTolerance
+            $touchesTtl = $buttonBounds.IntersectsWith($ttlBounds)
+            $touchesKill = $buttonBounds.IntersectsWith($killBounds)
+            if (-not $adjacent -or $touchesTtl -or $touchesKill) {
+                [Console]::Error.WriteLine("AgentSandboxCopyAdjacencyFailed; Theme=$theme; Id=$($sandbox.MachineId); IdBounds=$idBounds; ButtonBounds=$buttonBounds")
+                throw 'The Copy container ID button is not immediately adjacent to the container ID or overlaps an adjacent action.'
+            }
+
+            Show-Element $copySandbox
+            Assert-FocusedId $copySandboxId "$theme sandbox copy focus before Tab"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId $copyContainerId "$theme container copy focus after Tab"
+            if ($sandbox.Stopping) {
+                Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+                if (-not $focused -or $focused.Current.AutomationId -ceq $killId) {
+                    throw 'Tab did not skip the disabled Stopping Kill Switch.'
+                }
+            } else {
+                Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+                Assert-FocusedId $killId "$theme Kill Switch focus after Tab"
+            }
+            if ($sandbox.ContainerCharacter -ceq 'a') {
+                Assert-AgentSandboxLogsShortcut $sandbox $theme $connectedTrace
+                $connectedTrace += ',gate:Inspect,info,details:closed'
+            }
+        }
+        Assert-Calls 2 $connectedTrace
+        Write-Host "PASS: $theme Agent Sandboxes exposed three TTL captions and the sandbox copy, container copy, and Kill Switch focus order; Stopping skipped Kill and no action was invoked."
+    }
+    Write-Host "PASS: populated Agent Sandboxes passed in Light and Dark with the bounded fixture inventory and Logs shortcut."
+}
+
+function Assert-RetainedStorageJourney {
+    Initialize-KeyboardInput
+    $ids = [ordered]@{
+        C = '9a2b3c4d111142228333944455556666'
+        A = '0f8fad5bd9cb469fa16570867728950e'
+        B = '7c9e6679742540de944be07fc1f90ae7'
+        D = 'b3d4e5f6222243339444a55566667777'
+        E = 'c4d5e6f733334444a555b66677778888'
+    }
+    $expectedSummary = 'Verified retained data uses 4.00 GB on this PC.'
+    $cancelTrace = "$startupTrace,gate:Discover,info"
+    $removedTrace = "$cancelTrace,gate:Discover,info,retained:acquire:$($ids.A),gate:Discover,info,retained:delete:$($ids.A)"
+    $registeredTrace = "$removedTrace,gate:Discover,info"
+    $partialTrace = "$registeredTrace,gate:Discover,info,retained:acquire:$($ids.B),gate:Discover,info,retained:delete:$($ids.B)"
+
+    $fail = {
+        param([string] $Name, [string] $Detail)
+        [Console]::Error.WriteLine("$Name $Detail")
+        throw $Detail
+    }
+    $selectPage = {
+        param([string] $Theme)
+        Set-DialogAppearance $Theme
+        (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($Theme)").GetCurrentPattern(
+            [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $list = $null
+        try {
+            $list = Wait-ForUi {
+                $title = By-Id 'PageTitle'
+                $candidate = By-Id 'AgentSandboxesRetainedList'
+                if ($title -and $title.Current.ItemStatus.Contains(";Theme=$Theme;") -and $candidate) { $candidate }
+            } "$Theme retained sandbox data list"
+        }
+        catch {
+            $candidate = $null
+            $listFound = $false
+            $listOffscreen = 'unknown'
+            $listBounds = 'unknown'
+            $itemCount = 0
+            try { $candidate = By-Id 'AgentSandboxesRetainedList' } catch { }
+            if ($candidate) {
+                $listFound = $true
+                try {
+                    $listOffscreen = $candidate.Current.IsOffscreen
+                    $listBounds = [string] $candidate.Current.BoundingRectangle
+                    $items = $candidate.FindAll(
+                        [System.Windows.Automation.TreeScope]::Descendants,
+                        [System.Windows.Automation.Condition]::TrueCondition)
+                    $itemCount = @($items | Where-Object {
+                        ([string] $_.Current.AutomationId).StartsWith(
+                            'RetainedSandboxStatus_', [StringComparison]::Ordinal)
+                    }).Count
+                }
+                catch { }
+            }
+            [Console]::Error.WriteLine(
+                "RetainedStorageListWaitFailed; ListFound=$listFound; IsOffscreen=$listOffscreen; Bounds=$listBounds; ItemCount=$itemCount")
+            throw
+        }
+        # The list is below the owned-sandbox content at the app minimum and can be offscreen.
+        # Scroll to a small, focusable control rather than requiring the whole multi-card list to fit.
+        $null = Wait-InViewport {
+            By-Id 'AgentSandboxesRetainedRefresh'
+        } "$Theme retained sandbox data refresh"
+        $list
+    }
+    $verifyPage = {
+        param([string] $Theme)
+        $list = & $selectPage $Theme
+        $summary = Wait-ForUi {
+            $element = By-Id 'AgentSandboxesRetainedSummary'
+            if ($element -and $element.Current.Name -ceq $expectedSummary) { $element }
+        } "$Theme retained data summary"
+        foreach ($entry in $ids.GetEnumerator()) {
+            $machineId = $entry.Value
+            $status = Wait-InViewport { By-Id "RetainedSandboxStatus_$machineId" } "$Theme retained status $machineId"
+            $folder = Wait-ForUi { By-Id "RetainedSandboxFolder_$machineId" } "$Theme retained folder $machineId"
+            $folderText = Read-ElementText $folder
+            if ($folderText -cne "%LOCALAPPDATA%\PodWin.Sandboxes.Direct\$machineId") {
+                & $fail 'RetainedStorageFolderFailed;' "$Theme folder for $machineId was '$folderText'."
+            }
+        }
+        # The retained ItemsControl uses a StackPanel, so all five cards stay realized even below the fold.
+        # UIA descendant order is the bound item order; offscreen coordinates are not a stable sort key.
+        $statusElements = @($list.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                ([string] $_.Current.AutomationId).StartsWith(
+                    'RetainedSandboxStatus_', [StringComparison]::Ordinal)
+            })
+        $observedLetters = @($statusElements | ForEach-Object {
+            $machineId = ([string] $_.Current.AutomationId).Substring('RetainedSandboxStatus_'.Length)
+            $letter = '?'
+            foreach ($known in $ids.GetEnumerator()) {
+                if ($known.Value -ceq $machineId) {
+                    $letter = $known.Key
+                    break
+                }
+            }
+            $letter
+        })
+        $observedOrder = $observedLetters -join ','
+        $observedCount = $observedLetters.Count
+        if ($observedCount -ne 5 -or $observedOrder -cne 'C,A,B,D,E') {
+            & $fail 'RetainedStorageOrderFailed;' (
+                "$Theme expected C,A,B,D,E; ObservedOrder=$observedOrder; CardCount=$observedCount.")
+        }
+        foreach ($entry in @('C', 'A', 'B')) {
+            $button = Wait-ForUi { By-Id "RetainedSandboxRemove_$($ids[$entry])" } "$Theme remove button $entry"
+            $fullId = [Guid]::ParseExact($ids[$entry], 'N').ToString('D')
+            if ($button.Current.Name -cne "Remove retained data for sandbox $fullId") {
+                & $fail 'RetainedStorageRemoveNameFailed;' "$Theme remove $entry was '$($button.Current.Name)'."
+            }
+            $null = Wait-InViewport { By-Id "RetainedSandboxRemove_$($ids[$entry])" } "$Theme remove $entry"
+        }
+        foreach ($entry in @('D', 'E')) {
+            if (By-Id "RetainedSandboxRemove_$($ids[$entry])") {
+                & $fail 'RetainedStorageUnsafeActionFailed;' "$Theme offered Remove for card $entry."
+            }
+        }
+        $linkDetail = Wait-ForUi {
+            $element = By-Id "RetainedSandboxDetail_$($ids.E)"
+            if ($element -and $element.Current.Name.Contains('contains a link or junction')) { $element }
+        } "$Theme can't-verify link detail"
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $captions = @($list.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition) |
+            Where-Object { $_.Current.Name.StartsWith('Disk space ', [StringComparison]::Ordinal) })
+        foreach ($prefix in @('Disk space 1.00 GB', 'Disk space 3.00 GB', 'Disk space 516 KB')) {
+            if (-not ($captions.Current.Name | Where-Object {
+                    $_.StartsWith($prefix, [StringComparison]::Ordinal) -and $_.Contains(' · Last used ')
+                })) {
+                & $fail 'RetainedStorageCaptionFailed;' "$Theme did not expose '$prefix' with Last used."
+            }
+        }
+        foreach ($control in @(
+            'AgentSandboxesRetainedRefresh',
+            "RetainedSandboxStatus_$($ids.C)", "RetainedSandboxStatus_$($ids.A)",
+            "RetainedSandboxStatus_$($ids.B)", "RetainedSandboxStatus_$($ids.D)", "RetainedSandboxStatus_$($ids.E)",
+            "RetainedSandboxRemove_$($ids.C)", "RetainedSandboxRemove_$($ids.A)", "RetainedSandboxRemove_$($ids.B)",
+            "RetainedSandboxFolder_$($ids.C)", "RetainedSandboxFolder_$($ids.A)",
+            "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)",
+            "RetainedSandboxCopyPath_$($ids.C)", "RetainedSandboxCopyPath_$($ids.A)",
+            "RetainedSandboxCopyPath_$($ids.B)", "RetainedSandboxCopyPath_$($ids.D)",
+            "RetainedSandboxCopyPath_$($ids.E)")) {
+            $element = Wait-InViewport { By-Id $control } "$Theme retained control $control"
+            Assert-VisibleBounds $element $window.Current.BoundingRectangle "$Theme retained control $control"
+            if ($element.Current.BoundingRectangle.Left -lt $window.Current.BoundingRectangle.Left -or
+                $element.Current.BoundingRectangle.Right -gt $window.Current.BoundingRectangle.Right) {
+                & $fail 'RetainedStorageBoundsFailed;' "$Theme control $control was horizontally outside the window."
+            }
+        }
+        $refresh = Wait-InViewport { By-Id 'AgentSandboxesRetainedRefresh' } "$Theme retained Refresh"
+        Show-Element $refresh
+        Assert-FocusedId 'AgentSandboxesRetainedRefresh' "$Theme retained Refresh"
+        foreach ($entry in @('C', 'A', 'B')) {
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId "RetainedSandboxRemove_$($ids[$entry])" "$Theme retained Remove $entry"
+            Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+            Assert-FocusedId "RetainedSandboxCopyPath_$($ids[$entry])" "$Theme retained Copy path $entry"
+        }
+        Show-Element $refresh
+        Save-DetailsScreenshot "retained-storage-$Theme"
+        Write-Host "PASS: $Theme retained storage listed C, A, B, D, E in order; only verified cards had exact Remove actions and every retained control fit horizontally."
+        $list
+    }
+    $openRemove = {
+        param([string] $Entry)
+        $buttonId = "RetainedSandboxRemove_$($ids[$Entry])"
+        $button = Wait-InViewport { By-Id $buttonId } "retained Remove $Entry"
+        Show-Element $button
+        Assert-FocusedId $buttonId "retained Remove $Entry"
+        Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    }
+
+    $null = & $verifyPage 'Light'
+    Assert-Calls 0 $startupTrace
+    $null = & $verifyPage 'Dark'
+    Assert-Calls 0 $startupTrace
+
+    $null = & $selectPage 'Light'
+    & $openRemove 'A'
+    $title = "Permanently remove retained data for sandbox 0f8fad5b?"
+    $null = Wait-ForUi { Visible-Name $title } 'Light retained removal title'
+    Assert-ConsentTone 'Retained storage consent' -Caution
+    Assert-DialogGeometry 'Retained storage consent' 'Light' `
+        -Ids @('ConsentFieldValue0', 'ConsentFieldValue1', 'ConsentFieldValue2', 'ConsentFieldValue3',
+            'ConsentFieldValue4', 'ConsentExplanation') -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+    $expectedFields = @(
+        '0f8fad5b-d9cb-469f-a165-70867728950e',
+        "%LOCALAPPDATA%\PodWin.Sandboxes.Direct\$($ids.A)",
+        "owner-v2.json`r`nstorage\storage.vhdx",
+        '3.00 GB (3,221,225,472 bytes)'
+    )
+    for ($index = 0; $index -lt $expectedFields.Count; $index++) {
+        $field = By-Id "ConsentFieldValue$index"
+        if (-not $field -or $field.Current.Name -cne $expectedFields[$index]) {
+            & $fail 'RetainedStorageConsentFieldFailed;' "Light field $index was not '$($expectedFields[$index])'."
+        }
+    }
+    $lastUsed = By-Id 'ConsentFieldValue4'
+    if (-not $lastUsed -or [string]::IsNullOrWhiteSpace($lastUsed.Current.Name)) {
+        & $fail 'RetainedStorageConsentLastUsedFailed;' 'Light consent did not expose a last-used value.'
+    }
+    $primaryButton = Wait-ForUi { By-Id 'PrimaryButton' } 'Light retained PrimaryButton label'
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'Light retained CloseButton label'
+    if ($primaryButton.Current.Name -cne 'Remove permanently' -or
+        $closeButton.Current.Name -cne 'Cancel') {
+        & $fail 'RetainedStorageConsentButtonsFailed;' 'Light consent buttons did not use the exact labels.'
+    }
+    Save-DetailsScreenshot 'retained-storage-consent-Light'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $canceled = Wait-ForUi {
+        $element = By-Id 'AgentSandboxesRetainedNoticeText'
+        if ($element -and $element.Current.Name -ceq 'Removal canceled. Nothing was removed.') { $element }
+    } 'Light retained cancellation notice'
+    Assert-FocusedId "RetainedSandboxRemove_$($ids.A)" 'A Remove focus after default Cancel'
+    Assert-Calls 0 $cancelTrace
+    Write-Host 'PASS: retained consent defaulted to Cancel in Light, showed the exact ID, folder, files, size, and last-used value, removed nothing, and restored A focus.'
+
+    $null = & $selectPage 'Dark'
+    & $openRemove 'A'
+    $null = Wait-ForUi { Visible-Name $title } 'Dark retained removal title'
+    Assert-ConsentTone 'Retained storage consent' -Caution
+    Assert-DialogGeometry 'Retained storage consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+    Save-DetailsScreenshot 'retained-storage-consent-Dark'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'Dark retained PrimaryButton'
+    Show-Element $primary
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $success = 'Removed 3.00 GB of retained data for sandbox 0f8fad5b. PodWin verified that its folder no longer exists.'
+    $notice = Wait-ForUi {
+        $element = By-Id 'AgentSandboxesRetainedNoticeText'
+        if ($element -and $element.Current.Name -ceq $success) { $element }
+    } 'Dark retained removal success'
+    if (By-Id "RetainedSandboxStatus_$($ids.A)") {
+        & $fail 'RetainedStorageRemovedCardFailed;' 'Confirmed A remained after its verified removal.'
+    }
+    $summary = Wait-ForUi {
+        $element = By-Id 'AgentSandboxesRetainedSummary'
+        if ($element -and $element.Current.Name -ceq 'Verified retained data uses 1.00 GB on this PC.') { $element }
+    } 'summary after removing A'
+    Assert-FocusedId 'AgentSandboxesRetainedRefresh' 'retained Refresh focus after successful A removal'
+    Assert-Calls 0 $removedTrace
+    Write-Host 'PASS: retained A removed exactly 3.00 GB after Dark confirmation; its exact fake acquire/delete dispatch ran once and its card disappeared.'
+
+    & $openRemove 'C'
+    $registered = Wait-ForUi {
+        $element = By-Id 'AgentSandboxesRetainedNoticeText'
+        if ($element -and $element.Current.Name.StartsWith(
+            'WSLc still lists sandbox 9a2b3c4d, so nothing was removed.', [StringComparison]::Ordinal)) { $element }
+    } 'registered retained refusal'
+    if (By-Id 'PrimaryButton') { & $fail 'RetainedStorageRegisteredDialogFailed;' 'Registered C opened a removal dialog.' }
+    Assert-FocusedId "RetainedSandboxRemove_$($ids.C)" 'C Remove focus after registered refusal'
+    Assert-Calls 0 $registeredTrace
+    Write-Host 'PASS: registered retained C refused without a dialog or acquire dispatch.'
+
+    & $openRemove 'B'
+    $null = Wait-ForUi { Visible-Name 'Permanently remove retained data for sandbox 7c9e6679?' } 'B removal title'
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'B retained PrimaryButton'
+    Show-Element $primary
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $partial = "Removal of retained data for sandbox 7c9e6679 didn't finish (0x80070091). Verified removed: 512 KB. Still in its folder: 4.00 KB. Try again, or see Troubleshooting."
+    $partialNotice = Wait-ForUi {
+        $element = By-Id 'AgentSandboxesRetainedNoticeText'
+        if ($element -and $element.Current.Name -ceq $partial) { $element }
+    } 'partial retained removal notice'
+    $statusB = Wait-ForUi { By-Id "RetainedSandboxStatus_$($ids.B)" } 'B status after partial removal'
+    $statusBText = Read-ElementText $statusB
+    if ($statusBText -cne 'Partially removed') {
+        & $fail 'RetainedStoragePartialStatusFailed;' "B status was '$statusBText'."
+    }
+    Assert-FocusedId "RetainedSandboxRemove_$($ids.B)" 'B Remove focus after partial removal'
+    Assert-Calls 0 $partialTrace
+    Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
+    Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
+}
+
+function Get-AgentOperationCount {
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle for the agent operation count').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') {
+        throw "Agent operation status has no trace: $status"
+    }
+    @($Matches[1].Split(',') | Where-Object {
+        $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal)
+    }).Count
+}
+
+function Assert-AgentOperationDialog(
+    [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
+    [string] $Command = '') {
+    $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button before scrolling consent"
+    Scroll-ConsentContentToEnd "$Title consent"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button after scrolling consent"
+    $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
+        '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
+    $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
+    $timeouts = (Get-ResourceValue 'AgentSandboxValueTimeouts') -f `
+        ((Get-ResourceValue 'ConsentValueSeconds') -f '600'), ((Get-ResourceValue 'ConsentValueSeconds') -f '30')
+    $output = (Get-ResourceValue 'AgentSandboxValueOutput') -f `
+        ((Get-ResourceValue 'AgentSandboxValueBytes') -f '1024'), '2 KB'
+    $expected = @(
+        'A local agent over MCP',
+        $Id,
+        $ContainerId,
+        'ubuntu:24.04',
+        $resources,
+        $allowedHost,
+        $timeouts,
+        $output,
+        (Get-ResourceValue 'AgentSandboxTokenBudgetDisabled')
+    )
+    if ($Command) { $expected += $Command }
+    for ($index = 0; $index -lt $expected.Count; $index++) {
+        $value = Wait-ForUi { By-Id "ConsentFieldValue$index" } "$Title field $index"
+        if ($value.Current.Name -cne $expected[$index]) {
+            [Console]::Error.WriteLine(
+                "AgentOperationConsentContentFailed; Title=$Title; Field=$index; Expected=$($expected[$index]); Actual=$($value.Current.Name)")
+            throw "$Title field $index did not show the exact synthetic sandbox request."
+        }
+    }
+    $primaryButton = Wait-ForUi { By-Id 'PrimaryButton' } "$Title primary action"
+    if ($primaryButton.Current.Name -cne $Primary) {
+        throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
+    }
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
+    $null = Wait-ForUi {
+        $candidate = By-Id 'CloseButton'
+        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
+    } "$Title Close button to receive default focus"
+    if (-not $closeButton.Current.IsEnabled) {
+        throw "$Title Cancel is not enabled."
+    }
+    Write-Host "PASS: $Title showed the exact synthetic sandbox summary and focused the Cancel default."
+}
+
+function Assert-AgentOperationConsentJourney {
+    Initialize-KeyboardInput
+    $createId = '95a95a95-0000-0000-0000-000000000001'
+    $existingId = '95a95a95-0000-0000-0000-000000000002'
+    $containerId = [string]::new([char] 'd', 64)
+    $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecuteTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecutePrimary') $argv
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyTitle') $existingId $containerId `
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyPrimary')
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    if ((Get-AgentOperationCount) -ne 0) {
+        throw 'A canceled synthetic agent operation was recorded.'
+    }
+    Save-DetailsScreenshot 'agent-operation-consent'
+    (Wait-ForUi { By-Id 'PrimaryButton' } 'accepted Create primary action').
+        GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } 'accepted Create consent to close'
+    $count = Wait-ForUi {
+        $candidate = Get-AgentOperationCount
+        if ($candidate -eq 1) { $candidate }
+    } 'exactly one recorded agent operation'
+    if ($count -ne 1) { throw "Expected one recorded agent operation, observed $count." }
+    $status = (Wait-ForUi { By-Id 'PageTitle' } 'PageTitle after accepted Create').Current.ItemStatus
+    if ($status -notmatch 'Trace=([^;]*)') { throw "Agent operation status has no trace: $status" }
+    $operations = @($Matches[1].Split(',') | Where-Object { $_.StartsWith('agent:sandbox:', [StringComparison]::Ordinal) })
+    if ($operations.Count -ne 1 -or $operations[0] -cne 'agent:sandbox:create') {
+        throw "Expected only one fake Create operation, observed: $($operations -join ',')"
+    }
+    Write-Host 'PASS: canceled Create, Execute, and Destroy recorded zero operations; accepted Create recorded exactly one fake operation.'
+}
+
+function Assert-AgentSandboxKillJourney {
+    Initialize-KeyboardInput
+    $successId = 'AgentSandboxKill_12345678000000000000000000000001'
+    $failureId = 'AgentSandboxKill_12345678000000000000000000000002'
+    $successTrace = "$startupTrace,agent:sandbox:stop:12345678-0000-0000-0000-000000000001"
+    $failureTrace = "$successTrace,agent:sandbox:stop-fail:12345678-0000-0000-0000-000000000002"
+
+    $selectPage = {
+        param([string] $Theme)
+        Set-DialogAppearance $Theme
+        (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($Theme)").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi {
+            $page = By-Id 'AgentSandboxesPageReady'
+            $list = By-Id 'AgentSandboxesList'
+            if ($page -and $list -and -not $page.Current.IsOffscreen) { $list }
+        } "$Theme Agent Sandbox kill fixture"
+    }
+
+    & $selectPage 'Light'
+    $success = Wait-ForUiOptional { By-Id $successId } 5000
+    $failure = Wait-ForUiOptional { By-Id $failureId } 5000
+    if (-not $success -or -not $failure -or -not $success.Current.IsKeyboardFocusable -or
+        -not $failure.Current.IsEnabled -or -not $failure.Current.IsKeyboardFocusable) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxKillStateFailed; Step=Initial; SuccessPresent=$([bool]$success); FailurePresent=$([bool]$failure)")
+        throw 'The kill fixture did not expose both exact, keyboard-focusable Kill Switch rows.'
+    }
+    Show-Element $success
+    Assert-FocusedId $successId 'Light Kill Switch focus before cancel'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $canceled = Wait-ForUi {
+        if ((By-Id $successId) -and (By-Id $failureId)) { $true }
+    } 'both Kill Switch rows after cancel'
+    Assert-Calls 0 $startupTrace
+    Write-Host "PASS: Agent Sandbox Kill Switch canceled without dispatch and kept both rows; $startupTrace"
+
+    & $selectPage 'Dark'
+    $success = Wait-ForUi { By-Id $successId } 'successful Agent Sandbox Kill Switch'
+    Show-Element $success
+    Assert-FocusedId $successId 'Dark Kill Switch focus before confirmation'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $remaining = Wait-ForUiOptional {
+        $survivor = By-Id $failureId
+        if ($survivor -and -not (By-Id $successId)) { $survivor }
+    } 5000
+    if (-not $remaining) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxKillStateFailed; Step=Confirmed; SuccessPresent=$([bool](By-Id $successId)); FailurePresent=$([bool](By-Id $failureId))")
+        throw 'Confirming the exact stop did not remove only the successful sandbox card.'
+    }
+    $stopRequested = Get-ResourceValue 'AgentSandboxesStopRequested'
+    $action = Wait-ForUiOptional {
+        $element = By-Id 'AgentSandboxesLastAction'
+        if ($element -and $element.Current.Name -ceq $stopRequested) { $element }
+    } 5000
+    if (-not $action) {
+        [Console]::Error.WriteLine("AgentSandboxKillStatusFailed; Step=Confirmed; Expected=StopRequested")
+        throw 'The confirmed stop did not show the shipped stop-only status.'
+    }
+    Assert-Calls 0 $successTrace
+    Write-Host "PASS: Agent Sandbox Kill Switch confirmed one exact stop-only dispatch, removed its card, and dispatched no Destroy; $successTrace"
+
+    Show-Element $remaining
+    Assert-FocusedId $failureId 'Dark failing Kill Switch focus'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+    $expectedFailure = Get-ResourceValue 'AgentSandboxesStopFailed'
+    $failedAction = Wait-ForUiOptional {
+        $element = By-Id 'AgentSandboxesLastAction'
+        if ($element -and $element.Current.Name -ceq $expectedFailure) { $element }
+    } 5000
+    $detailExpander = Wait-ForUiOptional { By-Id 'AgentSandboxesActionErrorDetail' } 5000
+    if ($detailExpander) {
+        $detailExpander.GetCurrentPattern(
+            [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    }
+    $detail = Wait-ForUiOptional { By-Id 'AgentSandboxesLastActionDetail' } 5000
+    $expectedDetail = (Get-ResourceValue 'AgentSandboxesStopFailedDetail') -f `
+        ([InvalidOperationException]::new().HResult)
+    $stillPresent = By-Id $failureId
+    if (-not $failedAction -or -not $detailExpander -or -not $detail -or
+        $detail.Current.Name -cne $expectedDetail -or
+        $failedAction.Current.ItemStatus -cne 'Error' -or -not $stillPresent) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); Severity=$(if ($failedAction) { $failedAction.Current.ItemStatus } else { 'missing' }); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
+        throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
+    }
+    Assert-Calls 0 $failureTrace
+    Write-Host "PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; $failureTrace"
+}
+
+function Assert-AgentSandboxMcpEnableJourney {
+    $enableTrace = "$startupTrace,agent:mcp:enable"
+    $disabledTrace = "$enableTrace,agent:mcp:disable"
+    $expectedEndpointText = (@'
+{
+  "command": "PodWin.McpServer.exe",
+  "args": [
+    "--pipe",
+    "podwin-nativesmoke-synthetic-pipe",
+    "--app-executable",
+    "NativeSmoke:\\Synthetic\\PodWin.exe"
+  ]
+}
+'@).Replace("`r`n", "`n")
+    $expectedEndpointName = Get-ResourceValue `
+        'AgentSandboxesClientConfiguration.AutomationProperties.Name'
+    $expectedOff = Get-ResourceValue 'AgentSandboxesMcpBadgeOff'
+    $expectedOn = Get-ResourceValue 'AgentSandboxesMcpBadgeOn'
+    $scope = Get-ResourceValue 'AgentSandboxValueThisLaunch'
+    $notAuthorized = Get-ResourceValue 'AgentSandboxesListenerNotAuthorized'
+
+    $selectDisabledPage = {
+        param([string] $Theme)
+        $currentTitle = Wait-ForUi { By-Id 'PageTitle' } "title before selecting $Theme Agent MCP"
+        if ($currentTitle.Current.ItemStatus -notlike "*;Theme=$Theme;*") {
+            Set-DialogAppearance $Theme
+        }
+        (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } "Agent Sandboxes navigation ($Theme)").
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $enable = Wait-ForUi {
+            $element = By-Id 'AgentMcpEnable'
+            if ($element -and $element.Current.IsEnabled -and -not $element.Current.IsOffscreen) { $element }
+        } "$Theme Agent MCP enable action"
+        $badge = Wait-ForUi { By-Id 'AgentMcpBadge' } "$Theme Agent MCP disabled badge"
+        if ($badge.Current.Name -cne $expectedOff) {
+            [Console]::Error.WriteLine(
+                "AgentSandboxMcpStateFailed; Theme=$Theme; Expected=$expectedOff; State=Other")
+            throw 'The per-launch MCP listener did not start Disabled.'
+        }
+        $endpoint = By-Id 'AgentMcpEndpoint'
+        if ($endpoint -and -not $endpoint.Current.IsOffscreen) {
+            [Console]::Error.WriteLine(
+                "AgentSandboxMcpStateFailed; Theme=$Theme; EndpointVisible=True")
+            throw 'The Disabled listener exposed client configuration.'
+        }
+        $enable
+    }
+
+    $enable = & $selectDisabledPage 'Light'
+    Assert-Calls 0 $startupTrace
+    Open-SessionFlyout
+    Invoke-Button 'AgentMcpEnable'
+    $null = Wait-ForUi {
+        Visible-Name (Get-ResourceValue 'AgentSandboxesEnableDialogTitle')
+    } 'Light Agent MCP enable consent'
+    $pendingEnable = By-Id 'AgentMcpEnable'
+    $pendingDisable = By-Id 'AgentMcpDisable'
+    $pendingBadge = By-Id 'AgentMcpBadge'
+    $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+        [System.Windows.Automation.ControlType]::Text)
+    $pendingLabel = if ($pendingEnable) {
+        $pendingEnable.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $textCondition)
+    } else { $null }
+    if (-not $pendingEnable -or $pendingEnable.Current.IsEnabled -or
+        -not $pendingLabel -or
+        $pendingLabel.Current.Name -cne (Get-ResourceValue 'AgentSandboxesEnabling') -or
+        $pendingDisable -or -not $pendingBadge -or $pendingBadge.Current.Name -cne $expectedOff) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxMcpConsentFailed; Step=Pending; EnablePresent=$([bool]$pendingEnable); DisablePresent=$([bool]$pendingDisable); BadgeState=$(if ($pendingBadge) { $pendingBadge.Current.Name } else { 'missing' })")
+        throw 'Opening enable consent did not keep Enable visible as disabled Enabling while MCP stayed off.'
+    }
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Light Agent MCP enable consent'
+    Assert-ConsentTone 'Agent MCP enable consent'
+    Assert-ConsentLayout 'Agent MCP enable consent' $scope
+    Assert-DialogGeometry 'Agent MCP enable consent' 'Light' `
+        -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+    Invoke-Button 'CloseButton'
+    $declined = Wait-ForUiOptional {
+        $element = By-Id 'AgentSandboxesLastAction'
+        if ($element -and $element.Current.Name -ceq $notAuthorized) { $element }
+    } 5000
+    $enable = By-Id 'AgentMcpEnable'
+    if (-not $declined -or -not $enable -or -not $enable.Current.IsEnabled) {
+        [Console]::Error.WriteLine(
+            "AgentSandboxMcpConsentFailed; Step=Declined; StatusPresent=$([bool]$declined); EnablePresent=$([bool]$enable)")
+        throw 'Declining listener enablement did not leave the page Disabled and actionable.'
+    }
+    Assert-Calls 0 $startupTrace
+    Write-Host "PASS: Agent Sandboxes MCP enable declined in Light without dispatch and stayed Disabled; $startupTrace"
+
+    $null = & $selectDisabledPage 'Dark'
+    Open-SessionFlyout
+    Invoke-Button 'AgentMcpEnable'
+    $null = Wait-ForUi {
+        Visible-Name (Get-ResourceValue 'AgentSandboxesEnableDialogTitle')
+    } 'Dark Agent MCP enable consent'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Dark Agent MCP enable consent'
+    Assert-ConsentTone 'Agent MCP enable consent'
+    Assert-ConsentLayout 'Agent MCP enable consent' $scope
+    Assert-DialogGeometry 'Agent MCP enable consent' 'Dark' `
+        -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+    Invoke-Button 'PrimaryButton'
+    $endpoint = Wait-ForUiOptional { By-Id 'AgentMcpEndpoint' } 5000
+    $endpointInViewport = $false
+    if ($endpoint) {
+        try {
+            $endpoint = Wait-InViewport { By-Id 'AgentMcpEndpoint' } `
+                'serving Agent MCP client configuration'
+            $endpointInViewport = $true
+        }
+        catch {
+            # The viewport failure already reports geometry; retain the element for the sanitized match diagnostic.
+            $endpoint = By-Id 'AgentMcpEndpoint'
+        }
+    }
+    $endpointNameMatches = $endpoint -and $endpoint.Current.Name -ceq $expectedEndpointName
+    $endpointText = if ($endpoint) { ConvertTo-LfText (Read-ElementText $endpoint) } else { $null }
+    $endpointTextMatches = $endpoint -and
+        $endpointText -ceq $expectedEndpointText
+    $badge = Wait-ForUiOptional {
+        $element = By-Id 'AgentMcpBadge'
+        if ($element -and $element.Current.Name -ceq $expectedOn) { $element }
+    } 5000
+    if (-not $endpointInViewport -or -not $endpointNameMatches -or
+        -not $endpointTextMatches -or -not $badge) {
+        $nameShape = if (-not $endpoint) {
+            'Missing'
+        }
+        elseif ($endpointNameMatches) {
+            'Expected'
+        }
+        else {
+            "Other:$($endpoint.Current.Name.Length)"
+        }
+        $textShape = if (-not $endpoint) {
+            'Missing'
+        }
+        elseif ($endpointTextMatches) {
+            'Expected'
+        }
+        else {
+            "Other:$($endpointText.Length)"
+        }
+        [Console]::Error.WriteLine(
+            "AgentSandboxMcpStateFailed; Step=Confirmed; EndpointPresent=$([bool]$endpoint); " +
+            "EndpointInViewport=$endpointInViewport; " +
+            "NameShape=$nameShape; TextShape=$textShape; " +
+            "IsOffscreen=$(if ($endpoint) { $endpoint.Current.IsOffscreen } else { $true }); BadgePresent=$([bool]$badge)")
+        throw 'Confirming listener enablement did not expose the exact synthetic serving state.'
+    }
+    Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle 'synthetic MCP client configuration'
+    $disable = Wait-ForUi { $element = By-Id 'AgentMcpDisable'; if ($element -and $element.Current.IsEnabled) { $element } } `
+        'enabled Agent MCP Disable action'
+    Assert-Calls 0 $enableTrace
+    Write-Host "PASS: Agent Sandboxes MCP enable confirmed in Dark for this launch, exposed the synthetic client configuration, and dispatched exactly agent:mcp:enable; $enableTrace"
+
+    Invoke-Button 'AgentMcpDisable'
+    $null = & $selectDisabledPage 'Dark'
+    Assert-Calls 0 $disabledTrace
+    Write-Host "PASS: Agent Sandboxes MCP listener disabled again with exact per-launch dispatch and no persisted live authority; $disabledTrace"
+}

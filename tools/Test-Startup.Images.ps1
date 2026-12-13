@@ -1,0 +1,531 @@
+﻿function Open-ImagePullDialog([string]$reference) {
+    Invoke-Button 'ImagesPullOpenButton'
+    $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
+    return $box
+}
+
+function Open-ImageTagDialog([string]$reference) {
+    $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
+    $row = Wait-ForUi {
+        foreach ($item in Get-RealizedListItems $imageList) {
+            if ((Get-RowTexts $item) -contains 'smoke') {
+                Scroll-ElementIntoView $item 'the source image row'
+                return $item
+            }
+        }
+    } 'the source image row'
+    $buttons = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition))
+    $more = @($buttons | Where-Object {
+        $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
+    })[0]
+    if (-not $more) { throw 'The source image row did not expose its More button.' }
+    $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $addName = Get-ResourceValue 'ImageAddTagAction.AutomationProperties.Name'
+    $add = Wait-ForUi { By-Name $addName } 'Add local tag menu item'
+    $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag target box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
+    $id = Wait-ForUi { By-Id 'ImageTagSourceId' } 'the full source image ID'
+    if ($id.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
+        throw 'The local tag dialog did not expose the full source image ID.'
+    }
+    return $box
+}
+
+function Get-ImageTagMutationCount {
+    $title = Wait-ForUi {
+        $candidate = By-Id 'PageTitle'
+        if ($candidate -and $candidate.Current.ItemStatus.StartsWith(
+                'NativeSmoke;Reads=', [StringComparison]::Ordinal)) { $candidate }
+    } 'native image-tag mutation trace'
+    $match = [regex]::Match(
+        $title.Current.ItemStatus,
+        '^NativeSmoke;Reads=\d+;Trace=(?<Trace>.*);Theme=')
+    if (-not $match.Success) {
+        throw 'The native smoke state did not expose the image-tag trace.'
+    }
+    return @($match.Groups['Trace'].Value.Split(',') |
+        Where-Object { $_ -ceq 'owned:image-tag' }).Count
+}
+
+function Assert-ImageTagMutationDelta(
+    [int] $Before, [int] $ExpectedDelta, [string] $Description) {
+    $expected = $Before + $ExpectedDelta
+    $null = Wait-ForUi {
+        if ((Get-ImageTagMutationCount) -eq $expected) { By-Id 'PageTitle' }
+    } "$Description mutation count"
+    Start-Sleep -Milliseconds 1000
+    $settled = Get-ImageTagMutationCount
+    if ($settled -ne $expected) {
+        throw "$Description dispatched an unexpected image-tag mutation count: $settled (expected $expected)."
+    }
+}
+
+function Assert-ImageTagStatusCleared([string] $Description) {
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesActionStatus'
+        if ($status -and $status.Current.Name -ceq '') { $status }
+    } "$Description cleared status"
+}
+
+function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
+    $expected = Get-ResourceValue $ResourceKey
+    $status = Wait-ForUi {
+        $candidate = By-Id 'ImagesActionStatus'
+        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
+    } "$Description exact resource status"
+    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+}
+
+function Assert-ImageTagJourney {
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Image tag create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'image tag create consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'image-tag owned session' 'Connected · PodWin session'
+    Close-SessionFlyout
+    Select-Navigation 'NavigateImages' 'Images for local tag journey'
+    $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
+
+    $alias = 'example.invalid/podwin/alias:fixture'
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'cancel'
+    Invoke-Button 'ImageTagReview'
+    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
+    Invoke-Button 'CloseButton'
+    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    Assert-ImageTagMutationDelta $before 0 'cancel'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
+    Assert-ImageTagStatusCleared 'collision'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
+    $null = Wait-ForUi {
+        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
+    } 'collision exact validation resource'
+    if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
+    Assert-ImageTagMutationDelta $before 0 'collision'
+    Invoke-Button 'CloseButton'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
+    Assert-ImageTagStatusCleared 'already-tagged'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagMutationDelta $before 0 'already-tagged'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $alias
+    Assert-ImageTagStatusCleared 'alias success'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagMutationDelta $before 1 'alias success'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
+    Assert-ImageTagStatusCleared 'stale-plan'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    Assert-ImageTagMutationDelta $before 0 'stale-plan'
+
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
+    Assert-ImageTagStatusCleared 'uncertain outcome'
+    Invoke-Button 'ImageTagReview'
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
+    Invoke-Button 'PrimaryButton'
+    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
+    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
+}
+
+function Assert-ImagePullSignpostNoOverlap(
+    [System.Windows.Rect] $SignpostBounds,
+    [System.Windows.Rect] $ReferenceBounds,
+    [System.Windows.Rect] $ReviewBounds,
+    [System.Windows.Rect] $CloseBounds) {
+    foreach ($rect in @(
+        @{ Name = 'signpost'; Bounds = $SignpostBounds },
+        @{ Name = 'reference'; Bounds = $ReferenceBounds },
+        @{ Name = 'review'; Bounds = $ReviewBounds },
+        @{ Name = 'close'; Bounds = $CloseBounds })) {
+        if ($rect.Bounds.IsEmpty -or $rect.Bounds.Width -le 0 -or $rect.Bounds.Height -le 0) {
+            throw "Image pull signpost overlap check requires positive $($rect.Name) bounds."
+        }
+    }
+    $referenceOverlap = $SignpostBounds.IntersectsWith($ReferenceBounds)
+    $reviewOverlap = $SignpostBounds.IntersectsWith($ReviewBounds)
+    $closeOverlap = $SignpostBounds.IntersectsWith($CloseBounds)
+    if ($referenceOverlap -or $reviewOverlap -or $closeOverlap) {
+        throw "Image pull signpost overlaps dialog content: reference=$referenceOverlap; review=$reviewOverlap; close=$closeOverlap."
+    }
+    [pscustomobject]@{
+        Reference = $referenceOverlap
+        Review = $reviewOverlap
+        Close = $closeOverlap
+    }
+}
+
+function Assert-ImagePullJourney {
+    $viewport = $window.Current.BoundingRectangle
+    $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
+    $discoveredTrace = "$observeTrace,gate:Discover,info"
+    $externalConnectTrace = "$discoveredTrace,gate:Inventory,info,containers,images"
+    $switchTrace = "$externalConnectTrace,gate:Inventory,info,owned:containers,owned:images"
+    $connectTrace = "$switchTrace,gate:Inventory,info,owned:containers,owned:images"
+    $pullTrace = "$connectTrace,owned:image-pull"
+    $refreshTrace = "$pullTrace,gate:Inventory,info,owned:containers,owned:images"
+    $reference = 'example.invalid/podwin/pulled:fixture'
+    $idlePullName = Get-ExpectedUiText (Get-ResourceValue 'ImagesPullOpenIdleLabel')
+    $pullingPullName = Get-ExpectedUiText (Get-ResourceValue 'ImagesPullOpenPullingLabel')
+    $ownedSessionBaseName = Get-ResourceValue 'SessionStatusOwnedName'
+    $ownedConnectedBaseName = (Get-ResourceValue 'SessionStatusConnected') -f `
+        $ownedSessionBaseName
+    $ownedSessionName = Get-ExpectedUiText $ownedSessionBaseName
+    $ownedConnectedName = (
+        Get-ExpectedUiText (Get-ResourceValue 'SessionStatusConnected')) -f $ownedSessionName
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Image pull create'
+    $createTitle = (Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchCreateConnectTitle')) -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'image-pull created and connected session' $ownedConnectedBaseName
+    Assert-Calls 0 $observeTrace
+
+    $script:phase = 'connect to the external session before switching'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName (Get-ExpectedUiText (Get-ResourceValue 'SessionStatusRunningDetached'))
+    Assert-SessionFlyoutBadge (Get-ResourceValue 'SessionFlyoutBadgeDetachedRunning') 'image-pull owner disconnected before discovery'
+    Open-SessionFlyout
+    Invoke-Button 'DiscoverButton'
+    Open-SessionFlyout
+    $picker = Wait-ForUi { $element = By-Id 'SessionPicker'; if ($element -and $element.Current.IsEnabled) { $element } } 'session picker after Discover'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'the external UI smoke session in the picker').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $externalConnectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'
+    $null = Wait-ForUi { Visible-Name $externalConnectTitle } 'external connection consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $externalConnectTrace
+    Assert-SessionStatusName ((Get-ExpectedUiText (Get-ResourceValue 'SessionStatusConnected')) -f 'UI smoke')
+    $externalRow = Wait-ForUi { Visible-Name 'smoke-web' } 'external session container row'
+    $externalFooter = (Wait-ForUi { By-Id 'SnapshotText' } 'external session footer').Current.Name
+    Assert-SessionFlyoutCapability `
+        ((Get-ExpectedUiText (Get-ResourceValue 'SessionStatusConnected')) -f 'UI smoke') `
+        (Get-ExpectedUiText (Get-ResourceValue 'SessionCapabilityExternal')) `
+        (Get-ExpectedUiText (Get-ResourceValue 'SessionFlyoutGuidanceOwned')) `
+        'external connection with a held PodWin owner'
+
+    $script:phase = 'disconnect the external session before connecting PodWin'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionStatusName (Get-ExpectedUiText (Get-ResourceValue 'SessionStatusRunningDetached'))
+    Assert-Calls 2 $externalConnectTrace
+    Open-SessionFlyout
+    $null = Wait-ForUi {
+        $picker = Find-VisibleSessionFlyoutElement 'SessionPicker'
+        $picker -and $picker.GetCurrentPattern(
+            [System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection().Count -eq 0
+    } 'external picker selection cleared by Disconnect'
+    Write-Host 'PASS: ImagePull Disconnect cleared the external picker selection.'
+
+    $script:phase = 'connect the owned session after Disconnect'
+    Invoke-Button 'ConnectButton'
+    $ownedConnectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $ownedConnectTitle } 'owned connection consent after external disconnect'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'owned connection consent after external disconnect'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $switchTrace
+    Assert-SessionStatusName $ownedConnectedName
+    Write-Host 'PASS: ImagePull Disconnect -> Connect switched external to the owned PodWin session.'
+    Assert-SessionFlyoutCapability `
+        $ownedConnectedName `
+        (Get-ExpectedUiText (Get-ResourceValue 'SessionCapabilityOwned')) `
+        '' `
+        'owned connection'
+    Save-ShellStatusScreenshots 'shell-status-owned' (
+        $ownedConnectedName)
+    Assert-SessionFlyoutActions -Present 'ObserveOwnedSessionButton', 'DisconnectButton', 'TerminateOwnedSessionButton' `
+        -Absent 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' 'connected owned flyout'
+    Assert-SessionFlyoutBadge (
+        $ownedConnectedBaseName) 'connected owned flyout'
+    Close-SessionFlyout
+
+    # Disconnect only clears the connection: the owned session is retained, so no runtime call or termination follows.
+    $script:phase = 'disconnect the owned session'
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    Assert-SessionFlyoutBadge (Get-ResourceValue 'SessionFlyoutBadgeDetachedRunning') 'disconnected owned flyout'
+    Assert-SessionFlyoutActions -Present 'ObserveOwnedSessionButton', 'ConnectButton', 'TerminateOwnedSessionButton' `
+        -Absent 'DisconnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' 'disconnected owned flyout'
+    Assert-Calls 2 $switchTrace
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name $ownedConnectTitle } 'reconnect consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectTrace
+    Assert-SessionStatusName $ownedConnectedName
+
+    $script:phase = 'owned image pull'
+    Set-DialogAppearance 'Light'
+    (Wait-ForUi { By-Id 'SessionStatusButton' } 'the focus anchor').SetFocus()
+    Select-Navigation 'NavigateImages' 'Images navigation for owned image pull'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        if ($open -and $open.Current.Name -ceq $idlePullName) { $open }
+    } "the Pull image button named '$idlePullName' while idle"
+    $lightAccentFill = Measure-CommandPaletteAccentFill 'Light'
+    if (By-Id 'ImagePullReference') {
+        throw 'The Pull image dialog must stay closed until the Pull image button is invoked.'
+    }
+    $pullReference = Open-ImagePullDialog $reference
+    $review = Wait-ForUi { By-Id 'ImagePullStart' } 'the image pull review button'
+    $expectedReviewName = Get-ExpectedUiText (Get-ResourceValue 'ImagePullDialog.PrimaryButtonText')
+    if ($review.Current.Name -ne $expectedReviewName) {
+        throw "The image pull review button read '$($review.Current.Name)'."
+    }
+    $expectedPullHelp = Get-ExpectedUiText (
+        Get-ResourceValue 'ImagePullReference.AutomationProperties.HelpText')
+    if ($pullReference.Current.HelpText -ne $expectedPullHelp) {
+        throw 'The image reference field did not announce the separate confirmation.'
+    }
+    $script:phase = 'image pull signpost'
+    $signpost = Wait-ForUi { By-Id 'ImagePullSignpost' } 'the image pull signpost'
+    $dialogParts = Wait-ForUi { Get-DialogParts } 'the Pull image dialog card'
+    $dialogCardBounds = $dialogParts.Host.Current.BoundingRectangle
+    $referenceBounds = $pullReference.Current.BoundingRectangle
+    $signpostBounds = $signpost.Current.BoundingRectangle
+    $reviewBounds = $review.Current.BoundingRectangle
+    $closeButton = Wait-ForUi { By-Id 'CloseButton' } 'the Pull image dialog Close button'
+    $closeBounds = $closeButton.Current.BoundingRectangle
+    Assert-VisibleBounds $signpost $dialogCardBounds 'the image pull signpost in the dialog card' -UseRoundingTolerance
+    $overlaps = Assert-ImagePullSignpostNoOverlap `
+        $signpostBounds $referenceBounds $reviewBounds $closeBounds
+    if ($PseudoLocale) {
+        $textPattern = $signpost.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern)
+        $lineRects = @($textPattern.DocumentRange.GetBoundingRectangles())
+        $uniqueTops = @($lineRects | ForEach-Object { [math]::Round($_.Top) } | Sort-Object -Unique)
+        if ($uniqueTops.Count -lt 2) { throw "Pseudo-locale ImagePullSignpost wrapped to only $($uniqueTops.Count) line(s)." }
+    }
+    Write-Host "MEASURED: image pull signpost card=$dialogCardBounds; signpost=$signpostBounds; reference=$referenceBounds; review=$reviewBounds; close=$closeBounds; overlaps=$($overlaps.Reference),$($overlaps.Review),$($overlaps.Close)."
+    Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
+    Save-DetailsScreenshot 'image-pull-signpost'
+    Assert-Calls 2 $connectTrace
+    Invoke-Button 'ImagePullStart'
+    $pullConsentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationTitle')
+    $pullConsentMessage = (Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationMessage')) -f `
+        $reference, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title'
+    $null = Wait-ForUi { By-Name $pullConsentMessage } 'pull consent names the exact reference'
+    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the image-pull Close button'
+    Assert-ConsentTone 'Image pull consent'
+    Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Light' $lightAccentFill
+    Invoke-Button 'CloseButton'
+    Assert-Calls 2 $connectTrace
+    $pullCompleted = Get-ExpectedUiText (Get-ResourceValue 'ImagePullSucceeded')
+    if (By-Name $pullCompleted) { throw 'Declined pull reported completion.' }
+
+    # Cancel on the Pull image dialog closes it without opening consent or dispatching anything.
+    $null = Open-ImagePullDialog $reference
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ImagePullReference') } 'the Pull image dialog closed after Cancel'
+    if (Visible-Name $pullConsentTitle) { throw 'Cancel on the Pull image dialog opened the consent dialog.' }
+    Assert-Calls 2 $connectTrace
+
+    # Declining Check state is zero-dispatch and leaves an unrelated shell notice that the next confirmed pull must not clear.
+    $declinedMessage = Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchConsentDeclined')
+    Open-SessionContext
+    Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
+    $observeTitle = (Get-ExpectedUiText (Get-ResourceValue 'OwnedSessionObserveTitle')) -f 'PodWin', 70
+    $null = Wait-ForUi { Visible-Name $observeTitle } 'check-state consent title (decline)'
+    Invoke-Button 'CloseButton'
+    Assert-Calls 2 $connectTrace
+    Write-Host 'PASS: Check state consent declined with no session flyout and no runtime dispatch.'
+    # Owned-session state is Informational, so the shell Notice InfoBar (Warning/Error only) does not show it; read the flyout instead.
+    $null = Read-OwnedStatus $declinedMessage 'declined check state (before the confirmed pull)'
+    Close-SessionFlyout
+
+    $null = Open-ImagePullDialog $reference
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (confirm)'
+    Invoke-Button 'PrimaryButton'
+    $done = Wait-ForUi { By-Name $pullCompleted } 'pull completion status'
+    # The confirmed pull must leave the unrelated owned-session state message intact; close the flyout so it cannot obscure later checks.
+    $null = Read-OwnedStatus $declinedMessage 'after the confirmed pull'
+    Close-SessionFlyout
+    Assert-StatusText $done $viewport 'pull completion status'
+    $completedOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice'
+    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeSucceededTitle')) `
+        $pullCompleted 'completed pull'
+    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the inline refresh in the completed result'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesInventoryStatus'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the completed pull outcome'
+    $failedOperation = Get-ExpectedUiText 'failed operation'
+    $null = Wait-ForUi {
+        $snapshot = By-Id 'SnapshotText'
+        $staleAfterPull = Get-ExpectedUiText (Get-ResourceValue 'ShellSnapshotStaleAfterPull')
+        $staleAfterPullParts = $staleAfterPull -split '\{0:g\}', 2
+        $snapshot -and
+            $snapshot.Current.Name.Contains($staleAfterPullParts[0]) -and
+            $snapshot.Current.Name.Contains($staleAfterPullParts[1]) -and
+            -not $snapshot.Current.Name.Contains($failedOperation)
+    } 'the shell snapshot marked stale after the completed pull without claiming failure'
+    # Scope self-checks: text present elsewhere in the window must not satisfy either matcher.
+    if (Test-ElementText (By-Id 'ImagePullOutcome') $declinedMessage) { throw 'The outcome matcher accepted the shell notice message from outside ImagePullOutcome.' }
+    if (Test-ShellNotice (Get-ExpectedUiText (Get-ResourceValue 'OwnedSessionStateNotice')) $pullCompleted) {
+        throw 'The shell notice matcher accepted the pull status text from outside the notice.'
+    }
+    $null = Wait-InViewport { By-Id 'ImagesPullOpenButton' } 'the Pull image button in the completed framing'
+    $null = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the pull completed result notice in the completed framing'
+    $null = Wait-ForUi {
+        $chain = Get-ViewportChain (By-Id 'ImagePullOutcome')
+        $inside = @('ImagesPullOpenButton', 'ImagePullOutcome') |
+            Where-Object { Test-VisibleBounds (By-Id $_) $chain.Rect }
+        @($inside).Count -eq 2
+    } 'the Pull image button and result notice share one viewport'
+    Save-DetailsScreenshot 'image-pull-completed'
+    Assert-Calls 2 $pullTrace
+    if (By-Name 'example.invalid/podwin/pulled') { throw 'The pulled image appeared before inventory was refreshed.' }
+    Select-Navigation 'NavigateContainers' 'Containers after owned image pull'
+    $pullStaleWarning = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } 'stale Containers warning after image pull'
+    if ([string]::IsNullOrWhiteSpace($pullStaleWarning.Current.Name)) {
+        throw 'The Containers warning became stale with an empty accessible message after image pull.'
+    }
+    $containersStale = Get-ExpectedUiText (Get-ResourceValue 'ContainersStaleSnapshotAfterPull')
+    $containersStalePrefix = $containersStale.Substring(0, $containersStale.IndexOf('{0}'))
+    if ($pullStaleWarning.Current.Name.StartsWith(
+            (Get-ExpectedUiText 'Session stopped'), [StringComparison]::Ordinal) -or
+        -not $pullStaleWarning.Current.Name.StartsWith($containersStalePrefix,
+            [StringComparison]::Ordinal)) {
+        throw "Image pull used an untruthful stale Containers warning: '$($pullStaleWarning.Current.Name)'."
+    }
+    Save-DetailsScreenshot 'containers-stale-after-image-pull'
+    Assert-Calls 2 $pullTrace
+    Select-Navigation 'NavigateImages' 'Images after stale container warning check'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        if ($open -and $open.Current.IsEnabled -and $open.Current.Name -ceq $idlePullName) { $open }
+    } "the cached Pull image button restored its '$idlePullName' name"
+
+    # The result refresh is explicit and uses the same one-read path as the Images toolbar.
+    Invoke-Button 'ImagePullRefresh'
+    Assert-Calls 2 $refreshTrace
+    $imageList = Assert-InventoryViewport 'ImageInventory'
+    $row = Wait-ForUi {
+        $element = By-Name 'example.invalid/podwin/pulled'
+        if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+    } 'pulled image row inside the image inventory'
+    Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'pulled image row'
+    Write-Host "PASS: image pull declined without dispatch, then confirmed, completed, and listed after refresh; $refreshTrace"
+
+    $completed = $pullCompleted
+    $failTrace = "$refreshTrace,owned:image-pull-fail"
+    $cancelTrace = "$failTrace,owned:image-pull-cancel"
+    $finalTrace = "$cancelTrace,gate:Inventory,info,owned:containers,owned:images"
+    $failedNotice = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedImagePull')
+    $canceledStatus = Get-ExpectedUiText (Get-ResourceValue 'ImagePullCanceled')
+
+    $script:phase = 'owned image pull failure'
+    $null = Open-ImagePullDialog 'example.invalid/podwin/failing:fixture'
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (failure)'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Id 'ImagePullOutcome' } 'visible failure outcome'
+    $operationFailedTitle = Get-ExpectedUiText (Get-ResourceValue 'OperationFailedTitle')
+    $null = Wait-ForUi { Visible-Name $operationFailedTitle } 'visible failure outcome title'
+    $null = Wait-ForUi { By-Name $failedNotice } 'the honest image pull failure message'
+    $null = Wait-InViewport { By-Id 'ImagePullRefresh' } 'the failed pull refresh action'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesInventoryStatus'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the failed pull outcome'
+    Save-DetailsScreenshot 'image-pull-failed'
+    Assert-Calls 2 $failTrace
+    if (By-Name $completed) { throw 'A failed pull reported completion.' }
+
+    $script:phase = 'owned image pull cancellation'
+    Set-DialogAppearance 'Dark'
+    Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
+    $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
+    $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (decline before cancel)'
+    Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Dark' $darkAccentFill
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi {
+        -not (By-Id 'ImagePullOutcome') -and -not (By-Name $failedNotice)
+    } 'the declined new pull draft leaves no stale outcome'
+    Assert-Calls 2 $failTrace
+    $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
+    Invoke-Button 'ImagePullStart'
+    $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title (cancel)'
+    Invoke-Button 'PrimaryButton'
+    $progressFormat = Get-ExpectedUiText (Get-ResourceValue 'ImagePullProgressKnownFormatted')
+    $progressStage = Get-ExpectedUiText (Get-ResourceValue 'ImagePullStageDownloading')
+    $progressPrefix = ($progressFormat.Substring(0, $progressFormat.IndexOf('{1}'))) -f $progressStage
+    $null = Wait-ForUi { By-NamePrefix $progressPrefix } 'the in-flight pull progress'
+    $null = Wait-InViewport { By-Id 'ImagePullProgress' } 'the in-flight image pull progress bar'
+    $null = Wait-ForUi {
+        -not (By-Name $failedNotice) -and -not (Visible-Name $operationFailedTitle)
+    } 'the previous pull failure notice cleared on the confirmed retry'
+    Save-DetailsScreenshot 'image-pull-in-progress'
+    $null = Wait-ForUi {
+        $open = By-Id 'ImagesPullOpenButton'
+        $open -and -not $open.Current.IsEnabled -and $open.Current.Name -ceq $pullingPullName
+    } "Pull image disabled and named '$pullingPullName' while a pull is in flight"
+    Invoke-Button 'ImagePullCancel'
+    # The fake settles as soon as its token is cancelled and the activity strip then collapses Cancel, so the
+    # one-request waiting state is pinned by unit tests rather than polled here.
+    $null = Wait-ForUi { By-Name $canceledStatus } 'the shipped cancellation status'
+    $canceledOutcome = Wait-InViewport { By-Id 'ImagePullOutcome' } 'the cancellation result notice'
+    Assert-OutcomeText (Get-ExpectedUiText (Get-ResourceValue 'ImagePullOutcomeCanceledTitle')) `
+        $canceledStatus 'canceled pull'
+    $null = Wait-ForUi {
+        $status = By-Id 'ImagesInventoryStatus'
+        -not $status -or $status.Current.IsOffscreen
+    } 'the duplicate stale inventory sentence hidden behind the canceled pull outcome'
+    if ((Visible-Name $operationFailedTitle) -or (By-Name $failedNotice)) {
+        throw 'The previous pull failure notice reappeared after the cancellation settled.'
+    }
+    Save-DetailsScreenshot 'image-pull-canceled'
+    Assert-Calls 2 $cancelTrace
+    if (By-Name $completed) { throw 'A canceled pull reported completion.' }
+
+    Invoke-Button 'ImagesRefreshButton'
+    Assert-Calls 2 $finalTrace
+    $null = Assert-InventoryViewport 'ImageInventory'
+    if ((By-Name 'example.invalid/podwin/failing') -or (By-Name 'example.invalid/podwin/cancelable')) {
+        throw 'A failed or canceled pull appeared in the image inventory.'
+    }
+    Write-Host "PASS: failed pull showed the honest error and stayed unlisted; canceled pull showed the cancellation status and stayed unlisted; $finalTrace"
+
+    $script:phase = 'themed canceled image pull result'
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateImages' "Images navigation ($($theme.ToLowerInvariant()))"
+        $null = Wait-ForUi { By-Id 'ImagesPullOpenButton' } "the Pull image button ($($theme.ToLowerInvariant()))"
+        $null = Wait-InViewport { By-Id 'ImagePullOutcome' } "the canceled result notice ($theme)"
+        Save-DetailsScreenshot "image-pull-canceled-$($theme.ToLowerInvariant())"
+    }
+}

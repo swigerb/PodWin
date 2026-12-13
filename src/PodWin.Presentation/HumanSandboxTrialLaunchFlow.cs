@@ -1,0 +1,110 @@
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+internal enum HumanSandboxTrialLaunchOutcome
+{
+    Presented,
+    NotPresented,
+    BlockedByDialog
+}
+
+internal sealed class HumanSandboxTrialEntryPoint
+{
+    private int inProgress;
+
+    internal async Task<bool> TryRunAsync(Func<Task> run)
+    {
+        if (Interlocked.Exchange(ref inProgress, 1) != 0)
+            return false;
+        try
+        {
+            await run();
+            return true;
+        }
+        finally
+        {
+            Volatile.Write(ref inProgress, 0);
+        }
+    }
+}
+
+internal sealed class HumanSandboxTrialResultState
+{
+    private HumanSandboxTrialViewModel? viewModel;
+    private string? reference;
+
+    internal bool HasTrial => viewModel is not null;
+    internal bool CanStop => viewModel?.CanStop == true;
+
+    internal void Retain(HumanSandboxTrialViewModel trial, string trialReference)
+    {
+        viewModel = trial;
+        reference = trialReference;
+    }
+
+    internal bool Contains(HumanSandboxTrialViewModel trial) =>
+        ReferenceEquals(viewModel, trial);
+
+    internal Task<bool> OpenAsync(
+        Func<HumanSandboxTrialViewModel, string, Task<bool>> show)
+    {
+        var current = viewModel;
+        var currentReference = reference;
+        return current is null || currentReference is null
+            ? Task.FromResult(false)
+            : show(current, currentReference);
+    }
+}
+
+public static class HumanSandboxTrialLaunchFlow
+{
+    // Refuses before any image inspection when the trial is not qualified.
+    internal static async Task<(string? UnavailableText, HumanSandboxTrialImage? Image)> InspectIfQualifiedAsync(
+        IUiStrings strings,
+        IHumanSandboxTrialAvailability? availability,
+        ImageSummary summary,
+        Action onQualified,
+        Func<CancellationToken, Task<ImageInspect>> inspect,
+        CancellationToken cancellationToken)
+    {
+        if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } unavailable)
+            return (unavailable, null);
+        onQualified();
+        return (null, HumanSandboxTrialImage.From(summary, await inspect(cancellationToken)));
+    }
+
+    internal static bool TrySelectReference(HumanSandboxTrialImage image, out string? reference) =>
+        image.TrySelectReference(out reference);
+
+    internal static bool WasPresented(bool presenterAccepted, bool dialogOpened) =>
+        presenterAccepted && dialogOpened;
+
+    internal static string InlineStatusKey(HumanSandboxTrialLaunchOutcome outcome) => outcome switch
+    {
+        HumanSandboxTrialLaunchOutcome.NotPresented => "ImagesTrialResultNotPresented",
+        HumanSandboxTrialLaunchOutcome.BlockedByDialog => "ImagesTrialDialogOpen",
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
+    };
+
+    internal static async Task<HumanSandboxTrialLaunchOutcome> RunAndShowResultAsync(
+        HumanSandboxTrialViewModel trial,
+        string reference,
+        HumanSandboxTrialResultState resultState,
+        Func<bool> isDialogOpen,
+        Func<HumanSandboxTrialViewModel, string, Task<bool>> showResult,
+        CancellationToken lifetimeToken)
+    {
+        lifetimeToken.ThrowIfCancellationRequested();
+        if (isDialogOpen())
+            return HumanSandboxTrialLaunchOutcome.BlockedByDialog;
+
+        await trial.RunCommand.ExecuteAsync(null);
+        lifetimeToken.ThrowIfCancellationRequested();
+
+        resultState.Retain(trial, reference);
+        return await showResult(trial, reference)
+            ? HumanSandboxTrialLaunchOutcome.Presented
+            : HumanSandboxTrialLaunchOutcome.NotPresented;
+    }
+}

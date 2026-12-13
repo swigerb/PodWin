@@ -83,7 +83,7 @@ public sealed class DocsContractTests
     public void KillSwitchDocsDescribeCancelAndConfirmActionsNotAConsentDialog()
     {
         var development = Flat(Read("docs", "development.rst"));
-        var harness = Read("tools", "Test-Startup.ps1");
+        var harness = HarnessSource.ReadSource();
 
         Assert.Contains("leaves the focused Kill Switch action uninvoked or cancels it", development);
         Assert.Contains("confirms exactly that row by keyboard", development);
@@ -1987,13 +1987,51 @@ public sealed class DocsContractTests
     }
 
     [Fact]
-    public void SecurityPolicyCoversSandboxMcpAndKeepsRouteUnverified()
+    public void SecurityPolicyCoversSandboxMcpAndPrivateAdvisoryRoute()
     {
         var security = Read("SECURITY.md");
+        var flatSecurity = Flat(security);
+        var support = Read("SUPPORT.rst");
+        var flatSupport = Flat(support);
+        var contributing = Read("CONTRIBUTING.rst");
+        var flatContributing = Flat(contributing);
+        var issueConfig = Read(".github", "ISSUE_TEMPLATE", "config.yml");
+        var flatIssueConfig = Flat(issueConfig);
+        const string advisoryUrl =
+            "https://github.com/swigerb/PodWin/security/advisories/new";
+
         Assert.Contains("## Security-relevant scope", security);
         Assert.Contains("MCP request handling", security);
-        Assert.Contains("No confidential reporting route is set up yet", security);
+        Assert.Contains(advisoryUrl, security);
+        Assert.True(security.Split('\n')
+            .Count(line => line.Contains(advisoryUrl, StringComparison.OrdinalIgnoreCase)) >= 2);
+        Assert.DoesNotContain("PLACEHOLDER", security, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(
+            "This security policy is not a production-readiness claim. It does not promise supported release lines, security-update lifetimes, or response and remediation deadlines.",
+            flatSecurity);
+        Assert.Contains("Do not send reports to guessed email addresses or unverified reporting links.",
+            security);
+        Assert.Contains(advisoryUrl, support);
+        Assert.Contains("We aim to acknowledge reports within 5 business days.", flatSecurity);
+        Assert.Contains("We target coordinated disclosure within 90 days.", flatSecurity);
+        Assert.Contains("These are goals, not guaranteed response or remediation deadlines.", flatSecurity);
         Assert.DoesNotMatch(@"[\w.+-]+@[\w-]+\.[\w.]+", security);
+        Assert.DoesNotContain("security@", security, StringComparison.OrdinalIgnoreCase);
+        foreach (var text in new[] { flatSecurity, flatSupport, flatContributing, flatIssueConfig })
+        {
+            Assert.DoesNotContain("No confidential reporting route is set up yet", text,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Once a route is verified", text,
+                StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.DoesNotContain("owner-verification", flatIssueConfig,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("support@", flatIssueConfig,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Never upload credentials", security);
+        Assert.Contains("environment files or values", security);
+        Assert.Contains("inspect payloads", security);
+        Assert.Contains("application/container logs", security);
         Assert.Contains("whether MCP was enabled for that launch", Flat(Read("SUPPORT.rst")));
         Assert.Contains("whether MCP was enabled for that launch", Read(".github", "ISSUE_TEMPLATE", "bug_report.yml"));
         Assert.Contains("whether MCP was enabled for that launch", Read(".github", "ISSUE_TEMPLATE", "support_question.yml"));

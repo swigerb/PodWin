@@ -5610,4 +5610,182 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SessionPickerDiscoveryFailed" xml:space="preserve"><value>No se pudieron detectar sesiones</value></data>
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Reinicia PodWin</value></data>
+
+  <data name="SandboxDestinationCount" xml:space="preserve">
+    <value>{0} of {1} destinations</value>
+    <comment>{0} = count; {1} = maximum (64).</comment>
+  </data>
+  <data name="SandboxDestinationName" xml:space="preserve">
+    <value>Allowed destination {0}</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationRemoveName" xml:space="preserve">
+    <value>Remove destination {0}</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationErrorEmpty" xml:space="preserve">
+    <value>Enter a host name, such as pypi.org.</value>
+  </data>
+  <data name="SandboxDestinationErrorUrl" xml:space="preserve">
+    <value>Enter only a host name, without https:// or a path.</value>
+  </data>
+  <data name="SandboxDestinationErrorIpAddress" xml:space="preserve">
+    <value>Enter a host name, not an IP address. PodWin doesn&#x27;t allow IP addresses.</value>
+  </data>
+  <data name="SandboxDestinationErrorPort" xml:space="preserve">
+    <value>Don&#x27;t include a port. PodWin allows only port 443.</value>
+  </data>
+  <data name="SandboxDestinationErrorNonAscii" xml:space="preserve">
+    <value>Enter international host names in their xn-- form.</value>
+  </data>
+  <data name="SandboxDestinationErrorWildcard" xml:space="preserve">
+    <value>A wildcard must be *. followed by a domain with at least two labels, such as *.example.com.</value>
+  </data>
+  <data name="SandboxDestinationErrorInvalid" xml:space="preserve">
+    <value>That isn&#x27;t a valid host name. Use letters, digits, hyphens, and dots, such as pypi.org.</value>
+  </data>
+  <data name="SandboxDestinationErrorDuplicate" xml:space="preserve">
+    <value>{0} is already allowed.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationErrorFull" xml:space="preserve">
+    <value>You can allow up to {0} destinations. Remove one first.</value>
+    <comment>{0} = maximum (64).</comment>
+  </data>
+  <data name="SandboxDestinationErrorBusy" xml:space="preserve">
+    <value>Settings are loading or saving. Try again in a moment.</value>
+  </data>
+  <data name="SandboxDestinationAdded" xml:space="preserve">
+    <value>{0} is allowed for new agent sandboxes.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationAddCanceled" xml:space="preserve">
+    <value>Nothing was added.</value>
+  </data>
+  <data name="SandboxDestinationRemoved" xml:space="preserve">
+    <value>{0} was removed. Running sandboxes keep their destinations until they stop.</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationNotSaved" xml:space="preserve">
+    <value>PodWin couldn&#x27;t save the destination list. Nothing was changed.</value>
+  </data>
+  <data name="SandboxDestinationAddTitle" xml:space="preserve">
+    <value>Allow agent sandboxes to reach {0}?</value>
+    <comment>{0} = destination entry.</comment>
+  </data>
+  <data name="SandboxDestinationAddWildcardTitle" xml:space="preserve">
+    <value>Allow agent sandboxes to reach every subdomain of {0}?</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationFieldDestination" xml:space="preserve">
+    <value>Destination</value>
+  </data>
+  <data name="SandboxDestinationFieldMatches" xml:space="preserve">
+    <value>Matches</value>
+  </data>
+  <data name="SandboxDestinationValueExact" xml:space="preserve">
+    <value>Only this exact host name</value>
+  </data>
+  <data name="SandboxDestinationValueWildcard" xml:space="preserve">
+    <value>Any host name that ends in .{0}, at any depth, but not {0} itself</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationFieldProtocol" xml:space="preserve">
+    <value>Protocol and port</value>
+  </data>
+  <data name="SandboxDestinationValueProtocol" xml:space="preserve">
+    <value>HTTPS (TLS) on port 443 only</value>
+  </data>
+  <data name="SandboxDestinationFieldAppliesTo" xml:space="preserve">
+    <value>Applies to</value>
+  </data>
+  <data name="SandboxDestinationValueNewSandboxes" xml:space="preserve">
+    <value>Agent sandboxes created after you allow it</value>
+  </data>
+  <data name="SandboxDestinationAddExplanation" xml:space="preserve">
+    <value>Programs in those sandboxes will be able to exchange data with this destination through PodWin. PodWin checks the host name and the TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent there. Agents can&#x27;t add destinations; only you can.</value>
+  </data>
+  <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
+    <value>A wildcard also allows host names you haven&#x27;t seen, including names created later by whoever controls {0}. PodWin doesn&#x27;t check whether {0} is a shared suffix such as co.uk. Allow it only if you trust everyone who can publish under that domain.</value>
+    <comment>{0} = wildcard domain.</comment>
+  </data>
+  <data name="SandboxDestinationAddPrimary" xml:space="preserve">
+    <value>Allow destination</value>
+  </data>
+  <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
+    <value>Allow wildcard</value>
+  </data>
+  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Ready to run the bounded sandbox trial.</value></data>
+  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>The human sandbox trial is unavailable because this channel or the explicit human admission route is unavailable.</value></data>
+  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Select a pullable image repository tag or repository digest. A local image ID is not a pull reference.</value></data>
+  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
+  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
+  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
+  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>The sandbox command timed out after dispatch.</value></data>
+  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>The sandbox command stop could not be confirmed.</value></data>
+  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>Run this bounded sandbox trial?</value></data>
+  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>Image pull reference</value></data>
+  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>Separate session</value></data>
+  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Network pull into a new sandbox session; the Images cache is not reused for this trial.</value></data>
+  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fixed command</value></data>
+  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Workload network</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Deny all</value></data>
+  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Sandbox lifetime</value></data>
+  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Command timeout</value></data>
+  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Command output limit</value></data>
+  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Cumulative output limit</value></data>
+  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} seconds</value><comment>{0} is the exact configured whole-second limit.</comment></data>
+  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only cat /etc/os-release, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
+  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Run trial</value></data>
+  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>The command completed with exit code 0.</value></data>
+  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>The command completed with observed exit code {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
+  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>The returned output was bounded and truncated.</value></data>
+  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>The command was canceled after dispatch; it may have run.</value></data>
+  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Sandbox creation was canceled. Creation did not report success, and PodWin cannot prove that no partial storage remains.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>The trial was canceled before creation. Nothing was created or run.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Stopping or cancellation does not delete retained sandbox storage; separate cleanup consent is required.</value></data>
+  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Sandbox stop was requested, but stopping has not been confirmed.</value></data>
+  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>The sandbox stop was confirmed.</value></data>
+  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>The stop operation was canceled before its outcome could be confirmed.</value></data>
+  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>The sandbox trial encountered an unexpected visible failure (0x{0:X8}). No fallback operation was attempted.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="HumanSandboxTrialConfirmationUnavailable" xml:space="preserve"><value>The specific human trial confirmation is unavailable. No sandbox operation can be dispatched.</value></data>
+  <data name="HumanSandboxTrialConsentRequired" xml:space="preserve"><value>The required sandbox consent was not granted for this exact operation.</value></data>
+  <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>The sandbox cumulative output budget is exhausted.</value></data>
+  <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>The sandbox token budget could not be satisfied.</value></data>
+  <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>The owned sandbox target was no longer found.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>The sandbox was created, but cancellation occurred before the command was dispatched.</value></data>
+  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Sandbox trial result</value></data>
+  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Image reference</value></data>
+  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>Exact image pull reference</value></data>
+  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>Trial status</value></data>
+  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial status</value></data>
+  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>Exit code</value></data>
+  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>Observed command exit code</value></data>
+  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>Standard output</value></data>
+  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard output</value></data>
+  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>Standard error</value></data>
+  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard error</value></data>
+  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>Output truncated</value></data>
+  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>Sandbox output was truncated</value></data>
+  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
+  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
+  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
+  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
+  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
+  <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>The trial did not start because another dialog is open. Close it, then choose Try in sandbox again.</value></data>
+  <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>The sandbox trial result is available, but its dialog could not be shown. Choose View sandbox trial result.</value></data>
+  <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>A previous sandbox trial still has a live sandbox. Choose View sandbox trial result to reach Stop before starting another trial.</value></data>
+  <data name="ImagesTrialResultOpen.Content" xml:space="preserve"><value>View sandbox trial result</value></data>
+  <data name="ImagesTrialResultOpen.AutomationProperties.Name" xml:space="preserve"><value>View sandbox trial result</value></data>
+  <data name="ImagesTrialResultOpen.AccessKey" xml:space="preserve"><value>B</value></data>
+  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
+  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
+  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
 </root>

@@ -119,7 +119,7 @@ public static class EnvironmentDiagnosticsText
             _ => throw new ArgumentOutOfRangeException(nameof(status), status, "Unknown capability status.")
         });
 
-    private static string CapabilityReason(IUiStrings strings, EnvironmentCapabilityReason reason) =>
+    internal static string CapabilityReason(IUiStrings strings, EnvironmentCapabilityReason reason) =>
         strings.GetString(reason switch
         {
             EnvironmentCapabilityReason.Reviewed => "EnvironmentCapabilityReasonReviewed",

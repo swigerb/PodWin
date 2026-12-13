@@ -33,6 +33,8 @@ function Replace-TypeName([byte[]] $Bytes, [string] $OldName, [string] $NewName)
     }
     finally { $pe.Dispose(); $stream.Dispose() }
 }
+$outerPrimaryFailure = $null
+$outerCleanupFailure = $null
 try {
     $cases = @(
         @{ Source = $ProductionAssembly; Mode = 'NativeSmoke'; Old = ''; New = ''; Expected = 'test-only runtime is absent' }
@@ -44,11 +46,19 @@ try {
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'PrivateSessionStorage'; New = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartup' }
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'DirectStartupRegistrationFacade'; New = 'NativeSmokeCrashPreview'; Expected = 'Test-only smoke type found in production payload: NativeSmokeCrashPreview' }
     )
-    $adapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+    $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
-        'SdkSandboxOwnerFactory', 'SdkRelayProcess', 'SystemEgressResolver', 'SocketEgressConnector',
+        'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
+        'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+    $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+        'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
+        'AgentMcpHost', 'AgentMcpController',
+        'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
+        'SystemEgressResolver', 'SocketEgressConnector',
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+    $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
     # since aa41975; NativeSmoke wires the real presentation consent dialog.
     # Every denied name must be a real Direct production type, so a misspelled entry cannot pass silently.
@@ -65,8 +75,90 @@ try {
     foreach ($type in $adapters) {
         if (-not ($production -ccontains $type)) { throw "Denied adapter is absent from production: $type" }
     }
+    foreach ($type in $independentRequiredAdapters) {
+        if (-not ($requiredAdapters -ccontains $type)) {
+            throw "Forbidden-adapter inventory is incomplete: required minimum missing $type"
+        }
+        if (-not ($adapters -ccontains $type)) {
+            throw "Mutation denylist is incomplete: required minimum missing $type"
+        }
+    }
     foreach ($type in $adapters) {
         $cases += @{ Source = $SmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = $type; Expected = "Production adapter found in native smoke: $type" }
+    }
+    $appServicesPath = Join-Path $repo 'src\PodWin.App\AppServices.cs'
+    $sourceBytes = [IO.File]::ReadAllBytes($appServicesPath)
+    $mutationOutput = Join-Path $scratchRoot 'real-dispatch-mutant'
+    $mutationPrimaryFailure = $null
+    $mutationCleanupFailures = @()
+    try {
+        $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
+        $marker = 'services.AddSingleton<AgentSandboxesViewModel>();'
+        $markerOffset = $sourceText.IndexOf($marker, [StringComparison]::Ordinal)
+        if ($markerOffset -lt 0) { throw 'Missing real-dispatch mutation anchor.' }
+        $insertionOffset = $sourceText.IndexOf('#endif', $markerOffset, [StringComparison]::Ordinal)
+        if ($insertionOffset -lt 0) { throw 'Missing real-dispatch mutation boundary.' }
+        $insertionOffset += '#endif'.Length
+        $lineEnding = if ($sourceText.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $registration = @(
+            '#if PODWIN_UI_SMOKE',
+            '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
+            '#endif'
+        ) -join $lineEnding
+        $mutatedText = $sourceText.Insert($insertionOffset, "$lineEnding$registration")
+        [IO.File]::WriteAllText($appServicesPath, $mutatedText, [Text.UTF8Encoding]::new($false))
+
+        $rid = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+            'X64' { 'win-x64' }
+            'Arm64' { 'win-arm64' }
+            default { throw "Unsupported native-smoke architecture: $_" }
+        }
+        & dotnet publish 'src\PodWin.App\PodWin.App.csproj' -c NativeSmoke -r $rid `
+            --no-restore -warnaserror -o $mutationOutput
+        if ($LASTEXITCODE -ne 0) { throw "Real-dispatch mutation did not compile: $LASTEXITCODE" }
+        $expected = 'Production adapter found in native smoke: WslcSandboxManager'
+        $failure = $null
+        try {
+            & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode NativeSmoke
+        }
+        catch { $failure = $_.Exception.Message }
+        if (-not $failure -or -not $failure.Contains($expected)) {
+            throw "Smoke boundary missed compiling real-dispatch regression: $expected"
+        }
+        Write-Output "DETECTED (killed): $expected"
+    }
+    catch {
+        $mutationPrimaryFailure = $_
+    }
+    finally {
+        try {
+            [IO.File]::WriteAllBytes($appServicesPath, $sourceBytes)
+        }
+        catch {
+            $mutationCleanupFailures += $_
+        }
+        try {
+            if (Test-Path -LiteralPath $mutationOutput) {
+                Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction Stop
+                if (Test-Path -LiteralPath $mutationOutput) {
+                    throw "Cleanup failed; path still exists: $mutationOutput"
+                }
+            }
+        }
+        catch {
+            $mutationCleanupFailures += $_
+        }
+    }
+    if ($mutationPrimaryFailure) {
+        if ($mutationCleanupFailures.Count -gt 0) {
+            $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+            throw "$($mutationPrimaryFailure.Exception.Message)`nCleanup also failed:`n$cleanupMessages"
+        }
+        throw $mutationPrimaryFailure
+    }
+    if ($mutationCleanupFailures.Count -gt 0) {
+        $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+        throw "Cleanup failed:`n$cleanupMessages"
     }
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
@@ -80,4 +172,28 @@ try {
         Write-Output "DETECTED (killed): $($case.Expected)"
     }
 }
-finally { Remove-Item -LiteralPath $scratch -Force }
+catch {
+    $outerPrimaryFailure = $_
+}
+finally {
+    try {
+        if (Test-Path -LiteralPath $scratch) {
+            Remove-Item -LiteralPath $scratch -Force -ErrorAction Stop
+            if (Test-Path -LiteralPath $scratch) {
+                throw "Cleanup failed; path still exists: $scratch"
+            }
+        }
+    }
+    catch {
+        $outerCleanupFailure = $_
+    }
+}
+if ($outerPrimaryFailure) {
+    if ($outerCleanupFailure) {
+        throw "$($outerPrimaryFailure.Exception.Message)`nCleanup also failed: $($outerCleanupFailure.Exception.Message)"
+    }
+    throw $outerPrimaryFailure
+}
+if ($outerCleanupFailure) {
+    throw "Cleanup failed: $($outerCleanupFailure.Exception.Message)"
+}

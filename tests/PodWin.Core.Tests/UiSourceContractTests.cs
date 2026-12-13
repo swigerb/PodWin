@@ -8,6 +8,8 @@ public sealed class UiSourceContractTests
 {
     private static readonly XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static string NormalizeWhitespace(string value) =>
+        Regex.Replace(value, @"\s+", " ").Trim();
     private static readonly string[] destinations =
         ["Containers", "Images", "Volumes", "Networks", "Compose", "Environment", "Settings", "AgentSandboxes"];
     private static readonly string[] autoRows = ["Auto", "Auto"];
@@ -113,9 +115,17 @@ public sealed class UiSourceContractTests
         Assert.Empty(notice.Descendants(presentation + "ScrollViewer"));
         Assert.Contains("hasSettingsNotice || hasActionNotice ?",
             visibility, StringComparison.Ordinal);
+        Assert.Contains(
+            "hasSettingsNotice || hasActionNotice ? Visibility.Visible : Visibility.Collapsed",
+            NormalizeWhitespace(visibility),
+            StringComparison.Ordinal);
         Assert.Contains("ShellActionNotices.MaxHeight =", source, StringComparison.Ordinal);
         Assert.Contains("ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight)",
             source, StringComparison.Ordinal);
+        Assert.Contains(
+            "ShellActionNotices.MaxHeight = ShellNoticeLayout.MaximumHeight(PageLayoutGrid.ActualHeight, reservedHeight);",
+            NormalizeWhitespace(source),
+            StringComparison.Ordinal);
         Assert.Contains("PageHeader.ActualHeight + PageCommandLayout.ActualHeight", source,
             StringComparison.Ordinal);
         foreach (var elementName in new[] { "PageLayoutGrid", "PageHeader", "PageCommandLayout" })
@@ -131,6 +141,7 @@ public sealed class UiSourceContractTests
     [InlineData(0, 0, 48)]
     [InlineData(double.NaN, 0, 48)]
     [InlineData(600, double.NaN, 48)]
+    [InlineData(double.PositiveInfinity, 0, 48)]
     public void ShellNoticeLayoutReservesContentHeight(
         double pageHeight, double reservedHeight, double expected)
     {

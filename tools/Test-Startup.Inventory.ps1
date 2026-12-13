@@ -1,0 +1,874 @@
+﻿function Get-ListItems($List) {
+    if ($null -eq $List) { return @() }
+    $deadline = [DateTime]::UtcNow.AddSeconds(2)
+    while ($true) {
+        $condition = [System.Windows.Automation.AndCondition]::new(
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::ListItem),
+            [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::IsOffscreenProperty, $false))
+        try {
+            return @($List.FindAll([System.Windows.Automation.TreeScope]::Children, $condition))
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            if ([DateTime]::UtcNow -ge $deadline) { throw }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+
+function Get-RealizedListItems($List) {
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
+    @($List.FindAll([System.Windows.Automation.TreeScope]::Children, $condition))
+}
+
+function Assert-ImageRealizedRowMinimum(
+    $List,
+    [int] $Minimum,
+    [string] $Description) {
+    $proof = Wait-ForUi {
+        $viewport = $List.Current.BoundingRectangle
+        $visibleRows = @(Get-RealizedListItems $List | Where-Object {
+            Test-VisibleBounds $_ $viewport
+        })
+        $visibleAction = $null
+        foreach ($row in $visibleRows) {
+            $action = Find-DescendantByIdPrefix $row 'ImagesRowActions_'
+            if ($action -and (Test-VisibleBounds $action $viewport)) {
+                $visibleAction = $action
+                break
+            }
+        }
+        if ($visibleRows.Count -ge $Minimum -and $visibleAction) {
+            [pscustomobject]@{
+                Rows = $visibleRows
+                Action = $visibleAction
+                Viewport = $viewport
+            }
+        }
+    } "$Description to show at least $Minimum image rows and a row action in the list viewport"
+    $scaleLabel = if ($scale -and $scale.TextText) { $scale.TextText } else { 'unreported' }
+    $windowBounds = $window.Current.BoundingRectangle
+    $summary = 'PASS: {0} has {1} wholly visible image rows and an on-screen row action ' +
+        '(minimum {2}); TextScale={3}; Window={4:F0}x{5:F0}; Viewport={6:F0}x{7:F0}.'
+    Write-Host ($summary -f $Description, $proof.Rows.Count, $Minimum, $scaleLabel,
+        $windowBounds.Width, $windowBounds.Height, $proof.Viewport.Width, $proof.Viewport.Height)
+}
+
+function Get-RowTexts($Row) {
+    $text = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+    @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $text) | ForEach-Object { $_.Current.Name })
+}
+
+function Find-RowByText($List, [string] $RowText) {
+    foreach ($item in Get-ListItems $List) {
+        if ((Get-RowTexts $item) -contains $RowText) { return $item }
+    }
+}
+
+function Test-FocusOnRow([string] $RowText) {
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if (-not $focused -or -not (Test-PodWinOwnedElement $focused)) { return $false }
+        if ($focused.Current.Name -eq $RowText) { return $true }
+        (Get-RowTexts $focused) -contains $RowText
+    } catch { $false }
+}
+
+function Wait-ForStableOffset([string] $ListId) {
+    $state = @{ Last = $null }
+    $stableState = Wait-ForUi {
+        $title = By-Id 'PageTitle'
+        $offset = if ($title) { Get-InventoryOffset $title.Current.ItemStatus $ListId }
+        $stable = $null -ne $offset -and $null -ne $state.Last -and $offset -eq $state.Last
+        $state.Last = $offset
+        if ($stable) { [pscustomobject]@{ Offset = $offset } }
+    } "a stable $ListId scroll offset"
+    $stableState.Offset
+}
+
+function Set-RefreshAnchorClippedAtBottom(
+        [string] $ListId, [string] $RowAutomationId, [string] $RowText, [double] $ClippedFraction) {
+    $null = Wait-ForStableOffset $ListId
+    $state = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        $title = By-Id 'PageTitle'
+        $viewport = if ($title) { Get-InventoryViewport $title.Current.ItemStatus $ListId }
+        $scrollable = if ($title) { Get-InventoryScrollableHeight $title.Current.ItemStatus $ListId }
+        $extent = if ($title) { Get-InventoryExtentHeight $title.Current.ItemStatus $ListId }
+        if ($currentList -and $currentRow -and $viewport -and $null -ne $scrollable -and $scrollable -gt 0 -and
+            $null -ne $extent -and $extent -gt 0) {
+            [pscustomobject]@{
+                List = $currentList; ViewportHeight = $viewport.Height; Scrollable = $scrollable; Extent = $extent
+            }
+        }
+    } "$ListId clipped refresh anchor geometry"
+    $visibleFraction = 1.0 - $ClippedFraction
+    $indexMatch = [regex]::Match($RowText, '\d{4}$', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    if (-not $indexMatch.Success) { throw "$ListId clipped anchor '$RowText' has no synthetic row index." }
+    $rowIndex = [int]$indexMatch.Value
+    $rowHeightDip = $state.Extent / 1000
+    $desiredOffset = [Math]::Max([double]0, [Math]::Min(
+        [double]$state.Scrollable,
+        [double](($rowIndex * $rowHeightDip) - $state.ViewportHeight + ($visibleFraction * $rowHeightDip))))
+    Write-Host "MEASURED: $ListId clipped target row=$RowText, viewport=$($state.ViewportHeight) DIP, targetOffset=$desiredOffset."
+    $scroll = $state.List.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll,
+        100.0 * $desiredOffset / $state.Scrollable)
+    $settled = Wait-ForStableOffset $ListId
+    $clipped = Wait-ForUi {
+        $currentList = By-Id $ListId
+        $currentRow = if ($currentList) { Find-RowByText $currentList $RowText } else { $null }
+        if (-not $currentRow -and $currentList -and $RowAutomationId) { $currentRow = By-Id $RowAutomationId }
+        if (-not $currentList -or -not $currentRow) { return }
+        $currentBounds = $currentRow.Current.BoundingRectangle
+        $fullRowHeight = $rowHeightDip * (Get-NativeScale).Rasterization
+        $fraction = [Math]::Max([double]0, [Math]::Min(
+            [double]1,
+            [double](($currentList.Current.BoundingRectangle.Bottom - $currentBounds.Top) / $fullRowHeight)))
+        if ([Math]::Abs($fraction - $visibleFraction) -le 0.15) {
+            [pscustomobject]@{ VisibleFraction = $fraction }
+        }
+    } "$ListId row clipped at the bottom by $([int]($ClippedFraction * 100)) percent"
+    Write-Host "MEASURED: $ListId clipped anchor visible=$([Math]::Round($clipped.VisibleFraction * 100, 1)) percent; offset=$settled."
+    $settled
+}
+
+function Test-ContainerCaptionText([string] $Actual, [string] $CountText, [switch] $LastKnown) {
+    $expected = 'Snapshot · ' + $CountText
+    if ($LastKnown) { $expected += ' (last known)' }
+    $Actual.StartsWith($expected + ' · ', [StringComparison]::Ordinal) -or
+        [string]::Equals($Actual, $expected, [StringComparison]::Ordinal)
+}
+
+function Wait-ContainerCaption([string] $CountText, [string] $Description, [switch] $LastKnown) {
+    Wait-ForUi {
+        $caption = By-Id 'ContainersInventoryCount'
+        if ($caption -and -not $caption.Current.IsOffscreen -and
+            (Test-ContainerCaptionText $caption.Current.Name $CountText -LastKnown:$LastKnown)) {
+            $caption
+        }
+    } $Description
+}
+
+function Assert-FilterStep($List, $Filter, $Count, [string] $Query, [string] $CountText, [string] $FirstRow) {
+    $listBounds = $List.Current.BoundingRectangle
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    $Filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Query)
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $countMs = $null
+    while ($true) {
+        Assert-Running
+        if ($null -eq $countMs -and (Test-ContainerCaptionText $Count.Current.Name $CountText)) {
+            $countMs = $watch.ElapsedMilliseconds
+        }
+        if ($null -ne $countMs) {
+            $row = Find-RowByText $List $FirstRow
+            if ($row -and (Test-VisibleBounds $row $listBounds)) { break }
+        }
+        if ([DateTime]::UtcNow -ge $deadline) {
+            [Console]::Error.WriteLine("Filter '$Query': count text '$($Count.Current.Name)' (wanted '$CountText'), first row '$FirstRow' not visible.")
+            throw 'Native UI assertion timed out.'
+        }
+        Start-Sleep -Milliseconds 5
+    }
+    $rowMs = $watch.ElapsedMilliseconds
+    Write-Host "MEASURED: filter '$Query' count=$countMs ms; first-row=$rowMs ms (UIA-observed upper bound; 1000 synthetic rows)"
+    if ($rowMs -gt 1000) { throw "Filtering '$Query' took $rowMs ms to show its first row (limit 1000 ms)." }
+}
+
+function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
+        [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
+        [switch] $FocusRefreshButton) {
+    $list = Wait-ForUi { By-Id $ListId } "$ListId inventory list before refresh retention"
+    $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
+    $null = Wait-ForStableOffset $ListId
+    $viewport = $list.Current.BoundingRectangle
+    $centerY = $viewport.Top + $viewport.Height / 2
+    $row = Get-ListItems $list | Where-Object { Test-VisibleBounds $_ $viewport } |
+        Sort-Object { $b = $_.Current.BoundingRectangle; [Math]::Abs($b.Top + $b.Height / 2 - $centerY) } |
+        Select-Object -First 1
+    if (-not $row) { throw "$Label list has no fully visible row after scrolling." }
+    $rowText = Get-RowTexts $row | Where-Object { $_ -match $RowPattern } | Select-Object -First 1
+    if (-not $rowText) { throw "$Label middle row has no text matching $RowPattern." }
+    if ($rowText -match '^smoke-(web-)?0000$') { throw "$Label list did not scroll; the middle row is the first row." }
+    $rowAutomationId = [string]$row.Current.AutomationId
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $clippedRefreshAnchor = $MinimumSize -and $ListId -eq 'ContainerInventory'
+    if (-not $clippedRefreshAnchor -and
+            $row.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+        $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    $row.SetFocus()
+    $null = Wait-ForUi {
+        $current = Find-RowByText $list $rowText
+        $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
+            (Test-FocusOnRow $rowText)
+    } "$Label row $rowText selected and focused"
+    if ($SelectionAutomationId) {
+        $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
+        if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {
+            throw 'ContainerSelectionCount must stay absent for a single selection.'
+        }
+    }
+    $expected = if ($clippedRefreshAnchor) {
+        Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50
+    }
+    else {
+        Wait-ForStableOffset $ListId
+    }
+
+    $refresh = Wait-ForUi { $element = & $FindRefresh; if ($element -and $element.Current.IsEnabled) { $element } } "$Label refresh button"
+    if ($refresh.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
+        $refresh.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
+    }
+    $null = Wait-ForUi { Test-VisibleBounds (& $FindRefresh) $window.Current.BoundingRectangle } "$Label refresh button visible"
+    if ($FocusRefreshButton) {
+        $refresh.SetFocus()
+        $null = Wait-ForUi {
+            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+            $focused -and $focused.Current.AutomationId -eq 'RefreshButton'
+        } `
+            "$Label refresh button focused before invoke"
+    }
+    # The default path invokes without SetFocus; the explicit variant covers the mouse path.
+    $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Assert-Calls $Calls $Trace
+    $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
+    if ($ReadyText) {
+        if ($ListId -eq 'ContainerInventory') {
+            $null = Wait-ContainerCaption $ReadyText "$Label count '$ReadyText'"
+        }
+        else {
+            $null = Wait-ForUi { Visible-Name $ReadyText } "$Label count '$ReadyText'"
+        }
+    }
+
+    try {
+        $actual = Wait-ForStableOffset $ListId
+        $retainedState = Wait-ForUi {
+            try {
+                $currentList = By-Id $ListId
+                $retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }
+                if (-not $retainedRow -and $currentList) { $retainedRow = Find-RowByText $currentList $rowText }
+                if (-not $retainedRow) { return }
+                $retainedSelection = [bool]$retainedRow -and $retainedRow.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+                [pscustomobject]@{
+                    Row = $retainedRow; Selected = $retainedSelection
+                }
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        } "$Label retained row after refresh"
+    }
+    catch {
+        $diagnosticLabel = ([string] $Label) -replace '[\r\n;]', ' '
+        $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+        [Console]::Error.WriteLine(
+            "RefreshRetentionSettleFailed; Label=$diagnosticLabel; Phase=$diagnosticPhase")
+        throw
+    }
+    $current = $retainedState.Row
+    $selected = $retainedState.Selected
+    $focusOk = Test-FocusOnRow $rowText
+    $selectionVisible = -not $SelectionAutomationId -or [bool](By-Id $SelectionAutomationId)
+    # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
+    $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
+        [Math]::Abs($actual - $expected)
+    }
+    $sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0
+    if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
+        $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+        $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
+        [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
+        [Console]::Error.WriteLine("RefreshRetentionFailed; Label=$Label; Focused=$focusedDetails; FocusOnRow=$focusOk")
+        throw "$Label unchanged refresh lost scroll offset, focus, or selection."
+    }
+    Write-Host "PASS: $Label unchanged refresh kept offset=$actual, focus and selection on $rowText."
+}
+
+function Assert-FooterSnapshotText([string] $Scenario) {
+    $expectedPattern = if ($Scenario -eq 'LargeInventory') {
+        '^1,000 containers · 1,000 images · Read (?<Time>.+)$'
+    }
+    elseif ($Scenario -eq 'Default') {
+        '^1 container · 1 image · Read (?<Time>.+)$'
+    }
+    elseif ($Scenario -eq 'Owned') {
+        '^1 container · 0 images · Read (?<Time>.+)$'
+    }
+    else {
+        throw "Unknown footer snapshot scenario '$Scenario'."
+    }
+    $expected = if ($Scenario -eq 'LargeInventory') {
+        '1,000 containers · 1,000 images · Read …'
+    }
+    elseif ($Scenario -eq 'Default') {
+        '1 container · 1 image · Read …'
+    }
+    else {
+        '0 containers · 0 images · Read …'
+    }
+
+    $element = By-Id 'SnapshotText'
+    $actual = Get-UiDiagnosticValue {
+        if ($element) { [string]$element.Current.Name }
+    } '<missing>'
+    $match = [regex]::Match(
+        $actual,
+        $expectedPattern,
+        [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    $capturedTime = [System.DateTimeOffset]::MinValue
+    $timeValid = $match.Success -and [System.DateTimeOffset]::TryParse(
+        $match.Groups['Time'].Value,
+        [System.Globalization.CultureInfo]::CurrentCulture,
+        [System.Globalization.DateTimeStyles]::AllowWhiteSpaces,
+        [ref]$capturedTime)
+
+    if (-not $timeValid) {
+        $scenarioSafe = Get-UiDiagnosticValue { $Scenario } '<missing>'
+        $expectedSafe = Get-UiDiagnosticValue { $expected } '<missing>'
+        $actualSafe = Get-UiDiagnosticValue { $actual } '<missing>'
+        [Console]::Error.WriteLine("FooterSnapshotFailed; Scenario=$scenarioSafe; Expected=$expectedSafe; Actual=$actualSafe")
+        throw "FooterSnapshotFailed; Scenario=$scenarioSafe"
+    }
+
+    Write-Host "PASS: footer snapshot; Scenario=$Scenario; Text=$actual"
+}
+
+function Get-InventoryHeaderEdgeDeltas($HeaderBounds, $CellBounds) {
+    $leadingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    } else {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    }
+    $trailingDelta = if ($RightToLeft) {
+        [Math]::Abs($HeaderBounds.Left - $CellBounds.Left)
+    } else {
+        [Math]::Abs($HeaderBounds.Right - $CellBounds.Right)
+    }
+    [pscustomobject]@{
+        Leading = $leadingDelta
+        Trailing = $trailingDelta
+    }
+}
+
+function Assert-ImageHeaderSingleLine($LineHeights, $HeaderScale) {
+    $singleLineMaxDip = 24 * $HeaderScale.Text
+    $wrapped = @($LineHeights.GetEnumerator() |
+        Where-Object { $_.Value -gt $singleLineMaxDip } |
+        ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    $heights = @($LineHeights.GetEnumerator() |
+        Sort-Object Key | ForEach-Object { '{0}={1:F1}DIP' -f $_.Key, $_.Value })
+    Write-Host "MEASURED: Images headers single-line limit=$singleLineMaxDip DIP; heights=$($heights -join ', ')."
+    if ($wrapped.Count -gt 0) {
+        throw "Images headers exceeded one caption line: $($wrapped -join ', '); limit=$singleLineMaxDip DIP."
+    }
+    Write-Host 'PASS: every ImagesColumn header rendered on one line within the caption-line height limit.'
+}
+
+function Assert-InventoryHeaderColumnsAligned($HeaderId, $List, $Row) {
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $script:imageHeaderLineHeights = @{}
+        $imageHeaderLineHeights = @{}
+        $headerScale = Get-NativeScale
+        $textCondition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::Text)
+        $texts = @($Row.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition))
+        if ($texts.Count -lt 5) {
+            $rowId = if ($Row) { [string]$Row.Current.AutomationId } else { '<missing>' }
+            $rowName = if ($Row) { [string]$Row.Current.Name } else { '<missing>' }
+            [Console]::Error.WriteLine("InventoryHeaderRowCellsFailed; Header=$HeaderId; RowId=$rowId; RowName=$rowName; TextCount=$($texts.Count)")
+            throw "Images inventory row did not expose the five expected text cells; Header=$HeaderId; TextCount=$($texts.Count)."
+        }
+    }
+    switch ($HeaderId) {
+        'ContainerInventoryHeader' {
+            $cells = @(
+                @{ Header = 'ContainersColumnContainer';
+                   Prefix = 'ContainerNameCell_'; Label = 'Container' },
+                @{ Header = 'ContainersColumnState';
+                   Prefix = 'ContainerStateCell_'; Label = 'State' },
+                @{ Header = 'ContainersColumnPorts';
+                   Prefix = 'ContainerPortsCell_'; Label = 'Ports' },
+                @{ Header = 'ContainersColumnActions';
+                   Prefix = 'ContainerActionsCell_'; Label = 'Actions' }
+            )
+        }
+        'ImageInventoryHeader' {
+            $cells = @(
+                @{ Header = 'ImagesColumnRepository';
+                   Prefix = 'ImageRepositoryCell_'; Label = 'Repository' },
+                @{ Header = 'ImagesColumnTag';
+                   Prefix = 'ImageTagCell_'; Label = 'Tag' },
+                @{ Header = 'ImagesColumnId';
+                   Prefix = 'ImageIdCell_'; Label = 'ID' },
+                @{ Header = 'ImagesColumnCreated';
+                   Prefix = 'ImageCreatedCell_'; Label = 'Created' },
+                @{ Header = 'ImagesColumnSize';
+                   Prefix = 'ImageSizeCell_'; Label = 'Size' },
+                @{ Header = 'ImagesColumnUsage';
+                   Prefix = 'ImageUsageCell_'; Label = 'Usage' },
+                @{ Header = 'ImagesColumnActions';
+                   Prefix = 'ImagesRowActions_'; Label = 'Actions' }
+            )
+        }
+        'VolumeInventoryHeader' {
+            $cells = @(
+                @{ Header = 'VolumesColumnName';
+                   Prefix = 'VolumesNameCell_'; Label = 'Name' },
+                @{ Header = 'VolumesColumnDriver';
+                   Prefix = 'VolumesDriverCell_'; Label = 'Driver' },
+                @{ Header = 'VolumesColumnScope';
+                   Prefix = 'VolumesScopeCell_'; Label = 'Scope' },
+                @{ Header = 'VolumesColumnMountpoint';
+                   Prefix = 'VolumesMountpointCell_'; Label = 'Mountpoint' },
+                @{ Header = 'VolumesColumnSize';
+                   Prefix = 'VolumesSizeCell_'; Label = 'Size' },
+                @{ Header = 'VolumesColumnActions';
+                   Prefix = 'VolumesRowActionsCell_';
+                   DetailsCell = Find-DescendantByIdPrefix $Row 'VolumesRowDetails_';
+                   MoreCell = Find-DescendantByIdPrefix $Row 'VolumesRowActions_'; Label = 'Actions' }
+            )
+        }
+        default { throw "No inventory column map exists for $HeaderId." }
+    }
+
+    foreach ($column in $cells) {
+        if ($column.Prefix) {
+            $column.Cell = Wait-ForUi {
+                Find-DescendantByIdPrefix $Row $column.Prefix
+            } "$($column.Label) inventory row cell"
+        }
+        $header = Wait-ForUi { By-Id $column.Header } "$($column.Label) inventory column header"
+        if (-not $column.Cell) {
+            $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
+            $diagnosticLabel = ([string] $column.Label) -replace '[\r\n;]', ' '
+            [Console]::Error.WriteLine(
+                "InventoryHeaderCellMissing; Header=$diagnosticHeader; Label=$diagnosticLabel")
+            throw "$($column.Label) inventory row cell was not realized."
+        }
+        Assert-VisibleBounds $header $window.Current.BoundingRectangle "$($column.Label) inventory column header"
+        Assert-VisibleBounds $column.Cell $List.Current.BoundingRectangle "$($column.Label) inventory row cell"
+        $headerBounds = $header.Current.BoundingRectangle
+        $cellBounds = $column.Cell.Current.BoundingRectangle
+        $edgeDeltas = Get-InventoryHeaderEdgeDeltas $headerBounds $cellBounds
+        $leadingDelta = $edgeDeltas.Leading
+        $trailingDelta = $edgeDeltas.Trailing
+        if ($leadingDelta -gt 2 -or $trailingDelta -gt 2) {
+            $diagnosticHeader = ([string] $HeaderId) -replace '[\r\n;]', ' '
+            $diagnosticLabel = ([string] $column.Label) -replace '[\r\n;]', ' '
+            [Console]::Error.WriteLine(
+                "InventoryHeaderAlignmentFailed; Header=$diagnosticHeader; Label=$diagnosticLabel; LeadingDelta=$leadingDelta; TrailingDelta=$trailingDelta; HeaderBounds=$headerBounds; CellBounds=$cellBounds; Direction=$(if ($RightToLeft) { 'RightToLeft' } else { 'LeftToRight' })")
+            throw "$($column.Label) header and row differ by leading=$leadingDelta and trailing=$trailingDelta DIP."
+        }
+
+        if ($HeaderId -ceq 'ImageInventoryHeader') {
+            $script:imageHeaderLineHeights[$column.Header] = $headerBounds.Height
+            $imageHeaderLineHeights[$column.Header] =
+                $headerBounds.Height / $headerScale.Rasterization
+        }
+
+        if ($column.ContainsKey('DetailsCell')) {
+            if (-not $column.DetailsCell -or -not $column.MoreCell) {
+                throw "$($column.Label) inventory row actions were not realized."
+            }
+            $detailsBounds = $column.DetailsCell.Current.BoundingRectangle
+            $moreBounds = $column.MoreCell.Current.BoundingRectangle
+            if ($RightToLeft -and $detailsBounds.Left -lt $moreBounds.Right - 2) {
+                [Console]::Error.WriteLine(
+                    "InventoryActionsOrderFailed; Header=$HeaderId; Direction=RightToLeft; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds")
+                throw 'Details must sit to the right of More in a right-to-left inventory row.'
+            }
+            if (-not $RightToLeft -and $detailsBounds.Right -gt $moreBounds.Left + 2) {
+                [Console]::Error.WriteLine(
+                    "InventoryActionsOrderFailed; Header=$HeaderId; Direction=LeftToRight; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds")
+                throw 'Details must sit to the left of More in a left-to-right inventory row.'
+            }
+            Write-Host "MEASURED: Inventory actions; Header=$HeaderId; HeaderBounds=$headerBounds; CellBounds=$cellBounds; DetailsBounds=$detailsBounds; MoreBounds=$moreBounds"
+        }
+    }
+
+    if ($HeaderId -ceq 'ImageInventoryHeader') {
+        $oneLineHeight = ($script:imageHeaderLineHeights.Values | Measure-Object -Minimum).Minimum
+        $wrapped = @($script:imageHeaderLineHeights.GetEnumerator() |
+            Where-Object { $_.Value -gt $oneLineHeight + 1 } |
+            ForEach-Object { "$($_.Key)=$($_.Value)" })
+        if ($wrapped.Count -gt 0) {
+            throw "Images headers did not stay on one caption line: $($wrapped -join ', '); baseline=$oneLineHeight."
+        }
+        Assert-ImageHeaderSingleLine $imageHeaderLineHeights $headerScale
+        $script:imageHeaderLineHeights = $null
+    }
+}
+
+function Assert-H2cSelectedContainerHeaderAlignment([string] $Context) {
+    try {
+        $list = Wait-ForUi { By-Id 'ContainerInventory' } "$Context selected container inventory"
+        $row = Wait-ForUi { Find-RowByText $list 'smoke-web' } "$Context selected container row"
+        Assert-VisibleBounds $row $list.Current.BoundingRectangle "$Context selected container row"
+        $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $null = Wait-ForUi {
+            $candidate = Find-RowByText $list 'smoke-web'
+            if ($candidate -and $candidate.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+                $candidate
+            }
+        } "$Context container row selection"
+        $row = Wait-ForUi {
+            Find-RowByText $list 'smoke-web'
+        } "$Context selected container row after selection"
+        Assert-InventoryHeaderColumnsAligned 'ContainerInventoryHeader' $list $row
+    }
+    catch {
+        $marker = if ($Context -eq 'Maximize') {
+            'H2cMaximizeContainerHeaderFailed'
+        } else {
+            'H2cMinimumSizeContainerHeaderFailed'
+        }
+        [Console]::Error.WriteLine("$marker; Context=$Context; Error=$($_.Exception.Message)")
+        throw
+    }
+    Write-Host "PASS: $Context selected container row headers align within 2 DIP."
+}
+
+function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $ListId) {
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list"
+    $header = Wait-ForUi { By-Id $HeaderId } "$Label pinned inventory header"
+    Assert-VisibleBounds $header $window.Current.BoundingRectangle "$Label pinned inventory header"
+    $before = $header.Current.BoundingRectangle
+    $scroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    if (-not $scroll.Current.VerticallyScrollable) {
+        throw "$Label inventory did not overflow its sole inventory scrollport."
+    }
+    $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 50)
+    $null = Wait-ForStableOffset $ListId
+    $midpoint = Wait-ForUi {
+        try {
+            $currentList = By-Id $ListId
+            if (-not $currentList) { return }
+            $currentViewport = $currentList.Current.BoundingRectangle
+            $centerY = $currentViewport.Top + $currentViewport.Height / 2
+            $currentRow = Get-ListItems $currentList |
+                Where-Object { Test-VisibleBounds $_ $currentViewport } |
+                Sort-Object {
+                    $bounds = $_.Current.BoundingRectangle
+                    [Math]::Abs($bounds.Top + $bounds.Height / 2 - $centerY)
+                } | Select-Object -First 1
+            if ($currentRow) {
+                [pscustomobject]@{
+                    List = $currentList
+                    Viewport = $currentViewport
+                    Row = $currentRow
+                }
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception) -and
+                $_.Exception -isnot [System.Management.Automation.RuntimeException]) { throw }
+        }
+    } "$Label fully visible row after scrolling to its midpoint"
+    $list = $midpoint.List
+    $viewport = $midpoint.Viewport
+    $row = $midpoint.Row
+    $after = (Wait-ForUi { By-Id $HeaderId } "$Label header after scrolling").Current.BoundingRectangle
+    if ([Math]::Abs($before.Top - $after.Top) -gt 2 -or $after.Bottom -gt $viewport.Top + 2) {
+        throw "$Label header moved into or away from its pinned position while rows scrolled."
+    }
+    Assert-InventoryHeaderColumnsAligned $HeaderId $list $row
+    Write-Host "PASS: $Label column header stayed pinned and aligned at the midpoint of the virtualized list."
+}
+
+function Assert-CompactUnknownImageUsage($List) {
+    $viewport = $List.Current.BoundingRectangle
+    $rows = @(Get-ListItems $List | Where-Object {
+        $bounds = $_.Current.BoundingRectangle
+        (Test-VisibleBounds $_ $viewport) -and
+            $bounds.Top -gt $viewport.Top + 4 -and
+            $bounds.Bottom -lt $viewport.Bottom - 4
+    })
+    if ($rows.Count -lt 2) { throw 'Not enough visible image rows to prove uniform unknown-usage height.' }
+    $heights = @($rows | ForEach-Object { $_.Current.BoundingRectangle.Height })
+    if ((($heights | Measure-Object -Maximum).Maximum - ($heights | Measure-Object -Minimum).Minimum) -gt 1) {
+        [Console]::Error.WriteLine(
+            "ImageUsageRowHeightsFailed; Count=$($heights.Count); Heights=$($heights -join ',')")
+        throw "Unknown image usage produced mixed row heights: $($heights -join ', ')."
+    }
+    $usage = Wait-ForUi {
+        Get-ListItems $List | ForEach-Object {
+            Find-DescendantByIdPrefix $_ 'ImageUsage_'
+        } | Where-Object { $_ } | Select-Object -First 1
+    } 'one compact unknown image usage badge'
+    if ($usage.Current.Name -cne 'Usage unknown') {
+        throw "Unknown image usage displayed '$($usage.Current.Name)' instead of 'Usage unknown'."
+    }
+    $help = 'Image identity could not be resolved unambiguously.'
+    if ($usage.Current.HelpText -cne $help) {
+        throw "Unknown image usage help was '$($usage.Current.HelpText)', expected '$help'."
+    }
+    $row = $rows[0]
+    $repository = Find-DescendantByExactName $row (
+        (Get-RowTexts $row | Where-Object { $_ -match '^smoke-\d{4}$' } | Select-Object -First 1))
+    if (-not $repository -or $usage.Current.BoundingRectangle.Height -gt
+        $repository.Current.BoundingRectangle.Height + 8) {
+        throw 'Unknown image usage wrapped beyond one compact text line.'
+    }
+    Write-Host 'PASS: unknown image usage is one-line Usage unknown with localized help and uniform row height.'
+}
+
+function Assert-InventoryHeaderHidden([string] $Destination) {
+    $headers = @{
+        Containers = 'ContainerInventoryHeader'
+        Images = 'ImageInventoryHeader'
+        Volumes = 'VolumeInventoryHeader'
+    }
+    if (-not $headers.ContainsKey($Destination)) { return }
+    if (By-Id $headers[$Destination]) {
+        throw "$Destination inventory header is visible without a populated inventory."
+    }
+}
+
+function Assert-LargeInventory {
+    $item = Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item'
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Open-SessionFlyout
+    $pickerNow = By-Id 'SessionPicker'
+    if (-not ($pickerNow -and $pickerNow.Current.IsEnabled)) { Invoke-Button 'DiscoverButton' }
+    $picker = Wait-ForUi { $element = By-Id 'SessionPicker'; if ($element -and $element.Current.IsEnabled) { $element } } 'session picker'
+    $picker.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    $session = Wait-ForUi { By-Name 'UI smoke' } 'fake session'
+    $session.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-Button 'ConnectButton'
+    $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'connection consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 2 $connectedTrace
+    $null = Wait-ContainerCaption '1,000 of 1,000 containers' 'thousand-container count'
+    $script:phase = 'footer snapshot assertion'
+    Assert-FooterSnapshotText 'LargeInventory'
+    $list = Assert-InventoryViewport 'ContainerInventory'
+
+    if ($MinimumSize) {
+        foreach ($toolbarTheme in 'Light', 'Dark') {
+            Set-DialogAppearance $toolbarTheme
+            (Wait-ForUi { By-Id 'NavigateContainers' } "$toolbarTheme Containers navigation").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $null = Wait-ForUi {
+                $title = By-Id 'PageTitle'
+                $title -and $title.Current.Name -eq 'Containers' -and
+                    $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
+            } "$toolbarTheme connected Containers toolbar"
+            Assert-ContainerToolbarAlignment $toolbarTheme
+            if ($EvidenceDirectory) {
+                Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
+            }
+        }
+        Set-DialogAppearance 'Light'
+        (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
+            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    }
+
+    $script:phase = 'large inventory filter timing'
+    $containerFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ContainerFilter.AutomationProperties.Name')
+    $filter = Wait-ForUi { Get-FilterEdit 'ContainerFilter' $containerFilterName } `
+        'the container filter edit'
+    $count = Wait-ForUi { By-Id 'ContainersInventoryCount' } 'the container inventory caption'
+    Assert-FilterStep $list $filter $count 'smoke-web-05' '100 of 1,000 containers' 'smoke-web-0500'
+    Assert-FilterStep $list $filter $count 'smoke-web-0999' '1 of 1,000 containers' 'smoke-web-0999'
+    $filter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('no-container-matches-this')
+    $null = Wait-ForUi { By-Id 'ContainersClearFilters' } 'the Containers Clear filters action'
+    Invoke-Button 'ContainersClearFilters'
+    $null = Wait-ContainerCaption '1,000 of 1,000 containers' 'container caption after Clear filters'
+    $null = Wait-ForUi { Find-RowByText $list 'smoke-web-0000' } 'container rows after Clear filters'
+    Assert-FocusWithin 'ContainerFilter' 'focus returned to the container filter after Clear filters'
+    Assert-Calls 2 $connectedTrace
+    $visibleRows = @(Get-RealizedListItems $list)
+    if ($visibleRows.Count -lt 2) { throw 'Large inventory did not realize two rows for multi-selection.' }
+    $visibleRows[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $visibleRows[1].GetCurrentPattern(
+        [System.Windows.Automation.SelectionItemPattern]::Pattern).AddToSelection()
+    $selectionCount = Wait-ForUi { By-Id 'ContainerSelectionCount' } 'two-row container selection count'
+    if ($selectionCount.Current.Name -cne '2 selected') {
+        throw "Multi-selection count was '$($selectionCount.Current.Name)' instead of '2 selected'."
+    }
+    Save-DetailsScreenshot 'containers-multi-selection'
+    Invoke-Button 'ContainerClearSelection'
+    $null = Wait-ForUi { -not (By-Id 'ContainerSelectionCount') } 'multi-selection cleared'
+    $script:largeInventoryRowAuditFailure = $null
+    try {
+        $realizedRows = Wait-ForUi {
+            try {
+                $rows = @(Get-RealizedListItems $list)
+                $rowHeightThreshold = Get-InventoryRowHeightThreshold $rows
+                if ($rows.Count -lt 2) {
+                    $reason = "Expected at least two realized container rows; found $($rows.Count)."
+                    if (-not $script:largeInventoryRowAuditFailure -or
+                        $script:largeInventoryRowAuditFailure.Reason -ne $reason) {
+                        $script:largeInventoryRowAuditFailure = [pscustomobject]@{
+                            Row = $null; Visible = $null; RowHeightThreshold = $rowHeightThreshold; Reason = $reason
+                        }
+                        Write-RowAuditFailure $null $null $list $reason $rowHeightThreshold
+                    }
+                    return
+                }
+                $fullyVisibleRows = @($rows | Where-Object {
+                    (Test-VisibleBounds $_ $list.Current.BoundingRectangle) -and
+                        $_.Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+                })
+                if ($fullyVisibleRows.Count -eq 0) {
+                    $reason = 'No fully visible rows meet the viewport and full-height requirements.'
+                    if (-not $script:largeInventoryRowAuditFailure -or
+                        $script:largeInventoryRowAuditFailure.Reason -ne $reason -or
+                        $script:largeInventoryRowAuditFailure.RowHeightThreshold -ne $rowHeightThreshold) {
+                        $script:largeInventoryRowAuditFailure = [pscustomobject]@{
+                            Row = $null; Visible = $false; RowHeightThreshold = $rowHeightThreshold; Reason = $reason
+                        }
+                        Write-RowAuditFailure $null $false $list $reason $rowHeightThreshold
+                    }
+                    return
+                }
+                $unexpected = @($rows | Where-Object {
+                    $row = $_
+                    $itemId = [string]$row.Current.AutomationId
+                    $rowFullyVisible = Test-VisibleBounds $row $list.Current.BoundingRectangle
+                    if ($rowFullyVisible) {
+                        $rowFullyVisible = $row.Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+                    }
+                    $details = if ($rowFullyVisible) {
+                        Find-DescendantByIdPrefix $row 'ContainerDetails_'
+                    }
+                    else {
+                        Find-DescendantByIdPrefix $row 'ContainerDetails_' -IncludeOffscreen
+                    }
+                    $reason = $null
+                    if (-not $itemId.StartsWith('ContainerRow_', [System.StringComparison]::Ordinal)) {
+                        $reason = 'Row AutomationId is missing the ContainerRow_ prefix.'
+                    }
+                    elseif (-not $details) {
+                        $reason = if ($rowFullyVisible) {
+                            'Visible row does not expose an on-screen ContainerDetails_ action.'
+                        }
+                        else {
+                            'Partly visible or offscreen row does not structurally expose a ContainerDetails_ action.'
+                        }
+                    }
+                    if ($reason -and (-not $script:largeInventoryRowAuditFailure -or
+                        ($rowFullyVisible -and -not $script:largeInventoryRowAuditFailure.Visible))) {
+                        $script:largeInventoryRowAuditFailure = [pscustomobject]@{
+                            Row = $row; Visible = $rowFullyVisible; RowHeightThreshold = $rowHeightThreshold; Reason = $reason
+                        }
+                        Write-RowAuditFailure $row $rowFullyVisible $list $reason $rowHeightThreshold
+                    }
+                    $reason
+                })
+                if ($unexpected) { return }
+                $rows
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) {
+                    Write-RowAuditFailure $null $null $list 'Row audit evaluation failed unexpectedly.' $null
+                    throw
+                }
+            }
+        } 'every realized ContainerInventory ListItem to expose a container Details action'
+    }
+    catch {
+        $failure = $script:largeInventoryRowAuditFailure
+        if ($failure) {
+            Write-RowAuditFailure $failure.Row $failure.Visible $list $failure.Reason $failure.RowHeightThreshold
+        }
+        else {
+            Write-RowAuditFailure $null $null $list 'Timed out before the row audit could be evaluated.' $null
+        }
+        throw
+    }
+    finally {
+        $script:largeInventoryRowAuditFailure = $null
+    }
+    $rowHeightThreshold = Get-InventoryRowHeightThreshold $realizedRows
+    $fullyVisibleRows = @($realizedRows | Where-Object {
+        (Test-VisibleBounds $_ $list.Current.BoundingRectangle) -and
+            $_.Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+    })
+    if ($fullyVisibleRows.Count -eq 0) {
+        $reason = 'No fully visible rows meet the viewport and full-height requirements.'
+        Write-RowAuditFailure $null $false $list $reason $rowHeightThreshold
+        throw 'Realized container row audit failed.'
+    }
+    $rowDetailIds = @($realizedRows | ForEach-Object {
+        $row = $_
+        $rowFullyVisible = Test-VisibleBounds $row $list.Current.BoundingRectangle
+        if ($rowFullyVisible) {
+            $rowFullyVisible = $row.Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+        }
+        $details = if ($rowFullyVisible) {
+            Find-DescendantByIdPrefix $row 'ContainerDetails_'
+        }
+        else {
+            Find-DescendantByIdPrefix $row 'ContainerDetails_' -IncludeOffscreen
+        }
+        if (-not $details) {
+            Write-RowAuditFailure $row $rowFullyVisible $list 'A realized container row no longer exposes its ContainerDetails_ action.' $rowHeightThreshold
+            throw 'Realized container row audit failed.'
+        }
+        $details.Current.AutomationId
+    })
+    if ($rowDetailIds.Count -lt 2) {
+        $firstRowFullyVisible = (Test-VisibleBounds $realizedRows[0] $list.Current.BoundingRectangle) -and
+            $realizedRows[0].Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+        Write-RowAuditFailure $realizedRows[0] $firstRowFullyVisible $list "Expected at least two row action ids; found $($rowDetailIds.Count)." $rowHeightThreshold
+        throw 'Realized container row audit failed.'
+    }
+    $distinctRowIds = @($rowDetailIds | Sort-Object -Unique).Count
+    if ($distinctRowIds -ne $rowDetailIds.Count) {
+        $duplicateCount = $rowDetailIds.Count - $distinctRowIds
+        $firstRowFullyVisible = (Test-VisibleBounds $realizedRows[0] $list.Current.BoundingRectangle) -and
+            $realizedRows[0].Current.BoundingRectangle.Height -ge ($rowHeightThreshold - 1.0)
+        Write-RowAuditFailure $realizedRows[0] $firstRowFullyVisible $list "Found $duplicateCount duplicate row action AutomationId value(s)." $rowHeightThreshold
+        throw 'Realized container row action AutomationIds are not unique.'
+    }
+    Assert-PinnedInventory 'Containers' 'ContainerInventoryHeader' 'ContainerInventory'
+    Write-Host 'PASS: filtering 1,000 containers stayed responsive and ran no runtime read.'
+
+    $script:phase = 'containers unchanged refresh retention'
+    Assert-RefreshRetention 'Containers' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
+        4 "$connectedTrace,gate:Inventory,info,containers,images" 'ContainerInspectorName' '1,000 of 1,000 containers'
+
+    $script:phase = 'containers mouse refresh retention'
+    Assert-RefreshRetention 'Containers mouse' 'ContainerInventory' '^smoke-web-\d{4}$' { By-Id 'RefreshButton' } `
+        6 "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images" `
+        'ContainerInspectorName' '1,000 of 1,000 containers' -FocusRefreshButton
+
+    $script:phase = 'images unchanged refresh retention'
+    Select-Navigation 'NavigateImages' 'Images navigation after containers refresh retention'
+    $null = Wait-ForUi { $title = By-Id 'PageTitle'; $title -and $title.Current.Name -eq 'Images' } 'the Images page'
+    $imageList = Assert-InventoryViewport 'ImageInventory'
+    Assert-ImageRealizedRowMinimum $imageList 2 'LargeInventory Images'
+    Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'
+    Assert-CompactUnknownImageUsage (By-Id 'ImageInventory')
+    $largeImageTrace = "$connectedTrace,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images,gate:Inventory,info,containers,images"
+    Assert-RefreshRetention 'Images' 'ImageInventory' '^smoke-\d{4}$' { By-Id 'ImagesRefreshButton' } `
+        8 $largeImageTrace $null $null
+    $imageFilterName = Get-ExpectedUiText (
+        Get-ResourceValue 'ImagesSearch.AutomationProperties.Name')
+    $imageFilter = Wait-ForUi { Get-FilterEdit 'ImagesSearch' $imageFilterName } `
+        'the Images filter edit for Clear filters'
+    $imageFilter.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue(
+        'no-image-matches-this')
+    $null = Wait-ForUi { By-Id 'ImagesClearFilters' } 'the Images Clear filters action'
+    Invoke-Button 'ImagesClearFilters'
+    $null = Wait-ForUi { Find-RowByText (By-Id 'ImageInventory') 'smoke-0000' } 'image rows after Clear filters'
+    Assert-FocusWithin 'ImagesSearch' 'focus returned to the Images filter after Clear filters'
+    Assert-Calls 8 $largeImageTrace
+}

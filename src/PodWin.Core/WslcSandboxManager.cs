@@ -15,7 +15,7 @@ namespace PodWin.Core;
 public sealed class WslcSandboxManager(
     ISandboxOwnerScopeFactory scopeFactory, SandboxRuntimeServices services, TimeProvider timeProvider,
     ISandboxFailureReporter? failureReporter = null)
-    : ISandboxManager, ISandboxActivitySource
+    : ISandboxManager, ISandboxUserOperations, ISandboxActivitySource
 {
     private const int maxCommandArguments = 128;
     private const int maxCommandUtf8Bytes = 32768;
@@ -51,6 +51,25 @@ public sealed class WslcSandboxManager(
     }
 
     public async Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
+        => await CreateCoreAsync(
+            config,
+            (operation, exactConfig, id, argv, admissionToken) => services.Authorizer.AuthorizeAsync(
+                operation, exactConfig, id, argv, admissionToken),
+            token).ConfigureAwait(false);
+
+    async Task<SandboxInstance> ISandboxUserOperations.CreateAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        return await CreateCoreAsync(
+            approval.Config,
+            (operation, exactConfig, id, argv, admissionToken) =>
+                AdmitApprovedAsync(approval, operation, exactConfig, id, argv, admissionToken),
+            token).ConfigureAwait(false);
+    }
+
+    private async Task<SandboxInstance> CreateCoreAsync(
+        SandboxConfig config, SandboxAdmission admission, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(config);
         EnterCall();
@@ -78,7 +97,7 @@ public sealed class WslcSandboxManager(
                 SandboxRecord record;
                 try
                 {
-                    var authorization = await services.Authorizer.AuthorizeAsync(
+                    var authorization = await admission(
                         SandboxOperation.Create, config, id, [], cancellation.Token).ConfigureAwait(false)
                         ?? throw new SandboxConsentRequiredException("Consent was not granted.");
                     resources.Authorizations.Add(authorization);
@@ -150,6 +169,29 @@ public sealed class WslcSandboxManager(
     }
 
     public async Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
+        => await ExecuteCoreAsync(
+            id,
+            command,
+            (operation, config, target, argv, admissionToken) => services.Authorizer.AuthorizeAsync(
+                operation, config, target, argv, admissionToken),
+            token).ConfigureAwait(false);
+
+    async Task<ExecResult> ISandboxUserOperations.ExecuteAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        if (approval.Id is not { } id)
+            throw new SandboxConsentRequiredException("The human sandbox approval does not target a sandbox.");
+        return await ExecuteCoreAsync(
+            id,
+            approval.Argv,
+            (operation, config, target, argv, admissionToken) =>
+                AdmitApprovedAsync(approval, operation, config, target, argv, admissionToken),
+            token).ConfigureAwait(false);
+    }
+
+    private async Task<ExecResult> ExecuteCoreAsync(
+        Guid id, ImmutableArray<string> command, SandboxAdmission admission, CancellationToken token)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("A nonempty sandbox identifier is required.", nameof(id));
@@ -183,7 +225,7 @@ public sealed class WslcSandboxManager(
                         record.TokensUsed = usage;
                 }
 
-                var authorization = await services.Authorizer.AuthorizeAsync(
+                var authorization = await admission(
                     SandboxOperation.Execute, record.Config, id, command, cancellation.Token).ConfigureAwait(false)
                     ?? throw new SandboxConsentRequiredException("Consent was not granted.");
                 try
@@ -289,6 +331,27 @@ public sealed class WslcSandboxManager(
     }
 
     public async Task DestroyAsync(Guid id, CancellationToken token)
+        => await DestroyCoreAsync(
+            id,
+            (operation, config, target, argv, admissionToken) => services.Authorizer.AuthorizeAsync(
+                operation, config, target, argv, admissionToken),
+            token).ConfigureAwait(false);
+
+    async Task ISandboxUserOperations.DestroyAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        if (approval.Id is not { } id)
+            throw new SandboxConsentRequiredException("The human sandbox approval does not target a sandbox.");
+        await DestroyCoreAsync(
+            id,
+            (operation, config, target, argv, admissionToken) =>
+                AdmitApprovedAsync(approval, operation, config, target, argv, admissionToken),
+            token).ConfigureAwait(false);
+    }
+
+    private async Task DestroyCoreAsync(
+        Guid id, SandboxAdmission admission, CancellationToken token)
     {
         EnterCall();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token, shutdown.Token);
@@ -299,7 +362,7 @@ public sealed class WslcSandboxManager(
                 throw new SandboxBusyException("An operation is in progress; destroy is refused.");
             try
             {
-                ISandboxAuthorizationLease? authorization = await services.Authorizer.AuthorizeAsync(
+                ISandboxAuthorizationLease? authorization = await admission(
                     SandboxOperation.Destroy, record.Config, id, [], cancellation.Token).ConfigureAwait(false)
                     ?? throw new SandboxConsentRequiredException("Consent was not granted.");
                 try
@@ -477,6 +540,15 @@ public sealed class WslcSandboxManager(
                 pendingCleanup.Add(resources);
             throw;
         }
+    }
+
+    private static Task<ISandboxAuthorizationLease?> AdmitApprovedAsync(
+        SandboxUserApproval approval, SandboxOperation operation, SandboxConfig config,
+        Guid id, ImmutableArray<string> argv, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult<ISandboxAuthorizationLease?>(
+            approval.Consume(operation, config, id, argv, token));
     }
 
     // Validate the command before any authorization or native exec: nonempty Guid is checked by the
@@ -715,6 +787,10 @@ public sealed class WslcSandboxManager(
         public Task LifetimeTask { get; set; } = Task.CompletedTask;
         public Task? LifetimeDrain { get; set; }
     }
+
+    private delegate Task<ISandboxAuthorizationLease?> SandboxAdmission(
+        SandboxOperation operation, SandboxConfig config, Guid id, ImmutableArray<string> argv,
+        CancellationToken token);
 
     private sealed class SandboxExecution(CancellationToken token) : IDisposable
     {

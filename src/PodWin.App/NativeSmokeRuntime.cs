@@ -16,6 +16,11 @@ internal enum NativeSmokeAgentSandboxScenario
     Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent
 }
 
+internal enum NativeSmokeHumanSandboxTrialScenario
+{
+    None, FullFlow, Decline, Busy, Timeout, Stop, AgentListenerOff
+}
+
 // Immutable-per-read snapshot of the agent sandbox MCP state; no listener or pipe backs it.
 // Only opt-in scenario operations replace its synthetic state.
 internal sealed record NativeSmokeAgentSandboxSnapshot(
@@ -99,6 +104,29 @@ internal sealed class NativeSmokeSandboxOperationGate(
     }
 }
 
+internal enum NativeSmokeSandboxSlotOwner { None, Agent, Human }
+
+internal sealed class NativeSmokeSandboxSlot
+{
+    private int owner;
+
+    internal bool TryClaim(NativeSmokeSandboxSlotOwner claimant) =>
+        Interlocked.CompareExchange(ref owner, (int)claimant, (int)NativeSmokeSandboxSlotOwner.None) ==
+            (int)NativeSmokeSandboxSlotOwner.None;
+
+    internal bool IsOwnedBy(NativeSmokeSandboxSlotOwner expected) =>
+        Volatile.Read(ref owner) == (int)expected;
+
+    internal bool RejectCrossAdmission(NativeSmokeSandboxSlotOwner claimant)
+    {
+        var current = Volatile.Read(ref owner);
+        return current != (int)NativeSmokeSandboxSlotOwner.None && current != (int)claimant;
+    }
+
+    internal void Release(NativeSmokeSandboxSlotOwner claimant) =>
+        Interlocked.CompareExchange(ref owner, (int)NativeSmokeSandboxSlotOwner.None, (int)claimant);
+}
+
 // Excluded from every configuration except NativeSmoke; arguments only select fake scenarios.
 internal sealed class NativeSmokeRuntime(
     bool prerequisiteRetry = false, NativeSmokeOwnedScenario ownedScenario = NativeSmokeOwnedScenario.Refuse,
@@ -110,7 +138,9 @@ internal sealed class NativeSmokeRuntime(
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
     bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
     bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
-    bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false)
+    bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false,
+    NativeSmokeHumanSandboxTrialScenario humanSandboxTrialScenario =
+        NativeSmokeHumanSandboxTrialScenario.None)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -151,6 +181,12 @@ internal sealed class NativeSmokeRuntime(
     // Disabled for each fresh launch; the scenario may opt into one synthetic serving listener.
     internal const string AgentSandboxesMcpEnableArgument = "--native-smoke-agent-sandboxes-mcp-enable";
     internal const string AgentOperationConsentArgument = "--native-smoke-agent-operation-consent";
+    internal const string HumanSandboxTrialFullFlowArgument = "--native-smoke-human-trial-full";
+    internal const string HumanSandboxTrialDeclineArgument = "--native-smoke-human-trial-decline";
+    internal const string HumanSandboxTrialBusyArgument = "--native-smoke-human-trial-busy";
+    internal const string HumanSandboxTrialTimeoutArgument = "--native-smoke-human-trial-timeout";
+    internal const string HumanSandboxTrialStopArgument = "--native-smoke-human-trial-stop";
+    internal const string HumanSandboxTrialListenerOffArgument = "--native-smoke-human-trial-listener-off";
     // Obviously fake endpoint values; the fake never opens this pipe or launches this path.
     internal const string SyntheticAgentPipeName = "podwin-nativesmoke-synthetic-pipe";
     internal const string SyntheticAgentAppExecutable = @"NativeSmoke:\Synthetic\PodWin.exe";
@@ -248,6 +284,8 @@ internal sealed class NativeSmokeRuntime(
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
     internal int ImageMutations => Volatile.Read(ref imageMutations);
     internal int AgentSandboxOperations => Volatile.Read(ref agentSandboxOperations);
+    internal NativeSmokeHumanSandboxTrialScenario HumanSandboxTrialScenario =>
+        humanSandboxTrialScenario;
     internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
         NativeSmokeAgentSandboxScenario.OperationConsent;
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
@@ -382,13 +420,32 @@ internal sealed class NativeSmokeRuntime(
                 agentServing || agentPopulated || agentKill || agentMcpEnable || agentOperationConsent ||
                 updateRestart || updateRestartFailure))
             throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
+        var humanTrialSelections = new[]
+        {
+            (HumanSandboxTrialFullFlowArgument, NativeSmokeHumanSandboxTrialScenario.FullFlow),
+            (HumanSandboxTrialDeclineArgument, NativeSmokeHumanSandboxTrialScenario.Decline),
+            (HumanSandboxTrialBusyArgument, NativeSmokeHumanSandboxTrialScenario.Busy),
+            (HumanSandboxTrialTimeoutArgument, NativeSmokeHumanSandboxTrialScenario.Timeout),
+            (HumanSandboxTrialStopArgument, NativeSmokeHumanSandboxTrialScenario.Stop),
+            (HumanSandboxTrialListenerOffArgument, NativeSmokeHumanSandboxTrialScenario.AgentListenerOff)
+        };
+        var selectedHumanTrial = humanTrialSelections
+            .Where(selection => arguments.Contains(selection.Item1, StringComparer.Ordinal)).ToArray();
+        if (selectedHumanTrial.Length > 1)
+            throw new ArgumentException("Select at most one human sandbox trial scenario.", nameof(arguments));
+        if (selectedHumanTrial.Length == 1 && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
+                nameof(arguments));
         return new(retry,
             succeed || events || imageTag ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
             consent,
-            agentOperationConsent ? NativeSmokeAgentSandboxScenario.OperationConsent
+            agentOperationConsent ||
+            selectedHumanTrial.SingleOrDefault().Item2 == NativeSmokeHumanSandboxTrialScenario.Busy
+                ? NativeSmokeAgentSandboxScenario.OperationConsent
             : agentMcpEnable ? NativeSmokeAgentSandboxScenario.McpEnable
             : agentKill ? NativeSmokeAgentSandboxScenario.Kill
             : agentPopulated ? NativeSmokeAgentSandboxScenario.ServingPopulated
@@ -398,7 +455,8 @@ internal sealed class NativeSmokeRuntime(
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
-            imageTag: imageTag, emptyPicker: emptyPicker);
+            imageTag: imageTag, emptyPicker: emptyPicker,
+            humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2);
     }
 
     internal IRuntimeEventSource CreateEventSource()

@@ -1,0 +1,154 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Extensions.Logging.Abstractions;
+using PodWin.App;
+using PodWin.App.DirectStartup;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed partial class NativeSmokeRuntimeTests
+{
+
+    [Fact]
+    public async Task ContainerActionScenarioUsesAFullIdAndCountsOnlyDispatchedMutations()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerActionsArgument]);
+        var inventory = await fake.RunAsync(
+            ["--session", "UI smoke", "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+
+        Assert.Contains(NativeSmokeRuntime.ContainerActionsId, inventory.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Equal(64, NativeSmokeRuntime.ContainerActionsId.Length);
+        Assert.Equal(0, fake.ContainerMutations);
+
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        foreach (var arguments in new[]
+        {
+            ContainerLifecycleCommandBuilder.BuildStop(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context),
+            ContainerLifecycleCommandBuilder.BuildRestart(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context),
+            ContainerLifecycleCommandBuilder.BuildRemove(
+                new(69, "UI smoke"), NativeSmokeRuntime.ContainerActionsId, context, true, true)
+        })
+            await fake.RunAsync(arguments, default);
+
+        Assert.Equal(3, fake.ContainerMutations);
+    }
+
+    [Fact]
+    public void ContainerActionNativeJourneyCancelsStopAndDeleteWithDefaultOffOptions()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ContainerActions", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-container-actions", script, StringComparison.Ordinal);
+        Assert.Contains("foreach ($action in 'Stop', 'Delete')", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDeleteForce", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDeleteVolumes", script, StringComparison.Ordinal);
+        Assert.Contains("Save-HoverTooltipScreenshot 'container-delete-confirm-dark'", script,
+            StringComparison.Ordinal);
+        Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContainerStartScenarioCountsOneStartAndRefreshObservesRunning()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerStartArgument]);
+        var session = new RuntimeSession(69, "UI smoke");
+        var context = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        var stopped = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+        var stoppedInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+
+        Assert.Contains("\"State\":\"exited\"", stopped.StandardOutput, StringComparison.Ordinal);
+        Assert.Equal(0, stoppedInspect.ExitCode);
+        Assert.Contains(NativeSmokeRuntime.ContainerActionsId, stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"exited\"", stoppedInspect.StandardOutput,
+            StringComparison.Ordinal);
+        await fake.RunAsync(
+            ContainerLifecycleCommandBuilder.BuildStart(
+                session, NativeSmokeRuntime.ContainerActionsId, context),
+            default);
+        var runningInspect = await fake.RunAsync(
+            ["--session", session.Name, "container", "inspect", "--format", "json",
+                NativeSmokeRuntime.ContainerActionsId],
+            default);
+        var running = await fake.RunAsync(
+            ["--session", session.Name, "container", "list", "--all", "--no-trunc", "--format", "json"],
+            default);
+
+        Assert.Equal(1, fake.ContainerMutations);
+        Assert.Contains("container-start", fake.Trace, StringComparison.Ordinal);
+        Assert.DoesNotContain("container-restart", fake.Trace, StringComparison.Ordinal);
+        Assert.Contains("\"Status\":\"running\"", runningInspect.StandardOutput,
+            StringComparison.Ordinal);
+        Assert.Contains("\"State\":\"running\"", running.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerStartNativeJourneyIsPinnedToRowAndDetailsStart()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("[switch] $ContainerStart", script, StringComparison.Ordinal);
+        Assert.Contains("--native-smoke-container-start", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerDetailsStart", script, StringComparison.Ordinal);
+        Assert.Contains("ContainerStartAction_", script, StringComparison.Ordinal);
+        Assert.Contains("one exact Start produced an observed Running refresh with no Restart",
+            script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResourceUsageNativeScenarioCountsOnlyConfirmedFiniteReads()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
+        await service.CreateAsync(
+            NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedRequest, default);
+        var target = new RuntimeSession(70, "PodWin");
+
+        Assert.Equal(0, fake.ResourceUsageReads);
+        var rows = await fake.ReadResourceUsageAsync(target, default);
+        Assert.Equal(2, rows.Count);
+        Assert.Equal(1, fake.ResourceUsageReads);
+        Assert.EndsWith(",owned:stats", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResourceUsageNativeJourneyPinsOpenCancelReadAndRefreshDispatches()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains("Invoke-Button 'ContainerReadResourceUsage'", journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $networkTrace", journey, StringComparison.Ordinal);
+        Assert.Contains("'Not reported'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0.00%'", journey, StringComparison.Ordinal);
+        Assert.Contains("'0 B / 1 GiB'", journey, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'ContainerResourceUsageRefresh'", journey, StringComparison.Ordinal);
+        Assert.Contains("$statsTrace = \"$statsTrace,owned:stats\"", journey, StringComparison.Ordinal);
+        Assert.Contains("Cancel dispatched zero; each confirmed read dispatched exactly once",
+            journey, StringComparison.Ordinal);
+    }
+}

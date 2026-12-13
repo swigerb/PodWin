@@ -49,6 +49,12 @@ public interface ISessionOwnerFactory
     ISessionOwner Create(SessionCreationRequest request, string storagePath);
 }
 
+public interface IContainerRunOwner
+{
+    Task<OrdinaryContainerRunResult> RunContainerAsync(
+        OrdinaryContainerRunPlan plan, CancellationToken cancellationToken);
+}
+
 public sealed class SessionOwnerException(string operation, Exception innerException)
     : IOException($"SDK session operation '{operation}' failed; the outcome is unknown.", innerException)
 {
@@ -298,6 +304,70 @@ public sealed class OwnedSessionService(
                 throw new ImagePullRefusedException("This owner does not support image pulls.");
             await pullOwner.PullImageAsync(request, progress, cancellationToken).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<OrdinaryContainerRunResult> RunContainerAsync(
+        OrdinaryContainerRunPlan plan,
+        OrdinaryContainerRunPlan? confirmedPlan,
+        RuntimeSession? confirmedTarget,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        if (!plan.Equals(confirmedPlan) ||
+            confirmedTarget is null ||
+            confirmedTarget != Lifecycle?.Target ||
+            plan.Target != confirmedTarget)
+            return new(
+                OrdinaryContainerRunOutcome.Refused,
+                OrdinaryContainerRunFailure.StalePlan,
+                null, null, null);
+        if (cancellationToken.IsCancellationRequested)
+            return new(
+                OrdinaryContainerRunOutcome.NotStarted,
+                OrdinaryContainerRunFailure.None,
+                null, null, null);
+        if (!await gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
+            return cancellationToken.IsCancellationRequested
+                ? new(
+                    OrdinaryContainerRunOutcome.NotStarted,
+                    OrdinaryContainerRunFailure.None,
+                    null, null, null)
+                : new(
+                    OrdinaryContainerRunOutcome.Refused,
+                    OrdinaryContainerRunFailure.OwnerBusy,
+                    null, null, null);
+        try
+        {
+            if (cancellationToken.IsCancellationRequested)
+                return new(
+                    OrdinaryContainerRunOutcome.NotStarted,
+                    OrdinaryContainerRunFailure.None,
+                    null, null, null);
+            if (disposed || shuttingDown ||
+                confirmedTarget != Lifecycle?.Target ||
+                Lifecycle.State != SessionState.Running ||
+                State == SessionState.Stopped)
+                return new(
+                    OrdinaryContainerRunOutcome.Refused,
+                    OrdinaryContainerRunFailure.SessionUnavailable,
+                    null, null, null);
+            if (owner is not IContainerRunOwner runOwner)
+                return new(
+                    OrdinaryContainerRunOutcome.Refused,
+                    OrdinaryContainerRunFailure.CapabilityUnavailable,
+                    null, null, null);
+
+            var result = await runOwner.RunContainerAsync(plan, cancellationToken).ConfigureAwait(false);
+            if (State == SessionState.Stopped &&
+                result.Outcome is OrdinaryContainerRunOutcome.Running or OrdinaryContainerRunOutcome.ExitedQuickly)
+                return result with
+                {
+                    Outcome = OrdinaryContainerRunOutcome.Unknown,
+                    Failure = OrdinaryContainerRunFailure.SessionLost
+                };
+            return result;
         }
         finally { gate.Release(); }
     }

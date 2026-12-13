@@ -44,6 +44,20 @@ internal static partial class AppServices
             provider.GetRequiredService<ISandboxOwnerScopeFactory>(),
             provider.GetRequiredService<SandboxRuntimeServices>(),
             TimeProvider.System, new SandboxFailureReporter(provider.GetRequiredService<LocalDiagnostics>())));
+        services.ForwardSandboxUserOperations();
+        services.ForwardHumanSandboxTrialConfirmation<WinUiSandboxConsent>();
+        services.AddTransient<HumanSandboxTrialViewModel>();
+        services.AddHumanSandboxTrialFactory();
+        // Evaluated over cached discovery state only. The native runtime version is not observed
+        // anywhere, so this reports the trial unavailable until a separate observation exists.
+        services.AddSingleton<IHumanSandboxTrialAvailability>(provider =>
+        {
+            var main = provider.GetRequiredService<MainViewModel>();
+            return new DiscoveredHumanSandboxTrialAvailability(
+                () => main.Environment, "3.0.3", Environment.OSVersion.Version.Build,
+                HostArchitecture.Current(), DistributionChannel,
+                provider.GetRequiredService<PodWinChannelCapabilities>().SupportsAgentSandboxes);
+        });
         services.AddSingleton(provider => new AgentMcpHost(
             provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<PodWinChannelCapabilities>()));

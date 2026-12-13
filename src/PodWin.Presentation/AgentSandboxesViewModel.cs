@@ -11,7 +11,8 @@ public sealed partial class AgentSandboxesViewModel(
     ISandboxManager manager, AgentSandboxConsent consent, IAgentMcpController controller,
     IAgentSandboxDialogs dialogs, IAgentSandboxDispatcher dispatcher, SettingsViewModel settings,
     IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
-    TimeProvider? timeProvider = null, RetainedSandboxStorageViewModel? retainedStorage = null)
+    TimeProvider? timeProvider = null, RetainedSandboxStorageViewModel? retainedStorage = null,
+    SandboxDestinationsViewModel? destinations = null)
     : ObservableObject, IDisposable
 {
     // TTL badges have minute granularity but derive from the deadline, so a one-second tick keeps them current.
@@ -33,6 +34,7 @@ public sealed partial class AgentSandboxesViewModel(
     internal DateTimeOffset Now => clock.GetUtcNow();
     internal TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
     public RetainedSandboxStorageViewModel? RetainedStorage => retainedStorage;
+    public SandboxDestinationsViewModel? Destinations => destinations;
     public bool HasRetainedStorage => RetainedStorage is not null;
     public string ScopeCaption { get; } = strings.GetString("AgentSandboxesScopeCaption");
     // The qualifier stays visible in the page caption and is repeated in the scope flyout for context.

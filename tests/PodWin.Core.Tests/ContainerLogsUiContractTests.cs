@@ -10,7 +10,7 @@ public sealed class ContainerLogsUiContractTests
     [Fact]
     public void TestStartupLogAccessibleNamesLinkToResourcesAndUtcSinceMutationTurnsRed()
     {
-        string harness = File.ReadAllText(FindSourceFile("tools", "Test-Startup.ps1"));
+        string harness = HarnessSource.ReadSource();
         var resources = XDocument.Load(FindSourceFile(
                 "src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
             .Root!.Elements("data")

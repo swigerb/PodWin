@@ -35,6 +35,13 @@ session selection before the subcommand. Never join argv into shell text.
 The reviewed client, installed runtime, SDK, OS, architecture, and channel gates
 are independent. A successful preview does not qualify SDK field parity.
 
+Ordinary Run admission is in-memory policy data, not an execution path, and
+ordinary Run is not available or qualified. Admission composes ``BuildPreview``
+and preserves all of its errors, so it currently requires a reviewed CLI client
+version through 3.0.4 even though later execution will be SDK-owned. The shared
+check is deliberately not widened; ordinary inventory and inspect retain their
+separate 3.0.5 read window.
+
 Mounts
 ------
 

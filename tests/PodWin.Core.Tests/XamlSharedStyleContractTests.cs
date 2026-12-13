@@ -345,7 +345,12 @@ public sealed class XamlSharedStyleContractTests
                 || root.Attribute("PrimaryButtonText") is not null;
             var hasSecondaryButton = resourceNames.Contains($"{uid}.SecondaryButtonText")
                 || root.Attribute("SecondaryButtonText") is not null;
-            if (hasPrimaryButton || hasSecondaryButton) continue;
+            var hasHumanSandboxTrialStopAction = uid == "HumanSandboxTrialDialog"
+                && document.Descendants().Any(element =>
+                    element.Name.LocalName == "Button"
+                    && (string?)element.Attribute(xamlNs + "Uid") == "HumanSandboxTrialStop"
+                    && (string?)element.Attribute("Command") == "{x:Bind ViewModel.StopCommand}");
+            if (hasPrimaryButton || hasSecondaryButton || hasHumanSandboxTrialStopAction) continue;
 
             readOnlyDialogs.Add(file);
             if (root.Attribute("DefaultButton") is not null)

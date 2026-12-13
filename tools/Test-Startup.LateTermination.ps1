@@ -1,0 +1,323 @@
+﻿function Assert-LateTermination {
+    $viewport = $window.Current.BoundingRectangle
+    $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
+    $terminateTrace = "$observeTrace,owner:terminate"
+    $noticeTitle = Get-ResourceValue 'OwnedSessionStateNotice'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $observeTitle = (Get-ResourceValue 'OwnedSessionObserveTitle') -f 'PodWin', 70
+    $terminateTitle = (Get-ResourceValue 'SessionLaunchTerminateTitle') -f 'PodWin', 70
+    $createConfirm = Get-ResourceValue 'SessionLaunchCreateConnectConfirm'
+    $observeConfirm = Get-ResourceValue 'OwnedSessionObserveConfirm'
+    $terminateConfirm = Get-ResourceValue 'SessionLaunchTerminateConfirm'
+    $unknownText = Get-ResourceValue 'SessionLaunchOutcomeUnknown'
+    $recoveryText = Get-ResourceValue 'SessionLaunchOutcomeUnknownRecovery'
+    $runningText = Get-ResourceValue 'OwnedSessionStateRunning'
+    $stoppedText = Get-ResourceValue 'OwnedSessionStateStopped'
+    $observedLateTerminationText = $stoppedText
+    $stoppedGuidance = Get-ResourceValue 'OwnedSessionStoppedGuidance'
+    $unknownStatus = (Get-ResourceValue 'SessionStatusConnectedUnknown') -f 'PodWin session'
+    $stoppedStatus = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadge = Get-ResourceValue 'SessionStatusStoppedStale'
+    $stoppedBadgeName = (Get-ResourceValue 'SessionCapabilityBadgeName') -f $stoppedBadge, (Get-ResourceValue 'SessionCapabilityOwned')
+
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Late-termination create'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'late-termination create consent title'
+    Invoke-NamedButton $createConfirm
+    Assert-RunningOwnedSessionFlyout 'late-termination connected session' 'Connected · PodWin session'
+    Assert-SessionStatusName 'Connected · PodWin session'
+    Assert-Calls 0 $observeTrace
+
+    Open-SessionFlyout
+    Invoke-Button 'TerminateOwnedSessionButton'
+    $null = Wait-ForUi { Visible-Name $terminateTitle } 'late-termination terminate consent title'
+    $unknownPhaseDeadline = [DateTime]::UtcNow.AddSeconds(20)
+    Invoke-NamedButton $terminateConfirm
+
+    try {
+        $null = Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'unknown-outcome notice' {
+            Wait-ForUi { Test-ShellNotice $noticeTitle $unknownText } `
+                'late-termination unknown-outcome notice after the confirmation wait'
+        }
+        Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'unknown session status' {
+            Assert-SessionStatusName $unknownStatus
+        }
+        $unknown = Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'unknown owned-session status' {
+            Read-OwnedStatus $unknownText 'late-termination unknown-outcome status'
+        }
+        Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'unknown owned-session status bounds' {
+            Assert-StatusText $unknown $viewport 'late-termination unknown-outcome status'
+        }
+        $recovery = Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'Check-state recovery hint' {
+            Wait-ForUi { Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText' } `
+                'late-termination Check-state recovery hint'
+        }
+        Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'Check-state recovery text' {
+            if ($recovery.Current.Name -cne $recoveryText) {
+                throw 'The late-termination recovery hint did not match its resource text.'
+            }
+        }
+        Invoke-LateTerminationUnknownPhaseCheck $unknownPhaseDeadline 'Check-state recovery hint bounds' {
+            Assert-StatusText $recovery $viewport 'late-termination Check-state recovery hint'
+        }
+    }
+    catch {
+        $noticePresent = [bool](Test-ShellNotice $noticeTitle $unknownText)
+        $statusElement = Find-VisibleSessionFlyoutElement 'OwnedSessionStatusText'
+        $statusPresent = $statusElement -and $statusElement.Current.Name -ceq $unknownText
+        $recoveryPresent = [bool](Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')
+        [Console]::Error.WriteLine(
+            "LateTerminationUnknownFailed; Notice=$noticePresent; Status=$statusPresent; Recovery=$recoveryPresent")
+        throw
+    }
+
+    try {
+        $lateStopped = Wait-ForUi {
+            $status = Find-VisibleSessionFlyoutElement 'OwnedSessionStatusText'
+            $notice = By-Id 'Notice'
+            $noticeOpen = [bool]($notice -and -not $notice.Current.IsOffscreen)
+            $noticeClosed = -not $noticeOpen
+            if ($status -and $status.Current.Name -ceq $stoppedGuidance -and
+                $noticeClosed -and
+                -not (Test-ShellNotice $noticeTitle $unknownText) -and
+                -not (Test-ShellNotice $noticeTitle $stoppedText) -and
+                -not (Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')) {
+                $status
+            }
+        } 'late-termination closed warning, Stopped state, and cleared recovery hint'
+        $badge = Wait-ForUi {
+            $element = Find-VisibleSessionFlyoutElement 'SessionFlyoutStatusBadge'
+            if ($element -and $element.Current.Name -ceq $stoppedBadgeName) { $element }
+        } 'late-termination connected-stale Stopped flyout badge'
+        Assert-StatusText $lateStopped $viewport 'late-termination Stopped status'
+        Assert-SessionStatusName $stoppedStatus
+        Assert-StatusText $badge $viewport 'late-termination connected-stale Stopped badge'
+        if (By-Id 'TerminateOwnedSessionButton') {
+            throw 'Terminate remained in the flyout after the late stop.'
+        }
+    }
+    catch {
+        $notice = By-Id 'Notice'
+        $noticeOpen = [bool]($notice -and -not $notice.Current.IsOffscreen)
+        $noticeSeverity = if (Test-ShellNotice $noticeTitle $unknownText) { 'Warning' }
+            elseif (Test-ShellNotice $noticeTitle $stoppedText) { 'Informational' }
+            else { 'None' }
+        $statusElement = Find-VisibleSessionFlyoutElement 'OwnedSessionStatusText'
+        $statusStopped = $statusElement -and $statusElement.Current.Name -ceq $stoppedGuidance
+        $terminateVisible = [bool](Find-VisibleSessionFlyoutElement 'TerminateOwnedSessionButton')
+        $recoveryPresent = [bool](Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')
+        [Console]::Error.WriteLine(
+            "LateTerminationStoppedFailed; NoticeOpen=$noticeOpen; NoticeSeverity=$noticeSeverity; Status=$statusStopped; TerminateVisible=$terminateVisible; Recovery=$recoveryPresent")
+        throw
+    }
+
+    Close-SessionFlyout
+    $longStaleName = 'smoke-web-0000-with-a-deliberately-long-name-for-stale-inspector-wrapping'
+    Select-Navigation 'NavigateContainers' 'Containers after late owned-session termination'
+    $staleWarning = Wait-ForUi {
+        $warning = By-Id 'ContainersStaleSnapshotWarning'
+        if ($warning -and -not $warning.Current.IsOffscreen -and
+            $warning.Current.Name.StartsWith(
+                'Session stopped — showing last-known snapshot from ',
+                [StringComparison]::Ordinal) -and
+            $warning.Current.Name.EndsWith(
+                'Container states may no longer be active.',
+                [StringComparison]::Ordinal)) {
+            $warning
+        }
+    } 'stale Containers snapshot warning after late owned-session termination'
+    Save-DetailsScreenshot 'containers-stale-banner'
+    $staleList = Wait-ForUi { By-Id 'ContainerInventory' } 'populated stale container inventory'
+    $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForStableOffset 'ContainerInventory'
+    $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } 'long stale container row'
+    if ($longStaleRow.Current.Name -notlike '*last-known snapshot; stale*') {
+        throw "The stale container row accessible name omitted its snapshot context: '$($longStaleRow.Current.Name)'."
+    }
+    $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $inspectorName = Wait-ForUi {
+        $name = By-Id 'ContainerInspectorName'
+        if ($name -and $name.Current.Name -ceq $longStaleName) { $name }
+    } 'long stale inspector name'
+    if ($inspectorName.Current.Name -cne $longStaleName) {
+        throw "The stale inspector name was '$($inspectorName.Current.Name)' instead of '$longStaleName'."
+    }
+    foreach ($theme in 'Light', 'Dark') {
+        Set-DialogAppearance $theme
+        Select-Navigation 'NavigateContainers' "stale Containers in $theme"
+        $null = Wait-ForUi { By-Id 'ContainersStaleSnapshotWarning' } "stale warning in $theme"
+        $staleList = Wait-ForUi { By-Id 'ContainerInventory' } "stale inventory in $theme"
+        $staleScroll = $staleList.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $null = Wait-ForStableOffset 'ContainerInventory'
+        $longStaleRow = Wait-ForUi { Find-RowByText $staleList $longStaleName } "long stale row in $theme"
+        if ($longStaleRow.Current.Name -notlike '*last-known snapshot; stale*') {
+            throw "The $theme stale row accessible name omitted its snapshot context."
+        }
+        $longStaleRow.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $inspectorName = Wait-ForUi {
+            $name = By-Id 'ContainerInspectorName'
+            if ($name -and $name.Current.Name -ceq $longStaleName) { $name }
+        } "long stale inspector in $theme"
+        if ($inspectorName.Current.Name -cne $longStaleName) {
+            throw "The $theme stale inspector name did not retain the long container name."
+        }
+        Start-Sleep -Milliseconds 500
+        Save-DetailsScreenshot "containers-stale-selected-$($theme.ToLowerInvariant())"
+        $staleScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100)
+        $null = Wait-ForStableOffset 'ContainerInventory'
+        Save-DetailsScreenshot "containers-stale-recycled-$($theme.ToLowerInvariant())"
+    }
+    Set-DialogAppearance 'Light'
+    Assert-Calls 0 $terminateTrace
+    Write-Host 'PASS: late termination showed the stale Containers warning without a runtime read.'
+
+    Open-SessionFlyout
+    Invoke-Button 'ObserveOwnedSessionButton'
+    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Check state consent'
+    $null = Wait-ForUi { Visible-Name $observeTitle } 'late-termination Check-state confirmation after Stopped'
+    Invoke-NamedButton $observeConfirm
+    Assert-StoppedOwnedSessionFlyout 'late-termination checked stopped session' $true
+    Assert-SessionStatusName $stoppedStatus
+    $null = Wait-ForUi {
+        $notice = By-Id 'Notice'
+        $noticeOpen = [bool]($notice -and -not $notice.Current.IsOffscreen)
+        $noticeOpen -and
+            (Test-ShellNotice $noticeTitle $observedLateTerminationText) -and
+            -not (Test-ShellNotice $noticeTitle $unknownText) -and
+            -not (Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText')
+    } 'late-termination open result notice and cleared hint after Check state'
+    try {
+        Assert-Calls 0 $terminateTrace
+    }
+    catch {
+        $actual = Get-UiDiagnosticItemStatus
+        [Console]::Error.WriteLine("LateTerminationCheckStateFailed; ExpectedTrace=$terminateTrace; Actual=$actual")
+        throw
+    }
+    Write-Host "PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; $terminateTrace"
+}
+
+function Assert-EventsJourney {
+    $createTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70"
+    $observeTrace = "$createTrace,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Events create'
+    $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'events create consent'
+    Invoke-Button 'PrimaryButton'
+    Assert-Calls 0 $observeTrace
+    Assert-SessionStatusName 'Connected · PodWin session'
+
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $dialog = Wait-ForUi { By-Id 'SessionEventsDialog' } 'session events dialog'
+    Assert-FocusedId 'SessionEventsList' 'event watch starts with deterministic list focus'
+    $idle = Wait-ForUi { By-Id 'SessionEventsStatus' } 'idle event status'
+    if ((Read-ElementText $idle) -ne 'Not watching. Choose Start watching to consent.') {
+        throw "Unexpected idle event status: '$(Read-ElementText $idle)'."
+    }
+    if (-not (Visible-Name 'No events are available yet. Events before Start are not shown.')) {
+        throw 'The idle event view did not disclose that pre-Start events are unavailable.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $notice = Wait-ForUi { By-Id 'SessionEventsCapNotice' } 'bounded event cap notice'
+    if ((Read-ElementText $notice) -ne
+        'The 100 most recent events are shown. Older events were discarded from this open view.') {
+        throw "Unexpected event cap notice: '$(Read-ElementText $notice)'."
+    }
+    $list = Wait-ForUi { By-Id 'SessionEventsList' } 'session events list'
+    if (-not $list.Current.IsKeyboardFocusable -or
+        $list.Current.Name -ne 'Session lifecycle event timeline') {
+        throw "The event list was not named or keyboard reachable: '$($list.Current.Name)'."
+    }
+    $list.SetFocus()
+    Assert-FocusWithin 'SessionEventsList' 'keyboard focus can enter the event timeline'
+    Save-DetailsScreenshot 'session-events-watch'
+    $ended = Wait-ForUi {
+        $warning = By-Id 'SessionEventsStreamWarning'
+        if ($warning -and $warning.Current.Name.StartsWith('Event watch disconnected: the stream ended.')) { $warning }
+    } 'honest stream-ended status'
+    if ($ended.Current.Name -notlike '*incomplete*') {
+        throw 'EOF was presented as a complete or empty event result.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $stopped = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watching this exact session.')) { $status }
+    } 'fresh Start after the disconnected watch'
+    if (-not $stopped) { throw 'A fresh watch did not Start explicitly.' }
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Watch stopped.')) { $status }
+    } 'explicitly stopped event watch'
+    Invoke-Button 'CloseButton'
+    Open-SessionFlyout
+    Invoke-Button 'WatchSessionEventsButton'
+    $null = Wait-ForUi {
+        $status = By-Id 'SessionEventsStatus'
+        if ($status -and (Read-ElementText $status).StartsWith('Not watching.')) { $status }
+    } 'fresh idle event dialog'
+    if (By-Id 'SessionEventsCapNotice') {
+        throw 'A reopened event dialog retained rows or the discarded-row notice.'
+    }
+    Invoke-Button 'PrimaryButton'
+    $ownerLost = Wait-ForUi {
+        $warning = By-Id 'SessionEventsStreamWarning'
+        if ($warning -and $warning.Current.Name.StartsWith(
+                'Event watch disconnected: the session or owner changed.')) { $warning }
+    } 'owner-loss event status'
+    if ($ownerLost.Current.Name -notlike '*incomplete*') {
+        throw 'Owner loss was not presented as a disconnected, incomplete event watch.'
+    }
+    Save-DetailsScreenshot 'session-events-owner-loss'
+    Invoke-Button 'CloseButton'
+    Write-Host 'PASS: event watch required exact-owner Start, bounded the burst, supported keyboard focus, reported EOF and owner loss incomplete, and reopened idle after Stop.'
+}
+
+function Assert-OwnedStartFailure {
+    $viewport = $window.Current.BoundingRectangle
+    $startFailureTrace = "$startupTrace,info,storage:create,owner:create,owner:start-fail"
+
+    Set-DialogAppearance 'Light'
+    (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Owned-start failure'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'create and connect consent title'
+    Invoke-Button 'PrimaryButton'
+    $failed = Wait-ForUi { By-Name 'PodWin could not confirm the outcome. The session state is unknown.' } 'start failure status'
+    Assert-StatusText $failed $viewport 'start failure status'
+    Assert-SessionStatusName 'Session state unknown'
+    Save-ShellStatusScreenshots 'shell-status-unknown' 'Session state unknown'
+    # The recovery text is inside the session flyout popup, which is outside $window's subtree.
+    Open-SessionFlyout
+    $recovery = Wait-ForUi { Find-VisibleSessionFlyoutElement 'OwnedSessionRecoveryText' } 'recovery text'
+    Assert-StatusText $recovery $viewport 'recovery text'
+    Assert-Calls 0 $startFailureTrace
+    Open-SessionFlyout
+    Assert-ButtonAbsentOrDisabled 'ObserveOwnedSessionButton' 'Observe enabled after an unknown start outcome.'
+    Assert-ButtonAbsentOrDisabled 'TerminateOwnedSessionButton' 'Terminate enabled after an unknown start outcome.'
+    Write-Host "PASS: owned-session start failure shows unknown state, recovery text, and disabled follow-up; $startFailureTrace"
+
+    if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request close after the unknown start outcome.' }
+    $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session after an unknown outcome?' } 'unknown-outcome close title'
+    $null = Wait-ForUi { By-NamePrefix 'PodWin could not confirm the runtime identity or state of its requested session' } 'unknown-outcome close warning'
+    Assert-ConsentLayout 'Unknown exit consent' 'PodWin'
+    $null = Wait-ForUi {
+        $value = By-Id 'ConsentFieldValue1'
+        if ($value -and $value.Current.Name -eq 'Not confirmed') { $value }
+    } "the unconfirmed Session ID value in the unknown-outcome close dialog"
+    Assert-DialogGeometry 'Unknown exit consent' 'Light' -Ids @('ConsentFieldValue1', 'ConsentExplanation') `
+        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+    Invoke-Button 'CloseButton'
+    Assert-Running
+    Assert-Calls 0 $startFailureTrace
+    Write-Host "PASS: declining the unknown-outcome close keeps PodWin running with no owner release; $startFailureTrace"
+}

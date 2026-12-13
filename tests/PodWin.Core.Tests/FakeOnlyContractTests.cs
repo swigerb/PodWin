@@ -21,21 +21,70 @@ public sealed class FakeOnlyContractTests
         string root = Root();
         string thisFile = Path.GetFullPath(Path.Combine(
             root, "tests", "PodWin.Core.Tests", nameof(FakeOnlyContractTests) + ".cs"));
-        var sites = Directory.EnumerateFiles(
+        var testFiles = Directory.EnumerateFiles(
                 Path.Combine(root, "tests", "PodWin.Core.Tests"), "*.cs", SearchOption.AllDirectories)
             .Where(path => !Path.GetFullPath(path).Equals(thisFile, StringComparison.OrdinalIgnoreCase))
-            .Select(path => (Path: path, Initializers: FindProcessStartInfoInitializers(File.ReadAllText(path))))
-            .SelectMany(file => file.Initializers
-                .Where(initializer => Regex.IsMatch(initializer, @"\bUseShellExecute\s*=\s*false\b"))
-                .Select(initializer => (file.Path, Initializer: initializer)))
             .ToArray();
-        var violations = sites
-            .Where(site => !Regex.IsMatch(site.Initializer, @"\bCreateNoWindow\s*=\s*true\b"))
-            .Select(site => Path.GetRelativePath(root, site.Path))
+        var sources = testFiles
+            .Select(path => (Path: path, Source: File.ReadAllText(path)))
+            .ToArray();
+        var sites = sources
+            .SelectMany(file => FindExplicitProcessStartInfoLaunchSites(file.Source)
+                .Select(site => (file.Path, site.Initializer)))
+            .ToArray();
+        var violations = sources
+            .SelectMany(file => FindConsoleWindowViolations(
+                Path.GetRelativePath(root, file.Path),
+                file.Source))
             .ToArray();
 
-        Assert.NotEmpty(sites);
+        Assert.True(sites.Length >= 10,
+            $"The console-launch guard found only {sites.Length} parsed explicit ProcessStartInfo launch sites.");
         Assert.Empty(violations);
+    }
+
+    [Theory]
+    [InlineData("safe-baseline",
+        "ProcessStartInfo info = new(\"tool.exe\") { UseShellExecute = false, CreateNoWindow = true };",
+        null)]
+    [InlineData("explicit-process-start-info-missing-create-no-window",
+        "var info = new ProcessStartInfo(\"tool.exe\") { UseShellExecute = false };",
+        "ProcessStartInfo: missing CreateNoWindow = true")]
+    [InlineData("explicit-qualified-process-start-info-missing-create-no-window",
+        "var info = new System.Diagnostics.ProcessStartInfo(\"tool.exe\") { UseShellExecute = false };",
+        "ProcessStartInfo: missing CreateNoWindow = true")]
+    [InlineData("explicit-process-start-info-safe",
+        "var info = new ProcessStartInfo(\"tool.exe\") { UseShellExecute = false, CreateNoWindow = true };",
+        null)]
+    [InlineData("target-typed-missing-create-no-window",
+        "ProcessStartInfo info = new(\"tool.exe\") { UseShellExecute = false };",
+        "target-typed ProcessStartInfo")]
+    [InlineData("direct-process-start",
+        "ProcessStartInfo info = new(\"tool.exe\") { UseShellExecute = false, CreateNoWindow = true }; " +
+        "\nProcess.Start(\"tool.exe\", \"--help\");",
+        "direct Process.Start")]
+    [InlineData("create-no-window-false",
+        "ProcessStartInfo info = new(\"tool.exe\") { UseShellExecute = false, CreateNoWindow = true }; " +
+        "\ninfo.CreateNoWindow = false;",
+        "CreateNoWindow=false assignment")]
+    [InlineData("safe-after-fix",
+        "ProcessStartInfo info = new(\"tool.exe\") { UseShellExecute = false, CreateNoWindow = true }; " +
+        "\nProcess.Start(info);",
+        null)]
+    public void ConsoleWindowGuardFixtures(string form, string source, string? expectedForm)
+    {
+        var violations = FindConsoleWindowViolations("fixture.cs", source);
+
+        if (expectedForm is null)
+        {
+            Assert.True(violations.Count == 0, $"{form}: safe fixture was rejected: {string.Join("; ", violations)}");
+        }
+        else
+        {
+            var violation = Assert.Single(violations);
+            Assert.Contains(expectedForm, violation, StringComparison.Ordinal);
+            Assert.StartsWith("fixture.cs:", violation, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -92,11 +141,60 @@ public sealed class FakeOnlyContractTests
             .Where(item => scriptLaunch.IsMatch(item.line) || shutdown.IsMatch(item.line))
             .Select(item => $"{path}:{item.number}").ToArray();
 
-    private static string[] FindProcessStartInfoInitializers(string source)
+    internal static IReadOnlyList<string> FindConsoleWindowViolations(string path, string source)
     {
-        var initializers = new List<string>();
+        var violations = new List<string>();
+
+        foreach (var site in FindExplicitProcessStartInfoLaunchSites(source))
+        {
+            if (Regex.IsMatch(site.Initializer, @"\bUseShellExecute\s*=\s*false\b") &&
+                !Regex.IsMatch(site.Initializer, @"\bCreateNoWindow\s*=\s*true\b"))
+            {
+                violations.Add($"{path}:{LineNumber(source, site.Brace)}: ProcessStartInfo: missing CreateNoWindow = true");
+            }
+        }
+
         foreach (Match match in Regex.Matches(source,
-                     @"\bnew\s+(?:System\.Diagnostics\.)?ProcessStartInfo\s*\("))
+                     @"\bProcessStartInfo\s+[A-Za-z_]\w*\s*=\s*new\s*\("))
+        {
+            FindUnsafeInitializer(
+                source,
+                path,
+                match.Index + match.Length - 1,
+                "target-typed ProcessStartInfo",
+                violations);
+        }
+
+        foreach (Match match in Regex.Matches(source,
+                     @"\b(?:System\.Diagnostics\.)?Process\.Start\s*\("))
+        {
+            int openParenthesis = match.Index + match.Length - 1;
+            int closeParenthesis = FindMatchingDelimiter(source, openParenthesis, '(', ')');
+            if (closeParenthesis < 0)
+                continue;
+
+            string arguments = source[(openParenthesis + 1)..closeParenthesis];
+            if (!IsLegitimateSingleArgumentStart(arguments))
+            {
+                violations.Add($"{path}:{LineNumber(source, match.Index)}: direct Process.Start");
+            }
+        }
+
+        foreach (Match match in Regex.Matches(source, @"\bCreateNoWindow\s*=\s*false\b"))
+        {
+            violations.Add($"{path}:{LineNumber(source, match.Index)}: CreateNoWindow=false assignment");
+        }
+
+        return violations
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    internal static IReadOnlyList<(int Brace, string Initializer)> FindExplicitProcessStartInfoLaunchSites(string source)
+    {
+        var sites = new List<(int Brace, string Initializer)>();
+        foreach (Match match in Regex.Matches(source,
+                     @"\b(?:System\.Diagnostics\.)?ProcessStartInfo\s*\("))
         {
             int closeParenthesis = FindMatchingDelimiter(source, match.Index + match.Length - 1, '(', ')');
             if (closeParenthesis < 0)
@@ -110,9 +208,131 @@ public sealed class FakeOnlyContractTests
 
             int closeBrace = FindMatchingDelimiter(source, brace, '{', '}');
             if (closeBrace >= 0)
-                initializers.Add(source[brace..(closeBrace + 1)]);
+                sites.Add((brace, source[brace..(closeBrace + 1)]));
         }
-        return initializers.ToArray();
+        return sites;
+    }
+
+    private static void FindUnsafeInitializer(
+        string source,
+        string path,
+        int openParenthesis,
+        string form,
+        List<string> violations)
+    {
+        int closeParenthesis = FindMatchingDelimiter(source, openParenthesis, '(', ')');
+        if (closeParenthesis < 0)
+            return;
+
+        int brace = closeParenthesis + 1;
+        while (brace < source.Length && char.IsWhiteSpace(source[brace]))
+            brace++;
+        if (brace >= source.Length || source[brace] != '{')
+            return;
+
+        int closeBrace = FindMatchingDelimiter(source, brace, '{', '}');
+        if (closeBrace < 0)
+            return;
+
+        string initializer = source[brace..(closeBrace + 1)];
+        if (Regex.IsMatch(initializer, @"\bUseShellExecute\s*=\s*false\b") &&
+            !Regex.IsMatch(initializer, @"\bCreateNoWindow\s*=\s*true\b"))
+        {
+            violations.Add($"{path}:{LineNumber(source, brace)}: {form}: missing CreateNoWindow = true");
+        }
+    }
+
+    private static bool IsLegitimateSingleArgumentStart(string arguments)
+    {
+        string first = arguments.Trim();
+        if (first.Length == 0)
+            return true;
+
+        int comma = FindTopLevelComma(first);
+        if (comma >= 0)
+            return false;
+
+        if (first.StartsWith('"') ||
+            first.StartsWith("@\"", StringComparison.Ordinal) ||
+            first.StartsWith("$\"", StringComparison.Ordinal) ||
+            first.StartsWith("$@\"", StringComparison.Ordinal) ||
+            first.StartsWith("@$\"", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    private static int FindTopLevelComma(string text)
+    {
+        var depth = 0;
+        var inString = false;
+        var inCharacter = false;
+        var inLineComment = false;
+        var inBlockComment = false;
+        for (var index = 0; index < text.Length; index++)
+        {
+            char current = text[index];
+            char next = index + 1 < text.Length ? text[index + 1] : '\0';
+            if (inLineComment)
+            {
+                if (current == '\n')
+                    inLineComment = false;
+                continue;
+            }
+            if (inBlockComment)
+            {
+                if (current == '*' && next == '/')
+                {
+                    inBlockComment = false;
+                    index++;
+                }
+                continue;
+            }
+            if (inString)
+            {
+                if (current == '\\')
+                    index++;
+                else if (current == '"')
+                    inString = false;
+                continue;
+            }
+            if (inCharacter)
+            {
+                if (current == '\\')
+                    index++;
+                else if (current == '\'')
+                    inCharacter = false;
+                continue;
+            }
+            if (current == '/' && next == '/')
+            {
+                inLineComment = true;
+                index++;
+            }
+            else if (current == '/' && next == '*')
+            {
+                inBlockComment = true;
+                index++;
+            }
+            else if (current == '"')
+                inString = true;
+            else if (current == '\'')
+                inCharacter = true;
+            else if (current is '(' or '[' or '{')
+                depth++;
+            else if (current is ')' or ']' or '}')
+                depth--;
+            else if (current == ',' && depth == 0)
+                return index;
+        }
+        return -1;
+    }
+
+    private static int LineNumber(string source, int index)
+    {
+        return source[..index].Count(character => character == '\n') + 1;
     }
 
     private static int FindMatchingDelimiter(string source, int open, char opening, char closing)

@@ -8,7 +8,7 @@ namespace PodWin.App;
 
 // Test-only registry and consent fake. No SDK, listener, or native owner backs the synthetic state.
 public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivitySource, IAgentMcpController,
-    IAgentSandboxDispatcher, IRetainedSandboxStore
+    IAgentSandboxDispatcher, IRetainedSandboxStore, ISandboxUserOperations
 {
     private readonly DispatcherQueue? dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly NativeSmokeRuntime runtime;
@@ -16,7 +16,11 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private readonly Func<ISandboxAuthorizer> authorizer;
     private readonly NativeSmokeSandboxOperationGate operations;
     private readonly Lock retainedGate = new();
+    private readonly NativeSmokeSandboxSlot slot = new();
     private readonly HashSet<Guid> removedRetained = [];
+    private SandboxInstance? humanSandbox;
+    private SandboxConfig? humanSandboxConfig;
+    private int humanExecuteDispatches;
     private static readonly DateTimeOffset retainedCUsed = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedAUsed = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedBUsed = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
@@ -57,10 +61,17 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             throw new InvalidOperationException("NativeSmoke authorization is not bound to the consent service.");
         return new NativeSmokeAgentOperationConsentScenario(session, this, runtime).RunAsync(token);
     }
-    public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
-        Task.FromResult(runtime.AgentSandbox.SandboxList);
+    public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var sandbox = humanSandbox;
+        return Task.FromResult(sandbox is null
+            ? runtime.AgentSandbox.SandboxList
+            : runtime.AgentSandbox.SandboxList.Add(sandbox));
+    }
     // Cached fake activity: every seeded sandbox is idle; counts come from the fixed fake snapshot.
     public bool IsExecuting(Guid id) => false;
+    internal int HumanExecuteDispatches => Volatile.Read(ref humanExecuteDispatches);
     public SandboxConfig? GetConfiguration(Guid id) =>
         runtime.AgentSandbox.Configurations is { } configurations &&
             configurations.TryGetValue(id, out var config) ? config : null;
@@ -74,14 +85,22 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             throw Refused();
         return await operations.RunAsync(
             SandboxOperation.Create, config, NativeSmokeRuntime.AgentOperationCreateId, [],
-            () => new SandboxInstance(
-                NativeSmokeRuntime.AgentOperationCreateId, new string('e', 64), SandboxState.Running,
-                DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddSeconds(config.Limits.RuntimeTtlSeconds), null),
+            () =>
+            {
+                if (slot.RejectCrossAdmission(NativeSmokeSandboxSlotOwner.Agent) ||
+                    !slot.TryClaim(NativeSmokeSandboxSlotOwner.Agent))
+                    throw new SandboxBusyException("The NativeSmoke sandbox slot is occupied.");
+                return new SandboxInstance(
+                    NativeSmokeRuntime.AgentOperationCreateId, new string('e', 64), SandboxState.Running,
+                    DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddSeconds(config.Limits.RuntimeTtlSeconds), null);
+            },
             token);
     }
     public async Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (slot.RejectCrossAdmission(NativeSmokeSandboxSlotOwner.Agent))
+            throw new SandboxBusyException("The NativeSmoke sandbox slot is occupied.");
         if (!runtime.IsAgentOperationConsent || id != NativeSmokeRuntime.AgentOperationExistingId ||
             !command.SequenceEqual(NativeSmokeRuntime.AgentOperationArgv, StringComparer.Ordinal))
             throw Refused();
@@ -89,14 +108,93 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationConfig, id, command,
             () => new ExecResult(0, "native-smoke-execute", "", false), token);
     }
-    public Task KillAsync(Guid id, CancellationToken token) => runtime.StopAgentSandboxAsync(id, token);
+    public async Task KillAsync(Guid id, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (humanSandbox?.Id == id)
+        {
+            var target = humanSandbox;
+            var config = humanSandboxConfig ??
+                throw new InvalidOperationException("A created human sandbox requires a configuration.");
+            var authorization = await authorizer().AuthorizeAsync(
+                SandboxOperation.Kill, config, id, [], token) ??
+                throw new SandboxConsentRequiredException("Consent was not granted.");
+            await using var lease = authorization;
+            if (!ReferenceEquals(humanSandbox, target))
+                throw new SandboxNotFoundException(id);
+            humanSandbox = target with { State = SandboxState.Stopped };
+            return;
+        }
+        await runtime.StopAgentSandboxAsync(id, token);
+    }
     public async Task DestroyAsync(Guid id, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        if (slot.RejectCrossAdmission(NativeSmokeSandboxSlotOwner.Agent))
+            throw new SandboxBusyException("The NativeSmoke sandbox slot is occupied.");
         if (!runtime.IsAgentOperationConsent || id != NativeSmokeRuntime.AgentOperationExistingId)
             throw Refused();
         await operations.RunAsync(
-            SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationConfig, id, [], () => { }, token);
+            SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationConfig, id, [],
+            () => slot.Release(NativeSmokeSandboxSlotOwner.Agent), token);
+    }
+    async Task<SandboxInstance> ISandboxUserOperations.CreateAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        token.ThrowIfCancellationRequested();
+        if (!slot.TryClaim(NativeSmokeSandboxSlotOwner.Human))
+            throw new SandboxBusyException("The NativeSmoke sandbox slot is occupied.");
+        var id = Guid.NewGuid();
+        try
+        {
+            await using var lease = approval.Consume(
+                SandboxOperation.Create, approval.Config, id, [], token);
+            humanSandboxConfig = approval.Config;
+            humanSandbox = new SandboxInstance(id, new string('f', 64), SandboxState.Running,
+                DateTimeOffset.UtcNow,
+                DateTimeOffset.UtcNow.AddSeconds(approval.Config.Limits.RuntimeTtlSeconds), null);
+            return humanSandbox;
+        }
+        catch
+        {
+            slot.Release(NativeSmokeSandboxSlotOwner.Human);
+            humanSandbox = null;
+            humanSandboxConfig = null;
+            throw;
+        }
+    }
+    async Task<ExecResult> ISandboxUserOperations.ExecuteAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        token.ThrowIfCancellationRequested();
+        var sandbox = humanSandbox;
+        if (sandbox is null || !slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
+            approval.Id != sandbox.Id)
+            throw Refused();
+        if (sandbox.State == SandboxState.Stopped)
+            throw new SandboxBusyException("The NativeSmoke human sandbox is stopped.");
+        await using var lease = approval.Consume(
+            SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
+        Interlocked.Increment(ref humanExecuteDispatches);
+        if (runtime.HumanSandboxTrialScenario == NativeSmokeHumanSandboxTrialScenario.Timeout)
+            throw new TimeoutException("The NativeSmoke human sandbox command timed out.");
+        return new ExecResult(0, "NAME=NativeSmoke\n", "", false);
+    }
+    async Task ISandboxUserOperations.DestroyAsync(
+        SandboxUserApproval approval, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(approval);
+        token.ThrowIfCancellationRequested();
+        if (!slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
+            approval.Id != humanSandbox?.Id)
+            throw Refused();
+        await using var lease = approval.Consume(
+            SandboxOperation.Destroy, approval.Config, approval.Id!.Value, [], token);
+        humanSandbox = null;
+        humanSandboxConfig = null;
+        slot.Release(NativeSmokeSandboxSlotOwner.Human);
     }
     bool IRetainedSandboxStore.IsAvailable => true;
     ImmutableArray<RetainedSandboxStorageEntry> IRetainedSandboxStore.Read(Guid? sandboxId, CancellationToken token)
@@ -175,4 +273,20 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         }
         public void Dispose() { }
     }
+}
+
+// Explicit fake used only by the PODWIN_UI_SMOKE composition. It proves UI wiring, never host
+// qualification, and must never be derived from the host, the discovery result or a runtime read.
+public sealed class NativeSmokeHumanSandboxTrialAvailability(EnvironmentCapabilitySummary summary)
+    : IHumanSandboxTrialAvailability
+{
+    public static NativeSmokeHumanSandboxTrialAvailability FakeQualified { get; } = new(new(
+        EnvironmentCapabilityAction.AgentSandboxCreation, EnvironmentCapabilityStatus.Supported,
+        EnvironmentCapabilityReason.Reviewed));
+
+    public static NativeSmokeHumanSandboxTrialAvailability FakeUnqualified { get; } = new(new(
+        EnvironmentCapabilityAction.AgentSandboxCreation, EnvironmentCapabilityStatus.NotChecked,
+        EnvironmentCapabilityReason.RuntimeNotObserved));
+
+    public EnvironmentCapabilitySummary? Evaluate() => summary;
 }

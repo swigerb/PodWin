@@ -116,6 +116,7 @@ internal static partial class AppServices
             provider.GetRequiredService<AgentSandboxSession>(),
             () => provider.GetRequiredService<AgentSandboxConsent>()));
         services.AddSingleton<Core.Contracts.ISandboxManager>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.ForwardSandboxUserOperations();
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
@@ -125,6 +126,11 @@ internal static partial class AppServices
             provider.GetRequiredService<PodWinChannelCapabilities>()));
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
+        services.ForwardHumanSandboxTrialConfirmation<AgentSandboxes.WinUiSandboxConsent>();
+        services.AddTransient<HumanSandboxTrialViewModel>();
+        services.AddHumanSandboxTrialFactory();
+        // Explicit fake for the smoke composition; never host-derived.
+        services.AddSingleton<IHumanSandboxTrialAvailability>(NativeSmokeHumanSandboxTrialAvailability.FakeQualified);
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();

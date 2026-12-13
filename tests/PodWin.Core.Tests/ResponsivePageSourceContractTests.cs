@@ -27,8 +27,10 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "ImagesPullPanel", "ImagesInventoryToolbar"],
+        Assert.Equal(["ImagesToolbar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
+                "ImagesPullPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
+        Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
 
         var search = Named(page, "ImagesSearch");
         Assert.Equal(controls.Elements().First(), search.Parent);
@@ -783,6 +785,58 @@ public sealed class ResponsivePageSourceContractTests
                 "RevealAboutExpansionTarget(countStableCheck:true);",
                 StringComparison.Ordinal),
             "AboutRevealTimer_Tick must count stable checks with named argument countStableCheck: true; positional arguments are not accepted.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealForwardsStableCheckDecision()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var revealMethod = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void RevealAboutExpansionTarget"));
+
+        Assert.True(
+            revealMethod.Contains(
+                "if(!ObserveSettledAboutLayout(bounds,countStableCheck))return;",
+                StringComparison.Ordinal),
+            "RevealAboutExpansionTarget must forward its countStableCheck parameter to ObserveSettledAboutLayout.");
+    }
+
+    [Fact]
+    public void SettingsAboutRevealDefaultsToNotCountingStableChecks()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        const string methodPrefix = "private void RevealAboutExpansionTarget";
+        var signatureStart = code.IndexOf(methodPrefix, StringComparison.Ordinal);
+        Assert.True(signatureStart >= 0,
+            "Settings About reveal must contain the RevealAboutExpansionTarget method.");
+        var signatureEnd = code.IndexOf('{', signatureStart);
+        Assert.True(signatureEnd >= 0,
+            "RevealAboutExpansionTarget must declare a block body.");
+        var signature = NormalizeWhitespace(code[signatureStart..signatureEnd]);
+
+        Assert.Equal(
+            "privatevoidRevealAboutExpansionTarget(boolcountStableCheck=false)",
+            signature,
+            StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void SettingsAboutRevealSubscribesToTheTimerTickBeforeStarting()
+    {
+        var code = SourceTree.ReadCode(@"src\PodWin.App\SettingsPage.xaml.cs");
+        var startMethod = NormalizeWhitespace(
+            ExtractMethodBody(code, "private void StartAboutExpansionReveal"));
+        const string subscription = "aboutRevealTimer.Tick+=AboutRevealTimer_Tick;";
+        const string start = "aboutRevealTimer.Start();";
+        var subscriptionIndex = startMethod.IndexOf(subscription, StringComparison.Ordinal);
+        var startIndex = startMethod.IndexOf(start, StringComparison.Ordinal);
+
+        Assert.True(subscriptionIndex >= 0,
+            "StartAboutExpansionReveal must subscribe aboutRevealTimer to AboutRevealTimer_Tick.");
+        Assert.True(startIndex >= 0,
+            "StartAboutExpansionReveal must start aboutRevealTimer.");
+        Assert.True(subscriptionIndex < startIndex,
+            "StartAboutExpansionReveal must subscribe AboutRevealTimer_Tick before starting aboutRevealTimer.");
     }
 
     [Fact]

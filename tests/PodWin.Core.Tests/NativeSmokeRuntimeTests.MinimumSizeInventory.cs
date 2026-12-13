@@ -1,0 +1,758 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using Microsoft.Extensions.Logging.Abstractions;
+using PodWin.App;
+using PodWin.App.DirectStartup;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed partial class NativeSmokeRuntimeTests
+{
+
+    [Fact]
+    public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+        var lines = script.Split('\n');
+        var screenshot = Array.FindIndex(lines,
+            line => line.Trim() == "Save-DetailsScreenshot 'containers-first-run-minimum-size'");
+        Assert.True(screenshot >= 0, "Missing minimum-size first-run screenshot.");
+        var gate = Array.FindIndex(lines, screenshot + 1,
+            line => line.Trim() == "if ($MinimumSize) {");
+        Assert.True(gate > screenshot,
+            "The minimum-size gate must follow the first-run screenshot.");
+
+        var firstFocusable = Array.FindIndex(lines, gate + 1,
+            line => line.Trim() == "$firstFocusable = $null");
+        Assert.True(firstFocusable == gate + 1,
+            "The minimum-size gate must immediately precede $firstFocusable = $null.");
+
+        var pass = Array.FindIndex(lines, firstFocusable + 1,
+            line => line.Trim() ==
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"");
+        Assert.True(pass >= 0, "Missing minimum-size Tab PASS line.");
+
+        var tabSlice = string.Join("\n",
+            lines.Skip(gate).Take(pass - gate + 1).Select(line => line.Trim()));
+        var postPassStart = pass;
+        var finalSetFocus = Array.FindIndex(lines, pass + 1,
+            line => line.Trim() == "$firstFocusable.SetFocus()");
+        Assert.True(finalSetFocus > pass,
+            "Missing final $firstFocusable.SetFocus() anchor after the minimum-size Tab PASS line.");
+        var postPassSlice = string.Join("\n",
+            lines.Skip(postPassStart).Take(finalSetFocus - postPassStart + 1).Select(line => line.Trim()));
+
+        var automationId = tabSlice.IndexOf(
+            "$focusedAutomationId -eq 'FirstRunSessionAction' -and",
+            StringComparison.Ordinal);
+        var createName = tabSlice.IndexOf(
+            "$focusedName -eq 'Create session'",
+            StringComparison.Ordinal);
+        Assert.True(automationId >= 0 && createName > automationId,
+            "The Create session AutomationId and Name checks must both exist in order.");
+
+        var loopHeader = "for ($tabIndex = 1; $tabIndex -le 8; $tabIndex++) {";
+        var loopHeaderIndex = tabSlice.IndexOf(loopHeader, StringComparison.Ordinal);
+        Assert.True(loopHeaderIndex >= 0, "Missing minimum-size Tab loop header.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == loopHeader));
+
+        var startingCompare = "[System.Windows.Automation.Automation]::Compare($focused, $firstFocusable)";
+        var startingCompareIndex = tabSlice.IndexOf(startingCompare, StringComparison.Ordinal);
+        Assert.True(startingCompareIndex >= 0 && startingCompareIndex < loopHeaderIndex,
+            "The starting-focus proof must exist before the Tab loop.");
+
+        var focusedDetails = "$focusedDetails = Format-FocusedElementFailureDetails $focused";
+        var tabPathAdd = "$tabPath.Add(\"Tab${tabIndex}:$focusedDetails\")";
+        var loopDetailsIndex = tabSlice.IndexOf(focusedDetails, StringComparison.Ordinal);
+        var loopPathIndex = tabSlice.IndexOf(tabPathAdd, StringComparison.Ordinal);
+        Assert.True(loopDetailsIndex > loopHeaderIndex &&
+            loopPathIndex > loopDetailsIndex,
+            "The Tab loop must record focused-element details and append the Tab path in order.");
+
+        var createViewport = "$createSessionViewport = Get-ViewportChain $createSession";
+        Assert.Contains(createViewport, tabSlice, StringComparison.Ordinal);
+
+        var reachedFalse = "$createSessionReached = $false";
+        var reachedTrue = "$createSessionReached = $true";
+        var reachedFalseIndex = tabSlice.IndexOf(reachedFalse, StringComparison.Ordinal);
+        var reachedTrueIndex = tabSlice.IndexOf(reachedTrue, StringComparison.Ordinal);
+        Assert.True(reachedFalseIndex >= 0 && reachedFalseIndex < loopHeaderIndex,
+            "The $createSessionReached initializer must exist before the Tab loop.");
+        Assert.True(reachedTrueIndex > createName &&
+            reachedTrueIndex > automationId,
+            "The $createSessionReached success assignment must follow the Create session identity checks.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == reachedTrue));
+
+        var visibleFalse = "$createSessionVisible = $false";
+        var visibleTrue = "$createSessionVisible = $true";
+        var visibilityWhile = "while ([DateTime]::UtcNow -lt $visibilityDeadline) {";
+        var visibleFalseIndex = tabSlice.IndexOf(visibleFalse, StringComparison.Ordinal);
+        var visibleTrueIndex = tabSlice.IndexOf(visibleTrue, StringComparison.Ordinal);
+        var visibilityWhileIndex = tabSlice.IndexOf(visibilityWhile, StringComparison.Ordinal);
+        Assert.True(visibleFalseIndex >= 0 && visibleFalseIndex < visibilityWhileIndex,
+            "The $createSessionVisible initializer must exist before the visibility loop.");
+        Assert.True(visibleTrueIndex >= 0 &&
+            tabSlice.IndexOf("Test-RectInside $createSessionBounds $createSessionViewportRect",
+                StringComparison.Ordinal) < visibleTrueIndex,
+            "The $createSessionVisible success assignment must follow the viewport rect check.");
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleFalse));
+        Assert.Equal(1, tabSlice.Split('\n').Count(line => line == visibleTrue));
+
+        Assert.Contains("-not $createSessionState.IsOffscreen -and", tabSlice,
+            StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $createSessionBounds $createSessionViewportRect",
+            tabSlice, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Assert-VisibleBounds $createSession $window.Current.BoundingRectangle",
+            tabSlice, StringComparison.Ordinal);
+        Assert.Contains("$createSessionViewportRect = $createSessionViewport.Rect",
+            tabSlice, StringComparison.Ordinal);
+
+        var reachedThrow = tabSlice.IndexOf(
+            "throw \"Tab reachability failed: FirstRunSessionAction",
+            StringComparison.Ordinal);
+        var reachedGate = tabSlice.IndexOf(
+            "if (-not $createSessionReached) {",
+            StringComparison.Ordinal);
+        Assert.True(reachedGate >= 0 && reachedThrow > reachedGate,
+            "Missing Create session reachability gate.");
+        Assert.True(
+            tabSlice.Substring(reachedGate).StartsWith(
+                "if (-not $createSessionReached) {\nthrow \"Tab reachability failed: FirstRunSessionAction",
+                StringComparison.Ordinal),
+            "The reachability throw must immediately follow the reachability gate.");
+
+        var visibleThrow = tabSlice.IndexOf(
+            "throw \"Create session after Tab reachability must have positive, on-screen bounds",
+            StringComparison.Ordinal);
+        var visibleGate = tabSlice.IndexOf(
+            "if (-not $createSessionVisible) {",
+            StringComparison.Ordinal);
+        Assert.True(visibleGate >= 0 && visibleThrow > visibleGate,
+            "Missing Create session visibility gate.");
+        Assert.True(
+            tabSlice.Substring(visibleGate).StartsWith(
+                "if (-not $createSessionVisible) {\nthrow \"Create session after Tab reachability must have positive, on-screen bounds",
+                StringComparison.Ordinal),
+            "The visibility throw must immediately follow the visibility gate.");
+        Assert.True(reachedThrow < visibleGate && visibleThrow < tabSlice.Length &&
+            tabSlice.LastIndexOf(
+                "Write-Host \"PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.\"",
+                StringComparison.Ordinal) > visibleThrow,
+            "The PASS line must follow both Tab reachability throws.");
+
+        Assert.Contains(
+            "Write-Host \"MEASURED: first-run Tab path=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "MEASURED: first-run card VerticallyScrollable=",
+            postPassSlice,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Save-DetailsScreenshot 'containers-first-run-create-session-focused'",
+            postPassSlice,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MinimumSizeAgentSandboxesPinsStrictEmptyStateFoldCheck()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+        var screenshot = script.IndexOf(
+            "Save-DetailsScreenshot \"agentsandboxes-mcp-unavailable-$mcpTheme\"",
+            StringComparison.Ordinal);
+        Assert.True(screenshot >= 0, "Missing minimum-size Agent Sandboxes screenshot.");
+        var titleCheck = script.IndexOf("$emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'",
+            screenshot, StringComparison.Ordinal);
+        Assert.True(titleCheck > screenshot, "Missing strict Agent Sandboxes title lookup.");
+        var boundsCheck = script.IndexOf(
+            "Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle",
+            titleCheck, StringComparison.Ordinal);
+
+        Assert.True(boundsCheck > titleCheck, "Missing Agent Sandboxes title bounds assertion.");
+        var foldGate = script[screenshot..boundsCheck];
+        Assert.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640.\"",
+            foldGate, StringComparison.Ordinal);
+        Assert.DoesNotContain("Wait-InViewport", foldGate, StringComparison.Ordinal);
+
+        var lines = foldGate.Split('\n').Select(line => line.Trim()).ToArray();
+        var strictGate = Array.FindIndex(lines,
+            line => line == "if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {");
+        var foldThrow = Array.FindIndex(lines,
+            line => line.Contains("throw \"The $mcpTheme Agent Sandboxes empty-state title is below the fold",
+                StringComparison.Ordinal));
+        Assert.True(strictGate >= 0 && foldThrow == strictGate + 1,
+            "The strict empty-title offscreen gate must immediately precede the fold throw.");
+    }
+
+    [Theory]
+    [InlineData("ContainersClearFilters", "ContainerFilter", "no-container-matches-this")]
+    [InlineData("ImagesClearFilters", "ImagesSearch", "no-image-matches-this")]
+    [InlineData("VolumesClearFilters", "VolumesSearch", "no-volume-matches-this")]
+    [InlineData("NetworksClearFilters", "NetworksSearch", "no-network-matches-this")]
+    public void NativeSmokeExercisesClearFiltersAndRestoresFilterFocus(
+        string actionId, string filterId, string query)
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains($"Invoke-Button '{actionId}'", script, StringComparison.Ordinal);
+        Assert.Contains($"Assert-FocusWithin '{filterId}'", script, StringComparison.Ordinal);
+        Assert.Contains(query, script, StringComparison.Ordinal);
+        if (actionId == "NetworksClearFilters")
+        {
+            var clearFilters = script.IndexOf("Invoke-Button 'NetworksClearFilters'",
+                StringComparison.Ordinal);
+            var focus = script.IndexOf(
+                "Assert-FocusWithin 'NetworksSearch' 'focus returned to the Networks filter after Clear filters'",
+                clearFilters, StringComparison.Ordinal);
+            var detachedTrace = script.IndexOf(
+                "Assert-Calls 0 $detachedNetworkTrace", focus, StringComparison.Ordinal);
+            Assert.True(focus > clearFilters && detachedTrace > focus,
+                "the detached Networks clear-filters check must restore focus before using the detached trace");
+        }
+    }
+
+    [Fact]
+    public void NativeSmokeFilterLookupsResolveLocalizedAccessibleNames()
+    {
+        var script = HarnessSource.ReadSource()
+            .ReplaceLineEndings("\n");
+        var hardCodedNames = Regex.Matches(
+                script,
+                @"Get-FilterEdit\s+'[^'\r\n]+'\s+(['""])(?<Name>[^\r\n]+?)\1",
+                RegexOptions.CultureInvariant)
+            .Cast<Match>()
+            .ToArray();
+
+        Assert.True(hardCodedNames.Length == 0,
+            $"Get-FilterEdit calls must resolve product UI names: " +
+            string.Join(", ", hardCodedNames.Select(match => match.Groups["Name"].Value)));
+    }
+
+    [Fact]
+    public async Task ContainerRowFitCallerUsesUniqueLogicalViewportEvidence()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ContainerInventoryScrollEvidence", "Test-ContainerRowFitDecision"],
+            """
+            $one = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0|ContainersPageViewport:Viewport=790x374,Extent=790x374,Offset=0x0,Scrollable=0x0'
+            $duplicate = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0|ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x0'
+            $malformed = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=oops,Offset=0x0,Scrollable=0x0'
+            $nan = 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790xNaN,Extent=790x92,Offset=0x0,Scrollable=0x0'
+            $missing = 'NativeSmoke;Scrolls=ContainersPageViewport:Viewport=790x374,Extent=790x374,Offset=0x0,Scrollable=0x0'
+            $e915 = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x91.5,Extent=790x91.5,Offset=0x0,Scrollable=0x0'
+            $e92 = Get-ContainerInventoryScrollEvidence $one
+            $eExtent = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x93,Offset=0x0,Scrollable=0x0'
+            $eScrollable = Get-ContainerInventoryScrollEvidence 'NativeSmoke;Scrolls=ContainerInventory/ScrollViewer:Viewport=790x92,Extent=790x92,Offset=0x0,Scrollable=0x1'
+            [pscustomobject]@{
+                Logical915Fail = Test-ContainerRowFitDecision 184 183 $e915.ViewportHeight $e915.ExtentHeight $e915.ScrollableHeight $true $false 92
+                Logical92Pass = Test-ContainerRowFitDecision 184 183 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+                Combined182Fail = Test-ContainerRowFitDecision 184 182 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+                MissingEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $missing)
+                DuplicateEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $duplicate)
+                MalformedEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $malformed)
+                NaNEntryFail = $null -eq (Get-ContainerInventoryScrollEvidence $nan)
+                MissingScrollEvidenceFail = Test-ContainerRowFitDecision 184 183 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $false $false 92
+                ExtentGreaterThanViewportFail = Test-ContainerRowFitDecision 184 183 $eExtent.ViewportHeight $eExtent.ExtentHeight $eExtent.ScrollableHeight $true $false 92
+                ScrollableGreaterThanZeroFail = Test-ContainerRowFitDecision 184 183 $eScrollable.ViewportHeight $eScrollable.ExtentHeight $eScrollable.ScrollableHeight $true $false 92
+                PassingControl = Test-ContainerRowFitDecision 184 184 $e92.ViewportHeight $e92.ExtentHeight $e92.ScrollableHeight $true $false 92
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Container row caller probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var root = document.RootElement;
+        Assert.False(root.GetProperty("Logical915Fail").GetBoolean());
+        Assert.True(root.GetProperty("Logical92Pass").GetBoolean());
+        Assert.False(root.GetProperty("Combined182Fail").GetBoolean());
+        Assert.True(root.GetProperty("MissingEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("DuplicateEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("MalformedEntryFail").GetBoolean());
+        Assert.True(root.GetProperty("NaNEntryFail").GetBoolean());
+        Assert.False(root.GetProperty("MissingScrollEvidenceFail").GetBoolean());
+        Assert.False(root.GetProperty("ExtentGreaterThanViewportFail").GetBoolean());
+        Assert.False(root.GetProperty("ScrollableGreaterThanZeroFail").GetBoolean());
+        Assert.True(root.GetProperty("PassingControl").GetBoolean());
+    }
+
+    [Fact]
+    public void MinimumDisplayPreflightCoversOnlyTheDocumentedLargeJourneys()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var preflight = FunctionBody(source, "function Assert-MinimumDisplay(");
+        Assert.Contains("$monitor = Get-WindowMonitorRectangle $WindowHandle", preflight,
+            StringComparison.Ordinal);
+        Assert.Contains("[Math]::Floor($physicalWidth / $RasterizationScale)", preflight,
+            StringComparison.Ordinal);
+        Assert.Contains("[Math]::Floor($physicalHeight / $RasterizationScale)", preflight,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "DisplayTooSmall; Scenario=$diagnosticScenario; Required=1920x1080; Found=${effectiveWidth}x${effectiveHeight}",
+            preflight, StringComparison.Ordinal);
+        Assert.Contains("$diagnosticScenario = ([string] $Scenario) -replace '[\\r\\n;]', ' '",
+            preflight, StringComparison.Ordinal);
+
+        var crashReturn = source.IndexOf(
+            "$phase = 'crash preview'\n        Assert-CrashPreview\n        return",
+            StringComparison.Ordinal);
+        var scenario = source.IndexOf(
+            "$displayScenario = if ($LargeInventory)", StringComparison.Ordinal);
+        var details = source.IndexOf(
+            "elseif ($ContainerDetails)", scenario, StringComparison.Ordinal);
+        var startup = source.IndexOf(
+            "elseif ($resolvedScenario -eq 'Startup')", details, StringComparison.Ordinal);
+        var maximize = source.IndexOf(
+            "if ($Maximize) { 'Maximize' } else { 'Default' }", startup, StringComparison.Ordinal);
+        var call = source.IndexOf(
+            "Assert-MinimumDisplay $displayScenario $scale.Rasterization $process.MainWindowHandle",
+            maximize, StringComparison.Ordinal);
+        var gated = source.IndexOf(
+            "$phase = 'gated startup discovery'", call, StringComparison.Ordinal);
+        Assert.True(crashReturn >= 0 && scenario > crashReturn && details > scenario &&
+            startup > details && maximize > startup && call > maximize && gated > call,
+            "display preflight must cover Default, Maximize, LargeInventory, and ContainerDetails before scenario checks");
+
+        var docs = File.ReadAllText(RepoFile("docs", "development.rst"));
+        Assert.Contains(
+            "Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails``",
+            docs, StringComparison.Ordinal);
+        Assert.Contains(
+            "effective display work area of at least 1920 x 1080", docs,
+            StringComparison.Ordinal);
+        Assert.Contains("clean 1920 x 1080 display at 100%", docs, StringComparison.Ordinal);
+        Assert.Contains("2560 x 1440 effective-pixel runner", docs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LargeInventoryUsesStrictChecksOnlyForFullyVisibleRealizedRows()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath()));
+        var journey = FunctionBody(source, "function Assert-LargeInventory {");
+
+        Assert.Contains("$realizedRows = Wait-ForUi {", journey, StringComparison.Ordinal);
+        Assert.Contains("$rows = @(Get-RealizedListItems $list)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($unexpected) { return }", journey, StringComparison.Ordinal);
+        Assert.Contains("$itemId = [string]$row.Current.AutomationId", journey,
+            StringComparison.Ordinal);
+        var fullyVisibleChecks = Regex.Matches(journey,
+            @"\$rowFullyVisible = Test-VisibleBounds \$row \$list\.Current\.BoundingRectangle",
+            RegexOptions.CultureInvariant);
+        Assert.Equal(2, fullyVisibleChecks.Count);
+        Assert.DoesNotContain("$rowFullyVisible = -not $row.Current.IsOffscreen", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$itemId.StartsWith('ContainerRow_', [System.StringComparison]::Ordinal)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("$rowDetailIds = @($realizedRows | ForEach-Object", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($distinctRowIds -ne $rowDetailIds.Count)", journey,
+            StringComparison.Ordinal);
+        Assert.Contains("Get-RealizedListItems", source, StringComparison.Ordinal);
+
+        var visibleLookups = Regex.Matches(journey,
+            @"if \(\$rowFullyVisible\) \{\s*Find-DescendantByIdPrefix \$row 'ContainerDetails_'\s*\}",
+            RegexOptions.CultureInvariant);
+        Assert.Equal(2, visibleLookups.Count);
+        var offscreenLookups = Regex.Matches(journey,
+            @"else \{\s*Find-DescendantByIdPrefix \$row 'ContainerDetails_' -IncludeOffscreen\s*\}",
+            RegexOptions.CultureInvariant);
+        Assert.Equal(2, offscreenLookups.Count);
+
+        var failure = FunctionBody(source, "function Write-RowAuditFailure(");
+        Assert.Contains(
+            "Find-DescendantByIdPrefix $Row 'ContainerDetails_' -IncludeOffscreen",
+            failure, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Console]::Error.WriteLine(",
+            failure, StringComparison.Ordinal);
+        Assert.Contains(
+            "RowAuditFailed; Row=$rowSafe; Visible=$visibleSafe; RowBounds=$rowBoundsSafe; " +
+            "DetailsBounds=$detailsBoundsSafe; DetailsOffscreen=$detailsOffscreenSafe; " +
+            "ListViewport=$viewportSafe; Reason=$reasonSafe",
+            failure, StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticValue { if ($Row) { $Row.Current.BoundingRectangle } }",
+            failure, StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticValue { if ($details) { [bool]$details.Current.IsOffscreen } }",
+            failure, StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticValue { if ($List) { $List.Current.BoundingRectangle } }",
+            failure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FooterSnapshotHarnessPinsNativeSmokeCountsSeparatorsAndSanitizedFailure()
+    {
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var assertion = FunctionBody(source, "function Assert-FooterSnapshotText(");
+
+        Assert.Contains("By-Id 'SnapshotText'", assertion, StringComparison.Ordinal);
+        Assert.Contains("^1,000 containers · 1,000 images · Read (?<Time>.+)$", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains("^1 container · 1 image · Read (?<Time>.+)$", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains("^1 container · 0 images · Read (?<Time>.+)$", assertion,
+            StringComparison.Ordinal);
+        Assert.Contains("[System.DateTimeOffset]::TryParse", assertion, StringComparison.Ordinal);
+        Assert.Contains("Get-UiDiagnosticValue", assertion, StringComparison.Ordinal);
+        Assert.Contains(
+            "[Console]::Error.WriteLine(\"FooterSnapshotFailed; Scenario=$scenarioSafe; Expected=$expectedSafe; Actual=$actualSafe\")",
+            assertion, StringComparison.Ordinal);
+        Assert.Contains("throw \"FooterSnapshotFailed; Scenario=$scenarioSafe\"", assertion,
+            StringComparison.Ordinal);
+
+        var large = FunctionBody(source, "function Assert-LargeInventory {");
+        var largeCount = large.IndexOf("1,000 of 1,000 containers", StringComparison.Ordinal);
+        var largeFooter = large.IndexOf("Assert-FooterSnapshotText 'LargeInventory'", StringComparison.Ordinal);
+        Assert.True(largeCount >= 0 && largeFooter > largeCount,
+            "the LargeInventory run must assert the 1,000-count footer after its inventory is ready");
+
+        var defaultCount = source.IndexOf("successful one-container count", StringComparison.Ordinal);
+        var defaultFooter = defaultCount >= 0
+            ? source.IndexOf("Assert-FooterSnapshotText 'Default'", defaultCount, StringComparison.Ordinal)
+            : -1;
+        Assert.True(defaultCount >= 0 && defaultFooter > defaultCount,
+            "the Default run must assert the 1-container footer after its inventory is ready");
+
+        var mainWindow = File.ReadAllText(
+            RepoFile("src", "PodWin.App", "MainWindow.xaml")).ReplaceLineEndings("\n");
+        Assert.Contains("<TextBlock x:Name=\"SnapshotText\"", mainWindow, StringComparison.Ordinal);
+
+        var resources = XDocument.Load(
+            RepoFile("src", "PodWin.App", "Strings", "en-US", "Resources.resw"))
+            .Root!.Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!,
+                element => (string)element.Element("value")!);
+        Assert.Equal("1 container", resources["ShellSnapshotContainersOne"]);
+        Assert.Equal("{0:N0} containers", resources["ShellSnapshotContainersMany"]);
+        Assert.Equal("1 image", resources["ShellSnapshotImagesOne"]);
+        Assert.Equal("{0:N0} images", resources["ShellSnapshotImagesMany"]);
+        Assert.Equal("Read {0:g}", resources["ShellSnapshotRead"]);
+        Assert.Equal(" · ", resources["ShellStatusSeparator"]);
+    }
+
+    [Fact]
+    public async Task RowIdSearchCanInspectOffscreenVirtualizedChildrenWhenRequested()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Find-DescendantByIdPrefix"],
+            """
+            class FakeAutomationRoot {
+                [object[]] $Elements
+                FakeAutomationRoot([object[]] $elements) { $this.Elements = $elements }
+                [object[]] FindAll([object] $scope, [object] $condition) { return $this.Elements }
+            }
+            $action = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    AutomationId = 'ContainerDetails_abc123'
+                    IsOffscreen = $true
+                }
+            }
+            $root = [FakeAutomationRoot]::new([object[]]@($action))
+            $visible = Find-DescendantByIdPrefix $root 'ContainerDetails_'
+            $structural = Find-DescendantByIdPrefix $root 'ContainerDetails_' -IncludeOffscreen
+            [pscustomobject]@{
+                VisibleFound = [bool] $visible
+                OffscreenFound = [bool] $structural
+                Id = $structural.Current.AutomationId
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Offscreen row probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.False(document.RootElement.GetProperty("VisibleFound").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("OffscreenFound").GetBoolean());
+        Assert.Equal("ContainerDetails_abc123", document.RootElement.GetProperty("Id").GetString());
+    }
+
+    [Fact]
+    public void LargeInventoryHarnessSelectsTheFixtureOnlyAfterCompiledPreflightAndChecksRefreshRetention()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.LargeInventoryArgument}'";
+        Assert.Contains("if ($LargeInventory) { " + argument + " }", source, StringComparison.Ordinal);
+        Assert.Equal(1, source.Split(argument).Length - 1);
+        var preflight = source.IndexOf("'Test-UiSmokePayload.ps1')", StringComparison.Ordinal);
+        var selection = source.IndexOf(argument, StringComparison.Ordinal);
+        var launch = source.IndexOf("$process = Invoke-StartupProcess $startInfo", StringComparison.Ordinal);
+        Assert.True(preflight >= 0 && preflight < selection && selection < launch);
+
+        var functionStart = source.IndexOf("function Assert-RefreshRetention(", StringComparison.Ordinal);
+        Assert.True(functionStart >= 0);
+        var functionEnd = source.IndexOf("\nfunction ", functionStart + 1, StringComparison.Ordinal);
+        Assert.True(functionEnd > functionStart);
+        var body = source[functionStart..functionEnd];
+        Assert.Contains("$actual = Wait-ForStableOffset $ListId", body, StringComparison.Ordinal);
+        Assert.Contains("$rowAutomationId = [string]$row.Current.AutomationId", body, StringComparison.Ordinal);
+        Assert.Contains("$clippedRefreshAnchor = $MinimumSize -and $ListId -eq 'ContainerInventory'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("Set-RefreshAnchorClippedAtBottom $ListId $rowAutomationId $rowText 0.50",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$rowHeightDip = $state.Extent / 1000", source, StringComparison.Ordinal);
+        Assert.Contains("-not $clippedRefreshAnchor", body, StringComparison.Ordinal);
+        Assert.Contains("[switch] $FocusRefreshButton", body, StringComparison.Ordinal);
+        Assert.Contains("if ($FocusRefreshButton)", body, StringComparison.Ordinal);
+        Assert.Contains("$refresh.SetFocus()", body, StringComparison.Ordinal);
+        Assert.Contains("$retainedRow = if ($currentList -and $rowAutomationId) { By-Id $rowAutomationId }",
+            body, StringComparison.Ordinal);
+        Assert.Contains("if (-not $retainedRow) { return }", body, StringComparison.Ordinal);
+        Assert.Contains("$focusOk = Test-FocusOnRow $rowText", body, StringComparison.Ordinal);
+        Assert.Contains("$selected = $retainedState.Selected", body, StringComparison.Ordinal);
+        Assert.Contains("$null = Wait-ForUi { By-Id $SelectionAutomationId }",
+            body, StringComparison.Ordinal);
+        Assert.Contains("ContainerSelectionCount must stay absent for a single selection",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
+            body, StringComparison.Ordinal);
+        Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
+            body, StringComparison.Ordinal);
+
+        var journey = FunctionBody(source, "function Assert-LargeInventory {");
+        Assert.Contains("Assert-PinnedInventory 'Containers' 'ContainerInventoryHeader' 'ContainerInventory'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-PinnedInventory 'Images' 'ImageInventoryHeader' 'ImageInventory'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("Assert-CompactUnknownImageUsage", journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "'ContainerInspectorName' '1,000 of 1,000 containers'",
+            journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("'1 selected'", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
+        Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
+        Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);
+        Assert.Contains("Assert-MinimumSizeContainerToolbar", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PrerequisiteRetryRevealsChecklistAndCheckAgainBeforeItsVisibilityCheck()
+    {
+        var script = HarnessSource.ReadOutput();
+        var body = script[script.IndexOf("function Assert-PrerequisiteRetry {", StringComparison.Ordinal)..];
+        body = body[..body.IndexOf("\n}", StringComparison.Ordinal)];
+        Assert.DoesNotContain("(By-Name 'Choose an existing session')", body, StringComparison.Ordinal);
+        Assert.Contains("$badge.Current.Name -eq 'Disconnected'", body, StringComparison.Ordinal);
+        Assert.Contains("$picker.Current.Name -eq 'Existing WSLc session'", body, StringComparison.Ordinal);
+        Assert.Contains("$discover.Current.Name -eq 'Retry discovery'", body, StringComparison.Ordinal);
+        Assert.Contains("PrerequisiteReadyFailed;", body, StringComparison.Ordinal);
+        Assert.Contains("$badge.Current.Name -eq 'WSLc unavailable'", body, StringComparison.Ordinal);
+        Assert.Contains("$button.Current.Name -eq 'Retry discovery'", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-ButtonAbsentOrDisabled 'CreateOwnedSessionButton'", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-ButtonAbsentOrDisabled 'ReconnectOwnedSessionButton'", body, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
+        Assert.Contains("Wait-InViewport", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-ButtonAbsentOrDisabled 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains(
+            "'PrerequisiteCheckAgain', 'FirstRunCheckAgain'",
+            body, StringComparison.Ordinal);
+        Assert.Contains("$accentRetryActions.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "PrerequisiteRetry exposed $($accentRetryActions.Count) Check again accent actions; expected exactly one.",
+            body, StringComparison.Ordinal);
+        Assert.Contains("if (By-Id 'ContainersEmptyStateTitle')", body,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "throw 'The prerequisite panel left the redundant Containers blocked empty-state block visible.'",
+            body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-VisibleBounds $checkAgain $window.Current.BoundingRectangle", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button 'PrerequisiteCheckAgain'", body, StringComparison.Ordinal);
+        var focus = body.IndexOf("$keyboardTarget.SetFocus()", StringComparison.Ordinal);
+        var focused = body.IndexOf("HasKeyboardFocus", StringComparison.Ordinal);
+        var press = body.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x20)", StringComparison.Ordinal);
+        Assert.True(focus >= 0 && focus < focused && focused < press);
+        Assert.DoesNotContain("Invoke-Button 'DiscoverButton'", body.Split("$recoveredTrace = ")[0].Split("$blockedTrace = ")[1], StringComparison.Ordinal);
+        var recovered = body[body.IndexOf("$recoveredTrace = ", StringComparison.Ordinal)..];
+        Assert.Contains("$button.Current.Name -eq 'Retry discovery'", recovered, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task OwnerStorageAndUpdaterCannotTouchTheHost()
+    {
+        var fake = new NativeSmokeRuntime();
+        Assert.Throws<NotSupportedException>(() => fake.CreateNew(new("test", 1, 1024)));
+        Assert.Throws<NotSupportedException>(() => fake.OpenExisting(new("test", 1, 1024)));
+        Assert.Throws<NotSupportedException>(() => fake.Create(new("test", 1, 1024), "unused"));
+        Assert.False(fake.IsInstalled);
+        await Assert.ThrowsAsync<NotSupportedException>(() => fake.CheckAsync(CancellationToken.None));
+        await Assert.ThrowsAsync<NotSupportedException>(() => fake.DownloadAsync(new Progress<int>(), CancellationToken.None));
+        Assert.Throws<NotSupportedException>(fake.VerifyBeforeRestart);
+        Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
+    }
+
+    [Fact]
+    public async Task ConsentPreviewFakesUpdateFeedAndDownloadButNeverApplies()
+    {
+        var fake = NativeSmokeRuntime.FromArguments(new[] { NativeSmokeRuntime.ConsentPreviewArgument });
+        Assert.True(fake.IsInstalled);
+        Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
+        await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
+        var updates = fake.Trace.Split(',').Where(entry => entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(3, updates.Length);
+        Assert.Equal("update:check", updates[0]);
+        Assert.Equal("update:download", updates[1]);
+        Assert.Equal("update:verify", updates[2]);
+        Assert.Throws<NotSupportedException>(fake.ApplyOnExit);
+    }
+
+    [Fact]
+    public async Task UpdateRestartFakesUpdateFlowAndRecordsApplyExactlyOnce()
+    {
+        var diagnostic = new List<string>();
+        var fake = NativeSmokeRuntime.FromArguments(["--native-smoke-update-restart"], diagnostic.Add);
+
+        Assert.True(fake.ConsentPreview);
+        Assert.True(fake.IsInstalled);
+        Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
+        await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
+        fake.ApplyOnExit();
+
+        var updates = fake.Trace.Split(',').Where(entry =>
+            entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["update:check", "update:download", "update:verify", "update:apply"], updates);
+        Assert.Equal([NativeSmokeRuntime.UpdateApplyMarker], diagnostic);
+    }
+
+    [Fact]
+    public async Task UpdateRestartFailureFakesUpdateFlowAndRefusesApplyExactlyOnce()
+    {
+        var diagnostic = new List<string>();
+        var fake = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.UpdateRestartFailureArgument], diagnostic.Add);
+
+        Assert.True(fake.ConsentPreview);
+        Assert.True(fake.IsInstalled);
+        Assert.Equal("1.2.3", await fake.CheckAsync(CancellationToken.None));
+        await fake.DownloadAsync(new Progress<int>(), CancellationToken.None);
+        fake.VerifyBeforeRestart();
+        Assert.Throws<IOException>(fake.ApplyOnExit);
+
+        var updates = fake.Trace.Split(',').Where(entry =>
+            entry.StartsWith("update:", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(["update:check", "update:download", "update:verify", "update:apply-refused"], updates);
+        Assert.Equal([NativeSmokeRuntime.UpdateApplyRefusedMarker], diagnostic);
+        Assert.DoesNotContain(NativeSmokeRuntime.UpdateApplyMarker, diagnostic);
+    }
+
+    [Fact]
+    public void ConsentPreviewStartupReportsDisabledAndCannotWrite()
+    {
+        var startup = new NativeSmokeStartup(true);
+        Assert.Equal("\"C:\\Example\\PodWin.exe\"", startup.GetCommand());
+        Assert.Null(startup.ReadCommand());
+        Assert.Throws<NotSupportedException>(() => startup.WriteCommand("\"C:\\Example\\PodWin.exe\""));
+        Assert.Throws<NotSupportedException>(startup.DeleteCommand);
+        Assert.Throws<NotSupportedException>(() => startup.ReadState());
+        Assert.Throws<NotSupportedException>(() => new NativeSmokeStartup(false).ReadCommand());
+    }
+
+    [Fact]
+    public void ConsentPreviewHarnessConfirmsOnlyTheDownload()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath()));
+        var body = FunctionBody(source, "function Assert-ConsentPreviewJourney {");
+        Assert.Equal(1, body.Split("Invoke-Button 'PrimaryButton'").Length - 1);
+        var confirm = body.IndexOf("Invoke-Button 'PrimaryButton'", StringComparison.Ordinal);
+        var download = body.LastIndexOf("Invoke-Button 'DownloadUpdate'", confirm, StringComparison.Ordinal);
+        var apply = body.IndexOf("Invoke-Button 'ApplyUpdate'", StringComparison.Ordinal);
+        Assert.True(download >= 0 && download < confirm && confirm < apply);
+        Assert.Contains("Close-Dialog 'Restart and apply update' 'ApplyUpdate'", body, StringComparison.Ordinal);
+        Assert.Contains("Close-Dialog 'Start at sign-in Direct' 'DirectStartupToggle'", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UpdateRestartHarnessConfirmsRestartAndProvesTheCleanFakeApplyExit()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        Assert.Contains("if ($UpdateRestart -and $Maximize)", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart').Trim()",
+            source, StringComparison.Ordinal);
+
+        var body = FunctionBody(source, "function Assert-UpdateRestartJourney {");
+        var check = body.IndexOf("Invoke-Button 'CheckUpdates'", StringComparison.Ordinal);
+        var download = body.IndexOf("Invoke-Button 'DownloadUpdate'", StringComparison.Ordinal);
+        var firstConfirm = body.IndexOf("Invoke-Button 'PrimaryButton'", download, StringComparison.Ordinal);
+        var restart = body.IndexOf("Invoke-Button 'ApplyUpdate'", firstConfirm, StringComparison.Ordinal);
+        var secondConfirm = body.IndexOf("Invoke-Button 'PrimaryButton'", restart, StringComparison.Ordinal);
+        Assert.True(check >= 0 && download > check && firstConfirm > download &&
+            restart > firstConfirm && secondConfirm > restart);
+        Assert.Equal(2, body.Split("Invoke-Button 'PrimaryButton'").Length - 1);
+        Assert.Equal(1, body.Split("Invoke-Button 'ApplyUpdate'").Length - 1);
+        Assert.Contains("$process.WaitForExit($TimeoutSeconds * 1000)", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-NativeSmokeExit", body, StringComparison.Ordinal);
+        Assert.Contains("-HasExited $process.HasExited -ExitCode $process.ExitCode", body,
+            StringComparison.Ordinal);
+        Assert.Contains("-RemainingWindows $remainingWindows", body, StringComparison.Ordinal);
+        Assert.Contains("$_.Current.ClassName -eq '#32770'", body, StringComparison.Ordinal);
+        Assert.Contains("$crashDialogs.Count -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyMarker}'", body, StringComparison.Ordinal);
+        Assert.Contains("$applyMarkers.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains("PASS: accepted Restart and apply requested fake apply-on-exit exactly once with zero real Velopack or network activity.", body,
+            StringComparison.Ordinal);
+        Assert.Contains("PASS: accepted Restart and apply exited with code 0, no crash dialog, and no remaining top-level windows.", body,
+            StringComparison.Ordinal);
+        Assert.Contains("UpdateRestartFailed;", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("CloseMainWindow()", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Send-Chord", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UpdateRestartFailureHarnessProvesDarkDialogAndRefusedApplyExit()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        Assert.Contains("if ($UpdateRestartFailure -and $Maximize)", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "$startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-update-restart-failure').Trim()",
+            source, StringComparison.Ordinal);
+
+        var body = FunctionBody(source, "function Assert-UpdateRestartFailureJourney {");
+        Assert.Contains("Set-DialogAppearance 'Dark'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedTitle'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedMessage'", body, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ShellUpdateRestartFailedClose'", body, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Button 'CloseButton'", body, StringComparison.Ordinal);
+        Assert.Contains("if ($process.HasExited)", body, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'update-restart-failed-dark'", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Assert-Calls 0 $refusedTrace", body, StringComparison.Ordinal);
+        Assert.Contains("$refusalMarkers.Count -ne 1", body, StringComparison.Ordinal);
+        Assert.Contains("$applyMarkers.Count -ne 0", body, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyRefusedMarker}'", body, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.UpdateApplyMarker}'", body, StringComparison.Ordinal);
+        Assert.Contains("UpdateRestartFailureFailed;", body, StringComparison.Ordinal);
+    }
+}

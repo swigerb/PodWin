@@ -1,0 +1,231 @@
+﻿function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {
+    $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
+    $nonX64 = $HostArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', $(if ($nonX64) { 'Discovery and inventory. Not qualified.' } else { 'Discovery and inventory. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', $(if ($nonX64) { 'Container logs. Not qualified.' } else { 'Container logs. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($nonX64) { 'Owned-session image pull. Not qualified.' } elseif ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+}
+
+function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exception) {
+    $innermost = $Exception
+    while ($innermost.InnerException) { $innermost = $innermost.InnerException }
+    $type = [string] $Exception.GetType().FullName
+    $innerType = [string] $innermost.GetType().FullName
+    if ($type.Length -gt 160) { $type = $type.Substring(0, 160) }
+    if ($innerType.Length -gt 160) { $innerType = $innerType.Substring(0, 160) }
+    $hResult = $Exception.HResult.ToString(
+        'X8', [System.Globalization.CultureInfo]::InvariantCulture)
+    [Console]::Error.WriteLine(
+        "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
+}
+
+function Test-PodWinOwnedElement($Element) {
+    if ($null -eq $Element -or $null -eq $process) { return $false }
+    try {
+        if ($null -eq $Element.Current) { return $false }
+        $processId = $Element.Current.ProcessId
+        $windowHandle = $Element.Current.NativeWindowHandle
+    }
+    catch [System.Management.Automation.PipelineStoppedException] { throw }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { return $false }
+        Write-UiOwnershipLookupFailure 'element' $_.Exception
+        return $false
+    }
+    if ($processId -ne 0) {
+        return $processId -eq $process.Id
+    }
+
+    try {
+        if ($windowHandle -ne 0) {
+            $ownerProcessId = Get-UiWindowProcessId $windowHandle
+            if ($ownerProcessId -ne 0) {
+                return $ownerProcessId -eq $process.Id
+            }
+        }
+        $ancestor = $Element
+        $root = Get-UiRootElement
+        for ($walk = 0; $walk -lt 32; $walk++) {
+            $ancestor = Get-UiParentElement $ancestor
+            if ($null -eq $ancestor -or $ancestor.Equals($root)) { return $false }
+            $ancestorProcessId = $ancestor.Current.ProcessId
+            if ($ancestorProcessId -ne 0) {
+                return $ancestorProcessId -eq $process.Id
+            }
+            $ancestorHandle = $ancestor.Current.NativeWindowHandle
+            if ($ancestorHandle -ne 0) {
+                $ownerProcessId = Get-UiWindowProcessId $ancestorHandle
+                if ($ownerProcessId -ne 0) {
+                    return $ownerProcessId -eq $process.Id
+                }
+            }
+        }
+    }
+    catch [System.Management.Automation.PipelineStoppedException] { throw }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) { return $false }
+        Write-UiOwnershipLookupFailure 'ancestor' $_.Exception
+        return $false
+    }
+    return $false
+}
+
+function Set-UiValue([string] $AutomationId, [string] $Value, [string] $Description) {
+    # Composite controls such as AutoSuggestBox host their editable ValuePattern on a child.
+    $null = Wait-ForUi {
+        try {
+            $root = By-Id $AutomationId
+            if (-not $root) { return }
+            $editCondition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [System.Windows.Automation.ControlType]::Edit)
+            $candidates = @($root) + @($root.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants, $editCondition))
+            foreach ($candidate in $candidates) {
+                $pattern = $null
+                if (-not $candidate.Current.IsEnabled -or
+                    -not $candidate.TryGetCurrentPattern(
+                        [System.Windows.Automation.ValuePattern]::Pattern, [ref] $pattern) -or
+                    $pattern.Current.IsReadOnly) { continue }
+                $pattern.SetValue($Value)
+                if ($pattern.Current.Value -ceq $Value) { return $candidate }
+            }
+
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "$Description editable value"
+}
+
+function Continue-DefaultSessionSetup([string] $Description) {
+    $setupTitle = Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')
+    $null = Wait-ForUi { Visible-Name $setupTitle } "$Description session setup"
+    $name = Wait-ForUi { By-Id 'SessionSetupName' } "$Description session name"
+    if (-not $name) { throw "$Description session setup did not expose its name control." }
+    $null = Wait-ForUi { By-Id 'SessionSetupCpu' } "$Description CPU control"
+    $null = Wait-ForUi { By-Id 'SessionSetupMemory' } "$Description memory control"
+    Invoke-Button 'PrimaryButton'
+}
+
+function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {
+    try {
+        $element = By-Id $Id
+        if ($element) {
+            $status = [string] $element.Current.ItemStatus
+            if (-not [string]::IsNullOrWhiteSpace($status)) { return $status }
+        }
+    }
+    catch { }
+    '<unavailable>'
+}
+
+function Write-WindowCloseDiagnostics([string] $Label) {
+    $status = Get-UiDiagnosticItemStatus
+    $match = [regex]::Match(
+        $status, '(?:^|;)Close=(?<State>[^;]*)', [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+    $state = if ($match.Success) { $match.Groups['State'].Value } else { '<unavailable>' }
+    [Console]::Error.WriteLine("WindowCloseDiagnostic; Label=$Label; State=$state; ItemStatus=$status")
+}
+
+function Get-UiDiagnosticValue([scriptblock] $Read, [string] $Placeholder = '<unavailable>') {
+    try {
+        $value = & $Read
+        if ($null -ne $value) {
+            $text = ([string] $value) -replace '[\x00-\x1F\x7F;]', ' '
+            if (-not [string]::IsNullOrWhiteSpace($text)) { return $text }
+        }
+    }
+    catch { }
+    $Placeholder
+}
+
+function Write-RowAuditFailure($Row, $Visible, $List, [string] $Reason, $RowHeightThreshold) {
+    $details = $null
+    try {
+        if ($Row -and $Visible -eq $true) {
+            $details = Find-DescendantByIdPrefix $Row 'ContainerDetails_'
+        }
+        elseif ($Row) {
+            $details = Find-DescendantByIdPrefix $Row 'ContainerDetails_' -IncludeOffscreen
+        }
+    }
+    catch { }
+    $rowSafe = Get-UiDiagnosticValue { if ($Row) { [string]$Row.Current.AutomationId } } '<unavailable>'
+    $visibleSafe = Get-UiDiagnosticValue { if ($null -ne $Visible) { [bool]$Visible } } '<unavailable>'
+    $rowBoundsSafe = Get-UiDiagnosticValue { if ($Row) { $Row.Current.BoundingRectangle } } '<unavailable>'
+    $rowHeightThresholdSafe = Get-UiDiagnosticValue {
+        if ($null -ne $RowHeightThreshold) {
+            ([double]$RowHeightThreshold).ToString([Globalization.CultureInfo]::InvariantCulture)
+        }
+    } '<unavailable>'
+    $detailsBoundsSafe = Get-UiDiagnosticValue { if ($details) { $details.Current.BoundingRectangle } } '<unavailable>'
+    $detailsOffscreenSafe = Get-UiDiagnosticValue { if ($details) { [bool]$details.Current.IsOffscreen } } '<unavailable>'
+    $viewportSafe = Get-UiDiagnosticValue { if ($List) { $List.Current.BoundingRectangle } } '<unavailable>'
+    $reasonSafe = Get-UiDiagnosticValue { $Reason } '<unavailable>'
+    [Console]::Error.WriteLine(
+        "RowAuditFailed; Row=$rowSafe; Visible=$visibleSafe; RowBounds=$rowBoundsSafe; DetailsBounds=$detailsBoundsSafe; DetailsOffscreen=$detailsOffscreenSafe; ListViewport=$viewportSafe; Reason=$reasonSafe; RowHeightThreshold=$rowHeightThresholdSafe")
+}
+
+function Select-Navigation([string] $Id, [string] $Label) {
+    $state = [pscustomobject]@{
+        ItemSeen = $false; Selects = 0; LastSelectAt = $null; RetryNoted = $false
+    }
+    try {
+        $null = Wait-ForUi {
+            try {
+                $item = By-Id $Id
+                if (-not $item) { return }
+                $state.ItemSeen = $true
+                $selection = $item.GetCurrentPattern(
+                    [System.Windows.Automation.SelectionItemPattern]::Pattern)
+                if ($state.Selects -gt 0 -and $selection.Current.IsSelected) { return $item }
+                if ($state.Selects -ge 2) { return }
+                if ($state.LastSelectAt -and
+                    ([DateTime]::UtcNow - $state.LastSelectAt).TotalMilliseconds -lt 1000) {
+                    return
+                }
+                if ($state.LastSelectAt -and -not $state.RetryNoted) {
+                    $diagnosticId = $Id -replace '[\r\n;]', ' '
+                    $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+                    Write-Host "NOTE: NavigationRetry; Id=$diagnosticId; Phase=$diagnosticPhase"
+                    $state.RetryNoted = $true
+                }
+                $state.LastSelectAt = [DateTime]::UtcNow
+                $selection.Select()
+                $state.Selects++
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            }
+        } "$Label selected"
+    }
+    catch {
+        $diagnosticId = $Id -replace '[\r\n;]', ' '
+        $diagnosticPhase = ([string] $script:phase) -replace '[\r\n;]', ' '
+        if ($state.ItemSeen) {
+            [Console]::Error.WriteLine("NavigationSelectionFailed; Id=$diagnosticId; Phase=$diagnosticPhase; Selects=$($state.Selects)")
+        } else {
+            [Console]::Error.WriteLine("NavigationItemMissingFailed; Id=$diagnosticId; Phase=$diagnosticPhase")
+        }
+        throw
+    }
+}
+
+function Wait-ForUiOptional([scriptblock] $Condition, [int] $Milliseconds) {
+    $optionalDeadline = [DateTime]::UtcNow.AddMilliseconds($Milliseconds)
+    while ([DateTime]::UtcNow -lt $optionalDeadline) {
+        Assert-Running
+        $optionalResult = & $Condition
+        if ($optionalResult) { return $optionalResult }
+        Start-Sleep -Milliseconds 200
+    }
+    $null
+}
+
+function Find-Element([System.Windows.Automation.AutomationProperty] $Property, [string] $Value) {
+    $condition = [System.Windows.Automation.PropertyCondition]::new($Property, $Value)
+    return $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+}

@@ -1518,6 +1518,250 @@ public sealed class OwnedSessionTests
         Assert.Equal(SessionState.Unknown, lifecycle.State);
     }
 
+    [Fact]
+    public async Task ContainerRunCancellationAtGateEntryReturnsNotStartedWithoutOwnerCall()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var plan = RunPlan(lifecycle.Target);
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, cancellation.Token);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.NotStarted, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.None, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunCancellationWinsWhenOwnerGateIsAlreadyHeld()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return RunResult(OrdinaryContainerRunOutcome.Running);
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+        var first = service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            var second = await service.RunContainerAsync(
+                plan, plan, lifecycle.Target, cancellation.Token);
+            Assert.Equal(OrdinaryContainerRunOutcome.NotStarted, second.Outcome);
+            Assert.Equal(OrdinaryContainerRunFailure.None, second.Failure);
+            Assert.Equal(1, factory.Owner.RunCalls);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+        await first;
+    }
+
+    [Theory]
+    [InlineData("plan")]
+    [InlineData("null-target")]
+    [InlineData("wrong-target")]
+    public async Task ContainerRunRejectsStaleConfirmationWithoutOwnerCall(string refusal)
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        var plan = RunPlan(lifecycle.Target);
+        var confirmedPlan = refusal == "plan"
+            ? new OrdinaryContainerRunPlan(
+                lifecycle.Target, plan.ImageReference, plan.ImageId, "different", plan.Command, plan.Port)
+            : plan;
+        RuntimeSession? confirmedTarget = refusal switch
+        {
+            "null-target" => null,
+            "wrong-target" => lifecycle.Target with { Id = 30 },
+            _ => lifecycle.Target
+        };
+
+        var result = await service.RunContainerAsync(
+            plan, confirmedPlan, confirmedTarget, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.StalePlan, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunRejectsSwitchedOwnerWithoutOwnerCall()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var previous = lifecycle.Target with { Id = 30 };
+        var plan = RunPlan(previous);
+
+        var result = await service.RunContainerAsync(plan, plan, previous, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.StalePlan, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunRejectsStoppedOwnerWithoutOwnerCall()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        factory.Owner.SignalTerminated();
+        var plan = RunPlan(lifecycle.Target);
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.SessionUnavailable, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunRejectsDisposedServiceWithoutOwnerCall()
+    {
+        var factory = new Factory();
+        var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+        await service.DisposeAsync();
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.SessionUnavailable, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunRejectsOwnerWithoutRunCapability()
+    {
+        var factory = new NoRunFactory();
+        await using var service = new OwnedSessionService(
+            new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.CapabilityUnavailable, result.Failure);
+        Assert.DoesNotContain("run", factory.Owner.Calls);
+    }
+
+    [Fact]
+    public async Task ContainerRunReturnsOwnerResultWithoutObservingCancellationAfterCall()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = _ =>
+        {
+            cancellation.Cancel();
+            return Task.FromResult(RunResult(OrdinaryContainerRunOutcome.Running));
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, cancellation.Token);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(1, factory.Owner.RunCalls);
+    }
+
+    [Theory]
+    [InlineData(OrdinaryContainerRunOutcome.Running)]
+    [InlineData(OrdinaryContainerRunOutcome.ExitedQuickly)]
+    public async Task TerminationDuringContainerRunDowngradesSuccessToSessionLost(
+        OrdinaryContainerRunOutcome outcome)
+    {
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = _ =>
+        {
+            factory.Owner.SignalTerminated();
+            return Task.FromResult(RunResult(outcome));
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+
+        var result = await service.RunContainerAsync(
+            plan, plan, lifecycle.Target, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Unknown, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.SessionLost, result.Failure);
+        Assert.Equal("created-264", result.ContainerId);
+    }
+
+    [Fact]
+    public async Task ConcurrentContainerRunIsRefusedAsOwnerBusyAndFirstKeepsGate()
+    {
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var factory = new Factory();
+        factory.Owner.OnRunAsync = async _ =>
+        {
+            entered.TrySetResult();
+            await release.Task;
+            return RunResult(OrdinaryContainerRunOutcome.Running);
+        };
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var plan = RunPlan(lifecycle.Target);
+        var first = service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var second = await service.RunContainerAsync(plan, plan, lifecycle.Target, default);
+            Assert.Equal(OrdinaryContainerRunOutcome.Refused, second.Outcome);
+            Assert.Equal(OrdinaryContainerRunFailure.OwnerBusy, second.Failure);
+            Assert.Equal(1, factory.Owner.RunCalls);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, (await first).Outcome);
+        Assert.Equal(1, factory.Owner.RunCalls);
+    }
+
     [Theory]
     [InlineData("invalid-reference", "missing-request")]
     [InlineData("invalid-reference", "different-request")]
@@ -3069,7 +3313,7 @@ public sealed class OwnedSessionTests
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner
     {
         public event Action? Terminated;
         public bool Registered { get; set; }
@@ -3082,6 +3326,8 @@ public sealed class OwnedSessionTests
         public Action? OnObserve { get; set; }
         public Func<Task>? OnPullAsync { get; set; }
         public Func<CancellationToken, Task>? OnPullTokenAsync { get; set; }
+        public Func<CancellationToken, Task<OrdinaryContainerRunResult>>? OnRunAsync { get; set; }
+        public int RunCalls { get; private set; }
         public SessionState ObservedState { get; set; }
         public void Start()
         {
@@ -3100,8 +3346,71 @@ public sealed class OwnedSessionTests
             if (OnPullTokenAsync is not null)
                 await OnPullTokenAsync(token);
         }
+        public async Task<OrdinaryContainerRunResult> RunContainerAsync(
+            OrdinaryContainerRunPlan plan, CancellationToken token)
+        {
+            Calls.Add("run");
+            RunCalls++;
+            return OnRunAsync is null
+                ? RunResult(OrdinaryContainerRunOutcome.Running)
+                : await OnRunAsync(token);
+        }
         public void Dispose() { DisposeCalls++; OnDispose?.Invoke(); Disposed = true; }
         public void SignalTerminated() => Terminated?.Invoke();
+    }
+
+    private static OrdinaryContainerRunPlan RunPlan(RuntimeSession target) =>
+        new(target, "synthetic/run:latest",
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "run-264", [], null);
+
+    private static OrdinaryContainerRunResult RunResult(OrdinaryContainerRunOutcome outcome) =>
+        new(outcome, OrdinaryContainerRunFailure.None, "created-264",
+            outcome == OrdinaryContainerRunOutcome.ExitedQuickly ? 3 : null, null);
+
+    private sealed class NoRunFactory : ISessionOwnerFactory
+    {
+        public NoRunOwner Owner { get; } = new();
+        public NoRunRunner Discovery { get; } = new();
+        public ISessionOwner Create(SessionCreationRequest request, string storagePath)
+        {
+            Owner.Registered = true;
+            Discovery.Registered = true;
+            return Owner;
+        }
+    }
+
+    private sealed class NoRunOwner : ISessionOwner
+    {
+        public event Action? Terminated
+        {
+            add { }
+            remove { }
+        }
+        public bool Registered { get; set; }
+        public List<string> Calls { get; } = [];
+        public void Start() { Calls.Add("start"); Registered = true; }
+        public void Terminate() => Calls.Add("terminate");
+        public void Dispose() => Calls.Add("dispose");
+    }
+
+    private sealed class NoRunRunner : ICommandRunner
+    {
+        public bool Registered { get; set; }
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!arguments.SequenceEqual(["info", "--format", "json"]))
+                return Task.FromResult(new CommandResult(0, "", ""));
+            var sessions = Registered
+                ? "[{\"ID\":29,\"Name\":\"PodWin Direct & exact\"}]"
+                : "[]";
+            return Task.FromResult(new CommandResult(0,
+                "{\"Client\":{\"Version\":\"3.0.4\"}," +
+                "\"Server\":{\"SessionManagerVersion\":\"3.0.3\",\"Sessions\":" + sessions + "}}",
+                ""));
+        }
     }
 
     private static readonly Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> accept =

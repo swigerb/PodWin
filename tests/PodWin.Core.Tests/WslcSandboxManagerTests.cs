@@ -10,7 +10,7 @@ namespace PodWin.Core.Tests;
 // TTL deadline is exercised, and controlled TaskCompletionSources drive in-flight native work.
 // Native outputs never imply Running/Destroyed without observation, agent input is not consent,
 // and network policy is enforced before dispatch.
-public sealed class WslcSandboxManagerTests
+public sealed partial class WslcSandboxManagerTests
 {
     private static SandboxConfig Config(int ttl = 1800, int? budget = null, int outputLimit = SandboxLimits.DefaultOutputLimitBytes,
         int? cumulative = null)

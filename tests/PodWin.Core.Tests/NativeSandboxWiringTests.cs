@@ -70,7 +70,7 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
-    public void NativeSmokePayloadGateMutationListMatchesDirectDenylist()
+    public void NativeSmokePayloadGateInventoryMatchesDirectDenylistAndRequiredMinimum()
     {
         string direct = ReadRepoFile(
             "tools", "Test-UiSmokePayload.ps1").ReplaceLineEndings("\n");
@@ -81,13 +81,60 @@ public class NativeSandboxWiringTests
             @"(?s)foreach\s*\(\$type\s+in\s+(?<list>'CommandRunner'.*?)\)\s*\{\s*if\s*\(\$types -ccontains \$type\)"));
         var mutationList = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
             mutation,
-            @"(?ms)^\s*\$adapters\s*=\s*(?<list>.*?)(?=^\s*# Every denied name)"));
+            @"(?ms)^\s*\$requiredAdapters\s*=\s*(?<list>.*?)(?=^\s*\$independentRequiredAdapters\s*=)"));
+        var independentList = Assert.Single(System.Text.RegularExpressions.Regex.Matches(
+            mutation,
+            @"(?ms)^\s*\$independentRequiredAdapters\s*=\s*(?<list>.*?)(?=^\s*\$adapters\s*=)"));
 
         Assert.Equal(
             QuotedNames(directList.Groups["list"].Value),
             QuotedNames(mutationList.Groups["list"].Value));
+        Assert.Equal(
+            QuotedNames(directList.Groups["list"].Value),
+            QuotedNames(independentList.Groups["list"].Value));
+        var required = new[]
+        {
+            "CommandRunner", "SdkSessionOwnerFactory", "PrivateSessionStorage",
+            "JsonSettingsStore", "VelopackUpdateBackend", "VerifiedUpdateSource",
+            "VerifiedUpdateManager", "VelopackApp", "SdkPrerequisiteProbe",
+            "RuntimePrerequisites", "WslcService", "AgentMcpHost",
+            "AgentMcpController", "WslcSandboxManager", "SdkSandboxOwnerFactory", "SdkRelayProcess",
+            "SystemEgressResolver", "SocketEgressConnector", "SystemLocalAddressSource",
+            "NetworkPolicyEnforcer", "VhdxReclaimer", "RetainedSandboxStore"
+        };
+        var directNames = QuotedNames(directList.Groups["list"].Value);
+        var mutationNames = QuotedNames(mutationList.Groups["list"].Value);
+        foreach (var name in required)
+        {
+            Assert.Contains(name, directNames);
+            Assert.Contains(name, mutationNames);
+        }
         Assert.Contains("'artifacts\\ui-smoke-payload-gate'", mutation);
         Assert.DoesNotContain("[IO.Path]::GetTempPath()", mutation);
+    }
+
+    [Fact]
+    public void NativeSmokePayloadWiresOnlyFakeSandboxAdapters()
+    {
+        string appServices = ReadRepoFile(
+            "src", "PodWin.App", "AppServices.cs").ReplaceLineEndings("\n");
+        var smokeBlock = Assert.Single(
+            System.Text.RegularExpressions.Regex.Matches(
+                appServices,
+                @"(?s)#if\s+!PODWIN_UI_SMOKE.*?#else(?<block>.*?)#endif"));
+        string block = smokeBlock.Groups["block"].Value;
+
+        Assert.Contains(
+            "p.GetRequiredService<NativeSmokeSandboxServices>()", block);
+        Assert.Contains("Core.Contracts.ISandboxManager", block);
+        Assert.Contains("IAgentMcpController", block);
+        Assert.Contains("IAgentSandboxDispatcher", block);
+        Assert.Contains("IRetainedSandboxStore", block);
+        Assert.DoesNotContain("WslcSandboxManager", block);
+        Assert.DoesNotContain("WslcClient", block);
+        Assert.DoesNotContain("WinUiSandboxDispatcher", block);
+        Assert.DoesNotContain("SdkSandboxOwnerFactory", block);
+        Assert.DoesNotContain("SdkNativeSandbox", block);
     }
 
     [Fact]

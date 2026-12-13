@@ -146,6 +146,24 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         }
     }
 
+    public async Task<bool> SetAgentSandboxNetworkPolicyAsync(
+        NetworkPolicy policy, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        if (!CanEditAppearance)
+            return false;
+
+        var current = CurrentAgentSandboxes;
+        var beforeSave = loadedSettings;
+        await SetAgentSandboxSettingsAsync(
+            new AgentSandboxSettings(current.Enabled, policy, current.Limits,
+                current.CpuCount, current.MemorySizeInMB),
+            cancellationToken);
+        return !ReferenceEquals(beforeSave, loadedSettings) &&
+            CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
+                policy.AllowedHosts, StringComparer.Ordinal);
+    }
+
     public async Task<bool> SetOwnedSessionAsync(
         SessionCreationRequest request, CancellationToken cancellationToken)
     {

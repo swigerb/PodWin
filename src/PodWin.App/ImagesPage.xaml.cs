@@ -16,6 +16,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 {
     private ShellPages pages = null!;
     private bool synchronizingRows;
+    private readonly HumanSandboxTrialEntryPoint trialEntryPoint = new();
+    private readonly HumanSandboxTrialResultState trialResult = new();
     private readonly UISettings uiSettings = new();
     private readonly FocusRestoration pullFocus = new();
     private readonly ImagesControlsCapState imagesControlsCap = new();
@@ -66,6 +68,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         ViewModel.PropertyChanged += Images_PropertyChanged;
         ViewModel.Pull.PropertyChanged += Pull_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        UpdateTrialResultAffordance();
         UpdatePullOpenAccent();
         Bindings.Update();
         SynchronizeRows();
@@ -206,8 +209,15 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
                 var id when id == row.AddTagAutomationId => ShowsImageTag(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
+                var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
                 _ => true
             };
+            if (AutomationProperties.GetAutomationId(item) == row.TryInSandboxAutomationId)
+            {
+                var reason = TrialUnavailableReason();
+                AutomationProperties.SetHelpText(item, reason ?? "");
+                ToolTipService.SetToolTip(item, reason);
+            }
             if (AutomationProperties.GetAutomationId(item) == row.RemoveAutomationId && !item.IsEnabled)
             {
                 var reason = ViewModel.RemoveUnavailableReason(row);
@@ -281,6 +291,128 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
         ImagesActionStatus.Text = model.OutcomeText(result);
+    }
+
+    private async void TryInSandbox_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } ||
+            !ViewModel.CanUseIdentity(row))
+            return;
+        if (trialResult.CanStop)
+        {
+            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResultStillLive");
+            UpdateTrialResultAffordance();
+            return;
+        }
+        if (!await trialEntryPoint.TryRunAsync(() => TryInSandboxAsync(row)))
+        {
+            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialRunInProgress");
+        }
+    }
+
+    private string? TrialUnavailableReason() =>
+        HumanSandboxTrialQualification.UnavailableText(pages.Strings, pages.HumanSandboxTrialAvailability);
+
+    private async Task TryInSandboxAsync(ImageListItem row)
+    {
+        HumanSandboxTrialViewModel? trial = null;
+        string? reference = null;
+        var lifetime = pages.AppLifetimeToken;
+        try
+        {
+            var (unavailable, resolved) = await HumanSandboxTrialLaunchFlow.InspectIfQualifiedAsync(
+                pages.Strings, pages.HumanSandboxTrialAvailability, row.Image,
+                () => ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference"),
+                _ => pages.InspectImageAsync(row.Image, lifetime), lifetime);
+            if (unavailable is not null || resolved is not { } image)
+            {
+                ImagesActionStatus.Text = unavailable;
+                return;
+            }
+            trial = pages.CreateHumanSandboxTrial();
+            trial.SelectedImage = image;
+            HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference);
+
+            HumanSandboxTrialProgressContent.Content = new HumanSandboxTrialProgressView(trial);
+            HumanSandboxTrialResultButton.Visibility = Visibility.Collapsed;
+            HumanSandboxTrialProgressHost.Visibility = Visibility.Visible;
+            var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+                trial,
+                reference ?? pages.Strings.GetString("ImagesTrialReferenceUnavailable"),
+                trialResult,
+                () => XamlRoot is { } root && ContentDialogPresenter.IsShowing(root),
+                ShowTrialResultAsync,
+                lifetime);
+            ImagesActionStatus.Text = outcome == HumanSandboxTrialLaunchOutcome.Presented
+                ? trial.Status
+                : pages.Strings.GetString(
+                    HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome));
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception failure)
+        {
+            ImagesActionStatus.Text = trial is not null && trialResult.Contains(trial)
+                ? pages.Strings.GetString("ImagesTrialResultNotPresented")
+                : OperationErrorBoundary.OperationFailureNotice(failure, pages.Strings).Message;
+        }
+        finally
+        {
+            HumanSandboxTrialProgressContent.Content = null;
+            UpdateTrialResultAffordance();
+        }
+        RestoreImageDetailsFocus(row);
+    }
+
+    private async void HumanSandboxTrialResult_Click(object sender, RoutedEventArgs e)
+    {
+        var lifetime = pages.AppLifetimeToken;
+        try
+        {
+            HumanSandboxTrialViewModel? shownTrial = null;
+            var shown = await trialResult.OpenAsync(async (trial, reference) =>
+            {
+                shownTrial = trial;
+                return await ShowTrialResultAsync(trial, reference);
+            });
+            if (lifetime.IsCancellationRequested)
+                return;
+            ImagesActionStatus.Text = shown
+                ? shownTrial!.Status
+                : pages.Strings.GetString("ImagesTrialResultNotPresented");
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception failure)
+        {
+            ImagesActionStatus.Text = OperationErrorBoundary
+                .OperationFailureNotice(failure, pages.Strings).Message;
+        }
+    }
+
+    private async Task<bool> ShowTrialResultAsync(
+        HumanSandboxTrialViewModel trial, string reference)
+    {
+        var opened = false;
+        var accepted = await ContentDialogPresenter.ShowOwnedAsync(
+            XamlRoot,
+            () => new HumanSandboxTrialDialog(trial, reference),
+            dialog => dialog.Opened += (_, _) => opened = true,
+            pages.AppLifetimeToken);
+        return HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened);
+    }
+
+    private void UpdateTrialResultAffordance()
+    {
+        var visible = trialResult.HasTrial;
+        HumanSandboxTrialResultButton.Visibility =
+            visible ? Visibility.Visible : Visibility.Collapsed;
+        HumanSandboxTrialProgressHost.Visibility =
+            visible ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void Remove_Click(object sender, RoutedEventArgs e)
