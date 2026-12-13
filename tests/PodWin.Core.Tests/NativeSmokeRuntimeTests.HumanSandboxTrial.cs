@@ -9,23 +9,30 @@ namespace PodWin.Core.Tests;
 
 public sealed partial class NativeSmokeRuntimeTests
 {
-    public static TheoryData<string> HumanSandboxTrialArguments => new()
-    {
-        NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument,
-        NativeSmokeRuntime.HumanSandboxTrialDeclineArgument,
-        NativeSmokeRuntime.HumanSandboxTrialBusyArgument,
-        NativeSmokeRuntime.HumanSandboxTrialTimeoutArgument,
-        NativeSmokeRuntime.HumanSandboxTrialStopArgument,
-        NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument
-    };
+    private static readonly (string Argument, NativeSmokeHumanSandboxTrialScenario Scenario)[]
+        humanSandboxTrialArguments =
+        [
+            (NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument,
+                NativeSmokeHumanSandboxTrialScenario.FullFlow),
+            (NativeSmokeRuntime.HumanSandboxTrialDeclineArgument,
+                NativeSmokeHumanSandboxTrialScenario.Decline),
+            (NativeSmokeRuntime.HumanSandboxTrialBusyArgument,
+                NativeSmokeHumanSandboxTrialScenario.Busy),
+            (NativeSmokeRuntime.HumanSandboxTrialTimeoutArgument,
+                NativeSmokeHumanSandboxTrialScenario.Timeout),
+            (NativeSmokeRuntime.HumanSandboxTrialStopArgument,
+                NativeSmokeHumanSandboxTrialScenario.Stop),
+            (NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument,
+                NativeSmokeHumanSandboxTrialScenario.AgentListenerOff)
+        ];
 
     [Fact]
     public void HumanSandboxTrialArgumentsSelectExclusiveOptInScenarios()
     {
-        foreach (var argument in HumanSandboxTrialArguments)
+        foreach (var (argument, scenario) in humanSandboxTrialArguments)
         {
             var runtime = NativeSmokeRuntime.FromArguments(["PodWin.exe", argument]);
-            Assert.NotEqual(NativeSmokeHumanSandboxTrialScenario.None, runtime.HumanSandboxTrialScenario);
+            Assert.Equal(scenario, runtime.HumanSandboxTrialScenario);
             Assert.Throws<ArgumentException>(() =>
                 NativeSmokeRuntime.FromArguments([argument, NativeSmokeRuntime.VolumesArgument]));
             Assert.Throws<ArgumentException>(() =>
@@ -42,9 +49,10 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HumanSandboxTrialFullFlowIsObservableInBothChannels(bool store)
+    [InlineData(false, RuntimeChannel.Direct)]
+    [InlineData(true, RuntimeChannel.Store)]
+    public async Task HumanSandboxTrialFullFlowIsObservableInBothChannels(
+        bool store, RuntimeChannel expectedChannel)
     {
         var fixture = CreateHumanTrialFixture(
             NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument, store);
@@ -58,8 +66,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.False(result.OutputTruncated);
         Assert.Equal(1, fixture.Services.HumanExecuteDispatches);
         Assert.False(fixture.ViewModel.HasError);
-        Assert.Equal(HumanSandboxTrialScenarioChannel(store).Channel,
-            fixture.Channel.Channel);
+        Assert.Equal(expectedChannel, fixture.Channel.Channel);
     }
 
     [Theory]
@@ -166,6 +173,8 @@ public sealed partial class NativeSmokeRuntimeTests
             NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument, store);
         var services = new NativeSmokeSandboxServices(
             fixture.Session, () => alwaysGranted, fixture.Runtime);
+        Assert.False(fixture.Runtime.IsAgentOperationConsent);
+        Assert.False(services.IsEnabled);
 
         await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
             services.CreateAsync(

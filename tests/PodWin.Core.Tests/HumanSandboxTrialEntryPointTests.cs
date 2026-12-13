@@ -113,7 +113,7 @@ public sealed class HumanSandboxTrialEntryPointTests
         Assert.Contains("HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)", code);
         Assert.Contains("RestoreImageDetailsFocus(row)", run);
         Assert.Contains("UpdateTrialResultAffordance();", run);
-        Assert.DoesNotContain("RunCommand.Cancel", code);
+        Assert.DoesNotMatch(@"\.\s*RunCommand\b", code);
         Assert.Contains("dialog.Opened += (_, _) => opened = true", code);
         Assert.Contains("HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened)", code);
         var recovery = MethodBody(
@@ -143,6 +143,20 @@ public sealed class HumanSandboxTrialEntryPointTests
         Assert.NotEqual(ready, LocalizationTests.English.GetString(
             HumanSandboxTrialLaunchFlow.InlineStatusKey(
                 HumanSandboxTrialLaunchOutcome.BlockedByDialog)));
+        var automationIds = xaml.Descendants()
+            .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
+            .Where(id => !string.IsNullOrWhiteSpace(id) &&
+                !id.Contains("{x:Bind", StringComparison.Ordinal))
+            .Cast<string>()
+            .ToArray();
+        Assert.Equal(automationIds.Length,
+            automationIds.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(1, automationIds.Count(id =>
+            id == "HumanSandboxTrialResultButton"));
+        Assert.Equal(1, automationIds.Count(id =>
+            id == "HumanSandboxTrialProgressHost"));
+        Assert.Equal("HumanSandboxTrialResultButton",
+            Assert.Single(automationIds, id => id == "HumanSandboxTrialResultButton"));
     }
 
     [Theory]
@@ -175,7 +189,7 @@ public sealed class HumanSandboxTrialEntryPointTests
     }
 
     [Fact]
-    public async Task SystemHideAndAbortedCloseRecoverTheSameTrialAndStop()
+    public async Task PresentedResultReopensTheSameTrialAndKeepsStopReachable()
     {
         var harness = TrialHarness.Create();
         var result = new HumanSandboxTrialResultState();
@@ -198,7 +212,7 @@ public sealed class HumanSandboxTrialEntryPointTests
     }
 
     [Fact]
-    public async Task ReentryGuardBlocksAnotherRunAndReleasesAfterCompletion()
+    public async Task ReentryGuardBlocksConcurrentRunAndReleasesAfterSuccess()
     {
         var entryPoint = new HumanSandboxTrialEntryPoint();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -216,6 +230,33 @@ public sealed class HumanSandboxTrialEntryPointTests
         release.TrySetResult();
         Assert.True(await first);
         Assert.Equal(1, calls);
+        Assert.True(await entryPoint.TryRunAsync(() =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        }));
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task ReentryGuardReleasesAfterThrowingRun()
+    {
+        var entryPoint = new HumanSandboxTrialEntryPoint();
+        var calls = 0;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            entryPoint.TryRunAsync(() =>
+            {
+                calls++;
+                throw new InvalidOperationException("synthetic");
+            }));
+
+        Assert.True(await entryPoint.TryRunAsync(() =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        }));
+        Assert.Equal(2, calls);
     }
 
     [Fact]
