@@ -124,6 +124,35 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void PortsBearingPreviewSnapshotMatchesBuilderPreviewAndPlan()
+    {
+        var original = ValidConfiguration(ports:
+        [
+            Port(address: "127.0.0.1", hostPort: 8080, containerPort: 80,
+                protocol: ContainerPortProtocol.Tcp)
+        ]);
+        var expected = ContainerRunCommandBuilder.BuildPreview(
+            original, Target, Known, ContainerCreationMode.Create);
+
+        var validation = Validate(original);
+
+        Assert.Empty(validation.Errors);
+        Assert.True(validation.Preview.Errors.SequenceEqual(expected.Errors),
+            "The policy preview did not preserve the builder preview errors.");
+        Assert.True(CliArgumentsEqual(validation.Preview.CliArguments, expected.CliArguments),
+            "The policy preview did not preserve the builder's published-port argv.");
+        Assert.Equal(expected.RequiredMutationRoute, validation.Preview.RequiredMutationRoute);
+
+        var arguments = Assert.IsAssignableFrom<IReadOnlyList<string>>(validation.Preview.CliArguments);
+        var publishIndex = Array.FindIndex(arguments.ToArray(), argument => argument == "--publish");
+        Assert.True(publishIndex >= 0, "The policy preview omitted the published-port argument.");
+        Assert.Equal("127.0.0.1:8080:80/tcp", arguments[publishIndex + 1]);
+
+        var plan = Assert.IsType<OrdinaryContainerRunPlan>(validation.Plan);
+        Assert.Equal(new OrdinaryRunPort("127.0.0.1", 8080, 80), plan.Port);
+    }
+
+    [Fact]
     public void LiteralCommandRoundTripsAndCallerMutationDoesNotChangePlan()
     {
         var command = new List<string> { "sh", "-c", "echo $HOME; rm -rf /" };
