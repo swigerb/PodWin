@@ -16,21 +16,6 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
 
-    private static System.Diagnostics.Process StartHiddenPing()
-    {
-        var start = new System.Diagnostics.ProcessStartInfo(
-            Path.Combine(Environment.SystemDirectory, @"ping.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden
-        };
-        start.ArgumentList.Add("-n");
-        start.ArgumentList.Add("60");
-        start.ArgumentList.Add("127.0.0.1");
-        return System.Diagnostics.Process.Start(start)!;
-    }
-
     private static System.Diagnostics.Process StartHiddenSentinel()
     {
         var start = new System.Diagnostics.ProcessStartInfo(
@@ -56,21 +41,6 @@ public sealed partial class NativeSmokeRuntimeTests
         sentinel.StandardInput.Close();
         await sentinel.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         sentinel.Refresh();
-    }
-
-    private static void AssertNaturalSentinelExit(
-        System.Diagnostics.Process sentinel,
-        string host,
-        string mode,
-        List<string> timeline)
-    {
-        sentinel.Refresh();
-        Assert.True(
-            sentinel.HasExited,
-            $"{host} natural sentinel exit was not observed.\nHost: {host}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
-        Assert.True(
-            sentinel.ExitCode == 0,
-            $"{host} NATURAL SENTINEL EXIT exitCode={sentinel.ExitCode}.\nHost: {host}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
     }
 
     private static void AssertSentinelWasNotKilled(

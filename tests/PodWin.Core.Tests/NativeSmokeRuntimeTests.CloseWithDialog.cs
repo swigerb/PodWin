@@ -434,25 +434,70 @@ public sealed partial class NativeSmokeRuntimeTests
     public async Task WatchdogIsolationNaturalSentinelExitIsClassifiedSeparately()
     {
         using var sentinel = StartHiddenSentinel();
-        await ForceNaturalSentinelExitAsync(sentinel);
+        using var sibling = StartHiddenSentinel();
+        try
+        {
+            var timeline = new List<string> { "focused natural sentinel exit" };
 
-        AssertNaturalSentinelExit(
-            sentinel,
-            "focused-natural-exit",
-            "Natural",
-            ["focused natural sentinel exit"]);
+            AssertSentinelWasNotKilled(
+                sentinel,
+                "focused-natural-exit",
+                "Live",
+                timeline);
+
+            await ForceNaturalSentinelExitAsync(sentinel);
+
+            var naturalExit = Assert.Throws<Xunit.Sdk.FailException>(
+                () => AssertSentinelWasNotKilled(
+                    sentinel,
+                    "focused-natural-exit",
+                    "Natural",
+                    timeline));
+            Assert.Contains("NATURAL SENTINEL EXIT", naturalExit.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("watchdog killed", naturalExit.Message, StringComparison.Ordinal);
+
+            sibling.Kill(entireProcessTree: false);
+            await sibling.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+            sibling.Refresh();
+
+            var watchdogKill = Assert.Throws<Xunit.Sdk.FailException>(
+                () => AssertSentinelWasNotKilled(
+                    sibling,
+                    "focused-natural-exit",
+                    "ExactKill",
+                    timeline));
+            Assert.Contains(
+                "watchdog killed the unrelated sentinel",
+                watchdogKill.Message,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "NATURAL SENTINEL EXIT",
+                watchdogKill.Message,
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            try
+            {
+                await StopExactProcessAsync(sentinel);
+            }
+            catch (TimeoutException)
+            {
+            }
+
+            try
+            {
+                await StopExactProcessAsync(sibling);
+            }
+            catch (TimeoutException)
+            {
+            }
+        }
     }
 
     [Fact]
     public async Task CloseWithDialogWatchdogBehaviorIsSafeOnPowerShellHosts()
     {
-        var isolationSource = HarnessSource.ReadNativeSmokeRuntimeTestsSource();
-        Assert.Contains("StartHiddenSentinel", isolationSource, StringComparison.Ordinal);
-        Assert.Contains("[Console]::In.ReadLine()", isolationSource, StringComparison.Ordinal);
-        Assert.Contains("NATURAL SENTINEL EXIT", isolationSource, StringComparison.Ordinal);
-        Assert.Contains("watchdog killed the unrelated sentinel", isolationSource, StringComparison.Ordinal);
-        Assert.Contains("process.Kill(entireProcessTree: false)", isolationSource, StringComparison.Ordinal);
-
         var harnessPath = Path.Combine(
             HarnessSource.ExpandedOutputPath());
         var workerPath = Path.Combine(
@@ -606,7 +651,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
                 foreach (var mode in new[] { "Hang", "Normal", "NoFile" })
                 {
-                    using var child = StartHiddenPing();
+                    using var child = StartHiddenSentinel();
                     using var sibling = StartHiddenSentinel();
                     try
                     {
