@@ -18,8 +18,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private readonly Lock retainedGate = new();
     private readonly NativeSmokeSandboxSlot slot = new();
     private readonly HashSet<Guid> removedRetained = [];
-    private Guid? humanSandboxId;
-    private bool humanSandboxStopped;
+    private SandboxInstance? humanSandbox;
+    private SandboxConfig? humanSandboxConfig;
     private int humanExecuteDispatches;
     private static readonly DateTimeOffset retainedCUsed = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedAUsed = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
@@ -61,8 +61,14 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             throw new InvalidOperationException("NativeSmoke authorization is not bound to the consent service.");
         return new NativeSmokeAgentOperationConsentScenario(session, this, runtime).RunAsync(token);
     }
-    public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
-        Task.FromResult(runtime.AgentSandbox.SandboxList);
+    public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var sandbox = humanSandbox;
+        return Task.FromResult(sandbox is null
+            ? runtime.AgentSandbox.SandboxList
+            : runtime.AgentSandbox.SandboxList.Add(sandbox));
+    }
     // Cached fake activity: every seeded sandbox is idle; counts come from the fixed fake snapshot.
     public bool IsExecuting(Guid id) => false;
     internal int HumanExecuteDispatches => Volatile.Read(ref humanExecuteDispatches);
@@ -105,9 +111,15 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     public async Task KillAsync(Guid id, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (humanSandboxId == id)
+        if (humanSandbox?.Id == id)
         {
-            humanSandboxStopped = true;
+            var config = humanSandboxConfig ??
+                throw new InvalidOperationException("A created human sandbox requires a configuration.");
+            var authorization = await authorizer().AuthorizeAsync(
+                SandboxOperation.Kill, config, id, [], token) ??
+                throw new SandboxConsentRequiredException("Consent was not granted.");
+            await using var lease = authorization;
+            humanSandbox = humanSandbox with { State = SandboxState.Stopped };
             return;
         }
         await runtime.StopAgentSandboxAsync(id, token);
@@ -135,16 +147,17 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         {
             await using var lease = approval.Consume(
                 SandboxOperation.Create, approval.Config, id, [], token);
-            humanSandboxId = id;
-            humanSandboxStopped = false;
-            return new SandboxInstance(id, new string('f', 64), SandboxState.Running,
+            humanSandboxConfig = approval.Config;
+            humanSandbox = new SandboxInstance(id, new string('f', 64), SandboxState.Running,
                 DateTimeOffset.UtcNow,
                 DateTimeOffset.UtcNow.AddSeconds(approval.Config.Limits.RuntimeTtlSeconds), null);
+            return humanSandbox;
         }
         catch
         {
             slot.Release(NativeSmokeSandboxSlotOwner.Human);
-            humanSandboxId = null;
+            humanSandbox = null;
+            humanSandboxConfig = null;
             throw;
         }
     }
@@ -153,9 +166,12 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     {
         ArgumentNullException.ThrowIfNull(approval);
         token.ThrowIfCancellationRequested();
-        if (!slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
-            approval.Id != humanSandboxId || humanSandboxStopped)
+        var sandbox = humanSandbox;
+        if (sandbox is null || !slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
+            approval.Id != sandbox.Id)
             throw Refused();
+        if (sandbox.State == SandboxState.Stopped)
+            throw new SandboxBusyException("The NativeSmoke human sandbox is stopped.");
         await using var lease = approval.Consume(
             SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
         Interlocked.Increment(ref humanExecuteDispatches);
@@ -167,12 +183,12 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         ArgumentNullException.ThrowIfNull(approval);
         token.ThrowIfCancellationRequested();
         if (!slot.IsOwnedBy(NativeSmokeSandboxSlotOwner.Human) ||
-            approval.Id != humanSandboxId)
+            approval.Id != humanSandbox?.Id)
             throw Refused();
         await using var lease = approval.Consume(
             SandboxOperation.Destroy, approval.Config, approval.Id!.Value, [], token);
-        humanSandboxId = null;
-        humanSandboxStopped = false;
+        humanSandbox = null;
+        humanSandboxConfig = null;
         slot.Release(NativeSmokeSandboxSlotOwner.Human);
     }
     bool IRetainedSandboxStore.IsAvailable => true;

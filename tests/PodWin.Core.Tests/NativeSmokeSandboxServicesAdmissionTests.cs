@@ -127,6 +127,23 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
     }
 
     [Fact]
+    public async Task AgentDestroyDoesNotReleaseHumanSlotClaimedDuringAuthorization()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        authorizer.OnAuthorizeAsync = async () =>
+            await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        await services.DestroyAsync(
+            NativeSmokeRuntime.AgentOperationExistingId, CancellationToken.None);
+
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        Assert.Contains(await services.ListAsync(CancellationToken.None),
+            item => item.ContainerId == new string('f', 64));
+    }
+
+    [Fact]
     public async Task HumanExecuteRefusesMismatchedLiveHandleWithoutConsumeOrDispatch()
     {
         var services = Services(operationConsent: true, out _, out var authorizer);
@@ -159,7 +176,7 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
             services.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
         var execute = SandboxUserApproval.ForExecute(
             TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv);
-        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
             human.ExecuteAsync(execute, CancellationToken.None));
         Assert.False(execute.IsConsumed);
         Assert.Equal(0, services.HumanExecuteDispatches);
@@ -169,6 +186,65 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
         var agent = await services.CreateAsync(
             NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
         Assert.Equal(NativeSmokeRuntime.AgentOperationCreateId, agent.Id);
+    }
+
+    [Fact]
+    public async Task DeniedHumanKillLeavesSandboxExecutable()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+        authorizer.Granted = false;
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.KillAsync(created.Id, CancellationToken.None));
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+
+        Assert.Equal(1, authorizer.Calls);
+        Assert.Equal(1, services.HumanExecuteDispatches);
+        Assert.Equal(SandboxState.Running,
+            (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == created.Id).State);
+    }
+
+    [Fact]
+    public async Task CanceledHumanKillLeavesSandboxExecutable()
+    {
+        var services = Services(operationConsent: true, out _, out var authorizer);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            services.KillAsync(created.Id, new CancellationToken(canceled: true)));
+        await human.ExecuteAsync(SandboxUserApproval.ForExecute(
+            TrialConfig(), created.Id, NativeSmokeRuntime.AgentOperationArgv), CancellationToken.None);
+
+        Assert.Equal(0, authorizer.Calls);
+        Assert.Equal(1, services.HumanExecuteDispatches);
+    }
+
+    [Fact]
+    public async Task HumanKillIsObservableUntilDestroy()
+    {
+        var services = Services(operationConsent: true, out _, out _);
+        var human = (ISandboxUserOperations)services;
+        var created = await human.CreateAsync(CreateApproval(), CancellationToken.None);
+
+        var running = (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == created.Id);
+        Assert.Equal(created.Id, running.Id);
+        Assert.Equal(SandboxState.Running, running.State);
+
+        await services.KillAsync(created.Id, CancellationToken.None);
+
+        var stopped = (await services.ListAsync(CancellationToken.None)).Single(item => item.Id == created.Id);
+        Assert.Equal(created.Id, stopped.Id);
+        Assert.Equal(SandboxState.Stopped, stopped.State);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            ((ISandboxUserOperations)services).CreateAsync(CreateApproval(), CancellationToken.None));
+
+        await human.DestroyAsync(
+            SandboxUserApproval.ForDestroy(TrialConfig(), created.Id), CancellationToken.None);
+        Assert.DoesNotContain(await services.ListAsync(CancellationToken.None), item => item.Id == created.Id);
     }
 
     [Fact]
@@ -258,13 +334,17 @@ public sealed class NativeSmokeSandboxServicesAdmissionTests
     {
         public bool Granted { get; set; }
         public int Calls { get; private set; }
-        public Task<ISandboxAuthorizationLease?> AuthorizeAsync(
+        public Func<Task>? OnAuthorizeAsync { get; set; }
+        public async Task<ISandboxAuthorizationLease?> AuthorizeAsync(
             SandboxOperation operation, SandboxConfig config, Guid id,
             ImmutableArray<string> argv, CancellationToken token)
         {
             Calls++;
-            return Task.FromResult<ISandboxAuthorizationLease?>(
-                Granted ? new Lease() : null);
+            var hook = OnAuthorizeAsync;
+            OnAuthorizeAsync = null;
+            if (hook is not null)
+                await hook();
+            return Granted ? new Lease() : null;
         }
         private sealed class Lease : ISandboxAuthorizationLease
         {
