@@ -31,12 +31,76 @@ public sealed partial class NativeSmokeRuntimeTests
         return System.Diagnostics.Process.Start(start)!;
     }
 
+    private static System.Diagnostics.Process StartHiddenSentinel()
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(
+            Path.Combine(
+                Environment.SystemDirectory,
+                @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+            RedirectStandardInput = true
+        };
+        start.ArgumentList.Add("-NoProfile");
+        start.ArgumentList.Add("-NonInteractive");
+        start.ArgumentList.Add("-Command");
+        start.ArgumentList.Add("[Console]::In.ReadLine() | Out-Null; exit 0");
+        return System.Diagnostics.Process.Start(start)!;
+    }
+
+    private static async Task ForceNaturalSentinelExitAsync(
+        System.Diagnostics.Process sentinel)
+    {
+        sentinel.StandardInput.Close();
+        await sentinel.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        sentinel.Refresh();
+    }
+
+    private static void AssertNaturalSentinelExit(
+        System.Diagnostics.Process sentinel,
+        string host,
+        string mode,
+        List<string> timeline)
+    {
+        sentinel.Refresh();
+        Assert.True(
+            sentinel.HasExited,
+            $"{host} natural sentinel exit was not observed.\nHost: {host}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
+        Assert.True(
+            sentinel.ExitCode == 0,
+            $"{host} NATURAL SENTINEL EXIT exitCode={sentinel.ExitCode}.\nHost: {host}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
+    }
+
+    private static void AssertSentinelWasNotKilled(
+        System.Diagnostics.Process sentinel,
+        string host,
+        string mode,
+        List<string> timeline)
+    {
+        sentinel.Refresh();
+        if (!sentinel.HasExited)
+        {
+            return;
+        }
+
+        if (sentinel.ExitCode == 0)
+        {
+            Assert.Fail(
+                $"{host} NATURAL SENTINEL EXIT exitCode=0; the sentinel exited independently of the watchdog.\nHost: {host}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
+        }
+
+        Assert.Fail(
+            $"{host} watchdog killed the unrelated sentinel.\nHost: {host}; mode: {mode}; sentinelExitCode={sentinel.ExitCode}; timeline:\n{FormatTimeline(timeline)}");
+    }
+
     private static async Task StopExactProcessAsync(System.Diagnostics.Process process)
     {
         if (!process.HasExited)
         {
-            process.Kill();
-            await process.WaitForExitAsync();
+            process.Kill(entireProcessTree: false);
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
         }
     }
 

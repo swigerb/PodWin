@@ -431,8 +431,28 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task WatchdogIsolationNaturalSentinelExitIsClassifiedSeparately()
+    {
+        using var sentinel = StartHiddenSentinel();
+        await ForceNaturalSentinelExitAsync(sentinel);
+
+        AssertNaturalSentinelExit(
+            sentinel,
+            "focused-natural-exit",
+            "Natural",
+            ["focused natural sentinel exit"]);
+    }
+
+    [Fact]
     public async Task CloseWithDialogWatchdogBehaviorIsSafeOnPowerShellHosts()
     {
+        var isolationSource = HarnessSource.ReadNativeSmokeRuntimeTestsSource();
+        Assert.Contains("StartHiddenSentinel", isolationSource, StringComparison.Ordinal);
+        Assert.Contains("[Console]::In.ReadLine()", isolationSource, StringComparison.Ordinal);
+        Assert.Contains("NATURAL SENTINEL EXIT", isolationSource, StringComparison.Ordinal);
+        Assert.Contains("watchdog killed the unrelated sentinel", isolationSource, StringComparison.Ordinal);
+        Assert.Contains("process.Kill(entireProcessTree: false)", isolationSource, StringComparison.Ordinal);
+
         var harnessPath = Path.Combine(
             HarnessSource.ExpandedOutputPath());
         var workerPath = Path.Combine(
@@ -587,7 +607,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 foreach (var mode in new[] { "Hang", "Normal", "NoFile" })
                 {
                     using var child = StartHiddenPing();
-                    using var sibling = StartHiddenPing();
+                    using var sibling = StartHiddenSentinel();
                     try
                     {
                         var start = new System.Diagnostics.ProcessStartInfo(host)
@@ -682,9 +702,11 @@ public sealed partial class NativeSmokeRuntimeTests
                                 $"Host: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}\n{combined}");
                         }
 
-                        sibling.Refresh();
-                        Assert.False(sibling.HasExited,
-                            $"{hostFileName} watchdog killed the unrelated sibling.\nHost: {hostFileName}; mode: {mode}; timeline:\n{FormatTimeline(timeline)}");
+                        AssertSentinelWasNotKilled(
+                            sibling,
+                            hostFileName,
+                            mode,
+                            timeline);
                         var simulationLogPrefix = Environment.GetEnvironmentVariable(
                             "PODWIN_WATCHDOG_SIMULATION_LOG_PREFIX");
                         if (!string.IsNullOrWhiteSpace(simulationLogPrefix))
