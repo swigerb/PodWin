@@ -1,0 +1,248 @@
+using System.Collections.Immutable;
+using System.ComponentModel;
+using PodWin.App;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed partial class NativeSmokeRuntimeTests
+{
+    public static TheoryData<string> HumanSandboxTrialArguments => new()
+    {
+        NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument,
+        NativeSmokeRuntime.HumanSandboxTrialDeclineArgument,
+        NativeSmokeRuntime.HumanSandboxTrialBusyArgument,
+        NativeSmokeRuntime.HumanSandboxTrialTimeoutArgument,
+        NativeSmokeRuntime.HumanSandboxTrialStopArgument,
+        NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument
+    };
+
+    [Fact]
+    public void HumanSandboxTrialArgumentsSelectExclusiveOptInScenarios()
+    {
+        foreach (var argument in HumanSandboxTrialArguments)
+        {
+            var runtime = NativeSmokeRuntime.FromArguments(["PodWin.exe", argument]);
+            Assert.NotEqual(NativeSmokeHumanSandboxTrialScenario.None, runtime.HumanSandboxTrialScenario);
+            Assert.Throws<ArgumentException>(() =>
+                NativeSmokeRuntime.FromArguments([argument, NativeSmokeRuntime.VolumesArgument]));
+            Assert.Throws<ArgumentException>(() =>
+                NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.VolumesArgument, argument]));
+        }
+
+        Assert.Equal(NativeSmokeHumanSandboxTrialScenario.None,
+            NativeSmokeRuntime.FromArguments(["PodWin.exe"]).HumanSandboxTrialScenario);
+        Assert.Equal(NativeSmokeHumanSandboxTrialScenario.None,
+            new NativeSmokeRuntime().HumanSandboxTrialScenario);
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument,
+                NativeSmokeRuntime.HumanSandboxTrialStopArgument]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialFullFlowIsObservableInBothChannels(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialFullFlowArgument, store);
+
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+
+        Assert.NotNull(fixture.ViewModel.Sandbox);
+        var result = Assert.IsType<ExecResult>(fixture.ViewModel.Result);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("NAME=NativeSmoke\n", result.StandardOutput);
+        Assert.False(result.OutputTruncated);
+        Assert.Equal(1, fixture.Services.HumanExecuteDispatches);
+        Assert.False(fixture.ViewModel.HasError);
+        Assert.Equal(HumanSandboxTrialScenarioChannel(store).Channel,
+            fixture.Channel.Channel);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialDeclineConsumesNoAdmission(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialDeclineArgument, store);
+
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialCanceled"),
+            fixture.ViewModel.Status);
+        Assert.Null(fixture.ViewModel.Sandbox);
+        Assert.Null(fixture.ViewModel.Result);
+        Assert.Equal(0, fixture.Services.HumanExecuteDispatches);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialBusyPreservesCrossOwnerSlotOwnership(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialBusyArgument, store);
+        fixture.Session.SetEnabled(true);
+        var agent = await fixture.Services.CreateAsync(
+            NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None);
+
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+
+        Assert.Equal(NativeSmokeRuntime.AgentOperationCreateId, agent.Id);
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialBusy"),
+            fixture.ViewModel.Status);
+        Assert.Null(fixture.ViewModel.Sandbox);
+        await Assert.ThrowsAsync<SandboxBusyException>(() =>
+            ((ISandboxUserOperations)fixture.Services).CreateAsync(
+                SandboxUserApproval.ForCreate(TrialConfig()), CancellationToken.None));
+
+        await fixture.Services.DestroyAsync(
+            NativeSmokeRuntime.AgentOperationExistingId, CancellationToken.None);
+        var created = await ((ISandboxUserOperations)fixture.Services).CreateAsync(
+            SandboxUserApproval.ForCreate(TrialConfig()), CancellationToken.None);
+        Assert.NotEqual(agent.Id, created.Id);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialTimeoutRetainsTheLiveHandle(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialTimeoutArgument, store);
+
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+
+        Assert.Null(fixture.ViewModel.Result);
+        Assert.NotNull(fixture.ViewModel.Sandbox);
+        Assert.Contains(LocalizationTests.English.GetString("HumanSandboxTrialTimedOut"),
+            fixture.ViewModel.Status);
+        Assert.Contains(LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
+            fixture.ViewModel.Status);
+        Assert.Equal(1, fixture.Services.HumanExecuteDispatches);
+        Assert.True(fixture.ViewModel.CanStop);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialStopDistinguishesRequestedFromConfirmed(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialStopArgument, store);
+        await fixture.ViewModel.RunAsync(CancellationToken.None);
+        var statuses = new List<string>();
+        PropertyChangedEventHandler observe = (_, eventArgs) =>
+        {
+            if (eventArgs.PropertyName == nameof(fixture.ViewModel.Status))
+                statuses.Add(fixture.ViewModel.Status);
+        };
+        fixture.ViewModel.PropertyChanged += observe;
+
+        await fixture.ViewModel.StopAsync(CancellationToken.None);
+
+        fixture.ViewModel.PropertyChanged -= observe;
+        Assert.Contains(statuses, status => status.StartsWith(
+            LocalizationTests.English.GetString("HumanSandboxTrialStopRequested"),
+            StringComparison.Ordinal));
+        Assert.Contains(LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
+            fixture.ViewModel.Status);
+        Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialStopped") + " " +
+            LocalizationTests.English.GetString("HumanSandboxTrialStorageRetained"),
+            fixture.ViewModel.Status);
+        Assert.Equal(SandboxState.Stopped, fixture.ViewModel.Sandbox!.State);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HumanSandboxTrialListenerOffRejectsEveryAgentMutation(bool store)
+    {
+        var fixture = CreateHumanTrialFixture(
+            NativeSmokeRuntime.HumanSandboxTrialListenerOffArgument, store);
+        var services = new NativeSmokeSandboxServices(
+            fixture.Session, () => alwaysGranted, fixture.Runtime);
+
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.CreateAsync(
+                NativeSmokeRuntime.AgentOperationConfig, CancellationToken.None));
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.ExecuteAsync(NativeSmokeRuntime.AgentOperationExistingId,
+                NativeSmokeRuntime.AgentOperationArgv, CancellationToken.None));
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.DestroyAsync(
+                NativeSmokeRuntime.AgentOperationExistingId, CancellationToken.None));
+        await Assert.ThrowsAsync<SandboxConsentRequiredException>(() =>
+            services.KillAsync(
+                NativeSmokeRuntime.AgentSandboxKillSuccessId, CancellationToken.None));
+        Assert.Equal(0, fixture.Runtime.AgentSandboxOperations);
+        Assert.Empty(fixture.Runtime.Trace);
+    }
+
+    private static HumanTrialFixture CreateHumanTrialFixture(
+        string argument, bool store)
+    {
+        var runtime = NativeSmokeRuntime.FromArguments([argument]);
+        var session = new AgentSandboxSession();
+        var consent = new AgentSandboxConsent(
+            session, new HumanTrialDialogs(), new HumanTrialDispatcher());
+        var services = new NativeSmokeSandboxServices(session, () => consent, runtime);
+        var channel = HumanSandboxTrialScenarioChannel(store);
+        var viewModel = new HumanSandboxTrialViewModel(
+            services, consent, LocalizationTests.English, channel,
+            new HumanTrialConfirmation(
+                runtime.HumanSandboxTrialScenario != NativeSmokeHumanSandboxTrialScenario.Decline));
+        viewModel.SelectedImage = new(
+            "sha256:" + new string('a', 64), "registry.example/trial", "latest", []);
+        return new(runtime, session, services, channel, viewModel);
+    }
+
+    private static PodWinChannelCapabilities HumanSandboxTrialScenarioChannel(bool store) =>
+        store ? PodWinChannelCapabilities.Store : PodWinChannelCapabilities.Direct;
+
+    private static SandboxConfig TrialConfig() =>
+        new("registry.example/trial:latest", new NetworkPolicy([]), new SandboxLimits());
+
+    private sealed record HumanTrialFixture(
+        NativeSmokeRuntime Runtime, AgentSandboxSession Session,
+        NativeSmokeSandboxServices Services, PodWinChannelCapabilities Channel,
+        HumanSandboxTrialViewModel ViewModel);
+
+    private sealed class HumanTrialConfirmation(bool accept) : IHumanSandboxTrialConfirmation
+    {
+        public Task<HumanSandboxTrialProposal?> ConfirmAsync(
+            HumanSandboxTrialProposal proposal, CancellationToken token) =>
+            Task.FromResult<HumanSandboxTrialProposal?>(accept ? proposal : null);
+    }
+
+    private sealed class HumanTrialDialogs : IAgentSandboxDialogs
+    {
+        public Task<bool> ConfirmEnableAsync(CancellationToken token) => Task.FromResult(false);
+        public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config,
+            Guid id, ImmutableArray<string> argv, CancellationToken token) => Task.FromResult(true);
+    }
+
+    private sealed class HumanTrialDispatcher : IAgentSandboxDispatcher
+    {
+        public bool TryEnqueue(Action action) { action(); return true; }
+    }
+
+    private static readonly ISandboxAuthorizer alwaysGranted = new GrantedAuthorizer();
+
+    private sealed class GrantedAuthorizer : ISandboxAuthorizer
+    {
+        public Task<ISandboxAuthorizationLease?> AuthorizeAsync(
+            SandboxOperation operation, SandboxConfig config, Guid id,
+            ImmutableArray<string> argv, CancellationToken token) =>
+            Task.FromResult<ISandboxAuthorizationLease?>(new GrantedLease());
+    }
+
+    private sealed class GrantedLease : ISandboxAuthorizationLease
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

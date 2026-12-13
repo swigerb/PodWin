@@ -178,6 +178,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         await using var lease = approval.Consume(
             SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
         Interlocked.Increment(ref humanExecuteDispatches);
+        if (runtime.HumanSandboxTrialScenario == NativeSmokeHumanSandboxTrialScenario.Timeout)
+            throw new TimeoutException("The NativeSmoke human sandbox command timed out.");
         return new ExecResult(0, "NAME=NativeSmoke\n", "", false);
     }
     async Task ISandboxUserOperations.DestroyAsync(
