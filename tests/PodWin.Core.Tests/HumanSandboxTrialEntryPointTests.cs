@@ -89,11 +89,11 @@ public sealed class HumanSandboxTrialEntryPointTests
         Assert.Equal("TryInSandbox_Click", (string?)action.Attribute("Click"));
         Assert.Contains("pages.InspectImageAsync(row.Image, lifetime)", code);
         Assert.Contains("HumanSandboxTrialLaunchFlow.TrySelectReference(image, out reference)", code);
-        Assert.Contains("trial.RunCommand.ExecuteAsync(null)", code);
-        Assert.Contains("trialInProgress", code);
+        Assert.Contains("trialEntryPoint.TryRunAsync", code);
+        Assert.Contains("RunAndShowResultAsync(", code);
         Assert.Contains("ContentDialogPresenter.IsShowing(root)", code);
         Assert.Contains("new HumanSandboxTrialDialog(", code);
-        Assert.Contains("ImagesActionStatus.Text = trial.Status", code);
+        Assert.Contains("HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)", code);
         Assert.Contains("RestoreImageDetailsFocus(row)", code);
         Assert.DoesNotContain("RunCommand.Cancel", code);
         Assert.Contains("CreateHumanSandboxTrial", shell);

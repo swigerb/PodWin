@@ -72,11 +72,21 @@
                         <TextBlock Text="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}" />
                     </Button>
                 </Grid>
-                <TextBlock x:Name="ImagesActionStatus"
-                           AutomationProperties.AutomationId="ImagesActionStatus"
-                           AutomationProperties.LiveSetting="Polite"
-                           Style="{StaticResource PodWinCaptionStyle}"
-                           TextWrapping="Wrap" />
+                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ImagesActionStatus"
+                               AutomationProperties.AutomationId="ImagesActionStatus"
+                               AutomationProperties.LiveSetting="Polite"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" x:Name="HumanSandboxTrialResultButton"
+                            x:Uid="ImagesTrialResultOpen"
+                            AutomationProperties.AutomationId="HumanSandboxTrialResultButton"
+                            Click="HumanSandboxTrialResult_Click" Visibility="Collapsed" />
+                </Grid>
                 <ContentControl x:Name="HumanSandboxTrialProgressHost" x:Uid="ImagesTrialProgressHost"
                                 AutomationProperties.AutomationId="HumanSandboxTrialProgressHost"
                                 HorizontalContentAlignment="Stretch" Visibility="Collapsed" />
