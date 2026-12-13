@@ -1,0 +1,100 @@
+using System.Collections.Immutable;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+public sealed class HumanSandboxTrialConsentWiringTests
+{
+    [Fact]
+    public void AppConsentUsesTheExistingDialogPresenterAndReturnsOnlyTheExactProposal()
+    {
+        var consent = SourceTree.Read(@"src\PodWin.App\AgentSandboxes\WinUiSandboxConsent.cs")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains("IHumanSandboxTrialConfirmation", consent, StringComparison.Ordinal);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(\n            xamlRoot, proposal.Confirmation",
+            consent, StringComparison.Ordinal);
+        Assert.Contains("accepted && ReferenceEquals(root?.Invoke(), xamlRoot) ? proposal : null",
+            consent, StringComparison.Ordinal);
+        Assert.Contains("nameof(IHumanSandboxTrialConfirmation)", consent, StringComparison.Ordinal);
+        Assert.Contains("DefaultButton = ContentDialogButton.Close",
+            SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task DeclinedDismissedAndCanceledConfirmationDispatchNothing()
+    {
+        var manager = new WiringManager();
+        var declined = new WiringConfirmation();
+        var viewModel = ViewModel(manager, declined);
+        viewModel.SelectedImage = Image();
+
+        await viewModel.RunAsync(CancellationToken.None);
+        Assert.Equal(0, manager.CreateCalls);
+
+        using var cancellation = new CancellationTokenSource();
+        declined.Action = () => cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => viewModel.RunAsync(cancellation.Token));
+        Assert.Equal(0, manager.CreateCalls);
+    }
+
+    private static HumanSandboxTrialViewModel ViewModel(
+        ISandboxManager manager, IHumanSandboxTrialConfirmation confirmation) =>
+        new(manager,
+            new AgentSandboxConsent(new AgentSandboxSession(), new RefusingDialogs(),
+                new InlineDispatcher()),
+            LocalizationTests.English, PodWinChannelCapabilities.Direct, confirmation);
+
+    private static HumanSandboxTrialImage Image() => new(
+        "sha256:" + new string('a', 64), "registry.example/pod", "latest", []);
+
+    private sealed class WiringConfirmation : IHumanSandboxTrialConfirmation
+    {
+        public Action? Action { get; set; }
+        public Task<HumanSandboxTrialProposal?> ConfirmAsync(
+            HumanSandboxTrialProposal proposal, CancellationToken token)
+        {
+            Action?.Invoke();
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult<HumanSandboxTrialProposal?>(null);
+        }
+    }
+
+    private sealed class RefusingDialogs : IAgentSandboxDialogs
+    {
+        public Task<bool> ConfirmEnableAsync(CancellationToken token) => Task.FromResult(false);
+        public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config,
+            Guid id, ImmutableArray<string> argv, CancellationToken token) => Task.FromResult(false);
+    }
+
+    private sealed class InlineDispatcher : IAgentSandboxDispatcher
+    {
+        public bool TryEnqueue(Action action) { action(); return true; }
+    }
+
+    private sealed class WiringManager : ISandboxManager, ISandboxUserOperations
+    {
+        public event EventHandler? Changed { add { } remove { } }
+        public int CreateCalls { get; private set; }
+        public Task<SandboxInstance> CreateAsync(SandboxUserApproval approval, CancellationToken token)
+        {
+            CreateCalls++;
+            throw new NotSupportedException();
+        }
+        public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task<ExecResult> ExecuteAsync(SandboxUserApproval approval, CancellationToken token) =>
+            throw new NotSupportedException();
+        public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command,
+            CancellationToken token) => throw new NotSupportedException();
+        public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token) =>
+            Task.FromResult<ImmutableArray<SandboxInstance>>([]);
+        public Task KillAsync(Guid id, CancellationToken token) => Task.CompletedTask;
+        public Task DestroyAsync(Guid id, CancellationToken token) => Task.CompletedTask;
+        public Task DestroyAsync(SandboxUserApproval approval, CancellationToken token) => Task.CompletedTask;
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}

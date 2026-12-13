@@ -712,6 +712,24 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void NativeSmokeHumanAndAgentAdmissionsContendForTheSameFakeSlot()
+    {
+        var humanFirst = new NativeSmokeSandboxSlot();
+        Assert.True(humanFirst.TryClaim(NativeSmokeSandboxSlotOwner.Human));
+        Assert.True(humanFirst.RejectCrossAdmission(NativeSmokeSandboxSlotOwner.Agent));
+        Assert.False(humanFirst.TryClaim(NativeSmokeSandboxSlotOwner.Agent));
+        humanFirst.Release(NativeSmokeSandboxSlotOwner.Human);
+        Assert.True(humanFirst.TryClaim(NativeSmokeSandboxSlotOwner.Agent));
+
+        var agentFirst = new NativeSmokeSandboxSlot();
+        Assert.True(agentFirst.TryClaim(NativeSmokeSandboxSlotOwner.Agent));
+        Assert.True(agentFirst.RejectCrossAdmission(NativeSmokeSandboxSlotOwner.Human));
+        Assert.False(agentFirst.TryClaim(NativeSmokeSandboxSlotOwner.Human));
+        agentFirst.Release(NativeSmokeSandboxSlotOwner.Agent);
+        Assert.True(agentFirst.TryClaim(NativeSmokeSandboxSlotOwner.Human));
+    }
+
+    [Fact]
     public void AgentOperationConsentUsesTheRealWinUiPathAndStaysOutOfRelease()
     {
         var project = XDocument.Load(RepoFile("src", "PodWin.App", "PodWin.App.csproj"));
@@ -734,9 +752,17 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("new AgentSandboxes.WinUiSandboxConsent(", services, StringComparison.Ordinal);
         Assert.DoesNotContain("IAgentSandboxDialogs>(p => p.GetRequiredService<NativeSmokeSandboxServices>())",
             services, StringComparison.Ordinal);
+        Assert.Contains("services.ForwardSandboxUserOperations();", services,
+            StringComparison.Ordinal);
+        Assert.Contains("services.ForwardHumanSandboxTrialConfirmation", services,
+            StringComparison.Ordinal);
         var runtime = SourceTree.Read(@"src\PodWin.App\NativeSmokeRuntime.cs");
         Assert.Contains("AgentOperationConsentArgument", runtime, StringComparison.Ordinal);
         Assert.Contains("NativeSmokeAgentOperationConsentScenario", runtime, StringComparison.Ordinal);
+        var sandboxServices = SourceTree.Read(@"src\PodWin.App\NativeSmokeSandboxServices.cs");
+        Assert.Contains("ISandboxUserOperations", sandboxServices, StringComparison.Ordinal);
+        Assert.DoesNotContain("session.IsEnabled", sandboxServices, StringComparison.Ordinal);
+        Assert.DoesNotContain("Sdk", sandboxServices, StringComparison.Ordinal);
 
         var harness = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");

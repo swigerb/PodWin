@@ -44,6 +44,9 @@ internal static partial class AppServices
             provider.GetRequiredService<ISandboxOwnerScopeFactory>(),
             provider.GetRequiredService<SandboxRuntimeServices>(),
             TimeProvider.System, new SandboxFailureReporter(provider.GetRequiredService<LocalDiagnostics>())));
+        services.ForwardSandboxUserOperations();
+        services.ForwardHumanSandboxTrialConfirmation<WinUiSandboxConsent>();
+        services.AddTransient<HumanSandboxTrialViewModel>();
         services.AddSingleton(provider => new AgentMcpHost(
             provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<PodWinChannelCapabilities>()));

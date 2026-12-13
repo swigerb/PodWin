@@ -54,7 +54,7 @@ public interface IHumanSandboxTrialConfirmation
 }
 public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
-    PodWinChannelCapabilities channel) : ObservableObject
+    PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null) : ObservableObject
 {
     public static readonly ImmutableArray<string> Command = ["cat", "/etc/os-release"];
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
@@ -64,37 +64,60 @@ public sealed partial class HumanSandboxTrialViewModel(
 
     [ObservableProperty] public partial HumanSandboxTrialImage? SelectedImage { get; set; }
     [ObservableProperty] public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial string Status { get; private set; } = HumanSandboxTrialText.Initial(
-        strings, channel.SupportsAgentSandboxes, manager is ISandboxUserOperations);
+    [ObservableProperty] public partial string Status { get; private set; } =
+        HumanSandboxTrialText.Initial(strings, channel.SupportsAgentSandboxes,
+            manager is ISandboxUserOperations, confirmation is not null);
     [ObservableProperty] public partial bool HasError { get; private set; }
     [ObservableProperty] public partial ExecResult? Result { get; private set; }
     [ObservableProperty] public partial SandboxInstance? Sandbox { get; private set; }
-    public bool IsAvailable => channel.SupportsAgentSandboxes && human is not null;
-    public bool CanRun => IsAvailable && !IsBusy;
+    public bool IsAvailable => channel.SupportsAgentSandboxes &&
+        human is not null && confirmation is not null;
+    public bool CanRun => IsAvailable && !IsBusy && !HasLiveSandbox;
     public bool CanStop => !IsBusy && Sandbox is not null &&
         Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
     public bool HasResult => Result is not null;
-    private IHumanSandboxTrialConfirmation? confirmation;
+    private bool HasLiveSandbox => Sandbox is not null &&
+        Sandbox.State is not (SandboxState.Stopped or SandboxState.Destroyed);
 
-    public void AttachConfirmation(IHumanSandboxTrialConfirmation? value) => confirmation = value;
+    public void AttachConfirmation(IHumanSandboxTrialConfirmation? value)
+    {
+        confirmation = value;
+        OnPropertyChanged(nameof(IsAvailable));
+        OnPropertyChanged(nameof(CanRun));
+        RunCommand.NotifyCanExecuteChanged();
+    }
 
     partial void OnIsBusyChanged(bool value)
     {
+        OnPropertyChanged(nameof(CanRun));
+        OnPropertyChanged(nameof(CanStop));
         RunCommand.NotifyCanExecuteChanged();
         StopCommand.NotifyCanExecuteChanged();
     }
     partial void OnResultChanged(ExecResult? value) => OnPropertyChanged(nameof(HasResult));
-    partial void OnSandboxChanged(SandboxInstance? value) => StopCommand.NotifyCanExecuteChanged();
+    partial void OnSandboxChanged(SandboxInstance? value)
+    {
+        OnPropertyChanged(nameof(CanRun));
+        OnPropertyChanged(nameof(CanStop));
+        RunCommand.NotifyCanExecuteChanged();
+        StopCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand(CanExecute = nameof(CanRun))]
     public async Task RunAsync(CancellationToken token)
     {
         if (IsBusy) return;
+        if (HasLiveSandbox) return;
         Reset();
         token.ThrowIfCancellationRequested();
-        if (!IsAvailable)
+        if (!channel.SupportsAgentSandboxes || human is null)
         {
             SetError(HumanSandboxTrialText.Unavailable(strings));
+            return;
+        }
+        if (confirmation is null)
+        {
+            SetError(strings.GetString("HumanSandboxTrialConfirmationUnavailable"));
             return;
         }
         if (SelectedImage is null || !SelectedImage.TrySelectReference(out var reference))
@@ -110,8 +133,7 @@ public sealed partial class HumanSandboxTrialViewModel(
         IsBusy = true;
         try
         {
-            var confirmed = confirmation is null ? null
-                : await confirmation.ConfirmAsync(proposal, token);
+            var confirmed = await confirmation.ConfirmAsync(proposal, token);
             token.ThrowIfCancellationRequested();
             if (confirmed is null)
             {
@@ -129,6 +151,14 @@ public sealed partial class HumanSandboxTrialViewModel(
         catch (SandboxBusyException) { SetError(strings.GetString("HumanSandboxTrialBusy")); }
         catch (SandboxCapabilityUnavailableException) {
             SetError(strings.GetString("HumanSandboxTrialCapabilityUnavailable")); }
+        catch (SandboxConsentRequiredException) {
+            SetDispatchedError("HumanSandboxTrialConsentRequired"); }
+        catch (SandboxOutputBudgetExhaustedException) {
+            SetDispatchedError("HumanSandboxTrialOutputBudgetExhausted"); }
+        catch (SandboxTokenBudgetException) {
+            SetDispatchedError("HumanSandboxTrialTokenBudgetExhausted"); }
+        catch (SandboxNotFoundException) {
+            SetDispatchedError("HumanSandboxTrialNotFound"); }
         catch (SandboxTtlExpiredException) {
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialTtlExpired")); }
         catch (TimeoutException) {
@@ -188,16 +218,32 @@ public sealed partial class HumanSandboxTrialViewModel(
             if (observed is not null && observed.State == SandboxState.Stopped)
             {
                 Sandbox = observed;
+                HasError = false;
                 Status = HumanSandboxTrialText.WithRetainedStorage(
                     strings, "HumanSandboxTrialStopped");
+                return;
             }
             token.ThrowIfCancellationRequested();
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialStopRequested"));
         }
         catch (OperationCanceledException) {
-            Status = HumanSandboxTrialText.WithRetainedStorage(
-                strings, "HumanSandboxTrialStopCanceled");
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialStopCanceled"));
             throw;
         }
+        catch (SandboxConsentRequiredException) {
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialConsentRequired")); }
+        catch (SandboxOutputBudgetExhaustedException) {
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialOutputBudgetExhausted")); }
+        catch (SandboxTokenBudgetException) {
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialTokenBudgetExhausted")); }
+        catch (SandboxNotFoundException) {
+            SetError(HumanSandboxTrialText.WithRetainedStorage(
+                strings, "HumanSandboxTrialNotFound")); }
         catch (Exception ex)
         {
             SetError(HumanSandboxTrialText.Unexpected(strings, ex.HResult) + " " +
@@ -208,8 +254,18 @@ public sealed partial class HumanSandboxTrialViewModel(
 
     private void Reset()
     {
-        Result = null; Sandbox = null; HasError = false;
+        Result = null;
+        Sandbox = Sandbox is { State: SandboxState.Stopped or SandboxState.Destroyed }
+            ? null : Sandbox;
+        HasError = false;
         createDispatched = createCommitted = executeDispatched = false;
+    }
+    private void SetDispatchedError(string key)
+    {
+        var status = strings.GetString(key);
+        SetError(createDispatched
+            ? status + " " + strings.GetString("HumanSandboxTrialStorageRetained")
+            : status);
     }
     private void SetError(string value)
     {

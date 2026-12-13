@@ -6,9 +6,12 @@ namespace PodWin.Presentation;
 
 public static class HumanSandboxTrialText
 {
-    internal static string Initial(IUiStrings strings, bool channelSupported, bool humanRouteAvailable) =>
+    internal static string Initial(
+        IUiStrings strings, bool channelSupported, bool humanRouteAvailable, bool confirmationAvailable) =>
         !channelSupported || !humanRouteAvailable
             ? Unavailable(strings)
+            : !confirmationAvailable
+                ? strings.GetString("HumanSandboxTrialConfirmationUnavailable")
             : strings.GetString("HumanSandboxTrialReady");
 
     internal static string Unavailable(IUiStrings strings) =>

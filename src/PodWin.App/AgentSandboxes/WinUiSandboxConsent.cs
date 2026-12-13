@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -15,12 +16,27 @@ internal sealed class WinUiSandboxDispatcher : IAgentSandboxDispatcher
 
 public sealed class WinUiSandboxConsent(
     Func<ISandboxManager> getManager, IUiStrings strings, PodWinChannelCapabilities channelCapabilities)
-    : IAgentSandboxDialogs
+    : IAgentSandboxDialogs, IHumanSandboxTrialConfirmation
 {
     private Func<XamlRoot?>? root;
     internal void Attach(Func<XamlRoot?> getRoot) => root = getRoot;
 
     public Task<bool> ConfirmEnableAsync(CancellationToken token) => ConfirmAsync(AgentMcpText.Enable(strings), token);
+
+    public async Task<HumanSandboxTrialProposal?> ConfirmAsync(
+        HumanSandboxTrialProposal proposal, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(proposal);
+        token.ThrowIfCancellationRequested();
+        if (root?.Invoke() is not { } xamlRoot)
+            return null;
+        var accepted = await ContentDialogPresenter.ConfirmAsync(
+            xamlRoot, proposal.Confirmation, token,
+            dialog => AutomationProperties.SetAutomationId(
+                dialog, nameof(IHumanSandboxTrialConfirmation)));
+        token.ThrowIfCancellationRequested();
+        return accepted && ReferenceEquals(root?.Invoke(), xamlRoot) ? proposal : null;
+    }
 
     public async Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
         ImmutableArray<string> argv, CancellationToken token)

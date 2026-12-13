@@ -99,6 +99,29 @@ internal sealed class NativeSmokeSandboxOperationGate(
     }
 }
 
+internal enum NativeSmokeSandboxSlotOwner { None, Agent, Human }
+
+internal sealed class NativeSmokeSandboxSlot
+{
+    private int owner;
+
+    internal bool TryClaim(NativeSmokeSandboxSlotOwner claimant) =>
+        Interlocked.CompareExchange(ref owner, (int)claimant, (int)NativeSmokeSandboxSlotOwner.None) ==
+            (int)NativeSmokeSandboxSlotOwner.None;
+
+    internal bool IsOwnedBy(NativeSmokeSandboxSlotOwner expected) =>
+        Volatile.Read(ref owner) == (int)expected;
+
+    internal bool RejectCrossAdmission(NativeSmokeSandboxSlotOwner claimant)
+    {
+        var current = Volatile.Read(ref owner);
+        return current != (int)NativeSmokeSandboxSlotOwner.None && current != (int)claimant;
+    }
+
+    internal void Release(NativeSmokeSandboxSlotOwner claimant) =>
+        Interlocked.CompareExchange(ref owner, (int)NativeSmokeSandboxSlotOwner.None, (int)claimant);
+}
+
 // Excluded from every configuration except NativeSmoke; arguments only select fake scenarios.
 internal sealed class NativeSmokeRuntime(
     bool prerequisiteRetry = false, NativeSmokeOwnedScenario ownedScenario = NativeSmokeOwnedScenario.Refuse,

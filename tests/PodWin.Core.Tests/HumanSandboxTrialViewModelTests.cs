@@ -64,6 +64,24 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
+    public async Task StaleAndDifferentConfirmationsCannotDispatch()
+    {
+        foreach (var different in new[] { Proposal(digest), Proposal("registry.example/other:latest") })
+        {
+            var h = Harness.Create();
+            h.Vm.SelectedImage = Image(digest: digest);
+            h.Confirmation.Confirmed = _ => different;
+
+            await h.Vm.RunAsync(CancellationToken.None);
+
+            Assert.Equal(0, h.Manager.ListCalls);
+            Assert.Equal(0, h.Manager.CreateCalls);
+            Assert.Equal(0, h.Manager.ExecuteCalls);
+            Assert.True(h.Vm.HasError);
+        }
+    }
+
+    [Fact]
     public async Task IdOnlyImageIsRejectedWithoutConfirmationOrManagerReads()
     {
         var h = Harness.Create();
@@ -89,6 +107,26 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.False(vm.CanRun);
         Assert.Contains("explicit human admission route", vm.Status, StringComparison.Ordinal);
         Assert.Equal(0, manager.ListCalls);
+    }
+
+    [Fact]
+    public async Task MissingConfirmationReportsUnavailableRatherThanDecline()
+    {
+        var manager = new FakeManager();
+        var vm = new HumanSandboxTrialViewModel(manager, StopConsent(manager),
+            LocalizationTests.English, PodWinChannelCapabilities.Direct);
+        vm.SelectedImage = Image();
+
+        Assert.False(vm.IsAvailable);
+        Assert.Contains("specific human trial confirmation is unavailable", vm.Status,
+            StringComparison.Ordinal);
+        await vm.RunAsync(CancellationToken.None);
+
+        Assert.Contains("specific human trial confirmation is unavailable", vm.Status,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("trial was canceled", vm.Status, StringComparison.Ordinal);
+        Assert.Equal(0, manager.ListCalls);
+        Assert.True(vm.HasError);
     }
 
     [Fact]
@@ -139,7 +177,7 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(0, canceled.Manager.CreateCalls);
         Assert.Contains("before creation", canceled.Vm.Status, StringComparison.Ordinal);
 
-        declined.Manager.ExecutionResult = new(127, "", "cat: not found", true);
+        declined.Manager.CreateError = new IOException("Synthetic first-run failure");
         declined.Confirmation.Result = true;
         await declined.Vm.RunAsync(CancellationToken.None);
         Assert.True(declined.Vm.HasError);
@@ -147,7 +185,7 @@ public sealed class HumanSandboxTrialViewModelTests
         await declined.Vm.RunAsync(CancellationToken.None);
         Assert.False(declined.Vm.HasError);
 
-        canceled.Manager.ExecutionResult = new(127, "", "cat: not found", true);
+        canceled.Manager.CreateError = new IOException("Synthetic first-run failure");
         canceled.Confirmation.OnConfirm = null;
         await canceled.Vm.RunAsync(CancellationToken.None);
         Assert.True(canceled.Vm.HasError);
@@ -183,8 +221,45 @@ public sealed class HumanSandboxTrialViewModelTests
         await operation;
 
         Assert.False(h.Vm.IsBusy);
-        Assert.True(h.Vm.RunCommand.CanExecute(null));
+        Assert.False(h.Vm.RunCommand.CanExecute(null));
         Assert.True(changed >= 2);
+    }
+
+    [Fact]
+    public async Task LiveOwnedSandboxBlocksRerunButLeavesStopReachable()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        var sandbox = h.Vm.Sandbox;
+
+        Assert.False(h.Vm.CanRun);
+        Assert.True(h.Vm.CanStop);
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Same(sandbox, h.Vm.Sandbox);
+        Assert.Single(h.Confirmation.Proposals);
+        Assert.Equal(1, h.Manager.CreateCalls);
+        Assert.True(h.Vm.StopCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task AvailabilityAndCommandPropertiesNotifyFromTheirInputs()
+    {
+        var manager = new FakeManager();
+        var vm = new HumanSandboxTrialViewModel(manager, StopConsent(manager),
+            LocalizationTests.English, PodWinChannelCapabilities.Direct);
+        var changed = new List<string>();
+        vm.PropertyChanged += (_, args) => changed.Add(args.PropertyName!);
+
+        vm.AttachConfirmation(new Confirmation());
+        vm.SelectedImage = Image();
+        var run = vm.RunAsync(CancellationToken.None);
+        await run;
+
+        Assert.Contains(nameof(vm.IsAvailable), changed);
+        Assert.Contains(nameof(vm.CanRun), changed);
+        Assert.Contains(nameof(vm.CanStop), changed);
     }
 
     [Fact]
@@ -368,8 +443,10 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.DoesNotContain("stop was confirmed", h.Vm.Status, StringComparison.Ordinal);
         Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
             StringComparison.Ordinal);
+        Assert.True(h.Vm.HasError);
         Assert.False(h.Session.IsEnabled);
 
+        h.Manager.OnKill = () => { };
         h.Manager.KillState = SandboxState.Stopped;
         await h.Vm.StopAsync(CancellationToken.None);
 
@@ -377,6 +454,53 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Equal(SandboxState.Stopped, h.Vm.Sandbox!.State);
         Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
             StringComparison.Ordinal);
+        Assert.False(h.Vm.HasError);
+    }
+
+    [Fact]
+    public async Task ConfirmedStopSurvivesLateCancellationAndClearsPriorError()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var h = Harness.Create();
+        h.Manager.ExecutionResult = new(9, "", "", false);
+        h.Vm.SelectedImage = Image();
+        await h.Vm.RunAsync(CancellationToken.None);
+        Assert.True(h.Vm.HasError);
+        h.Manager.KillState = SandboxState.Stopped;
+        h.Manager.OnKill = cancellation.Cancel;
+
+        await h.Vm.StopAsync(cancellation.Token);
+
+        Assert.True(cancellation.IsCancellationRequested);
+        Assert.Contains("stop was confirmed", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("canceled before its outcome", h.Vm.Status, StringComparison.Ordinal);
+        Assert.False(h.Vm.HasError);
+    }
+
+    [Theory]
+    [InlineData(typeof(SandboxConsentRequiredException))]
+    [InlineData(typeof(SandboxOutputBudgetExhaustedException))]
+    [InlineData(typeof(SandboxTokenBudgetException))]
+    [InlineData(typeof(SandboxNotFoundException))]
+    public async Task CoreRefusalsStayVisibleWithoutExceptionPayload(Type errorType)
+    {
+        var h = Harness.Create();
+        h.Manager.ExecuteError = errorType == typeof(SandboxConsentRequiredException)
+            ? new SandboxConsentRequiredException("Sensitive consent detail")
+            : errorType == typeof(SandboxOutputBudgetExhaustedException)
+                ? new SandboxOutputBudgetExhaustedException(1, 2)
+                : errorType == typeof(SandboxTokenBudgetException)
+                    ? new SandboxTokenBudgetException("Sensitive token detail")
+                    : new SandboxNotFoundException(returnedSandboxId);
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.True(h.Vm.HasError);
+        Assert.DoesNotContain("Sensitive", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("unexpected visible failure", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain(returnedSandboxId.ToString(), h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains("retained sandbox storage", h.Vm.Status, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -511,6 +635,7 @@ public sealed class HumanSandboxTrialViewModelTests
         public Exception? ExecuteError { get; set; }
         public Action? AfterCreate { get; set; }
         public Action? OnExecute { get; set; }
+        public Action? OnKill { get; set; }
         public ExecResult ExecutionResult { get; set; } = new(0, "NAME=PodWin", "", false);
         public SandboxState KillState { get; set; } = SandboxState.Stopped;
 
@@ -558,6 +683,7 @@ public sealed class HumanSandboxTrialViewModelTests
         {
             token.ThrowIfCancellationRequested();
             KillCalls++;
+            OnKill?.Invoke();
             Snapshot.RemoveAll(item => item.Id == id);
             Snapshot.Add(Instance(KillState, id));
             Changed?.Invoke(this, EventArgs.Empty);

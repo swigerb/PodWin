@@ -443,9 +443,11 @@ public sealed partial class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
         Assert.Contains("public event EventHandler? Changed;", fixture, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"event EventHandler\?\s+Changed\s*\{\s*add\s*\{\s*\}\s*remove", fixture);
-        Assert.Contains(
-            "public Task KillAsync(Guid id, CancellationToken token) => " +
-            "runtime.StopAgentSandboxAsync(id, token);",
+        Assert.Contains("public async Task KillAsync(Guid id, CancellationToken token)",
+            fixture, StringComparison.Ordinal);
+        Assert.Contains("await runtime.StopAgentSandboxAsync(id, token);",
+            fixture, StringComparison.Ordinal);
+        Assert.Contains("slot.Release(NativeSmokeSandboxSlotOwner.Human);",
             fixture, StringComparison.Ordinal);
         Assert.Contains("if (!runtime.IsAgentOperationConsent || id !=", fixture, StringComparison.Ordinal);
         Assert.Contains("operations.RunAsync(", fixture, StringComparison.Ordinal);
