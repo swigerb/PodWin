@@ -1578,7 +1578,6 @@ public sealed class OwnedSessionTests
     [InlineData("plan")]
     [InlineData("null-target")]
     [InlineData("wrong-target")]
-    [InlineData("owner-switch")]
     public async Task ContainerRunRejectsStaleConfirmationWithoutOwnerCall(string refusal)
     {
         var factory = new Factory();
@@ -1593,15 +1592,29 @@ public sealed class OwnedSessionTests
         {
             "null-target" => null,
             "wrong-target" => lifecycle.Target with { Id = 30 },
-            "owner-switch" => lifecycle.Target with { Id = 30 },
             _ => lifecycle.Target
         };
-        var actualPlan = refusal == "owner-switch"
-            ? RunPlan(confirmedTarget!)
-            : plan;
 
         var result = await service.RunContainerAsync(
-            actualPlan, confirmedPlan, confirmedTarget, default);
+            plan, confirmedPlan, confirmedTarget, default);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.StalePlan, result.Failure);
+        Assert.Equal(0, factory.Owner.RunCalls);
+    }
+
+    [Fact]
+    public async Task ContainerRunRejectsSwitchedOwnerWithoutOwnerCall()
+    {
+        var factory = new Factory();
+        await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
+        var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
+        var previous = lifecycle.Target with { Id = 30 };
+        var plan = RunPlan(previous);
+
+        var result = await service.RunContainerAsync(plan, plan, previous, default);
 
         Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.StalePlan, result.Failure);
@@ -1614,6 +1627,8 @@ public sealed class OwnedSessionTests
         var factory = new Factory();
         await using var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
         var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
         factory.Owner.SignalTerminated();
         var plan = RunPlan(lifecycle.Target);
 
@@ -1631,6 +1646,8 @@ public sealed class OwnedSessionTests
         var factory = new Factory();
         var service = new OwnedSessionService(new Storage(), factory, new(factory.Discovery));
         var lifecycle = await service.CreateAsync(Request, Request, default);
+        Assert.Equal(SessionState.Running,
+            await new SessionLaunchCoordinator(service).ObserveAsync(lifecycle.Target, default));
         var plan = RunPlan(lifecycle.Target);
         await service.DisposeAsync();
 
