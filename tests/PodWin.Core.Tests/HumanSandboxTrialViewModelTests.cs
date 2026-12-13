@@ -650,7 +650,7 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
-    public async Task TtlExpiryReconcilesStaleHandleAndAllowsAnotherRun()
+    public async Task TtlExpiryKeepsRunningObservedHandle()
     {
         var h = Harness.Create();
         h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
@@ -658,12 +658,76 @@ public sealed class HumanSandboxTrialViewModelTests
 
         await h.Vm.RunAsync(CancellationToken.None);
 
+        Assert.NotNull(h.Vm.Sandbox);
+        Assert.Equal(returnedSandboxId, h.Vm.Sandbox.Id);
+        Assert.Equal(SandboxState.Running, h.Vm.Sandbox.State);
+        Assert.True(h.Vm.CanStop);
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TtlExpiryAdoptsStoppedObservedHandle()
+    {
+        var h = Harness.Create();
+        h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
+        h.Manager.OnExecute = () =>
+        {
+            h.Manager.Snapshot.Clear();
+            h.Manager.Snapshot.Add(Instance(SandboxState.Stopped, returnedSandboxId));
+        };
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.NotNull(h.Vm.Sandbox);
+        Assert.Equal(returnedSandboxId, h.Vm.Sandbox.Id);
+        Assert.Equal(SandboxState.Stopped, h.Vm.Sandbox.State);
+        Assert.False(h.Vm.CanStop);
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TtlExpiryDropsOnlyAbsentHandleAndAllowsAnotherRun()
+    {
+        var h = Harness.Create();
+        h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
+        h.Manager.OnExecute = () => h.Manager.Snapshot.Clear();
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
         Assert.Null(h.Vm.Sandbox);
         Assert.True(h.Vm.CanRun);
-        h.Manager.Snapshot.Clear();
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
         h.Manager.ExecuteError = null;
         await h.Vm.RunAsync(CancellationToken.None);
         Assert.Equal(2, h.Manager.CreateCalls);
+    }
+
+    [Fact]
+    public async Task TtlExpiryKeepsHandleWhenObservationFails()
+    {
+        var h = Harness.Create();
+        h.Manager.ExecuteError = new SandboxTtlExpiredException("Synthetic expired handle");
+        h.Manager.OnList = call => {
+            if (call == 2) throw new IOException("Synthetic list failure");
+        };
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.NotNull(h.Vm.Sandbox);
+        Assert.Equal(returnedSandboxId, h.Vm.Sandbox.Id);
+        Assert.True(h.Vm.CanStop);
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("does not delete retained sandbox storage", h.Vm.Status,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -795,6 +859,7 @@ public sealed class HumanSandboxTrialViewModelTests
             var session = new AgentSandboxSession();
             var consent = new AgentSandboxConsent(
                 session, new Dialogs(), new ImmediateSandboxDispatcher());
+            manager.Authorizer = consent;
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
                 manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct);
@@ -848,9 +913,11 @@ public sealed class HumanSandboxTrialViewModelTests
         public Exception? CreateError { get; set; }
         public Exception? ExecuteError { get; set; }
         public Action? AfterCreate { get; set; }
+        public Action<int>? OnList { get; set; }
         public Action? OnExecute { get; set; }
         public Action? OnKill { get; set; }
         public Exception? KillError { get; set; }
+        public AgentSandboxConsent? Authorizer { get; set; }
         public ExecResult ExecutionResult { get; set; } = new(0, "NAME=PodWin", "", false);
         public SandboxState KillState { get; set; } = SandboxState.Stopped;
         public bool DropKillResult { get; set; }
@@ -892,20 +959,26 @@ public sealed class HumanSandboxTrialViewModelTests
         public Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
         {
             ListCalls++;
+            OnList?.Invoke(ListCalls);
             token.ThrowIfCancellationRequested();
             return Task.FromResult(Snapshot.ToImmutableArray());
         }
-        public Task KillAsync(Guid id, CancellationToken token)
+        public async Task KillAsync(Guid id, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             KillCalls++;
+            var config = CreateApproval?.Config ??
+                throw new InvalidOperationException("A created trial is required for kill.");
+            var authorization = await Authorizer!.AuthorizeAsync(
+                SandboxOperation.Kill, config, id, [], token) ??
+                throw new SandboxConsentRequiredException("Consent was not granted.");
+            await using var authorizationLease = authorization;
             OnKill?.Invoke();
             if (KillError is not null) throw KillError;
             Snapshot.RemoveAll(item => item.Id == id);
             if (!DropKillResult)
                 Snapshot.Add(Instance(KillState, id));
             Changed?.Invoke(this, EventArgs.Empty);
-            return Task.CompletedTask;
         }
         public Task DestroyAsync(Guid id, CancellationToken token) =>
             throw new InvalidOperationException("The trial must not destroy or delete storage.");

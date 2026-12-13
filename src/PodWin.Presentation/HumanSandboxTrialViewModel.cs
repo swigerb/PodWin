@@ -164,7 +164,15 @@ public sealed partial class HumanSandboxTrialViewModel(
             Sandbox = null;
             SetDispatchedError("HumanSandboxTrialNotFound"); }
         catch (SandboxTtlExpiredException) {
-            Sandbox = null;
+            if (Sandbox is { } expired)
+            {
+                try
+                {
+                    var snapshot = await manager.ListAsync(CancellationToken.None);
+                    Sandbox = snapshot.FirstOrDefault(item => item.Id == expired.Id);
+                }
+                catch (Exception) { }
+            }
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialTtlExpired")); }
         catch (TimeoutException) {
             SetError(HumanSandboxTrialText.WithRetainedStorage(strings, "HumanSandboxTrialTimedOut")); }
