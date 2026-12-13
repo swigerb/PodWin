@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.McpServer;
@@ -2000,8 +2000,8 @@ public sealed class DocsContractTests
         Assert.Contains("## Security-relevant scope", security);
         Assert.Contains("MCP request handling", security);
         Assert.Contains(advisoryUrl, security);
-        Assert.True(Regex.Count(security, Regex.Escape(advisoryUrl),
-            RegexOptions.IgnoreCase) >= 2);
+        Assert.True(security.Split('\n')
+            .Count(line => line.Contains(advisoryUrl, StringComparison.OrdinalIgnoreCase)) >= 2);
         Assert.DoesNotContain("PLACEHOLDER", security, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
             "This security policy is not a production-readiness claim. It does not promise",
