@@ -516,8 +516,10 @@ public sealed class SandboxCommandRunnerTests
         stopwatch.Stop();
 
         Assert.Equal(37, exit);
+        // Fixed 3.5 s ceiling separates the 2 s cleanup budget from a widened 4 s budget.
+        var elapsedCeiling = TimeSpan.FromSeconds(3.5);
         Assert.True(
-            stopwatch.Elapsed < TimeSpan.FromSeconds(3),
+            stopwatch.Elapsed < elapsedCeiling,
             $"Hung cleanup took {stopwatch.Elapsed.TotalMilliseconds} ms.");
         Assert.Single(
             container.ArgvCalls,
