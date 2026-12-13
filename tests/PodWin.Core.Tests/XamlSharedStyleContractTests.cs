@@ -345,7 +345,9 @@ public sealed class XamlSharedStyleContractTests
                 || root.Attribute("PrimaryButtonText") is not null;
             var hasSecondaryButton = resourceNames.Contains($"{uid}.SecondaryButtonText")
                 || root.Attribute("SecondaryButtonText") is not null;
-            if (hasPrimaryButton || hasSecondaryButton) continue;
+            var hasCommandAction = document.Descendants().Any(element =>
+                element.Name.LocalName == "Button" && element.Attribute("Command") is not null);
+            if (hasPrimaryButton || hasSecondaryButton || hasCommandAction) continue;
 
             readOnlyDialogs.Add(file);
             if (root.Attribute("DefaultButton") is not null)

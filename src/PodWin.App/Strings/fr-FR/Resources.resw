@@ -5756,4 +5756,22 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>The sandbox token budget could not be satisfied.</value></data>
   <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>The owned sandbox target was no longer found.</value></data>
   <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>The sandbox was created, but cancellation occurred before the command was dispatched.</value></data>
+  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Sandbox trial result</value></data>
+  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
+  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Image reference</value></data>
+  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>Exact image pull reference</value></data>
+  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>Trial status</value></data>
+  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial status</value></data>
+  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>Exit code</value></data>
+  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>Observed command exit code</value></data>
+  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>Standard output</value></data>
+  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard output</value></data>
+  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>Standard error</value></data>
+  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard error</value></data>
+  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>Output truncated</value></data>
+  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>Sandbox output was truncated</value></data>
+  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
+  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
 </root>

@@ -1,0 +1,85 @@
+<ContentDialog
+    x:Class="PodWin.App.HumanSandboxTrialDialog"
+    x:Uid="HumanSandboxTrialDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:PodWin.App"
+    xmlns:presentation="using:PodWin.Presentation"
+    AutomationProperties.AutomationId="HumanSandboxTrialDialog"
+    DefaultButton="Close"
+    Opened="Dialog_Opened"
+    Closing="Dialog_Closing">
+    <Grid x:Name="DialogBody" MinWidth="560" MaxHeight="600">
+        <ScrollViewer AutomationProperties.AutomationId="HumanSandboxTrialResultScroll"
+                      HorizontalScrollMode="Disabled"
+                      HorizontalScrollBarVisibility="Disabled"
+                      VerticalScrollMode="Auto"
+                      VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                <InfoBar x:Uid="HumanSandboxTrialStatus"
+                         AutomationProperties.AutomationId="HumanSandboxTrialStatus"
+                         IsClosable="False" IsOpen="True"
+                         Severity="{x:Bind local:HumanSandboxTrialDialog.StatusSeverity(ViewModel.HasError), Mode=OneWay}"
+                         Message="{x:Bind ViewModel.Status, Mode=OneWay}"
+                         AutomationProperties.LiveSetting="Polite" />
+                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBlock x:Uid="HumanSandboxTrialReferenceLabel"
+                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                    <TextBlock x:Uid="HumanSandboxTrialReference"
+                               Text="{x:Bind Reference}" TextWrapping="Wrap"
+                               IsTextSelectionEnabled="True"
+                               FontFamily="{StaticResource PodWinMonospaceFont}"
+                               AutomationProperties.AutomationId="HumanSandboxTrialReference" />
+                </StackPanel>
+                <StackPanel Spacing="{StaticResource PodWinSpaceMedium}"
+                            Visibility="{x:Bind local:HumanSandboxTrialDialog.ResultVisibility(ViewModel.HasResult), Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                        <TextBlock x:Uid="HumanSandboxTrialExitCodeLabel"
+                                   Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Uid="HumanSandboxTrialExitCode"
+                                   Text="{x:Bind presentation:HumanSandboxTrialResultSurface.ExitCode(ViewModel.Result), Mode=OneWay}"
+                                   FontFamily="{StaticResource PodWinMonospaceFont}"
+                                   AutomationProperties.AutomationId="HumanSandboxTrialExitCode" />
+                    </StackPanel>
+                    <Border Style="{StaticResource PodWinCardStyle}">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBlock x:Uid="HumanSandboxTrialStandardOutputLabel"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Uid="HumanSandboxTrialStandardOutput"
+                                       Text="{x:Bind presentation:HumanSandboxTrialResultSurface.StandardOutput(ViewModel.Result), Mode=OneWay}"
+                                       TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}"
+                                       AutomationProperties.AutomationId="HumanSandboxTrialStandardOutput" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource PodWinCardStyle}">
+                        <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
+                            <TextBlock x:Uid="HumanSandboxTrialStandardErrorLabel"
+                                       Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock x:Uid="HumanSandboxTrialStandardError"
+                                       Text="{x:Bind presentation:HumanSandboxTrialResultSurface.StandardError(ViewModel.Result), Mode=OneWay}"
+                                       TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                       FontFamily="{StaticResource PodWinMonospaceFont}"
+                                       AutomationProperties.AutomationId="HumanSandboxTrialStandardError" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <InfoBar x:Uid="HumanSandboxTrialTruncation"
+                         AutomationProperties.AutomationId="HumanSandboxTrialTruncation"
+                         IsClosable="False" Severity="Warning"
+                         IsOpen="{x:Bind presentation:HumanSandboxTrialResultSurface.IsTruncated(ViewModel.Result), Mode=OneWay}" />
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+                    <ProgressRing x:Uid="HumanSandboxTrialStopProgress"
+                                  AutomationProperties.AutomationId="HumanSandboxTrialStopProgress"
+                                  IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                  Visibility="{x:Bind local:HumanSandboxTrialDialog.ResultVisibility(ViewModel.IsBusy), Mode=OneWay}" />
+                    <Button x:Uid="HumanSandboxTrialStop"
+                            AutomationProperties.AutomationId="HumanSandboxTrialStop"
+                            Command="{x:Bind ViewModel.StopCommand}"
+                            IsEnabled="{x:Bind ViewModel.CanStop, Mode=OneWay}"
+                            Style="{ThemeResource SubtleButtonStyle}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</ContentDialog>
