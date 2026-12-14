@@ -50,7 +50,8 @@ internal static class EnvironmentCapabilities
         RuntimeCapabilityContext context,
         bool channelSupportsImagePull,
         bool channelSupportsAgentSandboxes,
-        bool hasConfirmedRunningOwner)
+        bool hasConfirmedRunningOwner,
+        RuntimeCapabilityContext? agentSandboxContext = null)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(context);
@@ -74,7 +75,7 @@ internal static class EnvironmentCapabilities
                 RuntimeOperation.ContainerCreateStartStopDelete, sandboxRoute: false,
                 channelSupported: true, requireRunningOwner: false, hasConfirmedRunningOwner),
             Evaluate(
-                context, EnvironmentCapabilityAction.AgentSandboxCreation,
+                agentSandboxContext ?? context, EnvironmentCapabilityAction.AgentSandboxCreation,
                 RuntimeOperation.CreateStartEnvironment, sandboxRoute: true,
                 channelSupportsAgentSandboxes, requireRunningOwner: false, hasConfirmedRunningOwner)
         ];

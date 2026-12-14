@@ -434,6 +434,7 @@ public sealed class EnvironmentViewModelTests
             Assert.Equal(EnvironmentCapabilityStatus.NotChecked, row.Summary.Status));
 
         model.ApplyDiscovery(new RuntimeEnvironment("3.0.4", "3.0.4", []));
+        model.ApplyNativeRuntime("3.0.4");
 
         Assert.Equal(5, model.Capabilities.Count);
         Assert.All(model.Capabilities.Where(row =>
@@ -482,14 +483,17 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
-    public void InstalledRuntimeCapabilityUsesTheClientVersionLikeTheActionGates()
+    public void InstalledRuntimeCapabilityUsesOnlyTheObservedNativeVersionForTheSandboxRow()
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
             new(null, null, "3.0.3", 26100, RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
         model.ApplyDiscovery(new("3.0.5", "3.0.4", []));
+        Assert.Equal(EnvironmentCapabilityStatus.NotChecked,
+            Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
 
+        model.ApplyNativeRuntime("3.0.5");
         Assert.Equal(EnvironmentCapabilityStatus.Supported,
             Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
     }
@@ -519,6 +523,7 @@ public sealed class EnvironmentViewModelTests
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
             new(null, null, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.5", "3.0.5", []));
+        model.ApplyNativeRuntime("3.0.5");
 
         Assert.Equal(EnvironmentCapabilityStatus.Supported,
             Capability(model, EnvironmentCapabilityAction.DiscoveryInventory).Status);
@@ -559,6 +564,7 @@ public sealed class EnvironmentViewModelTests
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
             new(clientVersion, "3.0.5", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new(clientVersion, "3.0.5", []));
+        model.ApplyNativeRuntime("3.0.5");
 
         Assert.Equal(expectedStatus,
             Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);

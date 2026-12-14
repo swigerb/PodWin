@@ -22,6 +22,7 @@ public sealed partial class EnvironmentViewModel : ObservableObject
     private RuntimeSession? ownedSession;
     private bool canUseRuntime;
     private bool runtimeUnavailableOnThisPc;
+    private string? nativeRuntimeVersion;
     private RuntimeCapabilityContext capabilityContext = new(
         null, null, "3.0.3", System.Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
@@ -145,6 +146,7 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         IReadOnlyList<PrerequisiteFailure>? failures = null)
     {
         this.environment = environment;
+        nativeRuntimeVersion = null;
         discoveryCompleted = environment is not null;
         discoveryFailed = failed;
         prerequisiteFailures = failed ? failures?.ToArray() ?? [] : [];
@@ -176,10 +178,17 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         capabilityContext = capabilityContext with
         {
             ClientVersion = environment?.ClientVersion,
-            // The current action gates use the discovery client version as their
-            // installed-runtime observation until the native SDK version is read.
+            // Rows other than agent-sandbox creation still use the discovery client version as their
+            // installed-runtime observation; the sandbox row uses only the observed native version.
             InstalledRuntimeVersion = environment?.ClientVersion
         };
+        ProjectCapabilities();
+    }
+
+    /// <summary>Supplies the observed native runtime version, or null, to the agent-sandbox row only.</summary>
+    public void ApplyNativeRuntime(string? observedVersion)
+    {
+        nativeRuntimeVersion = observedVersion;
         ProjectCapabilities();
     }
 
@@ -300,7 +309,8 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             strings, capabilityContext with { Channel = channel },
             channelPolicy?.SupportsImagePull == true,
             channelPolicy?.SupportsAgentSandboxes == true,
-            ownerIsConfirmedRunning);
+            ownerIsConfirmedRunning,
+            capabilityContext with { Channel = channel, InstalledRuntimeVersion = nativeRuntimeVersion });
     }
 
     private void ProjectSessions()

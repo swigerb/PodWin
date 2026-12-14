@@ -97,6 +97,7 @@ public sealed class EnvironmentDiagnosticsTextTests
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
             new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [new(69, secretSessionName)]));
+        model.ApplyNativeRuntime("3.0.4");
         model.ApplyInventory(new(69, secretSessionName), null, ContainerInventoryState.Failed);
 
         var text = model.BuildDiagnosticsText();

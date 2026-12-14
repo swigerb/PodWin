@@ -66,6 +66,14 @@ internal static partial class AppServices
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IPrivateStorageRepairer>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
+        services.AddSingleton<ISdkPrerequisiteProbe, NativeSmokeSdkPrerequisiteProbe>();
+        services.AddSingleton(provider => new NativeRuntimeObserver(
+            provider.GetRequiredService<ISdkPrerequisiteProbe>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            new NativeRuntimeHostFacts(NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild,
+                NativeSmokeSdkPrerequisiteProbe.QualifiedArchitecture,
+                NativeSmokeSdkPrerequisiteProbe.SdkPackageVersion),
+            TimeProvider.System, TimeSpan.FromSeconds(15)));
 #else
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
