@@ -46,13 +46,15 @@ try {
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'PrivateSessionStorage'; New = 'NativeSmokeStartup'; Expected = 'Test-only smoke type found in production payload: NativeSmokeStartup' }
         @{ Source = $ProductionAssembly; Mode = 'Production'; Old = 'DirectStartupRegistrationFacade'; New = 'NativeSmokeCrashPreview'; Expected = 'Test-only smoke type found in production payload: NativeSmokeCrashPreview' }
     )
-    $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+    $requiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
+        'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
         'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
-    $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+    $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
+        'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
@@ -86,80 +88,118 @@ try {
     foreach ($type in $adapters) {
         $cases += @{ Source = $SmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = $type; Expected = "Production adapter found in native smoke: $type" }
     }
-    $appServicesPath = Join-Path $repo 'src\PodWin.App\AppServices.cs'
-    $sourceBytes = [IO.File]::ReadAllBytes($appServicesPath)
-    $mutationOutput = Join-Path $scratchRoot 'real-dispatch-mutant'
-    $mutationPrimaryFailure = $null
-    $mutationCleanupFailures = @()
-    try {
-        $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
-        $marker = 'services.AddSingleton<AgentSandboxesViewModel>();'
-        $markerOffset = $sourceText.IndexOf($marker, [StringComparison]::Ordinal)
-        if ($markerOffset -lt 0) { throw 'Missing real-dispatch mutation anchor.' }
-        $insertionOffset = $sourceText.IndexOf('#endif', $markerOffset, [StringComparison]::Ordinal)
-        if ($insertionOffset -lt 0) { throw 'Missing real-dispatch mutation boundary.' }
-        $insertionOffset += '#endif'.Length
-        $lineEnding = if ($sourceText.Contains("`r`n")) { "`r`n" } else { "`n" }
-        $registration = @(
-            '#if PODWIN_UI_SMOKE',
-            '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
-            '#endif'
-        ) -join $lineEnding
-        $mutatedText = $sourceText.Insert($insertionOffset, "$lineEnding$registration")
-        [IO.File]::WriteAllText($appServicesPath, $mutatedText, [Text.UTF8Encoding]::new($false))
+    function Invoke-CompiledMutation(
+        [string]$RelativePath,
+        [string]$OldText,
+        [string]$NewText,
+        [string]$Expected
+    ) {
+        $sourcePath = Join-Path $repo $RelativePath
+        $sourceBytes = [IO.File]::ReadAllBytes($sourcePath)
+        $mutationOutput = Join-Path $scratchRoot "compiled-mutant-$([guid]::NewGuid())"
+        $primaryFailure = $null
+        $cleanupFailures = @()
+        try {
+            $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
+            $markerOffset = $sourceText.IndexOf($OldText, [StringComparison]::Ordinal)
+            if ($markerOffset -lt 0) {
+                throw "Missing compiled mutation anchor: $OldText"
+            }
+            if ($sourceText.IndexOf(
+                    $OldText,
+                    $markerOffset + $OldText.Length,
+                    [StringComparison]::Ordinal) -ge 0) {
+                throw "Compiled mutation anchor is ambiguous: $OldText"
+            }
+            $mutatedText = $sourceText.Remove($markerOffset, $OldText.Length).Insert(
+                $markerOffset,
+                $NewText)
+            [IO.File]::WriteAllText(
+                $sourcePath,
+                $mutatedText,
+                [Text.UTF8Encoding]::new($false))
 
-        $rid = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
-            'X64' { 'win-x64' }
-            'Arm64' { 'win-arm64' }
-            default { throw "Unsupported native-smoke architecture: $_" }
-        }
-        & dotnet publish 'src\PodWin.App\PodWin.App.csproj' -c NativeSmoke -r $rid `
-            --no-restore -warnaserror -o $mutationOutput
-        if ($LASTEXITCODE -ne 0) { throw "Real-dispatch mutation did not compile: $LASTEXITCODE" }
-        $expected = 'Production adapter found in native smoke: WslcSandboxManager'
-        $failure = $null
-        try {
-            & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode NativeSmoke
-        }
-        catch { $failure = $_.Exception.Message }
-        if (-not $failure -or -not $failure.Contains($expected)) {
-            throw "Smoke boundary missed compiling real-dispatch regression: $expected"
-        }
-        Write-Output "DETECTED (killed): $expected"
-    }
-    catch {
-        $mutationPrimaryFailure = $_
-    }
-    finally {
-        try {
-            [IO.File]::WriteAllBytes($appServicesPath, $sourceBytes)
+            $rid = switch ([Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
+                'X64' { 'win-x64' }
+                'Arm64' { 'win-arm64' }
+                default { throw "Unsupported native-smoke architecture: $_" }
+            }
+            & dotnet publish 'src\PodWin.App\PodWin.App.csproj' -c NativeSmoke -r $rid `
+                --no-restore -warnaserror -o $mutationOutput
+            if ($LASTEXITCODE -ne 0) {
+                throw "Compiled mutation did not compile: $LASTEXITCODE"
+            }
+            $failure = $null
+            try {
+                & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode NativeSmoke
+            }
+            catch { $failure = $_.Exception.Message }
+            if (-not $failure -or -not $failure.Contains($Expected)) {
+                throw "Smoke boundary missed compiled regression: $Expected"
+            }
+            Write-Output "DETECTED (killed): $Expected"
         }
         catch {
-            $mutationCleanupFailures += $_
+            $primaryFailure = $_
         }
-        try {
-            if (Test-Path -LiteralPath $mutationOutput) {
-                Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction Stop
+        finally {
+            try {
+                [IO.File]::WriteAllBytes($sourcePath, $sourceBytes)
+            }
+            catch {
+                $cleanupFailures += $_
+            }
+            try {
                 if (Test-Path -LiteralPath $mutationOutput) {
-                    throw "Cleanup failed; path still exists: $mutationOutput"
+                    Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction Stop
+                    if (Test-Path -LiteralPath $mutationOutput) {
+                        throw "Cleanup failed; path still exists: $mutationOutput"
+                    }
                 }
             }
+            catch {
+                $cleanupFailures += $_
+            }
         }
-        catch {
-            $mutationCleanupFailures += $_
+        if ($primaryFailure) {
+            if ($cleanupFailures.Count -gt 0) {
+                $cleanupMessages = ($cleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+                throw "$($primaryFailure.Exception.Message)`nCleanup also failed:`n$cleanupMessages"
+            }
+            throw $primaryFailure
+        }
+        if ($cleanupFailures.Count -gt 0) {
+            $cleanupMessages = ($cleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
+            throw "Cleanup failed:`n$cleanupMessages"
         }
     }
-    if ($mutationPrimaryFailure) {
-        if ($mutationCleanupFailures.Count -gt 0) {
-            $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
-            throw "$($mutationPrimaryFailure.Exception.Message)`nCleanup also failed:`n$cleanupMessages"
-        }
-        throw $mutationPrimaryFailure
-    }
-    if ($mutationCleanupFailures.Count -gt 0) {
-        $cleanupMessages = ($mutationCleanupFailures | ForEach-Object { $_.Exception.Message }) -join "`n"
-        throw "Cleanup failed:`n$cleanupMessages"
-    }
+
+    # The #251 mutant is inserted after the #endif that closes the guarded NativeSmoke block, so only
+    # the compiled-assembly detector (not the source guard) can catch it.
+    $appServicesText = [IO.File]::ReadAllText((Join-Path $repo 'src\PodWin.App\AppServices.cs'))
+    $lineEnding = if ($appServicesText.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $dispatchBoundary = @(
+        'services.AddSingleton<AgentSandboxesViewModel>();',
+        '#endif'
+    ) -join $lineEnding
+    $dispatchAnchor = $dispatchBoundary + $lineEnding + '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
+    $dispatchReplacement = @(
+        $dispatchBoundary,
+        '#if PODWIN_UI_SMOKE',
+        '        services.AddSingleton<Core.Contracts.ISandboxManager>(p => ActivatorUtilities.CreateInstance<PodWin.Core.WslcSandboxManager>(p));',
+        '#endif',
+        '        services.AddSingleton<INetworkReader, OwnedNetworkReader>();'
+    ) -join $lineEnding
+    Invoke-CompiledMutation `
+        -RelativePath 'src\PodWin.App\AppServices.cs' `
+        -OldText $dispatchAnchor `
+        -NewText $dispatchReplacement `
+        -Expected 'Production adapter found in native smoke: WslcSandboxManager'
+    Invoke-CompiledMutation `
+        -RelativePath 'src\PodWin.App\PodWin.App.csproj' `
+        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs" />' `
+        -NewText '' `
+        -Expected 'Production adapter found in native smoke: SdkOrdinaryRunNativeSession'
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
         if ($case.Old) { Replace-TypeName $bytes $case.Old $case.New }

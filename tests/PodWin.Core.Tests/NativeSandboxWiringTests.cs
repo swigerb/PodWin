@@ -117,7 +117,8 @@ public class NativeSandboxWiringTests
             QuotedNames(independentList.Groups["list"].Value));
         var required = new[]
         {
-            "CommandRunner", "SdkSessionOwnerFactory", "PrivateSessionStorage",
+            "CommandRunner", "SdkSessionOwnerFactory", "SdkOrdinaryRunNativeSession",
+            "SdkOrdinaryRunNativeContainer", "PrivateSessionStorage",
             "JsonSettingsStore", "VelopackUpdateBackend", "VerifiedUpdateSource",
             "VerifiedUpdateManager", "VelopackApp", "SdkPrerequisiteProbe",
             "RuntimePrerequisites", "WslcService", "AgentMcpHost",
@@ -158,6 +159,200 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("WinUiSandboxDispatcher", block);
         Assert.DoesNotContain("SdkSandboxOwnerFactory", block);
         Assert.DoesNotContain("SdkNativeSandbox", block);
+        Assert.DoesNotContain("SdkOrdinaryRunNativeSession", block);
+        Assert.DoesNotContain("IContainerRunOwner", block);
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunAdapterAppliesTheFixedV1Settings()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("new ContainerSettings(spec.ImageName)", text);
+        Assert.Contains("Name = spec.Name", text);
+        Assert.Contains("ContainerNetworkingMode.Bridged", text);
+        Assert.Contains("EnableAutoRemove = false", text);
+        Assert.Contains("EnableGpu = false", text);
+        Assert.Contains("Privileged = false", text);
+        Assert.Contains("HostName = string.Empty", text);
+        Assert.Contains("DomainName = string.Empty", text);
+        Assert.Contains("PortMappings = spec.Port is null", text);
+        Assert.Matches(
+            @"new ContainerPortMapping\(\s*\(ushort\)spec\.Port\.HostPort,\s*" +
+            @"\(ushort\)spec\.Port\.ContainerPort,\s*PortProtocol\.TCP\)",
+            text);
+        Assert.Single(
+            System.Text.RegularExpressions.Regex.Matches(
+                text, @"new ContainerPortMapping\("));
+        Assert.Contains(
+            "WindowsAddress = new Windows.Networking.HostName(\"127.0.0.1\")",
+            text);
+        Assert.Contains("\n                Volumes = [],\n", text);
+        Assert.Contains("NamedVolumes = []", text);
+        Assert.Contains("if (!spec.Command.IsEmpty)", text);
+        Assert.Contains("CommandLine = [.. spec.Command]", text);
+        Assert.Contains("OutputMode = ProcessOutputMode.Discard", text);
+        Assert.Contains("EnableStandardInput = false", text);
+        Assert.Contains("WorkingDirectory = string.Empty", text);
+        Assert.Contains(
+            "EnvironmentVariables = new Dictionary<string, string>()",
+            text);
+        Assert.Contains(
+            "public void Start() => InvokeNative(container.Start)",
+            text);
+        Assert.Single(
+            System.Text.RegularExpressions.Regex.Matches(
+                text, @"InvokeNative\(container\.Start\)"));
+        Assert.Single(
+            System.Text.RegularExpressions.Regex.Matches(
+                text, @"session\.CreateContainer\(settings\)"));
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunAdapterMapsNativeFailuresWithoutMessageText()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
+        Assert.Contains(
+            "new(OrdinaryContainerRunFailure.Unclassified, exception.HResult)",
+            text);
+        Assert.Contains("throw NativeException(exception)", text);
+        Assert.Contains("catch (OrdinaryRunNativeException)", text);
+        Assert.Contains("public void Dispose() => InvokeNative(container.Dispose)", text);
+        Assert.DoesNotContain("exception.Message", text);
+        Assert.DoesNotContain("exception.ToString", text);
+        Assert.DoesNotContain("Console.", text);
+
+        string owner = ReadRepoFile(
+            "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
+        Assert.Contains("catch (OrdinaryRunNativeException exception)", owner);
+        Assert.Contains("null,\n                    null,\n                    exception.HResult", owner);
+        Assert.DoesNotContain("exception.Message", owner);
+        Assert.DoesNotContain("exception.ToString", owner);
+        Assert.DoesNotContain("Console.", owner);
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunCapabilityEvaluationFailsClosedWithoutAFactoryDependency()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
+        Assert.Contains("private readonly Func<bool> isCapabilityAvailable", text);
+        Assert.Contains("return isCapabilityAvailable();", text);
+        Assert.Contains(
+            "catch (Exception exception) when (exception is not OutOfMemoryException)",
+            text);
+        Assert.Contains("return false;", text);
+        Assert.DoesNotContain("SdkSessionOwnerFactory", text);
+        // The catch filter text also occurs in other catches, so pin this method as one unit.
+        Assert.Contains(
+            "    public bool IsCapabilityAvailable()\n" +
+            "    {\n" +
+            "        try\n" +
+            "        {\n" +
+            "            return isCapabilityAvailable();\n" +
+            "        }\n" +
+            "        catch (Exception exception) when (exception is not OutOfMemoryException)\n" +
+            "        {\n" +
+            "            return false;\n" +
+            "        }\n" +
+            "    }\n",
+            text.ReplaceLineEndings("\n"));
+
+        string owner = ReadRepoFile(
+            "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            "() => IsCapabilityAvailable(\n" +
+            "                                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
+            "                                    channelCapabilities)",
+            owner);
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunOwnerKeepsTheReleaseGateOnAWorkerThread()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
+        Assert.Contains(
+            "private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner",
+            text);
+        Assert.Contains("Task.Run(", text);
+        Assert.Contains("CancellationToken.None", text);
+        Assert.Contains("OrdinaryRunRelease.Production", text);
+        Assert.Contains("new SdkOrdinaryRunNativeSession(", text);
+        Assert.DoesNotContain(
+            "new SdkOrdinaryRunNativeSession(\n" +
+            "                                session,\n" +
+            "                                channelCapabilities)",
+            text);
+        Assert.Contains("TimeProvider.System", text);
+        Assert.Contains("catch (OrdinaryRunNativeException exception)", text);
+        Assert.Contains("OrdinaryContainerRunOutcome.Unknown", text);
+        Assert.Contains("exception.Failure", text);
+        Assert.Contains("exception.HResult", text);
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunAdapterIsExplicitlyExcludedFromNativeSmoke()
+    {
+        string project = ReadRepoFile("src", "PodWin.App", "PodWin.App.csproj");
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1");
+        string direct = ReadRepoFile("tools", "Test-UiSmokePayload.ps1");
+        var declaredTypes = System.Text.RegularExpressions.Regex.Matches(
+            ReadRepoFile("src", "PodWin.App", "SdkOrdinaryContainerRunner.cs"),
+            @"(?m)^internal sealed class (?<name>\w+)");
+        var names = declaredTypes.Select(match => match.Groups["name"].Value).ToArray();
+
+        Assert.Contains(
+            "<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />",
+            project);
+        Assert.Contains(
+            "-OldText '<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />'",
+            gate);
+        Assert.Equal(
+            ["SdkOrdinaryRunNativeSession", "SdkOrdinaryRunNativeContainer"],
+            names);
+        foreach (string name in names)
+        {
+            Assert.Contains($"'{name}'", direct);
+            Assert.Contains($"'{name}'", gate);
+        }
+    }
+
+    [Fact]
+    public void OrdinaryRunAndSandboxRoutesStaySeparate()
+    {
+        string[] ordinaryFiles =
+        [
+            ReadRepoFile("src", "PodWin.App", "SdkOrdinaryContainerRunner.cs"),
+            ReadRepoFile("src", "PodWin.Core", "OrdinaryContainerRun.cs"),
+            ReadRepoFile("src", "PodWin.Core", "OrdinaryContainerRunExecutor.cs")
+        ];
+        foreach (string text in ordinaryFiles)
+        {
+            Assert.DoesNotContain("Sandbox", text);
+            Assert.DoesNotContain("ISandboxNativeSession", text);
+            Assert.DoesNotContain("AcquireHelperLeaseAsync", text);
+            Assert.DoesNotContain("PodWin.App.AgentSandboxes", text);
+            Assert.DoesNotContain("SdkNativeSandbox", text);
+        }
+
+        string sandbox = ReadRepoFile(
+            "src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs");
+        Assert.DoesNotContain("IOrdinaryRunNativeSession", sandbox);
+        Assert.DoesNotContain("OrdinaryNative", sandbox);
+        Assert.DoesNotContain("OrdinaryContainerRun", sandbox);
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunListFailureLabelDispositionIsRecorded()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
+        Assert.Contains(
+            "The executor intentionally records ListImages failures as ImageChanged",
+            text);
     }
 
     [Fact]
