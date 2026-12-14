@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -12,6 +13,19 @@ internal static class HumanSandboxTrialComposition
             var viewModel = provider.GetRequiredService<HumanSandboxTrialViewModel>();
             viewModel.AttachConfirmation(provider.GetRequiredService<IHumanSandboxTrialConfirmation>());
             return viewModel;
+        });
+        return services;
+    }
+
+    internal static IServiceCollection AddHumanSandboxTrialAvailability(this IServiceCollection services,
+        string sdkPackageVersion, int? windowsBuild, RuntimeArchitecture architecture, RuntimeChannel channel)
+    {
+        services.AddSingleton<IHumanSandboxTrialAvailability>(provider =>
+        {
+            var main = provider.GetRequiredService<MainViewModel>();
+            return new DiscoveredHumanSandboxTrialAvailability(() => main.Environment, main.NativeRuntime,
+                sdkPackageVersion, windowsBuild, architecture, channel,
+                provider.GetRequiredService<PodWinChannelCapabilities>().SupportsAgentSandboxes);
         });
         return services;
     }
