@@ -118,6 +118,22 @@ public sealed class NativeRuntimeSandboxRowTests
         Assert.InRange(reconcile, 0, observe - 1);
         Assert.InRange(accept, observe + 1, apply - 1);
         Assert.InRange(apply, accept + 1, end - 1);
+
+        var regionStart = body.IndexOf("var nativeOutcome = await viewModel.ObserveNativeRuntimeAsync(token);", StringComparison.Ordinal);
+        Assert.InRange(regionStart, 0, body.Length - 1);
+        const string lambdaEnd = "}, discovery: true);";
+        var lambdaEndStart = body.IndexOf(lambdaEnd, regionStart, StringComparison.Ordinal);
+        Assert.InRange(regionStart, 0, lambdaEndStart - 1);
+        var region = body[regionStart..(lambdaEndStart + lambdaEnd.Length)];
+        var normalizedRegion = Regex.Replace(region, @"\s+", " ").Trim();
+        Assert.Equal(
+            "var nativeOutcome = await viewModel.ObserveNativeRuntimeAsync(token); viewModel.NativeRuntime.Accept(nativeOutcome); viewModel.EnvironmentPage.ApplyNativeRuntime( viewModel.NativeRuntime.VersionFor(environment, AppServices.DistributionChannel)); UpdateControls(); }, discovery: true);",
+            normalizedRegion);
+        Assert.DoesNotContain("throw", normalizedRegion, StringComparison.Ordinal);
+        Assert.DoesNotContain("return", normalizedRegion, StringComparison.Ordinal);
+        Assert.DoesNotContain("catch", normalizedRegion, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ", normalizedRegion, StringComparison.Ordinal);
+
         Assert.Single(Regex.Matches(body, @"SetNotice\("));
         Assert.DoesNotContain("catch", body, StringComparison.Ordinal);
         Assert.DoesNotContain("FailDiscovery", body, StringComparison.Ordinal);
