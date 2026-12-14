@@ -130,6 +130,16 @@ public sealed class NativeRuntimeObservationTests
 
         state.Accept(new(NativeRuntimeObservationStatus.Failed, state.Generation));
         Assert.Null(state.VersionFor(env, RuntimeChannel.Direct));
+
+        state.Accept(current);
+        Assert.Equal("3.0.3", state.VersionFor(env, RuntimeChannel.Direct));
+        state.Accept(new(NativeRuntimeObservationStatus.TimedOut, state.Generation));
+        Assert.Null(state.VersionFor(env, RuntimeChannel.Direct));
+
+        state.Accept(current);
+        Assert.Equal("3.0.3", state.VersionFor(env, RuntimeChannel.Direct));
+        state.Accept(new(NativeRuntimeObservationStatus.Incomplete, state.Generation));
+        Assert.Null(state.VersionFor(env, RuntimeChannel.Direct));
     }
 
     [Fact]
