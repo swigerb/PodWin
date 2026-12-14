@@ -51,6 +51,44 @@ public sealed class PublishedPortLink
 
 public static class PublishedPortLinkBuilder
 {
+    public static PublishedPortLink? BuildObservedExplicitLoopback(
+        ContainerInspect inspect,
+        OrdinaryRunPort requested)
+    {
+        ArgumentNullException.ThrowIfNull(inspect);
+        ArgumentNullException.ThrowIfNull(requested);
+
+        if (GetRuntimeStateReason(inspect.State.Status, inspect.State.Running) is not null ||
+            !string.Equals(requested.HostAddress, "127.0.0.1", StringComparison.Ordinal) ||
+            !inspect.Ports.TryGetValue(
+                $"{requested.ContainerPort.ToString(CultureInfo.InvariantCulture)}/tcp",
+                out var bindings) ||
+            bindings is not { Length: > 0 })
+            return null;
+
+        foreach (var binding in bindings)
+        {
+            if (binding is null ||
+                !string.Equals(binding.HostIp, requested.HostAddress, StringComparison.Ordinal) ||
+                !TryParsePort(binding.HostPort, out var hostPort) ||
+                hostPort != requested.HostPort)
+                continue;
+
+            var uri = CreateUri("http", IPAddress.Loopback, hostPort);
+            return IsBrowserLaunchUri(uri)
+                ? new(
+                    requested.ContainerPort.ToString(CultureInfo.InvariantCulture),
+                    "tcp",
+                    requested.HostAddress,
+                    hostPort,
+                    uri,
+                    null)
+                : null;
+        }
+
+        return null;
+    }
+
     public static IReadOnlyList<PublishedPortLink> Build(
         ContainerInspect inspect,
         PortLinkScheme? scheme)
