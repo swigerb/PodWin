@@ -740,6 +740,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         await RunOperationAsync(async token =>
         {
+            viewModel.NativeRuntime.AdvanceNativeObservationGeneration();
             viewModel.Environment = null;
             viewModel.EnvironmentPage.ApplyDiscovery(null);
             sessionFlow.BeginDiscovery();
@@ -766,6 +767,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SetNotice(environment.MeetsBaseline ? InfoBarSeverity.Informational : InfoBarSeverity.Warning,
                     viewModel.Discovery.Title, viewModel.Discovery.Message, discoveryNotice: true);
             }
+            var nativeOutcome = await viewModel.ObserveNativeRuntimeAsync(token);
+            viewModel.NativeRuntime.Accept(nativeOutcome);
+            viewModel.EnvironmentPage.ApplyNativeRuntime(
+                viewModel.NativeRuntime.VersionFor(environment, AppServices.DistributionChannel));
+            UpdateControls();
         }, discovery: true);
     }
 
@@ -1311,6 +1317,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         ex is RuntimePrerequisiteException prerequisiteFailure
                             ? prerequisiteFailure.Report.Issues.Select(issue => issue.Failure).ToArray()
                             : null);
+                    viewModel.NativeRuntime.Invalidate();
+                    viewModel.EnvironmentPage.ApplyNativeRuntime(null);
                 }
                 viewModel.EnvironmentPage.ApplyInventory(
                     connectedSession, inventory, viewModel.Containers.InventoryState);
