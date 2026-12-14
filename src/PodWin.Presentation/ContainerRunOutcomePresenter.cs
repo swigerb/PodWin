@@ -1,0 +1,98 @@
+using System.Globalization;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum ContainerRunOutcomeSeverity
+{
+    Informational,
+    Success,
+    Warning,
+    Error
+}
+
+public sealed record ContainerRunOutcomePresentation(
+    string Title,
+    string Message,
+    ContainerRunOutcomeSeverity Severity,
+    string? ContainerId)
+{
+    public bool CanCopyContainerId => !string.IsNullOrEmpty(ContainerId);
+}
+
+public static class ContainerRunOutcomePresenter
+{
+    public static ContainerRunOutcomePresentation Present(
+        IUiStrings strings,
+        OrdinaryContainerRunResult result)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(result);
+
+        var (titleKey, messageKey, severity) = result.Outcome switch
+        {
+            OrdinaryContainerRunOutcome.NotStarted =>
+                ("ContainerRunOutcomeNotStartedTitle", "ContainerRunOutcomeNotStartedMessage",
+                    ContainerRunOutcomeSeverity.Informational),
+            OrdinaryContainerRunOutcome.Refused =>
+                ("ContainerRunOutcomeRefusedTitle", "ContainerRunOutcomeRefusedMessage",
+                    ContainerRunOutcomeSeverity.Informational),
+            OrdinaryContainerRunOutcome.NotQualified =>
+                ("ContainerRunOutcomeNotQualifiedTitle", "ContainerRunOutcomeNotQualifiedMessage",
+                    ContainerRunOutcomeSeverity.Informational),
+            OrdinaryContainerRunOutcome.ImageChanged =>
+                ("ContainerRunOutcomeImageChangedTitle", "ContainerRunOutcomeImageChangedMessage",
+                    ContainerRunOutcomeSeverity.Warning),
+            OrdinaryContainerRunOutcome.CreateFailed =>
+                ("ContainerRunOutcomeCreateFailedTitle", CreateFailureMessageKey(result.Failure),
+                    ContainerRunOutcomeSeverity.Error),
+            OrdinaryContainerRunOutcome.CreatedStartFailed =>
+                ("ContainerRunOutcomeCreatedStartFailedTitle", "ContainerRunOutcomeCreatedStartFailedMessage",
+                    ContainerRunOutcomeSeverity.Error),
+            OrdinaryContainerRunOutcome.Running =>
+                ("ContainerRunOutcomeRunningTitle", "ContainerRunOutcomeRunningMessage",
+                    ContainerRunOutcomeSeverity.Success),
+            OrdinaryContainerRunOutcome.ExitedQuickly =>
+                ("ContainerRunOutcomeExitedQuicklyTitle", ExitedMessageKey(result.ExitCode),
+                    ContainerRunOutcomeSeverity.Warning),
+            OrdinaryContainerRunOutcome.Unknown =>
+                ("ContainerRunOutcomeUnknownTitle", "ContainerRunOutcomeUnknownMessage",
+                    ContainerRunOutcomeSeverity.Warning),
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(result), result.Outcome, "Unknown ordinary Run outcome.")
+        };
+
+        var message = result.Outcome == OrdinaryContainerRunOutcome.ExitedQuickly &&
+                result.ExitCode is { } exitCode
+            ? string.Format(
+                CultureInfo.CurrentCulture,
+                strings.GetString(messageKey),
+                exitCode)
+            : strings.GetString(messageKey);
+        if (!string.IsNullOrEmpty(result.ContainerId))
+            message = string.Concat(
+                message,
+                " ",
+                string.Format(
+                    CultureInfo.CurrentCulture,
+                    strings.GetString("ContainerRunOutcomeContainerId"),
+                    result.ContainerId));
+
+        return new(
+            strings.GetString(titleKey),
+            message,
+            severity,
+            result.ContainerId);
+    }
+
+    private static string CreateFailureMessageKey(OrdinaryContainerRunFailure failure) => failure switch
+    {
+        OrdinaryContainerRunFailure.NameConflict => "ContainerRunOutcomeCreateNameConflictMessage",
+        OrdinaryContainerRunFailure.PortConflict => "ContainerRunOutcomeCreatePortConflictMessage",
+        _ => "ContainerRunOutcomeCreateFailedMessage"
+    };
+
+    private static string ExitedMessageKey(int? exitCode) => exitCode.HasValue
+        ? "ContainerRunOutcomeExitedQuicklyCodeMessage"
+        : "ContainerRunOutcomeExitedQuicklyMessage";
+}

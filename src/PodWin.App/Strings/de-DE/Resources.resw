@@ -5756,4 +5756,39 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
   <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
   <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
+  <data name="ContainerRunConsentTitle" xml:space="preserve"><value>{0} ausführen?</value></data>
+  <data name="ContainerRunFieldImage" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerRunFieldImageId" xml:space="preserve"><value>Image-ID</value></data>
+  <data name="ContainerRunFieldName" xml:space="preserve"><value>Name</value></data>
+  <data name="ContainerRunFieldCommand" xml:space="preserve"><value>Argumente</value></data>
+  <data name="ContainerRunFieldNetwork" xml:space="preserve"><value>Netzwerk</value></data>
+  <data name="ContainerRunFieldPort" xml:space="preserve"><value>Veröffentlichter Port</value></data>
+  <data name="ContainerRunCommandImageDefault" xml:space="preserve"><value>Image-Standard</value></data>
+  <data name="ContainerRunNetworkBridged" xml:space="preserve"><value>Überbrückt</value></data>
+  <data name="ContainerRunPortExplicit" xml:space="preserve"><value>127.0.0.1:{0} → {1}/tcp</value></data>
+  <data name="ContainerRunPortNone" xml:space="preserve"><value>Keine veröffentlichten Ports</value></data>
+  <data name="ContainerRunConsentExplanation" xml:space="preserve"><value>Erstellt und startet einen Container. PodWin lädt keine Images herunter und löscht oder wiederholt den Vorgang nicht, wenn ein Fehler auftritt.</value></data>
+  <data name="ContainerRunConsentPrimary" xml:space="preserve"><value>Ausführen</value></data>
+  <data name="ContainerRunOutcomeNotStartedTitle" xml:space="preserve"><value>Container wurde nicht gestartet</value></data>
+  <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Ausführung abgelehnt</value></data>
+  <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Ausführung in diesem Build nicht verfügbar</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Dieser Build ist nicht qualifiziert, normale Container zu erstellen und zu starten. Es wurde nichts geändert.</value></data>
+  <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image wurde geändert</value></data>
+  <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>Das Image wurde geändert oder entfernt. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>Container konnte nicht erstellt werden</value></data>
+  <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin konnte den Container nicht erstellen.</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Der Containername wird bereits verwendet. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>Der angeforderte Hostport wird bereits verwendet. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container wurde erstellt, konnte aber nicht gestartet werden</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>Der Container wurde erstellt und beibehalten.</value></data>
+  <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container wird ausgeführt</value></data>
+  <data name="ContainerRunOutcomeRunningMessage" xml:space="preserve"><value>Der Container wurde erstellt und gestartet.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyTitle" xml:space="preserve"><value>Container wurde schnell beendet</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyMessage" xml:space="preserve"><value>Der Container wurde während des Überwachungszeitraums beendet.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyCodeMessage" xml:space="preserve"><value>Der Container wurde während des Überwachungszeitraums mit Exitcode {0} beendet.</value></data>
+  <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Ergebnis der Containerausführung ist unbekannt</value></data>
+  <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin hat die Verbindung zum Vorgang verloren. Prüfen Sie Container, bevor Sie eine weitere Aktion versuchen.</value></data>
+  <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container-ID: {0}.</value></data>
 </root>

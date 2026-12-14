@@ -5787,4 +5787,39 @@ ID: {1}
   <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
   <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
   <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
+  <data name="ContainerRunConsentTitle" xml:space="preserve"><value>{0} を実行しますか?</value></data>
+  <data name="ContainerRunFieldImage" xml:space="preserve"><value>イメージ</value></data>
+  <data name="ContainerRunFieldImageId" xml:space="preserve"><value>イメージ ID</value></data>
+  <data name="ContainerRunFieldName" xml:space="preserve"><value>名前</value></data>
+  <data name="ContainerRunFieldCommand" xml:space="preserve"><value>引数</value></data>
+  <data name="ContainerRunFieldNetwork" xml:space="preserve"><value>ネットワーク</value></data>
+  <data name="ContainerRunFieldPort" xml:space="preserve"><value>公開ポート</value></data>
+  <data name="ContainerRunCommandImageDefault" xml:space="preserve"><value>イメージの既定値</value></data>
+  <data name="ContainerRunNetworkBridged" xml:space="preserve"><value>ブリッジ</value></data>
+  <data name="ContainerRunPortExplicit" xml:space="preserve"><value>127.0.0.1:{0} → {1}/tcp</value></data>
+  <data name="ContainerRunPortNone" xml:space="preserve"><value>公開ポートなし</value></data>
+  <data name="ContainerRunConsentExplanation" xml:space="preserve"><value>コンテナーを作成して開始します。PodWin はイメージをダウンロードせず、失敗時にも削除や再試行を行いません。</value></data>
+  <data name="ContainerRunConsentPrimary" xml:space="preserve"><value>実行</value></data>
+  <data name="ContainerRunOutcomeNotStartedTitle" xml:space="preserve"><value>コンテナーは開始されませんでした</value></data>
+  <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>何も変更されませんでした。</value></data>
+  <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>実行が拒否されました</value></data>
+  <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>何も変更されませんでした。</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>このビルドでは実行できません</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>このビルドは通常のコンテナーを作成して開始する資格がありません。何も変更されませんでした。</value></data>
+  <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>イメージが変更されました</value></data>
+  <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>イメージが変更または削除されました。何も作成されませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>コンテナーを作成できませんでした</value></data>
+  <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin はコンテナーを作成できませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>コンテナー名は既に使用されています。何も作成されませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>要求されたホスト ポートは既に使用されています。何も作成されませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>コンテナーは作成されましたが開始できませんでした</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>コンテナーは作成された状態で残されています。</value></data>
+  <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>コンテナーを実行中</value></data>
+  <data name="ContainerRunOutcomeRunningMessage" xml:space="preserve"><value>コンテナーが作成され、開始されました。</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyTitle" xml:space="preserve"><value>コンテナーがすぐに終了しました</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyMessage" xml:space="preserve"><value>コンテナーは監視期間中に終了しました。</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyCodeMessage" xml:space="preserve"><value>コンテナーは監視期間中に終了コード {0} で終了しました。</value></data>
+  <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>コンテナー実行の結果が不明です</value></data>
+  <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin は操作との接続を失いました。別の操作を試す前にコンテナーを確認してください。</value></data>
+  <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
 </root>

@@ -4,7 +4,10 @@ namespace PodWin.Presentation;
 
 public sealed class PodWinChannelCapabilities
 {
-    public PodWinChannelCapabilities(RuntimeChannel channel, bool supportsImageTag = false)
+    public PodWinChannelCapabilities(
+        RuntimeChannel channel,
+        bool supportsImageTag = false,
+        bool supportsContainerRun = false)
     {
         Channel = channel switch
         {
@@ -14,6 +17,7 @@ public sealed class PodWinChannelCapabilities
         };
         ShowsComposePage = false; // Flip only if the owner reopens #9.
         SupportsImageTag = supportsImageTag;
+        SupportsContainerRun = supportsContainerRun;
     }
 
     public static PodWinChannelCapabilities Direct { get; } = new(RuntimeChannel.Direct);
@@ -26,11 +30,13 @@ public sealed class PodWinChannelCapabilities
     public bool SupportsOwnedSessions => Channel is RuntimeChannel.Direct or RuntimeChannel.Store;
     public bool SupportsImagePull => SupportsOwnedSessions;
     public bool SupportsImageTag { get; }
+    public bool SupportsContainerRun { get; }
     public bool SupportsAgentSandboxes => SupportsOwnedSessions;
     public bool SupportsMcp => SupportsAgentSandboxes;
     public bool ShowsAgentSandboxSettings => SupportsAgentSandboxes;
     public bool ShowsImagePull => SupportsImagePull;
     public bool ShowsImageTag => SupportsImageTag;
+    public bool ShowsContainerRun => SupportsContainerRun;
     public bool ShowsComposePage { get; }
 
     public bool IsNavigationAvailable(NavigationDestination destination) =>

@@ -41,6 +41,8 @@ public sealed class ConsentToneTests
     [InlineData("ContainerStop", ConsentTone.Caution)]
     [InlineData("ContainerRestart", ConsentTone.Caution)]
     [InlineData("ContainerRemove", ConsentTone.Caution)]
+    [InlineData("ContainerRunConsentText.Build", ConsentTone.Caution)]
+    [InlineData("ContainerRunConsentText.Review", ConsentTone.Caution)]
     [InlineData("ImageConsentText.Mutation", ConsentTone.Caution)]
     [InlineData("ImageConsentText.WithRemoveForce", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
@@ -235,12 +237,25 @@ public sealed class ConsentToneTests
             "ContainerStop" => ContainerMutationConsentText.Stop(strings, session, Container()).Content,
             "ContainerRestart" => ContainerMutationConsentText.Restart(strings, session, Container()).Content,
             "ContainerRemove" => ContainerMutationConsentText.Remove(strings, session, Container()).Content,
+            "ContainerRunConsentText.Build" => ContainerRunConsentText.Build(
+                strings, ContainerRunPlan(session)),
+            "ContainerRunConsentText.Review" => ContainerRunConsentText.Review(
+                strings, ContainerRunPlan(session)),
             "ImageConsentText.Mutation" => ImageMutationConsent(),
             "ImageConsentText.WithRemoveForce" => ImageConsentText.WithRemoveForce(
                 strings, ImageMutationConsent(), true, 1),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
     }
+
+    private static OrdinaryContainerRunPlan ContainerRunPlan(RuntimeSession session) =>
+        new(
+            session,
+            "synthetic/run:latest",
+            "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "demo",
+            [],
+            null);
 
     private static ConsentContent ImageMutationConsent()
     {

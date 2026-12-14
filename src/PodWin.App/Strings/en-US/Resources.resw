@@ -2350,4 +2350,39 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
   <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
   <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
+  <data name="ContainerRunConsentTitle" xml:space="preserve"><value>Run {0}?</value></data>
+  <data name="ContainerRunFieldImage" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerRunFieldImageId" xml:space="preserve"><value>Image ID</value></data>
+  <data name="ContainerRunFieldName" xml:space="preserve"><value>Name</value></data>
+  <data name="ContainerRunFieldCommand" xml:space="preserve"><value>Arguments</value></data>
+  <data name="ContainerRunFieldNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="ContainerRunFieldPort" xml:space="preserve"><value>Published port</value></data>
+  <data name="ContainerRunCommandImageDefault" xml:space="preserve"><value>Image default</value></data>
+  <data name="ContainerRunNetworkBridged" xml:space="preserve"><value>Bridged</value></data>
+  <data name="ContainerRunPortExplicit" xml:space="preserve"><value>127.0.0.1:{0} → {1}/tcp</value></data>
+  <data name="ContainerRunPortNone" xml:space="preserve"><value>No published ports</value></data>
+  <data name="ContainerRunConsentExplanation" xml:space="preserve"><value>Creates and starts a container. PodWin will not download images, and will not delete or retry if something fails.</value></data>
+  <data name="ContainerRunConsentPrimary" xml:space="preserve"><value>Run</value></data>
+  <data name="ContainerRunOutcomeNotStartedTitle" xml:space="preserve"><value>Container was not started</value></data>
+  <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Run refused</value></data>
+  <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Run is unavailable in this build</value></data>
+  <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>This build is not qualified to create and start ordinary containers. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image changed</value></data>
+  <data name="ContainerRunOutcomeImageChangedMessage" xml:space="preserve"><value>The image changed or was removed. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreateFailedTitle" xml:space="preserve"><value>Container could not be created</value></data>
+  <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin could not create the container.</value></data>
+  <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>The container name is already in use. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>The requested host port is already in use. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container created but could not start</value></data>
+  <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>The container was created and left in place.</value></data>
+  <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container is running</value></data>
+  <data name="ContainerRunOutcomeRunningMessage" xml:space="preserve"><value>The container was created and started.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyTitle" xml:space="preserve"><value>Container exited quickly</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyMessage" xml:space="preserve"><value>The container exited during the observation window.</value></data>
+  <data name="ContainerRunOutcomeExitedQuicklyCodeMessage" xml:space="preserve"><value>The container exited during the observation window with exit code {0}.</value></data>
+  <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Container run outcome is unknown</value></data>
+  <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin lost contact with the operation. Check Containers before trying another action.</value></data>
+  <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container ID: {0}.</value></data>
 </root>

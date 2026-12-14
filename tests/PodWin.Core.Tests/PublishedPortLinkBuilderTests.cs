@@ -9,6 +9,44 @@ public sealed class PublishedPortLinkBuilderTests
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "container-inspect.json"));
 
     [Fact]
+    public void ObservedExplicitLoopbackRequiresTheExactRawBinding()
+    {
+        var requested = new OrdinaryRunPort("127.0.0.1", 8080, 80);
+        var inspect = ParseRunInspect("127.0.0.1", "8080", 80);
+
+        var link = PublishedPortLinkBuilder.BuildObservedExplicitLoopback(inspect, requested);
+
+        Assert.NotNull(link);
+        Assert.True(link.CanOpen);
+        Assert.Equal("http://127.0.0.1:8080", link.Url!.OriginalString);
+        Assert.True(link.Url.Equals(new Uri("http://127.0.0.1:8080/")));
+    }
+
+    [Theory]
+    [InlineData("0.0.0.0", "8080")]
+    [InlineData("", "8080")]
+    [InlineData("::", "8080")]
+    [InlineData("127.0.0.1", "8081")]
+    public void ObservedExplicitLoopbackRejectsWildcardsAndDifferentPorts(
+        string hostIp,
+        string hostPort)
+    {
+        var inspect = ParseRunInspect(hostIp, hostPort, 80);
+
+        Assert.Null(PublishedPortLinkBuilder.BuildObservedExplicitLoopback(
+            inspect, new("127.0.0.1", 8080, 80)));
+    }
+
+    [Fact]
+    public void ObservedExplicitLoopbackRejectsExitedContainers()
+    {
+        var inspect = ParseRunInspect("127.0.0.1", "8080", 80, "exited", false);
+
+        Assert.Null(PublishedPortLinkBuilder.BuildObservedExplicitLoopback(
+            inspect, new("127.0.0.1", 8080, 80)));
+    }
+
+    [Fact]
     public void MissingMappingsProduceNoCandidates()
     {
         var inspect = ParseInspect(container => container["Ports"] = new JsonObject());
@@ -217,6 +255,27 @@ public sealed class PublishedPortLinkBuilderTests
         container["State"]!["Status"] = "running";
         container["Ports"]!["8080/tcp"]![0]!["HostIp"] = "127.0.0.1";
         update(container);
+        return WslcJson.ParseContainerInspect(root.ToJsonString());
+    }
+
+    private static ContainerInspect ParseRunInspect(
+        string hostIp,
+        string hostPort,
+        int containerPort,
+        string state = "running",
+        bool running = true)
+    {
+        var root = JsonNode.Parse(Fixture)!.AsArray();
+        var container = root[0]!.AsObject();
+        container["State"]!["Running"] = running;
+        container["State"]!["Status"] = state;
+        container["Ports"] = new JsonObject
+        {
+            [$"{containerPort}/tcp"] = new JsonArray
+            {
+                new JsonObject { ["HostIp"] = hostIp, ["HostPort"] = hostPort }
+            }
+        };
         return WslcJson.ParseContainerInspect(root.ToJsonString());
     }
 }
