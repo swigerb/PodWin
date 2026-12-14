@@ -19,9 +19,16 @@ public sealed class NativeRuntimeSandboxRowTests
     private static EnvironmentCapabilityRow Sandbox(EnvironmentViewModel model) =>
         model.Capabilities.Single(row => row.Summary.Action == EnvironmentCapabilityAction.AgentSandboxCreation);
 
-    private static EnvironmentCapabilitySummary[] OtherRows(EnvironmentViewModel model) =>
+    private static EnvironmentCapabilitySummary[] CliOnlyRows(EnvironmentViewModel model) =>
         model.Capabilities.Select(row => row.Summary)
-            .Where(summary => summary.Action != EnvironmentCapabilityAction.AgentSandboxCreation).ToArray();
+            .Where(summary => summary.Action is
+                EnvironmentCapabilityAction.DiscoveryInventory or EnvironmentCapabilityAction.Logs).ToArray();
+
+    private static EnvironmentCapabilitySummary[] SdkOwnerRows(EnvironmentViewModel model) =>
+        model.Capabilities.Select(row => row.Summary)
+            .Where(summary => summary.Action is
+                EnvironmentCapabilityAction.OwnedImagePull or
+                EnvironmentCapabilityAction.OrdinaryContainerActions).ToArray();
 
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
@@ -59,15 +66,104 @@ public sealed class NativeRuntimeSandboxRowTests
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
-    public void NativeVersionNeverChangesTheOtherRows(RuntimeChannel channel)
+    public void NativeVersionNeverChangesTheCliOnlyRows(RuntimeChannel channel)
     {
         foreach (var native in new string?[] { null, "3.0.4", "3.0.6", "invalid" })
         {
             var model = Model(channel);
-            var baseline = OtherRows(model);
+            var baseline = CliOnlyRows(model);
             model.ApplyNativeRuntime(native);
-            Assert.Equal(baseline, OtherRows(model));
+            Assert.Equal(baseline, CliOnlyRows(model));
         }
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void CliKnownWithoutNativeObservationLeavesSdkOwnerRowsUnobserved(RuntimeChannel channel)
+    {
+        var model = Model(channel);
+
+        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.NotChecked,
+            EnvironmentCapabilityReason.RuntimeNotObserved);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void NativeVersionMismatchDisqualifiesBothSdkOwnerRows(RuntimeChannel channel)
+    {
+        var model = Model(channel);
+
+        model.ApplyNativeRuntime("3.0.6");
+
+        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.NotQualified,
+            EnvironmentCapabilityReason.VersionNotQualified);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct, "invalidated")]
+    [InlineData(RuntimeChannel.Store, "invalidated")]
+    [InlineData(RuntimeChannel.Direct, "stale")]
+    [InlineData(RuntimeChannel.Store, "stale")]
+    [InlineData(RuntimeChannel.Direct, "failed")]
+    [InlineData(RuntimeChannel.Store, "failed")]
+    public void InvalidatedStaleOrFailedObservationDoesNotQualifySdkOwnerRows(
+        RuntimeChannel channel, string observationState)
+    {
+        var environment = new RuntimeEnvironment("3.0.4", "3.0.4", []);
+        var state = new NativeRuntimeObservationState();
+        state.AdvanceNativeObservationGeneration();
+        var observedGeneration = state.Generation;
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, observedGeneration,
+            new("3.0.4", DateTimeOffset.UnixEpoch, channel, observedGeneration, environment.ClientVersion)));
+        switch (observationState)
+        {
+            case "invalidated":
+                state.Invalidate();
+                break;
+            case "stale":
+                state.AdvanceNativeObservationGeneration();
+                state.Accept(new(NativeRuntimeObservationStatus.Observed, observedGeneration,
+                    new("3.0.4", DateTimeOffset.UnixEpoch, channel, observedGeneration, environment.ClientVersion)));
+                break;
+            case "failed":
+                state.Accept(new(NativeRuntimeObservationStatus.Failed, state.Generation));
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(observationState));
+        }
+        var model = Model(channel);
+
+        model.ApplyNativeRuntime(state.VersionFor(environment, channel));
+
+        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.NotChecked,
+            EnvironmentCapabilityReason.RuntimeNotObserved);
+    }
+
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void RetainedObservedNativeVersionQualifiesBothSdkOwnerRows(RuntimeChannel channel)
+    {
+        var environment = new RuntimeEnvironment("3.0.4", "3.0.4", []);
+        var state = new NativeRuntimeObservationState();
+        state.AdvanceNativeObservationGeneration();
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, state.Generation,
+            new("3.0.4", DateTimeOffset.UnixEpoch, channel, state.Generation, environment.ClientVersion)));
+        var owner = new RuntimeSession(70, "PodWin");
+        var model = Model(channel);
+        model.ApplyDiscovery(environment with { Sessions = [owner] });
+        model.ApplyNativeRuntime(state.VersionFor(environment, channel));
+        model.ApplyInventory(owner, new([], [], DateTimeOffset.UnixEpoch), ContainerInventoryState.Ready);
+        model.ApplySessionActions(
+            new(owner.Name, true, ContainerInventoryState.Ready, null, true,
+                PodWin.Core.SessionState.Running, SessionStatusOperation.None, false, false,
+                false, false, true, true, true),
+            "Retry discovery", true, owner);
+
+        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.Supported,
+            EnvironmentCapabilityReason.Reviewed);
     }
 
     [Theory]
@@ -91,19 +187,42 @@ public sealed class NativeRuntimeSandboxRowTests
         Assert.Equal(LocalizationTests.English.GetString("EnvironmentCapabilityReasonNotObserved"), row.ReasonText);
     }
 
-    [Fact]
-    public void CanceledObservationLeavesTheCompletedDiscoveryApplied()
+    [Theory]
+    [InlineData(RuntimeChannel.Direct)]
+    [InlineData(RuntimeChannel.Store)]
+    public void CanceledObservationLeavesTheCompletedDiscoveryApplied(RuntimeChannel channel)
     {
-        var model = Model(RuntimeChannel.Direct);
-        var observer = new NativeRuntimeObserver(new HangingProbe(), new PodWinChannelCapabilities(RuntimeChannel.Direct),
+        var model = Model(channel);
+        var state = new NativeRuntimeObservationState();
+        state.AdvanceNativeObservationGeneration();
+        var observer = new NativeRuntimeObserver(new HangingProbe(), new PodWinChannelCapabilities(channel),
             new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
         using var canceled = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
+        var environment = new PodWin.Core.RuntimeEnvironment("3.0.4", "3.0.4", []);
 
         Assert.ThrowsAny<OperationCanceledException>(() => observer.ObserveAsync(
-            new PodWin.Core.RuntimeEnvironment("3.0.4", "3.0.4", []), 1, canceled.Token).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult());
+            environment, state.Generation, canceled.Token).WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult());
+        model.ApplyNativeRuntime(state.VersionFor(environment, channel));
 
         Assert.True(model.IsClientVersionMeasured);
         Assert.Equal(EnvironmentCapabilityStatus.NotChecked, Sandbox(model).Summary.Status);
+        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.NotChecked,
+            EnvironmentCapabilityReason.RuntimeNotObserved);
+    }
+
+    [Fact]
+    public void ContainerActionContextUsesTheRetainedNativeObservation()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+        var start = source.IndexOf("private RuntimeCapabilityContext ContainerCapabilityContext()",
+            StringComparison.Ordinal);
+        Assert.InRange(start, 0, source.Length - 1);
+        var end = source.IndexOf("\n    private ", start + 1, StringComparison.Ordinal);
+        var method = end < 0 ? source[start..] : source[start..end];
+
+        Assert.Equal(
+            "private RuntimeCapabilityContext ContainerCapabilityContext() => new( viewModel.Environment?.ClientVersion, viewModel.NativeRuntime.VersionFor(viewModel.Environment, AppServices.DistributionChannel), \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), AppServices.DistributionChannel);",
+            Regex.Replace(method, @"\s+", " ").Trim());
     }
 
     [Fact]
@@ -186,6 +305,20 @@ public sealed class NativeRuntimeSandboxRowTests
         while (directory is not null && !Directory.Exists(Path.Combine(directory.FullName, ".git")))
             directory = directory.Parent;
         return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
+    }
+
+    private static void AssertSdkOwnerRows(
+        EnvironmentViewModel model,
+        EnvironmentCapabilityStatus status,
+        EnvironmentCapabilityReason reason)
+    {
+        var rows = SdkOwnerRows(model);
+        Assert.Equal(2, rows.Length);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(status, row.Status);
+            Assert.Equal(reason, row.Reason);
+        });
     }
 
     private sealed class HangingProbe : ISdkPrerequisiteProbe
