@@ -13,7 +13,7 @@ jobs:
   build:
     name: Native validation (${{ matrix.architecture }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.architecture == 'arm64' && 40 || 30 }}
+    timeout-minutes: ${{ matrix.architecture == 'arm64' && 50 || 40 }}
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +84,7 @@ jobs:
           $report = "artifacts\test-results\$architecture\core-$architecture.trx"
           if (Test-Path -LiteralPath $report -PathType Leaf) { Remove-Item -LiteralPath $report -Force }
           dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release --no-restore `
+            --blame-hang --blame-hang-timeout 15m --blame-hang-dump-type none `
             --logger "trx;LogFileName=core-$architecture.trx" --results-directory "artifacts\test-results\$architecture"
           if ($LASTEXITCODE -ne 0) { throw "Core tests failed with exit code $LASTEXITCODE." }
           .\tools\Test-CoreTestResults.ps1 -Path $report

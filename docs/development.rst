@@ -115,6 +115,9 @@ The CI step invalidates only its previous ``core-x64.trx`` before running tests,
 preserves a nonzero test exit as failure, and validates the new report before
 proceeding. The gate checks successful summary/counters and matching result
 entries; explicit skips are allowed only alongside executed, passing tests.
+The CI step also runs with ``--blame-hang`` using a 15-minute inactivity
+timeout and no dump: a hung test host is terminated, the step fails, and the
+log lists the tests that were still running.
 Run its synthetic artifact and production-caller regressions without restore,
 packages, or runtime operations::
 
