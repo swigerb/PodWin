@@ -472,6 +472,7 @@ public sealed class EnvironmentViewModelTests
             new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         var owner = new RuntimeSession(70, "PodWin");
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner]));
+        model.ApplyNativeRuntime("3.0.4");
         model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch),
             ContainerInventoryState.Ready);
         model.ApplySessionActions(
@@ -621,6 +622,7 @@ public sealed class EnvironmentViewModelTests
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
             new("3.0.4", "3.0.4", null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         model.ApplyDiscovery(new("3.0.4", "3.0.4", []));
+        model.ApplyNativeRuntime("3.0.4");
 
         Assert.Equal(EnvironmentCapabilityStatus.NotChecked,
             Capability(model, EnvironmentCapabilityAction.OrdinaryContainerActions).Status);
@@ -649,6 +651,7 @@ public sealed class EnvironmentViewModelTests
         var owner = new RuntimeSession(70, "PodWin");
         var external = new RuntimeSession(69, "external");
         model.ApplyDiscovery(new("3.0.4", "3.0.4", [owner, external]));
+        model.ApplyNativeRuntime("3.0.4");
         model.ApplyInventory(owner, new Inventory([], [], DateTimeOffset.UnixEpoch), ContainerInventoryState.Ready);
         model.ApplySessionActions(
             Input(ConnectedSessionName: owner.Name), "Retry discovery", true, owner);
@@ -697,6 +700,7 @@ public sealed class EnvironmentViewModelTests
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", context.Channel, context);
         model.ApplyDiscovery(new(context.ClientVersion ?? "", context.InstalledRuntimeVersion ?? "", []));
+        model.ApplyNativeRuntime(context.InstalledRuntimeVersion);
         return model;
     }
 

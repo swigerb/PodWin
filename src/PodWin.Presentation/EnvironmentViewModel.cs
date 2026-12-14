@@ -178,14 +178,12 @@ public sealed partial class EnvironmentViewModel : ObservableObject
         capabilityContext = capabilityContext with
         {
             ClientVersion = environment?.ClientVersion,
-            // Rows other than agent-sandbox creation still use the discovery client version as their
-            // installed-runtime observation; the sandbox row uses only the observed native version.
-            InstalledRuntimeVersion = environment?.ClientVersion
+            InstalledRuntimeVersion = null
         };
         ProjectCapabilities();
     }
 
-    /// <summary>Supplies the observed native runtime version, or null, to the agent-sandbox row only.</summary>
+    /// <summary>Supplies the observed native runtime version, or null, to SDK-owner rows.</summary>
     public void ApplyNativeRuntime(string? observedVersion)
     {
         nativeRuntimeVersion = observedVersion;
@@ -305,12 +303,17 @@ public sealed partial class EnvironmentViewModel : ObservableObject
             connectedSession == ownedSession &&
             sessionStatusInput?.ConnectedIsOwned == true &&
             sessionStatusInput.OwnedState == PodWin.Core.SessionState.Running;
+        var observedContext = capabilityContext with
+        {
+            Channel = channel,
+            InstalledRuntimeVersion = nativeRuntimeVersion
+        };
         Capabilities = EnvironmentCapabilities.Project(
-            strings, capabilityContext with { Channel = channel },
+            strings, observedContext,
             channelPolicy?.SupportsImagePull == true,
             channelPolicy?.SupportsAgentSandboxes == true,
             ownerIsConfirmedRunning,
-            capabilityContext with { Channel = channel, InstalledRuntimeVersion = nativeRuntimeVersion });
+            observedContext);
     }
 
     private void ProjectSessions()

@@ -1047,7 +1047,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private RuntimeCapabilityContext ContainerCapabilityContext() => new(
         viewModel.Environment?.ClientVersion,
-        viewModel.Environment?.ClientVersion,
+        viewModel.NativeRuntime.VersionFor(viewModel.Environment, AppServices.DistributionChannel),
         "3.0.3",
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),
