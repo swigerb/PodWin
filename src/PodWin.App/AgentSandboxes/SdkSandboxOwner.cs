@@ -30,7 +30,7 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
-        Preflight();
+        PreflightAfterStorage();
         return new NativeSandboxOwner(new SdkNativeSession(
             new Session(new SessionSettings(request.Name, storagePath)
             {
@@ -42,17 +42,25 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
             CapabilityContext));
     }
 
-    public void Preflight()
+    public void Preflight() => PreflightCore(preStorage: true);
+
+    private void PreflightAfterStorage() => PreflightCore(preStorage: false);
+
+    private void PreflightCore(bool preStorage)
     {
         if (!channelCapabilities.SupportsAgentSandboxes)
-            throw new NotSupportedException("Agent sandboxes are unavailable for this distribution channel.");
+            ThrowUnavailable(
+                "Agent sandboxes are unavailable for this distribution channel.", [],
+                preStorage, postStorageChannelRefusal: true);
         var context = CapabilityContext();
-        RequireCapabilities(context, RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead);
+        RequireCapabilities(
+            context, RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead, preStorage);
         var version = WslcService.GetVersion();
         var installedRuntimeVersion = $"{version.Major}.{version.Minor}.{version.Revision}";
         RequireCapabilities(
             context with { InstalledRuntimeVersion = installedRuntimeVersion },
-            RuntimeCapabilities.EvaluateSandbox);
+            RuntimeCapabilities.EvaluateSandbox,
+            preStorage);
     }
 
     private RuntimeCapabilityContext CapabilityContext() =>
@@ -64,14 +72,34 @@ internal sealed class SdkSandboxOwnerFactory : ISessionOwnerFactory
 
     private static void RequireCapabilities(
         RuntimeCapabilityContext context,
-        Func<RuntimeCapabilityContext, RuntimeOperation, RuntimeCapability> evaluate)
+        Func<RuntimeCapabilityContext, RuntimeOperation, RuntimeCapability> evaluate,
+        bool preStorage)
     {
         foreach (var operation in requiredOperations)
         {
             var capability = evaluate(context, operation);
             if (!capability.IsAvailable)
-                throw new InvalidOperationException(string.Join(" ", capability.UnavailableReasons));
+                ThrowUnavailable(
+                    string.Join(" ", capability.UnavailableReasons),
+                    capability.UnavailableReasons,
+                    preStorage,
+                    postStorageChannelRefusal: false);
         }
+    }
+
+    private static void ThrowUnavailable(
+        string message, IReadOnlyList<string> unavailableReasons, bool preStorage,
+        bool postStorageChannelRefusal)
+    {
+        if (!preStorage)
+            throw postStorageChannelRefusal
+                ? new NotSupportedException(message)
+                : new InvalidOperationException(message);
+        throw new SandboxCapabilityUnavailableException(message)
+        {
+            IsPreStorageRefusal = true,
+            UnavailableReasons = unavailableReasons
+        };
     }
 }
 

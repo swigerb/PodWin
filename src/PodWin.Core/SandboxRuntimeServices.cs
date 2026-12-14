@@ -171,7 +171,12 @@ public sealed class SandboxEgressUnavailableException(SandboxEgressFailure failu
 
 // Thrown when a required sandbox capability is unavailable in the pinned SDK.
 // This is an explicit refusal, never a fake success.
-public sealed class SandboxCapabilityUnavailableException(string message) : NotSupportedException(message);
+public sealed class SandboxCapabilityUnavailableException(string message) : NotSupportedException(message)
+{
+    // Set only by a producer that raises strictly before storage.CreateNew.
+    public bool IsPreStorageRefusal { get; init; }
+    public IReadOnlyList<string> UnavailableReasons { get; init; } = [];
+}
 
 // Thrown when a sandbox's runtime TTL has expired. The sandbox is stopped; the
 // operation is refused because the retained lifetime has ended.

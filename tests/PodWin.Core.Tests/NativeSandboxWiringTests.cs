@@ -7,6 +7,29 @@ namespace PodWin.Core.Tests;
 public class NativeSandboxWiringTests
 {
     [Fact]
+    public void Step4LegacyRefusalKindsStayInsideTheNonPreStorageBranchSourceOnly()
+    {
+        var text = ReadRepoFile(
+            "src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs");
+        var throwIndex = text.IndexOf("private static void ThrowUnavailable(", StringComparison.Ordinal);
+        Assert.True(throwIndex >= 0, "Missing ThrowUnavailable.");
+        var nonPreStorageIndex = text.IndexOf("if (!preStorage)", throwIndex, StringComparison.Ordinal);
+        Assert.True(nonPreStorageIndex >= 0, "Missing the non-pre-storage branch.");
+        var flaggedIndex = text.IndexOf(
+            "throw new SandboxCapabilityUnavailableException(message)",
+            nonPreStorageIndex, StringComparison.Ordinal);
+        Assert.True(flaggedIndex >= 0, "Missing the flagged refusal construction.");
+        var notSupportedIndex = text.IndexOf("new NotSupportedException(message)", nonPreStorageIndex, StringComparison.Ordinal);
+        var invalidOperationIndex = text.IndexOf("new InvalidOperationException(message)", nonPreStorageIndex, StringComparison.Ordinal);
+        Assert.True(notSupportedIndex >= 0 && notSupportedIndex < flaggedIndex,
+            "NotSupportedException must stay inside the non-pre-storage branch.");
+        Assert.True(invalidOperationIndex >= 0 && invalidOperationIndex < flaggedIndex,
+            "InvalidOperationException must stay inside the non-pre-storage branch.");
+        Assert.True(flaggedIndex > invalidOperationIndex,
+            "SandboxCapabilityUnavailableException must appear only after the legacy branch.");
+    }
+
+    [Fact]
     public void SdkRelayProcessNeverUsesPartialOrAsStreamForRead()
     {
         string text = ReadRepoFile(
@@ -210,9 +233,15 @@ public class NativeSandboxWiringTests
             Assert.True(index >= 0, $"Missing {operation}.");
             Assert.True(index < sessionIndex, $"{operation} must be checked before Session allocation.");
         }
-        var gateIndex = text.IndexOf("Preflight();", StringComparison.Ordinal);
+        var gateIndex = text.IndexOf("PreflightAfterStorage();", StringComparison.Ordinal);
         Assert.True(gateIndex >= 0 && gateIndex < sessionIndex,
             "Capability and channel preflight must precede Session allocation.");
+        Assert.Contains("public void Preflight() => PreflightCore(preStorage: true);", text);
+        Assert.Contains("private void PreflightAfterStorage() => PreflightCore(preStorage: false);", text);
+        Assert.Contains(
+            "IsPreStorageRefusal = true",
+            text);
+        Assert.Contains("UnavailableReasons = unavailableReasons", text);
         Assert.DoesNotContain("class SdkSandboxOwner ", text);
     }
 

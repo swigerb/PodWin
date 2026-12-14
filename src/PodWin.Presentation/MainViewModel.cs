@@ -11,10 +11,13 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ILogger<MainViewModel> logger;
     private readonly IRuntimePrerequisites prerequisites;
     private readonly IUiStrings strings;
+    private readonly NativeRuntimeObserver? nativeRuntimeObserver;
 
     public MainViewModel(WslcClient client, ILogger<MainViewModel> logger, IUiStrings strings,
-        IRuntimePrerequisites prerequisites, INetworkReader? networkReader = null)
+        IRuntimePrerequisites prerequisites, INetworkReader? networkReader = null,
+        NativeRuntimeObserver? nativeRuntimeObserver = null)
     {
+        this.nativeRuntimeObserver = nativeRuntimeObserver;
         this.client = client;
         this.logger = logger;
         this.prerequisites = prerequisites;
@@ -35,6 +38,14 @@ public sealed partial class MainViewModel : ObservableObject
     public NetworksViewModel Networks { get; }
     public ComposeViewModel Compose { get; }
     public EnvironmentViewModel EnvironmentPage { get; }
+    public NativeRuntimeObservationState NativeRuntime { get; } = new();
+
+    /// <summary>Not wired to discovery yet; an unconfigured observer leaves the version unobserved.</summary>
+    public Task<NativeRuntimeObservationOutcome> ObserveNativeRuntimeAsync(CancellationToken cancellationToken) =>
+        nativeRuntimeObserver is null
+            ? Task.FromResult(new NativeRuntimeObservationOutcome(
+                NativeRuntimeObservationStatus.NotAttempted, NativeRuntime.Generation))
+            : nativeRuntimeObserver.ObserveAsync(Environment, NativeRuntime.Generation, cancellationToken);
 
     [ObservableProperty]
     public partial RuntimeAvailability RuntimeAvailability { get; set; }

@@ -69,6 +69,11 @@ internal static partial class AppServices
 #else
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
+        services.AddSingleton(provider => new NativeRuntimeObserver(
+            provider.GetRequiredService<ISdkPrerequisiteProbe>(),
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            new NativeRuntimeHostFacts(Environment.OSVersion.Version.Build, HostArchitecture.Current(), "3.0.3"),
+            TimeProvider.System, TimeSpan.FromSeconds(15)));
         services.AddSingleton<IRuntimePrerequisites>(provider => new RuntimePrerequisites(ReadRuntimeContext,
             new CommandRunner(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "wsl.exe"),
                 TimeSpan.FromSeconds(30), outputEncoding: new UnicodeEncoding(false, true, true)),

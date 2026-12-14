@@ -305,7 +305,7 @@ public sealed class StoreReadinessTests
             "RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead", StringComparison.Ordinal);
         var nativeRead = sandboxFactory.IndexOf("WslcService.GetVersion()", StringComparison.Ordinal);
         var postActivation = sandboxFactory.IndexOf(
-            "RuntimeCapabilities.EvaluateSandbox)", StringComparison.Ordinal);
+            "RuntimeCapabilities.EvaluateSandbox,", StringComparison.Ordinal);
         var scopePreflight = sandboxFactory.IndexOf("ownerFactory.Preflight();", StringComparison.Ordinal);
         var storageAllocation = sandboxFactory.IndexOf(
             "new PrivateSessionStorage(\n            rootPath,",

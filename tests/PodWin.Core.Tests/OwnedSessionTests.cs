@@ -2609,7 +2609,9 @@ public sealed class OwnedSessionTests
         var factory = new Factory();
         var runner = new Runner { Collision = collision, Fail = fail };
         await using var service = new OwnedSessionService(storage, factory, new(runner));
-        Assert.NotNull(await Record.ExceptionAsync(() => service.CreateAsync(Request, Request, CancellationToken.None)));
+        var error = await Record.ExceptionAsync(() => service.CreateAsync(Request, Request, CancellationToken.None));
+        Assert.NotNull(error);
+        if (collision) Assert.IsType<InvalidOperationException>(error);
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);
     }
@@ -3172,8 +3174,11 @@ public sealed class OwnedSessionTests
             Assert.Equal(1, storage.Calls);
             return;
         }
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        var failure = await Assert.ThrowsAsync<SandboxCapabilityUnavailableException>(() =>
             service.CreateAsync(Request, Request, CancellationToken.None));
+        Assert.True(failure.IsPreStorageRefusal);
+        Assert.Equal(["The installed runtime client is not reviewed for sandboxes."],
+            failure.UnavailableReasons);
         Assert.Equal(0, storage.Calls);
         Assert.Null(factory.Settings);
         Assert.Empty(factory.Owner.Calls);
