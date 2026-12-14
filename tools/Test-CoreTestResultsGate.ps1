@@ -128,6 +128,7 @@ try {
     $script:testExitCode = 0
     function dotnet {
         $expected = @('test', 'tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj', '-c', 'Release', '--no-restore',
+            '--blame-hang', '--blame-hang-timeout', '15m', '--blame-hang-dump-type', 'none',
             '--logger', 'trx;LogFileName=core-x64.trx', '--results-directory', 'artifacts\test-results\x64')
         Assert (($args -join '|') -ceq ($expected -join '|')) 'Production dotnet test arguments changed.'
         Assert (-not (Test-Path -LiteralPath 'artifacts\test-results\x64\core-x64.trx')) 'Previous Core TRX was not invalidated before dotnet.'
