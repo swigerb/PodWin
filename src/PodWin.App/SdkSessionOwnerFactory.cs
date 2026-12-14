@@ -23,14 +23,28 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         RuntimeOperation operation,
         PodWinChannelCapabilities channelCapabilities)
     {
+        RequireAvailable(operation, EvaluateCapability(operation, channelCapabilities));
+    }
+
+    internal static bool IsCapabilityAvailable(
+        RuntimeOperation operation,
+        PodWinChannelCapabilities channelCapabilities) =>
+        EvaluateCapability(operation, channelCapabilities).IsAvailable;
+
+    private static RuntimeCapability EvaluateCapability(
+        RuntimeOperation operation,
+        PodWinChannelCapabilities channelCapabilities)
+    {
         var context = CapabilityContext(channelCapabilities);
-        RequireAvailable(operation, RuntimeCapabilities.EvaluateBeforeRuntimeRead(
-            context, operation));
+        var beforeRuntimeRead =
+            RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, operation);
+        if (!beforeRuntimeRead.IsAvailable)
+            return beforeRuntimeRead;
         var version = WslcService.GetVersion();
         var installedRuntimeVersion = $"{version.Major}.{version.Minor}.{version.Revision}";
-        RequireAvailable(operation, RuntimeCapabilities.Evaluate(
+        return RuntimeCapabilities.Evaluate(
             context with { InstalledRuntimeVersion = installedRuntimeVersion },
-            operation));
+            operation);
     }
 
     private static RuntimeCapabilityContext CapabilityContext(
@@ -51,7 +65,7 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner
     {
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
@@ -91,6 +105,37 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex) { throw new ImagePullException(ex.HResult); }
+        }
+
+        public async Task<OrdinaryContainerRunResult> RunContainerAsync(
+            OrdinaryContainerRunPlan plan,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await Task.Run(
+                        () => OrdinaryContainerRunExecutor.RunAsync(
+                            plan,
+                            OrdinaryRunRelease.Production,
+                            () => new SdkOrdinaryRunNativeSession(
+                                session,
+                                () => IsCapabilityAvailable(
+                                    RuntimeOperation.ContainerCreateStartStopDelete,
+                                    channelCapabilities)),
+                            TimeProvider.System,
+                            cancellationToken),
+                        CancellationToken.None)
+                    .ConfigureAwait(false);
+            }
+            catch (OrdinaryRunNativeException exception)
+            {
+                return new OrdinaryContainerRunResult(
+                    OrdinaryContainerRunOutcome.Unknown,
+                    exception.Failure,
+                    null,
+                    null,
+                    exception.HResult);
+            }
         }
 
         public void Dispose()

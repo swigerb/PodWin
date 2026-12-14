@@ -64,7 +64,8 @@ else {
             }
         }
     }
-    foreach ($type in 'CommandRunner', 'SdkSessionOwnerFactory', 'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
+    foreach ($type in 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
+        'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
