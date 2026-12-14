@@ -1,4 +1,7 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using PodWin.App;
 using PodWin.Core;
 using PodWin.Core.Contracts;
@@ -60,6 +63,8 @@ public sealed class HumanSandboxTrialQualificationTests
     }
 
     // A reviewed CLI client version must not stand in for the unobserved native runtime version.
+    // Re-pointed from the old "passed null observation" expectation: no retained observation is available,
+    // even though the reviewed CLI client version is present in discovery.
     [Theory, MemberData(nameof(Channels))]
     public async Task ProductionProviderIsUnavailableEvenWhenTheClientVersionIsReviewed(bool store)
     {
@@ -85,11 +90,11 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.False(HumanSandboxTrialQualification.IsQualified(Discovered(store, null)));
 
         var oldBuild = new DiscoveredHumanSandboxTrialAvailability(
-            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), "3.0.3", 19045,
+            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", 19045,
             RuntimeArchitecture.X64, RuntimeChannelOf(store), true);
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, oldBuild.Evaluate()!.Reason);
         var unsupportedChannel = new DiscoveredHumanSandboxTrialAvailability(
-            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), "3.0.3", 26300,
+            () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", 26300,
             RuntimeArchitecture.X64, RuntimeChannelOf(store), false);
         Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, unsupportedChannel.Evaluate()!.Reason);
     }
@@ -178,6 +183,20 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.Contains("ToolTipService.SetToolTip(item, reason)", opening, StringComparison.Ordinal);
     }
 
+    // CF-N1: the only page inspection is the helper's lambda, so an unavailable trial cannot prefetch one (R1b).
+    [Fact]
+    public void ImagesPageInspectsOnlyInsideTheQualificationHelperLambda()
+    {
+        var page = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs").ReplaceLineEndings("\n");
+        var run = Between(page, "private async Task TryInSandboxAsync(", "private async void HumanSandboxTrialResult_Click");
+
+        Assert.True(run.IndexOf("InspectIfQualifiedAsync(", StringComparison.Ordinal) <
+            run.IndexOf("pages.InspectImageAsync(", StringComparison.Ordinal));
+        Assert.Contains("_ => pages.InspectImageAsync(row.Image, lifetime)", run, StringComparison.Ordinal);
+        Assert.DoesNotContain("await pages.InspectImageAsync(", run, StringComparison.Ordinal);
+        Assert.DoesNotContain("Task.FromResult", run, StringComparison.Ordinal);
+    }
+
     private static string Between(string source, string start, string end)
     {
         var first = source.IndexOf(start, StringComparison.Ordinal);
@@ -187,8 +206,182 @@ public sealed class HumanSandboxTrialQualificationTests
         return source[first..last];
     }
 
-    private static DiscoveredHumanSandboxTrialAvailability Discovered(bool store, RuntimeEnvironment? environment) =>
-        new(() => environment, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store), true);
+    private static DiscoveredHumanSandboxTrialAvailability Discovered(
+        bool store, RuntimeEnvironment? environment, NativeRuntimeObservationState? observation = null) =>
+        new(() => environment, observation ?? new(), "3.0.3", 26300, RuntimeArchitecture.X64,
+            RuntimeChannelOf(store), true);
+
+    // An observation under the state's current generation; observedChannel defaults to the provider's.
+    private static NativeRuntimeObservationState Observed(
+        bool store, string version = "3.0.5", string client = "3.0.5", RuntimeChannel? observedChannel = null)
+    {
+        var state = new NativeRuntimeObservationState();
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, state.Generation, new NativeRuntimeObservation(
+            version, DateTimeOffset.UnixEpoch, observedChannel ?? RuntimeChannelOf(store), state.Generation, client)));
+        return state;
+    }
+
+    // D1: the CLI client version, reviewed or not, never stands in for a missing or failed observation.
+    [Theory, MemberData(nameof(Channels))]
+    public void NoCurrentObservationIsNotCheckedWhateverTheClientVersionOrOutcome(bool store)
+    {
+        var environment = new RuntimeEnvironment("3.0.5", "3.0.5", []);
+        var states = new List<NativeRuntimeObservationState> { new() };
+        foreach (var status in new[] { NativeRuntimeObservationStatus.Failed, NativeRuntimeObservationStatus.TimedOut,
+                     NativeRuntimeObservationStatus.Incomplete, NativeRuntimeObservationStatus.ReadInProgress })
+        {
+            var state = new NativeRuntimeObservationState();
+            state.Accept(new(status, state.Generation));
+            states.Add(state);
+        }
+        foreach (var state in states)
+        {
+            var summary = Discovered(store, environment, state).Evaluate();
+            Assert.Equal(EnvironmentCapabilityStatus.NotChecked, summary!.Status);
+            Assert.Equal(EnvironmentCapabilityReason.RuntimeNotObserved, summary.Reason);
+        }
+    }
+
+    // D2: only a current observation for this discovery and channel qualifies; each invalidation reverts it.
+    [Theory, MemberData(nameof(Channels))]
+    public void OnlyACurrentObservationForThisDiscoveryAndChannelQualifies(bool store)
+    {
+        var environment = new RuntimeEnvironment("3.0.5", "3.0.5", []);
+        var state = Observed(store);
+        var provider = Discovered(store, environment, state);
+        Assert.True(HumanSandboxTrialQualification.IsQualified(provider));
+        Assert.Null(HumanSandboxTrialQualification.UnavailableText(LocalizationTests.English, provider));
+
+        Assert.False(HumanSandboxTrialQualification.IsQualified(
+            Discovered(store, environment, Observed(store, version: "3.0.6", client: "3.0.5"))));
+        Assert.False(HumanSandboxTrialQualification.IsQualified(
+            Discovered(store, environment, Observed(store, observedChannel: RuntimeChannelOf(!store)))));
+        Assert.False(HumanSandboxTrialQualification.IsQualified(
+            Discovered(store, new RuntimeEnvironment("3.0.4", "3.0.4", []), state)));
+        state.AdvanceNativeObservationGeneration();
+        Assert.False(HumanSandboxTrialQualification.IsQualified(provider));
+    }
+
+    // D3 wiring proof with fakes: a real observation reaches the view model through the production provider.
+    [Theory, MemberData(nameof(Channels))]
+    public async Task ObservedProviderQualifiesTheViewModelAndRunReachesConsent(bool store)
+    {
+        var rig = new Rig(Channel(store), Discovered(
+            store, new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store)));
+
+        Assert.True(rig.ViewModel.IsAvailable);
+        await rig.ViewModel.RunAsync(CancellationToken.None);
+        Assert.Equal(1, rig.Confirmation.Calls);
+        Assert.Equal(0, rig.Manager.CreateCalls);
+    }
+
+    // D6: reading availability never observes, discovers or reaches a probe.
+    [Theory, MemberData(nameof(Channels))]
+    public async Task ReadingAvailabilityPerformsNoObservationOrProbeIo(bool store)
+    {
+        var channel = Channel(store);
+        var probe = new CountingProbe();
+        var runner = new CountingRunner();
+        var prerequisites = new FakeRuntimePrerequisites();
+        var client = new WslcClient(runner);
+        var observer = new NativeRuntimeObserver(probe, channel,
+            new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
+        var main = new MainViewModel(client, NullLogger<MainViewModel>.Instance, LocalizationTests.English,
+            prerequisites, null, observer)
+        {
+            Environment = new("3.0.5", "3.0.5", [])
+        };
+        await using var services = new ServiceCollection()
+            .AddSingleton(main)
+            .AddSingleton(channel)
+            .AddSingleton(observer)
+            .AddSingleton(client)
+            .AddSingleton<ICommandRunner>(runner)
+            .AddSingleton<ISdkPrerequisiteProbe>(probe)
+            .AddSingleton<IRuntimePrerequisites>(prerequisites)
+            .AddHumanSandboxTrialAvailability("3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        var availability = services.GetRequiredService<IHumanSandboxTrialAvailability>();
+
+        Assert.False(HumanSandboxTrialQualification.IsQualified(availability));
+        Assert.Equal((0, 0, 0), (probe.Calls, runner.Calls, prerequisites.Calls.Count));
+        var outcome = await main.ObserveNativeRuntimeAsync(CancellationToken.None);
+        Assert.Equal(NativeRuntimeObservationStatus.Observed, outcome.Status);
+        main.NativeRuntime.Accept(outcome);
+
+        Assert.Equal((1, 0, 0), (probe.Calls, runner.Calls, prerequisites.Calls.Count));
+        Assert.True(HumanSandboxTrialQualification.IsQualified(availability));
+        for (var i = 0; i < 100; i++)
+        {
+            _ = availability.Evaluate();
+            _ = HumanSandboxTrialQualification.IsQualified(availability);
+            _ = HumanSandboxTrialQualification.UnavailableText(LocalizationTests.English, availability);
+            _ = new Rig(channel, availability).ViewModel.IsAvailable;
+        }
+
+        Assert.Equal((1, 0, 0), (probe.Calls, runner.Calls, prerequisites.Calls.Count));
+        var composition = SourceTree.ReadCode(@"src\PodWin.App\HumanSandboxTrialComposition.cs");
+        var code = SourceTree.ReadCode(
+            @"src\PodWin.Presentation\HumanSandboxTrialAvailability.cs") + "\n" + composition;
+        foreach (var forbidden in new[] { "ObserveAsync", "ObserveNativeRuntimeAsync", "ReadAsync", "CheckAsync",
+                     "DiscoverAsync", "DiscoverCommand", "RunAsync", "Probe", "Observer", "GetService", "Task.Run",
+                     "StartNew", "ThreadPool", "Timer", "Delay", "Yield", "DateTime", "TimeProvider" })
+            Assert.DoesNotContain(forbidden, code, StringComparison.Ordinal);
+        Assert.DoesNotContain("#", composition, StringComparison.Ordinal);
+    }
+
+    // CF-N2: Direct and Store both register the production provider over the retained observation.
+    [Fact]
+    public void ProductionRegistrationUsesTheObservedProviderInBothChannels()
+    {
+        const string registration = "services.AddHumanSandboxTrialFactory();\n" +
+            "        services.AddHumanSandboxTrialAvailability(\n" +
+            "            \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), " +
+            "DistributionChannel);";
+        var app = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var sandboxes = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs").ReplaceLineEndings("\n");
+        const string pattern =
+            @"<\s*IHumanSandboxTrialAvailability\b|typeof\s*\(\s*IHumanSandboxTrialAvailability\b|" +
+            @"\(\s*IHumanSandboxTrialAvailability\s*\)|new\s+DiscoveredHumanSandboxTrialAvailability\b|" +
+            @"\bAddHumanSandboxTrialAvailability\s*\(";
+
+        Assert.Contains(registration, sandboxes, StringComparison.Ordinal);
+        Assert.Contains("AddSandboxServices(", SourceTree.Read(@"src\PodWin.App\AppServices.cs"),
+            StringComparison.Ordinal);
+        var registrations = Directory.EnumerateFiles(app, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .Select(file => (File: Path.GetFileName(file), Count: Regex.Count(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(file)), pattern,
+                RegexOptions.CultureInvariant)))
+            .Where(item => item.Count > 0)
+            .Select(item => $"{item.File}:{item.Count}")
+            .Order(StringComparer.Ordinal);
+        Assert.Equal("AppServices.Sandboxes.cs:1, AppServices.cs:1, HumanSandboxTrialComposition.cs:3",
+            string.Join(", ", registrations));
+    }
+
+    private sealed class CountingProbe : ISdkPrerequisiteProbe
+    {
+        public int Calls { get; private set; }
+        public Task<SdkPrerequisiteSnapshot> ReadAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromResult(new SdkPrerequisiteSnapshot("3.0.5", []));
+        }
+    }
+
+    private sealed class CountingRunner : ICommandRunner
+    {
+        public int Calls { get; private set; }
+
+        public Task<CommandResult> RunAsync(
+            IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Task.FromException<CommandResult>(
+                new InvalidOperationException("The protected reads must not run commands."));
+        }
+    }
 
     private sealed class Rig
     {

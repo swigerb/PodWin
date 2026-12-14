@@ -12,13 +12,13 @@ public interface IHumanSandboxTrialAvailability
 }
 
 /// <summary>
-/// Evaluates the cached discovery result with the installed native runtime version explicitly unobserved.
-/// No native runtime version is observed anywhere in the app today, and the CLI client version is not a
-/// substitute, so this provider reports the trial as unavailable on every real host.
+/// Evaluates the cached discovery result with the retained observed native runtime version. The CLI client
+/// version is not a substitute: without a current observation for this discovery and channel the trial is
+/// unavailable. Evaluation reads cached state only and never triggers an observation.
 /// </summary>
 public sealed class DiscoveredHumanSandboxTrialAvailability(
-    Func<RuntimeEnvironment?> environment, string sdkPackageVersion, int? windowsBuild,
-    RuntimeArchitecture architecture, RuntimeChannel channel, bool channelSupportsAgentSandboxes)
+    Func<RuntimeEnvironment?> environment, NativeRuntimeObservationState observation, string sdkPackageVersion,
+    int? windowsBuild, RuntimeArchitecture architecture, RuntimeChannel channel, bool channelSupportsAgentSandboxes)
     : IHumanSandboxTrialAvailability
 {
     public EnvironmentCapabilitySummary? Evaluate()
@@ -26,7 +26,7 @@ public sealed class DiscoveredHumanSandboxTrialAvailability(
         if (environment() is not { } discovered)
             return null;
         var context = new RuntimeCapabilityContext(
-            discovered.ClientVersion, InstalledRuntimeVersion: null, sdkPackageVersion,
+            discovered.ClientVersion, observation.VersionFor(discovered, channel), sdkPackageVersion,
             windowsBuild, architecture, channel);
         return EnvironmentCapabilities.EvaluateAgentSandbox(context, channelSupportsAgentSandboxes);
     }
