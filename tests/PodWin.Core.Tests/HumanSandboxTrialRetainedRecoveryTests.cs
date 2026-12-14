@@ -19,6 +19,138 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         return data;
     }
 
+    [Fact]
+    public async Task RetainedTrialReceivesLiveAvailabilityNotificationsWithoutRefreshingDisplayedState()
+    {
+        RuntimeEnvironment? environment = new(clientVersion, clientVersion, []);
+        var state = new NativeRuntimeObservationState();
+        AcceptObserved(state);
+        var provider = Provider(() => environment, state);
+        var manager = new Manager();
+        var confirmation = new Confirmation();
+        var trial = Trial(manager, provider, confirmation);
+        var retained = new HumanSandboxTrialResultState();
+        await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(trial, "registry.example/pod:latest", retained,
+            () => false, (_, _) => Task.FromResult(true), CancellationToken.None);
+        await trial.StopCommand.ExecuteAsync(null);
+        var stable = (trial.Status, trial.HasError, trial.Result, trial.Sandbox);
+        var recorder = new Recorder(trial);
+
+        Change(recorder, () => state.AdvanceNativeObservationGeneration(), false);
+        Change(recorder, () => AcceptObserved(state), true);
+        Change(recorder, () => state.AdvanceNativeObservationGeneration(), false);
+        environment = null;
+        Change(recorder, () => state.Invalidate(), false);
+        Change(recorder, () => state.AdvanceNativeObservationGeneration(), false);
+        environment = new(clientVersion, clientVersion, []);
+        Change(recorder, () => state.Accept(new(NativeRuntimeObservationStatus.TimedOut, state.Generation)), false);
+        var stale = state.Generation - 1;
+        Change(recorder, () => state.AdvanceNativeObservationGeneration(), false);
+        Change(recorder, () => AcceptObserved(state, "3.0.4"), false);
+        Change(recorder, () => state.Accept(new(NativeRuntimeObservationStatus.Failed, stale)), false, 0);
+        Change(recorder, () => state.AdvanceNativeObservationGeneration(), false);
+        Change(recorder, () => AcceptObserved(state), true);
+
+        Assert.Equal(stable, (trial.Status, trial.HasError, trial.Result, trial.Sandbox));
+        Assert.Equal((1, 2, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AvailabilityCanDropDuringExecutionWithoutChangingTheRunResult(bool flip)
+    {
+        RuntimeEnvironment? environment = new(clientVersion, clientVersion, []);
+        var state = new NativeRuntimeObservationState();
+        AcceptObserved(state);
+        var manager = new Manager();
+        var confirmation = new Confirmation();
+        var trial = Trial(manager, Provider(() => environment, state), confirmation);
+        var recorder = new Recorder(trial);
+        manager.DuringExecute = () => { if (flip) state.Invalidate(); };
+
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(trial, "reference",
+            new(), () => false, (_, _) => Task.FromResult(true), CancellationToken.None);
+
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, outcome);
+        Assert.False(trial.HasError);
+        Assert.Equal(0, trial.Result!.ExitCode);
+        Assert.True(trial.CanStop);
+        Assert.Equal(flip, recorder.Values.Any(item => item.Name == nameof(trial.IsAvailable) &&
+            !item.Value && item.IsBusy));
+        await trial.StopCommand.ExecuteAsync(null);
+        Assert.Equal((1, 2, 1, 1), (confirmation.Calls, manager.Lists, manager.Creates, manager.Executes));
+    }
+
+    [Fact]
+    public async Task AvailabilitySubscriptionFollowsTheRunningAndRetainedLifetime()
+    {
+        var environment = new RuntimeEnvironment(clientVersion, clientVersion, []);
+        var state = new NativeRuntimeObservationState();
+        AcceptObserved(state);
+        var provider = Provider(() => environment, state);
+        var retained = new HumanSandboxTrialResultState();
+        // Use a separate Manager per VM so a retained sandbox cannot make later runs look busy.
+        var first = Trial(new Manager(), provider);
+        var second = Trial(new Manager(), provider);
+        var firstRecorder = new Recorder(first);
+        var secondRecorder = new Recorder(second);
+
+        await Run(first, retained);
+        await Run(second, retained);
+        firstRecorder.Clear();
+        secondRecorder.Clear();
+        state.AdvanceNativeObservationGeneration();
+        Assert.Empty(firstRecorder.Availability);
+        Assert.Equal(2, secondRecorder.Availability.Count);
+        AcceptObserved(state);
+        secondRecorder.Clear();
+
+        using var cancellation = new CancellationTokenSource();
+        var canceledManager = new Manager { DuringExecute = cancellation.Cancel };
+        var canceled = Trial(canceledManager, provider);
+        var canceledRecorder = new Recorder(canceled);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(canceled, "canceled", retained,
+                () => false, (_, _) => Task.FromResult(true), cancellation.Token));
+        Assert.Equal(1, canceledManager.Executes);
+        Assert.True(retained.Contains(second));
+        Assert.True(cancellation.IsCancellationRequested);
+        canceledRecorder.Clear();
+        state.AdvanceNativeObservationGeneration();
+        Assert.Empty(canceledRecorder.Availability);
+        Assert.Single(secondRecorder.Availability, item => item.Name == nameof(second.IsAvailable));
+        Assert.Single(secondRecorder.Availability, item => item.Name == nameof(second.CanRun));
+        Assert.Equal(1, secondRecorder.CanExecuteChanges);
+
+        var blocked = Trial(new Manager(), provider);
+        var blockedRecorder = new Recorder(blocked);
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.BlockedByDialog,
+            await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(blocked, "blocked", retained,
+                () => true, (_, _) => Task.FromResult(true), CancellationToken.None));
+        state.AdvanceNativeObservationGeneration();
+        Assert.Empty(blockedRecorder.Availability);
+    }
+
+    [Fact]
+    public async Task AvailabilityRecoveryDoesNotRewriteARefusal()
+    {
+        var state = new NativeRuntimeObservationState();
+        RuntimeEnvironment? environment = new(clientVersion, clientVersion, []);
+        var trial = Trial(new Manager(), Provider(() => environment, state));
+        var retained = new HumanSandboxTrialResultState();
+        await Run(trial, retained);
+        var refusal = (trial.Status, trial.HasError);
+        Assert.True(refusal.HasError);
+        var recorder = new Recorder(trial);
+
+        AcceptObserved(state);
+
+        Assert.Equal(refusal, (trial.Status, trial.HasError));
+        Assert.Contains(recorder.Values, item => item.Name == nameof(trial.IsAvailable) && item.Value);
+        Assert.DoesNotContain(recorder.Values, item => item.Name is nameof(trial.Status) or nameof(trial.HasError));
+    }
+
     [Theory, MemberData(nameof(Flips))]
     public async Task RetainedResultStaysRecoverableAndStoppableAfterQualificationFlips(bool presented, string flip)
     {
@@ -97,6 +229,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         public int Executes { get; private set; }
         public int Kills { get; private set; }
         public int Lists { get; private set; }
+        public Action? DuringExecute { get; set; }
 
         public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) => throw new NotSupportedException();
         public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) => throw new NotSupportedException();
@@ -121,6 +254,7 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
         public async Task<ExecResult> ExecuteAsync(SandboxUserApproval approval, CancellationToken token)
         {
             Executes++;
+            DuringExecute?.Invoke();
             await using var lease = approval.Consume(
                 SandboxOperation.Execute, approval.Config, approval.Id!.Value, approval.Argv, token);
             return new(0, "NAME=PodWin", "", false);
@@ -138,4 +272,67 @@ public sealed class HumanSandboxTrialRetainedRecoveryTests
 
     private sealed class Inline : IAgentSandboxDispatcher
     { public bool TryEnqueue(Action action) { action(); return true; } }
+
+    private static HumanSandboxTrialViewModel Trial(
+        Manager manager, IHumanSandboxTrialAvailability availability, Confirmation? confirmation = null)
+    {
+        var consent = new AgentSandboxConsent(new AgentSandboxSession(), new Dialogs(), new Inline());
+        return new HumanSandboxTrialViewModel(manager, consent, LocalizationTests.English,
+            PodWinChannelCapabilities.Direct, confirmation ?? new(), availability)
+        {
+            SelectedImage = new("sha256:" + new string('a', 64), "registry.example/pod", "latest", [])
+        };
+    }
+
+    private static DiscoveredHumanSandboxTrialAvailability Provider(
+        Func<RuntimeEnvironment?> environment, NativeRuntimeObservationState state) =>
+        new(environment, state, "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
+
+    private static void AcceptObserved(NativeRuntimeObservationState state, string client = clientVersion) =>
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, state.Generation,
+            new(clientVersion, DateTimeOffset.UnixEpoch, RuntimeChannel.Direct, state.Generation, client)));
+
+    private static async Task Run(HumanSandboxTrialViewModel trial, HumanSandboxTrialResultState retained) =>
+        await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(trial, "reference", retained,
+            () => false, (_, _) => Task.FromResult(true), CancellationToken.None);
+
+    private static void Change(Recorder recorder, Action change, bool available, int expected = 1)
+    {
+        recorder.Clear();
+        change();
+        Assert.Equal(expected * 2, recorder.Availability.Count);
+        Assert.All(recorder.Availability, item => Assert.Equal(available, item.Value));
+        Assert.DoesNotContain(recorder.Values, item =>
+            item.Name is nameof(HumanSandboxTrialViewModel.CanStop) or
+                nameof(HumanSandboxTrialViewModel.Status) or nameof(HumanSandboxTrialViewModel.HasError));
+        Assert.Equal(expected, recorder.CanExecuteChanges);
+    }
+
+    private sealed class Recorder
+    {
+        private readonly HumanSandboxTrialViewModel trial;
+        public List<(string Name, bool Value, bool IsBusy)> Values { get; } = [];
+        public List<(string Name, bool Value, bool IsBusy)> Availability =>
+            Values.Where(item => item.Name is nameof(trial.IsAvailable) or nameof(trial.CanRun)).ToList();
+        public int CanExecuteChanges { get; private set; }
+        public Recorder(HumanSandboxTrialViewModel trial)
+        {
+            this.trial = trial;
+            trial.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName is nameof(trial.IsAvailable) or nameof(trial.CanRun) or
+                    nameof(trial.CanStop) or nameof(trial.Status) or nameof(trial.HasError))
+                    Values.Add((e.PropertyName!, e.PropertyName switch
+                    {
+                        nameof(trial.IsAvailable) => trial.IsAvailable,
+                        nameof(trial.CanRun) => trial.CanRun,
+                        nameof(trial.CanStop) => trial.CanStop,
+                        nameof(trial.HasError) => trial.HasError,
+                        _ => false
+                    }, trial.IsBusy));
+            };
+            trial.RunCommand.CanExecuteChanged += (_, _) => CanExecuteChanges++;
+        }
+        public void Clear() { Values.Clear(); CanExecuteChanges = 0; }
+    }
 }

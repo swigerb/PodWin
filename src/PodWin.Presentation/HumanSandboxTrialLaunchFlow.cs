@@ -39,6 +39,8 @@ internal sealed class HumanSandboxTrialResultState
 
     internal void Retain(HumanSandboxTrialViewModel trial, string trialReference)
     {
+        if (viewModel is not null && !ReferenceEquals(viewModel, trial))
+            viewModel.DeactivateAvailability();
         viewModel = trial;
         reference = trialReference;
     }
@@ -99,10 +101,18 @@ public static class HumanSandboxTrialLaunchFlow
         if (isDialogOpen())
             return HumanSandboxTrialLaunchOutcome.BlockedByDialog;
 
-        await trial.RunCommand.ExecuteAsync(null);
-        lifetimeToken.ThrowIfCancellationRequested();
-
-        resultState.Retain(trial, reference);
+        trial.ActivateAvailability();
+        try
+        {
+            await trial.RunCommand.ExecuteAsync(null);
+            lifetimeToken.ThrowIfCancellationRequested();
+            resultState.Retain(trial, reference);
+        }
+        finally
+        {
+            if (!resultState.Contains(trial))
+                trial.DeactivateAvailability();
+        }
         return await showResult(trial, reference)
             ? HumanSandboxTrialLaunchOutcome.Presented
             : HumanSandboxTrialLaunchOutcome.NotPresented;
