@@ -17,8 +17,10 @@ public sealed record ContainerRunHostPorts(
     Func<string, CancellationToken, Task<ContainerInspect?>> InspectContainer);
 
 // The flow continues off the UI thread (ConfigureAwait(false)), so every port that touches UI state is
-// marshaled here, and the final result is marshaled last. IsOwnerReady is a synchronous snapshot read and
-// ReadInventory/Run touch no UI state, so they run where the flow runs.
+// marshaled here. IsOwnerReady is a synchronous snapshot read and ReadInventory/Run touch no UI state, so they
+// run where the flow runs. The final ui.InvokeAsync(() => Task.FromResult(outcome)) gives no thread affinity:
+// the caller resumes wherever it completes. The UI-thread guarantee for binding the result comes from the
+// caller's await chain (OperationErrorBoundary.RunAsync, RunOperationAsync, Run_Click), not from this call.
 public static class ContainerRunComposition
 {
     public static async Task<ContainerRunFlowResult> RunAsync(

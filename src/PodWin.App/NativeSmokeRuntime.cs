@@ -1117,7 +1117,7 @@ internal sealed class NativeSmokeRuntime(
         new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
             arm64Mode ? RuntimeArchitecture.Arm64 : RuntimeArchitecture.X64, channel);
 
-    private Task<OrdinaryContainerRunResult> RunContainerAsync(
+    private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
             plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
@@ -1477,7 +1477,7 @@ internal sealed class NativeSmokeRuntime(
     {
         public Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
-            fixture.RunContainerAsync(plan, cancellationToken);
+            fixture.RunSyntheticContainerAsync(plan, cancellationToken);
 
         public event Action? Terminated;
         public void NotifyTerminated() => Terminated?.Invoke();

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Presentation;
 
@@ -21,6 +22,7 @@ internal static class ContainerRunResultDialog
             ? string.Concat(presentation.Message, " ", strings.GetString(ContainerRunOutcomePresenter.PostRunRefreshFailedKey))
             : presentation.Message;
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         var dialog = new ContentDialog
         {
             XamlRoot = xamlRoot,
@@ -50,8 +52,15 @@ internal static class ContainerRunResultDialog
             dialog.SecondaryButtonClick += async (_, args) =>
             {
                 args.Cancel = true;
-                if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened)
-                    status.Text = strings.GetString("PublishedPortLaunchFailed");
+                try
+                {
+                    if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened)
+                        status.Text = strings.GetString("PublishedPortLaunchFailed");
+                }
+                catch (OperationCanceledException)
+                {
+                    // Window closure cancels the launch; the dialog closes with it.
+                }
             };
         }
         await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
