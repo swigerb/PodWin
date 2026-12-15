@@ -862,6 +862,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerActions.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
