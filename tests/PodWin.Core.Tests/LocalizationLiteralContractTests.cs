@@ -46,6 +46,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.Presentation\ComposeViewModel.cs",
         @"src\PodWin.Presentation\ConnectionService.cs",
         @"src\PodWin.Presentation\ContainerDetailsViewModel.cs",
+        @"src\PodWin.Presentation\ContainerRunFlow.cs",
         @"src\PodWin.Presentation\ContainerStateText.cs",
         @"src\PodWin.Presentation\ContainerInventoryState.cs",
         @"src\PodWin.Presentation\ContainerLogsViewModel.cs",

@@ -1,0 +1,149 @@
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+public enum ContainerRunFlowStatus { Busy, ConsentCanceled, Completed }
+public enum ContainerRunPostRun { NotAttempted, Refreshed, RefreshFailed, Skipped }
+public sealed record ContainerRunFlowResult(
+    ContainerRunFlowStatus Status,
+    OrdinaryContainerRunResult? Result,
+    PublishedPortLink? Link,
+    ContainerRunPostRun PostRun);
+
+public sealed record ContainerRunFlowPorts(
+    Func<bool> IsOwnerReady,
+    Func<ConsentContent, CancellationToken, Task<bool>> Confirm,
+    Func<RuntimeSession, CancellationToken, Task<Inventory>> ReadInventory,
+    Func<OrdinaryContainerRunPlan, OrdinaryContainerRunPlan?, RuntimeSession?,
+        CancellationToken, Task<OrdinaryContainerRunResult>> Run,
+    Action<OrdinaryContainerRunResult> ResultCaptured,
+    Func<CancellationToken, Task<Inventory>> RefreshContainers,
+    Func<string, CancellationToken, Task<ContainerInspect?>> InspectContainer);
+
+public sealed class ContainerRunFlow
+{
+    private int inFlight;
+    public async Task<ContainerRunFlowResult> RunAsync(
+        ContainerRunViewModel model,
+        ContainerRunFlowPorts ports,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        ArgumentNullException.ThrowIfNull(ports);
+        if (Interlocked.CompareExchange(ref inFlight, 1, 0) != 0)
+            return new(ContainerRunFlowStatus.Busy, null, null, ContainerRunPostRun.NotAttempted);
+
+        try
+        {
+            return await RunCoreAsync(model, ports, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Volatile.Write(ref inFlight, 0);
+        }
+    }
+    private static async Task<ContainerRunFlowResult> RunCoreAsync(
+        ContainerRunViewModel model,
+        ContainerRunFlowPorts ports,
+        CancellationToken cancellationToken)
+    {
+        if (!ports.IsOwnerReady() || !model.IsRunEnabled)
+            return Complete(OrdinaryContainerRunFailure.SessionUnavailable);
+        var reviewed = model.Plan;
+        var content = model.ReviewContent;
+        if (reviewed is null || content is null)
+            return Complete(OrdinaryContainerRunFailure.StalePlan);
+
+        bool confirmedByUser;
+        try
+        {
+            confirmedByUser = await ports.Confirm(content, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return Complete(OrdinaryContainerRunOutcome.NotStarted);
+        }
+        if (!confirmedByUser)
+        {
+            model.CancelReview();
+            return new(ContainerRunFlowStatus.ConsentCanceled, null, null, ContainerRunPostRun.NotAttempted);
+        }
+        model.ConfirmReview();
+        var confirmed = model.ConfirmedPlan;
+        if (confirmed is null || !confirmed.Equals(reviewed))
+            return Complete(OrdinaryContainerRunFailure.StalePlan);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            return Complete(OrdinaryContainerRunOutcome.NotStarted);
+        }
+        if (!ports.IsOwnerReady())
+            return Complete(OrdinaryContainerRunFailure.SessionUnavailable);
+        var dispatched = false;
+        OrdinaryContainerRunResult? result;
+        try
+        {
+            result = await model.ExecuteConfirmedAsync(
+                ports.ReadInventory,
+                (plan, token) =>
+                {
+                    if (!ReferenceEquals(plan, confirmed))
+                        return Task.FromResult(Failed(OrdinaryContainerRunFailure.StalePlan));
+                    if (!ports.IsOwnerReady())
+                        return Task.FromResult(Failed(OrdinaryContainerRunFailure.SessionUnavailable));
+                    dispatched = true;
+                    return ports.Run(reviewed, confirmed, model.Target, token);
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!dispatched)
+        {
+            return Complete(OrdinaryContainerRunOutcome.NotStarted);
+        }
+        if (result is null)
+            return Complete(OrdinaryContainerRunFailure.StalePlan);
+        ports.ResultCaptured(result);
+        if (cancellationToken.IsCancellationRequested)
+            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.Skipped);
+
+        try
+        {
+            await ports.RefreshContainers(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return new(ContainerRunFlowStatus.Completed, result, null, ContainerRunPostRun.RefreshFailed);
+        }
+        PublishedPortLink? link = null;
+        if (result.Outcome == OrdinaryContainerRunOutcome.Running &&
+            reviewed.Port is { } port &&
+            result.ContainerId is { } id)
+        {
+            try
+            {
+                var inspect = await ports.InspectContainer(id, cancellationToken).ConfigureAwait(false);
+                if (inspect is not null)
+                    link = PublishedPortLinkBuilder.BuildObservedExplicitLoopback(inspect, port);
+            }
+            catch (Exception)
+            {
+            }
+        }
+        return new(ContainerRunFlowStatus.Completed, result, link, ContainerRunPostRun.Refreshed);
+    }
+    private static ContainerRunFlowResult Complete(OrdinaryContainerRunFailure failure) =>
+        Complete(OrdinaryContainerRunOutcome.Refused, failure);
+    private static ContainerRunFlowResult Complete(
+        OrdinaryContainerRunOutcome outcome,
+        OrdinaryContainerRunFailure failure = OrdinaryContainerRunFailure.None) =>
+        new(ContainerRunFlowStatus.Completed, Failed(outcome, failure), null, ContainerRunPostRun.NotAttempted);
+    private static OrdinaryContainerRunResult Failed(OrdinaryContainerRunFailure failure) =>
+        Failed(OrdinaryContainerRunOutcome.Refused, failure);
+    private static OrdinaryContainerRunResult Failed(
+        OrdinaryContainerRunOutcome outcome,
+        OrdinaryContainerRunFailure failure = OrdinaryContainerRunFailure.None) =>
+        new(outcome, failure, null, null, null);
+}
