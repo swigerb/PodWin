@@ -531,6 +531,59 @@ criteria, closes #32, or authorizes implementation/release or another live probe
 - Read repository facts from exact-tree exports or `git show origin/main:<path>`, not from an older local checkout.
 - The self-hosted runner shares the owner's interactive desktop, so native smoke can fail with a foreground refusal. A rerun or the PR run on the same tree settles it; record it as environmental, as earlier native-keyboard guidance says.
 
+### 2026-12-15: 1.4.1 hotfix and 1.5.0 completion drive
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+Owner authorizations, in order. Each is direction, not evidence: none closes an issue, waives a gate or enables a feature.
+
+1. **#284 localization repair: authorized.** The held 1.4.1 documentation candidate (`a74747df`, base `b09de283`) regressed the About "Qualified SDK routes" instructions in de-DE, es-ES, fr-FR and ja-JP, which no longer name their own locale's session-events and running-state controls. Assign an eligible **new** writer and enforce every prior lockout: Brett, Lambert, both Ash instances, Dallas (retired from #284) and Parker (ineligible) may not edit or advise. Restore the exact control names from each locale's existing resources and add a table-driven parity test shown RED on the rejected tree and GREEN after. Only en-US is packaged; the defect is in maintained resources.
+2. **#262 / #150 private archive staging: adjudicated.** Replace the blocked parent-swap procedure with handle-pinned Win32 staging.
+   - Stage into a unique per-operation folder under a PodWin-owned private directory with a restricted DACL (current user and SYSTEM, inheritance disabled).
+   - Open the source with `CreateFileW` and `FILE_FLAG_OPEN_REPARSE_POINT`, read-only with a deny-write share. Reject any reparse point or non-disk object from the opened handle (`GetFileInformationByHandleEx` with `FileAttributeTagInfo`, and `GetFileType`), then stream-copy from that handle into a `CREATE_NEW` staged file.
+   - Replace the blocked parent-swap test with an unprivileged NTFS junction test plus handle-rejection tests. Do not widen access or weaken the gate. Resolve the Slice-B contract blocker. The #150 production route stays disabled until owner x64 proof.
+3. **#228 200% text-scale harness: authorized for Wave 3 only.** Not touched during Wave 1. Assign an eligible new writer; Dallas and Brett stay locked out. Prove scale-aware behavior and focus-visual mutation (red before green) before rerunning affected lanes.
+4. **#19 / #258 / #260 dark allowlisting: authorized to continue.** Deny-all stays the default and `SandboxEgressFeature.IsEnabled` stays `false`; there is no enablement flip. Dark validation destinations: `github.com`, `api.github.com`, `objects.githubusercontent.com`, `mcr.microsoft.com`, `ghcr.io`, `registry-1.docker.io`, `registry.npmjs.org`, `api.nuget.org`, `pypi.org`. Private RFC 1918, loopback, link-local and metadata (`169.254.169.254`) targets are blocked by default; private and enterprise allowlisting is deferred.
+5. **Release boundaries.**
+   - **1.4.1 (hotfix):** the #284 repair plus the 1.4.1 version and release-notes bump only. No 1.5.0 feature code.
+   - **1.5.0:** #270, #153, #148/#265, #19/#258/#260 (dark), #262/#150 (gated until owner proof), #282, owner qualification of #91/#92/#151, and Wave 3 native-smoke stabilization (#228, #223 and children). The UI stays en-US only (#57 deferred pending native-speaker review), ARM64 runtime stays gated (#20), and #152 waits for #153, #150, #148 and #19.
+   - **Post-1.5.0:** #9, #15, #12, #10/#17 (Start at sign-in stays opt-in and off by default; WSLc sessions are never removed silently), #14, #18, #20, #57, #152 and epics #1-#5.
+
+Standing invariants for the drive:
+
+- One development writer at a time. Read-only audits, test-plan preparation and Scribe documentation may run in parallel.
+- Every change gets an independent review of its exact head from someone who did not write or advise on it. A rejected tree or an earlier CI run is never evidence for a new tree.
+- Automation never mutates real WSL/WSLc state. Hosted CI, unit tests and fake journeys are not evidence of real WSLc 3.1.0 behavior, physical ARM64, native accessibility or production enablement.
+- No speculative fix or stress loop for #230.
+- Owner-only: tags, GitHub releases, Store and Partner Center submission, signing outside protected CI, real-host WSLc mutation, and closing any issue whose owner qualification is unmet.
+
+Casting record: `.squad/orchestration-log/` does not exist in this repository, so the lockout roster comes from the #284 and #228 issue histories and the coordinator's evidence ledger. For #284 the eligible new writer is the `PodWin Builder` profile (`.github/agents/podwin-builder.agent.md`), which has no #284 history; every earlier #284 author and reviewer instance is excluded from writing, advising and reviewing the repair. For #228, Dallas and Brett remain locked out (rejected candidate `49d47819`).
+
+### 2026-12-15: Lock PodWin to Microsoft Store-only distribution
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted. Supersedes the Direct, signing and WinGet items in the earlier 2026-12-15 post-1.5.0 list.
+
+1. **Channel lock.** The Microsoft Store (`MightyB.PodWin`, Store ID `9P48Q1CXZ8KH`) is the sole supported public distribution channel. CLI installation is served only through the Store source: `winget install --id 9P48Q1CXZ8KH --source msstore`. Direct or standalone installers, Authenticode and Azure Artifact Signing, and community `winget-pkgs` distribution are permanently out of scope.
+2. **Closures (not completions).** #9 (Direct code signing), #15 (WinGet community distribution) and the Direct distribution epic #4 are closed as not planned: zero third-party signing overhead, the Store signs the package, and `winget --source msstore` covers CLI installs. None of their acceptance criteria was met. #10 moves from #4 to the Store epic #5.
+3. **Scope narrowing.**
+   - **#284 / 1.4.1 (Wave 1):** only the #284 repair plus 1.4.1 Microsoft Store release prep. No Direct-channel cleanup in Wave 1. The local unsigned x64 MSIX build is for owner pre-submission qualification in the Hyper-V VM `PodWin-WSLc-310`, not a public artifact.
+   - **#265:** the channel matrix is Microsoft Store only; the Direct fake-journey requirement is dropped.
+   - **#10:** Microsoft Store clean-machine and profile lifecycle (install, update, Reset, uninstall). Start at sign-in stays opt-in and off by default, Store `LocalFolder` holds app state and settings only, and WSLc sessions are never deleted silently.
+   - **#7 and #1:** Direct cells and requirements are removed; the Store x64 and Store ARM64 qualification matrices stay.
+   - **#12, #17, #18 and #5** remain active Store distribution gates.
+4. **Wave 2 cleanup slice (after 1.4.1 ships), tracked in #288.** One cleanly scoped change retires or archives the Direct-installer, Velopack and community-WinGet build workflows, manifest templates, and docs and README references, so the repository and the `podwin.app` copy checklist make no untruthful Direct-channel claim. Independent exact-head review and the single-writer rule apply. Removing Velopack, `DirectUpdates` or `DirectStartup` application code is not named by the decision and needs an explicit scope call first.
+
+### 2026-12-15: Pin the .NET SDK exactly (no roll-forward)
+
+**By:** Squad coordinator (CI blocker on PR #286; independent review required)
+**Status:** Proposed until the delta review approves
+
+The hosted `windows-2025-vs2026` image `20261213.340.1` preinstalled SDK 11.0.101 and dropped 11.0.100. `global.json` used `rollForward: latestPatch`, so CI resolved 11.0.101, whose bundled runtime pack is 11.0.1. `tools\Generate-ThirdPartyNotices.ps1 -Check` then reported `THIRD_PARTY_NOTICES.txt` stale (it records the 11.0.0 self-contained runtime) and the Native validation job stopped before any test ran.
+
+Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 restores `Microsoft.NETCore.App.Runtime.win-x64 [11.0.1, 11.0.1]` and fails it. `global.json` now uses `rollForward: disable`, so builds use exactly 11.0.100 and keep the self-contained runtime that 1.4.0 shipped (11.0.0). Moving to a newer runtime is a deliberate, separately reviewed change: update `global.json`, regenerate the notices and qualify the new runtime. It is not a side effect of a runner image update.
+
 ## Governance
 
 - All meaningful changes require team consensus

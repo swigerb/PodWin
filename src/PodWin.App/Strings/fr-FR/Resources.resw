@@ -520,7 +520,7 @@
     <value>Non vérifié</value>
   </data>
   <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve">
-    <value>La combinaison vérifiée du PC, du canal et de la version permet cette action.</value>
+    <value>Ce PC, ce canal et cette version de WSLc prennent cette action en charge.</value>
   </data>
   <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve">
     <value>L'observation requise de la version de WSLc n'est pas encore disponible.</value>
@@ -2761,24 +2761,24 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Notes de version</value>
   </data>
   <data name="AboutNotesSupportedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.3 et 3.0.4</value>
+    <value>WSLc 3.0.3 ou ultérieur</value>
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
-    <value>Ces versions client WSLc ont été examinées pour vérifier leur compatibilité.</value>
+    <value>PodWin nécessite WSLc 3.0.3 ou ultérieur et a été testé avec WSLc 3.0.3 à 3.0.5. Les versions WSLc plus récentes fonctionnent.</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.5 sur l'hôte x64 qualifié</value>
-    <comment>Release notes group title; version numbers must stay unchanged.</comment>
+    <value>Routes SDK prises en charge</value>
+    <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Avec le client 3.0.5 sur un hôte qualifié exécutant Windows 11 24H2, 25H2 ou 26H2 (builds 26100, 26200 ou 26300), x64, PodWin peut découvrir des sessions, lire l'inventaire, inspecter les détails des conteneurs et des images, suivre les journaux de conteneur de façon limitée, lire les listes de réseaux et leurs données d'inspection, et lire les listes et les détails des volumes dans les versions Direct et Store. Ouvrez Observer les événements de la session depuis le menu volant de l’état de session dans la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs au démarrage ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session appartenant à PodWin ou son propriétaire change, la boîte de dialogue indique que l’observation est déconnectée et que la chronologie est incomplète. Les deux versions peuvent gérer leur session appartenant à PodWin (créer, reconnecter, vérifier l’état, mettre fin et fermer), extraire des images et utiliser la route de bac à sable d’agent qualifiée. Les lectures de liste et d’inspection des réseaux sont prises en charge dans l’une ou l’autre version une fois que la session appartenant au canal est confirmée en cours d’exécution. Sur WSLc 3.0.5, la suppression de volume fonctionne uniquement sur les builds x64 qualifiées 26100, 26200 et 26300 ; les actions ordinaires sur les conteneurs restent indisponibles. Sur Windows 11 24H2 et 25H2 (builds 26100 et 26200), les routes SDK de session appartenant à PodWin, d’extraction d’image et de bac à sable d’agent nécessitent le runtime WSLc 3.0.5 installé ; les runtimes installés 3.0.3 et 3.0.4 restent qualifiés pour ces routes SDK uniquement sur la build 26300. Les lectures CLI restent indépendantes du runtime installé.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « WSLc est plus récent que les versions testées » pour un client plus récent que 3.0.5. Les versions WSLc plus récentes ne sont jamais bloquées. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte, à Arm64 et au canal s’appliquent. Sur Arm64, toutes les opérations WSLc restent indisponibles. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalées ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. Les builds Direct et Store peuvent gérer la session détenue par PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge dans les deux builds après confirmation que cette session détenue par le canal est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent x64 et les builds 26100, 26200 ou 26300 de Windows 11. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. Sur le build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent x64, Windows 11 build 22621 ou ultérieur et le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
-    <value>Autres versions de WSLc</value>
+    <value>Versions WSLc absentes, mal formées ou anciennes</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>Non prises en charge. Elles ne peuvent pas ouvrir de sessions.</value>
+    <value>Seules les versions WSLc absentes, mal formées ou antérieures à 3.0.3 sont refusées par PodWin, avec le motif affiché. Les versions plus récentes fonctionnent.</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>Configuration système requise</value>
@@ -3535,7 +3535,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Les mutations de conteneur ne sont pas disponibles : {0}</value>
   </data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
-    <value>Les mutations de conteneur nécessitent une version validée du client WSLc.</value>
+    <value>Les mutations de conteneur nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
     <value>Le conteneur n'est pas formellement arrêté et ne peut pas être démarré.</value>

@@ -383,6 +383,35 @@ public sealed class LocalizationTests
     }
 
     [Theory]
+    [InlineData("en-US", "SessionEventsAction.Content")]
+    [InlineData("en-US", "SessionEventsStart")]
+    [InlineData("en-US", "OwnedSessionStateRunning")]
+    [InlineData("de-DE", "SessionEventsAction.Content")]
+    [InlineData("de-DE", "SessionEventsStart")]
+    [InlineData("de-DE", "OwnedSessionStateRunning")]
+    [InlineData("es-ES", "SessionEventsAction.Content")]
+    [InlineData("es-ES", "SessionEventsStart")]
+    [InlineData("es-ES", "OwnedSessionStateRunning")]
+    [InlineData("fr-FR", "SessionEventsAction.Content")]
+    [InlineData("fr-FR", "SessionEventsStart")]
+    [InlineData("fr-FR", "OwnedSessionStateRunning")]
+    [InlineData("ja-JP", "SessionEventsAction.Content")]
+    [InlineData("ja-JP", "SessionEventsStart")]
+    [InlineData("ja-JP", "OwnedSessionStateRunning")]
+    public void AboutQualifiedNotesNameTheLocalesOwnControlLabels(string locale, string labelKey)
+    {
+        var values = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var label = values[labelKey];
+        var body = values["AboutNotesQualifiedBody.Text"];
+
+        Assert.False(string.IsNullOrWhiteSpace(label), $"{locale}: {labelKey} is empty.");
+        Assert.False(string.IsNullOrWhiteSpace(body), $"{locale}: AboutNotesQualifiedBody.Text is empty.");
+        Assert.True(body.Contains(label, StringComparison.Ordinal),
+            $"{locale}: AboutNotesQualifiedBody.Text must contain {labelKey} '{label}'.");
+    }
+
+    [Theory]
     [InlineData("es-ES", "Alt+Left goes back.", "Alt+Izquierda retrocede.")]
     [InlineData("fr-FR", "Alt+Left goes back.", "Alt+Gauche revient en arrière.")]
     [InlineData("ja-JP", "Alt+Left goes back.", "Alt+左 で戻ります。")]
@@ -2950,7 +2979,7 @@ public sealed class LocalizationTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotesUpdates");
         Assert.Equal("{x:Bind ViewModel.ShowsDirectUpdateNotes}", (string?)updates.Attribute("Visibility"));
         Assert.Contains("3.0.3", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
-        Assert.Contains("3.0.4", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
+        Assert.Contains("or later", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
         Assert.Contains("x64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
         Assert.Contains("ARM64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
         Assert.Equal("Compose files", resources["AboutNotesComposeHeader.Text"]);
