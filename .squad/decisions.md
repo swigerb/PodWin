@@ -584,6 +584,24 @@ The hosted `windows-2025-vs2026` image `20261213.340.1` preinstalled SDK 11.0.10
 
 Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 restores `Microsoft.NETCore.App.Runtime.win-x64 [11.0.1, 11.0.1]` and fails it. `global.json` now uses `rollForward: disable`, so builds use exactly 11.0.100 and keep the self-contained runtime that 1.4.0 shipped (11.0.0). Moving to a newer runtime is a deliberate, separately reviewed change: update `global.json`, regenerate the notices and qualify the new runtime. It is not a side effect of a runner image update.
 
+### 2026-12-15: Raw qualification evidence goes under a root-level evidence/ folder
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- Raw qualification evidence branches write verbatim reports, logs and screenshots to `evidence/arm64/<date>-<sha>/` at the repository root (for example `evidence/arm64/2026-12-15-50c3759/`), never under `docs/`.
+- Reason: `DocsContractTests.StoreVersionPinListIsComplete` (`tests/PodWin.Core.Tests/DocsContractTests.cs:2142-2174`) scans `tools/`, `tests/`, `src/` and `docs/` for the current Store version literal (`1.4.1.0` today). It requires the set of files that contain it (minus three named exclusions, plus the always-included `Directory.Build.props`) to equal the runbook pin list exactly, so verbatim logs under `docs/` fail it. Five of the 122 files in the 2026-12-15 ARM64 evidence set contain the literal. Reproduced at `50c3759` (a targeted docs-contract run reported 1 failed, 78 passed with the evidence folder copied into a clean clone) and at dev `7f62e636`, where the same folder under `docs/evidence/` failed only that test.
+- Verified at dev `7f62e636`: no current test, CI script, build or packaging input enumerates a root-level `evidence/` folder. Repository-scanning tests are scoped to `src/`, `tests/`, `tools/`, `docs/`, workflows or named files, and none uses `git ls-files` or a root-wide glob. With the same 122 evidence files placed at `evidence/arm64/2026-12-15-50c3759/`, the full Core suite (7,762 tests) produced no scanner or Store-pin failure. A new root-wide scanner, tracked-file inventory or file-type check must account for `evidence/`, and evidence folders must not contain project files, because CI cache keys hash `**/*.csproj`.
+- The branch `evidence/arm64-qual-50c3759` (`d0d90140`) predates this convention and keeps its `docs/evidence/arm64/2026-12-15-50c3759/` layout unless the owner asks otherwise. Do not open a pull request from it.
+
+### 2026-12-15: ARM64 stays gated on dev and main during #20 qualification
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- `qual/arm64-wslc-probe` (`7bc37db2`, based on dev `7f62e636`) lifts only the ARM64 architecture gate so the owner's physical ARM64 device can run the real WSLc 3.1.0 qualification for #20. It is qualification-only: it is never merged or cherry-picked, and no pull request is opened from it. The Windows-build and SDK-review gates (`UnreviewedSdkWindowsBuild`) are unchanged there.
+- `dev` and `main` stay ARM64-gated until #20 evidence from that branch passes independent review. Any later ARM64 enablement is a separate, reviewed change.
+
 ## Governance
 
 - All meaningful changes require team consensus
