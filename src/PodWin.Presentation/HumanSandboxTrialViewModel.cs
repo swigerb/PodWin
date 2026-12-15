@@ -181,6 +181,12 @@ public sealed partial class HumanSandboxTrialViewModel(
                 Status = strings.GetString("HumanSandboxTrialCanceled");
                 return;
             }
+            // Consent can outlast qualification; recheck the live provider before any dispatch.
+            if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } lost)
+            {
+                SetError(lost);
+                return;
+            }
             await RunConfirmedAsync(proposal, confirmed, token);
         }
         catch (OperationCanceledException)
@@ -243,6 +249,12 @@ public sealed partial class HumanSandboxTrialViewModel(
             return;
         }
         token.ThrowIfCancellationRequested();
+        // Inventory can outlast qualification; recheck the live provider before any approval or dispatch.
+        if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } lostAfterInventory)
+        {
+            SetError(lostAfterInventory);
+            return;
+        }
         var createApproval = SandboxUserApproval.ForCreate(proposal.Config);
         createDispatched = true;
         Sandbox = await human!.CreateAsync(createApproval, token);
