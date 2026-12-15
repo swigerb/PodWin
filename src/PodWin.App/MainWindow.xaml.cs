@@ -1060,17 +1060,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         HostArchitecture.Current(),
         AppServices.DistributionChannel);
 
-    // The NativeSmoke build evaluates Run capability against the synthetic scenario context; production keeps
-    // the real context. The smoke branch reads no instance state, hence the CA1822 suppression.
-#pragma warning disable CA1822
-    private RuntimeCapabilityContext ContainerRunCapabilityContext() =>
-#if PODWIN_UI_SMOKE
-        NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);
-#else
-        ContainerCapabilityContext();
-#endif
-#pragma warning restore CA1822
-
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {
         var target = connectedSession ?? new RuntimeSession(0, "");
@@ -1160,7 +1149,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             owner.Target == connectedSession &&
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = isAvailable ? "" : strings.GetString("ContainerRunOutcomeRefusedCapabilityUnavailableMessage");
-        return new(strings, row.Image, target, ContainerRunCapabilityContext(), isAvailable, reason);
+        // The NativeSmoke build evaluates Run capability against the synthetic scenario context; production keeps
+        // the real context.
+#if PODWIN_UI_SMOKE
+        var context = NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);
+#else
+        var context = ContainerCapabilityContext();
+#endif
+        return new(strings, row.Image, target, context, isAvailable, reason);
     }
 
     private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)

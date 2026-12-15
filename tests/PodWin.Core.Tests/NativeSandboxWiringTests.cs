@@ -187,29 +187,20 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
-    public void ContainerRunCapabilityContextIsSmokeOnlyAndUsedOnlyByTheRunViewModel()
+    public void RunCapabilityContextOverrideIsSmokeOnlyAndConfinedToTheRunViewModel()
     {
         string window = ReadRepoFile("src", "PodWin.App", "MainWindow.xaml.cs").ReplaceLineEndings("\n");
-
-        var definition = Assert.Single(
-            System.Text.RegularExpressions.Regex.Matches(
-                window,
-                @"(?s)private RuntimeCapabilityContext ContainerRunCapabilityContext\(\) =>\n#if PODWIN_UI_SMOKE\n(?<smoke>.*?)#else\n(?<production>.*?)#endif\n"));
-        Assert.Contains(
-            "NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);",
-            definition.Groups["smoke"].Value);
-        Assert.Equal("ContainerCapabilityContext();", definition.Groups["production"].Value.Trim());
-        Assert.DoesNotContain("OrdinaryRunRelease", definition.Value);
-
         int start = window.IndexOf("private ContainerRunViewModel CreateContainerRunViewModel(", StringComparison.Ordinal);
         int end = window.IndexOf("private async Task<ContainerRunFlowResult> RunContainerAsync(", start, StringComparison.Ordinal);
         Assert.True(start >= 0 && end > start);
         string runViewModel = window[start..end];
-        Assert.Contains("ContainerRunCapabilityContext()", runViewModel);
-        Assert.DoesNotContain("ContainerCapabilityContext()", runViewModel);
-        Assert.Equal(
-            2,
-            System.Text.RegularExpressions.Regex.Count(window, @"(?<![.\w])ContainerRunCapabilityContext\(\)"));
+
+        Assert.Matches(
+            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason\);",
+            runViewModel);
+        Assert.DoesNotContain("OrdinaryRunRelease", runViewModel);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"ContainerRunCapabilityContext\("));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\("));
     }
 
     [Fact]
