@@ -35,10 +35,10 @@ failed**. Read the specific reason and any numeric HRESULT. The `Getting
 started requirements <user-guide.rst#getting-started>`_ distinguish the Direct
 and Store installation baselines. The SDK-owner probe applies in both builds
 to a qualified host on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or
-26300), x64. On builds 26100 and 26200, owned-session, image-pull, and
-agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed
-runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build
-26300. Read-only CLI operations need the reviewed client on Direct's
+26300), x64. On builds 26100 and 26200, owned-session, image-pull and
+agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later.
+On build 26300, installed runtimes 3.0.3 or later work for those routes.
+Read-only CLI operations need the WSLc client floor on Direct's
 Windows 11 22H2 or later floor (x64); the Store bundle has a build 26100 minimum
 and contains native x64 and Arm64 packages.
 On Arm64 PCs, PodWin runs natively, but every WSLc runtime operation remains
@@ -65,31 +65,26 @@ elevate or start a session as part of these checks.
   treat this as proof of no sessions.
 * **WSLc discovery failed** or **WSLc readiness is unknown:** Review setup
   guidance and retry. If it persists, use the local diagnostic evidence below.
-* **WSLc version is not reviewed:** Clients 3.0.3 and 3.0.4 are supported.
-  With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2
-  (builds 26100, 26200 or 26300), x64, PodWin
-  can discover sessions, read inventory, inspect container and image details,
-  follow bounded container logs, read network lists and inspect data, and read
-  volume lists and details in both Direct and Store builds. PodWin can read one
-  on-demand, session-wide resource usage snapshot of the running containers in
-  the exact PodWin-owned session after consent. This is a single snapshot with no
-  live, auto-refreshing, or streaming stats; runtime metrics that are not reported
-  are shown as "Not reported". Open Watch session events from the session status
-  flyout in the title bar. Choose Start watching in the dialog to start the stream;
-  events from before Start are not available. If the stream ends or fails, or the
-  PodWin-owned session or owner changes, the dialog marks the watch disconnected
-  and the timeline incomplete. Both builds can manage their
-  PodWin-owned session (create, reconnect, check state, terminate, and close),
-  pull images, and use the qualified agent-sandbox route. Network list and
-  inspect reads are supported in either build after that channel-owned session
-  is confirmed Running. On WSLc 3.0.5, volume removal works only on the
-  qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay
-  unavailable. On builds 26100 and 26200, installed runtime 3.0.5 is
-  required for the owned-session, image-pull, and agent-sandbox SDK routes;
-  installed runtimes 3.0.3 and 3.0.4 remain qualified for those routes only on
-  build 26300.
-  Consult setup guidance before changing versions, then retry. A newer version
-  is not automatically compatible; Connect remains unavailable.
+* **WSLc version is missing, malformed or older:** WSLc 3.0.3 or later is supported.
+  PodWin requires WSLc 3.0.3 or later. PodWin has tested WSLc 3.0.3 through 3.0.5.
+  Newer client versions work. After successful discovery, PodWin shows the informational
+  "WSLc is newer than tested" notice and never blocks. Only missing, malformed or
+  older-than-3.0.3 versions fail
+  closed with the reason shown. Host, channel and Arm64 gates are unchanged.
+  On Arm64, every WSLc operation remains unavailable.
+  PodWin can read one on-demand, session-wide resource usage snapshot of the
+  running containers in the exact PodWin-owned session after consent. This is
+  a single snapshot with no live, auto-refreshing, or streaming stats; runtime
+  metrics that are not reported are shown as "Not reported". Open Watch session
+  events from the session status flyout in the title bar. Choose Start watching
+  in the dialog to start the stream; events from before Start are not available.
+  If the stream ends or fails, or the PodWin-owned session or owner changes,
+  the dialog marks the watch disconnected and the timeline incomplete.
+  The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, SDK routes
+  require installed runtime 3.0.5 or later; on build 26300, installed runtimes
+  3.0.3 or later work. Ordinary container actions, image removal, network removal,
+  GPU, VHD volumes and SDK operations on 26100/26200 widen when the stated floor
+  is met; consent and ownership gates remain unchanged.
 * **No existing WSLc sessions:** Discovery succeeded but found none. Discovery
   cannot create one; **Create session** can, after you confirm its dialog. Review
   `Choose the intended runtime and session

@@ -37,10 +37,10 @@ are independent. A successful preview does not qualify SDK field parity.
 
 Ordinary Run admission is in-memory policy data, not an execution path, and
 ordinary Run is not available or qualified. Admission composes ``BuildPreview``
-and preserves all of its errors, so it currently requires a reviewed CLI client
-version through 3.0.4 even though later execution will be SDK-owned. The shared
-check is deliberately not widened; ordinary inventory and inspect retain their
-separate 3.0.5 read window.
+and preserves all of its errors. Ordinary Run admission uses the WSLc client
+floor 3.0.3 or later even though later execution is SDK-owned. Newer client
+versions do not block this policy check; ordinary inventory and inspect use the
+same client floor.
 
 Mounts
 ------
@@ -130,9 +130,9 @@ Health ``Command`` remains an explicitly unsupported exec-form vector.
 it is one literal ``--health-cmd`` argument, never inferred by joining argv.
 Neither it nor timing overrides can be combined with ``Disable``.
 Restart policies, privileged, and capability add/drop requests fail explicitly:
-the allowlisted 3.0.3/3.0.4 CLI commands do not expose those flags, even though
-the newer reference pin adds restart and capabilities. No newer runtime is
-implicitly allowlisted.
+CLI commands do not expose those flags, even though the newer reference pin
+adds restart and capabilities. Runtime 3.0.3 or later does not bypass these
+flag or route limitations.
 
 SDK mapping is not CLI mapping
 ------------------------------

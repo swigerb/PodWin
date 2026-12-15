@@ -248,8 +248,8 @@ public sealed class LocalizationTests
     public void TranslationParityAllowsJapaneseCompatibilityWithoutDockerClaim()
     {
         Assert.Empty(SyntheticParityErrors(
-            "These WSLc client versions have been reviewed for compatibility.",
-            "これらの WSLc クライアント バージョンは互換性を確認済みです。",
+            "PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.",
+            "PodWinにはWSLc 3.0.3以降が必要で、WSLc 3.0.3～3.0.5でテストされています。",
             "ja-JP",
             "AboutNotesSupportedBody.Text"));
     }
@@ -2950,7 +2950,7 @@ public sealed class LocalizationTests
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AboutReleaseNotesUpdates");
         Assert.Equal("{x:Bind ViewModel.ShowsDirectUpdateNotes}", (string?)updates.Attribute("Visibility"));
         Assert.Contains("3.0.3", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
-        Assert.Contains("3.0.4", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
+        Assert.Contains("or later", resources["AboutNotesSupportedHeader.Text"], StringComparison.Ordinal);
         Assert.Contains("x64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
         Assert.Contains("ARM64", resources["AboutNotesArchitectureBody.Text"], StringComparison.Ordinal);
         Assert.Equal("Compose files", resources["AboutNotesComposeHeader.Text"]);

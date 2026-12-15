@@ -519,7 +519,7 @@
     <value>未確認</value>
   </data>
   <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve">
-    <value>確認済みの PC、チャネル、バージョンの組み合わせでは、この操作が許可されています。</value>
+    <value>この PC、チャネル、および WSLc バージョンでは、この操作を実行できます。</value>
   </data>
   <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve">
     <value>WSLc バージョンの必要な観測結果がまだありません。</value>
@@ -2760,24 +2760,24 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>リリース ノート</value>
   </data>
   <data name="AboutNotesSupportedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.3 と 3.0.4</value>
+    <value>WSLc 3.0.3 以降</value>
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
-    <value>これらの WSLc クライアント バージョンは互換性を確認済みです。</value>
+    <value>PodWinにはWSLc 3.0.3以降が必要で、WSLc 3.0.3～3.0.5でテストされています。新しいWSLcバージョンは動作します。</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
-    <value>検証済みの x64 ホスト上の WSLc 3.0.5</value>
+    <value>WSLc 3.0.5 以降</value>
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>クライアント 3.0.5 を、Windows 11 24H2、25H2、または 26H2 (ビルド 26100、26200、または 26300) を実行する検証済みの x64 ホストで使用すると、PodWin の直接配布版と Store 版のどちらでも、セッションの検出、インベントリの取得、コンテナーとイメージの詳細の確認、取得量に上限を設けたコンテナー ログの追跡、ネットワークとボリュームの一覧および詳細の取得ができます。タイトル バーのセッション状態フライアウトから「セッション イベントを監視」を開きます。「監視を開始」をダイアログで選択してストリームを開始します。[監視を開始] より前のイベントは利用できません。ストリームが終了または失敗した場合、または PodWin が所有するセッションまたは所有者が変更された場合、ダイアログには監視が切断されたこととタイムラインが不完全であることが表示されます。どちらの版でも、その版の PodWin が所有するセッションの管理 (作成、再接続、状態の確認、終了、閉じる操作)、イメージのプル、検証済みの方法によるエージェント サンドボックスの利用が可能です。ネットワークの一覧と詳細は、その配布チャネルが所有するセッションが実行中であることを確認した後に取得できます。WSLc 3.0.5 でボリュームを削除できるのは、検証済みの x64 ビルド 26100、26200、26300 のみです。通常のコンテナー操作は引き続き使用できません。Windows 11 24H2 と 25H2 (ビルド 26100 と 26200) では、所有セッション、イメージのプル、エージェント サンドボックスで SDK を使うには、WSLc 3.0.5 ランタイムがインストールされている必要があります。ランタイム 3.0.3 と 3.0.4 でこれらの SDK 操作が検証済みなのは、ビルド 26300 のみです。CLI による読み取りは、インストール済みのランタイムには依存しません。</value>
+    <value>検出が成功すると、PodWinはクライアントが3.0.5より新しい場合に情報提供用の「WSLcはテスト済みのバージョンより新しいバージョンです」という通知を表示します。新しいWSLcバージョンはブロックされません。バージョンがない、形式が正しくない、または3.0.3より古い場合のみフェイルクローズします。ホスト、Arm64、チャネルのゲートは変更されません。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みのWSLcランタイム3.0.5以降が必要です。ビルド26300では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。SDKパッケージは3.0.3に固定されています。通常のコンテナー操作、イメージとネットワークの削除、GPU、VHDボリュームは指定された最低バージョンで利用範囲が拡張されます。同意と所有権のゲートは変更されません。Arm64では、すべてのWSLc操作を利用できません。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
-    <value>その他の WSLc バージョン</value>
+    <value>WSLcバージョンがない、形式が正しくない、または古い場合</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>サポート対象外です。セッションは開けません。</value>
+    <value>WSLcバージョンがない、形式が正しくない、または3.0.3より古い場合のみフェイルクローズし、理由を表示します。新しいバージョンは動作します。</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>システム要件</value>
@@ -3534,7 +3534,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>コンテナーを変更する操作を利用できません: {0}</value>
   </data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
-    <value>コンテナーを変更するには、レビュー済みのバージョンの WSLc クライアントが必要です。</value>
+    <value>コンテナーを変更するには、WSLc クライアント 3.0.3 以降が必要です。</value>
   </data>
   <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
     <value>コンテナーが確実に停止していないため、開始できません。</value>

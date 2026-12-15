@@ -173,7 +173,7 @@
   <data name="EnvironmentCapabilityStatusNeedsOwner" xml:space="preserve"><value>Needs a confirmed running owner</value></data>
   <data name="EnvironmentCapabilityStatusNotQualified" xml:space="preserve"><value>Not qualified</value></data>
   <data name="EnvironmentCapabilityStatusNotChecked" xml:space="preserve"><value>Not checked</value></data>
-  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve"><value>The reviewed PC, channel, and version combination admits this action.</value></data>
+  <data name="EnvironmentCapabilityReasonReviewed" xml:space="preserve"><value>This PC, channel, and WSLc version support this action.</value></data>
   <data name="EnvironmentCapabilityReasonNotObserved" xml:space="preserve"><value>The required WSLc version observation is not available yet.</value></data>
   <data name="EnvironmentCapabilityReasonVersion" xml:space="preserve"><value>The observed WSLc version is not qualified for this action.</value></data>
   <data name="EnvironmentCapabilityReasonHost" xml:space="preserve"><value>This Windows, architecture, or distribution combination is not qualified.</value></data>
@@ -1001,24 +1001,24 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Release notes</value>
   </data>
   <data name="AboutNotesSupportedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.3 and 3.0.4</value>
+    <value>WSLc 3.0.3 or later</value>
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
-    <value>These WSLc client versions have been reviewed for compatibility.</value>
+    <value>PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. Newer WSLc versions work.</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.5 on the qualified x64 host</value>
+    <value>WSLc 3.0.5 or later</value>
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.</value>
+    <value>After successful discovery, PodWin shows the informational "WSLc is newer than tested" notice for a client newer than 3.0.5. It never blocks newer WSLc versions. Only missing, malformed or older-than-3.0.3 versions fail closed. Host, Arm64 and channel gates are unchanged. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both builds can manage their PodWin-owned session, pull images and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. The exact SDK package remains 3.0.3. Ordinary container actions, image removal, network removal, GPU and VHD volumes widen at the stated floors; consent and ownership gates remain unchanged. On Arm64, every WSLc operation remains unavailable.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
-    <value>Other WSLc versions</value>
+    <value>Missing, malformed or older WSLc versions</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>Unsupported. They cannot open sessions.</value>
+    <value>Only missing, malformed or older-than-3.0.3 WSLc versions fail closed, with the reason shown. Newer versions work.</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>System requirements</value>
@@ -1414,7 +1414,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainersActionUnavailableArm64" xml:space="preserve"><value>Container mutations are unavailable on ARM64.</value></data>
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve"><value>Connect to the same session that supplied this container inventory.</value></data>
   <data name="ContainersActionUnavailableCapability" xml:space="preserve"><value>Container mutations are unavailable: {0}</value></data>
-  <data name="ContainersActionUnavailableClient" xml:space="preserve"><value>Container mutations require a reviewed WSLc client version.</value></data>
+  <data name="ContainersActionUnavailableClient" xml:space="preserve"><value>Container mutations require WSLc client 3.0.3 or later.</value></data>
   <data name="ContainersActionUnavailableNotStopped" xml:space="preserve"><value>The container is not positively stopped and cannot be started.</value></data>
   <data name="ContainersActionUnavailableNotRunning" xml:space="preserve"><value>The container is not running and cannot be stopped.</value></data>
   <data name="ContainersActionFailed" xml:space="preserve"><value>The container action failed.</value></data>

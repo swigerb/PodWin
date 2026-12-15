@@ -26,11 +26,11 @@ Getting started
   `official WSLc setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
   does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
-* **Supported WSLc clients:** This version supports WSLc clients 3.0.3 and 3.0.4.
-* **Qualified WSLc 3.0.5:** With client 3.0.5 on a qualified host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64, PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network lists and inspect data, and read volume lists and details in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
+* **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. Newer WSLc versions work, and successful discovery shows the informational "WSLc is newer than tested" notice without blocking.
+* **Qualified WSLc versions:** PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network and volume data, and manage a PodWin-owned session on qualified x64 hosts in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
-* **Volume and SDK limits:** On WSLc 3.0.5, volume removal works only on the qualified x64 builds 26100, 26200 and 26300; ordinary container actions stay unavailable. On Windows 11 24H2 and 25H2 (builds 26100 and 26200), owned-session, image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5 runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK routes only on build 26300. CLI reads remain independent of the installed runtime.
-* **Other client versions:** With another client version, PodWin explains the mismatch and does not create the owned session or pull images.
+* **Volume and SDK scope:** Ordinary container actions, image removal, network removal, GPU and VHD volumes are available when the client or installed runtime meets the floor. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. The SDK package remains pinned to 3.0.3. CLI reads remain independent of the installed runtime.
+* **Missing, malformed or older WSLc versions:** Only missing, malformed or older-than-3.0.3 client and runtime versions fail closed, with the reason shown. The host, Arm64 and channel gates remain unchanged.
 * **Runtime requirements:** Read-only discovery and inventory use the supported WSLc client. Owned-session operations (create, reconnect, check state, and terminate) also require the pinned SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment is not proof that the runtime is healthy.
 
 * **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
@@ -482,9 +482,8 @@ disables it with a reason when containers use the volume (``Delete is unavailabl
 because N container(s) use this volume.``), when usage cannot be verified, or when
 the device or WSLc capability does not allow it.
 
-Delete is available with WSLc 3.0.3 or 3.0.4 on x64, Windows 11 build 22621 or
-later. With WSLc 3.0.5, Delete is available only on x64 builds 26100, 26200 and
-26300. It remains unavailable on Arm64. This limit applies only to Delete; it
+Delete is available for unused volumes when WSLc 3.0.3 or later is observed on
+a qualified x64 host. It remains unavailable on Arm64. This limit applies only to Delete; it
 does not change where volume reads are available.
 
 Before anything runs, PodWin shows **Delete volume {name}?** with the volume,
@@ -869,19 +868,18 @@ Limits
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
 * Volumes support listing and inspection. Delete is available only for unused
-  volumes. WSLc 3.0.3 and 3.0.4 work on x64 Windows 11 build 22621 or later;
-  WSLc 3.0.5 works only on x64 builds 26100, 26200 and 26300. Delete remains
+  volumes. WSLc 3.0.3 or later supports Delete on qualified x64 hosts. Delete remains
   unavailable on Arm64. Creating volumes, removing
   in-use volumes, force removal, pruning, and VHDX or disk reclamation are
   unavailable. Networks support separately gated reads and exact-name-confirmed
-  Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or 3.0.4.
-* WSLc client 3.0.5 CLI reads require Windows 11 24H2, 25H2 or 26H2 (builds
-  26100, 26200 or 26300), x64. On builds 26100 and 26200, owned-session,
-  image-pull, and agent-sandbox SDK routes require the installed WSLc 3.0.5
-  runtime; installed runtimes 3.0.3 and 3.0.4 remain qualified for those SDK
-  routes only on build 26300. On WSLc 3.0.5, volume removal works only on the
-  qualified x64 builds 26100, 26200 and 26300; ordinary container actions remain
-  unavailable.
+  Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or later.
+* WSLc 3.0.3 or later is supported; 3.0.3 through 3.0.5 has been tested. Newer
+  versions work and show an informational notice after successful discovery.
+  Missing, malformed or older-than-3.0.3 versions fail closed. On builds 26100
+  and 26200, owned-session, image-pull and agent-sandbox SDK routes require
+  installed runtime 3.0.5 or later; on build 26300, installed runtimes 3.0.3 or
+  later work. Ordinary container actions, image removal, network removal, GPU,
+  VHD volumes and SDK operations on 26100/26200 widen at the stated floors.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

@@ -4,6 +4,17 @@ Inspect fixture provenance
 EscapedDescendantFixture.canonical.txt is the canonical whole setup region,
 including both scripts and every launcher/identity Replace chain.
 
+WSLc 3.1.0 tagged fixtures
+-------------------------
+
+The ``info-3.1.0.json``, ``container-inspect-3.1.0.json`` and
+``events-3.1.0.json`` fixtures are original synthetic data, not captured output.
+They are pinned to the microsoft/WSL tag 3.1.0, commit
+``abb47e97b490c78ceefb931a824c52c3d0a47fb7``. They represent the additive
+``RestartCount`` field described by microsoft/WSL PR 42071 and the image-event
+``status`` and ``id`` fields described by PR 42116. A tag reference is not proof
+of installed-binary equivalence.
+
 WSLc 3.0.5 tagged fixtures
 -------------------------
 

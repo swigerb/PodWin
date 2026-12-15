@@ -12,41 +12,41 @@ Windows 11 22H2 or later; .NET SDK 11.0.100 for development. The .NET 11
 runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
-Owned-session, image-pull, and agent-sandbox SDK routes use installed WSLc 3.0.3
-or 3.0.4 on build 26300, or installed WSLc 3.0.5 on builds 26100, 26200 or
-26300, at the standard Microsoft WSL location. With client 3.0.5 on a qualified
-host running Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300),
-x64, PodWin can discover sessions, read inventory,
-inspect container and image details, follow bounded container logs, read
-network lists and inspect data, and read volume lists and details in both
-Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both builds can manage their PodWin-owned session (create, reconnect,
-check state, terminate, and close), pull images, and use the qualified
-agent-sandbox route. Network list and inspect reads are supported in either
-build after that channel-owned session is confirmed Running. On WSLc 3.0.5,
-volume removal works only on the qualified x64 builds 26100, 26200 and 26300;
-ordinary container actions stay unavailable. This baseline reflects
-reviewed output contracts, not a claim that every feature requires that runtime
-version. On builds 26100 and 26200, owned-session, image-pull, and agent-sandbox
-SDK routes require the installed WSLc 3.0.5 runtime. Installed runtimes 3.0.3
-and 3.0.4 remain qualified for SDK routes only on build 26300; CLI reads remain
-independent of the installed runtime.
+PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
+Newer WSLc client and runtime versions work. After successful discovery, PodWin
+shows the informational "WSLc is newer than tested" notice; it never blocks.
+Only missing, malformed or older-than-3.0.3 versions fail closed. Host, x64/Arm64
+and channel gates are unchanged; every WSLc operation remains unavailable on Arm64.
+
+At the standard Microsoft WSL location, the SDK package remains pinned to 3.0.3.
+On x64 builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK
+routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed
+runtimes 3.0.3 or later work for those routes. PodWin can discover sessions, read
+inventory, inspect containers and images, follow bounded container logs and read
+network and volume inventories on qualified hosts. CLI reads are independent of
+the installed runtime. Ordinary container actions, image removal, network removal,
+GPU, VHD volumes and SDK operations on 26100/26200 use the widened availability
+floors; consent and ownership gates remain.
+PodWin can read one on-demand, session-wide resource usage snapshot of the running
+containers in the exact PodWin-owned session after consent. This is a single
+snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
+are not reported are shown as "Not reported". Open Watch session events from the
+session status flyout in the title bar. Choose Start watching in the dialog to
+start the stream; events from before Start are not available. If the stream ends
+or fails, or the PodWin-owned session or owner changes, the dialog marks the watch
+disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
 Core's ``RuntimeCapabilities.Evaluate`` returns operation routes (CLI or SDK owner)
 and all unavailable reasons for view models, without probing or changing runtime
-state. CLI client 3.0.3/3.0.4, installed runtime 3.0.3/3.0.4, and SDK package
-3.0.3 are independently allowlisted
-(including zero-revision forms); malformed, older, and unreviewed newer versions
-fail closed. CLI client 3.0.5 is allowlisted for the reviewed read operations
-on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64 and a
-known Direct or Store channel. Installed runtime 3.0.5 is allowlisted for Direct-
-and Store-owned environment management and image pull on those hosts. On
-builds 26100 and 26200, SDK-owner operations that require an installed runtime
-accept only 3.0.5; installed 3.0.3 and 3.0.4 remain SDK-qualified only on build
-26300. Volume removal additionally accepts client 3.0.5 only on those three
-reviewed x64 builds; network removal and other operations keep the 3.0.3/3.0.4
-gate. SDK routes require both the installed-runtime and package gates,
-not CLI presence; CLI routes require the client gate, not SDK/runtime knowledge.
+state. CLI client and installed runtime versions are accepted at floor 3.0.3 or later,
+including zero-revision forms. Only missing, malformed, prerelease-shaped or
+older-than-3.0.3 versions fail closed. Newer client versions do not block CLI reads,
+mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
+installed runtime 3.0.5 or later; on build 26300, installed runtime 3.0.3 or later
+works for those routes. The exact SDK package pin remains 3.0.3. Ordinary container
+actions, image removal, network removal, GPU, VHD volumes and SDK operations widen
+at the stated floors; consent and ownership gates remain unchanged.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
 version metadata), never by copying the client or package version. Pass ``null``
@@ -1032,7 +1032,7 @@ Networks
 
 The Networks page reads the owned session after a consented Check state read.
 Delete requires the exact target name to be confirmed, an x64 host, and WSLc CLI
-3.0.3 or 3.0.4 (the ``reviewedMaxPatch`` range). Network creation and pruning
+3.0.3 or later (the supported floor). Network creation and pruning
 remain unavailable. A connected read supplies fresh attachment evidence immediately
 before the Delete plan is executed.
 
