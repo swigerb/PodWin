@@ -211,7 +211,7 @@ public sealed class ContainerRunOptionTests
 
     public static IEnumerable<object[]> UnreviewedContexts()
     {
-        yield return [Known with { ClientVersion = "3.0.5" }];
+        yield return [Known with { ClientVersion = "3.0.2" }];
         yield return [Known with { ClientVersion = null }];
         yield return [Known with { SdkPackageVersion = null }];
         yield return [Known with { Architecture = RuntimeArchitecture.Arm64 }];

@@ -318,6 +318,21 @@ public sealed class NativeSmokeOwnedSessionTests
         }
     }
 
+    [Fact]
+    public async Task NewerWslcSmokeArgumentUsesTheNewerClientVersion()
+    {
+        var fake = FromArguments([NewerWslcArgument]);
+
+        var result = await fake.RunAsync(["info", "--format", "json"], default);
+        var environment = WslcJson.ParseEnvironment(result.StandardOutput);
+
+        Assert.Equal("3.1.0", environment.ClientVersion);
+        Assert.True(environment.MeetsBaseline);
+        Assert.True((await fake.CheckAsync(RuntimeOperation.Discover, default)).IsReady);
+        Assert.Throws<ArgumentException>(() =>
+            FromArguments([NewerWslcArgument, PrerequisiteRetryArgument]));
+    }
+
     private static (NativeSmokeRuntime Fake, OwnedSessionService Service, SessionLaunchFlowViewModel Flow) Compose(
         string argument)
     {

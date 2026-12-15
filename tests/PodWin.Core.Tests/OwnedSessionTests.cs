@@ -3161,7 +3161,8 @@ public sealed class OwnedSessionTests
     [Theory]
     [InlineData("3.0.5", true)]
     [InlineData("3.0.4", true)]
-    [InlineData("3.0.6", false)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.0.2", false)]
     public async Task SandboxScopeUsesTheSandboxClientReviewBeforeAllocatingAnything(string client, bool allowed)
     {
         var storage = new Storage();

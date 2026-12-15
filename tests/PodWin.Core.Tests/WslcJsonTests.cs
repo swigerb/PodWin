@@ -38,9 +38,11 @@ public sealed class WslcJsonTests
     [InlineData("3.0.4.0", true)]
     [InlineData("3.0.5", true)]
     [InlineData("3.0.5.0", true)]
-    [InlineData("3.0.5.1", false)]
-    [InlineData("3.0.6", false)]
-    [InlineData("4.0.0", false)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("3.1.0.0", true)]
+    [InlineData("4.0.0", true)]
     public void RuntimeBaselineIsExplicit(string version, bool expected) =>
         Assert.Equal(expected, new RuntimeEnvironment(version, "3", []).MeetsBaseline);
 

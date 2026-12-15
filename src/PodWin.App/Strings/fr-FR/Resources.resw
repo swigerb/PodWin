@@ -1290,6 +1290,14 @@
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>Paramètres</value>
   </data>
+  <data name="RuntimeVersionNotice.Title" xml:space="preserve">
+    <value>WSLc est plus récent que les versions testées</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
+  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
+    <value>WSLc {0} est plus récent que les versions avec lesquelles PodWin a été testé (3.0.3 à 3.0.5). Vous pouvez continuer à utiliser PodWin. Si quelque chose ne fonctionne pas comme prévu, recherchez une mise à jour de PodWin.</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve">
     <value>Découverte uniquement</value>
   </data>
@@ -1321,10 +1329,10 @@
     <value>L'état de préparation du runtime est inconnu. Réessayez la découverte lorsque vous êtes prêt.</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve">
-    <value>La version de WSLc n'a pas été validée</value>
+    <value>La version de WSLc n'est pas prise en charge</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve">
-    <value>PodWin prend en charge uniquement les clients WSLc 3.0.3, 3.0.4 et 3.0.5 examinés. Consultez les instructions de configuration officielles avant de modifier les versions, puis réessayez la découverte. Aucune session ne sera ouverte.</value>
+    <value>PodWin nécessite le client WSLc 3.0.3 ou une version ultérieure, et la version signalée est manquante, incorrecte ou plus ancienne. Suivez les instructions de configuration officielles pour mettre à jour WSL, puis réessayez la découverte. Aucune session ne sera ouverte.</value>
   </data>
   <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve">
     <value>Aucune session WSLc existante</value>

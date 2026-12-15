@@ -1289,6 +1289,14 @@
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>設定</value>
   </data>
+  <data name="RuntimeVersionNotice.Title" xml:space="preserve">
+    <value>WSLc はテスト済みのバージョンより新しいバージョンです</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
+  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
+    <value>WSLc {0} は、PodWin のテストに使用したバージョン (3.0.3 ～ 3.0.5) より新しいバージョンです。PodWin は引き続き使用できます。想定どおりに動作しない場合は、PodWin の更新プログラムを確認してください。</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve">
     <value>検出のみ</value>
   </data>
@@ -1320,10 +1328,10 @@
     <value>ランタイムを使用できるかどうかは不明です。準備ができたら検出を再試行してください。</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve">
-    <value>この WSLc バージョンは未確認です</value>
+    <value>WSLc バージョンはサポートされていません</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve">
-    <value>PodWin がサポートするのは、確認済みの WSLc クライアント 3.0.3、3.0.4、3.0.5 のみです。バージョンを変更する前に、公式のセットアップ ガイドを確認してください。その後、検出を再試行してください。セッションは開きません。</value>
+    <value>PodWin には WSLc クライアント 3.0.3 以降が必要で、報告されたバージョンが存在しない、形式が正しくない、または古いものです。公式のセットアップ ガイドに従って WSL を更新し、検出を再試行してください。セッションは開きません。</value>
   </data>
   <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve">
     <value>既存の WSLc セッションはありません</value>

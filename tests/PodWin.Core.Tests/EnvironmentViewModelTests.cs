@@ -518,7 +518,7 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
-    public void Wslc305AdmitsReadsButNotOrdinaryMutations()
+    public void Wslc305AdmitsReadsSandboxAndOrdinaryMutations()
     {
         var model = NewModel();
         model.ConfigureDiagnostics("1.2.3", RuntimeChannel.Direct,
@@ -530,7 +530,7 @@ public sealed class EnvironmentViewModelTests
             Capability(model, EnvironmentCapabilityAction.DiscoveryInventory).Status);
         Assert.Equal(EnvironmentCapabilityStatus.Supported,
             Capability(model, EnvironmentCapabilityAction.Logs).Status);
-        Assert.Equal(EnvironmentCapabilityStatus.NotQualified,
+        Assert.Equal(EnvironmentCapabilityStatus.Supported,
             Capability(model, EnvironmentCapabilityAction.OrdinaryContainerActions).Status);
         Assert.Equal(EnvironmentCapabilityStatus.Supported,
             Capability(model, EnvironmentCapabilityAction.AgentSandboxCreation).Status);
@@ -539,22 +539,33 @@ public sealed class EnvironmentViewModelTests
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
-    public void UnreviewedClientVersionsNeverProjectAnyActionAsSupported(RuntimeChannel channel)
+    public void NewerClientVersionsProjectClientActionsAsSupported(RuntimeChannel channel)
     {
-        foreach (var version in new[] { "3.0.6", "3.1.0", "3.0.2" })
+        foreach (var version in new[] { "3.0.6", "3.1.0" })
         {
             var model = NewModel();
             model.ConfigureDiagnostics("1.2.3", channel,
                 new(version, version, "3.0.3", 26300, RuntimeArchitecture.X64, channel));
             model.ApplyDiscovery(new(version, version, []));
+            model.ApplyNativeRuntime(version);
 
-            Assert.All(model.Capabilities, row =>
-                Assert.NotEqual(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
+            Assert.Equal(EnvironmentCapabilityStatus.Supported,
+                Capability(model, EnvironmentCapabilityAction.DiscoveryInventory).Status);
+            Assert.Equal(EnvironmentCapabilityStatus.Supported,
+                Capability(model, EnvironmentCapabilityAction.OrdinaryContainerActions).Status);
         }
+
+        var belowFloor = NewModel();
+        belowFloor.ConfigureDiagnostics("1.2.3", channel,
+            new("3.0.2", "3.0.2", "3.0.3", 26300, RuntimeArchitecture.X64, channel));
+        belowFloor.ApplyDiscovery(new("3.0.2", "3.0.2", []));
+        belowFloor.ApplyNativeRuntime("3.0.2");
+        Assert.All(belowFloor.Capabilities, row =>
+            Assert.NotEqual(EnvironmentCapabilityStatus.Supported, row.Summary.Status));
     }
 
     [Theory]
-    [InlineData("3.0.6", EnvironmentCapabilityStatus.NotQualified)]
+    [InlineData("3.0.6", EnvironmentCapabilityStatus.Supported)]
     [InlineData("3.0.2", EnvironmentCapabilityStatus.NotQualified)]
     [InlineData("invalid", EnvironmentCapabilityStatus.NotChecked)]
     [InlineData("3.0.5-preview", EnvironmentCapabilityStatus.NotChecked)]
@@ -587,7 +598,7 @@ public sealed class EnvironmentViewModelTests
             Capability(oldWindows, EnvironmentCapabilityAction.AgentSandboxCreation).Reason);
 
         var unreviewed = ProjectedModel(
-            new("3.0.6", "3.0.6", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new("3.0.2", "3.0.2", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.VersionNotQualified,
             Capability(unreviewed, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
 

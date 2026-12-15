@@ -2248,7 +2248,7 @@ public sealed class LocalizationTests
         Assert.Equal(N("Initial", false, false), DiscoveryNotice.Initial(strings));
         Assert.Equal(N("Checking", false, false), DiscoveryNotice.Checking(strings));
         Assert.Equal(N("Canceled", false, true), DiscoveryNotice.Canceled(strings));
-        Assert.Equal(N("Unreviewed", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.6", "3.0.6", [])));
+        Assert.Equal(N("Unreviewed", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.2", "3.0.2", [])));
         Assert.Equal(N("NoSessions", false, true), DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [])));
         Assert.Equal(N("ChooseSession", false, true),
             DiscoveryNotice.FromEnvironment(strings, new("3.0.4", "3.0.4", [new(1, "existing")])));
@@ -2472,6 +2472,7 @@ public sealed class LocalizationTests
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
             ("ShellActionNotices", ["AutomationProperties.Name"]),
             ("ShellSettingsNotice", ["Title"]),
+            ("RuntimeVersionNotice", ["Title"]),
             ("ShellDiscoveryNotice", ["Title", "Message"]),
             ("ShellBusyRing", ["AutomationProperties.Name"]),
             ("Arm64LearnAboutSupport", ["Content", "AutomationProperties.Name"]),
@@ -2517,6 +2518,7 @@ public sealed class LocalizationTests
             "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
             "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
             "RuntimeUnavailableUserGuideLink", "PrerequisiteCheckAgain",
+            "RuntimeVersionNotice",
             "FirstRunSetupCard", "FirstRunSetupGuide", "FirstRunPrerequisiteStatus",
             "FirstRunCheckAgain", "FirstRunStorageStatus", "FirstRunStorageAction",
             "FirstRunSessionStatus", "FirstRunBlockingStoragePath", "FirstRunCopyPath",
@@ -2525,6 +2527,15 @@ public sealed class LocalizationTests
         var automationIds = shell.Descendants().Attributes("AutomationProperties.AutomationId")
             .Select(a => a.Value).ToArray();
         Assert.Equal(expectedAutomationIds, automationIds);
+    }
+
+    [Fact]
+    public void RuntimeVersionNoticeHasExactEnglishWording()
+    {
+        Assert.Equal("WSLc is newer than tested", resources["RuntimeVersionNotice.Title"]);
+        Assert.Equal(
+            "WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
+            resources["RuntimeVersionNewerThanTestedMessage"]);
     }
 
     [Fact]

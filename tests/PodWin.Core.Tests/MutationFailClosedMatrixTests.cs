@@ -27,10 +27,11 @@ public sealed class MutationFailClosedMatrixTests
         "arm64" => qualified with { Architecture = RuntimeArchitecture.Arm64 },
         "unknown-arch" => qualified with { Architecture = RuntimeArchitecture.Unknown },
         "client-3.0.5" => qualified with { ClientVersion = "3.0.5" },
+        "client-3.0.2" => qualified with { ClientVersion = "3.0.2" },
         "client-null" => qualified with { ClientVersion = null },
         "package-3.0.4" => qualified with { SdkPackageVersion = "3.0.4" },
         "package-null" => qualified with { SdkPackageVersion = null },
-        "runtime-3.0.5" => qualified with { InstalledRuntimeVersion = "3.0.5" },
+        "runtime-3.0.2" => qualified with { InstalledRuntimeVersion = "3.0.2" },
         "runtime-null" => qualified with { InstalledRuntimeVersion = null },
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
@@ -66,8 +67,8 @@ public sealed class MutationFailClosedMatrixTests
             "store-far-above-build" => patch5 with { Channel = RuntimeChannel.Store, WindowsBuild = 27000 },
             "arm64" => patch5 with { Architecture = RuntimeArchitecture.Arm64 },
             "store-arm64" => patch5 with { Channel = RuntimeChannel.Store, Architecture = RuntimeArchitecture.Arm64 },
-            "runtime-3.0.6" => patch5 with { InstalledRuntimeVersion = "3.0.6" },
-            "client-3.0.6" => patch5 with { ClientVersion = "3.0.6" },
+            "runtime-3.0.2" => patch5 with { InstalledRuntimeVersion = "3.0.2" },
+            "client-3.0.2" => patch5 with { ClientVersion = "3.0.2" },
             "runtime-3.0.4" => patch5 with { InstalledRuntimeVersion = "3.0.4" },
             "runtime-3.0.4-store" => patch5 with
             {
@@ -95,8 +96,8 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("store-far-above-build", false)]
     [InlineData("arm64", false)]
     [InlineData("store-arm64", false)]
-    [InlineData("runtime-3.0.6", false)]
-    [InlineData("client-3.0.6", false)]
+    [InlineData("runtime-3.0.2", false)]
+    [InlineData("client-3.0.2", false)]
     [InlineData("runtime-3.0.4", true)]
     [InlineData("runtime-3.0.4-store", true)]
     [InlineData("package-3.0.4", false)]
@@ -119,11 +120,11 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("build-null")]
     [InlineData("arm64")]
     [InlineData("unknown-arch")]
-    [InlineData("client-3.0.5")]
+    [InlineData("client-3.0.2")]
     [InlineData("client-null")]
     [InlineData("package-3.0.4")]
     [InlineData("package-null")]
-    [InlineData("runtime-3.0.5")]
+    [InlineData("runtime-3.0.2")]
     [InlineData("runtime-null")]
     public void EveryLifecycleMutationIsRefusedOnEveryUnqualifiedCellBeforeAnyArgvExists(string cell)
     {
@@ -153,7 +154,7 @@ public sealed class MutationFailClosedMatrixTests
             var storeError = Assert.Throws<NotSupportedException>(() => BuildLifecycle(action, store));
             Assert.Equal(directError.Message, storeError.Message);
             Assert.Contains(
-                "SDK execution on this OS build is verified only with the installed WSLc 3.0.5 runtime.",
+                "SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later.",
                 directError.Message);
         }
     }
@@ -176,16 +177,20 @@ public sealed class MutationFailClosedMatrixTests
         }, action => Assert.Throws<NotSupportedException>(action));
 
     [Fact]
-    public void Patch5VolumeRemovalIsScopedSeparatelyFromNetworkRemoval()
+    public void Patch5VolumeNetworkAndImageRemovalShareTheClientFloor()
     {
         var context = Cell("client-3.0.5");
 
         Assert.Equal(["--session", "owned", "volume", "remove", "data"],
             VolumeMutationCommandBuilder.BuildRemove(session, "data", context));
-        Assert.Throws<NotSupportedException>(() =>
+        Assert.Equal(
+            ["--session", "owned", "network", "remove",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],
             NetworkMutationCommandBuilder.BuildRemove(
                 session, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", context));
-        Assert.Throws<NotSupportedException>(() =>
+        Assert.Equal(
+            ["--session", "owned", "image", "remove",
+                "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "--no-prune"],
             ImageMutationCommandBuilder.BuildRemove(
                 session, "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
                 false, context));

@@ -201,7 +201,7 @@ public sealed class BatchedInspectTests
         var client = new WslcClient(runner);
         foreach (var ids in new[] { Array.Empty<string>(), ["a"] })
             await Assert.ThrowsAsync<NotSupportedException>(() =>
-                client.InspectNetworksAsync(session, ids, Known with { ClientVersion = "3.0.5.1" }, default));
+                client.InspectNetworksAsync(session, ids, Known with { ClientVersion = "3.0.2" }, default));
         Assert.Empty(runner.Calls);
     }
 }

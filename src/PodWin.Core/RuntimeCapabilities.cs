@@ -36,42 +36,39 @@ public sealed record RuntimeCapability(
     public bool IsAvailable => UnavailableReasons.Count == 0;
 }
 
-/// <summary>Reviewed API and version compatibility only; never consent, ownership, or runtime health.</summary>
+/// <summary>API compatibility, a minimum WSLc version floor and host qualification only; never consent, ownership, or runtime health.</summary>
 public static class RuntimeCapabilities
 {
-    private const int sdkMaxPatch = 3;
-    private const int reviewedMaxPatch = 4;
-    private const int cliReadMaxPatch = 5;
-    private const int imagePullMaxPatch = 5;
-    private const int volumeRemoveMaxPatch = 5;
-    private const int sandboxMaxPatch = 5;
+    private static readonly Version reviewedSdkPackageVersion = new(3, 0, 3, 0);
+    private static readonly Version minimumWslcVersion = new(3, 0, 3, 0);
+    private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
+    private static readonly Version newestTestedWslcVersion = new(3, 0, 5, 0);
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
         new HashSet<int> { 26100, 26200, 26300 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
 
     public static bool IsReviewedClientVersion(string? version) =>
-        VersionUnavailableReason(version, "WSLc client", reviewedMaxPatch) is null;
+        WslcVersionUnavailableReason(version, "WSLc client") is null;
 
     public static bool IsReviewedCliReadClientVersion(string? version) =>
-        VersionUnavailableReason(version, "WSLc client", cliReadMaxPatch) is null;
+        WslcVersionUnavailableReason(version, "WSLc client") is null;
 
     public static bool IsReviewedSandboxClientVersion(string? version) =>
-        VersionUnavailableReason(version, "WSLc client", sandboxMaxPatch) is null;
+        WslcVersionUnavailableReason(version, "WSLc client") is null;
 
     public static bool IsVersionObserved(string? version) =>
         Version.TryParse(version, out var parsed) && parsed.Build >= 0 && version == parsed.ToString();
 
     /// <summary>
-    /// Version baseline for discovery and owned-session identity on the Images pull path. It also admits 3.0.5, which is
-    /// reviewed only for <see cref="IsImagePullOperation"/> operations; it never widens <see cref="IsReviewedClientVersion"/>.
-    /// Host qualification stays in <see cref="Evaluate(RuntimeCapabilityContext, RuntimeOperation)"/>.
+    /// Client version floor for discovery and owned-session identity on the Images pull path: any observed version at or
+    /// above 3.0.3. Host qualification stays in <see cref="Evaluate(RuntimeCapabilityContext, RuntimeOperation)"/>.
     /// </summary>
     public static bool IsReviewedImagePullClientVersion(string? version) =>
-        VersionUnavailableReason(version, "WSLc client", imagePullMaxPatch) is null;
+        WslcVersionUnavailableReason(version, "WSLc client") is null;
 
     public static bool IsReviewedSdkVersion(string? version) =>
-        VersionUnavailableReason(version, "SDK package", sdkMaxPatch) is null;
+        SdkPackageUnavailableReason(version) is null;
 
     internal static bool IsCliReadOperation(RuntimeOperation operation) =>
         operation is RuntimeOperation.Discover or RuntimeOperation.Inventory or RuntimeOperation.Inspect or
@@ -87,18 +84,17 @@ public static class RuntimeCapabilities
             RuntimeOperation.ContainerCreateStartStopDelete or RuntimeOperation.NonTtyProcess or
             RuntimeOperation.SandboxStreamProcess;
 
-    internal static bool IsReviewedInstalledRuntimeVersion(string? version, RuntimeOperation operation) =>
-        VersionUnavailableReason(version, "Installed WSLc runtime", MaxPatch(operation)) is null;
+    internal static bool IsReviewedInstalledRuntimeVersion(string? version) =>
+        WslcVersionUnavailableReason(version, "Installed WSLc runtime") is null;
 
-    /// <summary>Evaluates discovery under the version policy of the operation that depends on it.</summary>
-    internal static RuntimeCapability EvaluateDiscovery(RuntimeCapabilityContext context, RuntimeOperation dependent) =>
-        Evaluate(context, RuntimeOperation.Discover, MaxPatch(dependent));
+    internal static RuntimeCapability EvaluateDiscovery(RuntimeCapabilityContext context) =>
+        EvaluateCore(context, RuntimeOperation.Discover, evaluateInstalledRuntime: true);
 
     public static IReadOnlyList<RuntimeCapability> Evaluate(RuntimeCapabilityContext context) =>
         Array.AsReadOnly(Enum.GetValues<RuntimeOperation>().Select(operation => Evaluate(context, operation)).ToArray());
 
     public static RuntimeCapability Evaluate(RuntimeCapabilityContext context, RuntimeOperation operation) =>
-        Evaluate(context, operation, MaxPatch(operation));
+        EvaluateCore(context, operation, evaluateInstalledRuntime: true);
 
     /// <summary>
     /// Evaluates route, package and host prerequisites while deferring the installed-runtime check until after
@@ -106,7 +102,7 @@ public static class RuntimeCapabilities
     /// </summary>
     public static RuntimeCapability EvaluateBeforeRuntimeRead(
         RuntimeCapabilityContext context, RuntimeOperation operation) =>
-        Evaluate(context, operation, MaxPatch(operation), evaluateInstalledRuntime: false);
+        EvaluateCore(context, operation, evaluateInstalledRuntime: false);
 
     /// <summary>
     /// Evaluates the SDK operations used by an owned agent sandbox without widening their ordinary routes.
@@ -127,18 +123,11 @@ public static class RuntimeCapabilities
         if (!IsSandboxOperation(operation))
             throw new ArgumentOutOfRangeException(
                 nameof(operation), operation, "The sandbox qualification route accepts only sandbox SDK operations.");
-        return Evaluate(context, operation, sandboxMaxPatch, evaluateInstalledRuntime);
+        return EvaluateCore(context, operation, evaluateInstalledRuntime);
     }
 
-    private static int MaxPatch(RuntimeOperation operation) =>
-        operation == RuntimeOperation.VolumeRemove ? volumeRemoveMaxPatch :
-        IsCliReadOperation(operation) ? cliReadMaxPatch :
-        IsImagePullOperation(operation) ? imagePullMaxPatch :
-        reviewedMaxPatch;
-
-    private static RuntimeCapability Evaluate(
-        RuntimeCapabilityContext context, RuntimeOperation operation, int maxPatch,
-        bool evaluateInstalledRuntime = true)
+    private static RuntimeCapability EvaluateCore(
+        RuntimeCapabilityContext context, RuntimeOperation operation, bool evaluateInstalledRuntime)
     {
         ArgumentNullException.ThrowIfNull(context);
         var (route, unsupported) = operation switch
@@ -165,30 +154,25 @@ public static class RuntimeCapabilities
             reasons.Add(unsupported);
         var versionReason = route switch
         {
-            RuntimeRoute.Cli => VersionUnavailableReason(context.ClientVersion, "WSLc client", maxPatch),
-            RuntimeRoute.SdkOwner => VersionUnavailableReason(context.SdkPackageVersion, "SDK package", sdkMaxPatch),
+            RuntimeRoute.Cli => WslcVersionUnavailableReason(context.ClientVersion, "WSLc client"),
+            RuntimeRoute.SdkOwner => SdkPackageUnavailableReason(context.SdkPackageVersion),
             _ => null
         };
         if (versionReason is not null)
             reasons.Add(versionReason);
         var runtimeReason = evaluateInstalledRuntime && route == RuntimeRoute.SdkOwner
-            ? VersionUnavailableReason(context.InstalledRuntimeVersion, "Installed WSLc runtime", maxPatch)
+            ? WslcVersionUnavailableReason(context.InstalledRuntimeVersion, "Installed WSLc runtime")
             : null;
         if (runtimeReason is not null)
             reasons.Add(runtimeReason);
         if (evaluateInstalledRuntime && operation == RuntimeOperation.SandboxStreamProcess &&
-            runtimeReason is null && !IsPatch5(context.InstalledRuntimeVersion))
-            reasons.Add("Stream-mode process IO is qualified only with WSLc runtime 3.0.5.");
+            runtimeReason is null && !IsAtLeast305(context.InstalledRuntimeVersion))
+            reasons.Add("Stream-mode process IO is qualified only with WSLc runtime 3.0.5 or later.");
         reasons.AddRange(HostUnavailableReasonCodes(context, route).Select(HostUnavailableReasonMessage));
         if (evaluateInstalledRuntime && route == RuntimeRoute.SdkOwner && runtimeReason is null &&
             IsWslc305OnlySdkWindowsBuild(context.WindowsBuild) &&
-            !IsPatch5(context.InstalledRuntimeVersion))
-            reasons.Add("SDK execution on this OS build is verified only with the installed WSLc 3.0.5 runtime.");
-        if (route == RuntimeRoute.Cli && versionReason is null && IsPatch5(context.ClientVersion) &&
-            context.WindowsBuild is >= 22621 && !IsReviewedWslc305WindowsBuild(context.WindowsBuild))
-            reasons.Add(operation == RuntimeOperation.VolumeRemove
-                ? "WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."
-                : "WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence.");
+            !IsAtLeast305(context.InstalledRuntimeVersion))
+            reasons.Add("SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later.");
         return new(operation, route, reasons.AsReadOnly());
     }
 
@@ -227,19 +211,32 @@ public static class RuntimeCapabilities
     internal static bool IsWslc305OnlySdkWindowsBuild(int? value) =>
         value is int build && wslc305OnlySdkWindowsBuilds.Contains(build);
 
-    private static bool IsPatch5(string? value) => Version.TryParse(value, out var version) && version.Build == 5;
+    private static bool IsAtLeast305(string? value) =>
+        TryNormalize(value, out var version) && version >= streamAndSdkBuildMinimumVersion;
 
-    private static string? VersionUnavailableReason(string? value, string axis, int maxPatch)
+    /// <summary>Informational only; never a gate.</summary>
+    public static bool IsNewerThanTested(string? version) =>
+        TryNormalize(version, out var normalized) && normalized > newestTestedWslcVersion;
+
+    private static bool TryNormalize(string? value, out Version version)
     {
         if (!IsVersionObserved(value))
         {
-            return $"{axis} version is missing or malformed.";
+            version = new();
+            return false;
         }
-        var version = Version.Parse(value!);
-        if (version.Major != 3 || version.Minor != 0 ||
-            version.Build < 3 || version.Build > maxPatch ||
-            version.Revision is not (-1 or 0))
-            return $"{axis} version is unreviewed and not yet qualified; no capability is inferred from older or newer versions.";
-        return null;
+        var parsed = Version.Parse(value!);
+        version = new(parsed.Major, parsed.Minor, parsed.Build, Math.Max(parsed.Revision, 0));
+        return true;
     }
+
+    private static string? WslcVersionUnavailableReason(string? value, string axis) =>
+        !TryNormalize(value, out var version) ? $"{axis} version is missing or malformed."
+        : version < minimumWslcVersion ? $"{axis} version is older than the minimum supported 3.0.3."
+        : null;
+
+    private static string? SdkPackageUnavailableReason(string? value) =>
+        !TryNormalize(value, out var version) ? "SDK package version is missing or malformed."
+        : version == reviewedSdkPackageVersion ? null
+        : "SDK package version is unreviewed and not yet qualified; no capability is inferred from older or newer versions.";
 }

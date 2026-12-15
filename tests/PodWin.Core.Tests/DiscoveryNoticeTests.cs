@@ -176,9 +176,9 @@ public sealed class DiscoveryNoticeTests
         Assert.Equal("Discovery succeeded, but no sessions were found. Discovery never creates a session. Review the intended runtime and session details; Docker Desktop, Podman, and Rancher Desktop inventories are separate.", empty.Message);
         Assert.Equal("Retry discovery", empty.ActionLabel);
         Assert.False(empty.IsError);
-        var unreviewed = DiscoveryNotice.FromEnvironment(strings, new("3.0.6", "3.0.6", []));
-        Assert.Equal("WSLc version is not reviewed", unreviewed.Title);
-        Assert.Equal("PodWin supports reviewed WSLc clients 3.0.3, 3.0.4, and 3.0.5 only. Consult official setup guidance before changing versions, then retry discovery. No session will be opened.", unreviewed.Message);
+        var unreviewed = DiscoveryNotice.FromEnvironment(strings, new("3.0.2", "3.0.2", []));
+        Assert.Equal("WSLc version is not supported", unreviewed.Title);
+        Assert.Equal("PodWin requires WSLc client 3.0.3 or later, and the reported version is missing, malformed, or older. Follow official setup guidance to update WSL, then retry discovery. No session will be opened.", unreviewed.Message);
         Assert.Equal("Retry discovery", unreviewed.ActionLabel);
     }
 

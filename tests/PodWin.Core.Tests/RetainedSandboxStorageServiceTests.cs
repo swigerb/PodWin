@@ -166,7 +166,7 @@ public sealed class RetainedSandboxStorageServiceTests
             prerequisites.Report = new([new(PrerequisiteFailure.WslMissing)]);
         if (scenario == "exit") runner.ExitCode = 7;
         if (scenario == "json") runner.Output = "not json";
-        if (scenario == "version") runner.Output = EnvironmentJson(clientVersion: "3.0.6");
+        if (scenario == "version") runner.Output = EnvironmentJson(clientVersion: "3.0.2");
         if (scenario == "ambiguous")
             runner.Output = EnvironmentJson(new(Id.ToString("N"), 1), new(Id.ToString("N").ToUpperInvariant(), 2));
         var service = Service(store, new FakeManager(), runner, prerequisites);

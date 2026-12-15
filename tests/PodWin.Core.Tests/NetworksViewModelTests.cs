@@ -118,7 +118,7 @@ public sealed class NetworksViewModelTests
         var source = new Reader();
         var consent = new Consent(true);
         var model = new NetworksViewModel(LocalizationTests.English, source);
-        await model.RefreshAsync(context with { ClientVersion = "99.0.0" }, consent, default);
+        await model.RefreshAsync(context with { ClientVersion = "3.0.2" }, consent, default);
         Assert.Equal(0, consent.Calls);
         Assert.Equal(0, source.Calls);
         consent.OnConfirm = () => source.Target = new(52, "replacement");
@@ -605,7 +605,7 @@ public sealed class NetworksViewModelTests
     [Fact]
     public async Task DeleteDisabledWithExactReasonWhenCapabilityIsUnavailable()
     {
-        var row = await DeleteRowAsync(capabilities: context with { ClientVersion = "3.0.5" });
+        var row = await DeleteRowAsync(capabilities: context with { ClientVersion = "3.0.2" });
 
         Assert.False(row.CanDelete);
         Assert.Equal("Delete is unavailable for the current device or WSLc capability.",

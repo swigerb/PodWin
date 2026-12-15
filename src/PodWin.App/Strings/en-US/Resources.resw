@@ -458,6 +458,8 @@
   <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve"><value>J</value></data>
   <data name="ShellActionNotices.AutomationProperties.Name" xml:space="preserve"><value>Notifications</value></data>
   <data name="ShellSettingsNotice.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="RuntimeVersionNotice.Title" xml:space="preserve"><value>WSLc is newer than tested</value><comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
+  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve"><value>WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve"><value>Discovery only</value></data>
   <data name="ShellDiscoveryNotice.Message" xml:space="preserve"><value>Discover checks WSLc without opening a session. No inventory has been read.</value></data>
   <data name="DiscoveryNoticeDiscover" xml:space="preserve"><value>Discover</value></data>
@@ -468,8 +470,8 @@
   <data name="DiscoveryNoticeCheckingMessage" xml:space="preserve"><value>Discovery is in progress. No session is being opened.</value></data>
   <data name="DiscoveryNoticeCanceledTitle" xml:space="preserve"><value>Discovery canceled</value></data>
   <data name="DiscoveryNoticeCanceledMessage" xml:space="preserve"><value>Runtime readiness is unknown. Retry discovery when you are ready.</value></data>
-  <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve"><value>WSLc version is not reviewed</value></data>
-  <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve"><value>PodWin supports reviewed WSLc clients 3.0.3, 3.0.4, and 3.0.5 only. Consult official setup guidance before changing versions, then retry discovery. No session will be opened.</value></data>
+  <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve"><value>WSLc version is not supported</value></data>
+  <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve"><value>PodWin requires WSLc client 3.0.3 or later, and the reported version is missing, malformed, or older. Follow official setup guidance to update WSL, then retry discovery. No session will be opened.</value></data>
   <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve"><value>No existing WSLc sessions</value></data>
   <data name="DiscoveryNoticeNoSessionsMessage" xml:space="preserve"><value>Discovery succeeded, but no sessions were found. Discovery never creates a session. Review the intended runtime and session details; Docker Desktop, Podman, and Rancher Desktop inventories are separate.</value></data>
   <data name="DiscoveryNoticeChooseSessionTitle" xml:space="preserve"><value>Choose an existing session</value></data>

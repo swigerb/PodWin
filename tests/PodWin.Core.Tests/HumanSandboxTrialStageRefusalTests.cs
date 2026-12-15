@@ -113,7 +113,7 @@ public sealed class HumanSandboxTrialStageRefusalTests
     [Fact]
     public async Task UnreviewedClientRefusalIsPreStorageAndOmitsTheStorageText()
     {
-        var scopes = new Scopes { ClientVersion = "3.0.6" };
+        var scopes = new Scopes { ClientVersion = "3.0.2" };
 
         var trial = await RunAsync(scopes);
 

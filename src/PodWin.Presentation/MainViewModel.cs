@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -65,18 +66,33 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty]
     public partial DiscoveryNotice Discovery { get; private set; }
 
+    [ObservableProperty]
+    public partial bool IsRuntimeVersionNoticeOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string RuntimeVersionNoticeMessage { get; private set; } = "";
+
     public void SetDiscoveryNotice(DiscoveryNotice notice) => Discovery = notice;
 
     [RelayCommand(FlowExceptionsToTaskScheduler = true)]
     private async Task DiscoverAsync(CancellationToken cancellationToken)
     {
         Environment = null;
+        IsRuntimeVersionNoticeOpen = false;
         Discovery = DiscoveryNotice.Checking(strings);
         try
         {
             (await prerequisites.CheckAsync(RuntimeOperation.Discover, cancellationToken)).EnsureReady();
             Environment = await client.DiscoverAsync(cancellationToken);
             Discovery = DiscoveryNotice.FromEnvironment(strings, Environment);
+            if (RuntimeCapabilities.IsNewerThanTested(Environment.ClientVersion))
+            {
+                RuntimeVersionNoticeMessage = string.Format(
+                    CultureInfo.CurrentCulture,
+                    strings.GetString("RuntimeVersionNewerThanTestedMessage"),
+                    Environment.ClientVersion);
+                IsRuntimeVersionNoticeOpen = true;
+            }
             DiscoveryCompleted(logger);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
