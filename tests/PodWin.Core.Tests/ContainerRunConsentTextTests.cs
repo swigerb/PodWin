@@ -236,7 +236,7 @@ public sealed class ContainerRunConsentTextTests
             "ContainerRunOutcomeRefusedSessionUnavailableMessage",
             "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
             "ContainerRunOutcomeRefusedUnclassifiedMessage",
-            "ContainerRunPostRunRefreshFailed"
+            ContainerRunOutcomePresenter.PostRunRefreshFailedKey
         ];
 
         foreach (var key in keys)

@@ -372,7 +372,7 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
         Assert.Contains(
-            "The executor intentionally records ListImages failures as ImageChanged",
+            "The executor records ListImages failures as Refused/Unclassified",
             text);
     }
 
