@@ -160,7 +160,56 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("SdkSandboxOwnerFactory", block);
         Assert.DoesNotContain("SdkNativeSandbox", block);
         Assert.DoesNotContain("SdkOrdinaryRunNativeSession", block);
-        Assert.DoesNotContain("IContainerRunOwner", block);
+        Assert.DoesNotContain("SdkSessionOwnerFactory", block);
+        Assert.DoesNotContain("SdkOrdinaryContainerRunner", block);
+        Assert.DoesNotContain("OrdinaryRunRelease", block);
+    }
+
+    // Deliberate inversion of the S5 pin that the smoke payload has no IContainerRunOwner: the synthetic owner
+    // now lives in NativeSmokeRuntime.cs, which only the NativeSmoke configuration compiles.
+    [Fact]
+    public void NativeSmokeRunOwnerIsSyntheticQualifiedAndNeverTouchesProductionOrSdkTypes()
+    {
+        string smoke = ReadRepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner",
+            smoke);
+        Assert.Contains("OrdinaryContainerRunExecutor.RunAsync(", smoke);
+        Assert.Contains("OrdinaryRunQualification.Qualified", smoke);
+        Assert.DoesNotContain("OrdinaryRunRelease", smoke);
+        Assert.DoesNotContain("SdkOrdinaryContainerRunner", smoke);
+        Assert.DoesNotContain("SdkOrdinaryRunNativeSession", smoke);
+        Assert.DoesNotContain("SdkSessionOwnerFactory", smoke);
+        Assert.DoesNotContain("OrdinaryRunQualification.NotQualified", smoke);
+        Assert.DoesNotContain("new OrdinaryContainerRunResult(", smoke);
+        Assert.DoesNotContain("new(OrdinaryContainerRunOutcome", smoke);
+    }
+
+    [Fact]
+    public void ContainerRunCapabilityContextIsSmokeOnlyAndUsedOnlyByTheRunViewModel()
+    {
+        string window = ReadRepoFile("src", "PodWin.App", "MainWindow.xaml.cs").ReplaceLineEndings("\n");
+
+        var definition = Assert.Single(
+            System.Text.RegularExpressions.Regex.Matches(
+                window,
+                @"(?s)private RuntimeCapabilityContext ContainerRunCapabilityContext\(\) =>\n#if PODWIN_UI_SMOKE\n(?<smoke>.*?)#else\n(?<production>.*?)#endif\n"));
+        Assert.Contains(
+            "NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);",
+            definition.Groups["smoke"].Value);
+        Assert.Equal("ContainerCapabilityContext();", definition.Groups["production"].Value.Trim());
+        Assert.DoesNotContain("OrdinaryRunRelease", definition.Value);
+
+        int start = window.IndexOf("private ContainerRunViewModel CreateContainerRunViewModel(", StringComparison.Ordinal);
+        int end = window.IndexOf("private async Task<ContainerRunFlowResult> RunContainerAsync(", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        string runViewModel = window[start..end];
+        Assert.Contains("ContainerRunCapabilityContext()", runViewModel);
+        Assert.DoesNotContain("ContainerCapabilityContext()", runViewModel);
+        Assert.Equal(
+            2,
+            System.Text.RegularExpressions.Regex.Count(window, @"(?<![.\w])ContainerRunCapabilityContext\(\)"));
     }
 
     [Fact]
