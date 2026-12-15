@@ -15,6 +15,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.App\ComposePage.xaml",
         @"src\PodWin.App\ContainerDetailsDialog.xaml",
         @"src\PodWin.App\ContainerLogsView.xaml",
+        @"src\PodWin.App\ContainerRunDialog.xaml",
         @"src\PodWin.App\Controls\ContainerStatePill.xaml",
         @"src\PodWin.App\Controls\PropertyGridControl.xaml",
         @"src\PodWin.App\ContainersPage.xaml",
