@@ -361,6 +361,23 @@ public sealed class ContainerRunUiContractTests
     }
 
     [Fact]
+    public void ReviewDialogResultIsForwardedAsConsentWithoutWrapping()
+    {
+        var body = Method(MainSource(), "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+        var start = body.IndexOf("Confirm:", StringComparison.Ordinal);
+        var end = body.IndexOf("ReadInventory:", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var confirm = body[start..end];
+
+        // Esc, Close and a missing XamlRoot make ConfirmAsync return false; any wrapper could turn that into consent.
+        Assert.StartsWith(
+            "Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,",
+            confirm, StringComparison.Ordinal);
+        foreach (var wrapper in new[] { "async", "await", "return", "true", "false", "??", "||", "&&", "!" })
+            Assert.DoesNotContain(wrapper, confirm, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RunReadinessComparesOwnerModelAndConnectedTargets()
     {
         var body = Method(MainSource(), "private async Task<ContainerRunFlowResult> RunContainerAsync(");
