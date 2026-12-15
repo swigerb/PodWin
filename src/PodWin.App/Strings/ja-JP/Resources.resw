@@ -5860,4 +5860,6 @@ ID: {1}
   <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>実行設定の問題</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>実行…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
+  <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>ブラウザーで開く</value></data>
+  <data name="ContainerRunResultClose" xml:space="preserve"><value>閉じる</value></data>
 </root>

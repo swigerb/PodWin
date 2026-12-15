@@ -348,6 +348,14 @@
                                                       AutomationProperties.AccessibilityView="Raw" />
                                         </MenuFlyoutItem.Icon>
                                     </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ImageRunAction" Tag="{x:Bind}"
+                                                    AutomationProperties.AutomationId="{x:Bind RunAutomationId}"
+                                                    Visibility="Collapsed" Click="Run_Click">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE768;" FontFamily="Segoe Fluent Icons"
+                                                      AutomationProperties.AccessibilityView="Raw" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
                                     <MenuFlyoutItem x:Uid="ImageTryInSandboxAction" Tag="{x:Bind}"
                                                     AutomationProperties.AutomationId="{x:Bind TryInSandboxAutomationId}"
                                                     Click="TryInSandbox_Click">

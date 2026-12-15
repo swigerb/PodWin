@@ -66,6 +66,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly OwnedSessionService ownedSession;
     private readonly OwnedRuntimeTelemetry ownedTelemetry;
     private readonly ContainerResourceUsageViewModel resourceUsage;
+    private readonly ContainerRunFlow containerRunFlow = new();
+    private readonly IRunUiThread runUi;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -84,7 +86,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedSessionService ownedSession,
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
-        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
+        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
+        IPortLinkLauncher portLinkLauncher
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -110,6 +113,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        runUi = new DispatcherRunUiThread(DispatcherQueue);
         this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
         {
@@ -149,6 +153,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             DeleteNetworkAsync = DeleteNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
             TagImageAsync = TagImageAsync,
+            CreateContainerRunViewModel = CreateContainerRunViewModel,
+            RunContainerAsync = RunContainerAsync,
+            LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -1131,6 +1138,51 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         });
         return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+    }
+
+    private ContainerRunViewModel CreateContainerRunViewModel(ImageListItem row)
+    {
+        var target = connectedSession ?? new RuntimeSession(0, "");
+        var isAvailable = channelCapabilities.SupportsContainerRun &&
+            inventory is not null &&
+            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+            owner.Target == connectedSession &&
+            viewModel.Images.CanUseIdentity(row.Image);
+        var reason = isAvailable ? "" : strings.GetString("ContainerRunOutcomeRefusedCapabilityUnavailableMessage");
+        return new(strings, row.Image, target, ContainerCapabilityContext(), isAvailable, reason);
+    }
+
+    private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
+    {
+        ContainerRunFlowResult? outcome = null;
+        await RunOperationAsync(async token =>
+        {
+            outcome = await ContainerRunComposition.RunAsync(containerRunFlow, model, new ContainerRunHostPorts(
+                IsOwnerReady: () => channelCapabilities.SupportsContainerRun &&
+                    ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+                    owner.Target == model.Target &&
+                    model.Target == connectedSession,
+                Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,
+                    dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
+                ReadInventory: connection.RefreshAsync,
+                Run: ownedSession.RunContainerAsync,
+                RefreshContainers: async t =>
+                {
+                    var refreshed = await connection.RefreshAsync(model.Target, t);
+                    ApplyInventory(refreshed);
+                    return refreshed;
+                },
+                InspectContainer: async (id, t) =>
+                {
+                    var summary = inventory?.Containers.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+                    return summary is null
+                        ? null
+                        : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
+                }), runUi, token);
+        });
+        return outcome ?? new(ContainerRunFlowStatus.Completed,
+            new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
+            null, ContainerRunPostRun.NotAttempted);
     }
 
     private async Task PullImageAsync()

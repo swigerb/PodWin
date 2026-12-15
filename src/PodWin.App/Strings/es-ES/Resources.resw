@@ -5861,4 +5861,6 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Problemas con la configuración de ejecución</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Ejecutar…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Ejecutar imagen como contenedor</value></data>
+  <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Abrir en el explorador</value></data>
+  <data name="ContainerRunResultClose" xml:space="preserve"><value>Cerrar</value></data>
 </root>

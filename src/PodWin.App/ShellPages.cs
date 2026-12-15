@@ -29,6 +29,9 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal IHumanSandboxTrialAvailability? HumanSandboxTrialAvailability { get; init; }
     internal Func<ImageTagViewModel, ImageMutationPlan, XamlRoot?, Task<ImageMutationExecutionResult>>
         TagImageAsync { get; init; } = null!;
+    internal Func<ImageListItem, ContainerRunViewModel> CreateContainerRunViewModel { get; init; } = null!;
+    internal Func<ContainerRunViewModel, XamlRoot?, Task<ContainerRunFlowResult>> RunContainerAsync { get; init; } = null!;
+    internal Func<Uri, CancellationToken, Task<PortLinkLaunchResult>> LaunchPortLinkAsync { get; init; } = null!;
     internal Func<ImageListItem?, XamlRoot?, Task> MutateImagesAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
     internal Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task>

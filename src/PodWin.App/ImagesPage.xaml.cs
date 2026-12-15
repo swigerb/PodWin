@@ -208,10 +208,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 var id when id == row.CopyReferenceAutomationId => !IsDangling(row),
                 var id when id == row.UsedByAutomationId => row.ContainerCount > 0,
                 var id when id == row.AddTagAutomationId => ShowsImageTag(row),
+                var id when id == row.RunAutomationId => ShowsContainerRun(row),
                 var id when id == row.RemoveAutomationId => ViewModel.CanRemove(row),
                 var id when id == row.TryInSandboxAutomationId => TrialUnavailableReason() is null,
                 _ => true
             };
+            if (AutomationProperties.GetAutomationId(item) == row.RunAutomationId)
+                item.Visibility = ShowsContainerRun(row) ? Visibility.Visible : Visibility.Collapsed;
             if (AutomationProperties.GetAutomationId(item) == row.TryInSandboxAutomationId)
             {
                 var reason = TrialUnavailableReason();
@@ -276,6 +279,40 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private bool ShowsImageTag(ImageListItem row) =>
         pages.ChannelCapabilities.ShowsImageTag && ViewModel.CanUseIdentity(row);
+
+    private bool ShowsContainerRun(ImageListItem row) =>
+        pages.ChannelCapabilities.ShowsContainerRun && ViewModel.CanUseIdentity(row) && !IsDangling(row);
+
+    private int runInFlight;
+
+    private async void Run_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuFlyoutItem { Tag: ImageListItem row } || !ShowsContainerRun(row) ||
+            Interlocked.CompareExchange(ref runInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            ImagesActionStatus.Text = "";
+            var model = pages.CreateContainerRunViewModel(row);
+            ContainerRunDialog? dialog = null;
+            await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(model) { RequestedTheme = ActualTheme },
+                prepare: null, pages.AppLifetimeToken);
+            if (dialog?.Accepted != true)
+                return;
+            var flow = await pages.RunContainerAsync(model, XamlRoot);
+            if (flow.Status == ContainerRunFlowStatus.Completed && !pages.AppLifetimeToken.IsCancellationRequested)
+                await ContainerRunResultDialog.PresentAsync(
+                    XamlRoot, pages.Strings, flow, pages.LaunchPortLinkAsync, pages.AppLifetimeToken);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog flow.
+        }
+        finally
+        {
+            Volatile.Write(ref runInFlight, 0);
+        }
+    }
 
     private async void AddTag_Click(object sender, RoutedEventArgs e)
     {

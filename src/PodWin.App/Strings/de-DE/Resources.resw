@@ -5829,4 +5829,6 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Probleme mit den Ausführungseinstellungen</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Ausführen…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Image als Container ausführen</value></data>
+  <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Im Browser öffnen</value></data>
+  <data name="ContainerRunResultClose" xml:space="preserve"><value>Schließen</value></data>
 </root>
