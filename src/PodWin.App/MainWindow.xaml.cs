@@ -1060,6 +1060,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         HostArchitecture.Current(),
         AppServices.DistributionChannel);
 
+    // The NativeSmoke build evaluates Run capability against the synthetic scenario context; production keeps
+    // the real context.
+    private RuntimeCapabilityContext ContainerRunCapabilityContext() =>
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);
+#else
+        ContainerCapabilityContext();
+#endif
+
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {
         var target = connectedSession ?? new RuntimeSession(0, "");
@@ -1149,7 +1158,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             owner.Target == connectedSession &&
             viewModel.Images.CanUseIdentity(row.Image);
         var reason = isAvailable ? "" : strings.GetString("ContainerRunOutcomeRefusedCapabilityUnavailableMessage");
-        return new(strings, row.Image, target, ContainerCapabilityContext(), isAvailable, reason);
+        return new(strings, row.Image, target, ContainerRunCapabilityContext(), isAvailable, reason);
     }
 
     private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)

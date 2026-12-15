@@ -141,7 +141,9 @@ internal sealed class NativeSmokeRuntime(
     bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false,
     NativeSmokeHumanSandboxTrialScenario humanSandboxTrialScenario =
         NativeSmokeHumanSandboxTrialScenario.None,
-    bool newerWslc = false)
+    bool newerWslc = false,
+    bool containerRun = false,
+    TimeProvider? containerRunTimeProvider = null)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -152,6 +154,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string PrerequisiteRetryArgument = "--native-smoke-prerequisite-retry";
     internal const string NewerWslcArgument = "--native-smoke-newer-wslc";
     internal const string Arm64Argument = "--native-smoke-arm64";
+    internal const string ContainerRunArgument = "--native-smoke-container-run";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
     internal const string OwnedStartFailureArgument = "--native-smoke-owned-start-failure";
     internal const string LateTerminationArgument = "--native-smoke-late-termination";
@@ -277,6 +280,10 @@ internal sealed class NativeSmokeRuntime(
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
     private readonly bool arm64Mode = arm64;
+    private readonly bool containerRunMode = containerRun;
+    private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
+    private readonly Dictionary<string, RunRow> runRows = [];
+    private int containerRunCreates;
     private readonly TimeSpan lateTerminationDelay = lateTerminationDelayOverride
         ?? OwnedSessionTerminationConfirmationTimeout + lateTerminationMargin;
     private readonly TaskCompletionSource? lateTerminationGate = lateTerminationGateOverride;
@@ -421,6 +428,10 @@ internal sealed class NativeSmokeRuntime(
                 consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill ||
                 agentMcpEnable || agentOperationConsent || updateRestart))
             throw new ArgumentException("The update-restart-failure native smoke scenario runs alone.", nameof(arguments));
+        var containerRunScenario = arguments.Contains(ContainerRunArgument, StringComparer.Ordinal);
+        if (containerRunScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
         var arm64 = arguments.Contains(Arm64Argument, StringComparer.Ordinal);
         if (arm64 && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -445,7 +456,7 @@ internal sealed class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -464,7 +475,7 @@ internal sealed class NativeSmokeRuntime(
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
-            newerWslc: newerWslcScenario);
+            newerWslc: newerWslcScenario, containerRun: containerRunScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1075,6 +1086,157 @@ internal sealed class NativeSmokeRuntime(
         {"ID":"smoke-pulled-image","Repository":"example.invalid/podwin/pulled","Tag":"fixture","Size":"2 MB"}
         """;
 
+    // Synthetic container-run scenarios: each image reference selects one outcome of the real executor.
+    internal const string RunRunningReference = "example.invalid/podwin/run-running:fixture";
+    internal const string RunLoopbackReference = "example.invalid/podwin/run-loopback:fixture";
+    internal const string RunWildcardReference = "example.invalid/podwin/run-wildcard:fixture";
+    internal const string RunQuickExitReference = "example.invalid/podwin/run-quick-exit:fixture";
+    internal const string RunNameConflictReference = "example.invalid/podwin/run-name-conflict:fixture";
+    internal const string RunPortConflictReference = "example.invalid/podwin/run-port-conflict:fixture";
+    internal const string RunStartFailureReference = "example.invalid/podwin/run-start-failure:fixture";
+    internal const string RunSessionLostReference = "example.invalid/podwin/run-session-lost:fixture";
+    internal const string RunListFailureReference = "example.invalid/podwin/run-list-failure:fixture";
+    internal const string RunImageChangedReference = "example.invalid/podwin/run-image-changed:fixture";
+    internal const string RunImageMissingReference = "example.invalid/podwin/run-image-missing:fixture";
+
+    private static readonly string[] runReferences =
+    [
+        RunRunningReference, RunLoopbackReference, RunWildcardReference, RunQuickExitReference,
+        RunNameConflictReference, RunPortConflictReference, RunStartFailureReference, RunSessionLostReference,
+        RunListFailureReference, RunImageChangedReference, RunImageMissingReference
+    ];
+
+    private sealed record RunRow(string Name, string Image, string State, OrdinaryRunPort? Port, string BindHost);
+
+    internal int ContainerRunCreates => Volatile.Read(ref containerRunCreates);
+
+    internal static string RunImageId(string reference) =>
+        "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
+
+    internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
+        new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
+            arm64Mode ? RuntimeArchitecture.Arm64 : RuntimeArchitecture.X64, channel);
+
+    private Task<OrdinaryContainerRunResult> RunContainerAsync(
+        OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
+        OrdinaryContainerRunExecutor.RunAsync(
+            plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
+            runTimeProvider, cancellationToken);
+
+    private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
+    {
+        int split = reference.LastIndexOf(':');
+        return new JsonObject
+        {
+            ["ID"] = RunImageId(reference), ["Repository"] = reference[..split],
+            ["Tag"] = reference[(split + 1)..], ["Size"] = "2 MB"
+        }.ToJsonString();
+    }));
+
+    private string RunContainerList()
+    {
+        lock (gate)
+            return string.Join('\n', new[] { ownedNetworkContainers }.Concat(runRows.Select(row => new JsonObject
+            {
+                ["ID"] = row.Key, ["Names"] = row.Value.Name, ["Image"] = row.Value.Image,
+                ["State"] = row.Value.State, ["Status"] = row.Value.State, ["Ports"] = ""
+            }.ToJsonString())));
+    }
+
+    private string RunContainerInspect(IEnumerable<string> ids)
+    {
+        var array = new JsonArray();
+        lock (gate)
+            foreach (var id in ids)
+            {
+                var row = runRows[id];
+                var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
+                node["Id"] = id;
+                node["Name"] = "/" + row.Name;
+                node["Image"] = row.Image;
+                node["Config"]!["Image"] = row.Image;
+                node["State"]!["Status"] = row.State;
+                node["State"]!["Running"] = row.State == "running";
+                node["State"]!["ExitCode"] = row.State == "exited" ? 3 : 0;
+                node["Ports"] = row.Port is { } port
+                    ? new JsonObject
+                    {
+                        [$"{port.ContainerPort}/tcp"] = new JsonArray(new JsonObject
+                        {
+                            ["HostIp"] = row.BindHost,
+                            ["HostPort"] = port.HostPort.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        })
+                    }
+                    : new JsonObject();
+                array.Add(node);
+            }
+        return array.ToJsonString();
+    }
+
+    private sealed class RunSession(NativeSmokeRuntime fixture, string reference) : IOrdinaryRunNativeSession
+    {
+        public bool IsCapabilityAvailable() => fixture.containerRunMode && runReferences.Contains(reference);
+
+        public IReadOnlyList<OrdinaryNativeImage> ListImages()
+        {
+            fixture.Record("owned:run-list");
+            if (reference == RunListFailureReference)
+                throw new IOException("Synthetic image list failure.", unchecked((int)0x80131620));
+            return
+            [
+                .. runReferences.Where(item => item != RunImageMissingReference).Select(item =>
+                    new OrdinaryNativeImage(item, item == RunImageChangedReference
+                        ? new string('e', 64)
+                        : RunImageId(item)["sha256:".Length..]))
+            ];
+        }
+
+        public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec)
+        {
+            fixture.Record("owned:run-create");
+            int index = Interlocked.Increment(ref fixture.containerRunCreates);
+            if (reference == RunNameConflictReference)
+                throw new OrdinaryRunNativeException(OrdinaryContainerRunFailure.NameConflict, unchecked((int)0x800700B7));
+            string id = index.ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
+            lock (fixture.gate)
+                fixture.runRows[id] = new(spec.Name, spec.ImageName, "created", spec.Port,
+                    reference == RunWildcardReference ? "0.0.0.0" : "127.0.0.1");
+            return new RunContainer(fixture, reference, id);
+        }
+    }
+
+    private sealed class RunContainer(NativeSmokeRuntime fixture, string reference, string id)
+        : IOrdinaryRunNativeContainer
+    {
+        public string Id => id;
+
+        public void Start()
+        {
+            fixture.Record("owned:run-start");
+            (OrdinaryContainerRunFailure Failure, int HResult)? failure = reference switch
+            {
+                RunPortConflictReference => (OrdinaryContainerRunFailure.PortConflict, unchecked((int)0x80072740)),
+                RunStartFailureReference => (OrdinaryContainerRunFailure.Unclassified, unchecked((int)0x80004005)),
+                RunSessionLostReference => (OrdinaryContainerRunFailure.SessionLost, unchecked((int)0x800706BA)),
+                _ => null
+            };
+            if (failure is { } known)
+                throw new OrdinaryRunNativeException(known.Failure, known.HResult);
+            lock (fixture.gate)
+                fixture.runRows[id] = fixture.runRows[id] with
+                {
+                    State = reference == RunQuickExitReference ? "exited" : "running"
+                };
+        }
+
+        public OrdinaryNativeObservation Observe() => reference == RunQuickExitReference
+            ? new(OrdinaryNativeState.Exited, 3)
+            : new(OrdinaryNativeState.Running, null);
+
+        public void Dispose()
+        {
+        }
+    }
     // Exact reads of the registered synthetic owner; its inventories are empty until the synthetic pull succeeds.
     private (string Entry, string Output)? OwnedRead(IReadOnlyList<string> arguments)
     {
@@ -1085,11 +1247,15 @@ internal sealed class NativeSmokeRuntime(
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:containers", ownedScenarioMode == NativeSmokeOwnedScenario.LateTermination
                     ? lateTerminationContainers
-                    : ownedNetworkContainers),
+                    : containerRunMode ? RunContainerList() : ownedNetworkContainers),
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
+            ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
+                ids.All(id => { lock (gate) return runRows.ContainsKey(id); }) =>
+                ("owned:container-inspect", RunContainerInspect(ids)),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
-                ("owned:images", imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
+                ("owned:images", containerRunMode ? RunImageList()
+                    : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
             ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", ownedNetworkList),
             ["network", "inspect", "--format", "json", OwnedNetworkId, OwnedDeletableNetworkId] =>
                 ("owned:network-inspect", $"[{ownedNetworkInspect[1..^1]},{ownedDeletableNetworkInspect[1..^1]}]"),
@@ -1307,8 +1473,12 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
     }
 
-    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner
+    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner
     {
+        public Task<OrdinaryContainerRunResult> RunContainerAsync(
+            OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
+            fixture.RunContainerAsync(plan, cancellationToken);
+
         public event Action? Terminated;
         public void NotifyTerminated() => Terminated?.Invoke();
         public void Start() => fixture.SetOwnedRegistration(true);
