@@ -5,8 +5,8 @@ namespace PodWin.Core.Tests;
 public sealed class ContainerRunFlowTests
 {
     private const string imageId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    private static readonly RuntimeSession target = new(7, "owned");
-    private static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
+    internal static readonly RuntimeSession target = new(7, "owned");
+    internal static readonly ImageSummary image =  new(imageId, "synthetic/run", "latest", "1");
     private static readonly RuntimeCapabilityContext capabilities = new(
         "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
     [Fact]
@@ -351,7 +351,7 @@ public sealed class ContainerRunFlowTests
             ["Link", "PostRun", "Result", "Status"],
             PublicProperties(typeof(ContainerRunFlowResult)));
     }
-    private static ContainerRunViewModel CreateModel(bool available = true, bool port = false)
+    internal static ContainerRunViewModel CreateModel(bool available = true, bool port = false)
     {
         var model = new ContainerRunViewModel(LocalizationTests.English, image, target, capabilities, available)
         {
@@ -363,7 +363,7 @@ public sealed class ContainerRunFlowTests
         };
         return model;
     }
-    private static OrdinaryContainerRunResult RunningResult() =>
+    internal static OrdinaryContainerRunResult RunningResult() =>
         new(OrdinaryContainerRunOutcome.Running, OrdinaryContainerRunFailure.None, "c1", null, null);
     private static string[] PublicProperties(Type type) =>
         type.GetProperties(BindingFlags.Instance | BindingFlags.Public)
@@ -378,7 +378,7 @@ public sealed class ContainerRunFlowTests
         Mounts = [], Labels = [],
         NetworkSettings = new() { Networks = [] }
     };
-    private sealed class OwnedFixture : ISessionStorage, ISessionStorageLease, ISessionOwnerFactory,
+    internal sealed class OwnedFixture : ISessionStorage, ISessionStorageLease, ISessionOwnerFactory,
         ISessionOwner, IContainerRunOwner, ICommandRunner, IOwnedSessionRuntime, IAsyncDisposable
     {
         private bool started;
@@ -387,6 +387,7 @@ public sealed class ContainerRunFlowTests
         public RuntimeSession? ExpectedSession { get; private set; }
         public OwnedSessionService Service { get; private set; } = null!;
         public int RunCalls { get; private set; }
+        public OrdinaryContainerRunPlan? LastPlan { get; private set; }
         public event Action? Terminated;
         public static async Task<OwnedFixture> CreateAsync()
         {
@@ -412,6 +413,7 @@ public sealed class ContainerRunFlowTests
         public Task<OrdinaryContainerRunResult> RunContainerAsync(OrdinaryContainerRunPlan plan, CancellationToken token)
         {
             RunCalls++;
+            LastPlan = plan;
             return Task.FromResult(RunningResult());
         }
         public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)

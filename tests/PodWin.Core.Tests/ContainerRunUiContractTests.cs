@@ -1,10 +1,10 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
-// Structural pins for the Run form dialog. The dialog is unreachable in this slice; the host wiring
-// (and the inversion of the negative pin below) lands with the next slice.
+// Structural pins for the Run form dialog and its smoke-only host wiring.
 public sealed class ContainerRunUiContractTests
 {
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -268,16 +268,178 @@ public sealed class ContainerRunUiContractTests
         }
     }
 
-    [Fact]
-    public void DialogIsNotReferencedByAnyHostInThisSlice()
+    private static string Page() => SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
+
+    private static string MainSource() => SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
+
+    private static string Method(string source, string signature)
     {
-        foreach (var path in new[]
-        {
-            @"src\PodWin.App\MainWindow.xaml", @"src\PodWin.App\MainWindow.xaml.cs",
-            @"src\PodWin.App\ImagesPage.xaml", @"src\PodWin.App\ImagesPage.xaml.cs",
-            @"src\PodWin.App\ShellPages.cs", @"src\PodWin.App\AppServices.cs",
-            @"src\PodWin.App\NativeSmokeRuntime.cs"
-        })
-            Assert.DoesNotContain("ContainerRunDialog", SourceTree.Read(path), StringComparison.Ordinal);
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        var end = Regex.Match(source[start..], @"\r?\n    \}\r?\n");
+        Assert.True(end.Success, signature);
+        return source[start..(start + end.Index)];
+    }
+
+    private static IEnumerable<string> AppSources() =>
+        Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.*", SearchOption.AllDirectories)
+            .Where(path => path.EndsWith(".cs", StringComparison.Ordinal) || path.EndsWith(".xaml", StringComparison.Ordinal))
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(s => s is "obj" or "bin"));
+
+    [Fact]
+    public void DialogIsConstructedAndShownOnlyByTheImagesPage()
+    {
+        // Inverts the former negative pin: this slice is where the form dialog gains its single host.
+        var hosts = AppSources()
+            .Where(path => !Path.GetFileName(path).StartsWith("ContainerRunDialog.", StringComparison.Ordinal))
+            .Where(path => File.ReadAllText(path).Contains("ContainerRunDialog(", StringComparison.Ordinal))
+            .Select(path => Path.GetFileName(path)!)
+            .ToArray();
+
+        Assert.Equal(["ImagesPage.xaml.cs"], hosts);
+        Assert.Contains("ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(",
+            Page(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FlyoutItemIsGatedByShowsContainerRun()
+    {
+        var item = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml")).Descendants()
+            .Single(e => (string?)e.Attribute(xaml + "Uid") == "ImageRunAction");
+
+        Assert.Equal("{x:Bind RunAutomationId}", (string?)item.Attribute(automationId));
+        Assert.Equal("Collapsed", (string?)item.Attribute("Visibility"));
+        Assert.Equal("Run_Click", (string?)item.Attribute("Click"));
+        var icon = item.Descendants().Single(e => e.Name.LocalName == "FontIcon");
+        Assert.Equal("\uE768", (string?)icon.Attribute("Glyph"));
+        Assert.Equal("Segoe Fluent Icons", (string?)icon.Attribute("FontFamily"));
+        var page = Page();
+        var gate = Method(page, "private bool ShowsContainerRun(");
+        Assert.Contains("pages.ChannelCapabilities.ShowsContainerRun", gate, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.CanUseIdentity(row)", gate, StringComparison.Ordinal);
+        Assert.Contains("!IsDangling(row)", gate, StringComparison.Ordinal);
+        var opening = Method(page, "private void RowActions_Opening(");
+        Assert.Contains("row.RunAutomationId", opening, StringComparison.Ordinal);
+        Assert.Contains("ShowsContainerRun(row)", opening, StringComparison.Ordinal);
+        Assert.Contains("Visibility.Visible", opening, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RunClickReachesTheFlowOnlyAfterAnAcceptedFormAndGuardsReentry()
+    {
+        var click = Method(Page(), "private async void Run_Click(");
+
+        Assert.Contains("Interlocked.CompareExchange(ref runInFlight", click, StringComparison.Ordinal);
+        var accepted = click.IndexOf("dialog?.Accepted", StringComparison.Ordinal);
+        var run = click.IndexOf("pages.RunContainerAsync(", StringComparison.Ordinal);
+        Assert.True(accepted > 0 && run > accepted);
+        Assert.Contains("ShowsContainerRun(row)", click, StringComparison.Ordinal);
+        Assert.Contains("pages.AppLifetimeToken", click, StringComparison.Ordinal);
+        Assert.Contains("catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)",
+            click, StringComparison.Ordinal);
+        var lifetime = click.IndexOf("!pages.AppLifetimeToken.IsCancellationRequested", StringComparison.Ordinal);
+        var result = click.IndexOf("ContainerRunResultDialog.PresentAsync(", StringComparison.Ordinal);
+        Assert.True(lifetime > run && result > lifetime);
+        Assert.Contains("ContainerRunFlowStatus.Completed", click, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReviewUsesTheConsentPresenterWithPlanContent()
+    {
+        var body = Method(MainSource(), "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+
+        Assert.Contains("ContainerRunComposition.RunAsync(", body, StringComparison.Ordinal);
+        Assert.Contains("containerRunFlow", body, StringComparison.Ordinal);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(", body, StringComparison.Ordinal);
+        Assert.Contains("\"ContainerRunReviewDialog\"", body, StringComparison.Ordinal);
+        foreach (var forbidden in new[]
+                 {
+                     "new ContentDialog", "BuildPreview", "ContainerRunCommandBuilder", "CliArguments",
+                     "ContainerRunConfiguration", "ArgumentsText"
+                 })
+            Assert.DoesNotContain(forbidden, body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RunReadinessComparesOwnerModelAndConnectedTargets()
+    {
+        var body = Method(MainSource(), "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+        var ready = body[body.IndexOf("IsOwnerReady:", StringComparison.Ordinal)..body.IndexOf("Confirm:", StringComparison.Ordinal)];
+
+        Assert.Contains("channelCapabilities.SupportsContainerRun", ready, StringComparison.Ordinal);
+        Assert.Contains("SessionState.Running", ready, StringComparison.Ordinal);
+        Assert.Contains("owner.Target == model.Target", ready, StringComparison.Ordinal);
+        Assert.Contains("model.Target == connectedSession", ready, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RunUsesOneFlowAndPassesTheOwnerRunPortUnwrapped()
+    {
+        var main = MainSource();
+        var body = Method(main, "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+
+        Assert.DoesNotContain("new ContainerRunFlow(", main, StringComparison.Ordinal);
+        Assert.Contains("private readonly ContainerRunFlow containerRunFlow = new();", main, StringComparison.Ordinal);
+        Assert.Contains("Run: ownedSession.RunContainerAsync,", body, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(body, @"ownedSession\.RunContainerAsync"));
+        Assert.Contains("isAvailable", Method(main, "private ContainerRunViewModel CreateContainerRunViewModel("),
+            StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.SupportsContainerRun",
+            Method(main, "private ContainerRunViewModel CreateContainerRunViewModel("), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheRunClickHandlerCanReachTheOwnerRun()
+    {
+        var withOwnerRun = AppSources()
+            .Where(path => Regex.IsMatch(File.ReadAllText(path), @"ownedSession\.RunContainerAsync|\.RunContainerAsync\("))
+            .Select(path => Path.GetFileName(path)!)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(["ImagesPage.xaml.cs", "MainWindow.xaml.cs"], withOwnerRun);
+        Assert.Single(Regex.Matches(Page(), @"pages\.RunContainerAsync\("));
+        var mcpRunCalls = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.McpServer"), "*.cs",
+                SearchOption.AllDirectories)
+            .Count(path => File.ReadAllText(path).Contains("RunContainerAsync", StringComparison.Ordinal));
+        Assert.Equal(0, mcpRunCalls);
+    }
+
+    [Fact]
+    public void ResultIsMarshaledToTheUiThreadBeforeBinding()
+    {
+        var composition = SourceTree.Read(@"src\PodWin.Presentation\ContainerRunComposition.cs");
+        var body = Method(MainSource(), "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+
+        Assert.Contains("ui.InvokeAsync(() => host.Confirm(", composition, StringComparison.Ordinal);
+        Assert.Contains("ui.InvokeAsync(() => host.RefreshContainers(", composition, StringComparison.Ordinal);
+        Assert.Contains("ui.InvokeAsync(() => host.InspectContainer(", composition, StringComparison.Ordinal);
+        Assert.Contains("ui.InvokeAsync(() => Task.FromResult(outcome))", composition, StringComparison.Ordinal);
+        Assert.Contains("runUi", body, StringComparison.Ordinal);
+        Assert.Contains("new DispatcherRunUiThread(DispatcherQueue)", MainSource(), StringComparison.Ordinal);
+        var dispatcher = SourceTree.Read(@"src\PodWin.App\DispatcherRunUiThread.cs");
+        Assert.Contains("HasThreadAccess", dispatcher, StringComparison.Ordinal);
+        Assert.Contains("TryEnqueue(", dispatcher, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Result", dispatcher, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Wait(", dispatcher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResultDialogOffersNoDeleteOrRetry()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
+
+        foreach (var required in new[]
+                 {
+                     "RequestedTheme = DialogTheme.Of(", "DefaultButton = ContentDialogButton.Close",
+                     "\"ContainerRunResultDialog\"", "ContainerRunOutcomePresenter.Present(",
+                     "ContainerRunOutcomePresenter.PostRunRefreshFailedKey", "CanCopyContainerId",
+                     "ClipboardWriteOptions.Private", "args.Cancel = true", "Link?.Url", "launch(",
+                     "ContentDialogPresenter.ShowAsync("
+                 })
+            Assert.Contains(required, code, StringComparison.Ordinal);
+        foreach (var forbidden in new[] { "Delete", "Retry", "Again", "Remove", "ContainerMutation" })
+            Assert.DoesNotContain(forbidden, code, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(3, Regex.Count(code, @"ButtonText = "));
     }
 }

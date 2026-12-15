@@ -199,6 +199,23 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
+    public void ProductionChannelsKeepLocalContainerRunDisabled()
+    {
+        Assert.False(PodWinChannelCapabilities.Direct.SupportsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Direct.ShowsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Store.SupportsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Store.ShowsContainerRun);
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        var flag = services[services.IndexOf("private static bool SupportsContainerRun", StringComparison.Ordinal)..];
+        flag = flag[..flag.IndexOf("#endif", StringComparison.Ordinal)];
+        Assert.Matches(@"=>\s*#if PODWIN_UI_SMOKE\s+true;\s*#else\s+false;\s*", flag);
+        Assert.Contains("DistributionChannel, SupportsImageTag, SupportsContainerRun", services, StringComparison.Ordinal);
+        Assert.Contains("OrdinaryRunRelease.Production",
+            SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs"), StringComparison.Ordinal);
+        Assert.Equal(OrdinaryRunQualification.NotQualified, OrdinaryRunRelease.Production);
+    }
+
+    [Fact]
     public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
     {
         var context = new RuntimeCapabilityContext(
@@ -257,7 +274,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
