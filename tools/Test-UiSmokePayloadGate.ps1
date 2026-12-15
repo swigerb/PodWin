@@ -9,6 +9,11 @@ Add-Type -AssemblyName System.Reflection.Metadata
 $gate = Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1'
 & $gate -Assembly $SmokeAssembly -Mode NativeSmoke
 & $gate -Assembly $ProductionAssembly -Mode Production
+# The gate must never change the assemblies it checks; verified again before it reports.
+$inputHashes = [ordered]@{}
+foreach ($inputPath in $SmokeAssembly, $ProductionAssembly) {
+    $inputHashes[$inputPath] = (Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash
+}
 $repo = Split-Path -Parent $PSScriptRoot
 $scratchRoot = Join-Path $repo 'artifacts\ui-smoke-payload-gate'
 [IO.Directory]::CreateDirectory($scratchRoot) | Out-Null
@@ -88,18 +93,46 @@ try {
     foreach ($type in $adapters) {
         $cases += @{ Source = $SmokeAssembly; Mode = 'NativeSmoke'; Old = 'DispatcherQueueSynchronizationContext'; New = $type; Expected = "Production adapter found in native smoke: $type" }
     }
-    function Invoke-CompiledMutation(
+    # Mutants build from a private copy so the caller's source, bin and obj output are never written.
+function Copy-MutationTree([string]$Destination) {
+    foreach ($project in 'PodWin.App', 'PodWin.Core', 'PodWin.McpServer', 'PodWin.Presentation') {
+        $from = Join-Path $repo "src\$project"
+        $to = Join-Path $Destination "src\$project"
+        $restoreOutput = Join-Path $from 'obj\project.assets.json'
+        if (-not (Test-Path -LiteralPath $restoreOutput -PathType Leaf)) {
+            throw "Missing restore output for the compiled mutation: $restoreOutput"
+        }
+        & robocopy $from $to /E /XD bin obj /NFL /NDL /NJH /NJS /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { throw "Could not copy $project for the compiled mutation: $LASTEXITCODE" }
+        [IO.Directory]::CreateDirectory((Join-Path $to 'obj')) | Out-Null
+        Get-ChildItem -LiteralPath (Join-Path $from 'obj') -File |
+            Where-Object { $_.Name -eq 'project.assets.json' -or $_.Name -like '*.nuget.*' } |
+            Copy-Item -Destination (Join-Path $to 'obj')
+    }
+    foreach ($relative in 'Directory.Build.props', 'Directory.Packages.props', 'global.json', 'NuGet.Config',
+        '.editorconfig', 'LICENSE', 'NOTICE', 'docs\user-guide.rst', 'tools\New-PseudoLocale.ps1') {
+        $target = Join-Path $Destination $relative
+        [IO.Directory]::CreateDirectory((Split-Path -Parent $target)) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $repo $relative) -Destination $target
+    }
+    & robocopy (Join-Path $repo 'assets\branding\msix') (Join-Path $Destination 'assets\branding\msix') /E /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Could not copy branding assets for the compiled mutation: $LASTEXITCODE" }
+    $global:LASTEXITCODE = 0
+}
+function Invoke-CompiledMutation(
         [string]$RelativePath,
         [string]$OldText,
         [string]$NewText,
         [string]$Expected
     ) {
-        $sourcePath = Join-Path $repo $RelativePath
-        $sourceBytes = [IO.File]::ReadAllBytes($sourcePath)
-        $mutationOutput = Join-Path $scratchRoot "compiled-mutant-$([guid]::NewGuid())"
+        $mutationRoot = Join-Path $scratchRoot "compiled-mutant-$([guid]::NewGuid())"
+        $sourcePath = Join-Path $mutationRoot $RelativePath
+        $sourceBytes = [IO.File]::ReadAllBytes((Join-Path $repo $RelativePath))
+        $mutationOutput = Join-Path $mutationRoot 'publish'
         $primaryFailure = $null
         $cleanupFailures = @()
         try {
+            Copy-MutationTree $mutationRoot
             $sourceText = [Text.Encoding]::UTF8.GetString($sourceBytes)
             $markerOffset = $sourceText.IndexOf($OldText, [StringComparison]::Ordinal)
             if ($markerOffset -lt 0) {
@@ -124,7 +157,7 @@ try {
                 'Arm64' { 'win-arm64' }
                 default { throw "Unsupported native-smoke architecture: $_" }
             }
-            & dotnet publish 'src\PodWin.App\PodWin.App.csproj' -c NativeSmoke -r $rid `
+            & dotnet publish (Join-Path $mutationRoot 'src\PodWin.App\PodWin.App.csproj') -c NativeSmoke -r $rid `
                 --no-restore -warnaserror -o $mutationOutput
             if ($LASTEXITCODE -ne 0) {
                 throw "Compiled mutation did not compile: $LASTEXITCODE"
@@ -144,16 +177,10 @@ try {
         }
         finally {
             try {
-                [IO.File]::WriteAllBytes($sourcePath, $sourceBytes)
-            }
-            catch {
-                $cleanupFailures += $_
-            }
-            try {
-                if (Test-Path -LiteralPath $mutationOutput) {
-                    Remove-Item -LiteralPath $mutationOutput -Recurse -Force -ErrorAction Stop
-                    if (Test-Path -LiteralPath $mutationOutput) {
-                        throw "Cleanup failed; path still exists: $mutationOutput"
+                if (Test-Path -LiteralPath $mutationRoot) {
+                    Remove-Item -LiteralPath $mutationRoot -Recurse -Force -ErrorAction Stop
+                    if (Test-Path -LiteralPath $mutationRoot) {
+                        throw "Cleanup failed; path still exists: $mutationRoot"
                     }
                 }
             }
@@ -226,6 +253,11 @@ finally {
     }
     catch {
         $outerCleanupFailure = $_
+    }
+}
+foreach ($inputPath in $inputHashes.Keys) {
+    if ((Get-FileHash -LiteralPath $inputPath -Algorithm SHA256).Hash -ne $inputHashes[$inputPath]) {
+        throw "Gate changed its input assembly: $inputPath"
     }
 }
 if ($outerPrimaryFailure) {
