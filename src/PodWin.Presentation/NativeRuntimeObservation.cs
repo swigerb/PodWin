@@ -19,6 +19,9 @@ public sealed record NativeRuntimeHostFacts(int? WindowsBuild, RuntimeArchitectu
 /// </summary>
 public sealed class NativeRuntimeObservationState
 {
+    /// <summary>Raised synchronously on the caller's UI thread after a reset or accepted outcome.</summary>
+    public event EventHandler? Changed;
+
     public long Generation { get; private set; }
     public NativeRuntimeObservation? Current { get; private set; }
     public NativeRuntimeObservationStatus Status { get; private set; } = NativeRuntimeObservationStatus.NotAttempted;
@@ -34,6 +37,7 @@ public sealed class NativeRuntimeObservationState
     {
         Current = null;
         Status = NativeRuntimeObservationStatus.NotAttempted;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Any late outcome, success or failure, from an older generation is ignored.</summary>
@@ -43,6 +47,7 @@ public sealed class NativeRuntimeObservationState
             return;
         Status = outcome.Status;
         Current = outcome.Status == NativeRuntimeObservationStatus.Observed ? outcome.Observation : null;
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public string? VersionFor(RuntimeEnvironment? environment, RuntimeChannel channel) =>

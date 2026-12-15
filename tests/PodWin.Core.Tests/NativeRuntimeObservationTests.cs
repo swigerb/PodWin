@@ -32,6 +32,35 @@ public sealed class NativeRuntimeObservationTests
         Assert.Null(state.VersionFor(env with { ClientVersion = "3.0.4" }, RuntimeChannel.Direct));
     }
 
+    [Fact]
+    public void AppliedMutationsNotifySynchronouslyAfterTheStateChanges()
+    {
+        var state = new NativeRuntimeObservationState();
+        var events = new List<(NativeRuntimeObservationStatus Status, NativeRuntimeObservation? Current, long Generation, int Thread)>();
+        var thread = Environment.CurrentManagedThreadId;
+        state.Changed += (_, _) =>
+            events.Add((state.Status, state.Current, state.Generation, Environment.CurrentManagedThreadId));
+        var observed = new NativeRuntimeObservation("3.0.5", DateTimeOffset.UnixEpoch,
+            RuntimeChannel.Direct, 0, env.ClientVersion);
+
+        state.AdvanceNativeObservationGeneration();
+        Assert.Single(events);
+        Assert.Equal((NativeRuntimeObservationStatus.NotAttempted, null, 1, thread), events[^1]);
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, 1, observed with { Generation = 1 }));
+        Assert.Equal(2, events.Count);
+        Assert.Equal((NativeRuntimeObservationStatus.Observed, events[^1].Current, 1, thread), events[^1]);
+        Assert.NotNull(events[^1].Current);
+        state.Accept(new(NativeRuntimeObservationStatus.Failed, 1));
+        Assert.Equal(3, events.Count);
+        Assert.Equal((NativeRuntimeObservationStatus.Failed, null, 1, thread), events[^1]);
+        state.Invalidate();
+        Assert.Equal(4, events.Count);
+        Assert.Equal((NativeRuntimeObservationStatus.NotAttempted, null, 1, thread), events[^1]);
+        state.Accept(new(NativeRuntimeObservationStatus.Observed, 0, observed));
+        Assert.Equal(4, events.Count);
+        Assert.Equal(NativeRuntimeObservationStatus.NotAttempted, state.Status);
+    }
+
     [Theory]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, "3.0.6")]
     [InlineData("3.0.3", 26300, RuntimeArchitecture.Arm64, "3.0.3")]

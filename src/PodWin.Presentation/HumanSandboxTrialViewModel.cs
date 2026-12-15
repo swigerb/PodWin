@@ -111,6 +111,25 @@ public sealed partial class HumanSandboxTrialViewModel(
         StopCommand.NotifyCanExecuteChanged();
     }
 
+    internal void ActivateAvailability()
+    {
+        if (availability is not null)
+            availability.Changed += OnAvailabilityChanged;
+    }
+
+    internal void DeactivateAvailability()
+    {
+        if (availability is not null)
+            availability.Changed -= OnAvailabilityChanged;
+    }
+
+    private void OnAvailabilityChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(IsAvailable));
+        OnPropertyChanged(nameof(CanRun));
+        RunCommand.NotifyCanExecuteChanged();
+    }
+
     [RelayCommand(CanExecute = nameof(CanRun))]
     public async Task RunAsync(CancellationToken token)
     {

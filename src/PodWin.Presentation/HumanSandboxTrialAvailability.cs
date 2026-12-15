@@ -8,6 +8,9 @@ namespace PodWin.Presentation;
 /// </summary>
 public interface IHumanSandboxTrialAvailability
 {
+    /// <summary>Fixed providers never raise this event; changing providers raise after their state changes.</summary>
+    event EventHandler? Changed { add { } remove { } }
+
     EnvironmentCapabilitySummary? Evaluate();
 }
 
@@ -21,6 +24,12 @@ public sealed class DiscoveredHumanSandboxTrialAvailability(
     int? windowsBuild, RuntimeArchitecture architecture, RuntimeChannel channel, bool channelSupportsAgentSandboxes)
     : IHumanSandboxTrialAvailability
 {
+    public event EventHandler? Changed
+    {
+        add => observation.Changed += value;
+        remove => observation.Changed -= value;
+    }
+
     public EnvironmentCapabilitySummary? Evaluate()
     {
         if (environment() is not { } discovered)

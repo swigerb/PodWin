@@ -330,6 +330,78 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.DoesNotContain("#", composition, StringComparison.Ordinal);
     }
 
+    [Theory, MemberData(nameof(Channels))]
+    public async Task ProductionCompositionForwardsAvailabilityNotificationsSynchronously(bool store)
+    {
+        await using var composition = Compose(store);
+        var trial = new Rig(composition.Channel, composition.Availability).ViewModel;
+        var changed = new List<(string Name, bool Value)>();
+        var commandChanges = 0;
+        trial.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(trial.IsAvailable) or nameof(trial.CanRun))
+                changed.Add((e.PropertyName!, e.PropertyName == nameof(trial.IsAvailable)
+                    ? trial.IsAvailable : trial.CanRun));
+        };
+        trial.RunCommand.CanExecuteChanged += (_, _) => commandChanges++;
+        trial.ActivateAvailability();
+
+        var outcome = await composition.Main.ObserveNativeRuntimeAsync(CancellationToken.None);
+        composition.Main.NativeRuntime.Accept(outcome);
+
+        Assert.Equal(new[] { (nameof(trial.IsAvailable), true), (nameof(trial.CanRun), true) }, changed);
+        Assert.Equal(1, commandChanges);
+        Assert.Equal((1, 0, 0), composition.Counts);
+        trial.DeactivateAvailability();
+        changed.Clear();
+        commandChanges = 0;
+        composition.Main.NativeRuntime.Invalidate();
+        Assert.Empty(changed);
+        Assert.Equal(0, commandChanges);
+    }
+
+    [Theory, MemberData(nameof(Channels))]
+    public async Task MenuOpenedWhileQualifiedRevalidatesAtClickAndFailsClosedAfterLoss(bool store)
+    {
+        await using var composition = Compose(store);
+        var outcome = await composition.Main.ObserveNativeRuntimeAsync(CancellationToken.None);
+        composition.Main.NativeRuntime.Accept(outcome);
+        var strings = LocalizationTests.English;
+        Assert.Null(HumanSandboxTrialQualification.UnavailableText(strings, composition.Availability));
+        Assert.Equal((1, 0, 0), composition.Counts);
+        var inspections = 0;
+        var resolving = 0;
+        async Task ClickAsync()
+        {
+            var (text, image) = await HumanSandboxTrialLaunchFlow.InspectIfQualifiedAsync(strings,
+                composition.Availability, Summary(), () => resolving++,
+                _ => { inspections++; return Task.FromResult<ImageInspect>(null!); }, CancellationToken.None);
+            Assert.Equal(HumanSandboxTrialQualification.UnavailableText(strings, composition.Availability), text);
+            Assert.NotNull(text);
+            Assert.Null(image);
+            Assert.Equal(0, inspections);
+            Assert.Equal(0, resolving);
+            Assert.Equal((1, 0, 0), composition.Counts);
+        }
+
+        composition.Main.NativeRuntime.AdvanceNativeObservationGeneration();
+        composition.Main.Environment = null;
+        await ClickAsync();
+        composition.Main.Environment = new("3.0.5", "3.0.5", []);
+        await ClickAsync();
+        composition.Main.NativeRuntime.Invalidate();
+        await ClickAsync();
+
+        var rig = new Rig(composition.Channel, composition.Availability);
+        await rig.ViewModel.RunAsync(CancellationToken.None);
+        Assert.True(rig.ViewModel.HasError);
+        Assert.Equal(HumanSandboxTrialQualification.UnavailableText(strings, composition.Availability),
+            rig.ViewModel.Status);
+        Assert.Equal(0, rig.Confirmation.Calls);
+        Assert.Equal(0, rig.Manager.CreateCalls);
+        Assert.Equal((1, 0, 0), composition.Counts);
+    }
+
     // CF-N2: Direct and Store both register the production provider over the retained observation.
     [Fact]
     public void ProductionRegistrationUsesTheObservedProviderInBothChannels()
@@ -381,6 +453,37 @@ public sealed class HumanSandboxTrialQualificationTests
             return Task.FromException<CommandResult>(
                 new InvalidOperationException("The protected reads must not run commands."));
         }
+    }
+
+    private static Composition Compose(bool store)
+    {
+        var channel = Channel(store);
+        var probe = new CountingProbe();
+        var runner = new CountingRunner();
+        var prerequisites = new FakeRuntimePrerequisites();
+        var client = new WslcClient(runner);
+        var observer = new NativeRuntimeObserver(probe, channel,
+            new(26300, RuntimeArchitecture.X64, "3.0.3"), TimeProvider.System, TimeSpan.FromSeconds(5));
+        var main = new MainViewModel(client, NullLogger<MainViewModel>.Instance, LocalizationTests.English,
+            prerequisites, null, observer) { Environment = new("3.0.5", "3.0.5", []) };
+        var services = new ServiceCollection()
+            .AddSingleton(main).AddSingleton(channel).AddSingleton(observer).AddSingleton(client)
+            .AddSingleton<ICommandRunner>(runner).AddSingleton<ISdkPrerequisiteProbe>(probe)
+            .AddSingleton<IRuntimePrerequisites>(prerequisites)
+            .AddHumanSandboxTrialAvailability("3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannelOf(store))
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        return new(main, services.GetRequiredService<IHumanSandboxTrialAvailability>(), channel,
+            probe, runner, prerequisites, services);
+    }
+
+    private sealed record Composition(
+        MainViewModel Main, IHumanSandboxTrialAvailability Availability, PodWinChannelCapabilities Channel,
+        CountingProbe Probe, CountingRunner Runner, FakeRuntimePrerequisites Prerequisites,
+        ServiceProvider Services) : IAsyncDisposable
+    {
+        public (int Probe, int Runner, int Prerequisites) Counts =>
+            (Probe.Calls, Runner.Calls, Prerequisites.Calls.Count);
+        public ValueTask DisposeAsync() => Services.DisposeAsync();
     }
 
     private sealed class Rig
