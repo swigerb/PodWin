@@ -44,7 +44,7 @@ Prerequisites
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.
   Qualified x64 hosts can discover sessions and read inventories and details in both
   Direct and Store builds. Ordinary container actions use the SDK-owner route and
-  keep every SDK gate: x64, builds 26100/26200/26300, exact SDK 3.0.3, runtime
+  keep every SDK gate: x64, Direct or Store channel, builds 26100/26200/26300, exact SDK 3.0.3, runtime
   3.0.5 or later on 26100/26200, runtime 3.0.3 or later on 26300, and WSLc client
   3.0.3 or later. CLI-route reads and removals require x64, Windows 11 build
   22621 or later, Direct or Store, and WSLc client 3.0.3 or later. Consent and

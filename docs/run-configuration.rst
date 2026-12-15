@@ -37,7 +37,7 @@ are independent. A successful preview does not qualify SDK field parity.
 
 Ordinary Run admission is in-memory policy data, not an execution path, and
 ordinary Run is not available or qualified. Admission composes ``BuildPreview``
-and preserves all of its errors. It carries the SdkOwner gates: x64,
+and preserves all of its errors. It carries the SdkOwner gates: x64, Direct or Store channel,
 builds 26100/26200/26300, exact SDK 3.0.3, runtime 3.0.5 or later on
 26100/26200, runtime 3.0.3 or later on 26300, and WSLc client 3.0.3 or later.
 Newer client versions do not block this policy check; ordinary inventory and

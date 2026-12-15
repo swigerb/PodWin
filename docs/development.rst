@@ -22,7 +22,7 @@ WSLc operation remains unavailable on Arm64.
 The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
-x64, builds 26100/26200/26300, the exact SDK package 3.0.3, and the runtime and client floors.
+x64, Direct or Store channel, builds 26100/26200/26300, the exact SDK package 3.0.3, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require x64, Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
