@@ -81,6 +81,226 @@ public sealed class HumanSandboxTrialViewModelTests
         }
     }
 
+    public static TheoryData<bool, string> LossPoints()
+    {
+        var data = new TheoryData<bool, string>();
+        foreach (var duringInventory in new[] { false, true })
+            foreach (var sequence in new[] { "discovering", "discovery-failed",
+                "rediscovered-unobserved", "observation-failed", "observation-timed-out",
+                "late-stale-accept" })
+                data.Add(duringInventory, sequence);
+        return data;
+    }
+
+    [Theory, MemberData(nameof(LossPoints))]
+    public async Task AvailabilityLostAfterConsentOrDuringInventoryRefusesWithoutApprovalOrDispatch(
+        bool duringInventory, string sequence)
+    {
+        var live = new LiveAvailability();
+        var h = Harness.Create(live.Provider, gateInventory: duringInventory);
+        h.Vm.SelectedImage = Image();
+        Assert.True(h.Vm.IsAvailable);
+        var ready = h.Vm.Status;
+        if (!duringInventory)
+            h.Confirmation.OnConfirm = () => live.Lose(sequence);
+
+        var run = h.Vm.RunAsync(CancellationToken.None);
+        if (duringInventory)
+        {
+            var gate = h.Gate!;
+            await Task.WhenAny(gate.Entered.Task, run).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(run.IsCompleted);
+            Assert.True(h.Vm.IsBusy);
+            Assert.Equal((1, 0), (h.Manager.ListCalls, h.Manager.CreateCalls));
+            live.Lose(sequence);
+            gate.Release.TrySetResult();
+        }
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("registry.example/pod:latest",
+            Assert.Single(h.Confirmation.Proposals).Config.Image);
+        Assert.Equal(HumanSandboxTrialQualification.UnavailableText(
+            LocalizationTests.English, live.Provider), h.Vm.Status);
+        Assert.NotEqual(ready, h.Vm.Status);
+        Assert.True(h.Vm.HasError);
+        Assert.Equal((duringInventory ? 1 : 0, 0, 0, 0),
+            (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls,
+                h.Manager.OrdinaryCreateCalls));
+        Assert.Null(h.Manager.CreateApproval);
+        Assert.Null(h.Manager.ExecuteApproval);
+        Assert.Null(h.Vm.Sandbox);
+        Assert.Null(h.Vm.Result);
+        Assert.False(h.Vm.IsBusy);
+        Assert.False(h.Vm.CanRun);
+        Assert.False(h.Vm.CanStop);
+        Assert.False(h.Vm.RunCommand.CanExecute(null));
+    }
+
+    [Theory, InlineData(null), InlineData("discovering")]
+    public async Task AvailabilityHeldOrRestoredThroughInventoryRunsTheSelectedImageOnce(string? loss)
+    {
+        var live = new LiveAvailability();
+        var h = Harness.Create(live.Provider, gateInventory: true);
+        h.Vm.SelectedImage = Image();
+        var run = h.Vm.RunAsync(CancellationToken.None);
+        var gate = h.Gate!;
+        await Task.WhenAny(gate.Entered.Task, run).WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.False(run.IsCompleted);
+        Assert.True(h.Vm.IsBusy);
+        if (loss is not null)
+        {
+            live.Lose(loss);
+            Assert.False(h.Vm.IsAvailable);
+            live.Heal();
+        }
+        gate.Release.TrySetResult();
+        await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("registry.example/pod:latest",
+            Assert.Single(h.Confirmation.Proposals).Config.Image);
+        Assert.Equal((1, 1, 1), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        var create = h.Manager.CreateApproval;
+        Assert.NotNull(create);
+        Assert.Equal("registry.example/pod:latest", create.Config.Image);
+        Assert.True(create.IsConsumed);
+        var execute = h.Manager.ExecuteApproval;
+        Assert.NotNull(execute);
+        Assert.True(execute.IsConsumed);
+        Assert.False(h.Vm.HasError);
+        var result = h.Vm.Result;
+        Assert.NotNull(result);
+        Assert.Equal(HumanSandboxTrialText.Result(LocalizationTests.English, result), h.Vm.Status);
+    }
+
+    [Theory]
+    [InlineData("decline-consent")]
+    [InlineData("cancel-consent")]
+    [InlineData("busy-inventory")]
+    [InlineData("cancel-inventory")]
+    public async Task DeclineCancellationAndBusyOutrankAvailabilityLossAfterConsent(string point)
+    {
+        var live = new LiveAvailability();
+        var duringInventory = point.EndsWith("-inventory", StringComparison.Ordinal);
+        var h = Harness.Create(live.Provider, gateInventory: duringInventory);
+        h.Vm.SelectedImage = Image();
+        h.Confirmation.HonorsCancellation = false;
+        using var cts = new CancellationTokenSource();
+        if (!duringInventory)
+        {
+            h.Confirmation.OnConfirm = () =>
+            {
+                live.Lose("discovering");
+                if (point == "decline-consent") h.Confirmation.Result = false;
+                else cts.Cancel();
+            };
+        }
+        if (point == "busy-inventory")
+            h.Manager.Snapshot.Add(Instance(SandboxState.Running));
+
+        var run = h.Vm.RunAsync(cts.Token);
+        if (duringInventory)
+        {
+            var gate = h.Gate!;
+            await Task.WhenAny(gate.Entered.Task, run).WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(run.IsCompleted);
+            live.Lose("discovering");
+            if (point == "cancel-inventory") cts.Cancel();
+            gate.Release.TrySetResult();
+        }
+        if (point.StartsWith("cancel-", StringComparison.Ordinal))
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                run.WaitAsync(TimeSpan.FromSeconds(5)));
+        else
+            await run.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal("registry.example/pod:latest",
+            Assert.Single(h.Confirmation.Proposals).Config.Image);
+        Assert.False(h.Vm.IsAvailable);
+        if (point == "decline-consent")
+            Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialCanceled"), h.Vm.Status);
+        else if (point == "busy-inventory")
+            Assert.Equal(LocalizationTests.English.GetString("HumanSandboxTrialBusy"), h.Vm.Status);
+        else
+            Assert.Equal(HumanSandboxTrialText.Canceled(
+                LocalizationTests.English, false, false, false), h.Vm.Status);
+        Assert.Equal(point == "busy-inventory", h.Vm.HasError);
+        Assert.Equal((duringInventory ? 1 : 0, 0, 0, 0),
+            (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls,
+                h.Manager.OrdinaryCreateCalls));
+        Assert.Null(h.Manager.CreateApproval);
+        Assert.Null(h.Manager.ExecuteApproval);
+        Assert.False(h.Vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task PostConsentRefusalIsRetainedUnstoppableAndNotRewrittenByRequalification()
+    {
+        var live = new LiveAvailability();
+        var h = Harness.Create(live.Provider);
+        h.Vm.SelectedImage = Image();
+        var ready = h.Vm.Status;
+        (string Status, bool HasError) duringConsent = default;
+        h.Confirmation.OnConfirm = () =>
+        {
+            live.Lose("discovering");
+            duringConsent = (h.Vm.Status, h.Vm.HasError);
+        };
+        var retained = new HumanSandboxTrialResultState();
+
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            h.Vm, "registry.example/pod:latest", retained, () => false,
+            (_, _) => Task.FromResult(true), CancellationToken.None);
+        var expected = HumanSandboxTrialQualification.UnavailableText(
+            LocalizationTests.English, live.Provider);
+        var refusal = (h.Vm.Status, h.Vm.HasError);
+        live.Heal();
+
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, outcome);
+        Assert.Equal((ready, false), duringConsent);
+        Assert.Equal((expected, true), refusal);
+        Assert.True(retained.HasTrial);
+        Assert.False(retained.CanStop);
+        Assert.Equal("registry.example/pod:latest",
+            Assert.Single(h.Confirmation.Proposals).Config.Image);
+        Assert.Equal((0, 0, 0),
+            (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        Assert.Null(h.Manager.CreateApproval);
+        Assert.Null(h.Manager.ExecuteApproval);
+        Assert.True(h.Vm.IsAvailable);
+        Assert.True(h.Vm.CanRun);
+        Assert.Equal(refusal, (h.Vm.Status, h.Vm.HasError));
+    }
+
+    [Fact]
+    public async Task AvailabilityRestoredBeforeConsentReturnsRunsThroughTheFlow()
+    {
+        var live = new LiveAvailability();
+        var h = Harness.Create(live.Provider);
+        h.Vm.SelectedImage = Image();
+        h.Confirmation.OnConfirm = () =>
+        {
+            live.Lose("discovering");
+            live.Heal();
+        };
+        var retained = new HumanSandboxTrialResultState();
+
+        var outcome = await HumanSandboxTrialLaunchFlow.RunAndShowResultAsync(
+            h.Vm, "registry.example/pod:latest", retained, () => false,
+            (_, _) => Task.FromResult(true), CancellationToken.None);
+
+        Assert.Equal(HumanSandboxTrialLaunchOutcome.Presented, outcome);
+        Assert.Equal("registry.example/pod:latest",
+            Assert.Single(h.Confirmation.Proposals).Config.Image);
+        Assert.Equal((1, 1, 1),
+            (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
+        var create = h.Manager.CreateApproval;
+        Assert.NotNull(create);
+        Assert.Equal("registry.example/pod:latest", create.Config.Image);
+        Assert.False(h.Vm.HasError);
+        Assert.True(retained.HasTrial);
+        Assert.True(retained.CanStop);
+    }
+
     [Fact]
     public async Task IdOnlyImageIsRejectedWithoutConfirmationOrManagerReads()
     {
@@ -939,6 +1159,7 @@ public sealed class HumanSandboxTrialViewModelTests
         public required AgentSandboxSession Session { get; init; }
         public required Confirmation Confirmation { get; init; }
         public required HumanSandboxTrialViewModel Vm { get; init; }
+        public GatedListManager? Gate { get; init; }
 
         public static Harness Create()
         {
@@ -953,6 +1174,25 @@ public sealed class HumanSandboxTrialViewModelTests
                 availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
+        }
+
+        public static Harness Create(
+            IHumanSandboxTrialAvailability availability, bool gateInventory = false)
+        {
+            var manager = new FakeManager();
+            var session = new AgentSandboxSession();
+            var consent = new AgentSandboxConsent(
+                session, new Dialogs(), new ImmediateSandboxDispatcher());
+            manager.Authorizer = consent;
+            var confirmation = new Confirmation();
+            var gate = gateInventory ? new GatedListManager(manager) : null;
+            ISandboxManager runtime = gate is null ? manager : gate;
+            var vm = new HumanSandboxTrialViewModel(
+                runtime, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
+                availability: availability);
+            vm.AttachConfirmation(confirmation);
+            return new() { Manager = manager, Session = session, Confirmation = confirmation,
+                Vm = vm, Gate = gate };
         }
     }
 
@@ -1091,5 +1331,80 @@ public sealed class HumanSandboxTrialViewModelTests
         public Task KillAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
         public Task DestroyAsync(Guid id, CancellationToken token) => throw new NotSupportedException();
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    private sealed class GatedListManager(FakeManager inner) : ISandboxManager, ISandboxUserOperations
+    {
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public event EventHandler? Changed { add => inner.Changed += value; remove => inner.Changed -= value; }
+        public async Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
+        {
+            var snapshot = await inner.ListAsync(token);
+            Entered.TrySetResult();
+            await Release.Task;
+            return snapshot;
+        }
+        public Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token) =>
+            inner.CreateAsync(config, token);
+        public Task<SandboxInstance> CreateAsync(SandboxUserApproval approval, CancellationToken token) =>
+            inner.CreateAsync(approval, token);
+        public Task<ExecResult> ExecuteAsync(Guid id, ImmutableArray<string> command, CancellationToken token) =>
+            inner.ExecuteAsync(id, command, token);
+        public Task<ExecResult> ExecuteAsync(SandboxUserApproval approval, CancellationToken token) =>
+            inner.ExecuteAsync(approval, token);
+        public Task KillAsync(Guid id, CancellationToken token) => inner.KillAsync(id, token);
+        public Task DestroyAsync(Guid id, CancellationToken token) => inner.DestroyAsync(id, token);
+        public Task DestroyAsync(SandboxUserApproval approval, CancellationToken token) =>
+            inner.DestroyAsync(approval, token);
+        public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+
+    private sealed class LiveAvailability
+    {
+        private const string clientVersion = "3.0.5";
+        private readonly NativeRuntimeObservationState state = new();
+        private RuntimeEnvironment? environment = new(clientVersion, clientVersion, []);
+
+        public LiveAvailability()
+        {
+            Provider = new(() => environment, state, "3.0.3", 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct, true);
+            Observe(state.Generation);
+        }
+
+        public DiscoveredHumanSandboxTrialAvailability Provider { get; }
+
+        public void Lose(string sequence)
+        {
+            var previous = state.Generation;
+            state.AdvanceNativeObservationGeneration();
+            environment = null;
+            if (sequence == "discovery-failed") state.Invalidate();
+            if (sequence is "discovering" or "discovery-failed") return;
+            environment = new(clientVersion, clientVersion, []);
+            switch (sequence)
+            {
+                case "observation-failed":
+                    state.Accept(new(NativeRuntimeObservationStatus.Failed, state.Generation)); break;
+                case "observation-timed-out":
+                    state.Accept(new(NativeRuntimeObservationStatus.TimedOut, state.Generation)); break;
+                case "late-stale-accept": Observe(previous); break;
+                default: Assert.Equal("rediscovered-unobserved", sequence); break;
+            }
+        }
+
+        public void Heal()
+        {
+            environment = new(clientVersion, clientVersion, []);
+            Observe(state.Generation);
+        }
+
+        private void Observe(long generation) =>
+            state.Accept(new(NativeRuntimeObservationStatus.Observed, generation,
+                new NativeRuntimeObservation(clientVersion, DateTimeOffset.UnixEpoch,
+                    RuntimeChannel.Direct, generation, clientVersion)));
     }
 }
