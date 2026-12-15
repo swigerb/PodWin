@@ -560,6 +560,30 @@ Standing invariants for the drive:
 
 Casting record: `.squad/orchestration-log/` does not exist in this repository, so the lockout roster comes from the #284 and #228 issue histories and the coordinator's evidence ledger. For #284 the eligible new writer is the `PodWin Builder` profile (`.github/agents/podwin-builder.agent.md`), which has no #284 history; every earlier #284 author and reviewer instance is excluded from writing, advising and reviewing the repair. For #228, Dallas and Brett remain locked out (rejected candidate `49d47819`).
 
+### 2026-12-15: Lock PodWin to Microsoft Store-only distribution
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted. Supersedes the Direct, signing and WinGet items in the earlier 2026-12-15 post-1.5.0 list.
+
+1. **Channel lock.** The Microsoft Store (`MightyB.PodWin`, Store ID `9P48Q1CXZ8KH`) is the sole supported public distribution channel. CLI installation is served only through the Store source: `winget install --id 9P48Q1CXZ8KH --source msstore`. Direct or standalone installers, Authenticode and Azure Artifact Signing, and community `winget-pkgs` distribution are permanently out of scope.
+2. **Closures (not completions).** #9 (Direct code signing), #15 (WinGet community distribution) and the Direct distribution epic #4 are closed as not planned: zero third-party signing overhead, the Store signs the package, and `winget --source msstore` covers CLI installs. None of their acceptance criteria was met. #10 moves from #4 to the Store epic #5.
+3. **Scope narrowing.**
+   - **#284 / 1.4.1 (Wave 1):** only the #284 repair plus 1.4.1 Microsoft Store release prep. No Direct-channel cleanup in Wave 1. The local unsigned x64 MSIX build is for owner pre-submission qualification in the Hyper-V VM `PodWin-WSLc-310`, not a public artifact.
+   - **#265:** the channel matrix is Microsoft Store only; the Direct fake-journey requirement is dropped.
+   - **#10:** Microsoft Store clean-machine and profile lifecycle (install, update, Reset, uninstall). Start at sign-in stays opt-in and off by default, Store `LocalFolder` holds app state and settings only, and WSLc sessions are never deleted silently.
+   - **#7 and #1:** Direct cells and requirements are removed; the Store x64 and Store ARM64 qualification matrices stay.
+   - **#12, #17, #18 and #5** remain active Store distribution gates.
+4. **Wave 2 cleanup slice (after 1.4.1 ships), tracked in #288.** One cleanly scoped change retires or archives the Direct-installer, Velopack and community-WinGet build workflows, manifest templates, and docs and README references, so the repository and the `podwin.app` copy checklist make no untruthful Direct-channel claim. Independent exact-head review and the single-writer rule apply. Removing Velopack, `DirectUpdates` or `DirectStartup` application code is not named by the decision and needs an explicit scope call first.
+
+### 2026-12-15: Pin the .NET SDK exactly (no roll-forward)
+
+**By:** Squad coordinator (CI blocker on PR #286; independent review required)
+**Status:** Proposed until the delta review approves
+
+The hosted `windows-2025-vs2026` image `20261213.340.1` preinstalled SDK 11.0.101 and dropped 11.0.100. `global.json` used `rollForward: latestPatch`, so CI resolved 11.0.101, whose bundled runtime pack is 11.0.1. `tools\Generate-ThirdPartyNotices.ps1 -Check` then reported `THIRD_PARTY_NOTICES.txt` stale (it records the 11.0.0 self-contained runtime) and the Native validation job stopped before any test ran.
+
+Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 restores `Microsoft.NETCore.App.Runtime.win-x64 [11.0.1, 11.0.1]` and fails it. `global.json` now uses `rollForward: disable`, so builds use exactly 11.0.100 and keep the self-contained runtime that 1.4.0 shipped (11.0.0). Moving to a newer runtime is a deliberate, separately reviewed change: update `global.json`, regenerate the notices and qualify the new runtime. It is not a side effect of a runner image update.
+
 ## Governance
 
 - All meaningful changes require team consensus
