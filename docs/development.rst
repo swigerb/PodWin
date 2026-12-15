@@ -8,7 +8,10 @@ the product overview and user documentation, see `README.rst <../README.rst>`_.
 Requirements
 --------------
 
-Windows 11 22H2 or later; .NET SDK 11.0.100 for development. The .NET 11
+Windows 11 22H2 or later; .NET SDK 11.0.100 for development. ``global.json``
+disables roll-forward, so a newer SDK patch is not used silently: the
+self-contained runtime recorded in the committed third-party notices must match
+the one the build ships. The .NET 11
 runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
