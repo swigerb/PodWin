@@ -321,6 +321,27 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
+    public void PayloadGateMutantsAreBuiltInAnIsolatedCopyNeverTheCallerTree()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1");
+
+        Assert.DoesNotMatch(@"dotnet publish\s+'src\\", gate);
+        Assert.Matches(@"\$sourcePath\s*=\s*Join-Path \$mutationRoot ", gate);
+        Assert.Matches(@"dotnet publish \(Join-Path \$mutationRoot 'src\\PodWin\.App\\PodWin\.App\.csproj'\)", gate);
+        Assert.DoesNotMatch(@"WriteAllBytes\(\$sourcePath", gate);
+    }
+
+    [Fact]
+    public void PayloadGateFailsClosedWhenItChangesItsInputAssemblies()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1");
+
+        Assert.Contains("Get-FileHash -LiteralPath $inputPath -Algorithm SHA256", gate);
+        Assert.Matches(@"throw ""Gate changed its input assembly: \$inputPath", gate);
+        Assert.Matches(@"\$SmokeAssembly,\s*\$ProductionAssembly", gate);
+    }
+
+    [Fact]
     public void OrdinaryRunAndSandboxRoutesStaySeparate()
     {
         string[] ordinaryFiles =
