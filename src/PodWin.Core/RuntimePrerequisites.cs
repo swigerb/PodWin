@@ -65,11 +65,10 @@ public sealed partial class RuntimePrerequisites(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (readArchitecture?.Invoke() is RuntimeArchitecture.Arm64)
-                return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
+            // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): readArchitecture ARM64 gate lifted. DO NOT MERGE.
+            _ = readArchitecture?.Invoke();
+            // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): context ARM64 gate lifted. DO NOT MERGE.
             var context = readContext();
-            if (context.Architecture is RuntimeArchitecture.Arm64)
-                return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
             var requested = RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, operation);
             if (requested.Route != RuntimeRoute.SdkOwner)
             {
