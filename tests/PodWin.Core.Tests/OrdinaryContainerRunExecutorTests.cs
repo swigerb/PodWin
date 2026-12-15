@@ -50,6 +50,26 @@ public sealed class OrdinaryContainerRunExecutorTests
     }
 
     [Fact]
+    public async Task ListImagesFailureIsARefusalNotAnImageChange()
+    {
+        var native = new FakeSession([new(imageReference, digest)])
+        {
+            OnList = () => throw new InvalidOperationException("private list text") { HResult = -2147467259 }
+        };
+
+        var result = await RunAsync(native);
+
+        Assert.Equal(
+            new OrdinaryContainerRunResult(
+                OrdinaryContainerRunOutcome.Refused,
+                OrdinaryContainerRunFailure.Unclassified,
+                null, null, -2147467259),
+            result);
+        Assert.Equal(["capability", "list"], native.Calls);
+        Assert.Equal(0, native.CreateCalls);
+    }
+
+    [Fact]
     public async Task UnavailableCapabilityReturnsRefusedWithoutMutation()
     {
         var native = new FakeSession([new(imageReference, digest)]) { Capability = false };
