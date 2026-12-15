@@ -2369,6 +2369,12 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Run refused</value></data>
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Another PodWin operation is running. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>The settings or session changed after you reviewed them. Nothing was changed. Review again.</value></data>
+  <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>The PodWin session is not running on the selected target. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Run is not available on this PC or build. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin could not check the image. Nothing was changed.</value></data>
+  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>The Containers list could not be refreshed.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Run is unavailable in this build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>This build is not qualified to create and start ordinary containers. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image changed</value></data>

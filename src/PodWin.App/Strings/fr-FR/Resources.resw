@@ -5813,6 +5813,12 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Exécution refusée</value></data>
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Une autre opération PodWin est en cours. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>Les paramètres ou la session ont changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
+  <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La session PodWin n’est pas en cours d’exécution sur la cible sélectionnée. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>L’exécution n’est pas disponible sur ce PC ou cette build. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin n’a pas pu vérifier l’image. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>La liste des conteneurs n’a pas pu être actualisée.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Exécution indisponible dans cette build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Cette build n’est pas qualifiée pour créer et démarrer des conteneurs ordinaires. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>L’image a changé</value></data>

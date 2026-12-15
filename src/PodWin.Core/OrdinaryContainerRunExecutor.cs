@@ -139,8 +139,8 @@ public static class OrdinaryContainerRunExecutor
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             return Result(
-                OrdinaryContainerRunOutcome.ImageChanged,
-                OrdinaryContainerRunFailure.ImageChanged,
+                OrdinaryContainerRunOutcome.Refused,
+                OrdinaryContainerRunFailure.Unclassified,
                 nativeHResult: exception.HResult);
         }
 
