@@ -726,8 +726,7 @@ public sealed partial class NetworksViewModel(
         if (plan is not null && plan.BlockedReasons.Any(
                 reason => reason.Code == NetworkMutationBlockCode.AttachmentUnknown))
             return strings.GetString("NetworksDeleteUnavailableUnknown");
-        if (mutationCapabilities?.Architecture == RuntimeArchitecture.Arm64)
-            return strings.GetString("NetworksDeleteUnavailableArm64");
+        // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): ARM64 network-delete gate lifted. DO NOT MERGE.
         if (plan is not null && plan.BlockedReasons.Any(
                 reason => reason.Code == NetworkMutationBlockCode.CapabilityUnavailable))
             return strings.GetString("NetworksDeleteUnavailableCapability");

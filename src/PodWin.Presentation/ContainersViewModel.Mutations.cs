@@ -84,8 +84,7 @@ public sealed partial class ContainersViewModel
         if (mutationCapabilities is null ||
             inventorySession is null || mutationSession != inventorySession)
             return strings.GetString("ContainersActionUnavailableDisconnected");
-        if (mutationCapabilities.Architecture == RuntimeArchitecture.Arm64)
-            return strings.GetString("ContainersActionUnavailableArm64");
+        // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): ARM64 container-action gate lifted. DO NOT MERGE.
         var capability = RuntimeCapabilities.Evaluate(
             mutationCapabilities, RuntimeOperation.ContainerCreateStartStopDelete);
         if (!capability.IsAvailable)

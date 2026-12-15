@@ -185,7 +185,8 @@ public static class RuntimeCapabilities
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedWindowsBuild);
         else if (route == RuntimeRoute.SdkOwner && !IsReviewedWslc305WindowsBuild(context.WindowsBuild))
             reasons.Add(RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild);
-        if (context.Architecture != RuntimeArchitecture.X64)
+        // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): ARM64 gate lifted. DO NOT MERGE.
+        if (context.Architecture == RuntimeArchitecture.Unknown)
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedArchitecture);
         if (context.Channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             reasons.Add(RuntimeHostUnavailableReason.UnknownChannel);
