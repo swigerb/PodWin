@@ -169,10 +169,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.4.1 no longer blocks newer WSLc versions. It requires WSLc client 3.0.3 or later and was tested with WSLc 3.0.3 through 3.0.5. After successful discovery, PodWin shows an informational notice if the client is newer than 3.0.5. PodWin from the Microsoft Store requires Windows 11 build 26100 or later. WSLc features need an x64 PC and the Direct or Store channel. The SDK's three-build restriction does not apply to WSLc command-line features such as container, image and volume lists, logs, and image and volume removal. Container start, stop, restart and delete still require WSLc client 3.0.3 or later. These actions, PodWin-owned sessions, image pulls and Agent Sandboxes also require all of the following: an x64 PC; the Direct or Store channel; Windows 11 build 26100, 26200 or 26300; PodWin's built-in WSLc SDK at exactly version 3.0.3; and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200, or 3.0.3 or later on build 26300. All other conditions, including consent and ownership requirements, still apply.
+PodWin 1.4.1 no longer blocks newer WSLc versions. It requires WSLc client 3.0.3 or later and was tested with WSLc 3.0.3 through 3.0.5. After successful discovery, PodWin shows an informational notice if the client is newer than 3.0.5. PodWin from the Microsoft Store requires Windows 11 build 26100 or later. WSLc features need an x64 PC. The SDK's three-build restriction does not apply to WSLc command-line features such as container, image and volume lists, logs, and image and volume removal. Container start, stop, restart and delete still require WSLc client 3.0.3 or later. These actions, PodWin-owned sessions, image pulls and Agent Sandboxes also require all of the following: an x64 PC; Windows 11 build 26100, 26200 or 26300; PodWin's built-in WSLc SDK at exactly version 3.0.3; and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200, or 3.0.3 or later on build 26300. All other conditions, including consent and ownership requirements, still apply.
 ```
 
-**Character count:** 1035. **Limit:** 1,500 characters.
+**Character count:** 974. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -367,7 +367,7 @@ This document assigns no regional age rating.
 | Description | 4434 | 10,000 |
 | Product features | 20 entries; 1,405 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1035 | 1,500 characters |
+| What's new | 974 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
