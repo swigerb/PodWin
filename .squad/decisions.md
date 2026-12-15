@@ -602,6 +602,31 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - `qual/arm64-wslc-probe` (`7bc37db2`, based on dev `7f62e636`) lifts only the ARM64 architecture gate so the owner's physical ARM64 device can run the real WSLc 3.1.0 qualification for #20. It is qualification-only: it is never merged or cherry-picked, and no pull request is opened from it. The Windows-build and SDK-review gates (`UnreviewedSdkWindowsBuild`) are unchanged there.
 - `dev` and `main` stay ARM64-gated until #20 evidence from that branch passes independent review. Any later ARM64 enablement is a separate, reviewed change.
 
+### 2026-12-15: Store listing text names only the Microsoft Store; the Velopack build stays in the open-source repo
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- Owner direction: "Fix the text as we only distribute through the Windows Store yet we do offer the Velopack version in the open source GitHub repo."
+- The 1.4.1 What's new paragraph no longer says "the Direct or Store channel" (en-US and the four draft locales; `cc3c73d1`, independent exact-head APPROVE). The Store listing does not advertise the Direct/Velopack build; the repository keeps it until #288 retires or archives it.
+- The Description and Requirements text that still mentions the Direct channel is already in the live listing and stays with #288. Follow-up test gaps: nothing pins the `**Character count:**` line under "### What's new" in `store-listing.md`, and nothing keeps "Direct" out of that paragraph.
+- Store-listing text is not in the MSIX, so the frozen 1.4.1 package (`main` `50c3759c`) is unaffected; the owner pastes the corrected en-US text in Partner Center.
+
+### 2026-12-15: #153 Run wizard slices S5a, S5r, S5b and S5c landed on dev (smoke-only, production gated)
+
+**By:** Squad coordinator
+**Status:** Accepted
+
+- Landed on `dev` through independent exact-head review: S5a carry (`1150fed8`), S5r honest refusal texts (`931455ce` plus delta `7f62e636`), and the S5b Run form dialog with its S5c smoke-only wiring into Images (rebased head `bf52538b`; reviewed content `7d0cec51`). Production stays closed: L1 (`AppServices.SupportsContainerRun` true only under `PODWIN_UI_SMOKE`) and L2 (`OrdinaryRunRelease.Production => NotQualified`). #153 stays open until the S6 slices and the owner's real x64 WSLc qualification.
+- OD1: the en-US refusal texts are per failure (OwnerBusy, StalePlan, SessionUnavailable, CapabilityUnavailable, Unclassified) plus a separate "The Containers list could not be refreshed." line.
+- OD2: a ListImages failure becomes `Refused/Unclassified` with the HResult preserved; it is never presented as a successful empty result.
+- OD3 and OD4: S6a owns the scenario capability context, and S5c ships before S6 with an inert smoke Run (`Refused/CapabilityUnavailable`). OD6: the outcome is a result dialog, not an InfoBar. OD7: the S5a carry landed as a single net commit.
+- OD5: slice budgets count production lines only; tests are reported separately.
+- Lockouts: the S5r author is locked out of S5r (the coordinator applied the one-line delta, then a delta review approved it); the S5b author is locked out of S5b (the S5c writer owned the revision); the S5c author is locked out of S5c (the coordinator applied the test-only B-1 fix `7d0cec51`; the reviewer confirmed red on mutant R7 and approved). A new writer owns S6a.
+- The 11 non-blocking S5c review notes were deferred to S6a as a carry-in (test pins for the dispatcher thread check, the in-flight release and the refresh-failed line; a comment correction; cancellation handling and a live-region announcement in the result dialog; one indentation nit).
+- N-10 (S5b delta review): the Run form's errors live region announces on every keystroke and Narrator likely reads the static region name. It needs a native Narrator check (#223) before production opens; no behavior change now.
+- Evidence boundary: fakes and source-text pins only. Native UI, keyboard, Narrator, 200% text, contrast themes, real WSLc 3.1.0 Run behavior, physical ARM64 and Store MSIX install are not proven.
+
 ## Governance
 
 - All meaningful changes require team consensus
