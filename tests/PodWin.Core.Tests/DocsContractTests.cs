@@ -597,7 +597,7 @@ public sealed class DocsContractTests
         var qualified = Flat(LocalizationTests.English.GetString("AboutNotesQualifiedBody.Text"));
         var agent = Flat(LocalizationTests.English.GetString("AboutNotesAgentBody.Text"));
 
-        Assert.Contains("use the qualified agent-sandbox route", qualified, StringComparison.Ordinal);
+        Assert.Contains("use the Agent Sandbox route", qualified, StringComparison.Ordinal);
         Assert.Contains("Agent MCP is available", agent, StringComparison.Ordinal);
         Assert.False(
             Regex.IsMatch(
@@ -1427,6 +1427,7 @@ public sealed class DocsContractTests
         var shortDescription = FirstTextBlock(raw, "### Short description");
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
+        var certification = FirstTextBlock(raw, "### Notes for certification");
         AssertStoreListingLimits(raw);
         AssertStoreListingContent(raw);
 
@@ -1468,10 +1469,10 @@ public sealed class DocsContractTests
         AssertMutationRejected("PENDING marker", raw,
             ReplaceBlock(raw, shortDescription,
                 shortDescription + "\nPENDING"));
-        AssertMutationRejected("WSLc dependency renamed to .NET runtime", raw,
-            ReplaceBlock(raw, description,
-                description.Replace("WSLc client and installed runtime",
-                    "Microsoft .NET client and runtime", StringComparison.Ordinal)));
+        AssertMutationRejected("host gate wording changed", raw,
+            ReplaceBlock(raw, certification,
+                certification.Replace("Host, Arm64 and channel gates apply.",
+                    "Host, Arm64 and channel gates are bypassed.", StringComparison.Ordinal)));
         AssertMutationRejected("listener on by default", raw,
             ReplaceBlock(raw, description,
                 description.Replace("The MCP listener is off by default.",
@@ -1493,10 +1494,10 @@ public sealed class DocsContractTests
                 description.Replace("exposes four tools", "exposes five tools",
                     StringComparison.Ordinal)));
         AssertMutationRejected("reviewed build scope changed to later", raw,
-            ReplaceBlock(raw, description,
-                description.Replace(
-                    "owned-session, image-pull and Agent Sandbox SDK routes require installed WSLc runtime 3.0.5 or later",
-                    "owned-session, image-pull and Agent Sandbox SDK routes require installed WSLc runtime 3.0.4", StringComparison.Ordinal)));
+            ReplaceBlock(raw, certification,
+                certification.Replace(
+                    "Windows 11 24H2 (build 26100) or later",
+                    "Windows 11 24H2 (build 26400) or later", StringComparison.Ordinal)));
         AssertMutationRejected("website removal steps omitted", raw,
             ReplaceBlock(raw, description,
                 description.Replace("and on the PodWin website", "only in the app",
@@ -1706,14 +1707,7 @@ public sealed class DocsContractTests
             TextLines(keywords));
 
         var firstParagraph = description.Split("\n\n", 2)[0];
-        const string requirements =
-            "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. " +
-            "Newer WSLc versions work. After successful discovery, PodWin shows the informational \"WSLc is newer than tested\" notice and never blocks. " +
-            "Only missing, malformed or older-than-3.0.3 versions fail closed. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later, " +
-            "but every WSLc operation remains unavailable on Arm64. Host and channel gates are unchanged. Install Microsoft WSL 2.9.3 or later " +
-            "and the WSLc client and installed runtime separately. On builds 26100 and 26200, owned-session, image-pull and Agent Sandbox SDK routes " +
-            "require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. Ordinary container actions, " +
-            "image removal, network removal, GPU, VHD volumes and SDK operations on 26100/26200 widen at the stated floors. The SDK package remains pinned to 3.0.3.";
+        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions work. After successful discovery, PodWin shows the informational \"WSLc is newer than tested\" notice and never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later, but every WSLc operation remains unavailable on Arm64. The Direct and Store channel gates apply. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.";
         Assert.Equal(requirements, firstParagraph);
         Assert.Contains("wslVersion < new Version(2, 9, 3)",
             Read("src", "PodWin.Core", "RuntimePrerequisites.cs"), StringComparison.Ordinal);
@@ -1845,7 +1839,7 @@ public sealed class DocsContractTests
             "List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on qualified x64 hosts; unavailable on Arm64 | State " +
+            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on x64 with Windows 11 build 22621 or later, in Direct or Store; unavailable on Arm64 | State " +
             "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
@@ -1922,15 +1916,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope =
-            "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require " +
-            "Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation " +
-            "stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5; " +
-            "newer WSLc versions work and show the informational \"WSLc is newer than tested\" notice after successful discovery. " +
-            "Only missing, malformed or older-than-3.0.3 versions fail closed. Host, Arm64 and channel gates are unchanged. " +
-            "On builds 26100 and 26200, owned-session, image-pull and Agent Sandbox SDK routes require installed WSLc runtime " +
-            "3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work. The SDK package remains pinned to 3.0.3. " +
-            "PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5; newer WSLc versions work and show the informational \"WSLc is newer than tested\" notice after successful discovery. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -2729,7 +2715,7 @@ public sealed class DocsContractTests
         const string reads = "PodWin requires WSLc 3.0.3 or later";
         const string networks = "never blocks";
         const string ownership = "After successful discovery, PodWin shows the informational";
-        const string unavailable = "Only missing, malformed or older-than-3.0.3 versions fail closed";
+        const string unavailable = "PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions";
         foreach (var text in new[] {
                      Flat(Read("README.rst")),
                      Flat(Read("docs", "troubleshooting.rst")),

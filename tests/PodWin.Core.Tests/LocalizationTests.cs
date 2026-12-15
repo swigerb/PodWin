@@ -248,8 +248,8 @@ public sealed class LocalizationTests
     public void TranslationParityAllowsJapaneseCompatibilityWithoutDockerClaim()
     {
         Assert.Empty(SyntheticParityErrors(
-            "PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.",
-            "PodWinにはWSLc 3.0.3以降が必要で、WSLc 3.0.3～3.0.5でテストされています。",
+            "These WSLc client versions have been reviewed for compatibility.",
+            "これらの WSLc クライアント バージョンは互換性を確認済みです。",
             "ja-JP",
             "AboutNotesSupportedBody.Text"));
     }

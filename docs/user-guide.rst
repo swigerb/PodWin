@@ -29,8 +29,10 @@ Getting started
 * **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. Newer WSLc versions work, and successful discovery shows the informational "WSLc is newer than tested" notice without blocking.
 * **Qualified WSLc versions:** PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network and volume data, and manage a PodWin-owned session on qualified x64 hosts in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
-* **Volume and SDK scope:** Ordinary container actions, image removal, network removal, GPU and VHD volumes are available when the client or installed runtime meets the floor. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. The SDK package remains pinned to 3.0.3. CLI reads remain independent of the installed runtime.
-* **Missing, malformed or older WSLc versions:** Only missing, malformed or older-than-3.0.3 client and runtime versions fail closed, with the reason shown. The host, Arm64 and channel gates remain unchanged.
+* **Ordinary container actions:** Ordinary container actions use the SDK-owner route and keep every SDK gate: x64, Windows 11 builds 26100, 26200 or 26300, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.
+* **PodWin-owned sessions and SDK routes:** On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. The exact SDK package remains pinned to 3.0.3.
+* **CLI-route actions:** CLI reads and image, network and volume removal require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later. Direct and Store channel gates apply, and CLI reads remain independent of the installed runtime.
+* **Missing, malformed or older WSLc versions:** Only missing, malformed or older-than-3.0.3 client and runtime versions are refused, with the reason shown. SDK routes on builds 26100 and 26200 additionally require installed runtime 3.0.5 or later. The host, Arm64 and channel gates apply.
 * **Runtime requirements:** Read-only discovery and inventory use the supported WSLc client. Owned-session operations (create, reconnect, check state, and terminate) also require the pinned SDK 3.0.3. Microsoft WSL 2.9.3 or later is a separate minimum. A supported environment is not proof that the runtime is healthy.
 
 * **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
@@ -503,7 +505,8 @@ session** or **Reconnect**, then a consented **Check state**) and requires a spe
 confirmation. When an external session is selected, **Open session controls** opens the
 session flyout; disconnect, create or reconnect the PodWin session, and check its state before
 reading networks. After a fresh connected inventory read, **Delete** is available for an
-unused, non-reserved network only on x64 with WSLc CLI 3.0.3 or 3.0.4. PodWin shows
+unused, non-reserved network only on x64, Windows 11 build 22621 or later, in Direct
+or Store, with WSLc client 3.0.3 or later. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
 name immediately before removal; no force option is used. Bridge creation, including an
@@ -868,18 +871,14 @@ Limits
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
 * Volumes support listing and inspection. Delete is available only for unused
-  volumes. WSLc 3.0.3 or later supports Delete on qualified x64 hosts. Delete remains
+  volumes. Volume Delete uses the CLI route and requires x64, Windows 11 build
+  22621 or later, Direct or Store, and WSLc client 3.0.3 or later. Delete remains
   unavailable on Arm64. Creating volumes, removing
   in-use volumes, force removal, pruning, and VHDX or disk reclamation are
   unavailable. Networks support separately gated reads and exact-name-confirmed
   Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or later.
 * WSLc 3.0.3 or later is supported; 3.0.3 through 3.0.5 has been tested. Newer
   versions work and show an informational notice after successful discovery.
-  Missing, malformed or older-than-3.0.3 versions fail closed. On builds 26100
-  and 26200, owned-session, image-pull and agent-sandbox SDK routes require
-  installed runtime 3.0.5 or later; on build 26300, installed runtimes 3.0.3 or
-  later work. Ordinary container actions, image removal, network removal, GPU,
-  VHD volumes and SDK operations on 26100/26200 widen at the stated floors.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

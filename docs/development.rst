@@ -15,18 +15,20 @@ Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
 Newer WSLc client and runtime versions work. After successful discovery, PodWin
 shows the informational "WSLc is newer than tested" notice; it never blocks.
-Only missing, malformed or older-than-3.0.3 versions fail closed. Host, x64/Arm64
-and channel gates are unchanged; every WSLc operation remains unavailable on Arm64.
+PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
+with the reason shown. Host, x64/Arm64 and Direct/Store channel gates apply; every
+WSLc operation remains unavailable on Arm64.
 
-At the standard Microsoft WSL location, the SDK package remains pinned to 3.0.3.
-On x64 builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK
-routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed
-runtimes 3.0.3 or later work for those routes. PodWin can discover sessions, read
-inventory, inspect containers and images, follow bounded container logs and read
-network and volume inventories on qualified hosts. CLI reads are independent of
-the installed runtime. Ordinary container actions, image removal, network removal,
-GPU, VHD volumes and SDK operations on 26100/26200 use the widened availability
-floors; consent and ownership gates remain.
+The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
+Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
+Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
+x64, builds 26100/26200/26300, the exact SDK package 3.0.3, and the runtime and client floors.
+CLI-route reads and image, network and volume removal require x64, Windows 11 build 22621 or later,
+and WSLc client 3.0.3 or later.
+The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
+has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
+``RuntimeOperation.VhdVolumes`` is only a route-table entry. Consent and ownership
+gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
 containers in the exact PodWin-owned session after consent. This is a single
 snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
@@ -45,8 +47,9 @@ older-than-3.0.3 versions fail closed. Newer client versions do not block CLI re
 mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
 installed runtime 3.0.5 or later; on build 26300, installed runtime 3.0.3 or later
 works for those routes. The exact SDK package pin remains 3.0.3. Ordinary container
-actions, image removal, network removal, GPU, VHD volumes and SDK operations widen
-at the stated floors; consent and ownership gates remain unchanged.
+actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
+WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
+removal require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
 version metadata), never by copying the client or package version. Pass ``null``

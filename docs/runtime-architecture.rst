@@ -264,13 +264,16 @@ The host architecture, channel and Windows build gates remain unchanged. CLI rea
 never activate the SDK. A missing runtime component surfaces through a typed CLI
 error, never an empty successful inventory.
 
-SDK-owner operations (environment creation, pull, container create/start/stop/delete,
-non-TTY process, GPU and VHD volumes) retain the exact pinned SDK 3.0.3, host,
-architecture and channel gates. On builds 26100 and 26200, installed runtime
-3.0.5 or later is required. On build 26300, installed runtimes 3.0.3 or later work.
-Ordinary container actions, image removal, network removal, GPU, VHD volumes and
-SDK operations on 26100/26200 are widened at the stated floors. Consent and
-ownership gates remain unchanged.
+SDK-owner operations retain the exact pinned SDK 3.0.3, x64, Windows 11 builds
+26100/26200/26300 and Direct/Store channel gates. On builds 26100/26200, installed
+runtime 3.0.5 or later is required; on build 26300, 3.0.3 or later is required.
+Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
+Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
+SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads and removals
+require x64, Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
+The GPU and VHD volume route-table entries have no product path: no UI or App caller
+uses them, ``EnableGpu`` is false, and ``RuntimeOperation.VhdVolumes`` is only a
+route-table entry. Consent and ownership gates remain unchanged.
 The host architecture is the OS architecture, so an x64 process emulated on
 ARM64 is reported as ARM64 and remains gated.
 

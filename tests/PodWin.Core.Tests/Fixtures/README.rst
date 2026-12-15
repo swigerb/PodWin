@@ -5,7 +5,7 @@ EscapedDescendantFixture.canonical.txt is the canonical whole setup region,
 including both scripts and every launcher/identity Replace chain.
 
 WSLc 3.1.0 tagged fixtures
--------------------------
+---------------------------
 
 The ``info-3.1.0.json``, ``container-inspect-3.1.0.json`` and
 ``events-3.1.0.json`` fixtures are original synthetic data, not captured output.

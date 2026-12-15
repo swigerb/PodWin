@@ -2767,17 +2767,17 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>PodWinにはWSLc 3.0.3以降が必要で、WSLc 3.0.3～3.0.5でテストされています。新しいWSLcバージョンは動作します。</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
-    <value>WSLc 3.0.5 以降</value>
-    <comment>Release notes group title; version numbers must stay unchanged.</comment>
+    <value>対象となるSDKルート</value>
+    <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>検出が成功すると、PodWinはクライアントが3.0.5より新しい場合に情報提供用の「WSLcはテスト済みのバージョンより新しいバージョンです」という通知を表示します。新しいWSLcバージョンはブロックされません。バージョンがない、形式が正しくない、または3.0.3より古い場合のみフェイルクローズします。ホスト、Arm64、チャネルのゲートは変更されません。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みのWSLcランタイム3.0.5以降が必要です。ビルド26300では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。SDKパッケージは3.0.3に固定されています。通常のコンテナー操作、イメージとネットワークの削除、GPU、VHDボリュームは指定された最低バージョンで利用範囲が拡張されます。同意と所有権のゲートは変更されません。Arm64では、すべてのWSLc操作を利用できません。</value>
+    <value>検出が成功すると、クライアントが3.0.5より新しい場合、PodWinは情報提供用の「WSLcはテスト済みのバージョンより新しいバージョンです」という通知を表示します。新しいWSLcバージョンはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホスト、Arm64、チャネルのゲートが適用されます。Arm64では、すべてのWSLc操作を利用できません。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、Watchセッションイベントを開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。DirectビルドとStoreビルドのどちらでも、PodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。チャネル所有セッションが実行中であることを確認した後、どちらのビルドでもネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、x64とWindows 11ビルド26100、26200または26300が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。正確なSDKパッケージは3.0.3のままです。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、x64、Windows 11ビルド22621以降、およびWSLcクライアント3.0.3以降が必要です。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>WSLcバージョンがない、形式が正しくない、または古い場合</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>WSLcバージョンがない、形式が正しくない、または3.0.3より古い場合のみフェイルクローズし、理由を表示します。新しいバージョンは動作します。</value>
+    <value>WSLcバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。新しいバージョンは動作します。</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>システム要件</value>
