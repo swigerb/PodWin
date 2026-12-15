@@ -42,10 +42,13 @@ Prerequisites
   Missing, malformed or older-than-3.0.3 versions fail closed. The SDK is pinned
   at 3.0.3. On builds 26100 and 26200, SDK routes require installed runtime
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.
-  Qualified x64 hosts can discover sessions and read inventories and details in
-  both Direct and Store builds. Ordinary container actions, image removal, network
-  removal, GPU, VHD volumes and SDK operations on 26100/26200 widen at the stated
-  floors; consent and ownership gates remain unchanged. Arm64 remains unavailable.
+  Qualified x64 hosts can discover sessions and read inventories and details in both
+  Direct and Store builds. Ordinary container actions use the SDK-owner route and
+  keep every SDK gate: x64, builds 26100/26200/26300, exact SDK 3.0.3, runtime
+  3.0.5 or later on 26100/26200, runtime 3.0.3 or later on 26300, and WSLc client
+  3.0.3 or later. CLI-route reads and removals require x64, Windows 11 build
+  22621 or later, Direct or Store, and WSLc client 3.0.3 or later. Consent and
+  ownership gates remain unchanged. Arm64 remains unavailable.
   PodWin can read one on-demand, session-wide resource usage snapshot of the
   running containers in the exact PodWin-owned session after consent. This is
   a single snapshot with no live, auto-refreshing, or streaming stats; runtime
