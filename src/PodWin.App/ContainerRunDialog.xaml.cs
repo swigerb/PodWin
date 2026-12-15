@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Presentation;
 
@@ -12,6 +13,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ViewModel = viewModel;
         InitializeComponent();
         Bindings.Update();
+        ViewModel.PropertyChanged += ViewModel_PropertyChanged;
     }
 
     public ContainerRunViewModel ViewModel { get; }
@@ -19,7 +21,11 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
     // True only when Review was chosen with a valid form; the host decides what happens next.
     public bool Accepted { get; private set; }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        return ValueTask.CompletedTask;
+    }
 
     public static bool Not(bool value) => !value;
 
@@ -36,11 +42,17 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         args.Cancel = !Accepted;
     }
 
+    private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(ContainerRunViewModel.Errors))
+            (FrameworkElementAutomationPeer.FromElement(ErrorsList)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(ErrorsList))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
     private void HostPort_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        ViewModel.HostPort = ToPort(args.NewValue);
+        ViewModel.HostPort = RunPortInput.FromNumberBox(args.NewValue);
 
     private void ContainerPort_ValueChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) =>
-        ViewModel.ContainerPort = ToPort(args.NewValue);
-
-    private static int? ToPort(double value) => double.IsNaN(value) ? null : (int)value;
+        ViewModel.ContainerPort = RunPortInput.FromNumberBox(args.NewValue);
 }

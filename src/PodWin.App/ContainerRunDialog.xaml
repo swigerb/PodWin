@@ -58,13 +58,14 @@
                            IsEnabled="{x:Bind ViewModel.PublishPort, Mode=OneWay}"
                            ValueChanged="ContainerPort_ValueChanged" />
             </Grid>
-            <ItemsControl x:Uid="ContainerRunErrors"
+            <ItemsControl x:Name="ErrorsList" x:Uid="ContainerRunErrors"
                           AutomationProperties.AutomationId="ContainerRunErrors"
                           AutomationProperties.LiveSetting="Polite" IsTabStop="False"
                           ItemsSource="{x:Bind ViewModel.Errors, Mode=OneWay}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="core:RunConfigurationError">
                         <TextBlock Text="{x:Bind Message}" TextWrapping="Wrap"
+                                   AutomationProperties.Name="{x:Bind Message}"
                                    Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
