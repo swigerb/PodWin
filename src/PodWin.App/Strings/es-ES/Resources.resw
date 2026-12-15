@@ -1290,6 +1290,14 @@
   <data name="ShellSettingsNotice.Title" xml:space="preserve">
     <value>Configuración</value>
   </data>
+  <data name="RuntimeVersionNotice.Title" xml:space="preserve">
+    <value>WSLc es más reciente que lo probado</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
+  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
+    <value>WSLc {0} es más reciente que las versiones con las que se probó PodWin (3.0.3 a 3.0.5). Puede seguir usando PodWin. Si algo no funciona como se espera, busque una actualización de PodWin.</value>
+    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+  </data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve">
     <value>Solo detección</value>
   </data>
@@ -1321,10 +1329,10 @@
     <value>Se desconoce si el tiempo de ejecución está listo. Vuelva a intentar la detección cuando esté listo.</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedTitle" xml:space="preserve">
-    <value>La versión de WSLc no está revisada</value>
+    <value>La versión de WSLc no es compatible</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve">
-    <value>PodWin solo admite los clientes de WSLc revisados 3.0.3, 3.0.4 y 3.0.5. Consulte la guía de configuración oficial antes de cambiar de versión y, a continuación, vuelva a intentar la detección. No se abrirá ninguna sesión.</value>
+    <value>PodWin requiere el cliente de WSLc 3.0.3 o posterior, y la versión detectada falta, tiene un formato incorrecto o es anterior. Siga la guía de configuración oficial para actualizar WSL y, después, vuelva a intentar la detección. No se abrirá ninguna sesión.</value>
   </data>
   <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve">
     <value>No hay sesiones de WSLc existentes</value>

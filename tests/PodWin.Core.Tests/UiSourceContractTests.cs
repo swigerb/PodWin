@@ -105,7 +105,7 @@ public sealed class UiSourceContractTests
         Assert.Equal("ShellActionNotices",
             (string?)notices.Attribute("AutomationProperties.AutomationId"));
         Assert.Equal(
-            "{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen), Mode=OneWay}",
+            "{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen, viewModel.IsRuntimeVersionNoticeOpen), Mode=OneWay}",
             (string?)notices.Attribute("Visibility"));
         Assert.Equal("True", (string?)notices.Attribute("IsTabStop"));
         Assert.Equal("Auto", (string?)notices.Attribute("VerticalScrollBarVisibility"));
@@ -113,10 +113,10 @@ public sealed class UiSourceContractTests
         Assert.Equal("True", (string?)notices.Attribute("BringIntoViewOnFocusChange"));
         Assert.Null(notices.Attribute("MaxHeight"));
         Assert.Empty(notice.Descendants(presentation + "ScrollViewer"));
-        Assert.Contains("hasSettingsNotice || hasActionNotice ?",
+        Assert.Contains("hasSettingsNotice || hasActionNotice || hasRuntimeVersionNotice ?",
             visibility, StringComparison.Ordinal);
         Assert.Contains(
-            "hasSettingsNotice || hasActionNotice ? Visibility.Visible : Visibility.Collapsed",
+            "hasSettingsNotice || hasActionNotice || hasRuntimeVersionNotice ? Visibility.Visible : Visibility.Collapsed",
             NormalizeWhitespace(visibility),
             StringComparison.Ordinal);
         Assert.Contains("ShellActionNotices.MaxHeight =", source, StringComparison.Ordinal);
@@ -715,6 +715,17 @@ public sealed class UiSourceContractTests
             notices.Descendants(presentation + "InfoBar")
                 .Any(bar => (string?)bar.Attribute(xaml + "Uid") == "ShellSettingsNotice"),
             "MainWindow.xaml: ShellActionNotices holds the notice and settings InfoBars in page row 1");
+        var runtimeVersionNotice = Named(shell, "RuntimeVersionNotice");
+        Require(runtimeVersionNotice?.Ancestors().Contains(notices) == true &&
+            runtimeVersionNotice.ElementsBeforeSelf().Contains(Named(shell, "Notice")),
+            "MainWindow.xaml: RuntimeVersionNotice follows the action notice");
+        Require((string?)runtimeVersionNotice?.Attribute("Severity") == "Informational" &&
+            (string?)runtimeVersionNotice.Attribute("IsClosable") == "True" &&
+            (string?)runtimeVersionNotice.Attribute("AutomationProperties.LiveSetting") == "Polite" &&
+            (string?)runtimeVersionNotice.Attribute(xaml + "Uid") == "RuntimeVersionNotice" &&
+            (string?)runtimeVersionNotice.Attribute("IsOpen") ==
+                "{x:Bind viewModel.IsRuntimeVersionNoticeOpen, Mode=TwoWay}",
+            "MainWindow.xaml: RuntimeVersionNotice is accessible, closable, and informational");
         var contentHost = Named(shell, "PageContentHost");
         Require(contentHost?.Parent == pageGrid &&
                 (string?)contentHost?.Attribute("Grid.Row") == "2" &&

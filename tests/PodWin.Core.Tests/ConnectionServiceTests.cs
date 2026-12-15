@@ -469,7 +469,7 @@ public sealed class ConnectionServiceTests
     [Theory]
     [InlineData("3.0.3", 5, "private-session")]
     [InlineData("3.0.3", 4, "replacement")]
-    [InlineData("3.0.6", 4, "private-session")]
+    [InlineData("3.0.2", 4, "private-session")]
     public async Task ChangedSessionOrUnsupportedRuntimeBlocksInventory(string version, int id, string name)
     {
         var changed = $$$"""{"Client":{"Version":"{{{version}}}"},"Server":{"SessionManagerVersion":"3.0.3","Sessions":[{"ID":{{{id}}},"Name":"{{{name}}}"}]}}""";

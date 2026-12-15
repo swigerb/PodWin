@@ -58,8 +58,8 @@ public sealed class ContainerMutationViewModelTests
         else if (gate == "capability")
             model.SetMutationContext(session, session, capable with
             {
-                ClientVersion = "3.0.5",
-                InstalledRuntimeVersion = "3.0.5"
+                ClientVersion = "3.0.2",
+                InstalledRuntimeVersion = "3.0.2"
             });
         else
             model.SetMutationContext(null, session, capable);

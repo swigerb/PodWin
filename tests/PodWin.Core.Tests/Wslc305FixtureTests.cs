@@ -16,7 +16,7 @@ public sealed class Wslc305FixtureTests
     [InlineData(RuntimeChannel.Store, 26200)]
     [InlineData(RuntimeChannel.Direct, 26300)]
     [InlineData(RuntimeChannel.Store, 26300)]
-    public void QualifiedHostAdmitsReviewedReadsAndVolumeRemovalButNotContainerActions(
+    public void QualifiedHostAdmitsReviewedReadsAndClientMutations(
         RuntimeChannel channel, int build)
     {
         var context = storeContext with { Channel = channel, WindowsBuild = build };
@@ -26,12 +26,15 @@ public sealed class Wslc305FixtureTests
             Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable);
 
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
-        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
-        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.ImageRemove).IsAvailable);
-        Assert.Throws<NotSupportedException>(() => ContainerLifecycleCommandBuilder.BuildStart(
-            session,
-            "dd33caa20186d24694124111f51d37f9954d965a3954635d6572bc5678d63286",
-            context));
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.ImageRemove).IsAvailable);
+        Assert.Equal(
+            ["--session", session.Name, "container", "start",
+                "dd33caa20186d24694124111f51d37f9954d965a3954635d6572bc5678d63286"],
+            ContainerLifecycleCommandBuilder.BuildStart(
+                session,
+                "dd33caa20186d24694124111f51d37f9954d965a3954635d6572bc5678d63286",
+                context));
         Assert.True(RuntimeCapabilities.Evaluate(
             context, RuntimeOperation.CreateStartEnvironment).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.PullImage).IsAvailable);
@@ -161,6 +164,50 @@ public sealed class Wslc305FixtureTests
         Assert.Equal(
             ["--session", session.Name, "network", "inspect", "--format", "json", prefix],
             Assert.Single(runner.Calls));
+    }
+
+    [Theory]
+    [InlineData("3.1.0")]
+    [InlineData("3.1.0.0")]
+    public void Info310ParsesWithAdditiveFieldsAndMeetsBaseline(string version)
+    {
+        var json = Fixture("info-3.1.0.json").Replace(
+            "\"Version\":\"3.1.0\"", $"\"Version\":\"{version}\"", StringComparison.Ordinal);
+        var environment = WslcJson.ParseEnvironment(json);
+
+        Assert.Equal(version, environment.ClientVersion);
+        Assert.True(environment.MeetsBaseline);
+        Assert.NotEqual("WSLc version is not supported",
+            DiscoveryNotice.FromEnvironment(LocalizationTests.English, environment).Title);
+    }
+
+    [Fact]
+    public void ContainerInspect310ToleratesRestartCountAndStateExtras()
+    {
+        var container = WslcJson.ParseContainerInspect(Fixture("container-inspect-3.1.0.json"));
+
+        Assert.Equal("synthetic-container", container.Id);
+        Assert.False(container.State.Running);
+        Assert.Equal(41, container.State.ExitCode);
+        Assert.Contains("Paused", container.State.AdditionalFields.Keys);
+        Assert.Contains("Pid", container.State.AdditionalFields.Keys);
+        Assert.Equal("unless-stopped", container.HostConfig.RestartPolicy!.Name);
+        Assert.Contains("RestartCount", container.AdditionalFields.Keys);
+        Assert.False(RuntimeCapabilities.Evaluate(storeContext,
+            RuntimeOperation.RestartPolicies).IsAvailable);
+    }
+
+    [Fact]
+    public void ImageEvent310ParsesWithStatusAndId()
+    {
+        var value = WslcJson.ParseEvent(Fixture("events-3.1.0.json"));
+
+        Assert.Equal("image", value.Type);
+        Assert.Equal("pull", value.Action);
+        Assert.Equal("sha256:synthetic", value.Actor.ID);
+        Assert.Equal(1765400000000000000, value.TimeNano);
+        Assert.Equal("pull", value.AdditionalFields["status"].GetString());
+        Assert.Equal("synthetic:latest", value.AdditionalFields["id"].GetString());
     }
 
     private static string Fixture(string name) =>

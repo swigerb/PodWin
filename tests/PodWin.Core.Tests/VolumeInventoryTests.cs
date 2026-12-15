@@ -195,7 +195,7 @@ public sealed class VolumeInventoryTests
         var client = new WslcClient(runner);
         foreach (var invalid in new[]
         {
-            context with { ClientVersion = "3.0.5.1" }, context with { WindowsBuild = 22000 },
+            context with { ClientVersion = "3.0.2" }, context with { WindowsBuild = 22000 },
             context with { Architecture = RuntimeArchitecture.Arm64 }, context with { Channel = RuntimeChannel.Unknown }
         })
             await Assert.ThrowsAsync<NotSupportedException>(() =>

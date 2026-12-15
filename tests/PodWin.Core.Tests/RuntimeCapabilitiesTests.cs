@@ -5,7 +5,7 @@ namespace PodWin.Core.Tests;
 public sealed class RuntimeCapabilitiesTests
 {
     private const string wslc305RuntimeRequired =
-        "SDK execution on this OS build is verified only with the installed WSLc 3.0.5 runtime.";
+        "SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later.";
 
     private static RuntimeCapabilityContext Known => new(
         "3.0.3", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
@@ -24,7 +24,7 @@ public sealed class RuntimeCapabilitiesTests
          RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess];
 
     [Fact]
-    public void StreamProcessCapabilityRequiresRuntime305()
+    public void StreamProcessCapabilityRequiresRuntime305OrLater()
     {
         RuntimeOperation operation = RuntimeOperation.SandboxStreamProcess;
         var context = Known with
@@ -38,12 +38,12 @@ public sealed class RuntimeCapabilitiesTests
                 context with { InstalledRuntimeVersion = runtime }, operation);
             Assert.False(unavailable.IsAvailable);
             Assert.Equal(
-                ["Stream-mode process IO is qualified only with WSLc runtime 3.0.5."],
+                ["Stream-mode process IO is qualified only with WSLc runtime 3.0.5 or later."],
                 unavailable.UnavailableReasons);
         }
-        Assert.True(RuntimeCapabilities.EvaluateSandbox(
-            context with { InstalledRuntimeVersion = "3.0.5" },
-            operation).IsAvailable);
+        foreach (var runtime in new[] { "3.0.5", "3.0.5.0", "3.0.6", "3.1.0", "3.1.5", "4.0.0" })
+            Assert.True(RuntimeCapabilities.EvaluateSandbox(
+                context with { InstalledRuntimeVersion = runtime }, operation).IsAvailable);
         Assert.True(RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead(
             context with { InstalledRuntimeVersion = null },
             operation).IsAvailable);
@@ -63,18 +63,19 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.4.0", true)]
     [InlineData("3.0.5", true)]
     [InlineData("3.0.5.0", true)]
-    [InlineData("3.0.5.1", false)]
-    [InlineData("3.0.6", false)]
-    [InlineData("4.0.0", false)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("4.0.0", true)]
     [InlineData("3.0.2", false)]
-    [InlineData("3.0.3.1", false)]
+    [InlineData("3.0.3.1", true)]
     [InlineData("3.0", false)]
     [InlineData("v3.0.3", false)]
     [InlineData("3.0.3-preview", false)]
     [InlineData(" 3.0.3", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
-    public void CliReadTableDoesNotAssumeForwardCompatibility(string? version, bool available)
+    public void CliReadTableUsesAFloorWithoutAnUpperBound(string? version, bool available)
     {
         var context = Known with { ClientVersion = version };
         foreach (var operation in cliReadOperations)
@@ -90,11 +91,13 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData("3.0.3", true)]
     [InlineData("3.0.4", true)]
-    [InlineData("3.0.5", false)]
-    [InlineData("3.0.5.0", false)]
-    [InlineData("3.0.5.1", false)]
-    [InlineData("3.0.6", false)]
-    public void NetworkRemovalRemainsBoundAtPatch4(string version, bool available)
+    [InlineData("3.0.5", true)]
+    [InlineData("3.0.5.0", true)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("3.0.2", false)]
+    public void NetworkRemovalAcceptsTheFloorAndNewer(string version, bool available)
     {
         Assert.Equal(available, RuntimeCapabilities.Evaluate(
             Known with { ClientVersion = version }, RuntimeOperation.NetworkRemove).IsAvailable);
@@ -103,8 +106,10 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData("3.0.3", true)]
     [InlineData("3.0.4", true)]
-    [InlineData("3.0.5", false)]
-    public void ImageRemovalUsesTheReviewedPatch4CliGate(string version, bool available) =>
+    [InlineData("3.0.5", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("3.0.2", false)]
+    public void ImageRemovalUsesTheFloorCliGate(string version, bool available) =>
         Assert.Equal(available, RuntimeCapabilities.Evaluate(
             Known with { ClientVersion = version }, RuntimeOperation.ImageRemove).IsAvailable);
 
@@ -134,11 +139,13 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.3.0", true)]
     [InlineData("3.0.4", true)]
     [InlineData("3.0.4.0", true)]
-    [InlineData("3.0.5", false)]
-    [InlineData("3.0.5.0", false)]
-    [InlineData("4.0.0", false)]
+    [InlineData("3.0.5", true)]
+    [InlineData("3.0.5.0", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("4.0.0", true)]
     [InlineData("3.0.2", false)]
-    [InlineData("3.0.3.1", false)]
+    [InlineData("3.0.3.1", true)]
     [InlineData("3.0", false)]
     [InlineData("invalid", false)]
     [InlineData("", false)]
@@ -164,11 +171,12 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.4.0", true)]
     [InlineData("3.0.5", true)]
     [InlineData("3.0.5.0", true)]
-    [InlineData("3.0.5.1", false)]
-    [InlineData("3.0.6", false)]
-    [InlineData("4.0.0", false)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("4.0.0", true)]
     [InlineData(null, false)]
-    public void SandboxRuntimeGateAcceptsOnlyTheReviewedPatchRange(string? version, bool available)
+    public void SandboxRuntimeGateUsesTheFloor(string? version, bool available)
     {
         var context = Known with { InstalledRuntimeVersion = version };
         foreach (var operation in sandboxOperations)
@@ -185,11 +193,12 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData("3.0.4", true)]
     [InlineData("3.0.5", true)]
     [InlineData("3.0.5.0", true)]
-    [InlineData("3.0.5.1", false)]
-    [InlineData("3.0.6", false)]
-    [InlineData("4.0.0", false)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.0.6", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("4.0.0", true)]
     [InlineData(null, false)]
-    public void ImagePullRuntimeGateAcceptsPatch5OnlyForImagePullOperations(string? version, bool available)
+    public void RuntimeFloorAppliesToEverySdkOperation(string? version, bool available)
     {
         var context = Known with { InstalledRuntimeVersion = version };
         foreach (var operation in new[] { RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage })
@@ -205,27 +214,27 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData("3.0.5")]
     [InlineData("3.0.5.0")]
-    public void Patch5RuntimeStillRefusedForNonSandboxSdkOperations(string version)
+    public void Patch5RuntimeIsAvailableForNonSandboxSdkOperations(string version)
     {
         var context = Known with { InstalledRuntimeVersion = version };
         foreach (var operation in new[] { RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes })
         {
             var result = RuntimeCapabilities.Evaluate(context, operation);
-            Assert.False(result.IsAvailable);
-            Assert.StartsWith("Installed WSLc runtime", Assert.Single(result.UnavailableReasons));
+            Assert.True(result.IsAvailable);
         }
     }
 
     [Theory]
     [InlineData("3.0.3", true, true)]
     [InlineData("3.0.4", true, true)]
-    [InlineData("3.0.5", true, false)]
-    [InlineData("3.0.5.0", true, false)]
-    [InlineData("3.0.5.1", false, false)]
-    [InlineData("3.0.6", false, false)]
+    [InlineData("3.0.5", true, true)]
+    [InlineData("3.0.5.0", true, true)]
+    [InlineData("3.0.5.1", true, true)]
+    [InlineData("3.0.6", true, true)]
+    [InlineData("3.1.0", true, true)]
     [InlineData("invalid", false, false)]
     [InlineData(null, false, false)]
-    public void SandboxClientReviewIsSeparateFromTheGeneralClientReview(
+    public void ClientFloorIsTheSameForSandboxAndGeneralActions(
         string? version, bool sandboxAvailable, bool generalAvailable)
     {
         Assert.Equal(sandboxAvailable, RuntimeCapabilities.IsReviewedSandboxClientVersion(version));
@@ -350,13 +359,14 @@ public sealed class RuntimeCapabilitiesTests
             Assert.Equal(RuntimeRoute.Cli, result.Route);
         }
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
-        Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.ImageRemove).IsAvailable);
     }
 
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
-    public void QualifiedWslc305SupportsReadsAndOwnedSandboxButNotOrdinaryMutations(
+    public void QualifiedWslc305SupportsReadsSandboxAndOrdinaryMutations(
         RuntimeChannel channel)
     {
         var context = Known with
@@ -371,7 +381,7 @@ public sealed class RuntimeCapabilitiesTests
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.Inventory).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.Logs).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.PullImage).IsAvailable);
-        Assert.False(RuntimeCapabilities.Evaluate(
+        Assert.True(RuntimeCapabilities.Evaluate(
             context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
         Assert.True(RuntimeCapabilities.EvaluateSandbox(
             context, RuntimeOperation.CreateStartEnvironment).IsAvailable);
@@ -411,7 +421,7 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(26100, "3.0.4")]
     [InlineData(26200, "3.0.3")]
     [InlineData(26200, "3.0.4")]
-    public void Builds26100And26200RequirePatch5RuntimeForSdkOwnerOperations(int build, string runtime)
+    public void Builds26100And26200RequireRuntime305OrLaterForSdkOwnerOperations(int build, string runtime)
     {
         var context = Known with { WindowsBuild = build, InstalledRuntimeVersion = runtime };
         Assert.All(new[] { RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage },
@@ -433,18 +443,23 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData(26100)]
     [InlineData(26200)]
-    public void Builds26100And26200AdmitPatch5RuntimeForReviewedSdkOwnerOperations(int build)
+    public void Builds26100And26200AdmitRuntime305OrLaterForEverySdkOwnerOperation(int build)
     {
-        var context = Known with { WindowsBuild = build, InstalledRuntimeVersion = "3.0.5" };
-        Assert.All(new[] { RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage },
-            operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
-        Assert.All(sandboxOperations,
-            operation => Assert.True(RuntimeCapabilities.EvaluateSandbox(context, operation).IsAvailable));
+        foreach (var runtime in new[] { "3.0.5", "3.0.6", "3.1.0", "4.0.0" })
+        {
+            var context = Known with { WindowsBuild = build, InstalledRuntimeVersion = runtime };
+            Assert.All(sdkOperations.Append(RuntimeOperation.SandboxStreamProcess),
+                operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+            Assert.All(sandboxOperations.Append(RuntimeOperation.SandboxStreamProcess),
+                operation => Assert.True(RuntimeCapabilities.EvaluateSandbox(context, operation).IsAvailable));
+        }
     }
 
     [Theory]
     [InlineData("3.0.3")]
     [InlineData("3.0.4")]
+    [InlineData("3.0.6")]
+    [InlineData("3.1.0")]
     public void Build26300KeepsEarlierReviewedSdkRuntimesAvailable(string runtime)
     {
         var context = Known with { WindowsBuild = 26300, InstalledRuntimeVersion = runtime };
@@ -458,6 +473,7 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("invalid")]
+    [InlineData("3.0.2")]
     public void Patch5OnlyBuildsDoNotDuplicateMissingOrMalformedRuntimeReasons(string? runtime)
     {
         var result = RuntimeCapabilities.Evaluate(
@@ -465,7 +481,8 @@ public sealed class RuntimeCapabilitiesTests
             RuntimeOperation.CreateStartEnvironment);
 
         var reason = Assert.Single(result.UnavailableReasons);
-        Assert.Contains("Installed WSLc runtime version is missing or malformed", reason);
+        Assert.Contains(runtime == "3.0.2" ? "older than the minimum supported 3.0.3"
+            : "missing or malformed", reason);
         Assert.DoesNotContain(wslc305RuntimeRequired, result.UnavailableReasons);
     }
 
@@ -495,18 +512,18 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
     [InlineData(22000, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(26101, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(26199, RuntimeArchitecture.X64, RuntimeChannel.Store, false)]
-    [InlineData(26201, RuntimeArchitecture.X64, RuntimeChannel.Store, false)]
-    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Store, false)]
-    [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Store, false)]
+    [InlineData(22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(26101, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(26199, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
+    [InlineData(26201, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
+    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
+    [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
     [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, false)]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, false)]
-    public void Patch5CliReadsRequireAReviewedBuildX64AndAKnownChannel(int build, RuntimeArchitecture architecture,
+    public void ClientFloorRequiresOnlyTheExistingCliHostGates(int build, RuntimeArchitecture architecture,
         RuntimeChannel channel, bool available)
     {
         var context = Known with { ClientVersion = "3.0.5", WindowsBuild = build, Architecture = architecture, Channel = channel };
@@ -521,38 +538,24 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Theory]
-    [InlineData(22000, RuntimeChannel.Direct)]
-    [InlineData(22621, RuntimeChannel.Store)]
-    [InlineData(26099, RuntimeChannel.Direct)]
-    [InlineData(26101, RuntimeChannel.Store)]
-    [InlineData(26199, RuntimeChannel.Direct)]
-    [InlineData(26201, RuntimeChannel.Store)]
-    [InlineData(26301, RuntimeChannel.Direct)]
-    [InlineData(26301, RuntimeChannel.Store)]
-    [InlineData(27000, RuntimeChannel.Direct)]
-    [InlineData(27000, RuntimeChannel.Store)]
-    public void Patch5RefusesEveryReviewedOperationOutsideTheReviewedBuildSet(int build, RuntimeChannel channel)
+    [InlineData(22000, false)]
+    [InlineData(22621, true)]
+    [InlineData(22631, true)]
+    [InlineData(26400, true)]
+    public void CliOperationsRemainAvailableAtOrAboveTheHostFloor(int build, bool available)
     {
-        var context = Known with
+        foreach (var version in new[] { "3.0.5", "3.0.6", "3.1.0" })
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
         {
-            ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
-            WindowsBuild = build, Architecture = RuntimeArchitecture.X64, Channel = channel
-        };
-        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
-                .Append(RuntimeOperation.NetworkRemove),
-            operation =>
+            var context = Known with
             {
-                var result = RuntimeCapabilities.Evaluate(context, operation);
-                Assert.False(result.IsAvailable);
-                Assert.NotEmpty(result.UnavailableReasons);
-            });
-        Assert.All(sandboxOperations,
-            operation =>
-            {
-                var result = RuntimeCapabilities.EvaluateSandbox(context, operation);
-                Assert.False(result.IsAvailable);
-                Assert.NotEmpty(result.UnavailableReasons);
-            });
+                ClientVersion = version, WindowsBuild = build, Architecture = RuntimeArchitecture.X64, Channel = channel
+            };
+            Assert.All(cliReadOperations.Append(RuntimeOperation.VolumeRemove)
+                    .Append(RuntimeOperation.NetworkRemove).Append(RuntimeOperation.ImageRemove),
+                operation => Assert.Equal(available,
+                    RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+        }
     }
 
     [Fact]
@@ -572,20 +575,17 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void Patch5VolumeRemovalUsesASpecificReasonOnUnreviewedBuild()
+    public void Patch5VolumeRemovalIsAvailableOnAHostAboveTheMinimum()
     {
         var capability = RuntimeCapabilities.Evaluate(
             Known with { ClientVersion = "3.0.5", WindowsBuild = 22631 },
             RuntimeOperation.VolumeRemove);
 
-        Assert.False(capability.IsAvailable);
-        Assert.Equal(
-            ["WSLc 3.0.5 volume removal is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."],
-            capability.UnavailableReasons);
+        Assert.True(capability.IsAvailable);
     }
 
     [Fact]
-    public void Patch5CliReadsUseASpecificReasonOnUnreviewedBuild()
+    public void Patch5CliReadsAreAvailableOnAHostAboveTheMinimum()
     {
         var context = Known with
         {
@@ -598,10 +598,7 @@ public sealed class RuntimeCapabilitiesTests
         {
             var capability = RuntimeCapabilities.Evaluate(context, operation);
 
-            Assert.False(capability.IsAvailable);
-            Assert.Equal(
-                ["WSLc 3.0.5 CLI reads are unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed evidence."],
-                capability.UnavailableReasons);
+            Assert.True(capability.IsAvailable);
         }
     }
 
@@ -612,7 +609,7 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(26100, RuntimeChannel.Store)]
     [InlineData(26200, RuntimeChannel.Store)]
     [InlineData(26300, RuntimeChannel.Store)]
-    public void Patch5VolumeRemovalIsAvailableOnlyOnReviewedX64Builds(
+    public void Patch5VolumeRemovalIsAvailableOnQualifiedX64Builds(
         int build, RuntimeChannel channel)
     {
         var context = Known with
@@ -639,10 +636,11 @@ public sealed class RuntimeCapabilitiesTests
             Assert.All(cliReadOperations,
                 operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
             Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.VolumeRemove).IsAvailable);
-            Assert.False(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
+            Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.NetworkRemove).IsAvailable);
+            Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.ImageRemove).IsAvailable);
             Assert.All(new[] { RuntimeOperation.Gpu, RuntimeOperation.VhdVolumes,
                 RuntimeOperation.ContainerCreateStartStopDelete, RuntimeOperation.NonTtyProcess },
-                operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+                operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
             Assert.All(new[] { RuntimeOperation.CreateStartEnvironment, RuntimeOperation.PullImage },
                 operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
             Assert.All(sandboxOperations,
@@ -656,7 +654,7 @@ public sealed class RuntimeCapabilitiesTests
         string?[] versions =
         [
             null, "", "invalid", "3.0.2", "3.0.3", "3.0.3.0", "3.0.4", "3.0.5",
-            "3.0.5.0", "3.0.5.1", "3.0.6", "4.0.0"
+            "3.0.5.0", "3.0.5.1", "3.0.6", "3.1.0", "4.0.0"
         ];
         int?[] builds =
         [
@@ -691,14 +689,13 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Theory]
-    [InlineData("3.0.6")]
-    [InlineData("3.0.5.1")]
     [InlineData("malformed")]
-    public void NewerAndMalformedPatch5VersionsRefuseEveryReviewedOperation(string version)
+    [InlineData("3.0.3-preview")]
+    [InlineData("")]
+    public void MalformedVersionsRefuseEveryOperation(string version)
     {
         var context = Known with { ClientVersion = version, InstalledRuntimeVersion = version };
-        Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
-                .Append(RuntimeOperation.NetworkRemove),
+        Assert.All(Enum.GetValues<RuntimeOperation>(),
             operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
     }
 
@@ -733,8 +730,10 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(null, RuntimeArchitecture.X64, RuntimeChannel.Direct, false, false, "OS build")]
     [InlineData(22000, RuntimeArchitecture.X64, RuntimeChannel.Direct, false, false, "OS build")]
     [InlineData(22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "OS build")]
-    [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "3.0.5 runtime")]
-    [InlineData(26200, RuntimeArchitecture.X64, RuntimeChannel.Store, true, false, "3.0.5 runtime")]
+    [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false,
+        "requires the installed WSLc runtime 3.0.5 or later")]
+    [InlineData(26200, RuntimeArchitecture.X64, RuntimeChannel.Store, true, false,
+        "requires the installed WSLc runtime 3.0.5 or later")]
     [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "OS build")]
     [InlineData(26101, RuntimeArchitecture.X64, RuntimeChannel.Store, true, false, "OS build")]
     [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "OS build")]
@@ -819,11 +818,11 @@ public sealed class RuntimeCapabilitiesTests
         Assert.True(RuntimeCapabilities.Evaluate(cliOnly, RuntimeOperation.NetworkInventory).IsAvailable);
         Assert.False(RuntimeCapabilities.Evaluate(Known, RuntimeOperation.SdkNetworkInventory).IsAvailable);
         Assert.True(RuntimeCapabilities.Evaluate(Known with { ClientVersion = "3.0.5" }, RuntimeOperation.NetworkInventory).IsAvailable);
-        Assert.False(RuntimeCapabilities.Evaluate(Known with { ClientVersion = "3.0.5.1" }, RuntimeOperation.NetworkInventory).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(Known with { ClientVersion = "3.0.5.1" }, RuntimeOperation.NetworkInventory).IsAvailable);
         var client = new WslcClient(new NeverRunner());
         foreach (var context in new[]
         {
-            Known with { ClientVersion = "3.0.5.1" }, Known with { ClientVersion = "malformed" },
+            Known with { ClientVersion = "3.0.2" }, Known with { ClientVersion = "malformed" },
             Known with { ClientVersion = null }, Known with { WindowsBuild = null },
             Known with { WindowsBuild = 22000 }, Known with { Architecture = RuntimeArchitecture.Arm64 },
             Known with { Architecture = RuntimeArchitecture.Unknown }, Known with { Channel = RuntimeChannel.Unknown }
@@ -855,4 +854,232 @@ public sealed class RuntimeCapabilitiesTests
         Assert.Contains(sdkReasons, reason => reason.StartsWith("SDK package", StringComparison.Ordinal));
         Assert.All(results, result => Assert.False(result.IsAvailable));
     }
+
+    [Fact]
+    public void NewerClientVersionsAreAcceptedForEveryCliOperation()
+    {
+        foreach (var version in new[] { "3.0.6", "3.1.0", "3.1.0.0", "3.0.5.1", "4.0.0", "10.2.7" })
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        foreach (var build in new[] { 26100, 26200, 26300, 22631 })
+        foreach (var operation in Enum.GetValues<RuntimeOperation>().Where(IsCliOperation))
+        {
+            var result = RuntimeCapabilities.Evaluate(Known with
+            {
+                ClientVersion = version, WindowsBuild = build, Channel = channel
+            }, operation);
+            Assert.True(result.IsAvailable, $"{operation} {version} {build} {channel}");
+        }
+    }
+
+    [Fact]
+    public void NewerInstalledRuntimesAreAcceptedForEverySdkOperation()
+    {
+        foreach (var version in new[] { "3.0.6", "3.1.0", "4.0.0" })
+        foreach (var build in new[] { 26100, 26200, 26300 })
+        foreach (var operation in Enum.GetValues<RuntimeOperation>().Where(IsSdkOperation))
+        {
+            var context = Known with
+            {
+                ClientVersion = "3.1.0", InstalledRuntimeVersion = version, WindowsBuild = build
+            };
+            Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable, $"{operation} {version} {build}");
+            if (RuntimeCapabilities.IsSandboxOperation(operation))
+                Assert.True(RuntimeCapabilities.EvaluateSandbox(context, operation).IsAvailable,
+                    $"Sandbox {operation} {version} {build}");
+        }
+    }
+
+    [Fact]
+    public void VersionsBelowTheFloorFailClosed()
+    {
+        foreach (var version in new[] { "3.0.2", "3.0.2.9", "2.9.9", "0.0.0" })
+        {
+            Assert.All(Enum.GetValues<RuntimeOperation>().Where(IsCliOperation), operation =>
+                Assert.Equal(["WSLc client version is older than the minimum supported 3.0.3."],
+                    RuntimeCapabilities.Evaluate(Known with { ClientVersion = version }, operation).UnavailableReasons));
+            Assert.All(Enum.GetValues<RuntimeOperation>().Where(IsSdkOperation), operation =>
+                Assert.Equal(["Installed WSLc runtime version is older than the minimum supported 3.0.3."],
+                    RuntimeCapabilities.Evaluate(Known with { InstalledRuntimeVersion = version }, operation).UnavailableReasons));
+        }
+    }
+
+    [Fact]
+    public void MissingMalformedAndPrereleaseVersionsFailClosed()
+    {
+        string?[] versions =
+            [null, "", " 3.0.3", "3.0.3 ", "3.0", "v3.0.3", "03.0.3",
+                "3.0.3-preview", "3.1.0-rc.1", "3.1.0.0-beta"];
+        foreach (var version in versions)
+        {
+            Assert.All(Enum.GetValues<RuntimeOperation>().Where(IsCliOperation), operation =>
+                Assert.Equal(["WSLc client version is missing or malformed."],
+                    RuntimeCapabilities.Evaluate(Known with { ClientVersion = version }, operation).UnavailableReasons));
+            Assert.All(Enum.GetValues<RuntimeOperation>().Where(IsSdkOperation), operation =>
+                Assert.Equal(["Installed WSLc runtime version is missing or malformed."],
+                    RuntimeCapabilities.Evaluate(Known with { InstalledRuntimeVersion = version }, operation).UnavailableReasons));
+        }
+    }
+
+    [Fact]
+    public void FloorAcceptsBothZeroRevisionForms()
+    {
+        foreach (var version in new[] { "3.0.3", "3.0.3.0" })
+        {
+            Assert.True(RuntimeCapabilities.IsReviewedClientVersion(version));
+            Assert.True(RuntimeCapabilities.Evaluate(Known with
+                { InstalledRuntimeVersion = version, WindowsBuild = 26300 },
+                RuntimeOperation.PullImage).IsAvailable);
+        }
+    }
+
+    [Fact]
+    public void IsAtLeast305IgnoresBuildOnlyMatches()
+    {
+        Assert.True(RuntimeCapabilities.Evaluate(Known with
+        {
+            ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0", WindowsBuild = 26100
+        }, RuntimeOperation.PullImage).IsAvailable);
+        Assert.Contains("older than the minimum supported 3.0.3",
+            Assert.Single(RuntimeCapabilities.Evaluate(Known with
+            {
+                ClientVersion = "2.0.5", InstalledRuntimeVersion = "2.0.5", WindowsBuild = 26100
+            }, RuntimeOperation.PullImage).UnavailableReasons));
+    }
+
+    [Fact]
+    public void SdkPackageRemainsExactly303()
+    {
+        var context = Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
+        foreach (var version in new[] { "3.0.3", "3.0.3.0" })
+            Assert.True(RuntimeCapabilities.Evaluate(
+                context with { SdkPackageVersion = version }, RuntimeOperation.PullImage).IsAvailable);
+        foreach (var version in new string?[] { "3.0.4", "3.0.5", "3.1.0", "3.0.2", null })
+        {
+            var reason = Assert.Single(RuntimeCapabilities.Evaluate(
+                context with { SdkPackageVersion = version }, RuntimeOperation.PullImage).UnavailableReasons);
+            Assert.StartsWith("SDK package version", reason);
+        }
+    }
+
+    [Fact]
+    public void IsNewerThanTestedIsInformationalOnly()
+    {
+        foreach (var version in new[] { "3.0.5.1", "3.0.6", "3.1.0", "3.1.0.0", "4.0.0" })
+            Assert.True(RuntimeCapabilities.IsNewerThanTested(version));
+        foreach (var version in new string?[] { "3.0.3", "3.0.4", "3.0.5", "3.0.5.0", "3.0.2", "invalid", null })
+            Assert.False(RuntimeCapabilities.IsNewerThanTested(version));
+    }
+
+    [Fact]
+    public void HostGatesAreUnchangedForNewerVersions()
+    {
+        var newer = Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
+        Assert.Equal([RuntimeHostUnavailableReason.UnsupportedWindowsBuild],
+            RuntimeCapabilities.HostUnavailableReasonCodes(
+                newer with { WindowsBuild = 22000 }, RuntimeRoute.Cli));
+        Assert.Equal(["Windows 11 build 22621 or later is required; the OS build is missing or unsupported."],
+            RuntimeCapabilities.Evaluate(newer with { WindowsBuild = 22000 },
+                RuntimeOperation.Discover).UnavailableReasons);
+        Assert.Equal(["Native execution is qualified only for x64; ARM64 and unknown architectures remain gated."],
+            RuntimeCapabilities.Evaluate(newer with { Architecture = RuntimeArchitecture.Arm64 },
+                RuntimeOperation.Discover).UnavailableReasons);
+        Assert.Equal(["The distribution channel is unknown."],
+            RuntimeCapabilities.Evaluate(newer with { Channel = RuntimeChannel.Unknown },
+                RuntimeOperation.Discover).UnavailableReasons);
+        foreach (var build in new[] { 22631, 26400 })
+            Assert.Equal(
+                ["SDK execution is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed probe evidence."],
+                RuntimeCapabilities.Evaluate(newer with { WindowsBuild = build },
+                    RuntimeOperation.PullImage).UnavailableReasons);
+    }
+
+    [Fact]
+    public void CapabilityAvailabilityIsMonotonicInVersion()
+    {
+        string[] versionGrid =
+            ["3.0.2", "3.0.3", "3.0.4", "3.0.5", "3.0.5.1", "3.0.6",
+                "3.1.0", "3.1.0.0", "4.0.0", "10.2.7"];
+        var ordered = versionGrid
+            .Select(value => (Text: value, Version: NormalizeForTest(value)))
+            .OrderBy(pair => pair.Version)
+            .ThenBy(pair => pair.Text, StringComparer.Ordinal)
+            .ToArray();
+        int[] builds = [22621, 26100, 26200, 26300, 26301];
+        string[] axes = ["client", "runtime", "both"];
+
+        foreach (var build in builds)
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        foreach (var operation in Enum.GetValues<RuntimeOperation>())
+        {
+            var entryPoints = new List<(string Name, Func<RuntimeCapabilityContext, RuntimeCapability>)>
+            {
+                ("Evaluate", context => RuntimeCapabilities.Evaluate(context, operation))
+            };
+            if (RuntimeCapabilities.IsSandboxOperation(operation))
+                entryPoints.Add(("EvaluateSandbox",
+                    context => RuntimeCapabilities.EvaluateSandbox(context, operation)));
+
+            foreach (var entryPoint in entryPoints)
+            foreach (var axis in axes)
+            {
+                var results = ordered.Select(pair =>
+                {
+                    var context = Known with
+                    {
+                        ClientVersion = axis is "runtime" ? "3.0.5" : pair.Text,
+                        InstalledRuntimeVersion = axis is "client" ? "3.0.5" : pair.Text,
+                        SdkPackageVersion = "3.0.3", WindowsBuild = build, Channel = channel
+                    };
+                    return (pair.Text, pair.Version, Result: entryPoint.Item2(context));
+                }).ToArray();
+
+                foreach (var left in results)
+                foreach (var right in results.Where(right => right.Version >= left.Version))
+                {
+                    if (left.Result.IsAvailable)
+                        Assert.True(right.Result.IsAvailable,
+                            $"{operation} {entryPoint.Name} build {build} channel {channel} axis {axis} {left.Text} -> {right.Text}");
+                    if (left.Version == right.Version)
+                    {
+                        Assert.Equal(left.Result.IsAvailable, right.Result.IsAvailable);
+                        Assert.Equal(left.Result.UnavailableReasons, right.Result.UnavailableReasons);
+                    }
+                }
+            }
+        }
+
+        foreach (var build in builds)
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        foreach (var operation in Enum.GetValues<RuntimeOperation>())
+            Assert.False(RuntimeCapabilities.Evaluate(Known with
+            {
+                ClientVersion = "3.0.2", InstalledRuntimeVersion = "3.0.2",
+                WindowsBuild = build, Channel = channel
+            }, operation).IsAvailable, $"{operation} {build} {channel} is below the floor.");
+        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        {
+            Assert.True(RuntimeCapabilities.Evaluate(Known with
+            {
+                ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
+                WindowsBuild = 26300, Channel = channel
+            }, RuntimeOperation.Discover).IsAvailable);
+            Assert.True(RuntimeCapabilities.Evaluate(Known with
+            {
+                ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
+                WindowsBuild = 26100, Channel = channel
+            }, RuntimeOperation.PullImage).IsAvailable);
+        }
+    }
+
+    private static Version NormalizeForTest(string value)
+    {
+        var parsed = Version.Parse(value);
+        return new(parsed.Major, parsed.Minor, parsed.Build, Math.Max(parsed.Revision, 0));
+    }
+
+    private static bool IsCliOperation(RuntimeOperation operation) =>
+        RuntimeCapabilities.Evaluate(Known, operation).Route == RuntimeRoute.Cli;
+
+    private static bool IsSdkOperation(RuntimeOperation operation) =>
+        RuntimeCapabilities.Evaluate(Known, operation).Route == RuntimeRoute.SdkOwner;
 }

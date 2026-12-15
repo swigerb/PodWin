@@ -253,7 +253,7 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.Null(HumanSandboxTrialQualification.UnavailableText(LocalizationTests.English, provider));
 
         Assert.False(HumanSandboxTrialQualification.IsQualified(
-            Discovered(store, environment, Observed(store, version: "3.0.6", client: "3.0.5"))));
+            Discovered(store, environment, Observed(store, version: "3.0.2", client: "3.0.5"))));
         Assert.False(HumanSandboxTrialQualification.IsQualified(
             Discovered(store, environment, Observed(store, observedChannel: RuntimeChannelOf(!store)))));
         Assert.False(HumanSandboxTrialQualification.IsQualified(

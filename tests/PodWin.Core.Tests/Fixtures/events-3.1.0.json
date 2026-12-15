@@ -1,0 +1,1 @@
+{"Type":"image","Action":"pull","Actor":{"ID":"sha256:synthetic","Attributes":{"name":"synthetic:latest"}},"scope":"local","time":1765400000,"timeNano":1765400000000000000,"status":"pull","id":"synthetic:latest"}

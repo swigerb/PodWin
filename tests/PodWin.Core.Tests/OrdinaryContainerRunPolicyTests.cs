@@ -368,8 +368,14 @@ public sealed class OrdinaryContainerRunPolicyTests
     [Fact]
     public void CliReviewWindowRemainsPartOfAdmission()
     {
-        var unreviewed = Validate(ValidConfiguration(), capabilities: Known with { ClientVersion = "3.0.5" });
+        var unreviewed = Validate(ValidConfiguration(), capabilities: Known with { ClientVersion = "3.0.2" });
         AssertInvalid(unreviewed, "ClientVersion");
+        foreach (var v in new[] { "3.0.5", "3.1.0" })
+        {
+            var reviewed = Validate(ValidConfiguration(), capabilities: Known with { ClientVersion = v });
+            Assert.Empty(reviewed.Errors);
+            Assert.NotNull(reviewed.Plan);
+        }
 
         var validation = Validate(ValidConfiguration());
         Assert.Empty(validation.Errors);

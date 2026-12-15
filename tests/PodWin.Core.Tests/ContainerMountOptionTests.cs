@@ -92,7 +92,7 @@ public sealed class ContainerMountOptionTests
         Assert.Null(duplicate.CliArguments);
         Assert.Contains(duplicate.Errors, error => error.Field == "Mounts[1].Target");
         var gated = ContainerRunCommandBuilder.BuildPreview(configuration, new(1, "owned"),
-            Known with { ClientVersion = "3.0.5" }, ContainerCreationMode.Run);
+            Known with { ClientVersion = "3.0.2" }, ContainerCreationMode.Run);
         Assert.Null(gated.CliArguments);
         Assert.Contains(gated.Errors, error => error.Field == "Mounts");
     }

@@ -46,7 +46,7 @@ public sealed class NativeRuntimeSandboxRowTests
             Sandbox(model).Summary.Status);
 
         model.ApplyNativeRuntime("3.0.6");
-        Assert.Equal(supportsSandboxes ? EnvironmentCapabilityReason.VersionNotQualified
+        Assert.Equal(supportsSandboxes ? EnvironmentCapabilityReason.Reviewed
             : EnvironmentCapabilityReason.ChannelNotSupported, Sandbox(model).Summary.Reason);
 
         model.ApplyNativeRuntime(null);
@@ -91,14 +91,20 @@ public sealed class NativeRuntimeSandboxRowTests
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
-    public void NativeVersionMismatchDisqualifiesBothSdkOwnerRows(RuntimeChannel channel)
+    public void NewerNativeVersionQualifiesBothSdkOwnerRows(RuntimeChannel channel)
     {
         var model = Model(channel);
 
         model.ApplyNativeRuntime("3.0.6");
 
-        AssertSdkOwnerRows(model, EnvironmentCapabilityStatus.NotQualified,
-            EnvironmentCapabilityReason.VersionNotQualified);
+        Assert.Equal(EnvironmentCapabilityStatus.Supported, Sandbox(model).Summary.Status);
+        Assert.Equal(EnvironmentCapabilityReason.Reviewed, Sandbox(model).Summary.Reason);
+        var imagePull = model.Capabilities.Single(
+            row => row.Summary.Action == EnvironmentCapabilityAction.OwnedImagePull);
+        Assert.Equal(EnvironmentCapabilityStatus.NeedsConfirmedRunningOwner,
+            imagePull.Summary.Status);
+        Assert.Equal(EnvironmentCapabilityReason.RunningOwnerRequired,
+            imagePull.Summary.Reason);
     }
 
     [Theory]
@@ -268,7 +274,8 @@ public sealed class NativeRuntimeSandboxRowTests
         var runtime = File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "PodWin.App", "NativeSmokeRuntime.cs"));
         var version = Regex.Match(probe, "RuntimeVersion = \"([^\"]+)\"").Groups[1].Value;
         Assert.Equal("3.0.4", version);
-        Assert.Contains("{\"Client\":{\"Version\":\"" + version + "\"}", runtime, StringComparison.Ordinal);
+        Assert.Contains("private readonly string smokeClientVersion = newerWslc ? \"3.1.0\" : \"" +
+            version + "\";", runtime, StringComparison.Ordinal);
         Assert.Contains("QualifiedWindowsBuild = 26300", probe, StringComparison.Ordinal);
         Assert.Contains("RuntimeArchitecture.X64", probe, StringComparison.Ordinal);
         foreach (var forbidden in new[] { "OSVersion", "RuntimeInformation", "HostArchitecture", "File.", "Registry", "Process" })

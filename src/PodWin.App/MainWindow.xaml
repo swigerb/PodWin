@@ -400,7 +400,7 @@
                 </Grid>
                 <ScrollViewer x:Name="ShellActionNotices" x:Uid="ShellActionNotices" Grid.Row="1"
                               AutomationProperties.AutomationId="ShellActionNotices"
-                              Visibility="{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen), Mode=OneWay}"
+                              Visibility="{x:Bind local:ShellNoticeVisibility.For(settings.HasNotice, Notice.IsOpen, viewModel.IsRuntimeVersionNoticeOpen), Mode=OneWay}"
                               IsTabStop="True" BringIntoViewOnFocusChange="True"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
@@ -489,6 +489,12 @@
                                     </StackPanel>
                                 </InfoBar.Content>
                             </InfoBar>
+                            <InfoBar x:Name="RuntimeVersionNotice" x:Uid="RuntimeVersionNotice"
+                                     Severity="Informational" IsClosable="True"
+                                     IsOpen="{x:Bind viewModel.IsRuntimeVersionNoticeOpen, Mode=TwoWay}"
+                                     Message="{x:Bind viewModel.RuntimeVersionNoticeMessage, Mode=OneWay}"
+                                     AutomationProperties.AutomationId="RuntimeVersionNotice"
+                                     AutomationProperties.LiveSetting="Polite" />
                   </StackPanel>
                 </ScrollViewer>
                 <Grid x:Name="PageContentHost" Grid.Row="2"

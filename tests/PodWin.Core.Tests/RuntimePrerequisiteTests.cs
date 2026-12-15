@@ -90,7 +90,9 @@ public sealed class RuntimePrerequisiteTests
     [InlineData("3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.CreateStartEnvironment, true)]
     [InlineData("3.0.5", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
-    [InlineData("3.0.6", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, false)]
+    [InlineData("3.0.6", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
+    [InlineData("3.1.0", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
+    [InlineData("3.0.2", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, false)]
     [InlineData(null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Discover, false)]
     [InlineData("3.0.4", 22000, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Discover, false)]
     [InlineData("3.0.4", null, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Discover, false)]
@@ -105,7 +107,7 @@ public sealed class RuntimePrerequisiteTests
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store, RuntimeOperation.Discover, true)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store, RuntimeOperation.Inventory, true)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store, RuntimeOperation.Logs, true)]
-    public async Task QualificationDoesNotInferNewerVersionsOrUnverifiedNativeSupport(
+    public async Task QualificationUsesAVersionFloorAndKeepsHostGates(
         string? version, int? build, RuntimeArchitecture architecture, RuntimeChannel channel, RuntimeOperation operation, bool ready)
     {
         var wsl = new FakeWsl();
@@ -190,20 +192,20 @@ public sealed class RuntimePrerequisiteTests
         var wsl = new FakeWsl();
         var sdk = new FakeSdk();
         var checker = new RuntimePrerequisites(
-            () => qualified with { ClientVersion = "3.0.6" }, wsl, sdk, () => RuntimeArchitecture.X64);
+            () => qualified with { ClientVersion = "3.0.2" }, wsl, sdk, () => RuntimeArchitecture.X64);
 
         var report = await checker.CheckAsync(RuntimeOperation.Discover, default);
         var issue = Assert.Single(report.Issues);
         Assert.Equal(PrerequisiteFailure.Configuration, issue.Failure);
         Assert.Equal(
-            "WSLc client version is unreviewed and not yet qualified; no capability is inferred from older or newer versions.",
+            "WSLc client version is older than the minimum supported 3.0.3.",
             issue.Detail);
 
         var notice = DiscoveryNotice.FromPrerequisites(LocalizationTests.English, report);
         var item = Assert.Single(notice.Checklist);
         Assert.Equal("Runtime configuration is not qualified", item.Title);
         Assert.Equal(
-            "WSLc client version is unreviewed and not yet qualified; no capability is inferred from older or newer versions. " +
+            "WSLc client version is older than the minimum supported 3.0.3. " +
             "Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.",
             item.Detail);
         Assert.Equal("Retry discovery", notice.ActionLabel);
@@ -214,7 +216,7 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Theory]
-    [InlineData("3.0.6", "3.0.3")]
+    [InlineData("3.0.2", "3.0.3")]
     [InlineData("unknown", "3.0.3")]
     [InlineData("3.0.4", "3.0.4")]
     [InlineData("3.0.4", null)]
@@ -231,7 +233,7 @@ public sealed class RuntimePrerequisiteTests
     [Fact]
     public async Task DuplicateConfigurationFailuresKeepDistinctDetailsAndHelpIds()
     {
-        var checker = new RuntimePrerequisites(() => qualified, new FakeWsl(), new FakeSdk { Version = "3.0.6" });
+        var checker = new RuntimePrerequisites(() => qualified, new FakeWsl(), new FakeSdk { Version = "3.0.2" });
         var report = await checker.CheckAsync(RuntimeOperation.CreateStartEnvironment, default);
         var configuration = report.Issues.Where(issue => issue.Failure == PrerequisiteFailure.Configuration).ToArray();
         Assert.Equal(2, configuration.Length);
@@ -309,24 +311,61 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Fact]
-    public async Task NewerClientIsReportedAsNotYetQualifiedBeforeAnyProbe()
+    public async Task NewerClientReachesTheWslProbeAndIsReady()
     {
         var wsl = new FakeWsl();
         var sdk = new FakeSdk();
-        var report = await new RuntimePrerequisites(() => qualified with { ClientVersion = "3.0.6" }, wsl, sdk)
-            .CheckAsync(RuntimeOperation.Inventory, default);
-        Assert.Contains("not yet qualified", Assert.Single(report.Issues).Detail);
-        Assert.Empty(wsl.Calls);
+        var report = await new RuntimePrerequisites(() => qualified with
+            { ClientVersion = "3.1.0.0", Channel = RuntimeChannel.Store }, wsl, sdk)
+            .CheckAsync(RuntimeOperation.Discover, default);
+        Assert.True(report.IsReady);
+        Assert.Equal(["--version"], Assert.Single(wsl.Calls));
         Assert.Equal(0, sdk.Calls);
     }
 
     [Fact]
-    public async Task Patch5RuntimeAndSdkAreRefusedOutsideImagePullOperations()
+    public async Task NewerRuntimeIsReadyForSdkOperations()
+    {
+        foreach (var build in new[] { 26100, 26200, 26300 })
+        foreach (var operation in new[]
+                 {
+                     RuntimeOperation.PullImage, RuntimeOperation.CreateStartEnvironment,
+                     RuntimeOperation.SandboxStreamProcess
+                 })
+        {
+            var report = await new RuntimePrerequisites(
+                () => qualified with
+                {
+                    ClientVersion = "3.1.0", WindowsBuild = build, Channel = RuntimeChannel.Store
+                },
+                new FakeWsl(), new FakeSdk { Version = "3.1.0" }).CheckAsync(operation, default);
+            Assert.True(report.IsReady, $"{operation} {build}");
+        }
+    }
+
+    [Fact]
+    public async Task BelowFloorRuntimeReportsTheFloorDetail()
+    {
+        const string host305 =
+            "Installed WSLc runtime is missing, malformed, or older than 3.0.3; this OS build requires installed WSLc runtime 3.0.5 or later.";
+        const string general =
+            "Installed WSLc runtime is missing, malformed, or older than the minimum supported 3.0.3.";
+        foreach (var (build, expected) in new[] { (26100, host305), (26300, general) })
+        {
+            var report = await new RuntimePrerequisites(
+                () => qualified with { WindowsBuild = build }, new FakeWsl(),
+                new FakeSdk { Version = "3.0.2" }).CheckAsync(RuntimeOperation.PullImage, default);
+            Assert.Contains(report.Issues, issue =>
+                issue.Failure == PrerequisiteFailure.Configuration && issue.Detail == expected);
+        }
+    }
+
+    [Fact]
+    public async Task Patch5RuntimeIsReadyForGpuWhileTheSdkPinStaysExact()
     {
         var gpuRuntime = await new RuntimePrerequisites(() => qualified, new FakeWsl(), new FakeSdk { Version = "3.0.5" })
             .CheckAsync(RuntimeOperation.Gpu, default);
-        Assert.False(gpuRuntime.IsReady);
-        Assert.Contains(gpuRuntime.Issues, issue => issue.Failure == PrerequisiteFailure.Configuration);
+        Assert.True(gpuRuntime.IsReady);
 
         var sdkPatch5 = await new RuntimePrerequisites(() => qualified with { SdkPackageVersion = "3.0.5" },
             new FakeWsl(), new FakeSdk { Version = "3.0.4" }).CheckAsync(RuntimeOperation.CreateStartEnvironment, default);
@@ -336,13 +375,13 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Theory]
-    [InlineData(RuntimeOperation.Gpu, false)]
-    [InlineData(RuntimeOperation.VhdVolumes, false)]
-    [InlineData(RuntimeOperation.ContainerCreateStartStopDelete, false)]
-    [InlineData(RuntimeOperation.NonTtyProcess, false)]
+    [InlineData(RuntimeOperation.Gpu, true)]
+    [InlineData(RuntimeOperation.VhdVolumes, true)]
+    [InlineData(RuntimeOperation.ContainerCreateStartStopDelete, true)]
+    [InlineData(RuntimeOperation.NonTtyProcess, true)]
     [InlineData(RuntimeOperation.CreateStartEnvironment, true)]
     [InlineData(RuntimeOperation.PullImage, true)]
-    public async Task Patch5ClientReachesOnlyEnvironmentAndPullThroughTheSdkRouteInBothChannels(
+    public async Task Patch5ClientReachesEverySdkOperationInBothChannels(
         RuntimeOperation operation, bool ready)
     {
         foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
@@ -370,9 +409,11 @@ public sealed class RuntimePrerequisiteTests
     [Theory]
     [InlineData(26100, "3.0.4", false)]
     [InlineData(26100, "3.0.5", true)]
+    [InlineData(26100, "3.1.0", true)]
     [InlineData(26200, "3.0.4", false)]
     [InlineData(26200, "3.0.5", true)]
-    public async Task Builds26100And26200RequirePatch5RuntimeFromTheSdkSnapshot(
+    [InlineData(26200, "3.1.0", true)]
+    public async Task Builds26100And26200RequireRuntime305OrLaterFromTheSdkSnapshot(
         int build, string runtime, bool ready)
     {
         foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
@@ -396,7 +437,7 @@ public sealed class RuntimePrerequisiteTests
                 var issue = Assert.Single(report.Issues);
                 Assert.Equal(PrerequisiteFailure.Configuration, issue.Failure);
                 Assert.Equal(
-                    "SDK execution on this OS build is verified only with the installed WSLc 3.0.5 runtime.",
+                    "SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later.",
                     issue.Detail);
             }
         }
@@ -404,26 +445,18 @@ public sealed class RuntimePrerequisiteTests
 
     [Theory]
     [InlineData(26100, RuntimeOperation.CreateStartEnvironment,
-        "Installed WSLc runtime is not reviewed; only installed WSLc runtime 3.0.5 is supported on this OS build.")]
-    [InlineData(26200, RuntimeOperation.CreateStartEnvironment,
-        "Installed WSLc runtime is not reviewed; only installed WSLc runtime 3.0.5 is supported on this OS build.")]
-    [InlineData(26100, RuntimeOperation.ContainerCreateStartStopDelete,
-        "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.")]
+        "Installed WSLc runtime is missing, malformed, or older than 3.0.3; this OS build requires installed WSLc runtime 3.0.5 or later.")]
     [InlineData(26200, RuntimeOperation.ContainerCreateStartStopDelete,
-        "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.")]
-    [InlineData(26100, RuntimeOperation.Gpu,
-        "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.")]
-    [InlineData(26200, RuntimeOperation.Gpu,
-        "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.")]
+        "Installed WSLc runtime is missing, malformed, or older than 3.0.3; this OS build requires installed WSLc runtime 3.0.5 or later.")]
     [InlineData(26300, RuntimeOperation.PullImage,
-        "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4/3.0.5 are supported.")]
+        "Installed WSLc runtime is missing, malformed, or older than the minimum supported 3.0.3.")]
     [InlineData(26300, RuntimeOperation.NonTtyProcess,
-        "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4 are supported.")]
-    public async Task UnreviewedRuntimeGuidanceMatchesTheHostBuildOperation(
+        "Installed WSLc runtime is missing, malformed, or older than the minimum supported 3.0.3.")]
+    public async Task BelowFloorRuntimeGuidanceMatchesTheHostBuild(
         int build, RuntimeOperation operation, string expected)
     {
         var wsl = new FakeWsl();
-        var sdk = new FakeSdk { Version = "3.0.6" };
+        var sdk = new FakeSdk { Version = "3.0.2" };
         var report = await new RuntimePrerequisites(
             () => qualified with { WindowsBuild = build }, wsl, sdk).CheckAsync(operation, default);
 
@@ -442,13 +475,13 @@ public sealed class RuntimePrerequisiteTests
     [InlineData(RuntimeChannel.Direct, 26100, RuntimeArchitecture.X64, true)]
     [InlineData(RuntimeChannel.Direct, 26200, RuntimeArchitecture.X64, true)]
     [InlineData(RuntimeChannel.Direct, 22000, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Direct, 22621, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Store, 26099, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Direct, 26101, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Store, 26199, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Direct, 26201, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Store, 26301, RuntimeArchitecture.X64, false)]
-    [InlineData(RuntimeChannel.Direct, 27000, RuntimeArchitecture.X64, false)]
+    [InlineData(RuntimeChannel.Direct, 22621, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Store, 26099, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Direct, 26101, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Store, 26199, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Direct, 26201, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Store, 26301, RuntimeArchitecture.X64, true)]
+    [InlineData(RuntimeChannel.Direct, 27000, RuntimeArchitecture.X64, true)]
     [InlineData(RuntimeChannel.Direct, 26300, RuntimeArchitecture.Arm64, false)]
     public async Task Patch5ClientCliReadsRequireAReviewedBuildX64AndAKnownChannel(
         RuntimeChannel channel, int build, RuntimeArchitecture architecture, bool ready)
@@ -485,7 +518,7 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Fact]
-    public async Task Patch5VolumeRemovalReachesTheProbeWhileNetworkRemovalRemainsRefused()
+    public async Task Patch5VolumeNetworkAndImageRemovalReachTheProbe()
     {
         var direct = Patch5Client;
         var volumeWsl = new FakeWsl();
@@ -496,20 +529,21 @@ public sealed class RuntimePrerequisiteTests
         var networkWsl = new FakeWsl();
         var network = await new RuntimePrerequisites(() => direct, networkWsl, new FakeSdk())
             .CheckAsync(RuntimeOperation.NetworkRemove, default);
-        Assert.False(network.IsReady);
-        Assert.Empty(networkWsl.Calls);
+        Assert.True(network.IsReady);
+        Assert.Equal(["--version"], Assert.Single(networkWsl.Calls));
         var imageWsl = new FakeWsl();
         var image = await new RuntimePrerequisites(() => direct, imageWsl, new FakeSdk())
             .CheckAsync(RuntimeOperation.ImageRemove, default);
-        Assert.False(image.IsReady);
-        Assert.Empty(imageWsl.Calls);
+        Assert.True(image.IsReady);
+        Assert.Equal(["--version"], Assert.Single(imageWsl.Calls));
     }
 
     [Theory]
-    [InlineData("3.0.6")]
-    [InlineData("3.0.5.1")]
+    [InlineData("3.0.2")]
+    [InlineData("3.0.3-preview")]
+    [InlineData("")]
     [InlineData("malformed")]
-    public async Task Patch5NeighborAndMalformedClientsNeverReachAProbe(string version)
+    public async Task BelowFloorAndMalformedClientsNeverReachAProbe(string version)
     {
         RuntimeOperation[] operations =
             [RuntimeOperation.Discover, RuntimeOperation.Inventory, RuntimeOperation.Inspect, RuntimeOperation.Logs,

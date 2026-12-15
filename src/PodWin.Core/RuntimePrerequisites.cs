@@ -82,7 +82,7 @@ public sealed partial class RuntimePrerequisites(
             }
 
             // SDK owner operations: qualify discovery and the SDK host before attempting native SDK activation.
-            var discovery = RuntimeCapabilities.EvaluateDiscovery(context, operation);
+            var discovery = RuntimeCapabilities.EvaluateDiscovery(context);
             if (!discovery.IsAvailable)
                 return Blocked(PrerequisiteFailure.Configuration, string.Join(" ", discovery.UnavailableReasons));
             if (!RuntimeCapabilities.IsReviewedSdkVersion(context.SdkPackageVersion))
@@ -109,8 +109,8 @@ public sealed partial class RuntimePrerequisites(
             if (issues.Count != 0)
                 return new(issues.AsReadOnly());
             context = context with { InstalledRuntimeVersion = snapshot.RuntimeVersion };
-            if (!RuntimeCapabilities.IsReviewedInstalledRuntimeVersion(snapshot.RuntimeVersion, operation))
-                issues.Add(new(PrerequisiteFailure.Configuration, UnreviewedRuntimeDetail(context, operation)));
+            if (!RuntimeCapabilities.IsReviewedInstalledRuntimeVersion(snapshot.RuntimeVersion))
+                issues.Add(new(PrerequisiteFailure.Configuration, UnreviewedRuntimeDetail(context)));
             var capability = RuntimeCapabilities.Evaluate(context, operation);
             if (!capability.IsAvailable)
                 issues.Add(new(PrerequisiteFailure.Configuration, string.Join(" ", capability.UnavailableReasons)));
@@ -129,18 +129,10 @@ public sealed partial class RuntimePrerequisites(
         }
     }
 
-    private static string UnreviewedRuntimeDetail(
-        RuntimeCapabilityContext context, RuntimeOperation operation)
-    {
-        if (RuntimeCapabilities.IsWslc305OnlySdkWindowsBuild(context.WindowsBuild))
-            return RuntimeCapabilities.IsImagePullOperation(operation)
-                ? "Installed WSLc runtime is not reviewed; " +
-                    "only installed WSLc runtime 3.0.5 is supported on this OS build."
-                : "Installed WSLc runtime is not reviewed; this operation is unavailable on this OS build.";
-        return RuntimeCapabilities.IsImagePullOperation(operation)
-            ? "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4/3.0.5 are supported."
-            : "Installed WSLc runtime is not reviewed; only 3.0.3/3.0.4 are supported.";
-    }
+    private static string UnreviewedRuntimeDetail(RuntimeCapabilityContext context) =>
+        RuntimeCapabilities.IsWslc305OnlySdkWindowsBuild(context.WindowsBuild)
+            ? "Installed WSLc runtime is missing, malformed, or older than 3.0.3; this OS build requires installed WSLc runtime 3.0.5 or later."
+            : "Installed WSLc runtime is missing, malformed, or older than the minimum supported 3.0.3.";
 
     private async Task<RuntimePrerequisiteReport?> CheckWslVersionAsync(CancellationToken cancellationToken)
     {

@@ -140,7 +140,8 @@ internal sealed class NativeSmokeRuntime(
     bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
     bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false,
     NativeSmokeHumanSandboxTrialScenario humanSandboxTrialScenario =
-        NativeSmokeHumanSandboxTrialScenario.None)
+        NativeSmokeHumanSandboxTrialScenario.None,
+    bool newerWslc = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -149,6 +150,7 @@ internal sealed class NativeSmokeRuntime(
         Task.FromResult(new PrivateStorageRepairResult(false, PrivateStorageRepairFailure.Failed));
 
     internal const string PrerequisiteRetryArgument = "--native-smoke-prerequisite-retry";
+    internal const string NewerWslcArgument = "--native-smoke-newer-wslc";
     internal const string Arm64Argument = "--native-smoke-arm64";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
     internal const string OwnedStartFailureArgument = "--native-smoke-owned-start-failure";
@@ -266,6 +268,7 @@ internal sealed class NativeSmokeRuntime(
     internal bool IsEventsScenario { get; } = eventsScenario;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
+    private readonly string smokeClientVersion = newerWslc ? "3.1.0" : "3.0.4";
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
@@ -343,6 +346,10 @@ internal sealed class NativeSmokeRuntime(
         if ((succeed ? 1 : 0) + (fail ? 1 : 0) + (late ? 1 : 0) > 1)
             throw new ArgumentException("Select at most one native smoke owned-session scenario.", nameof(arguments));
         var retry = arguments.Contains(PrerequisiteRetryArgument, StringComparer.Ordinal);
+        var newerWslcScenario = arguments.Contains(NewerWslcArgument, StringComparer.Ordinal);
+        if (newerWslcScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The newer-WSLc native smoke scenario runs alone.", nameof(arguments));
         var retainedReusableScenario = arguments.Contains(RetainedReusableArgument, StringComparer.Ordinal);
         var retainedStorageScenario = arguments.Contains(RetainedSandboxStorageArgument, StringComparer.Ordinal);
         if (retainedStorageScenario && arguments.Count(argument =>
@@ -456,7 +463,8 @@ internal sealed class NativeSmokeRuntime(
             arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
             imageTag: imageTag, emptyPicker: emptyPicker,
-            humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2);
+            humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
+            newerWslc: newerWslcScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -877,7 +885,7 @@ internal sealed class NativeSmokeRuntime(
             if (!emptyPicker && retainedSandboxStorage)
                 sessions.Add("""{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""");
             return Task.FromResult(new CommandResult(0,
-                """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
+                $$"""{"Client":{"Version":"{{smokeClientVersion}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
         }
         if (OwnedRead(arguments) is { } owned)
@@ -1011,10 +1019,11 @@ internal sealed class NativeSmokeRuntime(
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     internal const string OwnedNetworkMissingContainerId =
         "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
-    private static readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
+    private readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
         NetworkMutationCommandBuilder.BuildRemove(
             new(70, "PodWin"), OwnedDeletableNetworkId,
-            new("3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+            new(newerWslc ? "3.1.0" : "3.0.4", null, null, 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
     private const string ownedNetworkList = """
         {"ID":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","Name":"podwin-smoke","CreatedAt":"2026-01-01 00:00:00 +0000 UTC","Driver":"bridge","Scope":"local","IPv4":"true","IPv6":"false","Internal":"false","Labels":""}

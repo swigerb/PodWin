@@ -172,7 +172,8 @@ public sealed class MainViewModelTests
     [InlineData("3.0.3", true)]
     [InlineData("3.0.4", true)]
     [InlineData("3.0.5", true)]
-    [InlineData("3.0.5.1", false)]
+    [InlineData("3.0.5.1", true)]
+    [InlineData("3.1.0", true)]
     [InlineData("malformed", false)]
     public async Task DiscoveryPreservesEmptySessionsAndBaselineStatus(string version, bool meetsBaseline)
     {
@@ -186,6 +187,104 @@ public sealed class MainViewModelTests
         Assert.Empty(model.Environment.Sessions);
         Assert.Equal(meetsBaseline, model.Environment.MeetsBaseline);
         Assert.Single(runner.Calls);
+    }
+
+    [Theory]
+    [InlineData("3.1.0")]
+    [InlineData("3.1.0.0")]
+    public async Task ReportedStoreHostOnWslc310IsReadyMeetsBaselineAndOpensTheNotice(string clientVersion)
+    {
+        var wsl = new FakeRunner(_ => Task.FromResult(
+            new CommandResult(0, "WSL version: 3.1.0.0\r\nKernel version: 6.6.0", "")));
+        var prerequisites = new RuntimePrerequisites(
+            () => new(clientVersion, "3.1.0", "3.0.3", 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Store),
+            wsl, new ForbiddenSdkProbe());
+        var report = await prerequisites.CheckAsync(RuntimeOperation.Discover, default);
+        Assert.True(report.IsReady);
+        Assert.DoesNotContain(report.Issues, issue => issue.Failure == PrerequisiteFailure.Configuration);
+
+        var json = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "info-3.1.0.json")).Replace(
+            "\"Version\":\"3.1.0\"", $"\"Version\":\"{clientVersion}\"", StringComparison.Ordinal);
+        var parsed = WslcJson.ParseEnvironment(json);
+        Assert.True(parsed.MeetsBaseline);
+        var runner = new FakeRunner(_ => Task.FromResult(new CommandResult(0, json, "")));
+        var model = new MainViewModel(new(runner), new RecordingLogger(),
+            LocalizationTests.English, prerequisites);
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.True(model.Environment!.MeetsBaseline);
+        Assert.True(model.IsRuntimeVersionNoticeOpen);
+        Assert.Equal(
+            $"WSLc {clientVersion} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
+            model.RuntimeVersionNoticeMessage);
+        Assert.Equal("Choose an existing session", model.Discovery.Title);
+        Assert.False(model.Discovery.IsError);
+        Assert.Equal(DiscoveryNotice.FromEnvironment(LocalizationTests.English, parsed), model.Discovery);
+    }
+
+    [Theory]
+    [InlineData("3.0.3")]
+    [InlineData("3.0.4")]
+    [InlineData("3.0.5")]
+    public async Task TestedClientDoesNotOpenTheNotice(string version)
+    {
+        var json = $$$"""{"Client":{"Version":"{{{version}}}"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(new CommandResult(0, json, "")))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites());
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.False(model.IsRuntimeVersionNoticeOpen);
+    }
+
+    [Fact]
+    public async Task NoticeIsClearedOnRediscoveryAndNeverSetOnFailure()
+    {
+        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var responses = new Queue<CommandResult>([new(0, newer, ""), new(0, "not json", "")]);
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(responses.Dequeue()))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites());
+        await model.DiscoverCommand.ExecuteAsync(null);
+        Assert.True(model.IsRuntimeVersionNoticeOpen);
+        await Assert.ThrowsAnyAsync<Exception>(() => model.DiscoverCommand.ExecuteAsync(null));
+        Assert.False(model.IsRuntimeVersionNoticeOpen);
+
+        int cancellationRunnerCalls = 0;
+        var cancellationRunner = new FakeRunner(async token =>
+        {
+            if (cancellationRunnerCalls++ == 0)
+                return new(0, newer, "");
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return new(0, newer, "");
+        });
+        var canceled = new MainViewModel(new(cancellationRunner), new RecordingLogger(),
+            LocalizationTests.English, new FakeRuntimePrerequisites());
+        await canceled.DiscoverCommand.ExecuteAsync(null);
+        Assert.True(canceled.IsRuntimeVersionNoticeOpen);
+        var pending = canceled.DiscoverCommand.ExecuteAsync(null);
+        canceled.DiscoverCommand.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+        Assert.False(canceled.IsRuntimeVersionNoticeOpen);
+    }
+
+    [Fact]
+    public async Task BelowFloorClientShowsUnsupportedWarningWithoutTheNotice()
+    {
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(new CommandResult(0,
+                """{"Client":{"Version":"3.0.2"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""", "")))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites());
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.Equal("WSLc version is not supported", model.Discovery.Title);
+        Assert.False(model.Discovery.IsError);
+        Assert.False(model.IsRuntimeVersionNoticeOpen);
     }
 
     [Theory]
