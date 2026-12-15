@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -63,12 +64,94 @@ public sealed class ContainerRunUiContractTests
         Assert.Equal("Warning", (string?)bar.Attribute("Severity"));
         Assert.Equal("False", (string?)bar.Attribute("IsClosable"));
         Assert.Equal("{x:Bind ViewModel.UnavailableReason, Mode=OneWay}", (string?)bar.Attribute("Message"));
-        Assert.Contains("ViewModel.IsAvailable", (string?)bar.Attribute("IsOpen"), StringComparison.Ordinal);
-        Assert.Contains("Mode=OneWay", (string?)bar.Attribute("IsOpen"), StringComparison.Ordinal);
+        Assert.Equal("{x:Bind local:ContainerRunDialog.Not(ViewModel.IsAvailable), Mode=OneWay}",
+            (string?)bar.Attribute("IsOpen"));
+        Assert.Contains("public static bool Not(bool value) => !value;", DialogCode(), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void ValidationErrorsAreAnnouncedPolitelyAndBoundToTheViewModel()
+    public void InputsBindTwoWayToTheViewModel()
+    {
+        var doc = Dialog();
+
+        Assert.Equal("{x:Bind ViewModel.Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}",
+            (string?)ById(doc, "ContainerRunName").Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.ArgumentsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}",
+            (string?)ById(doc, "ContainerRunArguments").Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.PublishPort, Mode=TwoWay}",
+            (string?)ById(doc, "ContainerRunPublish").Attribute("IsOn"));
+    }
+
+    [Theory]
+    [InlineData("ContainerRunHostPort", "HostPort_ValueChanged", "ViewModel.HostPort = ")]
+    [InlineData("ContainerRunContainerPort", "ContainerPort_ValueChanged", "ViewModel.ContainerPort = ")]
+    public void PortBoxesAreGatedByThePublishToggleAndWriteTheirOwnProperty(string id, string handler, string body)
+    {
+        var box = ById(Dialog(), id);
+        var code = DialogCode();
+
+        Assert.Equal("{x:Bind ViewModel.PublishPort, Mode=OneWay}", (string?)box.Attribute("IsEnabled"));
+        Assert.Equal(handler, (string?)box.Attribute("ValueChanged"));
+        Assert.Equal("1", (string?)box.Attribute("Minimum"));
+        Assert.Equal("65535", (string?)box.Attribute("Maximum"));
+        var start = code.IndexOf("private void " + handler + "(", StringComparison.Ordinal);
+        Assert.True(start >= 0, handler);
+        var end = code.IndexOf(';', start);
+        Assert.Contains(body, code[start..(end + 1)], StringComparison.Ordinal);
+        Assert.Contains("RunPortInput.FromNumberBox(args.NewValue)", code[start..(end + 1)], StringComparison.Ordinal);
+        Assert.DoesNotContain("(int)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ArgumentsHelperTextUsesTheNoShellString()
+    {
+        var helper = Dialog().Descendants().Single(e => (string?)e.Attribute(xaml + "Uid") == "ContainerRunArgumentsHelp");
+
+        Assert.Equal("TextBlock", helper.Name.LocalName);
+        Assert.Equal("One argument per line. No shell.", Resources("en-US")["ContainerRunArgumentsHelp.Text"]);
+    }
+
+    [Fact]
+    public void ReviewClickAcceptsOnlyWhenTheFormIsValid()
+    {
+        var code = DialogCode();
+        var start = code.IndexOf("Dialog_PrimaryButtonClick(", StringComparison.Ordinal);
+        var body = code[start..code.IndexOf('}', start)].ReplaceLineEndings(" ");
+
+        Assert.Contains("Accepted = ViewModel.IsRunEnabled;", body, StringComparison.Ordinal);
+        Assert.Contains("args.Cancel = !Accepted;", body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(8080.0, 8080)]
+    [InlineData(1.0, 1)]
+    [InlineData(65535.0, 65535)]
+    [InlineData(8080.9, null)]
+    [InlineData(0.0, null)]
+    [InlineData(65536.0, null)]
+    [InlineData(double.NaN, null)]
+    [InlineData(double.PositiveInfinity, null)]
+    public void PortInputRefusesAnythingThatIsNotAWholePortNumber(double value, int? expected) =>
+        Assert.Equal(expected, RunPortInput.FromNumberBox(value));
+
+    [Fact]
+    public void ValidationErrorsRegionIsPoliteBoundAndRaisesLiveRegionChanged()
+    {
+        var region = ById(Dialog(), "ContainerRunErrors");
+        var code = DialogCode();
+
+        Assert.Equal("ErrorsList", (string?)region.Attribute(xaml + "Name"));
+        var item = region.Descendants().Single(e => e.Name.LocalName == "TextBlock");
+        Assert.Equal("{x:Bind Message}", (string?)item.Attribute("AutomationProperties.Name"));
+        Assert.Contains("ViewModel.PropertyChanged += ", code, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.PropertyChanged -= ", code, StringComparison.Ordinal);
+        Assert.Contains("nameof(ContainerRunViewModel.Errors)", code, StringComparison.Ordinal);
+        Assert.Contains("FrameworkElementAutomationPeer.FromElement(ErrorsList)", code, StringComparison.Ordinal);
+        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidationErrorsRegionIsPoliteAndBoundToTheViewModel()
     {
         var region = ById(Dialog(), "ContainerRunErrors");
 
