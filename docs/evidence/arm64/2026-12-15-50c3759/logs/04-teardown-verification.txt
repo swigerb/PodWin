@@ -1,0 +1,65 @@
+# Teardown and baseline-integrity verification (read-only checks)
+UTC: 2026-12-15T20:10:43.8487054Z
+
+## Disposable artifacts created during Phase B
+- WSLc sessions/containers/images/volumes/networks: NONE. PodWin blocks every WSLc operation on Arm64 at this SHA (B2-B7 GATED), and the agent ran no mutating wslc/wsl command at any point in this run.
+- Therefore "podwin-arm64-qual" was never created; there is nothing WSLc-side to remove.
+- Local package: MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc (Developer Mode loose-layout registration). Removed with Remove-AppxPackage at 2026-12-15T20:09:09.65Z-20:09:10.54Z (no output, no error).
+- PodWin per-user package data (LocalState settings.json + logs\diagnostics.log) was copied, redacted, to logs/05-podwin-diagnostics/ before uninstall; Remove-AppxPackage then deleted %LOCALAPPDATA%\Packages\MightyB.PodWin_d0y5j9g26c5nc.
+
+## WSL-family process watch during the installed-app run
+watch start 2026-12-15T20:01:40.7904621Z (polls Win32_Process every ~150 ms for wslc/wsl/wslhost/wslrelay; may miss processes shorter than one poll)
+watch stopped by agent at 2026-12-15T20:09:09.6236926Z (after PodWin exit at 2026-12-15T20:08:25Z)
+Result: zero wslc.exe / wsl.exe / wslhost.exe / wslrelay.exe processes were observed between 20:01:40.79Z and 20:09:09.62Z (covers B1 Discover click at 20:02:33.61Z and the whole of launch 2). Not covered: the first ~22 s of launch 1 (20:01:18Z-20:01:40Z), before the watcher started; the code path (RuntimePrerequisites.cs:68-72) returns before any probe on Arm64. wslservice.exe pid 21376 (the WSL Windows service host, not a session) was created at 2026-12-15T19:14:40.72Z, i.e. by the agent's own read-only Phase 0 baseline commands (00-baseline-sessions.txt UTC 19:14:40.56Z; host boot 17:28:10Z); it is still the same pid and no session was created (Sessions: [] before and after).
+
+## POST: wsl.exe --list --verbose
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+exit=-1
+DIFF vs 00-baseline-sessions.txt: IDENTICAL (0 differing lines; baseline 6 lines, post 6 lines)
+
+## POST: wslc system session list --verbose
+[wslc] Found 0 sessions
+ID        Creator PID   Display Name
+exit=0
+DIFF vs 00-baseline-sessions.txt: IDENTICAL (0 differing lines; baseline 3 lines, post 3 lines)
+
+## POST: wslc info --format json
+{"Client":{"Direct3DVersion":"1.611.1-81528511","DxCoreVersion":"10.0.26100.1-240331-1435.ge-release","KernelVersion":"6.18.64.2-1","SettingsFile":"C:\\Users\\<user>\\AppData\\Local\\wslc\\settings.yaml","Version":"3.1.0.0","WindowsVersion":"10.0.28000.3784"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}
+exit=0
+DIFF vs 00-baseline-sessions.txt: IDENTICAL (0 differing lines; baseline 2 lines, post 2 lines)
+
+## POST: packages, storage roots, processes
+Get-AppxPackage MightyB.PodWin: <not installed>   (baseline: <not installed>)
+Get-AppxPackage MicrosoftCorporationII.WindowsSubsystemForLinux: Version 3.1.0.0, Architecture Arm64   (baseline: 3.1.0.0, Arm64)
+%LOCALAPPDATA%\*PodWin*, %LOCALAPPDATA%\Packages\*PodWin*: <none>   (baseline: <none>)
+%LOCALAPPDATA%\wslc: <does not exist>   (baseline: <does not exist>)
+%USERPROFILE%\.podwin: <does not exist>   (baseline: <does not exist>)
+PodWin processes: 0
+WSL-family processes: wslservice.exe pid 21376
+
+## Windows appearance restored after B8 (before/after snapshots)
+[before-B8] 2026-12-15T20:04:59.7913279Z
+  HighContrast.Flags=126 Scheme=''
+  AppsUseLightTheme=0 SystemUsesLightTheme=0 EnableTransparency=1 ColorPrevalence=0
+  CurrentTheme=C:\Users\<user>\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+  DWM.AccentColor=FFD47800 ColorizationColor=C40078D4 DWM.ColorPrevalence=0
+  Accessibility.TextScaleFactor=<unset>
+  WallPaper=C:\Users\<user>\AppData\Local\Packages\Microsoft.BingWallpaper_8wekyb3d8bbwe\LocalState\images\bing\20261215_OHR.BlackForest_EN-US3776423690_UHD_bing.jpg
+[after-B8-restore] 2026-12-15T20:08:04.8628856Z
+  HighContrast.Flags=126 Scheme=''
+  AppsUseLightTheme=0 SystemUsesLightTheme=0 EnableTransparency=1 ColorPrevalence=0
+  CurrentTheme=C:\Users\<user>\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+  DWM.AccentColor=FFD47800 ColorizationColor=C40078D4 DWM.ColorPrevalence=0
+  Accessibility.TextScaleFactor=<unset>
+  WallPaper=C:\Users\<user>\AppData\Local\Packages\Microsoft.BingWallpaper_8wekyb3d8bbwe\LocalState\images\bing\20261215_OHR.BlackForest_EN-US3776423690_UHD_bing.jpg
+  Custom.theme SHA-256=61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916 (backup taken before HC: 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916)
+Note: turning High Contrast off left HKCU\Control Panel\Accessibility\HighContrast "High Contrast Scheme"="High Contrast Black" (last-used scheme memory); the agent set it back to the baseline empty string. All other values listed above are identical before/after; Custom.theme content hash unchanged.
+
+## Conclusion
+baseline_sessions intact: WSL distros none -> none; WSLc sessions [] -> []; session list 0 -> 0. Zero disposable WSLc artifacts exist (none were ever created). PodWin test package uninstalled; no PodWin data roots remain. Windows theme / High Contrast / text scale restored to baseline values.
+Scratch build folders outside the repository (%TEMP%\pwq, %TEMP%\pws, %TEMP%\pwi) are deleted by the agent after the evidence commit; see report.
+

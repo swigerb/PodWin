@@ -1,0 +1,236 @@
+# Phase A.1 - ARM64 build, Store MSIX and Core/presentation unit tests
+Source: fresh clones of https://github.com/swigerb/PodWin.git detached at 50c3759c70f131b6c26326cda97de497327cdffa
+  Test/Direct/NativeSmoke clone: %TEMP%\pwq ; Store-channel clone: %TEMP%\pws (separate clone so Store and Direct restores never share obj\project.assets.json)
+SDK: C:\Program Files\dotnet\dotnet.exe 11.0.100 (RID win-arm64, native ARM64 host)
+Restore source: --source https://www.nuget.org/api/v2/ (repo instruction for this PC; NuGet.Config unchanged)
+
+NOTE: a first test attempt inside the Copilot git worktree was stopped: tests locating the repository root via Directory.Exists('.git') failed with 'Repository root not found.' because a worktree's .git is a file. That attempt is not counted; the run below is from a normal clone.
+
+## 1. Core and presentation tests (CI command, Release, win-arm64 host)
+COMMAND: dotnet test tests\PodWin.Core.Tests\PodWin.Core.Tests.csproj -c Release --no-restore --blame-hang --blame-hang-timeout 15m --blame-hang-dump-type none --logger "trx;LogFileName=core-arm64.trx" --results-directory artifacts\test-results\arm64
+START UTC 2026-12-15T19:18:38.9838769Z
+  PodWin.Core -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Core\bin\Release\net11.0\PodWin.Core.dll
+  PodWin.McpServer -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.McpServer\bin\Release\net11.0\PodWin.McpServer.dll
+  PodWin.Compose -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Compose\bin\Release\net11.0\PodWin.Compose.dll
+  PodWin.Presentation -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Presentation\bin\Release\net11.0\PodWin.Presentation.dll
+  PodWin.Core.Tests -> C:\Users\<user>\AppData\Local\Temp\pwq\tests\PodWin.Core.Tests\bin\Release\net11.0\PodWin.Core.Tests.dll
+Test run for C:\Users\<user>\AppData\Local\Temp\pwq\tests\PodWin.Core.Tests\bin\Release\net11.0\PodWin.Core.Tests.dll (.NETCoreApp,Version=v11.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:02.67]     PodWin.Core.Tests.LocalDiagnosticsTests.RotationRetainsOnlyThreeCappedFilesAndStorageFailureReturnsFalse(operation: ProcessCrash) [FAIL]
+  Failed PodWin.Core.Tests.LocalDiagnosticsTests.RotationRetainsOnlyThreeCappedFilesAndStorageFailureReturnsFalse(operation: ProcessCrash) [17 ms]
+  Error Message:
+   Assert.True() Failure
+Expected: True
+Actual:   False
+  Stack Trace:
+     at PodWin.Core.Tests.LocalDiagnosticsTests.RotationRetainsOnlyThreeCappedFilesAndStorageFailureReturnsFalse(DiagnosticEvent operation) in C:\Users\<user>\AppData\Local\Temp\pwq\tests\PodWin.Core.Tests\LocalDiagnosticsTests.cs:line 111
+   at InvokeStub_LocalDiagnosticsTests.RotationRetainsOnlyThreeCappedFilesAndStorageFailureReturnsFalse(Object, Span`1)
+   at System.Reflection.MethodBaseInvoker.InvokeWithOneArg(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+[xUnit.net 00:00:11.21]     PodWin.Core.Tests.RetainedSandboxStoreTests.FailedAcquireReleasesAllHandles [FAIL]
+  Failed PodWin.Core.Tests.RetainedSandboxStoreTests.FailedAcquireReleasesAllHandles [11 ms]
+  Error Message:
+   System.IO.IOException : Access to the path 'C:\Users\<user>\AppData\Local\Temp\podwin-rs-a5f1852ff32142de\Profile\AppData\Local\PodWin.Sandboxes.Direct\a5b1a73e55744fc5bfc763f77fb44944' is denied.
+  Stack Trace:
+     at System.IO.FileSystem.MoveDirectory(String sourceFullPath, String destFullPath, Boolean _)
+   at PodWin.Core.Tests.RetainedSandboxStoreTests.FailedAcquireReleasesAllHandles() in C:\Users\<user>\AppData\Local\Temp\pwq\tests\PodWin.Core.Tests\RetainedSandboxStoreTests.cs:line 601
+   at System.Reflection.MethodBaseInvoker.InterpretedInvoke_Method(Object obj, IntPtr* args)
+   at System.Reflection.RuntimeMethodInfo.Invoke(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+Data collector 'Blame' message: All tests finished running, Sequence file will not be generated.
+Results File: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\test-results\arm64\core-arm64.trx
+
+Failed!  - Failed:     2, Passed:  7702, Skipped:     0, Total:  7704, Duration: 10 m 15 s - PodWin.Core.Tests.dll (net11.0)
+exit=1
+END UTC 2026-12-15T19:29:16.8302027Z
+TRX ResultSummary outcome=Failed total=7704 executed=7704 passed=7702 failed=2 notExecuted=0 start=2026-12-15T14:18:56.8895458-05:00 finish=2026-12-15T14:29:14.8691959-05:00
+TRX SHA-256: 147F400EFE188A4C82C1D2DDB2C664A9D2D37E10082B8A43E9141555C3305888
+COMMAND: .\tools\Test-CoreTestResults.ps1 -Path artifacts\test-results\arm64\core-arm64.trx
+RESULT: exit 1 - 'Core test evidence must contain one successful ResultSummary: artifacts\test-results\arm64\core-arm64.trx' (expected given 2 failures)
+
+## 2. Unsigned ARM64 Store MSIX (Store channel, CI build command)
+COMMAND: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-arm64 -p:PodWinChannel=Store  -> exit 0
+ATTEMPT 1 (operator added -warnaserror, which CI's Store job does not use): exit 1 solely on the documented 'mspdbcmf.exe could not be found' symbols warning (docs\development.rst:713); the MSIX was still emitted. Discarded.
+ATTEMPT 2 (exact CI command): dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-arm64 -p:PodWinChannel=Store -p:AppxPackageSigningEnabled=false "-p:AppxPackageDir=<pws>\artifacts\qual\store\packages\" --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+    PodWin.McpServer -> C:\Users\<user>\AppData\Local\Temp\pws\src\PodWin.McpServer\bin\Store\Release\net11.0\win-arm64\PodWin.McpServer.dll
+    PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pws\src\PodWin.App\bin\Store\arm64\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+  C:\Users\<user>\.nuget\packages\microsoft.windows.sdk.buildtools.msix\1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.Packaging.targets(3034,5): warning : Path to `mspdbcmf.exe` could not be found. A symbols package will not be generated. Review https://aka.ms/windowsappsdkdocs and ensure that all prerequisites for Windows App SDK development have been installed. [C:\Users\<user>\AppData\Local\Temp\pws\src\PodWin.App\PodWin.App.csproj]
+    PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pws\artifacts\qual\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix
+  
+  Build succeeded.
+  
+  C:\Users\<user>\.nuget\packages\microsoft.windows.sdk.buildtools.msix\1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.Packaging.targets(3034,5): warning : Path to `mspdbcmf.exe` could not be found. A symbols package will not be generated. Review https://aka.ms/windowsappsdkdocs and ensure that all prerequisites for Windows App SDK development have been installed. [C:\Users\<user>\AppData\Local\Temp\pws\src\PodWin.App\PodWin.App.csproj]
+      1 Warning(s)
+      0 Error(s)
+  
+  Time Elapsed 00:02:06.52
+PACKAGE: <pws>\artifacts\qual\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix
+PACKAGE SIZE: 106674320 bytes
+PACKAGE SHA-256: E90C64BA24807F3B1EAA374A22A97D424EDE55B26E688B1022B245F91C72152B
+Identity: Name=MightyB.PodWin Publisher=CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166 Version=1.4.1.0 ProcessorArchitecture=arm64; TargetDeviceFamily Windows.Desktop MinVersion=10.0.26100.0 MaxVersionTested=10.0.26300.0; no framework PackageDependency
+COMMAND: .\tools\Test-StorePayload.ps1 -Package <msix> -Architecture arm64
+  Unsigned Store payload passed: arm64 (C:\Users\<user>\AppData\Local\Temp\pws\artifacts\qual\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix)
+  exit=0
+COMMAND: .\tools\Test-PriResources.ps1 -Package <msix>
+  PRI resources passed: 1997 strings in en-US (C:\Users\<user>\AppData\Local\Temp\pws\artifacts\qual\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix)
+  exit=0
+NOT APPLICABLE: .\tools\Test-StorePayloadGate.ps1 runs only for x64 in CI (build-and-test.yml:307). Operator ran it with -Architecture x64 against the arm64 package by mistake -> 'Store manifest architecture mismatch.' (expected; not a product result).
+
+## 3. Direct Release + NativeSmoke native builds and publishes (CI commands)
+  START UTC 2026-12-15T19:36:48.3258959Z
+  ## dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-arm64 -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+      0 Warning(s)
+      0 Error(s)
+  exit=0
+  ## dotnet build src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-arm64 -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+      0 Warning(s)
+      0 Error(s)
+  exit=0
+  ## dotnet publish -c NativeSmoke -r win-arm64 --no-build --no-restore -o artifacts\ci\arm64-native-smoke
+  exit=0
+  ## dotnet publish -c Release -r win-arm64 --no-build --no-restore -o artifacts\ci\arm64
+  exit=0
+  END UTC 2026-12-15T19:39:56.9867986Z
+
+## 4. Compiled payload, PRI and legal gates + #270 caller bin/obj contamination check
+## #270 input-assembly hashes BEFORE Test-UiSmokePayloadGate (2026-12-15T19:40:06.5063867Z)
+AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  artifacts\ci\arm64-native-smoke\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  artifacts\ci\arm64-native-smoke\PodWin.exe
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  artifacts\ci\arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  artifacts\ci\arm64\PodWin.exe
+AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.exe
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  src\PodWin.App\bin\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  src\PodWin.App\bin\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.exe
+4D2AF49431690984EB09DD42C1E4E5F2124C48C484D577C5B64B974DE4CFEE33  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+1C82D79A81B32E37622361E358700E74C0E00EE9BB1DCFCA4C0CFBEF9EB3E1C3  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+1C82D79A81B32E37622361E358700E74C0E00EE9BB1DCFCA4C0CFBEF9EB3E1C3  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+7E7FA4BA3ACB3B751E6921A6322248EFC5798CE1CA6727C2763D496087BB4D59  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+AB30DCC64E530B465278FDC51705EC1B8D27E384729B5E21A3F4EA5215B9E5CE  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+AB30DCC64E530B465278FDC51705EC1B8D27E384729B5E21A3F4EA5215B9E5CE  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+## .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\ci\arm64-native-smoke\PodWin.dll -ProductionAssembly artifacts\ci\arm64\PodWin.dll
+PASS: NativeSmoke compiled runtime boundary.
+PASS: Production compiled runtime boundary.
+  PodWin.Core -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Core\bin\NativeSmoke\net11.0\PodWin.Core.dll
+  PodWin.Presentation -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Presentation\bin\NativeSmoke\net11.0\PodWin.Presentation.dll
+  PodWin.McpServer -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.McpServer\bin\NativeSmoke\net11.0\win-arm64\PodWin.McpServer.dll
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ui-smoke-payload-gate\compiled-mutant-a970f9ac-342f-4a22-a435-40fe36cdb09c\
+DETECTED (killed): Production adapter found in native smoke: WslcSandboxManager
+  PodWin.Core -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Core\bin\NativeSmoke\net11.0\PodWin.Core.dll
+  PodWin.Presentation -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.Presentation\bin\NativeSmoke\net11.0\PodWin.Presentation.dll
+  PodWin.McpServer -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.McpServer\bin\NativeSmoke\net11.0\win-arm64\PodWin.McpServer.dll
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwq\src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ui-smoke-payload-gate\compiled-mutant-b3afed1a-0a23-4f8c-8d4b-84c5a2f52247\
+DETECTED (killed): Production adapter found in native smoke: SdkOrdinaryRunNativeSession
+DETECTED (killed): test-only runtime is absent
+DETECTED (killed): Test-only runtime found
+DETECTED (killed): Test-only runtime found
+DETECTED (killed): Production adapter found in native smoke: CommandRunner
+DETECTED (killed): Test-only smoke type found in production payload: NativeSmokeSandboxServices
+DETECTED (killed): Test-only smoke type found in production payload: NativeSmokeStartup
+DETECTED (killed): Test-only smoke type found in production payload: NativeSmokeCrashPreview
+DETECTED (killed): Production adapter found in native smoke: CommandRunner
+DETECTED (killed): Production adapter found in native smoke: SdkSessionOwnerFactory
+DETECTED (killed): Production adapter found in native smoke: SdkOrdinaryRunNativeSession
+DETECTED (killed): Production adapter found in native smoke: SdkOrdinaryRunNativeContainer
+DETECTED (killed): Production adapter found in native smoke: PrivateSessionStorage
+DETECTED (killed): Production adapter found in native smoke: JsonSettingsStore
+DETECTED (killed): Production adapter found in native smoke: VelopackUpdateBackend
+DETECTED (killed): Production adapter found in native smoke: VerifiedUpdateSource
+DETECTED (killed): Production adapter found in native smoke: VerifiedUpdateManager
+DETECTED (killed): Production adapter found in native smoke: VelopackApp
+DETECTED (killed): Production adapter found in native smoke: SdkPrerequisiteProbe
+DETECTED (killed): Production adapter found in native smoke: RuntimePrerequisites
+DETECTED (killed): Production adapter found in native smoke: WslcService
+DETECTED (killed): Production adapter found in native smoke: AgentMcpHost
+DETECTED (killed): Production adapter found in native smoke: AgentMcpController
+DETECTED (killed): Production adapter found in native smoke: WslcSandboxManager
+DETECTED (killed): Production adapter found in native smoke: SdkSandboxOwnerFactory
+DETECTED (killed): Production adapter found in native smoke: SdkRelayProcess
+DETECTED (killed): Production adapter found in native smoke: SystemEgressResolver
+DETECTED (killed): Production adapter found in native smoke: SocketEgressConnector
+DETECTED (killed): Production adapter found in native smoke: SystemLocalAddressSource
+DETECTED (killed): Production adapter found in native smoke: NetworkPolicyEnforcer
+DETECTED (killed): Production adapter found in native smoke: VhdxReclaimer
+DETECTED (killed): Production adapter found in native smoke: RetainedSandboxStore
+exit=0
+## #270 input-assembly hashes AFTER (2026-12-15T19:42:51.1843605Z)
+AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  artifacts\ci\arm64-native-smoke\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  artifacts\ci\arm64-native-smoke\PodWin.exe
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  artifacts\ci\arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  artifacts\ci\arm64\PodWin.exe
+6A719109F074D9C13520CB7AC56B4031862EFE24167CC1352AC75C3B8D824E4E  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.exe
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  src\PodWin.App\bin\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+47215A99AD23E3244CD847AB9767CE867A8DE14BCA66226839686D657461AA5E  src\PodWin.App\bin\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.exe
+30B4687F7BE88FEF74D9232E6B8946A1893FDECD135994AD4B65BC753100191C  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+6A719109F074D9C13520CB7AC56B4031862EFE24167CC1352AC75C3B8D824E4E  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+E3CBAA534883C7E286D615E76207F43A1CE9BF15054EED1F8214A483457B6888  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+E3CBAA534883C7E286D615E76207F43A1CE9BF15054EED1F8214A483457B6888  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+7E7FA4BA3ACB3B751E6921A6322248EFC5798CE1CA6727C2763D496087BB4D59  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+C0516687D97B1A66AC27D5E921337D4EA51BDE5A4C67862185096C0EF08A9058  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+AB30DCC64E530B465278FDC51705EC1B8D27E384729B5E21A3F4EA5215B9E5CE  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+AB30DCC64E530B465278FDC51705EC1B8D27E384729B5E21A3F4EA5215B9E5CE  src\PodWin.App\obj\Release\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+## #270 diff (empty = no contamination): 10 differing lines
+=> 6A719109F074D9C13520CB7AC56B4031862EFE24167CC1352AC75C3B8D824E4E  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+=> 30B4687F7BE88FEF74D9232E6B8946A1893FDECD135994AD4B65BC753100191C  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+=> 6A719109F074D9C13520CB7AC56B4031862EFE24167CC1352AC75C3B8D824E4E  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+=> E3CBAA534883C7E286D615E76207F43A1CE9BF15054EED1F8214A483457B6888  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+=> E3CBAA534883C7E286D615E76207F43A1CE9BF15054EED1F8214A483457B6888  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+<= AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+<= 4D2AF49431690984EB09DD42C1E4E5F2124C48C484D577C5B64B974DE4CFEE33  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\intermediatexaml\PodWin.dll
+<= AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+<= 1C82D79A81B32E37622361E358700E74C0E00EE9BB1DCFCA4C0CFBEF9EB3E1C3  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\ref\PodWin.dll
+<= 1C82D79A81B32E37622361E358700E74C0E00EE9BB1DCFCA4C0CFBEF9EB3E1C3  src\PodWin.App\obj\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\refint\PodWin.dll
+## git status --porcelain after gate (source restored?)
+git-status-lines=0
+## .\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\arm64\PodWin.dll -Mode Production
+PASS: Production compiled runtime boundary.
+exit=0
+## .\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\arm64-native-smoke\PodWin.dll -Mode NativeSmoke
+PASS: NativeSmoke compiled runtime boundary.
+exit=0
+## .\tools\Test-PriResources.ps1 -Pri artifacts\ci\arm64\PodWin.pri
+PRI resources passed: 1997 strings in en-US (artifacts\ci\arm64\PodWin.pri)
+exit=0
+## .\tools\Test-PriResourcesGate.ps1 -Pri artifacts\ci\arm64\PodWin.pri -LocalizedPri artifacts\ci\arm64-native-smoke\PodWin.pri
+PRI resources passed: 1997 strings in en-US (artifacts\ci\arm64\PodWin.pri)
+Rejected mutation: ChangedValue
+Rejected mutation: RemovedKey
+Approved locale baseline: ES-ES passed
+Rejected mutation: MissingKey
+Rejected mutation: ExtraKey
+Rejected mutation: LocalizedChangedValue
+Rejected mutation: StaleLanguage
+Rejected mutation: MissingApprovedLocale
+Rejected mutation: ManifestFolderWithoutEntry
+Rejected mutation: ManifestEntryWithoutFolder
+Rejected mutation: LocalizedPri
+Rejected mutation: CorruptPri
+exit=0
+## legal text published == source
+LICENSE exists=True match=True
+LICENSE.txt exists=True match=True
+NOTICE exists=True match=True
+NOTICE.txt exists=True match=True
+Assets\THIRD_PARTY_NOTICES.txt exists=True match=True
+
+## 5. Failed-test observations (recorded verbatim; no re-run, no retry)
+- RetainedSandboxStoreTests.FailedAcquireReleasesAllHandles (RetainedSandboxStoreTests.cs:601):
+  System.IO.IOException : Access to the path 'C:\Users\<user>\AppData\Local\Temp\podwin-rs-a5f1852ff32142de\Profile\AppData\Local\PodWin.Sandboxes.Direct\a5b1a73e55744fc5bfc763f77fb44944' is denied.
+  at System.IO.FileSystem.MoveDirectory(...) -> same test and line as the first recorded run in #230 (#230 reproduces on ARM64).
+  OS handle ownership: NOT captured. Post-run inspection at 2026-12-15T19:3x UTC found the temporary root already removed by test disposal
+  (Test-Path = False), and no Sysinternals Handle tool is installed on this host, so no live handle owner could be observed.
+  Host facts at inspection: Microsoft Defender real-time monitoring enabled (DisableRealtimeMonitoring=False); Controlled Folder Access off (EnableControlledFolderAccess=0).
+  No cause is asserted.
+- LocalDiagnosticsTests.RotationRetainsOnlyThreeCappedFilesAndStorageFailureReturnsFalse(operation: ProcessCrash) (LocalDiagnosticsTests.cs:111):
+  Assert.True() Failure, Expected: True, Actual: False. Line 111 is Assert.True(diagnostics.Record(operation, -2));, the first Record after the test
+  disposes its exclusive FileShare.None lease on .writer.lock. The other 7 InlineData cases of the same theory passed. Not tracked by an existing issue known to this run; no cause is asserted.
+
+## 6. #270 classification (read-only follow-up at report time, 2026-12-15T20:1xZ)
+- Caller output after the gate: <pwq>\src\PodWin.App\bin\NativeSmoke\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll SHA-256 6A719109F074D9C13520CB7AC56B4031862EFE24167CC1352AC75C3B8D824E4E, LastWriteUtc 2026-12-15T19:42:36.59Z (inside the gate window 19:40:06Z-19:42:51Z); the obj\NativeSmoke PodWin.dll has the same LastWriteUtc. The published input artifacts\ci\arm64-native-smoke\PodWin.dll kept LastWriteUtc 19:39:51.87Z and its hash.
+- COMMAND: pwsh -NoProfile -NonInteractive -File .\tools\Test-UiSmokePayload.ps1 -Assembly <that caller bin PodWin.dll> -Mode NativeSmoke
+  RESULT: exit 1 - "Production adapter found in native smoke: SdkOrdinaryRunNativeSession" (Test-UiSmokePayload.ps1:74). The caller's bin assembly was replaced by a real-dispatch mutant, i.e. the #270 symptom.
+- Fix provenance: #270 was closed 2026-12-15T19:32:11Z citing fix 86a2dbc8ce31a00cd5281d9dfe5c2f842b80fca1 ("fix(ci): build UI-smoke payload gate mutants in an isolated copy") and test f2cbae23 on dev. Neither object exists in this checkout; GitHub compare 50c3759...86a2dbc8 reports status=ahead, ahead_by=966, behind_by=0. The fix is therefore NOT part of 50c3759, and this reproduction is expected at this SHA. It says nothing about the fixed head.
+- CI impact at this SHA: none observed - the gate was given published copies under artifacts\ci\..., which it did not modify (hashes unchanged), and git status stayed clean.

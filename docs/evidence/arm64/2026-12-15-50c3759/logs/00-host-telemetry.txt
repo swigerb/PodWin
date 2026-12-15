@@ -1,0 +1,128 @@
+# Host telemetry captured by Copilot (local execution agent) for PodWin ARM64 qualification
+UTC:   2026-12-15T19:14:20.4839357Z
+Local: 2026-12-15T14:14:20.4864336-05:00  TZ=Eastern Standard Time
+
+## Repository
+HEAD: 50c3759c70f131b6c26326cda97de497327cdffa
+Source branch (worktree base): main == origin/main at 50c3759c70f131b6c26326cda97de497327cdffa
+
+## Device / CPU
+Manufacturer: Microsoft Corporation
+Model: Surface Laptop for Business 15in 8th Ed Snapdragon
+SystemType: ARM64-based PC
+HypervisorPresent: True
+TotalPhysicalMemoryGB: 63.5
+CPU: Snapdragon X2 Elite @ 4.03 GHz | Manufacturer: Qualcomm Technologies Inc | Cores: 12 | LogicalProcessors: 12
+CPU VirtualizationFirmwareEnabled: True | VMMonitorModeExtensions: True | SLAT: True
+BIOS/Firmware: Microsoft Corporation 8.5140.155
+PROCESSOR_ARCHITECTURE: ARM64
+RuntimeInformation.OSArchitecture: Arm64 | ProcessArchitecture: Arm64
+
+## Windows
+ProductName (registry): Windows 10 Enterprise | EditionID: Enterprise | DisplayVersion: 26H1
+Caption (CIM): Microsoft Windows 11 Enterprise
+Build: 28000.3784  (BuildLabEx: 28000.1.arm64fre.br_release.251103-1709)
+
+## WSL (C:\Windows\System32\wsl.exe --version)
+WSL version: 3.1.0.0
+Kernel version: 6.18.64.2-1
+WSLg version: 1.0.79
+MSRDC version: 1.2.7391
+Direct3D version: 1.611.1-81528511
+DXCore version: 10.0.26100.1-240331-1435.ge-release
+Windows version: 10.0.28000.3784
+
+## WSLc client (C:\Program Files\WSL\wslc.exe version)
+wslc 3.1.0.0
+
+## Display / DPI / text scale / theme
+Screen: \\.\DISPLAY1 Bounds={X=0,Y=0,Width=1635,Height=1090} Primary=True
+GetDpiForSystem: 96 (scale 100%)
+VideoController: Qualcomm(R) Adreno(TM) X2-85 GPU 3270x2180
+TextScaleFactor (HKCU\Software\Microsoft\Accessibility): <not set> (100)
+AppsUseLightTheme: 0 | SystemUsesLightTheme: 0
+HighContrast Flags: 126 (bit0 HCF_HIGHCONTRASTON) | Scheme: 
+
+## .NET (C:\Program Files\dotnet\dotnet.exe --info)
+.NET SDK:
+ Version:           11.0.100
+ Commit:            297acf930f
+ Workload version:  11.0.100-manifests.5d612b92
+ MSBuild version:   18.12.2-1.26529.118+297acf930
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.28000
+ OS Platform: Windows
+ RID:         win-arm64
+ Base Path:   C:\Program Files\dotnet\sdk\11.0.100
+
+.NET workloads installed:
+ [maui-windows]
+   Installation Source: VS 18.12.12412.261
+   Manifest Version:    11.0.0/11.0.100
+   Manifest Path:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maui\11.0.0\WorkloadManifest.json
+   Install Type:              Msi
+
+ [maccatalyst]
+   Installation Source: VS 18.12.12412.261
+   Manifest Version:    27.2.11039/11.0.100
+   Manifest Path:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.maccatalyst\27.2.11039\WorkloadManifest.json
+   Install Type:              Msi
+
+ [ios]
+   Installation Source: VS 18.12.12412.261
+   Manifest Version:    27.2.11039/11.0.100
+   Manifest Path:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.ios\27.2.11039\WorkloadManifest.json
+   Install Type:              Msi
+
+ [android]
+   Installation Source: VS 18.12.12412.261
+   Manifest Version:    37.2.29/11.0.100
+   Manifest Path:       C:\Program Files\dotnet\sdk-manifests\11.0.100\microsoft.net.sdk.android\37.2.29\WorkloadManifest.json
+   Install Type:              Msi
+
+Configured to use workload sets when installing new manifests.
+No workload sets are installed. Run "dotnet workload restore" to install a workload set.
+
+Host:
+  Version:      11.0.0
+  Architecture: arm64
+  Commit:       297acf930f
+
+.NET SDKs installed:
+  11.0.100 [C:\Program Files\dotnet\sdk]
+
+.NET runtimes installed:
+  Microsoft.AspNetCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 10.0.15 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.AspNetCore.App 11.0.0 [C:\Program Files\dotnet\shared\Microsoft.AspNetCore.App]
+  Microsoft.NETCore.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 10.0.15 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.NETCore.App 11.0.0 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]
+  Microsoft.WindowsDesktop.App 8.0.34 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 10.0.15 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 10.0.16 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+  Microsoft.WindowsDesktop.App 11.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]
+
+Other architectures found:
+  x64   [C:\Program Files\dotnet\x64]
+    registered at [HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x64\InstallLocation]
+  x86   [C:\Program Files (x86)\dotnet]
+    registered at [HKLM\SOFTWARE\dotnet\Setup\InstalledVersions\x86\InstallLocation]
+
+Environment variables:
+  Not set
+
+global.json file:
+  C:\Users\<user>\.copilot\repos\copilot-worktrees\podwin\swigerb-improved-adventure\global.json
+
+Learn more:
+  https://aka.ms/dotnet/info
+
+Download .NET:
+  https://aka.ms/dotnet/download
+
+## Display (corrected, DPI-aware)
+Per-monitor-DPI-aware measurement: primary screen 3270x2180 physical px, system DPI 192 (display scale 200%). (The 'Screen'/'GetDpiForSystem' lines above came from a DPI-unaware process and are virtualized.)

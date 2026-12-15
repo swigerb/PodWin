@@ -1,0 +1,262 @@
+# Phase B - installed ARM64 Store build driven through Windows UI Automation (real WSLc 3.1.0 host)
+# Harness: transient in-memory Windows PowerShell 5.1 System.Windows.Automation scripts kept in the agent session folder (never committed).
+# Screenshots: PrintWindow(PW_RENDERFULLCONTENT) of the PodWin top-level window only (no desktop capture).
+# App: MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc (Developer Mode registration of the unpacked exact MSIX; see 03-arm64-install.txt)
+# Launch 1: 2026-12-15T20:01:18Z pid 12104 (AUMID MightyB.PodWin_d0y5j9g26c5nc!App), closed via UIA WindowPattern.Close at 20:07:07.8Z
+# Launch 2: 2026-12-15T20:07:10Z pid 24788 (same AUMID, under TextScaleFactor=200), closed via UIA WindowPattern.Close at 20:08:24.9Z
+
+## B1 - page walk (Containers, Images, Volumes, Networks, Environment, Agent Sandboxes) and session flyout
+(source: transient UIA harness output, file b1-run.txt)
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-01-containers.png
+PAGE B1-01-containers title='Containers'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-02-images.png
+PAGE B1-02-images title='Images'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-03-volumes.png
+PAGE B1-03-volumes title='Volumes'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-04-networks.png
+PAGE B1-04-networks title='Networks'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-05-environment.png
+PAGE B1-05-environment title='Environment'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-06-agent-sandboxes.png
+PAGE B1-06-agent-sandboxes title='Agent Sandboxes'
+  notice-title: Container features aren't available on this PC
+  notice-message: The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.
+  button: id=AgentSandboxesRefresh name='Refresh registry' enabled=True
+  button: id=AgentSandboxesRetainedRefresh name='Refresh retained sandbox data' enabled=True
+session-button: 'WSLc session details: WSLc unavailable'
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-07-session-flyout.png
+Button | id=Minimize | name=Minimize | enabled=True | off=False
+Button | id=Maximize | name=Maximize | enabled=True | off=False
+Button | id=Close | name=Close | enabled=True | off=False
+Text | id=SessionFlyoutHeading | name=WSLc session | enabled=True | off=False
+Text | id=SessionFlyoutStatusBadge | name=WSLc unavailable | enabled=True | off=False
+Text | id=SessionPickerHeader | name=Existing WSLc session | enabled=True | off=False
+ComboBox | id=SessionPicker | name=Couldn't discover sessions | enabled=False | off=False
+Button | id=DiscoverButton | name=Discover | enabled=True | off=False
+Button | id=Light Dismiss | name=Close | enabled=True | off=False
+Button | id=PART_BackButton | name=Back | enabled=True | off=False
+Button | id=PART_PaneToggleButton | name=Toggle Navigation | enabled=True | off=False
+Text | id=PART_TitleText | name=PodWin | enabled=True | off=False
+Text | id=PART_SubtitleText | name=WSLc container manager | enabled=True | off=False
+Button | id=CommandPaletteButton | name=Search or jump to | enabled=True | off=False
+Button | id=SessionStatusButton | name=WSLc session details: WSLc unavailable | enabled=True | off=False
+Text | id=PaneFooterContext | name=Microsoft Store | enabled=True | off=False
+Text | id=PageTitle | name=Containers | enabled=True | off=False
+Text | id=PageDescription | name=Inspect containers and logs. | enabled=True | off=False
+Text | id=StandardIcon | name=Informational icon | enabled=True | off=False
+Text | id=Title | name=Container features aren't available on this PC | enabled=True | off=False
+Text | id=Message | name=The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. | enabled=True | off=False
+Hyperlink | id=Arm64LearnAboutSupport | name=Learn about Arm64 support | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableSettingsLink | name=Settings | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableUserGuideLink | name=User guide | enabled=True | off=False
+Text | id=ContainerActionStatus | name= | enabled=True | off=False
+Text | id=SnapshotText | name= | enabled=True | off=False
+
+## B1 - Environment page UIA tree
+(source: transient UIA harness output, file B1-05-environment.txt)
+Pane | id= | name=Non Client Input Sink Window | enabled=True | off=False
+Pane | id= | name=AppWindow Custom Title Bar | enabled=True | off=False
+Button | id=Minimize | name=Minimize | enabled=True | off=False
+Button | id=Maximize | name=Maximize | enabled=True | off=False
+Button | id=Close | name=Close | enabled=True | off=False
+TitleBar | id=ShellTitleBar | name=PodWin | enabled=True | off=False
+Button | id=PART_BackButton | name=Back | enabled=True | off=False
+Button | id=PART_PaneToggleButton | name=Toggle Navigation | enabled=True | off=False
+Text | id=PART_TitleText | name=PodWin | enabled=True | off=False
+Text | id=PART_SubtitleText | name=WSLc container manager | enabled=True | off=False
+Button | id=CommandPaletteButton | name=Search or jump to | enabled=True | off=False
+Button | id=SessionStatusButton | name=WSLc session details: WSLc unavailable | enabled=True | off=False
+Custom | id=ShellNavigation | name=Main navigation | enabled=True | off=False
+Window | id=PaneRoot | name= | enabled=True | off=False
+Pane | id=MenuItemsScrollViewer | name= | enabled=True | off=False
+Group | id=MenuItemsHost | name=Main navigation | enabled=True | off=False
+ListItem | id=NavigateContainers | name=Containers | enabled=True | off=False
+ListItem | id=NavigateImages | name=Images | enabled=True | off=False
+ListItem | id=NavigateVolumes | name=Volumes | enabled=True | off=False
+ListItem | id=NavigateNetworks | name=Networks | enabled=True | off=False
+ListItem | id=NavigateEnvironment | name=Environment | enabled=True | off=False
+ListItem | id=NavigateAgentSandboxes | name=Agent Sandboxes | enabled=True | off=False
+Text | id=PaneFooterContext | name=Microsoft Store | enabled=True | off=False
+Pane | id=FooterItemsScrollViewer | name= | enabled=True | off=False
+Group | id=FooterMenuItemsHost | name= | enabled=True | off=False
+ListItem | id=NavigateHelp | name=Help — User guide | enabled=True | off=False
+ListItem | id=NavigateSettings | name=Settings | enabled=True | off=False
+Text | id=PageTitle | name=Environment | enabled=True | off=False
+Text | id=PageDescription | name=Discovered runtime versions, sessions, and last-known inventory. | enabled=True | off=False
+Pane | id=ShellActionNotices | name=Notifications | enabled=True | off=False
+StatusBar | id=Notice | name= | enabled=True | off=False
+Text | id=StandardIcon | name=Informational icon | enabled=True | off=False
+Text | id=Title | name=Container features aren't available on this PC | enabled=True | off=False
+Text | id=Message | name=The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. | enabled=True | off=False
+Group | id=RuntimeUnavailableActions | name=Arm64 support actions | enabled=True | off=False
+Hyperlink | id=Arm64LearnAboutSupport | name=Learn about Arm64 support | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableSettingsLink | name=Settings | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableUserGuideLink | name=User guide | enabled=True | off=False
+Button | id=EnvironmentCopyDiagnosticsButton | name=Copy diagnostics privately | enabled=True | off=False
+Text | id= | name=Copy diagnostics | enabled=True | off=False
+Text | id= | name=Runtime versions | enabled=True | off=False
+Text | id= | name=WSLc version | enabled=True | off=False
+Text | id= | name=Unavailable (Arm64) | enabled=True | off=False
+Text | id= | name=Session manager version | enabled=True | off=False
+Text | id= | name=Unavailable (Arm64) | enabled=True | off=False
+Text | id= | name=WSL version | enabled=True | off=False
+Text | id= | name=Unavailable (Arm64) | enabled=True | off=False
+Text | id= | name=Session and inventory | enabled=True | off=False
+Text | id= | name=Inventory connection | enabled=True | off=False
+Text | id= | name=Unavailable (Arm64) | enabled=True | off=False
+Text | id=EnvironmentPageReady | name=Containers | enabled=True | off=False
+Text | id= | name=Unavailable (Arm64) | enabled=True | off=False
+Text | id=SnapshotText | name= | enabled=True | off=False
+
+## B1 - Agent Sandboxes page UIA tree
+(source: transient UIA harness output, file B1-06-agent-sandboxes.txt)
+Pane | id= | name=Non Client Input Sink Window | enabled=True | off=False
+Pane | id= | name=AppWindow Custom Title Bar | enabled=True | off=False
+Button | id=Minimize | name=Minimize | enabled=True | off=False
+Button | id=Maximize | name=Maximize | enabled=True | off=False
+Button | id=Close | name=Close | enabled=True | off=False
+TitleBar | id=ShellTitleBar | name=PodWin | enabled=True | off=False
+Button | id=PART_BackButton | name=Back | enabled=True | off=False
+Button | id=PART_PaneToggleButton | name=Toggle Navigation | enabled=True | off=False
+Text | id=PART_TitleText | name=PodWin | enabled=True | off=False
+Text | id=PART_SubtitleText | name=WSLc container manager | enabled=True | off=False
+Button | id=CommandPaletteButton | name=Search or jump to | enabled=True | off=False
+Button | id=SessionStatusButton | name=WSLc session details: WSLc unavailable | enabled=True | off=False
+Custom | id=ShellNavigation | name=Main navigation | enabled=True | off=False
+Window | id=PaneRoot | name= | enabled=True | off=False
+Pane | id=MenuItemsScrollViewer | name= | enabled=True | off=False
+Group | id=MenuItemsHost | name=Main navigation | enabled=True | off=False
+ListItem | id=NavigateContainers | name=Containers | enabled=True | off=False
+ListItem | id=NavigateImages | name=Images | enabled=True | off=False
+ListItem | id=NavigateVolumes | name=Volumes | enabled=True | off=False
+ListItem | id=NavigateNetworks | name=Networks | enabled=True | off=False
+ListItem | id=NavigateEnvironment | name=Environment | enabled=True | off=False
+ListItem | id=NavigateAgentSandboxes | name=Agent Sandboxes | enabled=True | off=False
+Text | id=PaneFooterContext | name=Microsoft Store | enabled=True | off=False
+Pane | id=FooterItemsScrollViewer | name= | enabled=True | off=False
+Group | id=FooterMenuItemsHost | name= | enabled=True | off=False
+ListItem | id=NavigateHelp | name=Help — User guide | enabled=True | off=False
+ListItem | id=NavigateSettings | name=Settings | enabled=True | off=False
+Text | id=PageTitle | name=Agent Sandboxes | enabled=True | off=False
+Text | id=PageDescription | name=Local agents, sandboxes, and MCP. | enabled=True | off=False
+Pane | id=ShellActionNotices | name=Notifications | enabled=True | off=False
+StatusBar | id=Notice | name= | enabled=True | off=False
+Text | id=StandardIcon | name=Informational icon | enabled=True | off=False
+Text | id=Title | name=Container features aren't available on this PC | enabled=True | off=False
+Text | id=Message | name=The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. | enabled=True | off=False
+Group | id=RuntimeUnavailableActions | name=Arm64 support actions | enabled=True | off=False
+Hyperlink | id=Arm64LearnAboutSupport | name=Learn about Arm64 support | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableSettingsLink | name=Settings | enabled=True | off=False
+Hyperlink | id=RuntimeUnavailableUserGuideLink | name=User guide | enabled=True | off=False
+Text | id=AgentSandboxesPageReady | name=Agent connection | enabled=True | off=False
+Text | id=AgentMcpBadge | name=MCP unavailable | enabled=True | off=False
+Text | id= | name=Owned sandboxes | enabled=True | off=False
+Button | id=AgentSandboxesRefresh | name=Refresh registry | enabled=True | off=False
+Text | id= | name=Refresh registry | enabled=True | off=False
+Text | id=AgentSandboxesPolicyQualifier | name=Kill Switch stops a sandbox's container and keeps its storage. | enabled=True | off=False
+Button | id=AgentSandboxesScopeHelp | name=About sandbox scope | enabled=True | off=False
+Text | id=AgentSandboxesRetainedHeading | name=Retained sandbox data | enabled=True | off=False
+Button | id=AgentSandboxesRetainedRefresh | name=Refresh retained sandbox data | enabled=True | off=False
+Text | id= | name=Refresh retained data | enabled=True | off=False
+Text | id= | name=Stopped sandboxes keep their disk and ownership record on this PC. This list reads only PodWin's sandbox storage folder. Removing an item permanently deletes it after you confirm. | enabled=True | off=False
+Pane | id=EmptyStateViewport | name= | enabled=True | off=False
+Text | id=AgentSandboxesRetainedEmptyStateTitle | name=No retained sandbox data | enabled=True | off=False
+Text | id=EmptyStateSubtitle | name=Data that stopped sandboxes keep on this PC appears here. | enabled=True | off=False
+Text | id=SnapshotText | name= | enabled=True | off=False
+
+## B1 - Discover click (session flyout) and post-click state
+(source: transient UIA harness output, file b1d-run.txt)
+click Discover at 2026-12-15T20:02:33.6143365Z
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B1-08-after-discover.png
+Button | id=SessionStatusButton | name=WSLc session details: WSLc unavailable | enabled=True | off=False
+Text | id=Title | name=Container features aren't available on this PC | enabled=True | off=False
+Text | id=Message | name=The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. | enabled=True | off=False
+
+## B8-1 Light (in-app Appearance=Light), 100% text
+(source: transient UIA harness output, file b8-light.txt)
+appearance items: Use Windows setting | Light | Dark | Containers | Images | Volumes | Networks | Environment | Agent Sandboxes | Help — User guide | Settings | Use Windows setting | Light | Dark
+Exception calling "Select" with "0" argument(s): "Unrecognized error."
+At C:\Users\<user>\.copilot\session-state\1173e530-664c-4e8f-bb7a-ce34d5859ef7\files\b8.ps1:16 char:5
++     $target.GetCurrentPattern([System.Windows.Automation.SelectionIte ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ElementNotEnabledException
+ 
+appearance selected: Light
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-light-text100-1-containers.png
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-light-text100-2-environment.png
+about texts: WSLc container manager || The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. || Version 1.4.1.0 · Microsoft Store || Microsoft WSLc setup
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-light-text100-3-settings-about.png
+
+## B8-2 Dark (in-app Appearance=Dark), 100% text
+(source: transient UIA harness output, file b8-dark.txt)
+appearance items: Use Windows setting | Light | Dark | Containers | Images | Volumes | Networks | Environment | Agent Sandboxes | Help — User guide | Settings | Use Windows setting | Light | Dark
+Exception calling "Select" with "0" argument(s): "Unrecognized error."
+At C:\Users\<user>\.copilot\session-state\1173e530-664c-4e8f-bb7a-ce34d5859ef7\files\b8.ps1:16 char:5
++     $target.GetCurrentPattern([System.Windows.Automation.SelectionIte ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:) [], MethodInvocationException
+    + FullyQualifiedErrorId : ElementNotEnabledException
+ 
+appearance selected: Dark
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text100-1-containers.png
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text100-2-environment.png
+about texts: WSLc container manager || The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. || Version 1.4.1.0 · Microsoft Store || Microsoft WSLc setup
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text100-3-settings-about.png
+
+## B8-3 Windows High Contrast (SPI_SETHIGHCONTRAST Flags 126->127; Windows chose hcblack.theme)
+(source: transient UIA harness output, file b8-hc.txt)
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-highcontrast-text100-1-containers.png
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-highcontrast-text100-2-environment.png
+about texts: WSLc container manager || The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. || Version 1.4.1.0 · Microsoft Store || Microsoft WSLc setup
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-highcontrast-text100-3-settings-about.png
+
+## B8-4 200% text: first attempt in the already-running instance (registry TextScaleFactor=200 + WM_SETTINGCHANGE "Accessibility")
+(source: transient UIA harness output, file b8-t200-live.txt)
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-text200-live-1-containers.png
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-text200-live-2-environment.png
+about texts: WSLc container manager || The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. || Version 1.4.1.0 · Microsoft Store || Microsoft WSLc setup
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-text200-live-3-settings-about.png
+NOTE: the running instance did not re-layout for this registry-only change (screenshots visually identical to 100%); those captures were discarded as a harness-method limitation, NOT a PodWin finding. A fresh-process UISettings.TextScaleFactor read returned 2, and PodWin was relaunched to capture B8-4.
+
+## B8-4 200% text after relaunch (launch 2)
+(source: transient UIA harness output, file b8-t200.txt)
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text200-1-containers.png
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text200-2-environment.png
+about texts: WSLc container manager || The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc. || Version 1.4.1.0 · Microsoft Store || Microsoft WSLc setup
+SCREENSHOT: <repo>\docs\evidence\arm64\2026-12-15-50c3759\screenshots\real-wslc\B8-dark-text200-3-settings-about.png
+
+## B8 Windows appearance snapshot before changes and after restore
+(source: transient UIA harness output, file b8-restore-state.txt)
+[before-B8] 2026-12-15T20:04:59.7913279Z
+  HighContrast.Flags=126 Scheme=''
+  AppsUseLightTheme=0 SystemUsesLightTheme=0 EnableTransparency=1 ColorPrevalence=0
+  CurrentTheme=C:\Users\<user>\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+  DWM.AccentColor=FFD47800 ColorizationColor=C40078D4 DWM.ColorPrevalence=0
+  Accessibility.TextScaleFactor=<unset>
+  WallPaper=C:\Users\<user>\AppData\Local\Packages\Microsoft.BingWallpaper_8wekyb3d8bbwe\LocalState\images\bing\20261215_OHR.BlackForest_EN-US3776423690_UHD_bing.jpg
+[after-B8-restore] 2026-12-15T20:08:04.8628856Z
+  HighContrast.Flags=126 Scheme=''
+  AppsUseLightTheme=0 SystemUsesLightTheme=0 EnableTransparency=1 ColorPrevalence=0
+  CurrentTheme=C:\Users\<user>\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+  DWM.AccentColor=FFD47800 ColorizationColor=C40078D4 DWM.ColorPrevalence=0
+  Accessibility.TextScaleFactor=<unset>
+  WallPaper=C:\Users\<user>\AppData\Local\Packages\Microsoft.BingWallpaper_8wekyb3d8bbwe\LocalState\images\bing\20261215_OHR.BlackForest_EN-US3776423690_UHD_bing.jpg
+  Custom.theme SHA-256=61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916 (backup taken before HC: 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916)
+
+## Harness notes (honest)
+- SelectionItemPattern.Select on the Appearance ComboBox items raised ElementNotEnabledException ("Unrecognized error") each time, yet Light and Dark visibly applied (B8-1/B8-2 screenshots) and SelectionPattern read back the requested item.
+- The final reset to "Use Windows setting" read back as selected through UIA, but PodWin settings.json at exit still contained "Appearance":"Dark" (see 05-podwin-diagnostics/settings.json). The reset may not have committed through this UIA path; the package (and its LocalState) was uninstalled afterwards, so nothing persists. Not classified as a product defect.
+- PodWin diagnostics.log recorded DiscoveryFailed HResult=-2146232800 (0x80131620, the default IOException HResult) at each launch and at the B1 Discover click. Source path: MainViewModel.DiscoverAsync calls prerequisites.CheckAsync(...).EnsureReady() (src/PodWin.Presentation/MainViewModel.cs:85), RuntimePrerequisites.CheckAsync returns UnsupportedArchitecture for Arm64 before any WSL/SDK probe (src/PodWin.Core/RuntimePrerequisites.cs:68-72), EnsureReady throws RuntimePrerequisiteException : IOException (RuntimePrerequisites.cs:19-37), logged at MainViewModel.cs:107.
+
+- (encoding) Two em dashes in the UIA name 'Help — User guide' were written as U+FFFD by the PS 5.1 dump and were restored to U+2014 in this log.

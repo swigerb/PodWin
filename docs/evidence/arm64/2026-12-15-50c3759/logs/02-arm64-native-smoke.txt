@@ -1,0 +1,1392 @@
+# Phase A.2 - ARM64 native smoke (fake-only NativeSmoke payload) on physical ARM64
+Payload: <pwq>\artifacts\ci\arm64-native-smoke\PodWin.exe  PodWin.dll SHA-256 AEDD8A38D9D3623033AE6DB22C4A824E25E92F763EC94B40C7E9A0E28A84F860 (unchanged by the #270 gate run)
+Harness: tools\Test-Startup.ps1 at 50c3759 via powershell.exe 5.1 -NoProfile -NonInteractive -STA; each lane got its own -EvidenceDirectory.
+Host mode for every lane: Windows Dark app theme (harness selects Light/Dark in-app), Text 100%, display scale 200% (3270x2180 physical = 1635x1090 effective), High Contrast off.
+Not run: Stop-HostedForegroundIntruders.ps1 / Set-HostedDisplay.ps1 (hosted-runner-only tools; not used on the owner's desktop). The owner was present at the desktop during lanes 02-16.
+Outer guard per lane: 900 s (never reached).
+
+## Summary (lane 	 result 	 exit 	 seconds 	 arguments)
+01-236-OwnedSession	PASS	0	38.3	-OwnedSession
+02-226-Default	FAIL	1	4.2	
+03-226-MinimumSize	FAIL	1	101.6	-MinimumSize
+04-223-Maximize	FAIL	1	5.1	-Maximize
+05-197-PseudoLocale	PASS	0	38	-PseudoLocale
+06-140-Volumes	FAIL	1	39	-Volumes
+07-195-Volumes-RightToLeft	FAIL	1	38.6	-Volumes -RightToLeft
+08-176-PrerequisiteRetry	FAIL	1	20.4	-PrerequisiteRetry
+09-223-LargeInventory	FAIL	1	8.3	-LargeInventory
+10-176-LargeInventory-MinimumSize	FAIL	1	4.2	-LargeInventory -MinimumSize
+11-196-DialogGeometry	FAIL	1	22	-DialogGeometry
+12-169-ContainerDetails	FAIL	1	5.1	-ContainerDetails
+13-205-EmptyPicker	PASS	0	6.7	-EmptyPicker
+14-205-EmptyPicker-de-DE	FAIL	1	1.1	-EmptyPicker -Language de-DE
+15-191-ContainerActions-Pseudo	FAIL	1	32.5	-ContainerActions -PseudoLocale
+16-223-ConsentPreview	PASS	0	33.7	-ConsentPreview
+17-223-LateTermination	PASS	0	48.4	-LateTermination
+18-223-Arm64	FAIL	1	4	-Arm64
+19-223-RetainedStorage	PASS	0	72.7	-RetainedStorage
+20-223-CrashPreview-Saved	PASS	0	3.7	-CrashPreview Saved
+21-223-CrashPreview-Unavailable	PASS	0	3.5	-CrashPreview Unavailable
+22-223-AgentOperationConsent	PASS	0	8.9	-AgentOperationConsent
+23-223-CommandPalette	PASS	0	29.6	-CommandPalette
+24-223-SecondInstance	PASS	0	8.2	-SecondInstance
+25-223-AccessKeyTips	PASS	0	94.1	-AccessKeyTips
+26-223-UpdateRestart	PASS	0	12.4	-UpdateRestart
+27-223-UpdateRestartFailure	PASS	0	12.6	-UpdateRestartFailure
+28-ci-AltF4Close	PASS	0	13	-AltF4Close
+29-ci-RetainedReusableCancelRaceClose	PASS	0	8.1	-RetainedReusableCancelRaceClose
+30-ci-RetainedReusableClose	PASS	0	8.2	-RetainedReusableClose
+31-ci-AgentSandboxKill	PASS	0	12.9	-AgentSandboxKill
+32-ci-OwnedStartFailure	PASS	0	23.4	-OwnedStartFailure
+33-ci-ImagePull	PASS	0	72.8	-ImagePull
+34-ci-CloseWithDialog	PASS	0	41.2	-CloseWithDialog
+14b-205-EmptyPicker-es-ES	FAIL	1	1	-EmptyPicker -Language es-ES
+
+
+====================================================================================================
+### LANE 01-236-OwnedSession
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -OwnedSession -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\01-236-OwnedSession
+### START UTC 2026-12-15T19:44:18.8162078Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 2248: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup ReconnectOwnedSessionButton bounds=2172,750,308,64; owner=435,242,2400,1600
+PASS: Reconnect consent uses the informational title treatment.
+MEASURED: Reconnect consent consent layout fields=3; min label-to-value gap=24.0px; explanation top=967 vs values bottom=935
+MEASURED: Reconnect consent [Light/Open] dialog card center versus client: delta x=0.5px y=0.0px; tolerance=4px; card=924,669,1423,734; client=448,243,2374,1586; rasterization=2
+MEASURED: Reconnect consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Reconnect consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L526 T554 R525 B476; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Reconnect consent [Light] dialog background mean luminance=0.990 (strip x=497..533, y=559..1107)
+Popup CreateOwnedSessionButton bounds=1644,812,406,64; owner=435,242,2400,1600
+PASS: Create consent uses the informational title treatment.
+MEASURED: Create consent consent layout fields=3; min label-to-value gap=24.0px; explanation top=930 vs values bottom=898
+MEASURED: Create consent [Light/Open] dialog card center versus client: delta x=0.5px y=0.0px; tolerance=4px; card=927,632,1417,808; client=448,243,2374,1586; rasterization=2
+MEASURED: Create consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Create consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L529 T517 R528 B439; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Create consent [Light] dialog background mean luminance=0.991 (strip x=500..536, y=522..1144)
+Popup CreateOwnedSessionButton bounds=1644,812,406,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during dialog geometry elements: Create consent (Light).
+PASS: footer snapshot; Scenario=Owned; Text=1 container · 0 images · Read 12/15/2026 2:44 PM
+PASS: connected Environment Retry discovery is present, disabled, and exposes its tooltip.
+PASS: owned connection from OwnedSession exposed the capability 'PodWin-owned' and its expected guidance.
+PASS: owned connection from OwnedSession in Light exposed the capability 'PodWin-owned' and its expected guidance.
+PASS: owned connection from OwnedSession capability and guidance were asserted in Light; open flyout screen capture was saved to 'C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\01-236-OwnedSession\session-flyout-capability-owned-light.png'.
+Popup DisconnectButton bounds=2172,772,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session running (detached)' during Light appearance.
+PASS: Environment Retry discovery kept its bounds after disconnect and stale connected metrics stayed out of UIA.
+SKIP: owned network read and Delete dialog are x64-only on this host.
+Popup TerminateOwnedSessionButton bounds=1840,874,170,64; owner=435,242,2400,1600
+PASS: Terminate consent uses the caution title treatment.
+MEASURED: Terminate consent consent layout fields=2; min label-to-value gap=24.0px; explanation top=1024 vs values bottom=982
+MEASURED: Terminate consent [Dark/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=937,761,1396,550; client=448,243,2374,1586; rasterization=2
+MEASURED: Terminate consent (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Terminate consent [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L539 T646 R539 B568; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Terminate consent [Dark] dialog background mean luminance=0.155 (strip x=510..546, y=651..1015)
+Popup TerminateOwnedSessionButton bounds=1644,936,170,64; owner=435,242,2400,1600
+PASS: owned-session create/observe/terminate consent journeys with exact dispatch; gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,owner:terminate
+Final owned-session trace: NativeSmoke;Reads=0;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,owner:terminate;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x571.5;Scrolls=SettingsScrollViewer:Viewport=918x571.5,Extent=918x571.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=ObserveOwnedSessionButton;EndpointClipboard=;EndpointClipboardWrites=0
+MEASURED: Owned exit consent consent layout fields=2; min label-to-value gap=24.0px; explanation top=1024 vs values bottom=982
+PASS: Owned exit consent uses the caution title treatment.
+MEASURED: Owned exit consent [Light/Open] dialog card center versus client: delta x=0.5px y=0.0px; tolerance=4px; card=931,761,1409,550; client=448,243,2374,1586; rasterization=2
+MEASURED: Owned exit consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Owned exit consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L533 T646 R532 B568; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Owned exit consent [Light] dialog background mean luminance=0.985 (strip x=504..540, y=651..1015)
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+WindowCloseDiagnostic; Label=before normal close; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,owner:terminate;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x571.5;Scrolls=SettingsScrollViewer:Viewport=918x571.5,Extent=918x571.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=ObserveOwnedSessionButton;EndpointClipboard=;EndpointClipboardWrites=0
+### EXIT 0
+### END UTC 2026-12-15T19:44:57.0887047Z DURATION_S 38.3
+
+====================================================================================================
+### LANE 02-226-Default
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\02-226-Default
+### START UTC 2026-12-15T19:45:09.4878992Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 22508: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=Default; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+Windows declined PodWin's foreground request; select PodWin from the taskbar.
+
+### EXIT 1
+### END UTC 2026-12-15T19:45:13.6644318Z DURATION_S 4.2
+
+====================================================================================================
+### LANE 03-226-MinimumSize
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -MinimumSize -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\03-226-MinimumSize
+### START UTC 2026-12-15T19:45:13.7526511Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 21856: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+Maximize=False; Native window bounds: 435,242,1800,1280
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: the Compose navigation destination is absent.
+MEASURED: the Containers title and visible page content satisfied by ContainersPageReady bounds=594,1152,1580,37.
+PASS: the first-run setup card is the single Containers CTA; the connect empty state is hidden.
+PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640.
+MEASURED: first-run Tab path=Tab0:FirstRunSetupGuide [Read the setup guide for PodWin]>>Tab1:Id=FirstRunSessionAction; Class=Button; Name=Create session; CreateSession bounds=1914,913,226,64; viewport=628,600,1512,478
+MEASURED: first-run card VerticallyScrollable=False VerticalScrollPercent=-1
+MEASURED: Containers readiness marker after closing the flyout satisfied by ContainersPageReady bounds=594,1152,1580,37.
+MEASURED: Containers (flyout-closed) reachability enumerated=18; checked=17; skipped=1; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Containers session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Containers session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Containers session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Containers session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Containers session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Containers session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Containers SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Containers page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Containers PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Containers PageDescription lines=1; lastLineRect=594,464,343,37
+PASS: the disconnected Containers toolbar is absent at the minimum size.
+PASS: Containers title and page content are visible.
+MEASURED: the Images title and visible page content satisfied by ImagesPageReady bounds=594,566,1580,823.
+PASS: ImagesEmptyStateTitle is shown while ImageInventory has no items.
+MEASURED: Images readiness marker after closing the flyout satisfied by ImagesPageReady bounds=594,566,1580,823.
+MEASURED: Images (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Images session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Images session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Images session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Images session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Images session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Images session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Images SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Images page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Images PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Images PageDescription lines=1; lastLineRect=594,464,502,37
+MEASURED: Images PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Images PageDescription lines=1; lastLineRect=594,464,502,37
+PASS: Images title and page content are visible.
+MEASURED: the Volumes title and visible page content satisfied by VolumesPageReady bounds=594,566,1580,823.
+MEASURED: Volumes readiness marker after closing the flyout satisfied by VolumesPageReady bounds=594,566,1580,823.
+MEASURED: Volumes (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Volumes session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Volumes session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Volumes session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Volumes session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Volumes session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Volumes session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Volumes SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Volumes page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Volumes PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Volumes PageDescription lines=1; lastLineRect=594,464,1124,37
+MEASURED: Volumes PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Volumes PageDescription lines=1; lastLineRect=594,464,1124,37
+PASS: Volumes title and page content are visible.
+MEASURED: the Networks title and visible page content satisfied by NetworksPageReady bounds=594,566,1580,823.
+PASS: the disconnected Networks toolbar and read actions are absent at the minimum size.
+MEASURED: Networks readiness marker after closing the flyout satisfied by NetworksPageReady bounds=594,566,1580,823.
+MEASURED: Networks (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Networks session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Networks session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Networks session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Networks session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Networks session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Networks session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Networks SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Networks page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Networks PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Networks PageDescription lines=1; lastLineRect=594,464,470,37
+MEASURED: Networks PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Networks PageDescription lines=1; lastLineRect=594,464,470,37
+PASS: Networks title and page content are visible.
+MEASURED: the Environment title and visible page content satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+MEASURED: Environment readiness marker after closing the flyout satisfied by EnvironmentPageReady bounds=628,1178,1512,32.
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCopyDiagnosticsButton'; Name='Copy diagnostics privately'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentDiscoverButton'; Name='Retry discovery'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentSessionConnect_69'; Name='Connect to UI smoke'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_DiscoveryInventory'; Name='Discovery and inventory. Not qualified. This Windows, architecture, or distribution combination is not qualified.'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_Logs'; Name='Container logs. Not qualified. This Windows, architecture, or distribution combination is not qualified.'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_OwnedImagePull'; Name='Owned-session image pull. Not qualified. This Windows, architecture, or distribution combination is not qualified.'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_OrdinaryContainerActions'; Name='Ordinary container actions. Not qualified. This Windows, architecture, or distribution combination is not qualified.'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_AgentSandboxCreation'; Name='Agent sandbox creation. Not qualified. This Windows, architecture, or distribution combination is not qualified.'
+MEASURED: Environment (flyout-closed) reachability enumerated=24; checked=24; skipped=0; unreadable=0; scrolledIntoView=8; failures=0
+PASS: Environment session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Environment session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Environment session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Environment session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Environment session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Environment session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Environment SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Environment page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Environment PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Environment PageDescription lines=1; lastLineRect=594,464,797,37
+MEASURED: Environment PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Environment PageDescription lines=1; lastLineRect=594,464,797,37
+PASS: Environment title and page content are visible.
+MEASURED: the AgentSandboxes title and visible page content satisfied by AgentSandboxesPageReady bounds=628,605,323,54.
+PASS: Agent Sandboxes MCP setup guide opened from the keyboard at its section and restored link focus with zero runtime dispatch.
+MEASURED: AgentSandboxes readiness marker after closing the flyout satisfied by AgentSandboxesPageReady bounds=628,605,323,54.
+MEASURED: AgentSandboxes (flyout-closed) scrolled into view: AutomationId='AgentSandboxesRetainedRefresh'; Name='Refresh retained sandbox data'
+MEASURED: AgentSandboxes (flyout-closed) reachability enumerated=21; checked=21; skipped=0; unreadable=0; scrolledIntoView=1; failures=0
+PASS: AgentSandboxes session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: AgentSandboxes session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: AgentSandboxes session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: AgentSandboxes session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: AgentSandboxes session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: AgentSandboxes session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: AgentSandboxes SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: AgentSandboxes page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: AgentSandboxes PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: AgentSandboxes PageDescription lines=1; lastLineRect=594,464,430,37
+MEASURED: AgentSandboxes PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: AgentSandboxes PageDescription lines=1; lastLineRect=594,464,430,37
+PASS: AgentSandboxes title and page content are visible.
+MEASURED: the Settings title and visible page content satisfied by SettingsAppearancePicker bounds=1970,595,178,80.
+MEASURED: Settings last-item bottom clearance=143.0 DIP
+MEASURED: Settings readiness marker after closing the flyout satisfied by SettingsAppearancePicker bounds=1970,595,178,80.
+MEASURED: Settings (flyout-closed) reachability enumerated=21; checked=21; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Settings session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Settings session flyout SessionPicker is fully inside SessionFlyout (bounds 1266,564,588,80, flyout 1206,328,708,602).
+PASS: Settings session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1240,750,308,64, flyout 1206,328,708,602).
+PASS: Settings session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1572,750,308,64, flyout 1206,328,708,602).
+PASS: Settings session flyout DiscoverButton is fully inside SessionFlyout (bounds 1240,830,640,64, flyout 1206,328,708,602).
+PASS: Settings session flyout SessionFlyout presenter is 354 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 320 DIP wide and SessionPicker is 294 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Settings SessionFlyout bounds=1206,328,708,602; window=435,242,1800,1280
+MEASURED: Settings page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Settings PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Settings PageDescription lines=1; lastLineRect=594,464,644,37
+MEASURED: Settings PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Settings PageDescription lines=1; lastLineRect=594,464,644,37
+MEASURED: Settings (SettingsDistributionDetails expanded) reachability enumerated=1; checked=0; skipped=1; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsDistributionDetails starts collapsed, opens, and its controls remain reachable.
+MEASURED: Settings (SettingsSandboxDetails expanded) reachability enumerated=9; checked=9; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsSandboxDetails starts collapsed, opens, and its controls remain reachable.
+MEASURED: Settings (SettingsPrivacyDetails expanded) reachability enumerated=1; checked=1; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsPrivacyDetails starts collapsed, opens, and its controls remain reachable.
+PASS: Light first About expansion brought AboutWslcSetupLink wholly into view without scrolling it in 803 ms after Expanded observed (bound=1000 ms).
+PASS: AboutPublisherAttribution is visible within the Settings viewport: 'MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).' (996 ms after Expanded observed).
+PASS: S4 Release notes open About expansion brought AboutWslcSetupLink wholly into view without scrolling it in 757 ms after Expanded observed (bound=2000 ms).
+PASS: Settings honored user scroll within 1 s of About expansion (70.58% -> 0.00%, stable).
+PASS: Light About expansion brought AboutWslcSetupLink wholly into view without scrolling it in 667 ms after Expanded observed (bound=1000 ms).
+PASS: Dark About expansion brought AboutWslcSetupLink wholly into view without scrolling it in 675 ms after Expanded observed (bound=1000 ms).
+PASS: Settings scroll stayed at 0.00% after resizing with About collapsed.
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,1896,1312; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Title=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+PASS: post-resize About expansion brought AboutWslcSetupLink wholly into view without scrolling it in 690 ms after Expanded observed (bound=1000 ms).
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutLicenseButton'; Name='License'
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutNoticeButton'; Name='Attribution'
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutThirdPartyNoticesButton'; Name='Third-party notices'
+MEASURED: Settings (SettingsAboutDetails expanded) reachability enumerated=11; checked=11; skipped=0; unreadable=0; scrolledIntoView=3; failures=0
+PASS: SettingsAboutDetails starts collapsed, opens, and its controls remain reachable.
+PASS: Settings title and page content are visible.
+Popup ConnectButton bounds=1240,750,308,64; owner=435,242,1800,1280
+### STDERR
+Timed out waiting for Light container toolbar during control reachability for Settings (SettingsAboutDetails expanded).
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=2;Trace=gate:Discover,info,gate:Inventory,info,containers,images;Theme=Light;CaptionTheme=Light;Viewport=887x633;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=790x411.5;Scrolls=ContainersPageViewport:Viewport=790x411.5,Extent=790x411.5,Offset=0x0,Scrollable=0x0|ContentElement:Viewport=620x19,Extent=620x19,Offset=0x0,Scrollable=0x0|ContainerInventory/ScrollViewer:Viewport=790x204.5,Extent=790x204.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|842,8,80,80|1093,19,373,58;CaptionRegions=0,0,1774,96;Focus=SessionStatusButton;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during control reachability for Settings (SettingsAboutDetails expanded); exception details were withheld.
+SmokeScriptLine=461; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+Windows declined PodWin's foreground request; select PodWin from the taskbar.
+
+### EXIT 1
+### END UTC 2026-12-15T19:46:55.3522939Z DURATION_S 101.6
+
+====================================================================================================
+### LANE 04-223-Maximize
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -Maximize -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\04-223-Maximize
+### START UTC 2026-12-15T19:46:55.4377226Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 27572: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=Maximize; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:47:00.5169948Z DURATION_S 5.1
+
+====================================================================================================
+### LANE 05-197-PseudoLocale
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -PseudoLocale -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\05-197-PseudoLocale
+### START UTC 2026-12-15T19:47:00.5940516Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 6904: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+Maximize=False; Native window bounds: 435,242,1800,1280
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: the Compose navigation destination is absent.
+MEASURED: the pseudo-localized Containers title and visible page content satisfied by ContainersPageReady bounds=594,1184,1580,37.
+MEASURED: Containers readiness marker after pseudo navigation satisfied by ContainersPageReady bounds=594,1184,1580,37.
+PASS: Containers controls viewport is not capped at the minimum height; the setup card is the single CTA surface.
+PASS: Containers controls viewport uncapped after height-only growth to 1480px; width stayed 1800px; VerticallyScrollable=False.
+PASS: Containers controls viewport stays uncapped after height restoration to 1280px; the setup card remains the single CTA surface; VerticallyScrollable=False.
+MEASURED: Containers readiness marker after closing the flyout satisfied by ContainersPageReady bounds=594,1184,1580,37.
+MEASURED: Containers (flyout-closed) reachability enumerated=18; checked=17; skipped=1; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Containers session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Containers session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Containers session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Containers session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Containers session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Containers session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Containers SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Containers page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Containers PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Containers PageDescription lines=1; lastLineRect=594,464,590,37
+PASS: Containers pseudo name '[Cóñtáíñérs~~~~]', title and layout verified.
+MEASURED: the pseudo-localized Images title and visible page content satisfied by ImagesPageReady bounds=594,566,1580,823.
+MEASURED: Images readiness marker after pseudo navigation satisfied by ImagesPageReady bounds=594,566,1580,823.
+MEASURED: Images readiness marker after closing the flyout satisfied by ImagesPageReady bounds=594,566,1580,823.
+MEASURED: Images (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Images session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Images session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Images session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Images session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Images session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Images session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Images SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Images page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Images PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Images PageDescription lines=1; lastLineRect=594,464,825,37
+PASS: Images pseudo name '[Îmágés~~~]', title and layout verified.
+MEASURED: the pseudo-localized Volumes title and visible page content satisfied by VolumesPageReady bounds=594,603,1580,786.
+MEASURED: Volumes readiness marker after pseudo navigation satisfied by VolumesPageReady bounds=594,603,1580,786.
+MEASURED: Volumes readiness marker after closing the flyout satisfied by VolumesPageReady bounds=594,603,1580,786.
+MEASURED: Volumes (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Volumes session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Volumes session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Volumes session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Volumes session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Volumes session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Volumes session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Volumes SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Volumes page content height=882 (69%) of window height 1280 physical px, flyout closed
+MEASURED: Volumes PageDescription bounds=594,464,1580,75; window=435,242,1800,1280
+MEASURED: Volumes PageDescription lines=2; lastLineRect=594,501,793,37
+PASS: Volumes pseudo name '[Vólúmés~~~]', title and layout verified.
+MEASURED: the pseudo-localized Networks title and visible page content satisfied by NetworksPageReady bounds=594,566,1580,823.
+MEASURED: Networks readiness marker after pseudo navigation satisfied by NetworksPageReady bounds=594,566,1580,823.
+MEASURED: Networks readiness marker after closing the flyout satisfied by NetworksPageReady bounds=594,566,1580,823.
+MEASURED: Networks (flyout-closed) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Networks session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Networks session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Networks session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Networks session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Networks session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Networks session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Networks SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Networks page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Networks PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Networks PageDescription lines=1; lastLineRect=594,464,775,37
+PASS: Networks pseudo name '[Nétwórks~~~~]', title and layout verified.
+MEASURED: the pseudo-localized Environment title and visible page content satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+MEASURED: Environment readiness marker after pseudo navigation satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+MEASURED: Environment readiness marker after closing the flyout satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentDiscoverButton'; Name='[Rétrý dísçóvérý~~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentSessionConnect_69'; Name='[Cóññéçt tó UI smoke~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_DiscoveryInventory'; Name='[Dísçóvérý áñd íñvéñtórý~~~~~~~~~~]. [Nót qúálífíéd~~~~~~]. [Thís Wíñdóws, árçhítéçtúré, ór dístríbútíóñ çómbíñátíóñ ís ñót qúálífíéd.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_Logs'; Name='[Cóñtáíñér lógs~~~~~~]. [Nót qúálífíéd~~~~~~]. [Thís Wíñdóws, árçhítéçtúré, ór dístríbútíóñ çómbíñátíóñ ís ñót qúálífíéd.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_OwnedImagePull'; Name='[Öwñéd-séssíóñ ímágé púll~~~~~~~~~~]. [Nót qúálífíéd~~~~~~]. [Thís Wíñdóws, árçhítéçtúré, ór dístríbútíóñ çómbíñátíóñ ís ñót qúálífíéd.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_OrdinaryContainerActions'; Name='[Ördíñárý çóñtáíñér áçtíóñs~~~~~~~~~~~]. [Nót qúálífíéd~~~~~~]. [Thís Wíñdóws, árçhítéçtúré, ór dístríbútíóñ çómbíñátíóñ ís ñót qúálífíéd.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+MEASURED: Environment (flyout-closed) scrolled into view: AutomationId='EnvironmentCapability_AgentSandboxCreation'; Name='[Ågéñt sáñdbóx çréátíóñ~~~~~~~~~]. [Nót qúálífíéd~~~~~~]. [Thís Wíñdóws, árçhítéçtúré, ór dístríbútíóñ çómbíñátíóñ ís ñót qúálífíéd.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]'
+MEASURED: Environment (flyout-closed) reachability enumerated=24; checked=24; skipped=0; unreadable=0; scrolledIntoView=7; failures=0
+PASS: Environment session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Environment session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Environment session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Environment session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Environment session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Environment session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Environment SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Environment page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Environment PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Environment PageDescription lines=1; lastLineRect=594,464,1312,37
+PASS: Environment pseudo name '[Éñvíróñméñt~~~~~]', title and layout verified.
+MEASURED: the pseudo-localized AgentSandboxes title and visible page content satisfied by AgentSandboxesPageReady bounds=628,605,544,54.
+MEASURED: AgentSandboxes readiness marker after pseudo navigation satisfied by AgentSandboxesPageReady bounds=628,605,544,54.
+MEASURED: AgentSandboxes readiness marker after closing the flyout satisfied by AgentSandboxesPageReady bounds=628,605,544,54.
+MEASURED: AgentSandboxes (flyout-closed) scrolled into view: AutomationId='AgentSandboxesScopeHelp'; Name='[Åbóút sáñdbóx sçópé~~~~~~~~]'
+MEASURED: AgentSandboxes (flyout-closed) scrolled into view: AutomationId='AgentSandboxesRetainedRefresh'; Name='[Réfrésh rétáíñéd sáñdbóx dátá~~~~~~~~~~~~]'
+MEASURED: AgentSandboxes (flyout-closed) reachability enumerated=21; checked=21; skipped=0; unreadable=0; scrolledIntoView=2; failures=0
+PASS: AgentSandboxes session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: AgentSandboxes session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: AgentSandboxes session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: AgentSandboxes session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: AgentSandboxes session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: AgentSandboxes session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: AgentSandboxes SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: AgentSandboxes page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: AgentSandboxes PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: AgentSandboxes PageDescription lines=1; lastLineRect=594,464,715,37
+PASS: AgentSandboxes pseudo name '[Ågéñt Sáñdbóxés~~~~~~]', title and layout verified.
+MEASURED: the pseudo-localized Settings title and visible page content satisfied by SettingsAppearancePicker bounds=1602,611,546,80.
+MEASURED: Settings readiness marker after pseudo navigation satisfied by SettingsAppearancePicker bounds=1602,611,546,80.
+MEASURED: Settings readiness marker after closing the flyout satisfied by SettingsAppearancePicker bounds=1602,611,546,80.
+MEASURED: Settings (flyout-closed) reachability enumerated=21; checked=21; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: Settings session flyout SessionFlyout is inside the window and its right edge clears the caption buttons by 16 DIP.
+PASS: Settings session flyout SessionPicker is fully inside SessionFlyout (bounds 1254,564,600,80, flyout 1194,328,720,602).
+PASS: Settings session flyout CreateOwnedSessionButton is fully inside SessionFlyout (bounds 1228,750,357,64, flyout 1194,328,720,602).
+PASS: Settings session flyout ReconnectOwnedSessionButton is fully inside SessionFlyout (bounds 1609,750,271,64, flyout 1194,328,720,602).
+PASS: Settings session flyout DiscoverButton is fully inside SessionFlyout (bounds 1228,830,652,64, flyout 1194,328,720,602).
+PASS: Settings session flyout SessionFlyout presenter is 360 DIP wide (measured border/padding 34 DIP, allowance 454 + 1 DIP); content is 326 DIP wide and SessionPicker is 300 DIP wide (cap 420 DIP, scale 2).
+MEASURED: Settings SessionFlyout bounds=1194,328,720,602; window=435,242,1800,1280
+MEASURED: Settings page content height=919 (72%) of window height 1280 physical px, flyout closed
+MEASURED: Settings PageDescription bounds=594,464,1580,38; window=435,242,1800,1280
+MEASURED: Settings PageDescription lines=1; lastLineRect=594,464,1064,37
+MEASURED: Settings (SettingsDistributionDetails expanded) reachability enumerated=1; checked=0; skipped=1; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsDistributionDetails starts collapsed, opens, and its controls remain reachable.
+MEASURED: Settings (SettingsSandboxDetails expanded) reachability enumerated=9; checked=9; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsSandboxDetails starts collapsed, opens, and its controls remain reachable.
+MEASURED: Settings (SettingsPrivacyDetails expanded) reachability enumerated=1; checked=1; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+PASS: SettingsPrivacyDetails starts collapsed, opens, and its controls remain reachable.
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutCopyVersion'; Name='[Cópý vérsíóñ~~~~~]'
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutLicenseButton'; Name='[Líçéñsé~~~]'
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutNoticeButton'; Name='[Åttríbútíóñ~~~~~]'
+MEASURED: Settings (SettingsAboutDetails expanded) scrolled into view: AutomationId='AboutThirdPartyNoticesButton'; Name='[Thírd-pártý ñótíçés~~~~~~~~]'
+MEASURED: Settings (SettingsAboutDetails expanded) reachability enumerated=11; checked=11; skipped=0; unreadable=0; scrolledIntoView=4; failures=0
+PASS: SettingsAboutDetails starts collapsed, opens, and its controls remain reachable.
+PASS: Settings pseudo name '[Séttíñgs~~~~]', title and layout verified.
+MEASURED: pseudo guide Paragraph sample is present in the rendered document.
+MEASURED: pseudo guide List sample is present in the rendered document.
+MEASURED: pseudo guide Monospace sample is present in the rendered document.
+MEASURED: pseudo guide rendered 18 wrapped text lines without horizontal clipping.
+PASS: pseudo-localized user guide rendered paragraphs, list rows, and monospace content without clipping.
+PASS: pseudo-localized resources loaded on all destinations at the minimum window size; zero inventory reads.
+Popup ConnectButton bounds=1228,737,271,64; owner=435,242,1800,1280
+PASS: Pseudo-locale Images at minimum window size has 1 wholly visible image rows and an on-screen row action (minimum 1); TextScale=1; Window=1800x1280; Viewport=1580x481.
+Popup ImageDetailsAction_ bounds=1705,531,779,56; owner=435,242,1800,1280
+MEASURED: qps-ploc image environment masked bounds=689,990,1292,33; Reveal bounds=665,884,396,66.
+PASS: qps-ploc masked and revealed Image details environment values are fully inside ImageDetailsEnvironmentList; the revealed long value wraps from 33px to 66px.
+PASS: qps-ploc Image details opened from the row menu, closed, and restored focus to its row menu button.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:47:38.6113950Z DURATION_S 38
+
+====================================================================================================
+### LANE 06-140-Volumes
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -Volumes -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\06-140-Volumes
+### START UTC 2026-12-15T19:47:38.7007086Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 28648: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup ConnectButton bounds=1840,744,308,64; owner=435,242,2400,1600
+### STDERR
+Timed out waiting for fake volume inventory with realized rows during volume inventory refresh.
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=2;Trace=gate:Discover,info,gate:Inventory,info,containers,images,gate:Inspect,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x461;Scrolls=VolumesControlsViewport:Viewport=918x98.5,Extent=918x98.5,Offset=0x0,Scrollable=0x0|ContentElement:Viewport=614x19,Extent=614x19,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=918x350.5,Extent=918x350.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|942,16,480,64|1693,19,373,58;CaptionRegions=0,0,2374,96;Focus=VolumesEmptyState;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during volume inventory refresh; exception details were withheld.
+SmokeScriptLine=461; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:48:17.6645761Z DURATION_S 39
+
+====================================================================================================
+### LANE 07-195-Volumes-RightToLeft
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -Volumes -RightToLeft -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\07-195-Volumes-RightToLeft
+### START UTC 2026-12-15T19:48:17.7562263Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 23300: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=496,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup ConnectButton bounds=814,742,308,64; owner=435,242,2400,1600
+### STDERR
+Timed out waiting for fake volume inventory with realized rows during volume inventory refresh.
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=2;Trace=gate:Discover,info,gate:Inventory,info,containers,images,gate:Inspect,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x461;Scrolls=VolumesControlsViewport:Viewport=918x98.5,Extent=918x98.5,Offset=0x0,Scrollable=0x0|ContentElement:Viewport=614x19,Extent=614x19,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=918x350.5,Extent=918x350.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=2014,4,80,88|1926,4,80,88|676,16,480,64|32,19,373,58;CaptionRegions=0,0,2374,96;Focus=VolumesEmptyState;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during volume inventory refresh; exception details were withheld.
+SmokeScriptLine=461; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:48:56.3925933Z DURATION_S 38.6
+
+====================================================================================================
+### LANE 08-176-PrerequisiteRetry
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -PrerequisiteRetry -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\08-176-PrerequisiteRetry
+### START UTC 2026-12-15T19:48:56.4772552Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 9288: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup DiscoverButton bounds=2172,830,308,64; owner=435,242,2400,1600
+PASS: PrerequisiteRetry failed discovery SessionPicker shows one visible disabled placeholder inside the box and lists no owned session.
+### STDERR
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info,gate:Discover,prerequisite:PlatformMissing;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x74.5;Scrolls=ContainersPageViewport:Viewport=918x74.5,Extent=918x82.5,Offset=0x0,Scrollable=0x8|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=PrerequisiteCheckAgain;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during Light appearance; exception details were withheld.
+SmokeScriptLine=247; HResult=-2146233087; Type=CommandNotFoundException; InnerType=System.Management.Automation.CommandNotFoundException
+
+### EXIT 1
+### END UTC 2026-12-15T19:49:16.8529651Z DURATION_S 20.4
+
+====================================================================================================
+### LANE 09-223-LargeInventory
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -LargeInventory -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\09-223-LargeInventory
+### START UTC 2026-12-15T19:49:16.9067776Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 24768: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=LargeInventory; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:49:25.1778056Z DURATION_S 8.3
+
+====================================================================================================
+### LANE 10-176-LargeInventory-MinimumSize
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -LargeInventory -MinimumSize -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\10-176-LargeInventory-MinimumSize
+### START UTC 2026-12-15T19:49:25.2411058Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 25208: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=LargeInventory; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:49:29.4341882Z DURATION_S 4.2
+
+====================================================================================================
+### LANE 11-196-DialogGeometry
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -DialogGeometry -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\11-196-DialogGeometry
+### START UTC 2026-12-15T19:49:29.4848388Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 13672: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+Maximize=False; Native window bounds: 435,242,1800,1280
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: Command palette [Light/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=684,243,1302,1266; client=448,243,1774,1266; rasterization=2
+MEASURED: Command palette (Light dialog) scrolled into view: AutomationId=''; Name='Open user guide'
+MEASURED: Command palette (Light dialog) reachability enumerated=12; checked=12; skipped=0; unreadable=0; scrolledIntoView=1; failures=0
+NOTE: Command palette ControlType.Button id='PrimaryButton' name='Open' bounds=734,1395,597,64 content=734,243,1202,1266
+NOTE: Command palette ControlType.Button id='CloseButton' name='Close' bounds=1339,1395,597,64 content=734,243,1202,1266
+NOTE: Command palette ControlType.Edit id='CommandPaletteSearch' name='Search containers, images, and pages' bounds=734,371,1202,64 content=734,243,1202,1266
+NOTE: Command palette ControlType.List id='CommandPaletteResults' name='Command palette results' bounds=734,561,1202,730 content=734,243,1202,1266
+MEASURED: Command palette [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L286 T128 R286 B50; min element margin to content width=0.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Command palette [Light] dialog background mean luminance=0.953 (strip x=257..293, y=133..1213)
+MEASURED: Light command palette Open [Light] button fill=#0067C0; dominant pixels=32456; bounds=734,1395,597,64
+MEASURED: User guide [Light/Open] dialog card center versus client: delta x=0.5px y=0.0px; tolerance=4px; card=581,251,1509,1250; client=448,243,1774,1266; rasterization=2
+MEASURED: User guide (Light dialog) scrolled into view: AutomationId=''; Name='Command palette'
+MEASURED: User guide (Light dialog) scrolled into view: AutomationId=''; Name='Direct start at sign-in'
+MEASURED: User guide (Light dialog) scrolled into view: AutomationId=''; Name='Direct updates'
+MEASURED: User guide (Light dialog) scrolled into view: AutomationId=''; Name='Limits'
+MEASURED: User guide (Light dialog) scrolled into view: AutomationId=''; Name='Source and related guides'
+MEASURED: User guide (Light dialog) reachability enumerated=17; checked=17; skipped=0; unreadable=0; scrolledIntoView=5; failures=0
+NOTE: User guide ControlType.Button id='CloseButton' name='Close' bounds=1340,1387,700,64 content=631,243,1409,1266
+NOTE: User guide ControlType.Edit id='UserGuideFilter' name='Filter user guide topics' bounds=631,465,400,64 content=631,243,1409,1266
+NOTE: User guide ControlType.List id='UserGuideSections' name='User guide sections' bounds=631,545,400,778 content=631,243,1409,1266
+NOTE: User guide ControlType.Text id='UserGuideText' name='Selected user guide section, read-only text' bounds=1055,465,985,874 content=631,243,1409,1266
+MEASURED: User guide [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L183 T222 R182 B58; min element margin to content width=0.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: User guide [Light] dialog background mean luminance=0.953 (strip x=154..190, y=227..1205)
+MEASURED: User guide Close [Light] button fill=#FBFBFB; dominant pixels=38261; bounds=1340,1387,700,64
+PASS: User guide [Light] footer Close fill #FBFBFB is neutral relative to accent Open fill #0067C0 (RGB distance=297.3).
+### STDERR
+UserGuideKeyboardFailed; Theme=Light; Attempt=1; Step=Right; Expected=Getting started
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Light;CaptionTheme=Light;Viewport=887x633;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=790x411.5;Scrolls=SettingsScrollViewer:Viewport=790x411.5,Extent=790x952,Offset=0x113.5,Scrollable=0x540.5;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|268,8,80,80|1106,19,360,58;CaptionRegions=0,0,0,0;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during dialog geometry elements: User guide (Light); exception details were withheld.
+SmokeScriptLine=279; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:49:51.4888545Z DURATION_S 22
+
+====================================================================================================
+### LANE 12-169-ContainerDetails
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -ContainerDetails -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\12-169-ContainerDetails
+### START UTC 2026-12-15T19:49:51.5494633Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 16072: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=ContainerDetails; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+NativeSmoke;Reads=0;Trace=gate:Discover,info;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x298.5;Scrolls=ContainersPageViewport:Viewport=918x298.5,Extent=918x298.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+NavigateSettings offscreen=False; bounds=456,1745,424,72
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:49:56.6854966Z DURATION_S 5.1
+
+====================================================================================================
+### LANE 13-205-EmptyPicker
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -EmptyPicker -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\13-205-EmptyPicker
+### START UTC 2026-12-15T19:49:56.7474474Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 27660: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Disconnected with no external sessions SessionPicker shows one visible disabled placeholder inside the box and lists no owned session.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:50:03.4745240Z DURATION_S 6.7
+
+====================================================================================================
+### LANE 14-205-EmptyPicker-de-DE
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -EmptyPicker -Language de-DE -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\14-205-EmptyPicker-de-DE
+### START UTC 2026-12-15T19:50:03.5233138Z
+### STDOUT
+### STDERR
+-Language 'de-DE' is not approved by PodWinApprovedLocales.
+At C:\Users\<user>\AppData\Local\Temp\pwq\tools\Test-Startup.ps1:424 char:9
++         throw "-Language '$Language' is not approved by PodWinApprove ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (-Language 'de-D...pprovedLocales.:String) [], RuntimeException
+    + FullyQualifiedErrorId : -Language 'de-DE' is not approved by PodWinApprovedLocales.
+ 
+### EXIT 1
+### END UTC 2026-12-15T19:50:04.5876675Z DURATION_S 1.1
+
+====================================================================================================
+### LANE 14b-205-EmptyPicker-es-ES
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -EmptyPicker -Language es-ES -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\14b-205-EmptyPicker-es-ES
+### START UTC 2026-12-15T19:59:23.9147336Z
+### STDOUT
+### STDERR
+-Language 'es-ES' is not approved by PodWinApprovedLocales.
+At C:\Users\<user>\AppData\Local\Temp\pwq\tools\Test-Startup.ps1:424 char:9
++         throw "-Language '$Language' is not approved by PodWinApprove ...
++         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (-Language 'es-E...pprovedLocales.:String) [], RuntimeException
+    + FullyQualifiedErrorId : -Language 'es-ES' is not approved by PodWinApprovedLocales.
+ 
+### EXIT 1
+### END UTC 2026-12-15T19:59:24.9008822Z DURATION_S 1
+
+====================================================================================================
+### LANE 15-191-ContainerActions-Pseudo
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -ContainerActions -PseudoLocale -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\15-191-ContainerActions-Pseudo
+### START UTC 2026-12-15T19:50:04.6254268Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 23500: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+### STDERR
+Timed out waiting for the PageTitle bounds, window bounds, and Frame status to remain stable after Root.Loaded during initial shell readiness.
+WindowCloseDiagnostic; Label=startup smoke failure; State=<unavailable>; ItemStatus=<unavailable>
+Startup smoke failed during initial shell readiness; exception details were withheld.
+SmokeScriptLine=461; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+
+### EXIT 1
+### END UTC 2026-12-15T19:50:37.1681657Z DURATION_S 32.5
+
+====================================================================================================
+### LANE 16-223-ConsentPreview
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -ConsentPreview -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\16-223-ConsentPreview
+### START UTC 2026-12-15T19:50:37.2173009Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 13108: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+MEASURED: Light command palette accent reference [Light] button fill=#0067C0; dominant pixels=32456; bounds=734,1395,597,64
+MEASURED: Download update [Light] consent bounds ConsentFieldLabel0=673,712,186,38; ConsentFieldValue0=883,712,1115,38; ConsentFieldLabel1=673,762,186,38; ConsentFieldValue1=883,762,1115,38; ConsentExplanation=673,882,1325,75; host viewport=625,586,1421,421
+MEASURED: Download update [Light/Open] dialog card center versus client: delta x=0.5px y=0.5px; tolerance=4px; card=623,584,1425,585; client=448,243,1774,1266; rasterization=2
+MEASURED: Download update (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Download update [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L225 T469 R224 B390; min element margin to content width=48.0px; checked 9 elements (0 body, 9 outside scrolling body)
+MEASURED: Download update [Light] dialog background mean luminance=0.987 (strip x=196..232, y=474..873)
+PASS: Download update uses the informational title treatment.
+MEASURED: Download update Close [Light] button fill=#FBFBFB; dominant pixels=35583; bounds=1344,1055,654,64
+PASS: Download update [Light] safe-default Close fill #FBFBFB differs from accent fill #0067C0 (RGB distance=297.3).
+PASS: focus returned to DownloadUpdate after declining download update [Light]
+MEASURED: focus after declining download update [Light] = Id=DownloadUpdate; Class=Button; Name=Download update after confirmation
+MEASURED: Dark command palette accent reference [Dark] button fill=#4CC2FF; dominant pixels=28952; bounds=723,1403,607,65
+MEASURED: Download update [Dark] consent bounds ConsentFieldLabel0=673,712,186,38; ConsentFieldValue0=883,712,1115,38; ConsentFieldLabel1=673,762,186,38; ConsentFieldValue1=883,762,1115,38; ConsentExplanation=673,882,1325,75; host viewport=625,586,1421,421
+MEASURED: Download update [Dark/Open] dialog card center versus client: delta x=0.5px y=0.5px; tolerance=4px; card=623,584,1425,585; client=448,243,1774,1266; rasterization=2
+MEASURED: Download update (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Download update [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L225 T469 R224 B390; min element margin to content width=48.0px; checked 9 elements (0 body, 9 outside scrolling body)
+MEASURED: Download update [Dark] dialog background mean luminance=0.157 (strip x=196..232, y=474..873)
+PASS: Download update uses the informational title treatment.
+MEASURED: Download update Close [Dark] button fill=#2D2D2D; dominant pixels=35583; bounds=1344,1055,654,64
+PASS: Download update [Dark] safe-default Close fill #2D2D2D differs from accent fill #4CC2FF (RGB distance=259.3).
+NOTE: DialogOpenerDisabled; Label=Download update; Id=DownloadUpdate; Phase=closing Download update
+PASS: focus returned to DownloadUpdate after declining download update [Dark]
+MEASURED: focus after declining download update [Dark] = Id=DownloadUpdate; Class=Button; Name=Download update after confirmation
+MEASURED: Restart and apply update [Light] consent bounds ConsentFieldLabel0=681,675,186,38; ConsentFieldValue0=891,675,1098,38; ConsentFieldLabel1=681,725,186,38; ConsentFieldValue1=891,725,1098,38; ConsentExplanation=681,845,1308,149; host viewport=633,549,1404,495
+MEASURED: Restart and apply update [Light/Open] dialog card center versus client: delta x=0.0px y=0.5px; tolerance=4px; card=631,547,1408,659; client=448,243,1774,1266; rasterization=2
+MEASURED: Restart and apply update (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Restart and apply update [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L233 T432 R233 B353; min element margin to content width=48.0px; checked 9 elements (0 body, 9 outside scrolling body)
+MEASURED: Restart and apply update [Light] dialog background mean luminance=0.989 (strip x=204..240, y=437..910)
+PASS: Restart and apply update uses the informational title treatment.
+NOTE: DialogOpenerDisabled; Label=Restart and apply update; Id=ApplyUpdate; Phase=closing Restart and apply update
+PASS: focus returned to ApplyUpdate after declining restart and apply update [Light]
+MEASURED: focus after declining restart and apply update [Light] = Id=ApplyUpdate; Class=Button; Name=Restart and apply update after confirmation
+MEASURED: Start at sign-in Direct [Light] consent bounds ConsentFieldLabel0=677,623,186,38; ConsentFieldValue0=887,623,1106,38; ConsentFieldLabel1=677,673,186,38; ConsentFieldValue1=887,673,1106,38; ConsentExplanation=677,858,1316,187; host viewport=629,497,1412,598
+MEASURED: Start at sign-in Direct [Light/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=627,495,1416,762; client=448,243,1774,1266; rasterization=2
+MEASURED: Start at sign-in Direct (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Start at sign-in Direct [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L229 T380 R229 B302; min element margin to content width=48.0px; checked 11 elements (0 body, 11 outside scrolling body)
+MEASURED: Start at sign-in Direct [Light] dialog background mean luminance=0.991 (strip x=200..236, y=385..961)
+PASS: Start at sign-in Direct uses the informational title treatment.
+NOTE: DialogOpenerDisabled; Label=Start at sign-in Direct; Id=DirectStartupToggle; Phase=closing Start at sign-in Direct
+PASS: focus returned to DirectStartupToggle after declining Start at sign-in Direct [Light]
+MEASURED: focus after declining Start at sign-in Direct [Light] = Id=DirectStartupToggle; Class=ToggleSwitch; Name=Start at sign-in
+MEASURED: Restart and apply update [Dark] consent bounds ConsentFieldLabel0=681,675,186,38; ConsentFieldValue0=891,675,1098,38; ConsentFieldLabel1=681,725,186,38; ConsentFieldValue1=891,725,1098,38; ConsentExplanation=681,845,1308,149; host viewport=633,549,1404,495
+MEASURED: Restart and apply update [Dark/Open] dialog card center versus client: delta x=0.0px y=0.5px; tolerance=4px; card=631,547,1408,659; client=448,243,1774,1266; rasterization=2
+MEASURED: Restart and apply update (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Restart and apply update [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L233 T432 R233 B353; min element margin to content width=48.0px; checked 9 elements (0 body, 9 outside scrolling body)
+MEASURED: Restart and apply update [Dark] dialog background mean luminance=0.158 (strip x=204..240, y=437..910)
+PASS: Restart and apply update uses the informational title treatment.
+NOTE: DialogOpenerDisabled; Label=Restart and apply update; Id=ApplyUpdate; Phase=closing Restart and apply update
+PASS: focus returned to ApplyUpdate after declining restart and apply update [Dark]
+MEASURED: focus after declining restart and apply update [Dark] = Id=ApplyUpdate; Class=Button; Name=Restart and apply update after confirmation
+MEASURED: Start at sign-in Direct [Dark] consent bounds ConsentFieldLabel0=677,623,186,38; ConsentFieldValue0=887,623,1106,38; ConsentFieldLabel1=677,673,186,38; ConsentFieldValue1=887,673,1106,38; ConsentExplanation=677,858,1316,187; host viewport=629,497,1412,598
+MEASURED: Start at sign-in Direct [Dark/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=627,495,1416,762; client=448,243,1774,1266; rasterization=2
+MEASURED: Start at sign-in Direct (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Start at sign-in Direct [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L229 T380 R229 B302; min element margin to content width=48.0px; checked 11 elements (0 body, 11 outside scrolling body)
+MEASURED: Start at sign-in Direct [Dark] dialog background mean luminance=0.161 (strip x=200..236, y=385..961)
+PASS: Start at sign-in Direct uses the informational title treatment.
+NOTE: DialogOpenerDisabled; Label=Start at sign-in Direct; Id=DirectStartupToggle; Phase=closing Start at sign-in Direct
+PASS: focus returned to DirectStartupToggle after declining Start at sign-in Direct [Dark]
+MEASURED: focus after declining Start at sign-in Direct [Dark] = Id=DirectStartupToggle; Class=ToggleSwitch; Name=Start at sign-in
+PASS: consent preview opened download, restart, and startup confirmations in Light and Dark; only the download was confirmed and no restart, startup, or Run key write occurred. trace=gate:Discover,info,update:check,update:download
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:51:10.9294271Z DURATION_S 33.7
+
+====================================================================================================
+### LANE 17-223-LateTermination
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -LateTermination -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\17-223-LateTermination
+### START UTC 2026-12-15T19:51:10.9894166Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 27516: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup CreateOwnedSessionButton bounds=1840,715,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during owned-session late termination.
+Popup TerminateOwnedSessionButton bounds=1840,924,170,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session (state unknown)' during owned-session late termination.
+PASS: session status button name is 'WSLc session details: Session stopped (connection stale)' during owned-session late termination.
+PASS: late termination showed the stale Containers warning without a runtime read.
+Popup ObserveOwnedSessionButton bounds=1657,896,400,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session stopped (connection stale)' during Light appearance.
+PASS: late Terminated changed the unknown outcome to Stopped without input; Check state made no runtime dispatch; gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,owner:terminate
+Final owned-session trace: NativeSmoke;Reads=0;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,owner:terminate;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x505.5;Scrolls=SettingsScrollViewer:Viewport=918x505.5,Extent=918x505.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|872,16,480,64|1553,19,513,58;CaptionRegions=0,0,2374,96;Focus=ObserveOwnedSessionButton;EndpointClipboard=;EndpointClipboardWrites=0
+MEASURED: Owned exit consent consent layout fields=2; min label-to-value gap=24.0px; explanation top=1024 vs values bottom=982
+PASS: Owned exit consent uses the caution title treatment.
+MEASURED: Owned exit consent [Light/Open] dialog card center versus client: delta x=0.5px y=0.0px; tolerance=4px; card=931,761,1409,550; client=448,243,2374,1586; rasterization=2
+MEASURED: Owned exit consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Owned exit consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L533 T646 R532 B568; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Owned exit consent [Light] dialog background mean luminance=0.985 (strip x=504..540, y=651..1015)
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+WindowCloseDiagnostic; Label=before normal close; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,owner:terminate;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x505.5;Scrolls=SettingsScrollViewer:Viewport=918x505.5,Extent=918x505.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|872,16,480,64|1553,19,513,58;CaptionRegions=0,0,2374,96;Focus=ObserveOwnedSessionButton;EndpointClipboard=;EndpointClipboardWrites=0
+### EXIT 0
+### END UTC 2026-12-15T19:51:59.3607910Z DURATION_S 48.4
+
+====================================================================================================
+### LANE 18-223-Arm64
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -Arm64 -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\18-223-Arm64
+### START UTC 2026-12-15T19:51:59.4149885Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 3236: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x447.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+### STDERR
+DisplayTooSmall; Scenario=Default; Required=1920x1080; Found=1635x1090
+WindowCloseDiagnostic; Label=startup smoke failure; State=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=; ItemStatus=NativeSmoke;Reads=0;Trace=gate:Discover,prerequisite:UnsupportedArchitecture;Theme=Dark;CaptionTheme=UseDefaultAppMode;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x447.5;Scrolls=ContainersPageViewport:Viewport=918x447.5,Extent=918x447.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0|ContainerSelectionViewport:Viewport=0x0,Extent=0x0,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|949,16,480,64|1706,19,360,58;CaptionRegions=0,0,2374,96;Focus=;EndpointClipboard=;EndpointClipboardWrites=0
+Startup smoke failed during display preflight; exception details were withheld.
+SmokeScriptLine=346; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+Windows declined PodWin's foreground request; select PodWin from the taskbar.
+
+### EXIT 1
+### END UTC 2026-12-15T19:52:03.4568024Z DURATION_S 4
+
+====================================================================================================
+### LANE 19-223-RetainedStorage
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -RetainedStorage -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\19-223-RetainedStorage
+### START UTC 2026-12-15T19:52:03.4985992Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 8924: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+Maximize=False; Native window bounds: 435,242,1800,1280
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Light retained storage listed C, A, B, D, E in order; only verified cards had exact Remove actions and every retained control fit horizontally.
+PASS: Dark retained storage listed C, A, B, D, E in order; only verified cards had exact Remove actions and every retained control fit horizontally.
+PASS: Retained storage consent uses the caution title treatment.
+MEASURED: Retained storage consent [Light/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=629,441,1412,870; client=448,243,1774,1266; rasterization=2
+MEASURED: Retained storage consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Retained storage consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L231 T336 R231 B248; min element margin to content width=48.0px; checked 8 elements (0 body, 8 outside scrolling body)
+MEASURED: Retained storage consent [Light] dialog background mean luminance=0.992 (strip x=202..238, y=341..1015)
+PASS: retained consent defaulted to Cancel in Light, showed the exact ID, folder, files, size, and last-used value, removed nothing, and restored A focus.
+PASS: Retained storage consent uses the caution title treatment.
+MEASURED: Retained storage consent [Dark/Open] dialog card center versus client: delta x=0.0px y=0.0px; tolerance=4px; card=629,441,1412,870; client=448,243,1774,1266; rasterization=2
+MEASURED: Retained storage consent (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Retained storage consent [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L231 T336 R231 B248; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Retained storage consent [Dark] dialog background mean luminance=0.161 (strip x=202..238, y=341..1015)
+PASS: retained A removed exactly 3.00 GB after Dark confirmation; its exact fake acquire/delete dispatch ran once and its card disappeared.
+PASS: registered retained C refused without a dialog or acquire dispatch.
+PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.
+PASS: retained storage finished with the exact fake dispatch and no other runtime trace: gate:Discover,info,gate:Discover,info,gate:Discover,info,retained:acquire:0f8fad5bd9cb469fa16570867728950e,gate:Discover,info,retained:delete:0f8fad5bd9cb469fa16570867728950e,gate:Discover,info,gate:Discover,info,retained:acquire:7c9e6679742540de944be07fc1f90ae7,gate:Discover,info,retained:delete:7c9e6679742540de944be07fc1f90ae7
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:53:16.2299409Z DURATION_S 72.7
+
+====================================================================================================
+### LANE 20-223-CrashPreview-Saved
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -CrashPreview Saved -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\20-223-CrashPreview-Saved
+### START UTC 2026-12-15T19:53:16.2671671Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 14316: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+MEASURED: crash dialog client mean luminance=0.161
+MEASURED: crash dialog text contrast=16.29:1 background=#202020 foreground=#FFFFFF
+MEASURED: crash button Open diagnostics folder width=520.0px text=189px
+MEASURED: crash button Close width=420.0px text=45px
+PASS: Saved Dark crash preview used owner-drawn dark dialog, focused and defaulted Close, dismissed safely, and exited 1.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:53:19.9826503Z DURATION_S 3.7
+
+====================================================================================================
+### LANE 21-223-CrashPreview-Unavailable
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -CrashPreview Unavailable -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\21-223-CrashPreview-Unavailable
+### START UTC 2026-12-15T19:53:20.0308846Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 28112: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+MEASURED: crash dialog client mean luminance=0.146
+MEASURED: crash dialog text contrast=16.29:1 background=#202020 foreground=#FFFFFF
+MEASURED: crash button Close width=420.0px text=45px
+PASS: Unavailable Dark crash preview used owner-drawn dark dialog, focused and defaulted Close, dismissed safely, and exited 1.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:53:23.5203533Z DURATION_S 3.5
+
+====================================================================================================
+### LANE 22-223-AgentOperationConsent
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -AgentOperationConsent -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\22-223-AgentOperationConsent
+### START UTC 2026-12-15T19:53:23.5565880Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 26328: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Create a sandbox for a local agent? showed the exact synthetic sandbox summary and focused the Cancel default.
+PASS: Run a command for a local agent? showed the exact synthetic sandbox summary and focused the Cancel default.
+PASS: Destroy a sandbox for a local agent? showed the exact synthetic sandbox summary and focused the Cancel default.
+PASS: Create a sandbox for a local agent? showed the exact synthetic sandbox summary and focused the Cancel default.
+PASS: canceled Create, Execute, and Destroy recorded zero operations; accepted Create recorded exactly one fake operation.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:53:32.4451145Z DURATION_S 8.9
+
+====================================================================================================
+### LANE 23-223-CommandPalette
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -CommandPalette -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\23-223-CommandPalette
+### START UTC 2026-12-15T19:53:32.5221552Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 11456: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Ctrl+5 selected Environment and performed no runtime dispatch.
+PASS: Light disconnected first open command palette has all 9 default result rows fully inside the results list viewport; last='Open user guide'.
+PASS: Light disconnected first open command palette inventory notice matched 'Not connected. Showing pages only. Connect to a WSLc session to search containers and images.' and all rendered lines fit.
+PASS: Dark disconnected first open command palette has all 9 default result rows fully inside the results list viewport; last='Open user guide'.
+PASS: Dark disconnected first open command palette inventory notice matched 'Not connected. Showing pages only. Connect to a WSLc session to search containers and images.' and all rendered lines fit.
+PASS: Default command palette has all 9 default result rows fully inside the results list viewport; last='Open user guide'.
+PASS: Ctrl+K opened the command palette with focus in the search box; unfiltered results=9, Pages group and Ctrl+1 shortcut present.
+PASS: no-match filtering disabled Open, and Enter kept the palette open with no runtime dispatch.
+PASS: typing 'Volumes' narrowed the palette from 9 results to 1 with its Ctrl+3 shortcut.
+PASS: Enter ran the selected command; destination changed from Containers to Volumes with no runtime dispatch.
+PASS: Open user guide ran from the command palette after the palette closed, and Escape restored focus with no runtime dispatch.
+PASS: Down moved keyboard focus from Containers to the Images result in the palette.
+PASS: Escape closed the palette, restored focus to CommandPaletteButton, and kept Volumes with no runtime dispatch; gate:Discover,info
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:54:02.0802598Z DURATION_S 29.6
+
+====================================================================================================
+### LANE 24-223-SecondInstance
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -SecondInstance -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\24-223-SecondInstance
+### START UTC 2026-12-15T19:54:02.1435557Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 8996: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+SecondInstancePid=20384; SecondInstanceExitCode=0; VisibleWindowChecks=3
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+SecondInstanceForeground=True
+PASS: a second launch exited with code zero, restored the existing window, and started no second instance or runtime read.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:54:10.3045250Z DURATION_S 8.2
+
+====================================================================================================
+### LANE 25-223-AccessKeyTips
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -AccessKeyTips -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\25-223-AccessKeyTips
+### START UTC 2026-12-15T19:54:10.4140257Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 16072: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=938,1152,1996,37.
+PASS: Default/Light/Containers access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=938,566,1996,1143.
+PASS: Default/Light/Images access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=938,566,1996,1143.
+PASS: Default/Light/Volumes access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=938,566,1996,1143.
+PASS: Default/Light/Networks access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=1982,902,918,32.
+PASS: Default/Light/Environment access-key tips stay inside 435,242,2560,1600; windows=12; keys=A,C,D,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=972,605,323,54.
+PASS: Default/Light/Agent Sandboxes access-key tips stay inside 435,242,2560,1600; windows=13; keys=3,5,6,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=2730,595,178,80.
+PASS: Default/Light/Settings access-key tips stay inside 435,242,2560,1600; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+PASS: Alt+C selected Containers.
+PASS: Alt+I selected Images.
+PASS: Alt+V selected Volumes.
+PASS: Alt+N selected Networks.
+PASS: Alt+E selected Environment.
+PASS: Alt+A selected Agent Sandboxes.
+PASS: Alt+S selected Settings.
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=938,1152,1996,37.
+PASS: Default/Dark/Containers access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=938,566,1996,1143.
+PASS: Default/Dark/Images access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=938,566,1996,1143.
+PASS: Default/Dark/Volumes access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=938,566,1996,1143.
+PASS: Default/Dark/Networks access-key tips stay inside 435,242,2560,1600; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=1982,902,918,32.
+PASS: Default/Dark/Environment access-key tips stay inside 435,242,2560,1600; windows=12; keys=A,C,D,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=972,605,323,54.
+PASS: Default/Dark/Agent Sandboxes access-key tips stay inside 435,242,2560,1600; windows=13; keys=3,5,6,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=2734,595,174,80.
+PASS: Default/Dark/Settings access-key tips stay inside 435,242,2560,1600; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2560,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=594,1152,1580,37.
+PASS: Minimum/Light/Containers access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=594,566,1580,823.
+PASS: Minimum/Light/Images access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=594,566,1580,823.
+PASS: Minimum/Light/Volumes access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=594,566,1580,823.
+PASS: Minimum/Light/Networks access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+PASS: Minimum/Light/Environment access-key tips stay inside 435,242,1800,1280; windows=11; keys=A,C,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=628,605,323,54.
+PASS: Minimum/Light/Agent Sandboxes access-key tips stay inside 435,242,1800,1280; windows=12; keys=3,5,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=620,678,178,80.
+PASS: Minimum/Light/Settings access-key tips stay inside 435,242,1800,1280; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=594,1152,1580,37.
+PASS: Minimum/Dark/Containers access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=594,566,1580,823.
+PASS: Minimum/Dark/Images access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=594,566,1580,823.
+PASS: Minimum/Dark/Volumes access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=594,566,1580,823.
+PASS: Minimum/Dark/Networks access-key tips stay inside 435,242,1800,1280; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=628,1357,1512,32.
+PASS: Minimum/Dark/Environment access-key tips stay inside 435,242,1800,1280; windows=11; keys=A,C,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=628,605,323,54.
+PASS: Minimum/Dark/Agent Sandboxes access-key tips stay inside 435,242,1800,1280; windows=12; keys=3,5,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=620,678,174,80.
+PASS: Minimum/Dark/Settings access-key tips stay inside 435,242,1800,1280; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=490,909,2732,37.
+PASS: Maximized/Light/Containers access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Light/Images access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Light/Volumes access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Light/Networks access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=1608,630,992,32.
+PASS: Maximized/Light/Environment access-key tips stay inside -13,-13,3296,2110; windows=12; keys=A,C,D,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=524,362,323,54.
+PASS: Maximized/Light/Agent Sandboxes access-key tips stay inside -13,-13,3296,2110; windows=13; keys=3,5,6,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=2430,352,178,80.
+PASS: Maximized/Light/Settings access-key tips stay inside -13,-13,3296,2110; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Containers page for access-key tips satisfied by ContainersPageReady bounds=490,909,2732,37.
+PASS: Maximized/Dark/Containers access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Images page for access-key tips satisfied by ImagesPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Dark/Images access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Volumes page for access-key tips satisfied by VolumesPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Dark/Volumes access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Networks page for access-key tips satisfied by NetworksPageReady bounds=490,323,2732,1641.
+PASS: Maximized/Dark/Networks access-key tips stay inside -13,-13,3296,2110; windows=10; keys=A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Environment page for access-key tips satisfied by EnvironmentPageReady bounds=1608,630,992,32.
+PASS: Maximized/Dark/Environment access-key tips stay inside -13,-13,3296,2110; windows=12; keys=A,C,D,E,G,I,K,N,O,Q,S,V.
+MEASURED: Agent Sandboxes page for access-key tips satisfied by AgentSandboxesPageReady bounds=524,362,323,54.
+PASS: Maximized/Dark/Agent Sandboxes access-key tips stay inside -13,-13,3296,2110; windows=13; keys=3,5,6,A,C,E,G,I,N,O,Q,S,V.
+MEASURED: Settings page for access-key tips satisfied by SettingsAppearancePicker bounds=2434,352,174,80.
+PASS: Maximized/Dark/Settings access-key tips stay inside -13,-13,3296,2110; windows=11; keys=3,A,C,E,G,I,N,O,Q,S,V.
+PASS: access-key tips fit at 1280 x 800, minimum, and maximized in Light and Dark; destination access keys navigate with no dispatch.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:55:44.5025445Z DURATION_S 94.1
+
+====================================================================================================
+### LANE 26-223-UpdateRestart
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -UpdateRestart -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\26-223-UpdateRestart
+### START UTC 2026-12-15T19:55:44.5856523Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 9880: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+MEASURED: accepted Restart and apply exited in 445 ms; fake apply markers=1; crash dialogs=0; remaining top-level windows=0.
+PASS: accepted Restart and apply requested fake apply-on-exit exactly once with zero real Velopack or network activity.
+PASS: accepted Restart and apply exited with code 0, no crash dialog, and no remaining top-level windows.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:55:57.0047241Z DURATION_S 12.4
+
+====================================================================================================
+### LANE 27-223-UpdateRestartFailure
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -UpdateRestartFailure -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\27-223-UpdateRestartFailure
+### START UTC 2026-12-15T19:55:57.0725593Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 20536: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: minimum window bounds=435,242,1800,1280 (before=435,242,2400,1600; ratio=1.406; expected 1.406)
+MEASURED title bar minimum size: bar=448,243,1774,96, close=2130,242,92,64, scale=2, text=1, session=29.0 DIP, one-line max=38.0 DIP
+NOTE: minimum size title bar has no Title bounds (hidden in the compact title-bar state); its alignment is not measured.
+MEASURED title bar minimum size caption gap: 16.0 DIP; search target: 40.0 x 40.0 DIP at 887.0 DIP title bar width.
+MEASURED title bar minimum size alignment: caption top delta=1.0, caption height excess=-32.0; content center deltas to bar: Back=0.0, Toggle=0.0, Icon=0.0, Search=0.0, Session=0.0; passthrough=4, caption=1
+PASS: title bar minimum size is aligned with the caption buttons at 2 display scale.
+MEASURED: caption Minimize bounds=1946,242,92,64
+MEASURED: caption Maximize bounds=2038,242,92,64
+MEASURED: caption Close bounds=2130,242,92,64
+MEASURED: update restart failed dialog remained visible until Close; Close exited in 518 ms; refusal markers=1; apply markers=0; crash dialogs=0; remaining top-level windows=0.
+PASS: dark update restart failed dialog showed exact resource text and closed PodWin with code 0, no crash dialog, and no remaining windows.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:56:09.6828461Z DURATION_S 12.6
+
+====================================================================================================
+### LANE 28-ci-AltF4Close
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -AltF4Close -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\28-ci-AltF4Close
+### START UTC 2026-12-15T19:56:09.7604729Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 21812: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Alt+F4 closed PodWin with no owned session, exit code zero, and no remaining windows.
+Popup CreateOwnedSessionButton bounds=1840,737,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during Alt+F4 owned-session create and observe.
+Popup TerminateOwnedSessionButton bounds=1840,924,170,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session stopped (connection stale)' during Alt+F4 owned-session terminate.
+PASS: session status button name is 'WSLc session details: Session stopped (connection stale)' during Alt+F4 owned-session cancel.
+PASS: Alt+F4 reached owned-session release consent; Cancel kept PodWin running and Release and close exited cleanly.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:56:22.7870923Z DURATION_S 13
+
+====================================================================================================
+### LANE 29-ci-RetainedReusableCancelRaceClose
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -RetainedReusableCancelRaceClose -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\29-ci-RetainedReusableCancelRaceClose
+### START UTC 2026-12-15T19:56:22.8658307Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 11528: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: retained reusable CancelRace close exited in 494 ms
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:56:30.9274839Z DURATION_S 8.1
+
+====================================================================================================
+### LANE 30-ci-RetainedReusableClose
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -RetainedReusableClose -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\30-ci-RetainedReusableClose
+### START UTC 2026-12-15T19:56:30.9744724Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 14540: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+MEASURED: retained reusable AltF close exited in 361 ms
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:56:39.1515814Z DURATION_S 8.2
+
+====================================================================================================
+### LANE 31-ci-AgentSandboxKill
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -AgentSandboxKill -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\31-ci-AgentSandboxKill
+### START UTC 2026-12-15T19:56:39.2022838Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 16120: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: Agent Sandbox Kill Switch canceled without dispatch and kept both rows; gate:Discover,info
+PASS: Agent Sandbox Kill Switch confirmed one exact stop-only dispatch, removed its card, and dispatched no Destroy; gate:Discover,info,agent:sandbox:stop:12345678-0000-0000-0000-000000000001
+PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; gate:Discover,info,agent:sandbox:stop:12345678-0000-0000-0000-000000000001,agent:sandbox:stop-fail:12345678-0000-0000-0000-000000000002
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:56:52.1204189Z DURATION_S 12.9
+
+====================================================================================================
+### LANE 32-ci-OwnedStartFailure
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -OwnedStartFailure -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\32-ci-OwnedStartFailure
+### START UTC 2026-12-15T19:56:52.1678264Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 18436: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup CreateOwnedSessionButton bounds=1840,730,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session state unknown' during Light appearance.
+PASS: session status button name is 'WSLc session details: Session state unknown' during Light appearance (light status capture).
+PASS: session status button name is 'WSLc session details: Session state unknown' during Light appearance (dark status capture).
+PASS: session status button name is 'WSLc session details: Session state unknown' during Light appearance.
+PASS: owned-session start failure shows unknown state, recovery text, and disabled follow-up; gate:Discover,info,info,storage:create,owner:create,owner:start-fail
+MEASURED: Unknown exit consent consent layout fields=4; min label-to-value gap=24.0px; explanation top=1030 vs values bottom=998
+MEASURED: Unknown exit consent [Light/Open] dialog card center versus client: delta x=0.5px y=0.5px; tolerance=4px; card=931,682,1409,709; client=448,243,2374,1586; rasterization=2
+MEASURED: Unknown exit consent (Light dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Unknown exit consent [Light] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L533 T617 R532 B488; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Unknown exit consent [Light] dialog background mean luminance=0.989 (strip x=504..540, y=622..1095)
+PASS: declining the unknown-outcome close keeps PodWin running with no owner release; gate:Discover,info,info,storage:create,owner:create,owner:start-fail
+PASS: Unknown-outcome exit consent uses the caution title treatment.
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:57:15.5204335Z DURATION_S 23.4
+
+====================================================================================================
+### LANE 33-ci-ImagePull
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -ImagePull -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\33-ci-ImagePull
+### START UTC 2026-12-15T19:57:15.6093158Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 18132: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+Popup CreateOwnedSessionButton bounds=1840,736,308,64; owner=435,242,2400,1600
+Popup DisconnectButton bounds=2172,818,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session running (detached)' during connect to the external session before switching.
+Popup DiscoverButton bounds=1840,787,640,64; owner=435,242,2400,1600
+Popup ConnectButton bounds=1840,737,308,63; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · UI smoke' during connect to the external session before switching.
+PASS: external connection with a held PodWin owner exposed the capability 'External · Read-only' and its expected guidance.
+Popup DisconnectButton bounds=2078,952,402,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Session running (detached)' during disconnect the external session before connecting PodWin.
+PASS: ImagePull Disconnect cleared the external picker selection.
+Popup ConnectButton bounds=1840,737,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during connect the owned session after Disconnect.
+PASS: ImagePull Disconnect -> Connect switched external to the owned PodWin session.
+PASS: owned connection exposed the capability 'PodWin-owned' and its expected guidance.
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during connect the owned session after Disconnect (light status capture).
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during connect the owned session after Disconnect (dark status capture).
+Popup DisconnectButton bounds=2172,769,308,64; owner=435,242,2400,1600
+Popup ConnectButton bounds=1840,750,308,64; owner=435,242,2400,1600
+PASS: session status button name is 'WSLc session details: Connected · PodWin session' during disconnect the owned session.
+MEASURED: Light command palette accent reference [Light] button fill=#0067C0; dominant pixels=26800; bounds=1135,1634,496,64
+MEASURED: image pull signpost card=1086,830,1098,300; signpost=1086,1074,1098,32; reference=1086,932,1098,118; review=1086,1178,545,64; close=1639,1178,545,64; overlaps=False,False,False.
+PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.
+PASS: Image pull consent uses the informational title treatment.
+MEASURED: Image pull consent Close [Light] button fill=#FBFBFB; dominant pixels=35639; bounds=1644,1148,655,64
+PASS: Image pull consent [Light] safe-default Close fill #FBFBFB differs from accent fill #0067C0 (RGB distance=297.3).
+Popup ObserveOwnedSessionButton bounds=1840,802,308,64; owner=435,242,2400,1600
+PASS: Check state consent declined with no session flyout and no runtime dispatch.
+PASS: ImageInventory scroll viewport=918x319.5; NativeSmoke;Reads=2;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,gate:Inventory,info,containers,images,gate:Inventory,info,owned:containers,owned:images,gate:Inventory,info,owned:containers,owned:images,owned:image-pull,gate:Inventory,info,owned:containers,owned:images;Theme=Light;CaptionTheme=Light;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x571.5;Scrolls=ImagesControlsViewport:Viewport=918x201,Extent=918x201,Offset=0x0,Scrollable=0x0|ContentElement:Viewport=476x19,Extent=476x19,Offset=0x0,Scrollable=0x0|ImageInventory/ScrollViewer:Viewport=918x319.5,Extent=918x319.5,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=918x358.5,Extent=918x358.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=;CaptionRegions=;Focus=NavigateImages;EndpointClipboard=;EndpointClipboardWrites=0
+PASS: image pull declined without dispatch, then confirmed, completed, and listed after refresh; gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,gate:Inventory,info,containers,images,gate:Inventory,info,owned:containers,owned:images,gate:Inventory,info,owned:containers,owned:images,owned:image-pull,gate:Inventory,info,owned:containers,owned:images
+MEASURED: Dark command palette accent reference [Dark] button fill=#4CC2FF; dominant pixels=26833; bounds=1132,1636,498,64
+MEASURED: Image pull consent Close [Dark] button fill=#2D2D2D; dominant pixels=34967; bounds=1643,1148,643,64
+PASS: Image pull consent [Dark] safe-default Close fill #2D2D2D differs from accent fill #4CC2FF (RGB distance=259.3).
+PASS: ImageInventory scroll viewport=918x231; NativeSmoke;Reads=2;Trace=gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,gate:Inventory,info,containers,images,gate:Inventory,info,owned:containers,owned:images,gate:Inventory,info,owned:containers,owned:images,owned:image-pull,gate:Inventory,info,owned:containers,owned:images,owned:image-pull-fail,owned:image-pull-cancel,gate:Inventory,info,owned:containers,owned:images;Theme=Dark;CaptionTheme=Dark;Viewport=1187x793;RasterizationScale=2;TextScale=1;HighContrast=False;Frame=918x571.5;Scrolls=ImagesControlsViewport:Viewport=918x289.5,Extent=918x289.5,Offset=0x0,Scrollable=0x0|ContentElement:Viewport=476x19,Extent=476x19,Offset=0x0,Scrollable=0x0|ImageInventory/ScrollViewer:Viewport=918x231,Extent=918x231,Offset=0x0,Scrollable=0x0|EmptyStateViewport:Viewport=918x358.5,Extent=918x358.5,Offset=0x0,Scrollable=0x0;Close=Running=False,Deferred=False,TearingDown=False,Complete=False,DispatchPending=False,DialogClosePending=False,ConsentActive=False,ConsentClosing=False,RequestCloseCalls=0,ShutdownEvents=;PassthroughRegions=4,4,80,88|92,4,80,88|908,16,480,64|1624,19,442,58;CaptionRegions=0,0,2374,96;Focus=ImagesSort;EndpointClipboard=;EndpointClipboardWrites=0
+PASS: failed pull showed the honest error and stayed unlisted; canceled pull showed the cancellation status and stayed unlisted; gate:Discover,info,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images,gate:Discover,info,gate:Inventory,info,containers,images,gate:Inventory,info,owned:containers,owned:images,gate:Inventory,info,owned:containers,owned:images,owned:image-pull,gate:Inventory,info,owned:containers,owned:images,owned:image-pull-fail,owned:image-pull-cancel,gate:Inventory,info,owned:containers,owned:images
+MEASURED: Owned exit consent consent layout fields=2; min label-to-value gap=24.0px; explanation top=1006 vs values bottom=964
+PASS: Owned exit consent uses the caution title treatment.
+MEASURED: Owned exit consent [Dark/Open] dialog card center versus client: delta x=0.5px y=0.5px; tolerance=4px; card=928,743,1415,587; client=448,243,2374,1586; rasterization=2
+MEASURED: Owned exit consent (Dark dialog) reachability enumerated=2; checked=2; skipped=0; unreadable=0; scrolledIntoView=0; failures=0
+MEASURED: Owned exit consent [Dark] root margins to window L13 T1 R13 B13; outside-scroll-to-layer L530 T628 R529 B549; min element margin to content width=48.0px; checked 4 elements (0 body, 4 outside scrolling body)
+MEASURED: Owned exit consent [Dark] dialog background mean luminance=0.157 (strip x=501..537, y=633..1034)
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:58:28.3795760Z DURATION_S 72.8
+
+====================================================================================================
+### LANE 34-ci-CloseWithDialog
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -CloseWithDialog -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\qual\ns\evidence\34-ci-CloseWithDialog
+### START UTC 2026-12-15T19:58:28.4288322Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 4240: C:\Users\<user>\AppData\Local\Temp\pwq\artifacts\ci\arm64-native-smoke\PodWin.exe
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+MEASURED: environment HighContrast=False TextScale=1 RasterizationScale=2
+Maximize=False; Native window bounds: 435,242,2400,1600
+PASS: startup ran the fake Discover gate before info; zero inventory reads.
+PASS: UserGuideDialog closed by WmClose with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+PASS: UserGuideDialog closed by AltF4 with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+PASS: UserGuideDialog closed by TitleBar with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,745,308,64; owner=435,242,2400,1600
+PASS: ContainerDetailsDialog closed by WmClose with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,748,308,64; owner=435,242,2400,1600
+PASS: ContainerDetailsDialog closed by AltF4 with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,740,308,64; owner=435,242,2400,1600
+PASS: ContainerDetailsDialog closed by TitleBar with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,749,308,64; owner=435,242,2400,1600
+Popup ImageDetailsAction_ bounds=2438,440,513,56; owner=435,242,2400,1600
+PASS: ImageDetailsDialog closed by WmClose with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,746,308,64; owner=435,242,2400,1600
+Popup ImageDetailsAction_ bounds=2438,440,513,56; owner=435,242,2400,1600
+PASS: ImageDetailsDialog closed by AltF4 with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+Popup ConnectButton bounds=1840,742,308,64; owner=435,242,2400,1600
+Popup ImageDetailsAction_ bounds=2438,440,513,56; owner=435,242,2400,1600
+PASS: ImageDetailsDialog closed by TitleBar with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+PASS: CommandPaletteDialog closed by WmClose with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+PASS: CommandPaletteDialog closed by AltF4 with exit code 0 (run 1/1).
+PASS: initial shell ready; PageTitle=938,373,1836,75; Window=435,242,2400,1600; Frame=918x298.5
+PASS: CommandPaletteDialog closed by TitleBar with exit code 0 (run 1/1).
+PASS: normal close exited with code zero and no remaining top-level windows.
+### STDERR
+### EXIT 0
+### END UTC 2026-12-15T19:59:09.6383231Z DURATION_S 41.2

@@ -1,0 +1,28 @@
+# Baseline WSL distros and WSLc sessions (read-only), captured before any real WSLc action
+UTC: 2026-12-15T19:14:40.5589877Z
+
+## C:\Windows\System32\wsl.exe --list --verbose
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+exit=-1
+
+## wslc system session list --verbose
+[wslc] Found 0 sessions
+ID        Creator PID   Display Name
+exit=0
+
+## wslc info --format json
+{"Client":{"Direct3DVersion":"1.611.1-81528511","DxCoreVersion":"10.0.26100.1-240331-1435.ge-release","KernelVersion":"6.18.64.2-1","SettingsFile":"C:\\Users\\<user>\\AppData\\Local\\wslc\\settings.yaml","Version":"3.1.0.0","WindowsVersion":"10.0.28000.3784"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}
+exit=0
+
+## Additional baseline (read-only)
+Get-AppxPackage MicrosoftCorporationII.WindowsSubsystemForLinux: Version 3.1.0.0, Architecture Arm64
+Get-AppxPackage MightyB.PodWin: <not installed>
+%LOCALAPPDATA%\*PodWin*, %LOCALAPPDATA%\Packages\*PodWin*: <none>
+%LOCALAPPDATA%\wslc: <does not exist>
+Conclusion: baseline_sessions = { WSL distros: none; active WSLc sessions: none (Sessions: []) }.
+No pre-existing PodWin-managed session (Direct "PodWin" / Store "PodWinStore") exists, so a PodWin-owned session created during this run is disposable under the owner's authorization.
+%USERPROFILE%\.podwin: <does not exist>; %LOCALAPPDATA%\PodWin.Sessions.Direct / PodWin.Sandboxes.Direct / PodWin.Settings.Direct: <do not exist>

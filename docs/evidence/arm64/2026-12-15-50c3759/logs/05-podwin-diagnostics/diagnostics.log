@@ -1,0 +1,17 @@
+2026-12-15T20:01:18.3492884+00:00 DiscoveryFailed HResult=-2146232800
+2026-12-15T20:02:33.6804642+00:00 DiscoveryFailed HResult=-2146232800
+2026-12-15T20:07:07.8305197+00:00 ShutdownRequested HResult=none
+2026-12-15T20:07:07.8385506+00:00 ShutdownTeardownStarted HResult=none
+2026-12-15T20:07:07.8798699+00:00 ShutdownSandboxesClosed HResult=none
+2026-12-15T20:07:07.8827551+00:00 ShutdownOwnerPhaseCompleted HResult=none
+2026-12-15T20:07:07.8867453+00:00 ShutdownServicesDisposed HResult=none
+2026-12-15T20:07:07.8880256+00:00 ShutdownWindowClosed HResult=none
+2026-12-15T20:07:07.9868511+00:00 ShutdownExitCompleted HResult=none
+2026-12-15T20:07:11.7248752+00:00 DiscoveryFailed HResult=-2146232800
+2026-12-15T20:08:24.9084559+00:00 ShutdownRequested HResult=none
+2026-12-15T20:08:24.9166183+00:00 ShutdownTeardownStarted HResult=none
+2026-12-15T20:08:24.9453960+00:00 ShutdownSandboxesClosed HResult=none
+2026-12-15T20:08:24.9474286+00:00 ShutdownOwnerPhaseCompleted HResult=none
+2026-12-15T20:08:24.9501400+00:00 ShutdownServicesDisposed HResult=none
+2026-12-15T20:08:24.9513575+00:00 ShutdownWindowClosed HResult=none
+2026-12-15T20:08:25.0751300+00:00 ShutdownExitCompleted HResult=none
