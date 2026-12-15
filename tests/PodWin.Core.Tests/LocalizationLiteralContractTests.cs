@@ -289,6 +289,18 @@ public sealed class LocalizationLiteralContractTests
     private static Regex Whitespace { get; } = new(@"\s+", RegexOptions.CultureInvariant);
 
     [Fact]
+    public void AllowlistEntriesShareOneIndentation()
+    {
+        var lines = File.ReadAllLines(Path.Combine(SourceTree.Root(), @"tests\PodWin.Core.Tests\LocalizationLiteralContractTests.cs"))
+            .Where(line => line.TrimStart().StartsWith("@\"src\\", StringComparison.Ordinal) && line.Contains('|', StringComparison.Ordinal))
+            .Select(line => line.Length - line.TrimStart().Length)
+            .Distinct()
+            .ToArray();
+
+        Assert.Equal([12], lines);
+    }
+
+    [Fact]
     public void MigratedXamlFilesHaveNoUserFacingLiterals()
     {
         var keys = ResourceKeys();

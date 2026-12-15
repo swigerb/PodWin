@@ -459,4 +459,50 @@ public sealed class ContainerRunUiContractTests
             Assert.DoesNotContain(forbidden, code, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(3, Regex.Count(code, @"ButtonText = "));
     }
+
+    [Fact]
+    public void RunUiThreadRunsInlineOnlyWhenAlreadyOnTheDispatcherThread()
+    {
+        var dispatcher = SourceTree.Read(@"src\PodWin.App\DispatcherRunUiThread.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("if (queue.HasThreadAccess)\n            return work();\n", dispatcher, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FinalResultMarshalCommentDoesNotClaimThreadAffinity()
+    {
+        var composition = SourceTree.Read(@"src\PodWin.Presentation\ContainerRunComposition.cs");
+
+        Assert.DoesNotContain("the final result is marshaled last", composition, StringComparison.Ordinal);
+        Assert.Contains("gives no thread affinity", composition, StringComparison.Ordinal);
+        Assert.Contains("await chain", composition, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RunClickReleasesTheReentryGuardInFinally()
+    {
+        var click = Method(Page(), "private async void Run_Click(").ReplaceLineEndings("\n");
+
+        Assert.Contains("finally\n        {\n            Volatile.Write(ref runInFlight, 0);\n        }", click,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResultDialogAppendsTheRefreshWarningOnlyWhenThePostRunRefreshFailed()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
+
+        Assert.Contains("flow.PostRun == ContainerRunPostRun.RefreshFailed", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResultDialogBrowserLaunchHandlesCancellationAndAnnouncesFailure()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
+        var handler = code[code.IndexOf("SecondaryButtonClick +=", StringComparison.Ordinal)..];
+
+        Assert.Contains("catch (OperationCanceledException)", handler, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite)", code,
+            StringComparison.Ordinal);
+    }
 }
