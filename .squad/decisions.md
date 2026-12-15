@@ -563,10 +563,10 @@ Casting record: `.squad/orchestration-log/` does not exist in this repository, s
 ### 2026-12-15: Lock PodWin to Microsoft Store-only distribution
 
 **By:** Owner (Brian Swiger), recorded by the Squad coordinator
-**Status:** Accepted. Supersedes the Direct, signing and WinGet items in the earlier 2026-12-15 post-1.5.0 list.
+**Status:** Accepted. Supersedes the Direct, signing and WinGet items in the earlier 2026-12-15 post-1.5.0 list. It restates the 1.4.1 boundary as the #284 repair plus 1.4.1 Microsoft Store release prep (the earlier entry said repair plus version and notes bump only) and refines #265 and #10.
 
 1. **Channel lock.** The Microsoft Store (`MightyB.PodWin`, Store ID `9P48Q1CXZ8KH`) is the sole supported public distribution channel. CLI installation is served only through the Store source: `winget install --id 9P48Q1CXZ8KH --source msstore`. Direct or standalone installers, Authenticode and Azure Artifact Signing, and community `winget-pkgs` distribution are permanently out of scope.
-2. **Closures (not completions).** #9 (Direct code signing), #15 (WinGet community distribution) and the Direct distribution epic #4 are closed as not planned: zero third-party signing overhead, the Store signs the package, and `winget --source msstore` covers CLI installs. None of their acceptance criteria was met. #10 moves from #4 to the Store epic #5.
+2. **Closures (not completions).** #9 (Direct code signing), #15 (WinGet community distribution) and the Direct distribution epic #4 are closed as not planned: zero third-party signing overhead, the Store signs the package, and `winget --source msstore` covers CLI installs. They were not completed. #10 moves from #4 to the Store epic #5.
 3. **Scope narrowing.**
    - **#284 / 1.4.1 (Wave 1):** only the #284 repair plus 1.4.1 Microsoft Store release prep. No Direct-channel cleanup in Wave 1. The local unsigned x64 MSIX build is for owner pre-submission qualification in the Hyper-V VM `PodWin-WSLc-310`, not a public artifact.
    - **#265:** the channel matrix is Microsoft Store only; the Direct fake-journey requirement is dropped.
@@ -578,7 +578,7 @@ Casting record: `.squad/orchestration-log/` does not exist in this repository, s
 ### 2026-12-15: Pin the .NET SDK exactly (no roll-forward)
 
 **By:** Squad coordinator (CI blocker on PR #286; independent review required)
-**Status:** Proposed until the delta review approves
+**Status:** Accepted (the independent delta review approved `c7d07859` and the pin merged to `main` in `ce085a55`). The owner is asked to acknowledge the exact-SDK pin and the 11.0.0 runtime it keeps.
 
 The hosted `windows-2025-vs2026` image `20261213.340.1` preinstalled SDK 11.0.101 and dropped 11.0.100. `global.json` used `rollForward: latestPatch`, so CI resolved 11.0.101, whose bundled runtime pack is 11.0.1. `tools\Generate-ThirdPartyNotices.ps1 -Check` then reported `THIRD_PARTY_NOTICES.txt` stale (it records the 11.0.0 self-contained runtime) and the Native validation job stopped before any test ran.
 
