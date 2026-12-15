@@ -17,6 +17,7 @@ public static class ImageRowKeys
     public const string UsedByPrefix = "ImageUsedByAction_";
     public const string RemovePrefix = "ImageRemoveAction_";
     public const string TryInSandboxPrefix = "ImageTryInSandboxAction_";
+    public const string RunPrefix = "ImageRunAction_";
     public const string UsagePrefix = "ImageUsage_";
     public const string UsageCellPrefix = "ImageUsageCell_";
     public const string RepositoryCellPrefix = "ImageRepositoryCell_";
@@ -36,6 +37,7 @@ public static class ImageRowKeys
     public static string UsedBy(string key) => UsedByPrefix + key;
     public static string Remove(string key) => RemovePrefix + key;
     public static string TryInSandbox(string key) => TryInSandboxPrefix + key;
+    public static string Run(string key) => RunPrefix + key;
     public static string Usage(string key) => UsagePrefix + key;
     public static string UsageCell(string key) => UsageCellPrefix + key;
     public static string RepositoryCell(string key) => RepositoryCellPrefix + key;

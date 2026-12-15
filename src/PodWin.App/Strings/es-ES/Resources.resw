@@ -5837,4 +5837,28 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Se desconoce el resultado de la ejecución</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin perdió contacto con la operación. Revise Contenedores antes de intentar otra acción.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Id. de contenedor: {0}.</value></data>
+  <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
+  <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>
+  <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="ContainerRunDialog.AutomationProperties.Name" xml:space="preserve"><value>Ejecutar una imagen como contenedor</value></data>
+  <data name="ContainerRunUnavailable.Title" xml:space="preserve"><value>Ejecutar no está disponible</value></data>
+  <data name="ContainerRunImageLabel.Text" xml:space="preserve"><value>Imagen</value></data>
+  <data name="ContainerRunName.Header" xml:space="preserve"><value>Nombre del contenedor</value></data>
+  <data name="ContainerRunName.AutomationProperties.Name" xml:space="preserve"><value>Nombre del contenedor</value></data>
+  <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Argumentos</value></data>
+  <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Argumentos, uno por línea</value></data>
+  <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Un argumento por línea. Sin shell.</value></data>
+  <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publicar un puerto solo en este PC</value></data>
+  <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Activado</value></data>
+  <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Desactivado</value></data>
+  <data name="ContainerRunPublish.AutomationProperties.Name" xml:space="preserve"><value>Publicar un puerto solo en este PC</value></data>
+  <data name="ContainerRunHostAddress.Text" xml:space="preserve"><value>127.0.0.1</value></data>
+  <data name="ContainerRunHostAddress.AutomationProperties.Name" xml:space="preserve"><value>127.0.0.1, dirección del host fija solo para este PC</value></data>
+  <data name="ContainerRunHostPort.Header" xml:space="preserve"><value>Puerto del host</value></data>
+  <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Puerto del host en este PC</value></data>
+  <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Puerto del contenedor</value></data>
+  <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Puerto del contenedor, TCP</value></data>
+  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Problemas con la configuración de ejecución</value></data>
+  <data name="ImageRunAction.Text" xml:space="preserve"><value>Ejecutar…</value></data>
+  <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Ejecutar imagen como contenedor</value></data>
 </root>

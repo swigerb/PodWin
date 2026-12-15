@@ -5836,4 +5836,28 @@ ID: {1}
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>コンテナー実行の結果が不明です</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin は操作との接続を失いました。別の操作を試す前にコンテナーを確認してください。</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
+  <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
+  <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
+  <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
+  <data name="ContainerRunDialog.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
+  <data name="ContainerRunUnavailable.Title" xml:space="preserve"><value>実行は利用できません</value></data>
+  <data name="ContainerRunImageLabel.Text" xml:space="preserve"><value>イメージ</value></data>
+  <data name="ContainerRunName.Header" xml:space="preserve"><value>コンテナー名</value></data>
+  <data name="ContainerRunName.AutomationProperties.Name" xml:space="preserve"><value>コンテナー名</value></data>
+  <data name="ContainerRunArguments.Header" xml:space="preserve"><value>引数</value></data>
+  <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>引数 (1 行に 1 つ)</value></data>
+  <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>1 行に 1 つの引数。シェルは使用しません。</value></data>
+  <data name="ContainerRunPublish.Header" xml:space="preserve"><value>この PC のみに 1 つのポートを公開する</value></data>
+  <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>オン</value></data>
+  <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>オフ</value></data>
+  <data name="ContainerRunPublish.AutomationProperties.Name" xml:space="preserve"><value>この PC のみに 1 つのポートを公開する</value></data>
+  <data name="ContainerRunHostAddress.Text" xml:space="preserve"><value>127.0.0.1</value></data>
+  <data name="ContainerRunHostAddress.AutomationProperties.Name" xml:space="preserve"><value>127.0.0.1、ホスト アドレス (この PC に固定)</value></data>
+  <data name="ContainerRunHostPort.Header" xml:space="preserve"><value>ホスト ポート</value></data>
+  <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>この PC のホスト ポート</value></data>
+  <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>コンテナー ポート</value></data>
+  <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>コンテナー ポート (TCP)</value></data>
+  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>実行設定の問題</value></data>
+  <data name="ImageRunAction.Text" xml:space="preserve"><value>実行…</value></data>
+  <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
 </root>

@@ -2393,4 +2393,28 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Container run outcome is unknown</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin lost contact with the operation. Check Containers before trying another action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container ID: {0}.</value></data>
+  <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Run image</value></data>
+  <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
+  <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerRunDialog.AutomationProperties.Name" xml:space="preserve"><value>Run an image as a container</value></data>
+  <data name="ContainerRunUnavailable.Title" xml:space="preserve"><value>Run is unavailable</value></data>
+  <data name="ContainerRunImageLabel.Text" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerRunName.Header" xml:space="preserve"><value>Container name</value></data>
+  <data name="ContainerRunName.AutomationProperties.Name" xml:space="preserve"><value>Container name</value></data>
+  <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
+  <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, one per line</value></data>
+  <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>One argument per line. No shell.</value></data>
+  <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publish one port to this PC only</value></data>
+  <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="ContainerRunPublish.AutomationProperties.Name" xml:space="preserve"><value>Publish one port to this PC only</value></data>
+  <data name="ContainerRunHostAddress.Text" xml:space="preserve"><value>127.0.0.1</value></data>
+  <data name="ContainerRunHostAddress.AutomationProperties.Name" xml:space="preserve"><value>127.0.0.1, host address fixed to this PC only</value></data>
+  <data name="ContainerRunHostPort.Header" xml:space="preserve"><value>Host port</value></data>
+  <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Host port on this PC</value></data>
+  <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Container port</value></data>
+  <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Container port, TCP</value></data>
+  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Run settings problems</value></data>
+  <data name="ImageRunAction.Text" xml:space="preserve"><value>Run…</value></data>
+  <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Run image as a container</value></data>
 </root>
