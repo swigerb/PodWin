@@ -44,7 +44,8 @@ public static class RuntimeCapabilities
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 0, 5, 0);
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
-        new HashSet<int> { 26100, 26200, 26300 };
+        // QUALIFICATION-ONLY (#20, qual/arm64-wslc-probe): build 28000 (Windows 11 26H1, Snapdragon X2 ARM64) allowed. DO NOT MERGE.
+        new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
 
