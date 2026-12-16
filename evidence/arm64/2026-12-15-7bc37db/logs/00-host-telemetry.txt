@@ -1,0 +1,73 @@
+# Host telemetry (PodWin ARM64 Build 28000 qualification, probe branch)
+UTC:   2026-12-16T02:03:02.1178140Z
+Local: 2026-12-15T21:03:02.1197021-05:00  TZ=Eastern Standard Time
+
+## Repository
+HEAD (probe): 7bc37db2cfe5f38c4c23c67ffc933d357422aede
+Probe branch: origin/qual/arm64-wslc-probe = 7bc37db2cfe5f38c4c23c67ffc933d357422aede
+Probe parent (base dev): 7f62e6362dfcb808cf68feeff87a4cd308ab1c40
+Current origin/dev (moved since probe was cut; not used): 27aa168e5df842d549703c67d36e40e308fc8862
+Evidence branch: evidence/arm64-qual-7bc37db
+
+## Device / CPU
+Manufacturer: Microsoft Corporation
+Model: Surface Laptop for Business 15in 8th Ed Snapdragon
+SystemType: ARM64-based PC
+HypervisorPresent: True
+TotalPhysicalMemoryGB: 63.5
+CPU: Snapdragon X2 Elite @ 4.03 GHz | Qualcomm Technologies Inc | Cores 12 | Logical 12
+CPU VirtualizationFirmwareEnabled: True | SLAT: True
+Firmware: Microsoft Corporation 8.5140.155
+PROCESSOR_ARCHITECTURE: ARM64
+OSArchitecture: Arm64
+
+## Windows
+Caption: Microsoft Windows 11 Enterprise | EditionID: Enterprise | DisplayVersion: 26H1
+Build: 28000.3784 (BuildLabEx 28000.1.arm64fre.br_release.251103-1709)
+LastBoot UTC: 2026-12-15T17:27:47.0095810Z
+
+## C:\Windows\System32\wsl.exe --version
+WSL version: 3.1.0.0
+Kernel version: 6.18.64.2-1
+WSLg version: 1.0.79
+MSRDC version: 1.2.7391
+Direct3D version: 1.611.1-81528511
+DXCore version: 10.0.26100.1-240331-1435.ge-release
+Windows version: 10.0.28000.3784
+exit=0
+
+## C:\Program Files\WSL\wslc.exe version
+wslc 3.1.0.0
+exit=0
+WSL package: MicrosoftCorporationII.WindowsSubsystemForLinux 3.1.0.0 Arm64
+
+## C:\Program Files\dotnet\dotnet.exe --info (abridged: SDK, runtime env, host)
+.NET SDK:
+ Version:           11.0.100
+ Commit:            297acf930f
+ Workload version:  11.0.100-manifests.5d612b92
+ MSBuild version:   18.12.2-1.26529.118+297acf930
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.28000
+ OS Platform: Windows
+ RID:         win-arm64
+ Base Path:   C:\Program Files\dotnet\sdk\11.0.100
+
+.NET workloads installed:
+ [maui-windows]
+   Installation Source: VS 18.12.12412.261
+SDK: 11.0.100 [C:\Program Files\dotnet\sdk]
+
+## Display / appearance (DPI-aware, Windows PowerShell 5.1)
+Primary display physical: 3270x2180 | System DPI: 144 | Display scale: 150% | Effective logical: 2180x1453
+Screen: Primary=True Bounds=3270x2180 WorkingArea=3270x2108
+HighContrast dwFlags: 126 (HCF_HIGHCONTRASTON=1 -> False)
+TextScaleFactor: unset (100%)
+AppsUseLightTheme: 0 | SystemUsesLightTheme: 0 | EnableTransparency: 1 | ColorPrevalence: 0 -> Theme: Dark
+CurrentTheme: C:\Users\<user>\AppData\Local\Microsoft\Windows\Themes\Custom.theme
+HighContrast Scheme value: '' | Flags: 126
+DWM AccentColor: FFD47800 | ColorPrevalence: 0
+Developer Mode (AllowDevelopmentWithoutDevLicense): 1
+Per-monitor effective DPI (primary): 144 -> scale 150% -> logical 2180x1453NOTE: Run 1 (2026-12-15, 50c3759) measured 200% / 1635x1090. The display scale is now 150% (changed outside this run); effective logical >= 1920x1080, so the 1920x1080-gated lanes are eligible in Phase 2.

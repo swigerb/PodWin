@@ -1,0 +1,5 @@
+<LocalState>\logs <dir>
+<LocalState>\settings.json 567 bytes
+<LocalState>\settings.json.lock 0 bytes
+<LocalState>\logs\.writer.lock 0 bytes
+<LocalState>\logs\diagnostics.log 1737 bytes

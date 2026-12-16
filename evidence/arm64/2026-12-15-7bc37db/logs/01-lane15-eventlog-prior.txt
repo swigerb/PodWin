@@ -1,0 +1,38 @@
+# Lane 15 (run 1, 50c3759) prior-crash Event Viewer forensics
+Query UTC: 2026-12-16T02:04:48.6187797Z
+Window: Application log, providers .NET Runtime / Application Error / Windows Error Reporting / Application Hang, 2026-12-15T19:40:00.0000000Z .. 2026-12-15T20:05:00.0000000Z (local 14:40-15:05 EST); requested window 19:45-20:00Z widened by 5 min each side.
+Command: Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime','Application Error','Windows Error Reporting','Application Hang'; StartTime=<local 14:40>; EndTime=<local 15:05> }
+
+Get-WinEvent: No events were found that match the specified selection criteria.
+Matching events (all processes): 0
+
+Events mentioning PodWin: 0
+
+## Whole-day sweep (2026-12-15 local) for PodWin in Application log, any provider
+PodWin events on 2026-12-15: 0
+
+## WER report archive/queue entries for PodWin (names only)
+C:\ProgramData\Microsoft\Windows\WER\ReportArchive: 0 PodWin entries
+C:\ProgramData\Microsoft\Windows\WER\ReportQueue: 0 PodWin entries
+C:\Users\<user>\AppData\Local\Microsoft\Windows\WER\ReportArchive: 0 PodWin entries
+C:\Users\<user>\AppData\Local\Microsoft\Windows\WER\ReportQueue: 0 PodWin entries
+C:\Users\<user>\AppData\Local\CrashDumps: 0 PodWin entries
+
+## Log coverage check (proves the empty result is not a retention gap)
+Application log: RecordCount=14436 MaxSizeBytes=20971520 Mode=Circular
+Oldest Application event UTC: 2026-07-29T04:07:14.3099285Z
+Application events of ANY provider in 19:40-20:05Z: 2 (providers: Microsoft-Windows-RestartManager=2)
+Most recent '.NET Runtime' event (any process): 2026-12-15T16:47:56.5507299Z Id 1000
+Most recent 'Application Error' event (any process): 2026-12-03T23:41:39.4262672Z Id 1000
+Most recent 'Windows Error Reporting' event (any process): 2026-12-15T21:28:12.5293615Z Id 1001
+
+## Interpretation (facts only)
+- Run 1 lane 15 (PodWin PID 23500, NativeSmoke, -ContainerActions -PseudoLocale) ran 19:50:04.63Z..19:50:37.17Z and failed: "Timed out waiting for the PageTitle bounds, window bounds, and Frame status to remain stable after Root.Loaded during initial shell readiness." WindowCloseDiagnostic State=<unavailable>.
+- The owner Snipping Tool capture (created 19:50:34.56Z) falls inside that window and shows PodWin's CrashReporter dialog: "PodWin ran into an unexpected error and must close. A diagnostic entry could not be saved. ..."
+- The only lanes that intentionally request a crash dialog (20 CrashPreview-Saved, 21 CrashPreview-Unavailable) started at 19:53:16Z and 19:53:20Z, ~3 minutes later, so the dialog was not the crash preview.
+- No .NET Runtime / Application Error / WER record exists for PodWin (log coverage starts 2026-07-29, so this is not a retention gap). src/PodWin.App/CrashReporter.cs Report() always ends in `finally { Environment.Exit(1); }` after the dialog, and tools/Test-Startup.ps1:2203-2208 force-stops a PodWin process that has not exited (`Stop-Process -Id $process.Id -Force`); neither path lets the CLR reach its own unhandled-exception event (.NET Runtime 1026 / Application Error 1000). The exception type and stack are therefore NOT recoverable from Windows logs, and NativeSmoke has no diagnostics directory (hence "could not be saved").
+
+## Prior screenshot
+Source: %USERPROFILE%\Pictures\Screenshots\Screenshot 2026-12-15 145034.png (Snipping Tool auto-save; created 2026-12-15T19:50:34.5641879Z; SHA-256 1BDE7119BD920B984DA38A8C4AFE2658A666FDF48848A709B8F026F1C32F372D; OneDrive Pictures redirect: not present).
+Evidence copy: screenshots/lane15-prior-crash-2026-12-15.png (top 72 px band blacked out because the background Copilot app text contained a local user path; dialog pixels unaltered).
+Verdict: YES - it shows PodWin's CrashReporter task dialog (title "PodWin", error icon, "PodWin ran into an unexpected error and must close." / "A diagnostic entry could not be saved. Check disk space and folder permissions for local app data, then restart PodWin.", single Close button).

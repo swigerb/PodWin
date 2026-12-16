@@ -1,0 +1,68 @@
+# Teardown and baseline integrity verification
+UTC 2026-12-16T02:50:16.3104140Z
+
+## 1. PodWin processes before uninstall: 0
+## 2. Package before: MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc Arch=Arm64 Version=1.4.1.0 InstallLocation=C:\Users\<user>\AppData\Local\Temp\pwi2
+   Remove-AppxPackage MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc: done; Get-AppxPackage *PodWin* count now = 0
+   LocalState package data folder exists after uninstall: False
+   podwin-mcp.exe execution alias exists after uninstall: False
+   unpacked layout %TEMP%\pwi2 removed: True
+## 3. Run-created PodWin storage
+   %USERPROFILE%\.podwin exists: False (B2 residue removed at 02:40Z; see logs/03b)
+   %TEMP%\pwq-sess exists: False
+## 4. Post-run WSL / WSLc state
+   wsl --list --verbose:
+     Windows Subsystem for Linux has no installed distributions.
+     You can resolve this by installing a distribution with the instructions below:
+     
+     Use 'wsl.exe --list --online' to list available distributions
+     and 'wsl.exe --install <Distro>' to install.
+   exit=-1
+   wslc system session list:
+     ID        Creator PID   Display Name
+   exit=0
+   vmmem/vmwp processes: 0
+   %LOCALAPPDATA%\wslc exists: False
+## 5. Settings restored
+   HighContrast dwFlags=126 (baseline 126); scheme='' (baseline ''); TextScaleFactor=unset (baseline unset)
+   AppsUseLightTheme=0 SystemUsesLightTheme=0
+   Custom.theme SHA-256=61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916 (baseline backup 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916)
+   PodWin MCP: package uninstalled; last settings.json before uninstall had AgentSandboxes.Enabled=false, AllowedHosts=[] (logs/05-podwin-diagnostics/settings.json)
+
+## 6. Diff against logs/00-baseline-sessions.txt
+| Item | Baseline (02:03:47Z) | Post-run (02:50Z) | Intact |
+|---|---|---|---|
+| WSL distros (wsl --list --verbose) | none ("has no installed distributions", exit=-1) | none (identical text, exit=-1) | yes |
+| WSLc sessions (wslc system session list) | header only | header only | yes |
+| PodWin package | not installed | not installed (Remove-AppxPackage) | yes |
+| %USERPROFILE%\.podwin | absent | absent | yes |
+| Package LocalState | absent | absent | yes |
+| VM processes (vmmem/vmwp) | n/a (none observed) | 0 | yes |
+| %LOCALAPPDATA%\wslc (default CLI session storage) | not checked at baseline | absent | (no default session ever created) |
+baseline_sessions intact: YES. Disposable artifacts remaining: none (no disposable session, container, image or network was ever created; see 03b).
+
+## 7. Process watcher (Win32_Process poll ~150 ms; verbatim, redacted)
+WATCH START 2026-12-16T02:32:43.7408788Z (Win32_Process poll ~150 ms; names wsl*, wslc*, wslhost, wslrelay, wslservice, vmmem*, PodWin*)
+EXISTING pid=19776 ppid=2152 name=wslservice.exe cmd=
+NEW 2026-12-16T02:32:58.5989178Z pid=28200 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwi2\PodWin.exe" 
+NEW 2026-12-16T02:33:00.9526450Z pid=2700 ppid=28200 name=wslc.exe cmd=
+EXIT 2026-12-16T02:33:01.2429257Z pid=2700 name=wslc.exe
+NEW 2026-12-16T02:34:57.6262146Z pid=2880 ppid=28200 name=wsl.exe cmd=
+NEW 2026-12-16T02:34:57.6315496Z pid=19836 ppid=2880 name=wsl.exe cmd=
+EXIT 2026-12-16T02:34:57.8988369Z pid=2880 name=wsl.exe
+EXIT 2026-12-16T02:34:57.9109792Z pid=19836 name=wsl.exe
+NEW 2026-12-16T02:38:37.6297282Z pid=4956 ppid=13436 name=wslc.exe cmd=
+EXIT 2026-12-16T02:38:37.8573848Z pid=4956 name=wslc.exe
+EXIT 2026-12-16T02:40:18.7542682Z pid=28200 name=PodWin.exe
+NEW 2026-12-16T02:41:55.8703716Z pid=8132 ppid=24616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" system session enter --name podwin-arm64-qual C:\Users\<user>\AppData\Local\Temp\pwq-sess
+EXIT 2026-12-16T02:41:56.1303591Z pid=8132 name=wslc.exe
+NEW 2026-12-16T02:43:46.4270748Z pid=2636 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwi2\PodWin.exe" 
+NEW 2026-12-16T02:43:49.7082049Z pid=14244 ppid=2636 name=wslc.exe cmd=
+EXIT 2026-12-16T02:43:49.9478271Z pid=14244 name=wslc.exe
+NEW 2026-12-16T02:46:49.7234616Z pid=10744 ppid=19188 name=PodWin.McpServer.exe cmd="C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe" --pipe PodWin.AgentMcp.Store.<per-launch-pipe-redacted> --app-executable C:\Users\<user>\AppData\Local\Temp\pwi2\PodWin.exe
+EXIT 2026-12-16T02:46:52.7164080Z pid=10744 name=PodWin.McpServer.exe
+NEW 2026-12-16T02:49:24.6019438Z pid=12084 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwi2\PodWin.exe" 
+EXIT 2026-12-16T02:49:24.6184890Z pid=2636 name=PodWin.exe
+EXIT 2026-12-16T02:49:36.6091298Z pid=12084 name=PodWin.exe
+WATCH STOP 2026-12-16T02:50:21.9463877Z
+Watcher note: attempt-1 holder wslc pid 27348 (02:40:55Z) is absent from the watcher log; it most likely exited within one poll interval (inference). Short-lived wslc/wsl children with empty cmd= are PodWin discovery/prerequisite reads (ppid = PodWin pid) or this run's labeled read-only listings.

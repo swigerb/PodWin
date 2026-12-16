@@ -1,0 +1,36 @@
+# baseline_sessions (read-only; captured before any real WSLc action in run 2)
+UTC: 2026-12-16T02:03:47.5517577Z
+
+## Pre-read process snapshot (wsl*/wslc*/vmmem*)
+
+## C:\Windows\System32\wsl.exe --list --verbose
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+exit=-1
+
+## C:\Program Files\WSL\wslc.exe system session list --format json
+Option name was not recognized for the current command: '--format'
+
+Usage:  wslc system session list [options]
+
+Run 'wslc system session list --help' for more information.
+exit=1
+
+## C:\Program Files\WSL\wslc.exe system session list (table)
+ID        Creator PID   Display Name
+exit=0
+
+## PodWin package / local state presence
+Get-AppxPackage MightyB.PodWin: not installed
+%USERPROFILE%\.podwin exists: False
+Package LocalState exists: False
+
+## Post-read process snapshot
+wslservice pid=19776 start=n/a
+
+NOTE: wslservice pid=19776 did not exist in the pre-read snapshot; it was started by this read-only baseline query itself (wsl.exe --list / wslc session list).
+NOTE: wslc 3.1.0 "system session list" does not accept --format; the table form is the authoritative read-only listing. Header only => zero WSLc sessions.
+baseline_sessions = { WSL distros: none; WSLc sessions: none; PodWin package: not installed; %USERPROFILE%\.podwin: absent }

@@ -1,0 +1,12 @@
+# Lane 15 rerun - Event Viewer / WER after the hands-off rerun and the diagnostic launch
+Query UTC: 2026-12-16T02:13:46.6846846Z
+Command: Get-WinEvent -FilterHashtable @{ LogName='Application'; ProviderName='.NET Runtime','Application Error','Windows Error Reporting','Application Hang'; StartTime=2026-12-16T02:10:30Z (local) }
+Events since rerun start (any process): 0
+Application events of any provider mentioning PodWin since rerun start: 0
+C:\ProgramData\Microsoft\Windows\WER\ReportArchive: 0 PodWin entries
+C:\ProgramData\Microsoft\Windows\WER\ReportQueue: 0 PodWin entries
+C:\Users\<user>\AppData\Local\Microsoft\Windows\WER\ReportArchive: 0 PodWin entries
+C:\Users\<user>\AppData\Local\Microsoft\Windows\WER\ReportQueue: 0 PodWin entries
+C:\Users\<user>\AppData\Local\CrashDumps: 0 PodWin entries
+Per-lane runner check (in 01-lane15-rerun.txt): "### EVENT LOG ...: 0 event(s)".
+Explanation: CrashReporter.Report ends with Environment.Exit(1) (src/PodWin.App/CrashReporter.cs), and Test-Startup.ps1:2203-2208 force-stops a PodWin that has not exited, so the CLR never raises its own unhandled-exception event; no WER report or dump is produced. The exception was recovered via EventPipe instead (01-lane15-rerun.txt, Phase 1.3b).

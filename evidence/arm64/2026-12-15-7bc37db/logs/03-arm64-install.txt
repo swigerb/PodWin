@@ -1,0 +1,31 @@
+# Phase 3.1 - Install the exact Phase 2 ARM64 Store MSIX (developer-mode registration of the unpacked, unsigned package)
+UTC: 2026-12-16T02:32:15.9912020Z
+Package: %TEMP%\pws2\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix SHA-256 61E95FC3865660D3FFC5E68E8D85D17BAABF28E0F6B0620FAC5B9F1E40BD9466
+Pre-install Get-AppxPackage -Name MightyB.PodWin: not installed
+## makeappx: C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\arm64\makeappx.exe unpack /p <msix> /d %TEMP%\pwi2 /o
+Extracting file zh-TW\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwi2\zh-TW\Microsoft.UI.Xaml.Phone.dll.mui
+
+Package extraction succeeded.
+
+exit=0
+## Add-AppxPackage -Register %TEMP%\pwi2\AppxManifest.xml (Developer Mode on; non-elevated; no certificate install needed)
+Add-AppxPackage: success
+## Get-AppxPackage -Name MightyB.PodWin
+Name              : MightyB.PodWin
+Publisher         : CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166
+Architecture      : Arm64
+Version           : 1.4.1.0
+PackageFullName   : MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc
+PackageFamilyName : MightyB.PodWin_d0y5j9g26c5nc
+IsDevelopmentMode : True
+SignatureKind     : None
+Status            : Ok
+InstallLocation   : C:\Users\<user>\AppData\Local\Temp\pwi2
+AUMID: MightyB.PodWin_d0y5j9g26c5nc!App
+PodWin.exe SHA-256 in layout: 42D84909D5B2A3EA1142C5DFBEBC2CA9CBA528C59AFF1978B209BA111C5FDF80
+PodWin.exe PE machine: 0xAA64 (ARM64)
+PodWin.exe is the .NET apphost stub, so its hash is identical to the NativeSmoke payload's PodWin.exe; the managed entry assembly differs:
+  Store layout PodWin.dll SHA-256 D24ADB3DC442DBF2D8EFF4C5BFFF71405248AF9E955125A4FA586BE2F25720D9
+  NativeSmoke   PodWin.dll SHA-256 3B38995FAF37B6A0D2E458E864B7FC39D87BF01794C3EE5BCAD48171D05F135F
+  Store PodWin.dll contains the NativeSmoke argument literal '--native-smoke-container-actions': False (NativeSmokeRuntime.cs is excluded outside NativeSmoke)
+Channel: Store (package identity MightyB.PodWin; Store-only distribution; no Direct/Velopack/WinGet path used)

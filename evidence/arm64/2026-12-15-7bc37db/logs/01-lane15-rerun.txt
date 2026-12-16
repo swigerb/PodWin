@@ -1,0 +1,51 @@
+# Phase 1.3 - Lane 15 hands-off isolated rerun at probe 7bc37db2cfe5f38c4c23c67ffc933d357422aede (NativeSmoke ARM64 payload)
+Conditions: single lane, no other lane or build running, no keyboard/mouse input from the agent or owner during the run; harness = tools\Test-Startup.ps1 at the probe SHA via Windows PowerShell 5.1 -NoProfile -NonInteractive -STA. A transient runner (deleted afterwards) only captured stdout/stderr, passively enumerated top-level windows every 250 ms (EnumWindows; no input, no focus change), took a PrintWindow capture of any visible #32770 dialog owned by the PodWin.exe under test, and queried the Application event log after the lane.
+Display at run time: 3270x2180 @ 150% (2180x1453 effective), Dark, HighContrast off, TextScale 100%.
+
+====================================================================================================
+### LANE 15-191-ContainerActions-Pseudo-isolated
+### COMMAND: powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\ci\arm64-native-smoke\PodWin.exe -ContainerActions -PseudoLocale -EvidenceDirectory C:\Users\<user>\AppData\Local\Temp\pwn\artifacts\qual\ns2\15-191-ContainerActions-Pseudo-isolated
+### START UTC 2026-12-16T02:10:39.9375783Z
+### STDOUT
+PASS: NativeSmoke compiled runtime boundary.
+Started PodWin PID 15284: C:\Users\<user>\AppData\Local\Temp\pwn\artifacts\ci\arm64-native-smoke\PodWin.exe
+### STDERR
+Timed out waiting for the PageTitle bounds, window bounds, and Frame status to remain stable after Root.Loaded during initial shell readiness.
+WindowCloseDiagnostic; Label=startup smoke failure; State=<unavailable>; ItemStatus=<unavailable>
+Startup smoke failed during initial shell readiness; exception details were withheld.
+SmokeScriptLine=461; HResult=-2146233087; Type=RuntimeException; InnerType=System.Management.Automation.RuntimeException
+### EXIT 1
+### END UTC 2026-12-16T02:11:15.7064717Z DURATION_S 35.8
+### CRASH-DIALOG WATCH (passive EnumWindows poll every 250 ms for visible #32770 windows owned by this PodWin.exe): 
+DIALOG DETECTED UTC 2026-12-16T02:10:45.8823954Z hwnd=0x5305B2 class=#32770 title='PodWin' pids=15284 screenshot=15-191-ContainerActions-Pseudo-isolated-dialog-1.png PrintWindow=True 822x496
+### EVENT LOG (.NET Runtime/Application Error/WER/Application Hang during lane): 0 event(s)
+
+
+## Summary (lane / result / exit / seconds / crash dialogs / crash events / arguments)
+15-191-ContainerActions-Pseudo-isolated	FAIL	1	35.8	dialogs=1	events=0	-ContainerActions -PseudoLocale
+
+Verdict for the rerun: FAIL, reproduced hands-off. PodWin PID 15284 showed the CrashReporter dialog ("PodWin ran into an unexpected error and must close." / "A diagnostic entry could not be saved. ...") at 02:10:45.88Z, ~6 s after the lane started; the harness then timed out at "initial shell readiness" exactly as in run 1 (same stderr, same SmokeScriptLine=461). Screenshot: screenshots/lane15-rerun.png. No desktop interaction occurred, so run 1's failure was not caused by desktop interference.
+
+====================================================================================================
+# Phase 1.3b - ONE diagnostic launch to recover the exception (forensics, not a retry of the lane)
+Why: Windows logs hold no record of the exception (see 01-lane15-rerun-eventlog.txt), and NativeSmoke has no diagnostics directory. The CLR's built-in EventPipe file output was enabled with environment variables only; no code, harness, setting, or timeout was changed.
+Command (transient script, deleted): ProcessStartInfo %TEMP%\pwn\artifacts\ci\arm64-native-smoke\PodWin.exe with the exact arguments Test-Startup.ps1:1073,1080-1081 passes for -ContainerActions -PseudoLocale, UseShellExecute=false, RedirectStandardError=true; on the first visible #32770 dialog, PostMessage WM_CLOSE (the TaskDialog sets TDF_ALLOW_DIALOG_CANCELLATION) so CrashReporter reaches Environment.Exit(1) and EventPipe flushes.
+Launch UTC 2026-12-16T02:12:13.8816060Z: PodWin.exe --native-smoke-container-actions --native-smoke-pseudo-locale
+Env: DOTNET_EnableEventPipe=1 DOTNET_EventPipeConfig=Microsoft-Windows-DotNETRuntime:0x8000:5 (Exception keyword, verbose) DOTNET_EventPipeOutputPath=%TEMP%\pwp-l15diag.nettrace
+PID 928
+Crash dialog #32770 observed at +0.3 s; sending WM_CLOSE (dialog allows cancellation) so CrashReporter reaches Environment.Exit(1) and EventPipe flushes.
+Exit code: 1 at UTC 2026-12-16T02:12:14.9769868Z
+PodWin stderr: []
+nettrace bytes: 871634
+Exception events recovered from the nettrace (UTF-16 payload strings, in order):
+  System.ArgumentException: "The container-actions native smoke scenario runs alone."
+  System.TypeInitializationException: "The type initializer for 'PodWin.App.NativeSmokeRuntime' threw an exception."
+(The nettrace itself is not committed: it is an 871,634-byte binary that embeds the full local command line and user path.)
+
+## Root cause (source, probe SHA; identical at main 50c3759 and dev 27aa168e)
+- tools/Test-Startup.ps1:391 maps the bound pair 'ContainerActions+PseudoLocale' to the ContainerActions scenario (added in e8b37d1, 2026-12-04, "pin native smoke acceptance gaps").
+- tools/Test-Startup.ps1:1073 sets --native-smoke-container-actions and :1080-1081 appends --native-smoke-pseudo-locale.
+- src/PodWin.App/NativeSmokeRuntime.cs:394-396 (3746d57/9a3f0f1, 2026-12-03) throws ArgumentException("The container-actions native smoke scenario runs alone.") when container-actions is combined with ANY other --native-smoke- argument.
+- The throw happens in the static initializer NativeSmokeRuntime.Instance { get; } = FromArguments(Environment.GetCommandLineArgs()) (NativeSmokeRuntime.cs:258), on the first use of the type during Program.Main startup: either NativeSmokePseudoLocale.ApplyFromArguments (Program.cs:46 -> NativeSmokePseudoLocale.cs:11) or AppServices.Create (Program.cs:88 -> AppServices.cs:63). Which one runs first was not instrumented. Both catch blocks report DiagnosticEvent.StartupCrash through a sink that cannot save (LocalDiagnostics(null) at Program.cs:53-54, or the empty NativeSmoke storage paths at AppServices.cs:37-38) -> "A diagnostic entry could not be saved." The window never becomes ready and the harness times out at initial shell readiness. The 0.3 s time to the dialog in the direct launch is consistent with a pre-window startup crash.
+- Classification: deterministic harness/payload contract mismatch in test-only code. NativeSmokeRuntime.cs is compiled only in the NativeSmoke configuration (src/PodWin.App/PodWin.App.csproj:56-57 removes it elsewhere), so Store/Release builds cannot hit it. It is architecture-independent (pure argument validation), so x64 would fail identically. No CI workflow runs -ContainerActions (git grep in .github/workflows: no match).
+- Tracking: open issue #191 gap 1 ("-ContainerActions -PseudoLocale was never run natively") predicts a LATER English-text comparison failure (Test-Startup.ContainerActions.ps1:97); this run shows the lane never gets that far because the payload rejects the argument pair first. Recommend a #191 comment rather than a duplicate issue (draft in the report).
