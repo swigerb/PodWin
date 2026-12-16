@@ -865,6 +865,18 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Open (non-blocking).** Add the R11 mark-seen follow-up test and the throwing-subscriber test from the design/reviews; owner native checks remain required for real WSLc emission and cleanup, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast and light/dark themes.
 - **Evidence boundary.** Synthetic/fake source and test evidence only; no real WSLc, native UI, Narrator, keyboard, 200% text, high contrast, ARM64 or Store validation ran.
 
+### 2026-12-16: 1.5.0 release preparation: version, Store notes and pins
+
+**By:** Squad coordinator (independent exact-head reviews: Ripley approved with non-blocking notes, twice, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Brett, with Store-copy author Lambert, updated the 1.5.0 Store package set atomically across 23 files. Directory.Build.props writes product version `1.5.0` and `Package.appxmanifest` writes Store package version `1.5.0.0`. What's new is one paragraph per locale, at most 1,500 characters: final lengths are de-DE 1361, en-US and `store-listing.md` 1209, es-ES 1475, fr-FR 1326 and ja-JP 652. The listing matches en-US; previous 1.4.1 text is retained under "Previous release notes (1.4.1)", and locale hashes are pinned in `VersionPinContractTests`.
+- **Review trail.** Ripley's first exact-head review of `568ef266153a5644e1f3551a53fff5b3e530cfb3`, patch-id `7329c18cc77d7de46b92a062434ec7cf8b43d4d5`, integrated as `455af1fa`, found N1 (development.rst BOM), N2 (the fr-FR "(0 conteneurs)" example) and N3 (jargon). The polish commit `2fc2afde50abf18f7d674ff0ab7025263fe5e396`, patch-id `6571f987584f5e3ff35a3abf50814ea5ef03950b`, integrated as `c2b04e8b`, fixed the BOM and copy, and the optional 299 commit `83737ebb4530d9a745d97af88ef9cbb21ffe85fe`, patch-id `1b5928d25e4fee98236a2872eefe5d65066a512e`, integrated as `e577f11a`, added the final note.
+- **Delta review.** Ripley's two-commit delta review approved both exact heads with notes. Its focused recipe passed 108/108 at each head, and the StoreStartup lane passed 19/19; five of six mutants went RED, while the BOM-stripped development.rst mutant survived because no test pins the BOM.
+- **Open (non-blocking).** No test pins the development.rst BOM. The [299] Store sentence does not say the failure status appears only while no sandbox is listed. The S1 flyout sentence and the S2 footer and lifecycle summary depend on those slices landing, so strip those sentences and refresh all hashes and counts if either slice is cut.
+- **Release-note honesty.** The Store listing keeps ordinary container Run locked, sandbox egress off, and Arm64 evidence to the checked qualification text; it makes no ordinary-x64 Run, 200% text, high-contrast, Narrator, WACK or Store-certification claim. The 1.5.0 isolation text says isolation is not independently qualified and no secure-isolation or reclaimed-byte claim is made. Non-English locales are machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Evidence boundary.** Text and pin changes only; the coordinator's integrated-tree full Core suite and both App builds are recorded in the promotion PR. Release, tag, publication, Store submission and Partner Center steps remain owner-only.
+
 ## Governance
 
 - All meaningful changes require team consensus
