@@ -79,7 +79,35 @@ public sealed partial class ContainerRunConfiguration
     public ContainerHealthCheck? HealthCheck { get; init; }
 }
 
-public sealed record RunConfigurationError(string Field, string Message);
+/// <summary>Stable category for errors reachable from the ordinary Run form; other sites stay Unspecified.</summary>
+public enum RunConfigurationErrorCode
+{
+    Unspecified,
+    NameRequired,
+    NameInvalid,
+    CommandArgumentEmpty,
+    CommandArgumentInvalid,
+    ImageDangling,
+    ImageDigestRequired,
+    ImageReferenceMismatch,
+    ImageReferenceInvalid,
+    SessionInvalid,
+    FieldNotSupported,
+    PortsTooMany,
+    PortMappingRequired,
+    PortHostAddressNotLoopback,
+    PortHostPortOutOfRange,
+    PortContainerPortOutOfRange,
+    PortRangeNotSupported,
+    PortProtocolNotSupported,
+    CapabilityUnavailable,
+    ClientVersionUnreviewed
+}
+
+public sealed record RunConfigurationError(
+    string Field,
+    string Message,
+    RunConfigurationErrorCode Code = RunConfigurationErrorCode.Unspecified);
 
 /// <summary>In-memory preview only. Never log or persist arguments, which may contain secrets.</summary>
 public sealed class ContainerRunPreview

@@ -46,24 +46,29 @@ public static partial class ContainerRunCommandBuilder
         if (mode is not (ContainerCreationMode.Create or ContainerCreationMode.Run))
             errors.Add(new(nameof(mode), "Select create or run."));
         if (session.Id < 0 || !IsToken(session.Name) || session.Name.StartsWith('-'))
-            errors.Add(new(nameof(session), "Select an exact existing session."));
+            errors.Add(new(nameof(session), "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid));
         if (!ImageReferenceValidator.IsValid(configuration.Image))
-            errors.Add(new(nameof(configuration.Image), "Use a lowercase image path with an optional registry/port, tag, or sha256 digest."));
+            errors.Add(new(nameof(configuration.Image), "Use a lowercase image path with an optional registry/port, tag, or sha256 digest.",
+                RunConfigurationErrorCode.ImageReferenceInvalid));
         if (configuration.Name is { } name &&
             (name.Length == 0 || !char.IsAsciiLetterOrDigit(name[0]) ||
              name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '.' or '-'))))
-            errors.Add(new(nameof(configuration.Name), "Use an alphanumeric first character, followed by letters, digits, _, . or -."));
+            errors.Add(new(nameof(configuration.Name), "Use an alphanumeric first character, followed by letters, digits, _, . or -.",
+                RunConfigurationErrorCode.NameInvalid));
         if (command is null)
-            errors.Add(new(nameof(configuration.Command), "Provide an argv list, or an empty list to use the image command."));
+            errors.Add(new(nameof(configuration.Command), "Provide an argv list, or an empty list to use the image command.",
+                RunConfigurationErrorCode.CommandArgumentInvalid));
         else
             for (var index = 0; index < command.Length; index++)
                 if (command[index] is null || command[index].Contains('\0') || !IsWellFormedPath(command[index]) ||
                     (index == 0 && string.IsNullOrWhiteSpace(command[index])))
-                    errors.Add(new($"Command[{index}]", "Provide a nonempty executable and NUL-free arguments."));
+                    errors.Add(new($"Command[{index}]", "Provide a nonempty executable and NUL-free arguments.",
+                        RunConfigurationErrorCode.CommandArgumentInvalid));
         if (mode == ContainerCreationMode.Create && configuration.Detach)
             errors.Add(new(nameof(configuration.Detach), "Detach is available only for run, not create."));
         if (ports is null)
-            errors.Add(new(nameof(configuration.Ports), "Provide a port list, or an empty list."));
+            errors.Add(new(nameof(configuration.Ports), "Provide a port list, or an empty list.",
+                RunConfigurationErrorCode.PortMappingRequired));
         else
             for (var index = 0; index < ports.Length; index++)
             {
@@ -77,7 +82,8 @@ public static partial class ContainerRunCommandBuilder
                         (port.ContainerPortEnd ?? port.ContainerPort) - port.ContainerPort ||
                     port.Protocol is not (ContainerPortProtocol.Tcp or ContainerPortProtocol.Udp) ||
                     !IsIpAddress(port.HostAddress))
-                    errors.Add(new($"Ports[{index}]", "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP."));
+                    errors.Add(new($"Ports[{index}]", "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.",
+                        RunConfigurationErrorCode.PortMappingRequired));
             }
         if (environment is null)
             errors.Add(new(nameof(configuration.Environment), "Provide an environment list, or an empty list."));
@@ -221,16 +227,18 @@ public static partial class ContainerRunCommandBuilder
         }
         foreach (var reason in RuntimeCapabilities.Evaluate(
             capabilities, RuntimeOperation.ContainerCreateStartStopDelete).UnavailableReasons)
-            AddCapabilityError(nameof(capabilities), reason);
+            AddCapabilityError(nameof(capabilities), reason, RunConfigurationErrorCode.CapabilityUnavailable);
         if (configuration.Gpus is not null)
             foreach (var reason in RuntimeCapabilities.Evaluate(capabilities, RuntimeOperation.Gpu).UnavailableReasons)
                 if (!errors.Any(error => error.Field == nameof(configuration.Gpus) && error.Message == reason))
                     errors.Add(new(nameof(configuration.Gpus), reason));
         if (!RuntimeCapabilities.IsReviewedClientVersion(capabilities.ClientVersion))
-            AddCapabilityError(nameof(capabilities.ClientVersion), "CLI preview requires a reviewed WSLc client version.");
+            AddCapabilityError(nameof(capabilities.ClientVersion), "CLI preview requires a reviewed WSLc client version.",
+                RunConfigurationErrorCode.ClientVersionUnreviewed);
 
-        void AddCapabilityError(string field, string reason)
+        void AddCapabilityError(string field, string reason, RunConfigurationErrorCode code)
         {
+            var first = errors.Count;
             errors.Add(new(field, reason));
             foreach (var additionalField in AdditionalOptionFields(configuration))
                 errors.Add(new(additionalField, reason));
@@ -260,6 +268,8 @@ public static partial class ContainerRunCommandBuilder
                 errors.Add(new(nameof(configuration.Gpus), reason));
             if (health is not null)
                 errors.Add(new(nameof(configuration.HealthCheck), reason));
+            for (var index = first; index < errors.Count; index++)
+                errors[index] = errors[index] with { Code = code };
         }
 
         List<string> arguments = [];

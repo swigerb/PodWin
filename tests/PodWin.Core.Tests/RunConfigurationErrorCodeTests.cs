@@ -53,7 +53,7 @@ public sealed class RunConfigurationErrorCodeTests
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired),
         new(() => Run(Cfg(nullPorts: true)), "Ports",
             "Provide a port list, or an empty list.", RunConfigurationErrorCode.PortMappingRequired),
-        new(() => Run(Cfg(ports: [Port(address: "bad")])), "Ports[0]", CanonicalPort,
+        new(() => Run(Cfg(ports: [Port(address: "bad")])), "Ports[0]", canonicalPort,
             RunConfigurationErrorCode.PortMappingRequired),
         new(() => Run(Cfg(ports: [Port(address: "0.0.0.0")])), "Ports[0].HostAddress",
             "Bind to the exact IPv4 loopback address.", RunConfigurationErrorCode.PortHostAddressNotLoopback),
@@ -69,7 +69,7 @@ public sealed class RunConfigurationErrorCodeTests
             "Ports[0].Protocol", "Only TCP is supported.", RunConfigurationErrorCode.PortProtocolNotSupported)
     ];
 
-    private const string CanonicalPort =
+    private const string canonicalPort =
         "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.";
 
     private static ContainerRunConfiguration Cfg(

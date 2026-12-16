@@ -114,23 +114,23 @@ public static class OrdinaryContainerRunPolicy
 
         AddUnsupportedFieldErrors(configuration, errors);
         if (string.IsNullOrEmpty(configuration.Name))
-            errors.Add(new(nameof(configuration.Name), "A container name is required."));
+            errors.Add(new(nameof(configuration.Name), "A container name is required.", RunConfigurationErrorCode.NameRequired));
 
         if (command is not null)
             for (var index = 0; index < command.Length; index++)
                 if (command[index]?.Length == 0)
-                    errors.Add(new($"Command[{index}]", "Command elements cannot be empty."));
+                    errors.Add(new($"Command[{index}]", "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty));
 
         var port = ValidatePorts(ports, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
-            errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row."));
+            errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling));
         if (!ImageUsage.IsFullDigest(image.Id))
-            errors.Add(new(nameof(configuration.Image), "Use an image row with a full digest."));
+            errors.Add(new(nameof(configuration.Image), "Use an image row with a full digest.", RunConfigurationErrorCode.ImageDigestRequired));
         if (!string.Equals(configuration.Image, imageReference, StringComparison.Ordinal))
-            errors.Add(new(nameof(configuration.Image), "Use the exact image row reference."));
+            errors.Add(new(nameof(configuration.Image), "Use the exact image row reference.", RunConfigurationErrorCode.ImageReferenceMismatch));
         if (string.IsNullOrEmpty(target.Name))
-            errors.Add(new("Target", "Select an exact existing session."));
+            errors.Add(new("Target", "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid));
 
         var plan = errors.Count == 0
             ? new OrdinaryContainerRunPlan(
@@ -205,7 +205,7 @@ public static class OrdinaryContainerRunPolicy
                 property.GetValue(configuration),
                 property.GetValue(defaults),
                 property.PropertyType))
-                errors.Add(new(property.Name, "Field is not supported in this version"));
+                errors.Add(new(property.Name, "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported));
         }
     }
 
@@ -246,7 +246,7 @@ public static class OrdinaryContainerRunPolicy
         if (ports is null)
             return null;
         if (ports.Length > 1)
-            errors.Add(new(nameof(ContainerRunConfiguration.Ports), "Only one port mapping is supported."));
+            errors.Add(new(nameof(ContainerRunConfiguration.Ports), "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany));
 
         OrdinaryRunPort? result = null;
         for (var index = 0; index < ports.Length; index++)
@@ -255,39 +255,45 @@ public static class OrdinaryContainerRunPolicy
             var field = $"Ports[{index}]";
             if (port is null)
             {
-                errors.Add(new(field, "Provide a port mapping."));
+                errors.Add(new(field, "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired));
                 continue;
             }
 
             var valid = true;
             if (!string.Equals(port.HostAddress, "127.0.0.1", StringComparison.Ordinal))
             {
-                errors.Add(new(field + ".HostAddress", "Bind to the exact IPv4 loopback address."));
+                errors.Add(new(field + ".HostAddress", "Bind to the exact IPv4 loopback address.",
+                    RunConfigurationErrorCode.PortHostAddressNotLoopback));
                 valid = false;
             }
             if (port.HostPort is null or < 1 or > 65535)
             {
-                errors.Add(new(field + ".HostPort", "Provide a host port from 1 through 65535."));
+                errors.Add(new(field + ".HostPort", "Provide a host port from 1 through 65535.",
+                    RunConfigurationErrorCode.PortHostPortOutOfRange));
                 valid = false;
             }
             if (port.HostPortEnd is not null)
             {
-                errors.Add(new(field + ".HostPortEnd", "Host port ranges are not supported."));
+                errors.Add(new(field + ".HostPortEnd", "Host port ranges are not supported.",
+                    RunConfigurationErrorCode.PortRangeNotSupported));
                 valid = false;
             }
             if (port.ContainerPort is < 1 or > 65535)
             {
-                errors.Add(new(field + ".ContainerPort", "Provide a container port from 1 through 65535."));
+                errors.Add(new(field + ".ContainerPort", "Provide a container port from 1 through 65535.",
+                    RunConfigurationErrorCode.PortContainerPortOutOfRange));
                 valid = false;
             }
             if (port.ContainerPortEnd is not null)
             {
-                errors.Add(new(field + ".ContainerPortEnd", "Container port ranges are not supported."));
+                errors.Add(new(field + ".ContainerPortEnd", "Container port ranges are not supported.",
+                    RunConfigurationErrorCode.PortRangeNotSupported));
                 valid = false;
             }
             if (port.Protocol != ContainerPortProtocol.Tcp)
             {
-                errors.Add(new(field + ".Protocol", "Only TCP is supported."));
+                errors.Add(new(field + ".Protocol", "Only TCP is supported.",
+                    RunConfigurationErrorCode.PortProtocolNotSupported));
                 valid = false;
             }
 
