@@ -28,7 +28,12 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         if ($name -eq 'LOGONSERVER') { $value = $value.TrimStart('\') }
         if ($value.Length -lt 3) { continue }
         # A separator run also matches the JSON-escaped and forward-slash forms; the anchors keep a value from matching inside a longer word.
-        $pattern = '(?<!\w)' + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + '(?!\w)'
+        # A profile-style path value must end at a separator, delimiter or end of text, so another profile folder that shares its prefix (alice.CORP, alice smith\x) falls to the Users collapse.
+        # Whitespace ends it only when the next word has no separator, so "C:\Users\alice failed" is redacted but "C:\Users\alice smith\x" is collapsed.
+        $tail = if ($name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP') { '(?=[\\/]|$|["'';,)\r\n]|\s(?![^\s\\/]*[\\/]))' } else { '(?!\w)' }
+        # A user name that equals the Users folder must not consume that folder in other users' paths.
+        $lead = if ($value -ieq 'Users') { '(?<![:$][\\/]+)' } else { '' }
+        $pattern = '(?<!\w)' + $lead + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + $tail
         $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
     }
     $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
@@ -43,8 +48,9 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
                 [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
                 [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
         }
-        $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:[\\/]+Users[\\/]+[^\\/\r\n]+[\\/]+', '<USERS>\<redacted>\')
-        $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:[\\/]+Users[\\/]+[^\\/\r\n]+(?=\r|\n|$)', '<USERS>\<redacted>')
+        $users = '(?i)(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
+        $Text = [regex]::Replace($Text, $users + '[\\/]+', '<USERS>\<redacted>\')
+        $Text = [regex]::Replace($Text, $users + '(?=\r|\n|$)', '<USERS>\<redacted>')
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
         }
@@ -103,7 +109,8 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $provider = $null
     $drive = $null
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref] $provider, [ref] $drive)
-    if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path)) { throw $unsafePath }
+    # A colon after the drive qualifier names an NTFS stream; 248 characters is the .NET Framework directory limit.
+    if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path) -or $path.LastIndexOf(':') -gt 1 -or $path.Length -ge 248) { throw $unsafePath }
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
     $stream = [System.IO.File]::Open(
         $path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
