@@ -808,6 +808,63 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Coordinator decisions (autopilot; the owner may overrule).** The synthetic `HCS_E_SERVICE_NOT_AVAILABLE` failure through PodWin's own path is the gate, diagnostics record HResult `none`, and no dismiss action is offered. #300 remains open as Refs only.
 - **Evidence boundary.** Synthetic command failures only prove this path; real WSLc emission of the token is unproven. No cause or reboot claim is made. Real x64 and ARM64 capture, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast, and light and dark themes remain owner checks. Non-English strings are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed.
 
+### 2026-12-16: 1.5.0 same-day drive: owner directive, parallel writers and lockouts
+
+**By:** Owner direction, recorded by the Squad coordinator: "I only see Parker and our main session running. Why do we not have others working the backlog of issues? We need to release 1.5.0 today."
+**Status:** Accepted
+
+- **Owner directive.** The owner's earlier request was to archive old sessions associated with PodWin, work the backlog with multiple Squad agents visible in the GitHub Copilot app, merge PRs as needed and work toward a new release version.
+- **Archive and coordination.** The 25 old PodWin sessions show `archived: true`; the app or owner set that state because the coordinator archive tool refuses sessions it did not create. This drive relaxes the one-development-writer rule for file-disjoint slices in private clones with push disabled and the noreply identity. Independent exact-head review remains required for every slice; a rejected author is locked out of that artifact.
+- **Integration.** The coordinator integrated sequentially by cherry-pick, compared `git patch-id --stable` with the reviewed value and ran the full Core suite plus Release and NativeSmoke App builds with `-warnaserror` on the integrated tree before pushing. Pushes to `dev` are batched because a push cancels the in-progress CI run on that ref.
+- **Lockouts.** Parker was locked out of 299-A and 299-B: Ripley rejected his 299-A inventory-read blocker and later rejected 299-B for missing test pins, with Ash revising 299-A and Dallas adding the 299-B tests. Dallas was locked out of S2: both reviewers rejected the original. Ash was locked out of the S2 revision: Lambert rejected it. The S2 outcome is recorded in its own entry.
+- **Deferred.** 1.6.0 holds #301 S4 (logs Stop drain), #289 S2, #265 pins, #287 S2b, #57 L2 to L5, #288 (retire Direct and winget), #258, #260, #262, #295 item 5, and the recorded non-blocking test follow-ups.
+- **Owner-only.** The owner alone tags `v1.5.0` on reviewed `main`, approves the `direct-release` environment, publishes the GitHub release, dispatches `store-publish.yml` from `main`, handles Partner Center submission and milestone moves, decides #288, closes owner-gated issues and runs the real-host/native checks for #148, #91, #92, #20 and #153 plus Narrator, 200% text and high contrast for #299, #300 and #301.
+- **Open (non-blocking).** `.github/copilot-instructions.md` still says `Program.Main` must run Velopack first, which contradicts the Store-only decision of 2026-12-15; the owner decides whether to correct it.
+- **Evidence boundary.** This record contains coordinator decisions and reviewed source/test/build evidence only; no release, tag, publication or certification is claimed.
+
+### 2026-12-16: #300 follow-up N2 landed
+
+**By:** Squad coordinator (independent exact-head review: Ripley approved with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Ash revised the stale VM-unavailable flag v2. Review head `99ffaf3e2fdb104f2bf78e081c768f47cb25389a` moved `sessionVmUnavailable = false;` ahead of the Run-confirmed target check in `SessionLaunchFlowViewModel`; it is cleared after consent and before changed-target handling, while the launch reset and `NotifyState` positions remain unchanged. Integrated into dev as `77ee5fd6`; patch-id `4ae1d1c7a85bc71b36e555083a0bab0ad7e673cd`.
+- **Review trail.** Reviewer Ripley approved head `99ffaf3e`; Ripley's five-class focused run passed 324/324. Five of his six mutants went RED (M1 to M4 and M6); M5, which lets a declined consent clear the VM-unavailable text, survived. The 106 test count is the size of the mutant filter, not an author run. The reviewer did not run the full Core suite; the author ran 8,251/8,251 on the first revision, which the reviewer did not reproduce.
+- **Open (non-blocking).** N1: replace or supplement the whitespace-stripped source pin with the behavioral retry sequence and rename or split the test. N2: pin that ConsentDeclined and a cancel before the action keep the VM-unavailable status text; M5 survives. N3: optional hardening for the residual stale path through Failed plus a throwing consent callback; low priority and not a release regression.
+- **Evidence boundary.** No real WSLc, VM, ARM64, native UI, Narrator or Store validation ran; no GitHub action or push was performed by the review.
+
+### 2026-12-16: #301 S3 landed: image consent usage wording
+
+**By:** Squad coordinator (independent exact-head reviews: Lambert approve; Ripley approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Dallas added `ImageUsageText.Format` and made remove, force, multi-image and prune consent use the shared usage formatting. The resource diff is eight value edits: the five `ImagesMutationFieldContainers` field labels, including en-US `Container usage`, plus three de-DE usage sentences. The other 17 of the 25 key and locale values were already exact. All five locale files retain 2,052 keys. Review head `c58c1f2881b789133e94d271ec1383bdf6207da7` is integrated into dev as `c58c1f28`.
+- **Review trail.** Lambert matched all 25 key/locale values 25/25 and approved the source accessibility and wrapping path; Dallas's final full Core run passed 8,258/8,258 and 15 tests failed on BASE with the intended RED assertions. Ripley approved the 594-test focused lane and both App builds, and all six of six listed mutants went RED on the revised source.
+- **Open (non-blocking).** Add a de-DE consent culture case for 1,234 grouping; volume consent still prints a raw count and remains outside S3.
+- **Evidence boundary.** No real WSLc, Docker Desktop, ARM64, app launch, native UI, Narrator, keyboard-only dialog traversal, high-contrast or 200% German/French wrapping check ran; source wrapping is not native layout proof.
+
+### 2026-12-16: #301 S1 landed: owned-session flyout actions gated by retained state
+
+**By:** Squad coordinator (independent exact-head reviews: Lambert and Ripley approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Dallas narrowed v1 after the coordinator found its over-broad `None && resolvedRequest != legacyRequest` normalization could hide Create for first-run customized settings. V2 head `d23893b3c69806b608b65afe1a8f383829e1751f`, tree `c910edb8777465e76666ef7aa08f4cf46f1f5ae4`, uses `RetainedSessionRequestResolution.StorageReadFailed`: successful null reads remain `None`, while a thrown read normalizes probe `None` to `Unknown`. Integrated into dev as `a52a7b5b`; patch-id `0ef82ca27f98e6e1095714cefd3dfefb10a83c95`.
+- **Review trail.** Lambert approved the retained-state UX matrix and focus order with notes. Ripley's focused run passed 311/311; ten of his eleven mutants R1 to R11 went RED, while R3 survived because the presenter passing `false` instead of `StorageReadFailed` was not pinned.
+- **Open (non-blocking).** Pin the presenter `StorageReadFailed` branch or failed-read probe Unknown behavior; use direct calls instead of reflection for `ResolveWithStatus`; recheck the cancellation lambda's close/disposed guard; and consider terminal retry status for a caller cancellation that leaves an initial Unknown state showing as Checking.
+- **Evidence boundary.** The reviewers ran focused lanes; no native WinUI focus/UIA, Narrator, keyboard-only navigation, light/dark/high-contrast visual check, real WSLc, ARM64 or Store behavior was exercised. The integrated-tree full Core suite is the coordinator's gate and is recorded in the promotion PR.
+
+### 2026-12-16: #299 landed: failed Agent Sandbox create is reported once and shown as fixed text
+
+**By:** Squad coordinator (independent exact-head reviews: Parker original rejected; Ash revision approved with notes; Lambert 299-B approve with notes; Ripley 299-B stack approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Parker's first 299-A head `3cf00640b603abf5e9fc276c936dae9589c76237` was rejected by Ripley because it added an unauthorized inventory read that changed the human create path and could fail successful creates. Parker was locked out. Ash's revision head `d9e4f915f14395f9de19c7c9244070c5b6258278`, tree `d29e91ca7530ffe18211c5a51a1a6ea4f7e74a29`, patch-id `1ef72e0a61c3de51d5faa29474ee5d22461802d2`, removed that read and retained report-once semantics. It is integrated into dev as `2e8ed858`.
+- **What changed.** Parker's 299-B head `7a3f8147757c20464fcb733c3c1ed67c7608c947`, patch-id `4d3bb9834bab7ed02c345145e8193dd6c90a3994`, integrated as `0c6ac02d`, was rejected by Ripley for missing test pins only: the supersede contract and one more pin. Dallas added head `36598119ab6dd1af97493e899e77c5a0ec02e386`, patch-id `144fbed868753171333b7ac44773c07309d62feb`, integrated as `5365df0f`.
+- **Binding contract.** `SandboxFailureOperation.AgentCreate` is appended, and the failure is reported once after cleanup and before the rethrow only for failures MCP maps to `SandboxOperationFailed`. Consent, capability, busy, not-found, TTL, token and output-budget refusals, timeout, caller cancellation and `ObjectDisposedException` are excluded. No inventory read is added and the human create path is unchanged. `DiagnosticEvent.AgentSandboxCreateFailed` is appended as 30. The App has a separate create-failure counter that never increments consent `Revision`; the fixed signal is non-blocking under `globalGate`, announces once with catch-up, and is superseded by newer success. The two fixed keys, `AgentSandboxesCreateFailed` and `AgentSandboxesCreateFailedDetail`, exist in all five locales with 2,054 keys each, BOM and CRLF preserved.
+- **Review trail.** Ripley approved the revised 299-A exact head with notes; the 299-B production head was production-approved and its test delta was re-reviewed as approved with notes. The final six-class focused gate passed 147/147, and the 299-A filter passed 203/203. Mutant R11, dropping the mark-seen `Math.Max`, survived and remains a cheap follow-up test.
+- **English copy.** `AgentSandboxesCreateFailed`: "PodWin could not finish creating the sandbox." `AgentSandboxesCreateFailedDetail`: "PodWin did not add an active sandbox to the Agent Sandboxes list."
+- **Open (non-blocking).** Add the R11 mark-seen follow-up test and the throwing-subscriber test from the design/reviews; owner native checks remain required for real WSLc emission and cleanup, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast and light/dark themes.
+- **Evidence boundary.** Synthetic/fake source and test evidence only; no real WSLc, native UI, Narrator, keyboard, 200% text, high contrast, ARM64 or Store validation ran.
+
 ## Governance
 
 - All meaningful changes require team consensus
