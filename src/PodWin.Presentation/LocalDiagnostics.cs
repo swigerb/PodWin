@@ -13,7 +13,7 @@ public enum DiagnosticEvent
     ShutdownTeardownStarted, ShutdownSandboxesClosed, ShutdownOwnerPhaseCompleted, ShutdownServicesDisposed,
     ShutdownServicesTimedOut, ShutdownWindowClosed, ShutdownExitCompleted,
     SandboxStorageInventoryFailed, SandboxStorageRemoved, SandboxStorageRemovalIncomplete,
-    SandboxStorageRemovalFailed, SessionCreateRefused, SessionVmUnavailable
+    SandboxStorageRemovalFailed, SessionCreateRefused, SessionVmUnavailable, AgentSandboxCreateFailed
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

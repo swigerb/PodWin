@@ -172,7 +172,7 @@
                               Visibility="{x:Bind ViewModel.HasLastActionError, Mode=OneWay}"
                               AutomationProperties.AutomationId="AgentSandboxesActionErrorDetail">
                         <TextBlock Text="{x:Bind ViewModel.LastActionErrorDetail, Mode=OneWay}"
-                                   FontFamily="{StaticResource PodWinMonospaceFont}" TextWrapping="Wrap"
+                                   Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True"
                                    AutomationProperties.AutomationId="AgentSandboxesLastActionDetail" />
                     </Expander>

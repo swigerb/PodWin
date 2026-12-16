@@ -5858,4 +5858,6 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Image als Container ausführen</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Im Browser öffnen</value></data>
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Schließen</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin konnte die Erstellung der Sandbox nicht abschließen.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin hat der Liste Agent-Sandboxes keine aktive Sandbox hinzugefügt.</value></data>
 </root>

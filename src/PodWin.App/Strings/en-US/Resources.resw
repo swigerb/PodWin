@@ -2442,4 +2442,6 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Run image as a container</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Open in browser</value></data>
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Close</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin could not finish creating the sandbox.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin did not add an active sandbox to the Agent Sandboxes list.</value></data>
 </root>

@@ -160,7 +160,7 @@ public sealed class SessionLaunchVmUnavailableTests
                 Assert.NotEqual(englishMessage, copy.Value);
         }
 
-        Assert.All(keySets, keys => Assert.Equal(2052, keys.Count));
+        Assert.All(keySets, keys => Assert.Equal(2054, keys.Count));
         Assert.All(keySets, keys => Assert.True(keySets[0].SetEquals(keys), "All locale key sets must match."));
     }
 

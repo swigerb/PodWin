@@ -5890,4 +5890,6 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Exécuter l'image comme conteneur</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Ouvrir dans le navigateur</value></data>
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Fermer</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin n'a pas pu terminer la création du bac à sable.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent.</value></data>
 </root>

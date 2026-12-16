@@ -102,6 +102,9 @@ public sealed class AgentSandboxesPageSourceContractTests
             (string?)detail.Attribute("Visibility"));
         Assert.Contains(detail.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("Text") == "{x:Bind ViewModel.LastActionErrorDetail, Mode=OneWay}");
+        var detailText = Assert.Single(detail.Descendants(ui + "TextBlock"));
+        Assert.Equal("{StaticResource BodyTextBlockStyle}", (string?)detailText.Attribute("Style"));
+        Assert.Null(detailText.Attribute("FontFamily"));
         var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs").ReplaceLineEndings("\n");
         Assert.Contains(
             "public static InfoBarSeverity ActionSeverity(bool hasError) =>\n" +

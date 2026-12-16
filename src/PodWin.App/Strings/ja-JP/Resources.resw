@@ -5889,4 +5889,6 @@ ID: {1}
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>ブラウザーで開く</value></data>
   <data name="ContainerRunResultClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin はサンドボックスの作成を完了できませんでした。</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin はエージェント サンドボックスの一覧にアクティブなサンドボックスを追加しませんでした。</value></data>
 </root>

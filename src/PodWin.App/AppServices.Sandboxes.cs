@@ -43,7 +43,9 @@ internal static partial class AppServices
         services.AddSingleton<ISandboxManager>(provider => new WslcSandboxManager(
             provider.GetRequiredService<ISandboxOwnerScopeFactory>(),
             provider.GetRequiredService<SandboxRuntimeServices>(),
-            TimeProvider.System, new SandboxFailureReporter(provider.GetRequiredService<LocalDiagnostics>())));
+            TimeProvider.System, new SandboxFailureReporter(
+                provider.GetRequiredService<LocalDiagnostics>(),
+                provider.GetRequiredService<AgentSandboxSession>())));
         services.ForwardSandboxUserOperations();
         services.ForwardHumanSandboxTrialConfirmation<WinUiSandboxConsent>();
         services.AddTransient<HumanSandboxTrialViewModel>();
@@ -77,10 +79,17 @@ internal static partial class AppServices
         return services;
     }
 
-    private sealed class SandboxFailureReporter(LocalDiagnostics diagnostics) : ISandboxFailureReporter
+    private sealed class SandboxFailureReporter(
+        LocalDiagnostics diagnostics, AgentSandboxSession session) : ISandboxFailureReporter
     {
         public void Report(SandboxFailureOperation operation, int errorCode)
         {
+            if (operation == SandboxFailureOperation.AgentCreate)
+            {
+                diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);
+                session.ReportCreateFailure();
+                return;
+            }
             var diagnostic = operation switch
             {
                 SandboxFailureOperation.Notification => DiagnosticEvent.SandboxNotificationFailed,

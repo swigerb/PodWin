@@ -5890,4 +5890,6 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Ejecutar imagen como contenedor</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Abrir en el explorador</value></data>
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin no pudo terminar de crear el espacio aislado.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin no agregó ningún espacio aislado activo a la lista Espacios aislados de agentes.</value></data>
 </root>

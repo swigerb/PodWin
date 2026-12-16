@@ -61,10 +61,24 @@ public sealed class RetainedSandboxStorageWiringTests
     {
         var names = Enum.GetNames<DiagnosticEvent>();
         Assert.Equal(["SandboxStorageInventoryFailed", "SandboxStorageRemoved",
-            "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed"], names[^6..^2]);
+            "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed"], names[^7..^3]);
         var reporter = SourceTree.Read(@"src\PodWin.Presentation\RetainedSandboxStorageDiagnostics.cs");
         Assert.DoesNotContain("SandboxId", reporter, StringComparison.Ordinal);
         Assert.DoesNotContain("Bytes", reporter, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AgentCreateReporterRecordsThenSignalsWithoutRuntimePayload()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs");
+        Assert.Contains("SandboxFailureOperation.AgentCreate", source, StringComparison.Ordinal);
+        Assert.Contains("diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);",
+            source, StringComparison.Ordinal);
+        Assert.Contains("session.ReportCreateFailure();", source, StringComparison.Ordinal);
+        Assert.Contains(
+            "new SandboxFailureReporter(\n                provider.GetRequiredService<LocalDiagnostics>(),\n" +
+            "                provider.GetRequiredService<AgentSandboxSession>())",
+            source.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 
     [Fact]
