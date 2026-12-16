@@ -721,6 +721,30 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Open (non-blocking, planned 287-S2b):** a wrong second use of a label inside one clause still passes (only the first use is checked), and the distinct-label test misses a duplicate that differs only by capitalization or by a dash bullet.
 - The localized texts are not native-speaker reviewed and non-English packaging stays OFF (#57); nothing here proves a localized UI.
 
+### 2026-12-16: Owner decisions D1 to D6, release v1.4.1 published, x64 and ARM64 probes
+
+**By:** Squad coordinator, recording owner decisions given on 2026-12-16
+**Status:** Accepted
+
+- **v1.4.1 GitHub release published as latest** after the owner approved the `direct-release` environment (run 49712825956). The notes say the Microsoft Store is the supported channel, the Setup, Portable and Velopack files are unsigned open-source builds, and the Store build's hands-on WSLc 3.1.0 smoke was pending certification. The owner's Store-installed 1.4.0 still shows the 1.4.0 "unreviewed WSLc client" block; that is the #284 bug, fixed in 1.4.1 and not yet delivered by the Store.
+- **D1 (#57): ENABLE de-DE, es-ES, fr-FR and ja-JP in 1.5.0.** This reverses "English-only until native-speaker review". The owner directs verification with Google Translate, Bing and any other free resource. Plan: a read-only machine-translation verification pass, corrections reviewed independently, the new #282 S2 keys included, Arm64 and Direct claims updated in all five locales with #20 and #288, then the `PodWinApprovedLocales` flip with tests, manifest qualifiers and docs. The release notes and Store text must say the translations are machine-verified and agent-reviewed, not native-speaker reviewed. Layout at 200% text, high contrast and long German and French strings is an owner check on the release candidate.
+- **D2 (#152), D5 (#151), D6 (#150): moved to the new 1.6.0 milestone.** No code or gate changes.
+- **D3 (#19):** deny-all by default with per-destination user approval; starter list GitHub, PyPI, NuGet and npm hosts; no private or enterprise destinations in the first release. `SandboxEgressFeature.IsEnabled` stays false until Phase R and the owner's explicit flip.
+- **D4: x64 qualification probe approved**, run on the owner's own PC (no VM). Branch `qual/x64-wslc-probe` at `36833b73e2f9366a2b47da782ed4a895aa11b523` (DO NOT MERGE, no PR): current dev plus `SupportsContainerRun` and `OrdinaryRunRelease.Production` switched on, so the Run wizard (#153) can be qualified; #91 and #92 need no probe change. The unsigned x64 Store MSIX was built from it (SHA-256 `8034E7442B52415D1AD3BACE7F2E6206614C32CB303A707633B976F8A97C174F`). The owner runbook is `C:\PodWinQual\PodWin-Owner-Runbook-1.5.0.md`.
+- **ARM64 Run 3 and Run 3b evidence** (`evidence/arm64-qual-7856028`): Run 3 failed because of the host (pending reboot, `HCS_E_SERVICE_NOT_AVAILABLE`); after a reboot Run 3b reports B2 to B7 PASS on build 28000 with WSLc 3.1.0. An independent review of that evidence (approve with notes, 0 blockers; seven low or informational privacy findings, no secret) precedes any enablement. The narrow enablement is ARM64 together with build 28000 only (#20). A further probe `qual/arm64-wslc-probe-run4` at `932c30bfe85286b3325d3f4abeb5e47940edf976` (DO NOT MERGE) adds the Run wizard so Run 4 can close Run 3b's CLI-fixture caveat; the prompt for the ARM64 agent is `C:\PodWinQual\PodWin-ARM64-Run4-agent-prompt.md`. New issues from the review: #299, #300, #301.
+- **#14 approved and closed** by the owner.
+- Evidence boundary: nothing here proves a localized UI, a real x64 run of the Run wizard, #91, #92 or #148, or a Store-signed ARM64 package.
+
+### 2026-12-16: #282 S2 landed: localized Run field validation text
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The Run dialog now shows localized validation text for each `RunConfigurationErrorCode` instead of the English Core `Message`: a presentation mapper (`RunFieldErrorText`) maps codes to `ContainerRunError<Code>` resource keys (unknown or `Unspecified` codes fall back to a generic key and never throw), drops the redundant `NameInvalid` after `NameRequired` and `PortMappingInvalid` beside a specific port error, and de-duplicates by localized text. The view model exposes `ErrorMessages`, the dialog binds it, and the live region follows it. 21 new keys in all five locale files (2,051 keys each). Production is about 67 lines; the full Core suite passed 8060/8060 for the author and the reviewer; both App builds are clean; the PRI and payload gates pass. `PodWinApprovedLocales` is unchanged (en-US only) and no locale is enabled by this slice. Author: new PodWin Builder session `45c80236`.
+- **Translations.** The reviewer back-translated all 84 non-English strings and cross-checked them with the free MyMemory engine: none wrong or inverted; five terminology or style notes. They are machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Open (non-blocking, goes into the #57 localization slice):** (1) the English `PortMappingRequired` text ("Enter both a host port and a container port.") does not describe either Core site that emits it (neither is reachable from the form); suggested "Add a port mapping." in all five locales; (2) five survivors change a string's meaning without failing a test (the tests pin keys, tokens and negations, not en-US content, quantifiers or the lower bound 1): add exact-text pins; (3) the raise order of `Errors` and `ErrorMessages` is unpinned; (4) fr, es and ja terminology notes (for example fr "port hôte" versus the field label "Port de l’hôte").
+- Evidence boundary: source, resource and build level on x64 only. No running dialog, Narrator, 200% text, high contrast, wrapping of the longer German and French text, native-speaker review, ARM64 or real WSLc was exercised (#57, #223).
+
 ## Governance
 
 - All meaningful changes require team consensus
