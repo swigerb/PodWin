@@ -3003,6 +3003,37 @@ public sealed class DocsContractTests
         return files.ToArray();
     }
 
+    [Fact]
+    public void WindowsBuildThresholdAndReviewedBuildLiteralsLiveOnlyInRuntimeCapabilities()
+    {
+        var root = Root();
+        var literal = new Regex(@"(?<![\d.])(26100|26200|26300|28000)(?!\d)", RegexOptions.CultureInvariant);
+        // Explicit smoke fakes that pin a fixture host build; they gate nothing.
+        var smokeFixtures = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            @"src\PodWin.App\NativeSmokeRuntime.cs",
+            @"src\PodWin.App\NativeSmokeSdkPrerequisiteProbe.cs"
+        };
+        var offenders = new List<string>();
+        var core = Path.Combine("src", "PodWin.Core", "RuntimeCapabilities.cs");
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(root, file);
+            var segments = relative.Split(Path.DirectorySeparatorChar);
+            if (segments.Contains("bin") || segments.Contains("obj") ||
+                relative.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) ||
+                relative.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(relative, core, StringComparison.OrdinalIgnoreCase) || smokeFixtures.Contains(relative))
+                continue;
+            if (literal.IsMatch(SourceTree.StripCommentsAndLiterals(File.ReadAllText(file))))
+                offenders.Add(relative);
+        }
+
+        Assert.True(offenders.Count == 0,
+            "Windows build literals must be defined only in RuntimeCapabilities: " + string.Join(", ", offenders));
+        Assert.Matches(literal, SourceTree.ReadCode(core));
+    }
+
     private static string Root()
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

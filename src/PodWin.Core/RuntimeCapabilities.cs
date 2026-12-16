@@ -48,6 +48,9 @@ public static class RuntimeCapabilities
         new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
+    // The human sandbox trial stays limited to the builds qualified before build 28000 joined the reviewed set.
+    private static readonly HashSet<int> humanSandboxTrialWindowsBuilds =
+        new HashSet<int> { 26100, 26200, 26300 };
 
     public static bool IsReviewedClientVersion(string? version) =>
         WslcVersionUnavailableReason(version, "WSLc client") is null;
@@ -209,6 +212,10 @@ public static class RuntimeCapabilities
     /// <summary>Informational only; never a gate. True for a build at or above 26100 outside the reviewed set.</summary>
     public static bool IsNewerWindowsBuildThanTested(int? build) =>
         build is int value && value >= firstSdkWindowsBuild && !reviewedWslc305WindowsBuilds.Contains(value);
+
+    /// <summary>True only for the Windows builds the human sandbox trial is qualified on.</summary>
+    public static bool IsHumanSandboxTrialWindowsBuild(int? build) =>
+        build is int value && humanSandboxTrialWindowsBuilds.Contains(value);
 
     internal static bool IsWslc305OnlySdkWindowsBuild(int? value) =>
         value is int build && wslc305OnlySdkWindowsBuilds.Contains(build);

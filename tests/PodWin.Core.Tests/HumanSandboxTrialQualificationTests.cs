@@ -119,6 +119,21 @@ public sealed class HumanSandboxTrialQualificationTests
     }
 
     [Theory]
+    [InlineData(RuntimeArchitecture.Arm64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 19045)]
+    public void UnsupportedChannelIsReportedBeforeAnOutOfSetHost(RuntimeArchitecture architecture, int build)
+    {
+        foreach (var store in new[] { false, true })
+        {
+            var provider = new DiscoveredHumanSandboxTrialAvailability(
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                architecture, RuntimeChannelOf(store), false);
+            Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, provider.Evaluate()!.Reason);
+        }
+    }
+
+    [Theory]
     [InlineData(26100)]
     [InlineData(26200)]
     [InlineData(26300)]

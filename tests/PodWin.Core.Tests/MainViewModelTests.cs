@@ -322,6 +322,36 @@ public sealed class MainViewModelTests
     }
 
     [Fact]
+    public async Task WindowsBuildNoticeAloneReplacesAClientNoticeOnRediscoveryAndOrderIsClientThenBuild()
+    {
+        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var older = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var responses = new Queue<CommandResult>([new(0, older, ""), new(0, newer, ""), new(0, newer, "")]);
+        int? build = 28100;
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(responses.Dequeue()))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites(),
+            readWindowsBuild: () => build);
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+        Assert.True(model.IsRuntimeVersionNoticeOpen);
+        Assert.StartsWith("PodWin has not been tested on Windows build 28100.", model.RuntimeVersionNoticeMessage);
+        Assert.DoesNotContain("WSLc", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
+
+        build = 26300;
+        await model.DiscoverCommand.ExecuteAsync(null);
+        Assert.True(model.IsRuntimeVersionNoticeOpen);
+        Assert.StartsWith("WSLc 3.1.0 is newer", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("Windows build", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
+
+        build = 28100;
+        await model.DiscoverCommand.ExecuteAsync(null);
+        var message = model.RuntimeVersionNoticeMessage;
+        Assert.True(message.IndexOf("WSLc 3.1.0", StringComparison.Ordinal) <
+            message.IndexOf("Windows build 28100", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task BelowFloorClientShowsUnsupportedWarningWithoutTheNotice()
     {
         var model = new MainViewModel(
