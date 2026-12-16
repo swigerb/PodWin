@@ -67,8 +67,7 @@ public static partial class ContainerRunCommandBuilder
         if (mode == ContainerCreationMode.Create && configuration.Detach)
             errors.Add(new(nameof(configuration.Detach), "Detach is available only for run, not create."));
         if (ports is null)
-            errors.Add(new(nameof(configuration.Ports), "Provide a port list, or an empty list.",
-                RunConfigurationErrorCode.PortMappingRequired));
+            errors.Add(new(nameof(configuration.Ports), "Provide a port list, or an empty list.", RunConfigurationErrorCode.PortMappingRequired));
         else
             for (var index = 0; index < ports.Length; index++)
             {
@@ -83,7 +82,7 @@ public static partial class ContainerRunCommandBuilder
                     port.Protocol is not (ContainerPortProtocol.Tcp or ContainerPortProtocol.Udp) ||
                     !IsIpAddress(port.HostAddress))
                     errors.Add(new($"Ports[{index}]", "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.",
-                        RunConfigurationErrorCode.PortMappingRequired));
+                        RunConfigurationErrorCode.PortMappingInvalid));
             }
         if (environment is null)
             errors.Add(new(nameof(configuration.Environment), "Provide an environment list, or an empty list."));
