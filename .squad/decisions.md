@@ -681,6 +681,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   - A push to `dev` cancels the in-progress CI run, so approved slices are batched and a push waits for the previous run to finish.
 - **Evidence boundary.** Nothing above was run against real WSLc, a native UI Automation lane, ARM64 hardware or the Store. The Store, Partner Center, accessibility sign-off and real x64 and ARM64 proof remain owner-only gates.
 
+### 2026-12-16: #293 S1 landed: failing native-smoke lanes write a local redacted failure record
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- `tools\Test-Startup.ps1` now writes a local JSON failure record (exception chain with types, messages and stack traces, scenario, phase and exit codes) when a native-smoke lane fails, under `%LOCALAPPDATA%` or at `-FailureRecordPath`. The console output of the catch is unchanged apart from one `FailureRecord=<name>; Sha256=<hash>` line, and the existing pins that withhold exception messages from the console and CI logs stay green. A passing lane writes nothing. The record is never uploaded and never printed.
+- The record redacts the current user, computer and domain values and collapses `Users\<name>` paths. The reviewer proved it on a real failing child harness in Windows PowerShell 5.1 and with 24 mutants (20 killed). It was not run on a real native lane, a CI runner, ARM64 or a lane that fails inside UI Automation.
+- **Known gaps, to fix before any record is committed under `evidence/`** (the reviewer's notes 1 to 3, tracked on #293): the `Users` collapse is case-sensitive, so other users' names in lower or upper case paths leak; JSON-escaped (`\\`) paths are not redacted; profile values match as raw substrings with no path boundary (a short USERPROFILE can mangle a path, a whitespace-only value replaces spaces). Also open: USERDNSDOMAIN and LOGONSERVER are not redacted, message size is unbounded, `-FailureRecordPath` is not validated, and four test gaps (empty value, placeholder step, forward-slash path, exit code) have surviving mutants. A secret placed in an exception message is recorded verbatim (intended boundary, to be documented). Until the gaps are fixed, treat a record as local-only and review it before sharing.
+- The diff was about 420 lines (tests about 340), above the roughly 300 line stop; it was disclosed and accepted as one concern.
+
 ## Governance
 
 - All meaningful changes require team consensus
