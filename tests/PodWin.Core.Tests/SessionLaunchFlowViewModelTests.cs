@@ -320,6 +320,78 @@ public sealed class SessionLaunchFlowViewModelTests
         Assert.Equal([new Call("reconnect", request, request, null)], actions.Calls);
     }
 
+    [Fact]
+    public async Task MutantR5CreateHostSignalIsEvaluatedForEveryAttempt()
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var qualified = false;
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, null, () => qualified);
+
+        Assert.Equal(SessionLaunchFlowState.Failed,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Empty(actions.Calls);
+
+        qualified = true;
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal([new Call("create", request, request, null)], actions.Calls);
+    }
+
+    [Fact]
+    public async Task MutantR7R8StorageUnavailableRefusalClearsRepairPathAndUnknownState()
+    {
+        var actions = new FakeActions
+        {
+            LaunchOutcome = new(
+                SessionLaunchFailureKind.StorageUnavailable,
+                null,
+                "storage repair required",
+                @"C:\synthetic\repair")
+        };
+        var qualified = true;
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, null, () => qualified);
+
+        Assert.Equal(SessionLaunchFlowState.Failed,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal(@"C:\synthetic\repair", viewModel.RepairableStoragePath);
+
+        qualified = false;
+        Assert.Equal(SessionLaunchFlowState.Failed, viewModel.RefuseUnqualifiedCreate());
+        Assert.Null(viewModel.RepairableStoragePath);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+    }
+
+    [Fact]
+    public async Task MutantR11RefusalWhileOperationIsInFlightReturnsNoReplacement()
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var qualified = true;
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, null, () => qualified);
+        var confirmationEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseConfirmation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var create = viewModel.CreateAsync(
+            request,
+            async (_, _) =>
+            {
+                confirmationEntered.TrySetResult();
+                await releaseConfirmation.Task;
+                return true;
+            },
+            default);
+
+        await confirmationEntered.Task;
+        qualified = false;
+        Assert.Null(viewModel.RefuseUnqualifiedCreate());
+        Assert.True(viewModel.IsBusy);
+
+        releaseConfirmation.TrySetResult();
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, await create);
+    }
+
     [Theory]
     [InlineData(SessionLaunchFailureKind.StorageUnavailable)]
     [InlineData(SessionLaunchFailureKind.RetainedSessionExists)]

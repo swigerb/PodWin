@@ -61,6 +61,54 @@ public class SessionCreateRefusalWiringTests
         Assert.True(refusal < dialog && dialog < consent);
     }
 
+    [Fact]
+    public void MutantR1PresenterCreateEntryPinsTheClosingGuardAndPrecedence()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "Shell", "SessionFlyoutPresenter.cs");
+        var start = text.IndexOf("public async Task CreateOwnedSessionAsync()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Missing CreateOwnedSessionAsync.");
+        var end = text.IndexOf("private async void ReconnectOwnedSession_Click", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+
+        var body = StripWhitespace(text[start..end]);
+        Assert.True(body.Contains("if(disposed||callbacks.IsClosing())return;", StringComparison.Ordinal),
+            "R1: the create entry must retain the closing guard.");
+        Assert.True(
+            body.IndexOf("if(sessionFlow.RefuseUnqualifiedCreate()", StringComparison.Ordinal) <
+            body.IndexOf("ConfigureOwnedSessionAsync()", StringComparison.Ordinal),
+            "R1: a refusal computed in the create entry must precede the setup dialog.");
+    }
+
+    [Fact]
+    public void MutantR12PresenterCreateEntryPinsTheExactRefusalBlock()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "Shell", "SessionFlyoutPresenter.cs");
+        var start = text.IndexOf("public async Task CreateOwnedSessionAsync()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Missing CreateOwnedSessionAsync.");
+        var end = text.IndexOf("private async void ReconnectOwnedSession_Click", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+
+        var body = StripWhitespace(text[start..end]);
+        Assert.True(body.Contains(
+            "if(sessionFlow.RefuseUnqualifiedCreate()is{}refused){awaitRunOwnedOperationAsync(_=>Task.FromResult(refused));return;}",
+            StringComparison.Ordinal),
+            "R12: the computed refusal must run the owned operation and return before setup.");
+    }
+
+    [Fact]
+    public void MutantR3ReconnectPresenterNeverCallsTheCreateRefusal()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "Shell", "SessionFlyoutPresenter.cs");
+        var start = text.IndexOf("public Task ReconnectOwnedSessionAsync()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Missing ReconnectOwnedSessionAsync.");
+        var end = text.IndexOf("private async void ObserveOwnedSession_Click", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+
+        var body = text[start..end];
+        Assert.True(!body.Contains("RefuseUnqualifiedCreate", StringComparison.Ordinal),
+            "R3: Reconnect must never apply the create-host refusal.");
+    }
+
     [Theory]
     [InlineData(28000, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
     [InlineData(28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true)]
@@ -102,6 +150,9 @@ public class SessionCreateRefusalWiringTests
 
     private static string ReadRepoFile(params string[] segments) =>
         File.ReadAllText(Path.Combine([RepositoryRoot(), .. segments]));
+
+    private static string StripWhitespace(string text) =>
+        string.Concat(text.Where(character => !char.IsWhiteSpace(character)));
 
     private static string RepositoryRoot()
     {
