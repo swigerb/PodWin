@@ -113,6 +113,17 @@ function Assert-ContainerRunOutcome($Scenario) {
     $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "the $($Scenario.Name) outcome dialog to close"
 }
 
+function Connect-ContainerRunOwnedSession {
+    Open-SessionFlyout
+    Invoke-Button 'CreateOwnedSessionButton'
+    Continue-DefaultSessionSetup 'Run journey create'
+    $createTitle = (Get-ResourceValue 'SessionLaunchCreateConnectTitle') -f 'PodWin'
+    $null = Wait-ForUi { Visible-Name $createTitle } 'Run journey create consent title'
+    Invoke-Button 'PrimaryButton'
+    Assert-RunningOwnedSessionFlyout 'Run journey owned session' 'Connected · PodWin session'
+    Close-SessionFlyout
+}
+
 function Assert-ContainerRun {
     $prefix = 'example.invalid/podwin/'
     $scenarios = @(
@@ -135,6 +146,7 @@ function Assert-ContainerRun {
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
            Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' }
     )
+    Connect-ContainerRunOwnedSession
     Select-Navigation 'NavigateImages' 'Images for the Run journey'
     $baseline = 0
     $confirmed = 0

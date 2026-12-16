@@ -218,9 +218,9 @@ jobs:
               '-OwnedStartFailure'
               '-ImagePull'
               '-Volumes'
-              '-ContainerRun'
               '-CloseWithDialog'
               '-Arm64'
+              '-ContainerRun'
             )
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once

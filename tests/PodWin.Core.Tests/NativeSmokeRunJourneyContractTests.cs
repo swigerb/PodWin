@@ -498,6 +498,15 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
+    public void HostDiscoveryFailsLoudlyWhenPowerShell7IsNotOnPath()
+    {
+        var failure = Assert.ThrowsAny<Exception>(() => PowerShellHosts(string.Empty));
+
+        Assert.Contains("pwsh.exe", failure.Message, StringComparison.Ordinal);
+        Assert.Equal(2, PowerShellHosts().Length);
+    }
+
+    [Fact]
     public async Task HostRunnerKillsTheWholeProcessTreeWhenTheChildTimesOut()
     {
         string path = Path.Combine(Path.GetTempPath(), "podwin-run-hang-" + Guid.NewGuid().ToString("N") + ".ps1");
@@ -558,11 +567,11 @@ public sealed class NativeSmokeRunJourneyContractTests
         }
     }
 
-    private static string[] PowerShellHosts()
+    private static string[] PowerShellHosts(string? searchPath = null)
     {
         string windows = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
         Assert.True(File.Exists(windows), $"Windows PowerShell 5.1 is required for the journey behavior tests: {windows}");
-        string? pwsh = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+        string? pwsh = (searchPath ?? Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(directory => Path.Combine(directory, "pwsh.exe")).FirstOrDefault(File.Exists);
         Assert.True(pwsh is not null, "pwsh.exe (PowerShell 7) was not found on PATH; install it to run the journey behavior tests.");
@@ -594,7 +603,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         catch (OperationCanceledException)
         {
             process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
             throw new TimeoutException($"{host} did not finish within {timeout.TotalSeconds:0} seconds.");
         }
         string text = await output;
