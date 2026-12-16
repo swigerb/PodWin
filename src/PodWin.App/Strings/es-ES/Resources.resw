@@ -210,6 +210,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Otra acción de sesión ya está en marcha.</value>
   </data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Not qualified on this PC. PodWin cannot create an owned session here, and nothing was started or kept.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>No se pudo resolver la ruta del perfil de usuario de Windows necesaria para el almacenamiento conservado de la sesión de Store. PodWin no puede crear ni volver a conectar su sesión propiedad de Store en este inicio.</value>
   </data>

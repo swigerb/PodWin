@@ -6,6 +6,13 @@ namespace PodWin.App;
 
 internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCapabilities) : ISessionOwnerFactory
 {
+    public void EnsureCreateCapability()
+    {
+        var capability = EvaluateCapability(RuntimeOperation.CreateStartEnvironment, channelCapabilities);
+        if (!capability.IsAvailable)
+            throw new SessionCapabilityUnavailableException(capability.UnavailableReasons);
+    }
+
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
         RequireCapability(RuntimeOperation.CreateStartEnvironment, channelCapabilities);

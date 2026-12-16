@@ -27,7 +27,8 @@ public enum SessionLaunchFailureKind
     RetainedSessionUnusable,
     OutcomeUnknown,
     Canceled,
-    Failed
+    Failed,
+    CapabilityUnavailable
 }
 
 public sealed record SessionLaunchOutcome(
@@ -71,6 +72,10 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         catch (SessionOperationBusyException)
         {
             return Failure(SessionLaunchFailureKind.Busy);
+        }
+        catch (SessionCapabilityUnavailableException)
+        {
+            return Failure(SessionLaunchFailureKind.CapabilityUnavailable);
         }
         catch (SessionOwnerException)
         {
@@ -122,6 +127,8 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         SessionLaunchFailureKind.OutcomeUnknown =>
             "The session operation outcome is unknown. Check the session before retrying.",
         SessionLaunchFailureKind.Canceled => "The operation was canceled before it started.",
+        SessionLaunchFailureKind.CapabilityUnavailable =>
+            "This PC is not qualified to create an owned session. Nothing was started or kept.",
         _ => "The session could not be created or reconnected."
     });
 }

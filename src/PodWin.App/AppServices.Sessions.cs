@@ -27,7 +27,8 @@ internal static partial class AppServices
         services.AddSingleton(provider => new SessionLaunchFlowViewModel(
             provider.GetRequiredService<ISessionLaunchFlowActions>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetService<LocalDiagnostics>()));
         services.AddSingleton<SessionStatusViewModel>();
         return services;
     }

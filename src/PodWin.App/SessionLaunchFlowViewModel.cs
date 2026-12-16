@@ -127,6 +127,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly ISessionLaunchFlowActions actions;
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
+    private readonly LocalDiagnostics? diagnostics;
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
     private bool stateUncertain;
@@ -141,7 +142,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private int disposed;
 
     public SessionLaunchFlowViewModel(
-        ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities)
+        ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
+        LocalDiagnostics? diagnostics = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(strings);
@@ -149,6 +151,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         this.actions = actions;
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
+        this.diagnostics = diagnostics;
         synchronizationContext = SynchronizationContext.Current;
         actions.StateChanged += OnActionsStateChanged;
         var initialState = actions.State;
@@ -414,7 +417,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             stateUncertain = false;
             if (outcome.FailureKind is SessionLaunchFailureKind.StorageUnavailable or
                 SessionLaunchFailureKind.RetainedSessionExists or
-                SessionLaunchFailureKind.RetainedSessionUnusable)
+                SessionLaunchFailureKind.RetainedSessionUnusable or
+                SessionLaunchFailureKind.CapabilityUnavailable)
             {
                 storageFailureMessage = outcome.FailureKind switch
                 {
@@ -422,9 +426,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                         strings.GetString("SessionStorageUnavailable"),
                     SessionLaunchFailureKind.RetainedSessionUnusable =>
                         strings.GetString("SessionStorageRetainedSessionUnusable"),
+                    SessionLaunchFailureKind.CapabilityUnavailable =>
+                        strings.GetString("SessionLaunchNotQualified"),
                     _ => outcome.Message
                 };
                 repairableStoragePath = outcome.RepairableStoragePath;
+                if (outcome.FailureKind == SessionLaunchFailureKind.CapabilityUnavailable)
+                    diagnostics?.Record(DiagnosticEvent.SessionCreateRefused);
             }
             else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
             {
