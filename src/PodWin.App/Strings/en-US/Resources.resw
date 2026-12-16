@@ -1671,7 +1671,7 @@ Metadata:
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Remove all unused images in this preview?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>In use by</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Container usage</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>

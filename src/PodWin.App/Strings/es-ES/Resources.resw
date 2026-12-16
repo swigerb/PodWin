@@ -5579,7 +5579,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImagesPruneTitle" xml:space="preserve"><value>¿Eliminar todas las imágenes sin usar de esta vista previa?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Imagen</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Imágenes</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En uso por</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Uso de contenedores</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Eliminación forzada</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Sí (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>

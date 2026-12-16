@@ -83,8 +83,7 @@ public static class ImageConsentText
                 new(strings.GetString("ImagesMutationFieldContainers"), string.Join(Environment.NewLine,
                     plan.Targets.Select(target =>
                         $"{ImageIdText.Shorten(target.ImageId)}: " +
-                        (target.ReferencingContainerCount?.ToString(CultureInfo.CurrentCulture)
-                            ?? strings.GetString("ImagesUsageUnknown"))))),
+                        ImageUsageText.Format(target.ReferencingContainerCount, strings)))),
                 new(strings.GetString("ImagesMutationFieldForce"), force)
             ],
             strings.GetString(explanationKey),

@@ -5578,7 +5578,7 @@ ID: {1}
   <data name="ImagesPruneTitle" xml:space="preserve"><value>このプレビューにある未使用のイメージをすべて削除しますか?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>イメージ</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>イメージ</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>使用中のコンテナー</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>コンテナーの使用状況</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>強制削除</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>はい (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>いいえ</value></data>

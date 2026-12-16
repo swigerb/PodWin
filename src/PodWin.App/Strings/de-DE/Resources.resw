@@ -4123,7 +4123,7 @@ Metadaten:
     <value>Images</value>
   </data>
   <data name="ImagesMutationFieldContainers" xml:space="preserve">
-    <value>Verwendet von</value>
+    <value>Containernutzung</value>
   </data>
   <data name="ImagesMutationFieldForce" xml:space="preserve">
     <value>Entfernen erzwingen</value>
@@ -4232,13 +4232,13 @@ Metadaten:
     <value>Die Imageidentität konnte nicht eindeutig aufgelöst werden.</value>
   </data>
   <data name="ImagesUsageUnused" xml:space="preserve">
-    <value>Nicht in Gebrauch (0 Container)</value>
+    <value>Nicht verwendet (0 Container)</value>
   </data>
   <data name="ImagesUsageSingular" xml:space="preserve">
-    <value>In Gebrauch mit 1 Container</value>
+    <value>Von 1 Container verwendet</value>
   </data>
   <data name="ImagesUsagePlural" xml:space="preserve">
-    <value>Im Einsatz von {0:N0} Containern</value>
+    <value>Von {0:N0} Containern verwendet</value>
   </data>
   <data name="ImagesNotConnected" xml:space="preserve">
     <value>Nicht verbunden. Das Imageinventar ist unbekannt.</value>

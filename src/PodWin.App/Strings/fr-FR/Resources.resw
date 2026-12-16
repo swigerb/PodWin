@@ -5579,7 +5579,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Supprimer toutes les images inutilisées de cet aperçu ?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En cours d’utilisation par</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Utilisation des conteneurs</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>

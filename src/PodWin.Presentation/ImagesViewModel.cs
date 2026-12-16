@@ -551,13 +551,7 @@ public sealed partial class ImagesViewModel : ObservableObject
             ContainersViewModel.Display(item.Repository, strings), ContainersViewModel.Display(item.Tag, strings),
             ContainersViewModel.Display(FormatSize(item.Size), strings), item.Usage);
 
-    private string UsageText(int? count) => count switch
-    {
-        null => strings.GetString("ImagesUsageUnknown"),
-        0 => strings.GetString("ImagesUsageUnused"),
-        1 => strings.GetString("ImagesUsageSingular"),
-        _ => string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesUsagePlural"), count)
-    };
+    private string UsageText(int? count) => ImageUsageText.Format(count, strings);
 
     private string UsageHelp(int? count) =>
         count is null ? strings.GetString("ImagesUsageUnknownHelp") : "";
