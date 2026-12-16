@@ -43,6 +43,17 @@ builds 26100/26200/26300, exact SDK 3.0.3, runtime 3.0.5 or later on
 Newer client versions do not block this policy check; ordinary inventory and
 inspect use the WSLc client 3.0.3 or later floor.
 
+Ordinary Run review
+-------------------
+
+The Run review creates and starts one container from an image that is already in the
+selected session. It is not available in Microsoft Store builds yet, because the
+ordinary Run adapter has not been qualified on a real WSLc runtime. PodWin never
+downloads images for Run, and never deletes or retries after a failure; a container
+that was created but could not start is left in place and its ID is shown. One TCP
+port can be published, and PodWin asks for it to be bound to ``127.0.0.1`` only. Arguments are one per line and are never
+joined into shell text. When the operation is lost, the outcome is reported as unknown.
+
 Mounts
 ------
 

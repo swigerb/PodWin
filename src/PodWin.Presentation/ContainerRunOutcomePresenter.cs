@@ -22,6 +22,9 @@ public sealed record ContainerRunOutcomePresentation(
 
 public static class ContainerRunOutcomePresenter
 {
+    // Bound by the post-run list refresh UI; not an outcome of Run itself.
+    public const string PostRunRefreshFailedKey = "ContainerRunPostRunRefreshFailed";
+
     public static ContainerRunOutcomePresentation Present(
         IUiStrings strings,
         OrdinaryContainerRunResult result)
@@ -35,7 +38,7 @@ public static class ContainerRunOutcomePresenter
                 ("ContainerRunOutcomeNotStartedTitle", "ContainerRunOutcomeNotStartedMessage",
                     ContainerRunOutcomeSeverity.Informational),
             OrdinaryContainerRunOutcome.Refused =>
-                ("ContainerRunOutcomeRefusedTitle", "ContainerRunOutcomeRefusedMessage",
+                ("ContainerRunOutcomeRefusedTitle", RefusedMessageKey(result.Failure),
                     ContainerRunOutcomeSeverity.Informational),
             OrdinaryContainerRunOutcome.NotQualified =>
                 ("ContainerRunOutcomeNotQualifiedTitle", "ContainerRunOutcomeNotQualifiedMessage",
@@ -84,6 +87,16 @@ public static class ContainerRunOutcomePresenter
             severity,
             result.ContainerId);
     }
+
+    private static string RefusedMessageKey(OrdinaryContainerRunFailure failure) => failure switch
+    {
+        OrdinaryContainerRunFailure.OwnerBusy => "ContainerRunOutcomeRefusedOwnerBusyMessage",
+        OrdinaryContainerRunFailure.StalePlan => "ContainerRunOutcomeRefusedStalePlanMessage",
+        OrdinaryContainerRunFailure.SessionUnavailable => "ContainerRunOutcomeRefusedSessionUnavailableMessage",
+        OrdinaryContainerRunFailure.CapabilityUnavailable => "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
+        OrdinaryContainerRunFailure.Unclassified => "ContainerRunOutcomeRefusedUnclassifiedMessage",
+        _ => "ContainerRunOutcomeRefusedMessage"
+    };
 
     private static string CreateFailureMessageKey(OrdinaryContainerRunFailure failure) => failure switch
     {

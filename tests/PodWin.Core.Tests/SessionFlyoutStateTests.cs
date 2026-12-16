@@ -168,7 +168,7 @@ public sealed class SessionFlyoutStateTests
     }
 
     [Theory]
-    [InlineData(RetainedSessionProbeResult.None, true, true, SessionStatusPrimaryAction.Create,
+    [InlineData(RetainedSessionProbeResult.None, true, false, SessionStatusPrimaryAction.Create,
         "SessionStatusNone", null)]
     [InlineData(RetainedSessionProbeResult.Unknown, false, false, SessionStatusPrimaryAction.None,
         "FirstRunSessionCheckFailed", "FirstRunSessionCheckFailed")]
@@ -226,7 +226,7 @@ public sealed class SessionFlyoutStateTests
 
     [Theory]
     [InlineData(RetainedSessionProbeResult.Reusable, true, false)]
-    [InlineData(RetainedSessionProbeResult.None, true, true)]
+    [InlineData(RetainedSessionProbeResult.None, false, true)]
     public void RetainedProbeRecoveredStateReplacesUnknown(
         RetainedSessionProbeResult recovered, bool reconnectVisible, bool createVisible)
     {
@@ -242,6 +242,19 @@ public sealed class SessionFlyoutStateTests
         Assert.False(result.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
         Assert.Equal(reconnectVisible, result.Actions.IsVisible(SessionFlyoutAction.Reconnect));
         Assert.Equal(createVisible, result.Actions.IsVisible(SessionFlyoutAction.Create));
+    }
+
+    [Fact]
+    public void NoRetainedRecordNeverNamesReconnectAsApplicable()
+    {
+        var state = SessionFlyoutState.Calculate(
+            Input(retainedSession: RetainedSessionProbeResult.None),
+            LocalizationTests.English);
+
+        Assert.Equal(
+            [SessionFlyoutAction.Create, SessionFlyoutAction.Discover],
+            state.Actions.Primary);
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
     }
 
     [Fact]

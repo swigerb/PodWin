@@ -102,6 +102,37 @@ public sealed class ImageRowKeysTests
     }
 
     [Fact]
+    public void RunActionHasItsOwnItemDependentPrefixAndNoPrefixCollides()
+    {
+        const string key = "aaaaaaaaaaaa";
+
+        Assert.Equal("ImageRunAction_", ImageRowKeys.RunPrefix);
+        Assert.Equal("ImageRunAction_" + key, ImageRowKeys.Run(key));
+        var prefixes = typeof(ImageRowKeys).GetFields()
+            .Where(field => field.IsLiteral && field.Name.EndsWith("Prefix", StringComparison.Ordinal))
+            .Select(field => (string)field.GetRawConstantValue()!)
+            .ToArray();
+        Assert.Equal(prefixes.Length, prefixes.Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain(prefixes, a => prefixes.Any(b =>
+            a != b && b.StartsWith(a, StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void RunAutomationIdIsPerRowAndIndependentOfSortPosition()
+    {
+        var first = new ImageListItem(
+            new ImageSummary(digestA, "example/app", "latest", "1 MB"), 1, "today", "in use", "row-a");
+        var second = new ImageListItem(
+            new ImageSummary(digestB, "example/app", "stable", "1 MB"), 1, "today", "in use", "row-b");
+
+        Assert.Equal("ImageRunAction_row-a", first.RunAutomationId);
+        Assert.NotEqual(first.RunAutomationId, second.RunAutomationId);
+        Assert.NotEqual(first.RunAutomationId, first.TryInSandboxAutomationId);
+        Assert.NotEqual(first.RunAutomationId, first.RemoveAutomationId);
+        Assert.NotEqual(first.RunAutomationId, first.AddTagAutomationId);
+    }
+
+    [Fact]
     public void ListItemAutomationIdsAreDistinctAndDeriveFromTheAssignedRowKey()
     {
         const string key = "row-key-0001";

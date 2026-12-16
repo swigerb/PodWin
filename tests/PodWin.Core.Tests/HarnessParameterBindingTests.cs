@@ -37,6 +37,7 @@ public sealed class HarnessParameterBindingTests
             Case("-ContainerDetails", "ContainerDetails"),
             Case("-ContainerActions", "ContainerActions"),
             Case("-ContainerStart", "ContainerStart"),
+            Case("-ContainerRun", "ContainerRun"),
             Case("-PrerequisiteRetry", "PrerequisiteRetry"),
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
@@ -69,12 +70,14 @@ public sealed class HarnessParameterBindingTests
             Case("-UpdateRestart", "UpdateRestart"),
             Case("-UpdateRestartFailure", "UpdateRestartFailure"),
             Case("-MissingGuide", "MissingGuide"),
-            Case("-Arm64", "Startup"),
+            Case("-UnknownArchitecture", "Startup"),
             Case("-RightToLeft", "Startup"),
             Case("-ExpectDisplayScale 1.5", "Startup"),
             Case("-ExpectHighContrast", "Startup"),
             Case("-ExpectTextScale 2.0", "Startup"),
             Case("-EvidenceDirectory .", "Startup"),
+            Case("-FailureRecordPath failure.json", "Startup"),
+            Case("-MinimumSize -FailureRecordPath failure.json", "MinimumSize"),
             Case("-TimeoutSeconds 5", "Startup"),
             Invalid("-AgentSandboxes -LargeInventory"),
             Invalid("-CrashPreviewAppearance Light"),
@@ -91,7 +94,14 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ImageRemove -MinimumSize"),
             Invalid("-ImagePrune -PseudoLocale"),
             Invalid("-PseudoLocale -MinimumSize -AgentSandboxes"),
-            Invalid("-TitleBar -DialogGeometry")
+            Invalid("-TitleBar -DialogGeometry"),
+            Invalid("-ContainerRun -UnknownArchitecture"),
+            Invalid("-ContainerRun -ContainerActions"),
+            Invalid("-ContainerRun -PseudoLocale"),
+            Invalid("-ContainerRun -ContainerStart"),
+            Invalid("-ContainerRun -OwnedSession"),
+            Invalid("-ContainerRun -ImagePull"),
+            Invalid("-ContainerRun -Volumes")
         };
 
         var script = """
@@ -155,7 +165,7 @@ public sealed class HarnessParameterBindingTests
                             }
                     })
             $commonSwitches = @(
-                'Maximize', 'Arm64', 'RightToLeft', 'ExpectHighContrast',
+                'Maximize', 'UnknownArchitecture', 'RightToLeft', 'ExpectHighContrast',
                 'CloseDialogOwnedSession', 'CloseDialogFast')
             $scenarioSwitches = @(
                 $param.Parameters | Where-Object {
@@ -313,7 +323,8 @@ public sealed class HarnessParameterBindingTests
             "-AccessKeyTips",
             "-CommandPalette",
             "-LargeInventory -MinimumSize",
-            "-ImageTag"
+            "-ImageTag",
+            "-FailureRecordPath failure.json"
         };
         var engines = new[]
         {

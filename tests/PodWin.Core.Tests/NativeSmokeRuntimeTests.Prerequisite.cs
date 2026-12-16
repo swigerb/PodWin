@@ -145,30 +145,33 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task Arm64ScenarioUsesThePrerequisiteReasonWithoutDispatchingRuntimeReads()
+    public async Task UnknownArchitectureScenarioUsesThePrerequisiteReasonWithoutDispatchingRuntimeReads()
     {
-        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.Arm64Argument]);
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.UnknownArchitectureArgument]);
 
         var report = await fake.CheckAsync(RuntimeOperation.Discover, CancellationToken.None);
 
         Assert.Equal(PrerequisiteFailure.UnsupportedArchitecture, Assert.Single(report.Issues).Failure);
         Assert.Equal("gate:Discover,prerequisite:UnsupportedArchitecture", fake.Trace);
         Assert.Equal(0, fake.InventoryReads);
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.UnknownArchitectureArgument, NativeSmokeRuntime.LargeInventoryArgument]));
+        Assert.DoesNotContain("arm64", NativeSmokeRuntime.UnknownArchitectureArgument, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void Arm64HarnessUsesAnIsolatedNativeSmokeArgumentAndChecksEveryPage()
+    public void UnknownArchitectureHarnessUsesAnIsolatedNativeSmokeArgumentAndChecksEveryPage()
     {
         var source = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath()));
-        var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.Arm64Argument}'";
+        var argument = $"$startInfo.Arguments = '{NativeSmokeRuntime.UnknownArchitectureArgument}'";
         Assert.Contains(argument, source, StringComparison.Ordinal);
-        Assert.Contains("Assert-Arm64Journey", source, StringComparison.Ordinal);
+        Assert.Contains("Assert-UnknownArchitectureJourney", source, StringComparison.Ordinal);
         Assert.Contains(
             "Wait-VisiblePageContent $pageName $page[1]",
             source,
             StringComparison.Ordinal);
-        var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-Arm64Journey {");
+        var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-UnknownArchitectureJourney {");
         Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", journey,
             StringComparison.Ordinal);
         Assert.DoesNotContain("$element = Wait-InViewport {", journey,
@@ -250,12 +253,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var pseudo = FunctionBody(source, "function Assert-PseudoLocaleJourney(");
         var accessKeys = FunctionBody(source,
             "function Assert-AccessKeyTipsOnEveryDestination(");
-        var arm64 = FunctionBody(source, "function Assert-Arm64Journey {");
+        var unknownArchitecture = FunctionBody(source, "function Assert-UnknownArchitectureJourney {");
         Assert.Contains("Wait-VisiblePageContent $destination $readyId", pseudo,
             StringComparison.Ordinal);
         Assert.Contains("Wait-VisiblePageContent $expected[0] $expected[1]", accessKeys,
             StringComparison.Ordinal);
-        Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", arm64,
+        Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", unknownArchitecture,
             StringComparison.Ordinal);
     }
 }

@@ -16,17 +16,17 @@ runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
 PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
-Newer WSLc client and runtime versions work. After successful discovery, PodWin
-shows the informational "WSLc is newer than tested" notice; it never blocks.
+PodWin does not block newer WSLc versions. After successful discovery, PodWin shows
+the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5; it never blocks.
+PodWin shows the same notice, with a separate Windows-build sentence, when the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
-with the reason shown. Host, x64/Arm64 and Direct/Store channel gates apply; every
-WSLc operation remains unavailable on Arm64.
+with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
 
-The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
+The SDK package remains pinned to 3.0.3. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
 Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate:
-x64, Direct or Store channel, builds 26100/26200/26300, the exact SDK package 3.0.3, and the runtime and client floors.
-CLI-route reads and image, network and volume removal require x64, Windows 11 build 22621 or later,
+a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.0.3, and the runtime and client floors.
+CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
 has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
@@ -48,11 +48,11 @@ state. CLI client and installed runtime versions are accepted at floor 3.0.3 or 
 including zero-revision forms. Only missing, malformed, prerelease-shaped or
 older-than-3.0.3 versions fail closed. Newer client versions do not block CLI reads,
 mutations or discovery. On builds 26100 and 26200, SDK-owner operations require
-installed runtime 3.0.5 or later; on build 26300, installed runtime 3.0.3 or later
+installed runtime 3.0.5 or later; on build 26300 and later, installed runtime 3.0.3 or later
 works for those routes. The exact SDK package pin remains 3.0.3. Ordinary container
 actions use ``ContainerCreateStartStopDelete`` and keep every SDK gate, plus the
 WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume
-removal require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.
+removal require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 Callers supply ``InstalledRuntimeVersion`` from independently established installed
 service/runtime version evidence (for example, previously obtained session-manager
 version metadata), never by copying the client or package version. Pass ``null``
@@ -65,16 +65,17 @@ external Terminal integration are unavailable; there is no route substitution.
 Windows build 22621 is the Direct app and code-policy floor, not a verified SDK
 minimum. The Store manifest requires Windows 11 24H2 (build 26100). Store
 packaged SDK activation and PodWin-owned sessions are qualified on Windows 11
-24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64 with WSLc 3.0.5. CLI
+24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64 with WSLc 3.0.5, and on
+one Arm64 device (build 28000, WSLc 3.1.0). CLI
 read capabilities are independently available on those reviewed hosts.
-Other SDK OS builds remain unverified. Native ARM64 runtime operations remain
-unqualified for WSLc 3.0.5. The native ARM64
-Store package can install and launch, but every WSLc runtime operation remains
-gated until ARM64 hardware with virtualization is qualified.
+Other SDK OS builds from 26100 run with an informational notice and remain unverified.
+Arm64 verification covers only that device and its tested operations (container create,
+pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox);
+it does not cover Start, Restart or the Run wizard.
 This models reviewed API coverage, not completed SDK integration, runtime health,
 GPU hardware qualification, or consent to start a VM or mutate resources.
-Owner-only qualification is still required before widening support to other
-Windows builds or ARM64. Fake-backed tests do not prove native qualification.
+Owner-only qualification is still required before treating other
+Windows builds or Arm64 devices as verified. Fake-backed tests do not prove native qualification.
 
 Feature evidence: WSL 3.0.3 commit ``15ea3b3846c5f18318722d1381186b2ff6ed72eb``
 (``src/windows/wslc/tasks/ContainerTasks.cpp``, ``services/SessionService.cpp``,
@@ -455,13 +456,13 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 fails unless every ``Resources.resw`` key for each approved locale is present
 with its exact value and no unapproved language candidate exists. The
 ``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
-the release gate; 1.4.1 ships only en-US. On x64,
+the release gate; 1.5.0 ships only en-US. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
 Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
 fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
-``-PrerequisiteRetry``, ``-Arm64``,
+``-PrerequisiteRetry``, ``-UnknownArchitecture``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
 ``-RetainedStorage``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-AgentSandboxKill``,
 ``-OwnedSession``, ``-OwnedStartFailure``, and ``-ImagePull``. Direct Release
@@ -495,7 +496,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``1.4.1`` and accepts ``-Version`` for a
+The script defaults to product version ``1.5.0`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
@@ -1037,7 +1038,7 @@ Networks
 ~~~~~~~~
 
 The Networks page reads the owned session after a consented Check state read.
-Delete requires the exact target name to be confirmed, an x64 host, and WSLc CLI
+Delete requires the exact target name to be confirmed and WSLc CLI
 3.0.3 or later (the supported floor). Network creation and pruning
 remain unavailable. A connected read supplies fresh attachment evidence immediately
 before the Delete plan is executed.

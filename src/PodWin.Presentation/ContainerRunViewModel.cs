@@ -58,6 +58,7 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public OrdinaryContainerRunValidation Validation => validation;
     public OrdinaryContainerRunPlan? Plan => validation.Plan;
     public IReadOnlyList<RunConfigurationError> Errors => validation.Errors;
+    public IReadOnlyList<string> ErrorMessages { get; private set; } = [];
     public bool IsRunEnabled => IsAvailable && Plan is not null;
     public OrdinaryContainerRunPlan? ConfirmedPlan { get; private set; }
     public bool IsReviewConfirmed => ConfirmedPlan is not null;
@@ -181,6 +182,8 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         OnPropertyChanged(nameof(Validation));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(Errors));
+        ErrorMessages = RunFieldErrorText.Messages(strings, validation.Errors);
+        OnPropertyChanged(nameof(ErrorMessages));
         OnPropertyChanged(nameof(IsRunEnabled));
         OnPropertyChanged(nameof(ReviewContent));
         OnPropertyChanged(nameof(ConfirmedPlan));

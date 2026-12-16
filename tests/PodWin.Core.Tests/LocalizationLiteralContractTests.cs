@@ -15,6 +15,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.App\ComposePage.xaml",
         @"src\PodWin.App\ContainerDetailsDialog.xaml",
         @"src\PodWin.App\ContainerLogsView.xaml",
+        @"src\PodWin.App\ContainerRunDialog.xaml",
         @"src\PodWin.App\Controls\ContainerStatePill.xaml",
         @"src\PodWin.App\Controls\PropertyGridControl.xaml",
         @"src\PodWin.App\ContainersPage.xaml",
@@ -46,6 +47,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.Presentation\ComposeViewModel.cs",
         @"src\PodWin.Presentation\ConnectionService.cs",
         @"src\PodWin.Presentation\ContainerDetailsViewModel.cs",
+        @"src\PodWin.Presentation\ContainerRunFlow.cs",
         @"src\PodWin.Presentation\ContainerStateText.cs",
         @"src\PodWin.Presentation\ContainerInventoryState.cs",
         @"src\PodWin.Presentation\ContainerLogsViewModel.cs",
@@ -69,6 +71,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.Presentation\CountText.cs",
         @"src\PodWin.Presentation\ShellFooterText.cs",
         @"src\PodWin.Presentation\PropertyRow.cs",
+        @"src\PodWin.Presentation\RunFieldErrorText.cs",
         @"src\PodWin.Presentation\SessionConsentText.cs",
         @"src\PodWin.Presentation\SettingsStore.cs",
         @"src\PodWin.Presentation\SettingsViewModel.cs",
@@ -241,6 +244,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesClearFilters",
             @"src\PodWin.App\MainWindow.xaml.cs|NativeSmoke;Reads={};Trace={};Theme={};CaptionTheme={};Viewport={}x{};RasterizationScale={};TextScale={};HighContrast={};Frame={}x{};Scrolls={};Close={};PassthroughRegions={};CaptionRegions={};Focus={};EndpointClipboard={};EndpointClipboardWrites={}",
             @"src\PodWin.App\MainWindow.xaml.cs|NativeSmokeAccessKeyToggle",
+            @"src\PodWin.App\MainWindow.xaml.cs|ContainerRunReviewDialog",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteExpanded",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteCompact",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteExpandedSpacing",
@@ -284,6 +288,18 @@ public sealed class LocalizationLiteralContractTests
     private static Regex KeyStem { get; } = new(@"^[A-Za-z_][A-Za-z0-9_.]*$", RegexOptions.CultureInvariant);
 
     private static Regex Whitespace { get; } = new(@"\s+", RegexOptions.CultureInvariant);
+
+    [Fact]
+    public void AllowlistEntriesShareOneIndentation()
+    {
+        var lines = File.ReadAllLines(Path.Combine(SourceTree.Root(), @"tests\PodWin.Core.Tests\LocalizationLiteralContractTests.cs"))
+            .Where(line => line.TrimStart().StartsWith("@\"src\\", StringComparison.Ordinal) && line.Contains('|', StringComparison.Ordinal))
+            .Select(line => line.Length - line.TrimStart().Length)
+            .Distinct()
+            .ToArray();
+
+        Assert.Equal([12], lines);
+    }
 
     [Fact]
     public void MigratedXamlFilesHaveNoUserFacingLiterals()

@@ -100,7 +100,11 @@ public sealed class RuntimePrerequisiteTests
     [InlineData("3.0.4", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Discover, true)]
     [InlineData("3.0.4", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
     [InlineData("3.0.4", 22621, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.Logs, true)]
-    [InlineData("3.0.4", 26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, RuntimeOperation.Inventory, false)]
+    [InlineData("3.0.4", 26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, RuntimeOperation.Inventory, true)]
+    [InlineData("3.0.4", 28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, RuntimeOperation.CreateStartEnvironment, true)]
+    [InlineData("3.0.4", 28100, RuntimeArchitecture.X64, RuntimeChannel.Direct, RuntimeOperation.CreateStartEnvironment, true)]
+    [InlineData("3.0.4", 26400, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, RuntimeOperation.CreateStartEnvironment, true)]
+    [InlineData("3.0.4", 26099, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, RuntimeOperation.CreateStartEnvironment, false)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, RuntimeOperation.Inventory, false)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, RuntimeOperation.Discover, false)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, RuntimeChannel.Store, RuntimeOperation.CreateStartEnvironment, true)]
@@ -120,7 +124,7 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(ready, report.IsReady);
         if (!ready)
         {
-            var expectedFailure = architecture == RuntimeArchitecture.Arm64
+            var expectedFailure = architecture == RuntimeArchitecture.Unknown
                 ? PrerequisiteFailure.UnsupportedArchitecture
                 : PrerequisiteFailure.Configuration;
             Assert.All(report.Issues, issue => Assert.Equal(expectedFailure, issue.Failure));
@@ -137,15 +141,17 @@ public sealed class RuntimePrerequisiteTests
     }
 
     [Theory]
-    [InlineData(Architecture.Arm64, Architecture.Arm64)]
-    [InlineData(Architecture.Arm64, Architecture.X64)]
-    public async Task Arm64HostsReturnTheArm64NoticeBeforeReadingTheWslcContextOrProbing(
+    [InlineData(Architecture.X86, Architecture.X86)]
+    [InlineData(Architecture.Arm, Architecture.Arm)]
+    [InlineData(Architecture.X64, Architecture.X86)]
+    public async Task UnrecognizedArchitectureReturnsTheNoticeBeforeReadingTheWslcContextOrProbing(
         Architecture osArchitecture, Architecture processArchitecture)
     {
         var contextRead = false;
         var wsl = new FakeWsl();
         var sdk = new FakeSdk();
         var architecture = HostArchitecture.Map(osArchitecture, processArchitecture);
+        Assert.Equal(RuntimeArchitecture.Unknown, architecture);
         var checker = new RuntimePrerequisites(
             () =>
             {
@@ -166,10 +172,10 @@ public sealed class RuntimePrerequisiteTests
 
             var notice = DiscoveryNotice.FromPrerequisites(LocalizationTests.English, report);
             var item = Assert.Single(notice.Checklist);
-            Assert.Equal("Container features are unavailable on Arm64 PCs in this version", item.Title);
+            Assert.Equal("Container features are unavailable on this processor architecture", item.Title);
             Assert.Equal(
-                "PodWin is running on this Arm64 PC, but container features that use the WSLc runtime " +
-                "are unavailable on Arm64 in this version. PodWin has not changed anything on this PC. " +
+                "PodWin could not recognize this PC's processor architecture, so container features that use " +
+                "the WSLc runtime are unavailable. PodWin has not changed anything on this PC. " +
                 "You can still review PodWin settings and local diagnostics, and read the offline user guide.",
                 item.Detail);
             Assert.Equal("Unavailable in this version", item.Status);
@@ -177,6 +183,7 @@ public sealed class RuntimePrerequisiteTests
             Assert.False(notice.CanRetryPrerequisites);
             Assert.False(notice.HasHelpLink);
             Assert.False(item.HasHelpLink);
+            Assert.DoesNotContain("Arm64", item.Title + item.Detail, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("Check again", item.Detail, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("setup", item.Detail, StringComparison.OrdinalIgnoreCase);
         }
@@ -184,6 +191,31 @@ public sealed class RuntimePrerequisiteTests
         Assert.False(contextRead);
         Assert.Empty(wsl.Calls);
         Assert.Equal(0, sdk.Calls);
+    }
+
+    [Theory]
+    [InlineData(Architecture.Arm64, Architecture.Arm64)]
+    [InlineData(Architecture.Arm64, Architecture.X64)]
+    public async Task Arm64HostsAreNotRefusedByTheArchitecturePrecheck(
+        Architecture osArchitecture, Architecture processArchitecture)
+    {
+        var contextRead = false;
+        var wsl = new FakeWsl();
+        var architecture = HostArchitecture.Map(osArchitecture, processArchitecture);
+        var checker = new RuntimePrerequisites(
+            () =>
+            {
+                contextRead = true;
+                return qualified with { Architecture = architecture };
+            },
+            wsl,
+            new FakeSdk(),
+            () => architecture);
+
+        var report = await checker.CheckAsync(RuntimeOperation.Discover, default);
+        Assert.True(report.IsReady);
+        Assert.True(contextRead);
+        Assert.Equal(["--version"], Assert.Single(wsl.Calls));
     }
 
     [Fact]
@@ -482,8 +514,10 @@ public sealed class RuntimePrerequisiteTests
     [InlineData(RuntimeChannel.Direct, 26201, RuntimeArchitecture.X64, true)]
     [InlineData(RuntimeChannel.Store, 26301, RuntimeArchitecture.X64, true)]
     [InlineData(RuntimeChannel.Direct, 27000, RuntimeArchitecture.X64, true)]
-    [InlineData(RuntimeChannel.Direct, 26300, RuntimeArchitecture.Arm64, false)]
-    public async Task Patch5ClientCliReadsRequireAReviewedBuildX64AndAKnownChannel(
+    [InlineData(RuntimeChannel.Direct, 26300, RuntimeArchitecture.Arm64, true)]
+    [InlineData(RuntimeChannel.Store, 28000, RuntimeArchitecture.Arm64, true)]
+    [InlineData(RuntimeChannel.Direct, 26300, RuntimeArchitecture.Unknown, false)]
+    public async Task Patch5ClientCliReadsRequireAReviewedBuildKnownArchitectureAndAKnownChannel(
         RuntimeChannel channel, int build, RuntimeArchitecture architecture, bool ready)
     {
         RuntimeOperation[] operations =
@@ -505,7 +539,7 @@ public sealed class RuntimePrerequisiteTests
             }
             else
             {
-                var expectedFailure = architecture == RuntimeArchitecture.Arm64
+                var expectedFailure = architecture == RuntimeArchitecture.Unknown
                     ? PrerequisiteFailure.UnsupportedArchitecture
                     : PrerequisiteFailure.Configuration;
                 Assert.All(report.Issues, issue => Assert.Equal(expectedFailure, issue.Failure));

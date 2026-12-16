@@ -68,8 +68,10 @@
   <data name="SessionLaunchTerminating" xml:space="preserve"><value>Terminating the confirmed session. Its state is unknown until the request finishes.</value></data>
   <data name="SessionLaunchOutcomeUnknown" xml:space="preserve"><value>PodWin could not confirm the outcome. The session state is unknown.</value></data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.</value></data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve"><value>WSLc could not make this session's virtual machine available. PodWin could not confirm the session state. Before trying again, check that Virtual Machine Platform is enabled and that Windows has no pending update or restart.</value></data>
   <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
   <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Not qualified on this PC. PodWin cannot create an owned session here, and nothing was started or kept.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve"><value>The Windows user profile path needed for retained Store session storage could not be resolved. PodWin cannot create or reconnect its Store-owned session on this launch.</value></data>
   <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve"><value>The existing {0} path does not have the required private access policy. Choose Repair access, or open the user guide for manual steps.</value></data>
   <data name="SessionStorageRepairTitle" xml:space="preserve"><value>Repair private session storage access?</value></data>
@@ -458,7 +460,8 @@
   <data name="ShellSwitchSessionButton.AccessKey" xml:space="preserve"><value>J</value></data>
   <data name="ShellActionNotices.AutomationProperties.Name" xml:space="preserve"><value>Notifications</value></data>
   <data name="ShellSettingsNotice.Title" xml:space="preserve"><value>Settings</value></data>
-  <data name="RuntimeVersionNotice.Title" xml:space="preserve"><value>WSLc is newer than tested</value><comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
+  <data name="RuntimeVersionNotice.Title" xml:space="preserve"><value>Newer than tested</value><comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment></data>
+  <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve"><value>PodWin has not been tested on Windows build {0}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment></data>
   <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve"><value>WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve"><value>Discovery only</value></data>
   <data name="ShellDiscoveryNotice.Message" xml:space="preserve"><value>Discover checks WSLc without opening a session. No inventory has been read.</value></data>
@@ -502,11 +505,11 @@
   <data name="PrerequisiteBlockedEmptyTitle" xml:space="preserve"><value>Can't look for sessions yet</value></data>
   <data name="PrerequisiteBlockedEmptySubtitle" xml:space="preserve"><value>PodWin can't look for WSLc sessions until the prerequisites above are met.</value></data>
   <data name="RuntimeUnavailableEmptyTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
-  <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.</value></data>
-  <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable (Arm64)</value></data>
-  <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable on this Arm64 PC in this version.</value></data>
+  <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve"><value>PodWin could not recognize this PC's processor architecture, so WSLc runtime features are unavailable.</value></data>
+  <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve"><value>Unavailable (unrecognized architecture)</value></data>
+  <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve"><value>Container features are unavailable because this PC's processor architecture isn't recognized.</value></data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve"><value>Agent sandboxes are unavailable</value></data>
-  <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve"><value>Agent sandboxes are unavailable on Arm64 PCs in this version.</value></data>
+  <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve"><value>Agent sandboxes are unavailable because this PC's processor architecture isn't recognized.</value></data>
   <data name="DiscoveryNoticeWithHResult" xml:space="preserve"><value>{0} HResult={1} (0x{1:X8}).</value></data>
   <data name="DiscoveryHelpWslcSetup" xml:space="preserve"><value>Microsoft WSLc setup</value></data>
   <data name="DiscoveryHelpWslSetup" xml:space="preserve"><value>Microsoft WSL setup</value></data>
@@ -514,8 +517,8 @@
   <data name="DiscoveryHelpWslCommands" xml:space="preserve"><value>Microsoft WSL commands</value></data>
   <data name="DiscoveryPrerequisiteConfigurationTitle" xml:space="preserve"><value>Runtime configuration is not qualified</value></data>
   <data name="DiscoveryPrerequisiteConfigurationMessage" xml:space="preserve"><value>The Windows, WSLc, or SDK configuration does not meet PodWin's reviewed requirements. Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
-  <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve"><value>Container features are unavailable on Arm64 PCs in this version</value></data>
-  <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve"><value>PodWin is running on this Arm64 PC, but container features that use the WSLc runtime are unavailable on Arm64 in this version. PodWin has not changed anything on this PC. You can still review PodWin settings and local diagnostics, and read the offline user guide.</value></data>
+  <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve"><value>Container features are unavailable on this processor architecture</value></data>
+  <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve"><value>PodWin could not recognize this PC's processor architecture, so container features that use the WSLc runtime are unavailable. PodWin has not changed anything on this PC. You can still review PodWin settings and local diagnostics, and read the offline user guide.</value></data>
   <data name="DiscoveryPrerequisiteWslcMissingTitle" xml:space="preserve"><value>WSLc was not found</value></data>
   <data name="DiscoveryPrerequisiteWslcMissingMessage" xml:space="preserve"><value>The WSLc executable was not found at the configured Microsoft WSL location. Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
   <data name="DiscoveryPrerequisiteWslMissingTitle" xml:space="preserve"><value>Windows WSL was not found</value></data>
@@ -1012,7 +1015,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>After successful discovery, PodWin shows the informational "WSLc is newer than tested" notice for a client newer than 3.0.5. It never blocks newer WSLc versions. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. On Arm64, every WSLc operation remains unavailable. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both Direct and Store builds can manage their PodWin-owned session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. PodWin-owned sessions, image pull and Agent Sandboxes need x64, Windows 11 builds 26100, 26200 or 26300. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes. The exact SDK package remains 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.</value>
+    <value>After successful discovery, PodWin shows the informational "Newer than tested" notice for a WSLc client newer than 3.0.5 and for a Windows build from 26100 on that PodWin has not reviewed (reviewed builds are 26100, 26200, 26300 and 28000). It never blocks newer WSLc versions or newer Windows builds. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host and channel gates apply. PodWin runs on x64 and ARM64 PCs. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both Direct and Store builds can manage their PodWin-owned session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. The exact SDK package remains 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Missing, malformed or older WSLc versions</value>
@@ -1024,7 +1027,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>System requirements</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct requires Windows 11 22H2 or later. The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs. On ARM64 PCs, PodWin runs natively, but every WSLc runtime operation remains unavailable. Runtime capabilities are qualified only on x64.</value>
+    <value>Direct requires Windows 11 22H2 or later. The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs. PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device (Windows build 28000, WSLc 3.1.0; container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Runtime activation</value>
@@ -1411,7 +1414,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainersActionUnavailable" xml:space="preserve"><value>This container action is unavailable.</value></data>
   <data name="ContainersActionUnavailableIdentity" xml:space="preserve"><value>The container needs a unique full ID from a current inventory.</value></data>
   <data name="ContainersActionUnavailableManaged" xml:space="preserve"><value>Managed in Agent Sandboxes. Use Agent Sandboxes to stop or remove this container.</value></data>
-  <data name="ContainersActionUnavailableArm64" xml:space="preserve"><value>Container mutations are unavailable on ARM64.</value></data>
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve"><value>Connect to the same session that supplied this container inventory.</value></data>
   <data name="ContainersActionUnavailableCapability" xml:space="preserve"><value>Container mutations are unavailable: {0}</value></data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve"><value>Container mutations require WSLc client 3.0.3 or later.</value></data>
@@ -1669,7 +1671,7 @@ Metadata:
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Remove all unused images in this preview?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>In use by</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Container usage</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Force removal</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Yes (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>No</value></data>
@@ -1733,6 +1735,7 @@ Metadata:
   <data name="ContainersNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
+  <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>
@@ -1854,7 +1857,6 @@ Metadata:
   <data name="NetworksDeleteUnavailableAttached" xml:space="preserve"><value>Delete is unavailable because {0:N0} container(s) are attached to this network.</value></data>
   <data name="NetworksDeleteUnavailableUnknown" xml:space="preserve"><value>Delete is unavailable because network attachment state could not be verified.</value></data>
   <data name="NetworksDeleteUnavailableCapability" xml:space="preserve"><value>Delete is unavailable for the current device or WSLc capability.</value></data>
-  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve"><value>Delete is unavailable on ARM64.</value></data>
   <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve"><value>Connect to the exact session before deleting this network.</value></data>
   <data name="NetworksDeleteUnavailableIdentity" xml:space="preserve"><value>Delete is unavailable because the network identity could not be verified.</value></data>
   <data name="NetworksDeleteSucceeded" xml:space="preserve"><value>Network deleted. The inventory was refreshed.</value></data>
@@ -2023,9 +2025,9 @@ Metadata:
   <!-- AUD-03 (Track 3) -->
   <data name="Arm64SupportSettings.Content" xml:space="preserve"><value>Settings</value></data>
   <data name="Arm64SupportUserGuide.Content" xml:space="preserve"><value>User guide</value></data>
-  <data name="Arm64LearnAboutSupport.Content" xml:space="preserve"><value>Learn about Arm64 support</value></data>
-  <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve"><value>Learn about Arm64 support</value></data>
-  <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve"><value>Arm64 support actions</value></data>
+  <data name="Arm64LearnAboutSupport.Content" xml:space="preserve"><value>Learn about supported PCs</value></data>
+  <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve"><value>Learn about supported PCs</value></data>
+  <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve"><value>Unsupported architecture actions</value></data>
   <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve"><value>Set up PodWin</value></data>
   <data name="FirstRunCopyPath.Content" xml:space="preserve"><value>Copy path</value></data>
   <data name="FirstRunCopyPath.AutomationProperties.Name" xml:space="preserve"><value>Copy path to clipboard</value></data>
@@ -2369,6 +2371,12 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Run refused</value></data>
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Another PodWin operation is running. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>The settings or session changed after you reviewed them. Nothing was changed. Review again.</value></data>
+  <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>The PodWin session is not running on the selected target. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Run is not available on this PC or build. Nothing was changed.</value></data>
+  <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin could not check the image. Nothing was changed.</value></data>
+  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>The Containers list could not be refreshed.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Run is unavailable in this build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>This build is not qualified to create and start ordinary containers. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>Image changed</value></data>
@@ -2387,4 +2395,53 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Container run outcome is unknown</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin lost contact with the operation. Check Containers before trying another action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container ID: {0}.</value></data>
+  <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Enter a container name.</value></data>
+  <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>An argument can't be an empty line.</value></data>
+  <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>The first argument can't be blank, and arguments can't contain null or invalid characters.</value></data>
+  <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>This image has no name or tag. Tag it before you run it.</value></data>
+  <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>This image needs a full sha256 digest.</value></data>
+  <data name="ContainerRunErrorImageReferenceMismatch" xml:space="preserve"><value>The selected image no longer matches. Refresh Images and try again.</value></data>
+  <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>This image name isn't valid.</value></data>
+  <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Select an existing session.</value></data>
+  <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>This setting isn't available in this version of PodWin.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>You can publish only one port.</value></data>
+  <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Enter both a host port and a container port.</value></data>
+  <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Use valid port numbers from 1 to 65535.</value></data>
+  <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Ports can be published only on 127.0.0.1.</value></data>
+  <data name="ContainerRunErrorPortHostPortOutOfRange" xml:space="preserve"><value>Enter a host port from 1 to 65535.</value></data>
+  <data name="ContainerRunErrorPortContainerPortOutOfRange" xml:space="preserve"><value>Enter a container port from 1 to 65535.</value></data>
+  <data name="ContainerRunErrorPortRangeNotSupported" xml:space="preserve"><value>Port ranges aren't supported. Enter a single port.</value></data>
+  <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Only TCP ports are supported.</value></data>
+  <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>This PC can't run containers with the current WSLc setup.</value></data>
+  <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin hasn't been reviewed with this WSLc version.</value></data>
+  <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
+  <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Run image</value></data>
+  <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
+  <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ContainerRunDialog.AutomationProperties.Name" xml:space="preserve"><value>Run an image as a container</value></data>
+  <data name="ContainerRunUnavailable.Title" xml:space="preserve"><value>Run is unavailable</value></data>
+  <data name="ContainerRunImageLabel.Text" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerRunName.Header" xml:space="preserve"><value>Container name</value></data>
+  <data name="ContainerRunName.AutomationProperties.Name" xml:space="preserve"><value>Container name</value></data>
+  <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
+  <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, one per line</value></data>
+  <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>One argument per line. No shell.</value></data>
+  <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publish one port to this PC only</value></data>
+  <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>On</value></data>
+  <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Off</value></data>
+  <data name="ContainerRunPublish.AutomationProperties.Name" xml:space="preserve"><value>Publish one port to this PC only</value></data>
+  <data name="ContainerRunHostAddress.Text" xml:space="preserve"><value>127.0.0.1</value></data>
+  <data name="ContainerRunHostAddress.AutomationProperties.Name" xml:space="preserve"><value>127.0.0.1, host address fixed to this PC only</value></data>
+  <data name="ContainerRunHostPort.Header" xml:space="preserve"><value>Host port</value></data>
+  <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Host port on this PC</value></data>
+  <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Container port</value></data>
+  <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Container port, TCP</value></data>
+  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Run settings problems</value></data>
+  <data name="ImageRunAction.Text" xml:space="preserve"><value>Run…</value></data>
+  <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Run image as a container</value></data>
+  <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Open in browser</value></data>
+  <data name="ContainerRunResultClose" xml:space="preserve"><value>Close</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin could not finish creating the sandbox.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin did not add an active sandbox to the Agent Sandboxes list.</value></data>
 </root>

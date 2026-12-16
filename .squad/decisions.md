@@ -584,6 +584,312 @@ The hosted `windows-2025-vs2026` image `20261213.340.1` preinstalled SDK 11.0.10
 
 Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 restores `Microsoft.NETCore.App.Runtime.win-x64 [11.0.1, 11.0.1]` and fails it. `global.json` now uses `rollForward: disable`, so builds use exactly 11.0.100 and keep the self-contained runtime that 1.4.0 shipped (11.0.0). Moving to a newer runtime is a deliberate, separately reviewed change: update `global.json`, regenerate the notices and qualify the new runtime. It is not a side effect of a runner image update.
 
+### 2026-12-15: Raw qualification evidence goes under a root-level evidence/ folder
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- Raw qualification evidence branches write verbatim reports, logs and screenshots to `evidence/arm64/<date>-<sha>/` at the repository root (for example `evidence/arm64/2026-12-15-50c3759/`), never under `docs/`.
+- Reason: `DocsContractTests.StoreVersionPinListIsComplete` (`tests/PodWin.Core.Tests/DocsContractTests.cs:2142-2174`) scans `tools/`, `tests/`, `src/` and `docs/` for the current Store version literal (`1.4.1.0` today). It requires the set of files that contain it (minus three named exclusions, plus the always-included `Directory.Build.props`) to equal the runbook pin list exactly, so verbatim logs under `docs/` fail it. Five of the 122 files in the 2026-12-15 ARM64 evidence set contain the literal. Reproduced at `50c3759` (a targeted docs-contract run reported 1 failed, 78 passed with the evidence folder copied into a clean clone) and at dev `7f62e636`, where the same folder under `docs/evidence/` failed only that test.
+- Verified at dev `7f62e636`: no current test, CI script, build or packaging input enumerates a root-level `evidence/` folder. Repository-scanning tests are scoped to `src/`, `tests/`, `tools/`, `docs/`, workflows or named files, and none uses `git ls-files` or a root-wide glob. With the same 122 evidence files placed at `evidence/arm64/2026-12-15-50c3759/`, the full Core suite (7,762 tests) produced no scanner or Store-pin failure. A new root-wide scanner, tracked-file inventory or file-type check must account for `evidence/`, and evidence folders must not contain project files, because CI cache keys hash `**/*.csproj`.
+- The branch `evidence/arm64-qual-50c3759` (`d0d90140`) predates this convention and keeps its `docs/evidence/arm64/2026-12-15-50c3759/` layout unless the owner asks otherwise. Do not open a pull request from it.
+
+### 2026-12-15: ARM64 stays gated on dev and main during #20 qualification
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- `qual/arm64-wslc-probe` (`7bc37db2`, based on dev `7f62e636`) lifts only the ARM64 architecture gate so the owner's physical ARM64 device can run the real WSLc 3.1.0 qualification for #20. It is qualification-only: it is never merged or cherry-picked, and no pull request is opened from it. The Windows-build and SDK-review gates (`UnreviewedSdkWindowsBuild`) are unchanged there.
+- `dev` and `main` stay ARM64-gated until #20 evidence from that branch passes independent review. Any later ARM64 enablement is a separate, reviewed change.
+
+### 2026-12-15: Store listing text names only the Microsoft Store; the Velopack build stays in the open-source repo
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- Owner direction: "Fix the text as we only distribute through the Windows Store yet we do offer the Velopack version in the open source GitHub repo."
+- The 1.4.1 What's new paragraph no longer says "the Direct or Store channel" (en-US and the four draft locales; `cc3c73d1`, independent exact-head APPROVE). The Store listing does not advertise the Direct/Velopack build; the repository keeps it until #288 retires or archives it.
+- The Description and Requirements text that still mentions the Direct channel is already in the live listing and stays with #288. Follow-up test gaps: nothing pins the `**Character count:**` line under "### What's new" in `store-listing.md`, and nothing keeps "Direct" out of that paragraph.
+- Store-listing text is not in the MSIX, so the frozen 1.4.1 package (`main` `50c3759c`) is unaffected; the owner pastes the corrected en-US text in Partner Center.
+
+### 2026-12-15: #153 Run wizard slices S5a, S5r, S5b and S5c landed on dev (smoke-only, production gated)
+
+**By:** Squad coordinator
+**Status:** Accepted
+
+- Landed on `dev` through independent exact-head review: S5a carry (`1150fed8`), S5r honest refusal texts (`931455ce` plus delta `7f62e636`), and the S5b Run form dialog with its S5c smoke-only wiring into Images (rebased head `bf52538b`; reviewed content `7d0cec51`). Production stays closed: L1 (`AppServices.SupportsContainerRun` true only under `PODWIN_UI_SMOKE`) and L2 (`OrdinaryRunRelease.Production => NotQualified`). #153 stays open until the S6 slices and the owner's real x64 WSLc qualification.
+- OD1: the en-US refusal texts are per failure (OwnerBusy, StalePlan, SessionUnavailable, CapabilityUnavailable, Unclassified) plus a separate "The Containers list could not be refreshed." line.
+- OD2: a ListImages failure becomes `Refused/Unclassified` with the HResult preserved; it is never presented as a successful empty result.
+- OD3 and OD4: S6a owns the scenario capability context, and S5c ships before S6 with an inert smoke Run (`Refused/CapabilityUnavailable`). OD6: the outcome is a result dialog, not an InfoBar. OD7: the S5a carry landed as a single net commit.
+- OD5: slice budgets count production lines only; tests are reported separately.
+- Lockouts: the S5r author is locked out of S5r (the coordinator applied the one-line delta, then a delta review approved it); the S5b author is locked out of S5b (the S5c writer owned the revision); the S5c author is locked out of S5c (the coordinator applied the test-only B-1 fix `7d0cec51`; the reviewer confirmed red on mutant R7 and approved). A new writer owns S6a.
+- The 11 non-blocking S5c review notes were deferred to S6a as a carry-in (test pins for the dispatcher thread check, the in-flight release and the refresh-failed line; a comment correction; cancellation handling and a live-region announcement in the result dialog; one indentation nit).
+- N-10 (S5b delta review): the Run form's errors live region announces on every keystroke and Narrator likely reads the static region name. It needs a native Narrator check (#223) before production opens; no behavior change now.
+- Evidence boundary: fakes and source-text pins only. Native UI, keyboard, Narrator, 200% text, contrast themes, real WSLc 3.1.0 Run behavior, physical ARM64 and Store MSIX install are not proven.
+
+### 2026-12-15: ARM64 qualification decisions: build 28000 on the probe, MCP toggle for B5, lane 15 and test flakiness
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+1. Build 28000 on `qual/arm64-wslc-probe`: approved. Windows 11 build 28000 is retail Windows 11 26H1 for Snapdragon X2 ARM64 hardware. The probe branch now also allows OS build 28000 (`7856028d`, one commit on top of `7bc37db2`; `RuntimeCapabilities.reviewedWslc305WindowsBuilds`), so B2 create, B3 pull, B4 stats and events, B5 Agent Sandbox and B6 container actions can run end to end on the owner's ARM64 device. Build 28000 is not in the 3.0.5-only SDK build set, so it behaves like build 26300 for the installed-runtime floor; the gate message is unchanged. The branch stays `DO NOT MERGE` with no pull request ever. `dev` and `main` stay ARM64-gated and do not recognize build 28000 until the #20 evidence passes independent review. Adding build 28000 to the supported build matrix on `dev` is bundled into the #20 enablement pull request once proven. This amends the build-gate sentence of the entry "ARM64 stays gated on dev and main during #20 qualification" for the probe only.
+   - Verified on `7856028d`: ARM64 Release and NativeSmoke App builds with `-warnaserror` give 0 warnings and 0 errors. The focused `RuntimeCapabilit|RuntimePrerequisites` tests fail the same nine tests at `7bc37db2` and at `7856028d`; none of them involves build 28000, so this commit adds no failure. Not run: the full suite, any native UI, any real WSLc.
+2. External `wslc` CLI session fallback: declined. PodWin must exercise its own session creation path on the probe.
+3. In-app MCP toggle for B5: approved for qualification only. MCP may be enabled in PodWin strictly during Phase B (B5 Agent Sandbox) against the disposable `podwin-arm64-qual` session, with deny-all egress and every other security gate intact, and reverted during teardown. No product code or default changes.
+4. Lane 15 crash investigation: delegated to the ARM64 agent (screenshot `Pictures\Screenshots\Screenshot 2026-12-15 145034.png`, Event Viewer records near `19:50:34Z`, a hands-off rerun for a stack trace). No issue is filed until that evidence branch lands.
+5. `LocalDiagnosticsTests` flakiness: filed as #291 (modeled on #230; passed 70 of 70 in isolation but failed 3 of 4 full-suite runs on different cases; root cause not established; no speculative fix). Not on the 1.4.1 critical path.
+6. `evidence/arm64-qual-50c3759` is left as is. It is not moved or rewritten. All new evidence runs go to root-level `evidence/arm64/<YYYY-MM-DD>-<short-sha>/`.
+
+### 2026-12-15: #153 S6a landed on dev; S6b first head rejected and revised by a new writer
+
+**By:** Squad coordinator
+**Status:** Accepted
+
+- S6a (`27aa168e`, five commits, independent exact-head APPROVE with 0 blockers) is on `dev`: the synthetic container-run owner and scenario capability context, smoke-only. Push CI was green on Native validation x64 and ARM64, both Store payload jobs and the Store unsigned bundle. L1 and L2 stay closed. The reviewer's non-blocking notes NB-1 to NB-8 (flag-enables-run-mode pin, vacuous existing-rows pin, dropped `IContainerRunOwner` pin, formatting-dependent hand-built-result pin, exact `Confirm:` statement pin, live-region raise on the launch-failure message, a host-equivalent build constant) are scheduled as S6c.
+- S6b (`dd1b8e52`, the Run smoke journey script, contract tests and Run docs) got REQUEST CHANGES: the journey would fail on first execution (strict-mode property access on an optional key, container name set only on the first form open, review text always expecting "No published ports", session-lost expecting no container ID), Esc and Cancel were not proven to have zero effect, both docs lost the next section heading to a missing blank line, and 15 of 34 mutants survived the full suite. The S6b author (session `0dacb58c`) is locked out of S6b. A new writer (session `8378f23f`) owned the revision (`00db51f2`); an independent delta review APPROVED it and it is on `dev` as `4964c75d` (push CI green). The script stays unreachable (no scenario switch) until S6c, whose writer is the same session.
+- Evidence boundary: the script has been parse-checked, string-contract-tested and replayed only against the reviewer's in-memory model of the app; it has never run against real UI Automation (#223). Real x64 WSLc Run qualification is owner-only and unchanged.
+
+### 2026-12-15: ARM64 run 2 triage: Option 1 chosen (build 28000 lifted on the probe), B2 defect filed, lane 15 folded into #191
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+- Evidence reviewed: `evidence/arm64-qual-7bc37db` (`9423c698`, folder `evidence/arm64/2026-12-15-7bc37db/`), run on probe `7bc37db2` (before the build 28000 commit). The ARM64 prerequisite lift worked (B1 PASS), but build 28000 hit `UnreviewedSdkWindowsBuild`, so B2, B3, B5 and B6 were gated and B4 and B7 skipped.
+- #20 decision: Option 1. `qual/arm64-wslc-probe` also allows Windows build 28000, for physical ARM64 qualification only. Options 2 (a reviewed-build ARM64 device) and 3 (the default `wslc-cli` session as a CLI fixture) are declined. This was already pushed as `7856028d` (see the entry above: one commit on `7bc37db2`, still `DO NOT MERGE`, no pull request); run 3 pulls `7856028d`. A read-only evaluator check with the real `RuntimeCapabilities` confirmed that build 28000 on Arm64, Store, WSLc 3.1.0 is unavailable for create, pull, container actions and sandbox streams at `7bc37db2` (exact run 2 text), and available at `7856028d` exactly like reviewed build 26300, with build 26400 still blocked. That proves only the PodWin gate, not the WSLc SDK on build 28000.
+- `dev` and `main` stay ARM64-gated and do not recognize build 28000 until run 3 evidence passes independent exact-head review. Wave 1 (1.4.1) and Wave 2 are unaffected. Adding build 28000 to the supported matrix belongs in the #20 enablement pull request.
+- B2 defect filed as #292 (1.5.0): an unqualified owned-session create must refuse before consent and before `storage.CreateNew`, never report "outcome unknown" and never leave `owner-v2.json`. Reachable on x64 on any unreviewed Windows build, not only ARM64.
+- Lane 15 (`-ContainerActions -PseudoLocale`) is not a separate crash issue. The root cause (the harness passes `--native-smoke-container-actions` with `--native-smoke-pseudo-locale`; `NativeSmokeRuntime` rejects it in its static initializer; test-only, impossible in Store builds) is recorded on #191 gap 1.
+- Run 2 evidence is posted on #20 and #223 (`Refs` only, nothing closed). Wave 3 queue: #293 makes failing native-smoke lanes write the exception type, message and stack trace to a local log (lanes 02, 03, 04, 06, 07, 10, 11 and the high-contrast and 200% rows A, C, D are opaque today), before the #223 reproof. No assertion or timeout is loosened.
+- Evidence boundary: no PodWin-owned session, container, image, network or sandbox exists on ARM64 against real WSLc yet; B2 to B7 stay unproven until run 3. Run 2 ran no unit tests at the probe SHA and no hosted ARM64 or x64 CI.
+
+### 2026-12-16: Overnight 1.5.0 drive: 1.4.1 release state, landed slices and process rules
+
+**By:** Owner direction ("Store submission complete for 1.4.1. Let's work overnight to 1.5.0"), recorded by the Squad coordinator
+**Status:** Accepted
+
+- **1.4.1 release state.** The owner submitted 1.4.1 to the Microsoft Store. `main` is `50c3759c` (PR #290). The annotated tag `v1.4.1` points at `50c3759c`; an agent created it at the owner's explicit direction, a one-time exception to the owner-only tag rule. Release run 49712825956 is waiting on the owner's approval of the `direct-release` environment (signing of the Direct update manifests); every other job is done, including the Store upload and attestation. No GitHub release is published. After the owner approves, the draft notes are edited truthfully (Store availability follows certification) and the release is published as latest. Retiring that environment and the Direct jobs is #288.
+- **Landed on `dev` since the ARM64 run 2 entry.** All with independent exact-head review and push CI where noted:
+  - #153 S6c (the smoke-only container Run journey wiring), after a first REQUEST CHANGES. The first S6c authors are locked out of that artifact. The weak pins and disclosures the revision reviewer found are tracked in #294.
+  - #265 S1: the Images trial shows the carried evaluator refusal reasons. #265 S2: a structural, source-only pin of the post-storage refusal arm mapping (the dispatch gap X2 and a tighter token-bounded pin are follow-ups, not done).
+  - #287 S1: the docs, the packaged user guide and the four localized Store drafts say newer WSLc versions are not blocked and that the notice appears only for a newer client; the owner-pasted en-US Description is unchanged. The localized sentences are minimal edits without native-speaker review (#57).
+  - #288-L1: the repository copy of the Store listing text matches the Store-only text the owner pasted into Partner Center, and tests pin the What's new count and the absence of retired channel names. The certification-notes text is not yet re-pasted into Partner Center.
+  - #289-S1: a stale-previous-version scan with a small explicit allowlist, and per-locale What's new SHA-256 pins. At the next bump the previous-version constant, the allowlist and the hash table change together (runbook bullet).
+  - #292: an unqualified owned-session create is refused before the setup dialog and before consent (the first head was rejected because consent was still shown), with the storage-level refusal kept as defense in depth. Fakes only: the real check is the owner's ARM64 run 3 on an unreviewed Windows build.
+- **Process rules confirmed.**
+  - One development writer at a time, in a private scratch clone with push disabled and the noreply identity. Every slice gets an independent exact-head review. A rejected artifact goes to a new writer and the original author is locked out of it.
+  - Writer sessions created with `create_session` must pass `workspace_type: "branch"`. The default creates a worktree and a branch, which this repository forbids (one such branch was created, deleted and the mistake recorded).
+  - A push to `dev` cancels the in-progress CI run, so approved slices are batched and a push waits for the previous run to finish.
+- **Evidence boundary.** Nothing above was run against real WSLc, a native UI Automation lane, ARM64 hardware or the Store. The Store, Partner Center, accessibility sign-off and real x64 and ARM64 proof remain owner-only gates.
+
+### 2026-12-16: #293 S1 landed: failing native-smoke lanes write a local redacted failure record
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- `tools\Test-Startup.ps1` now writes a local JSON failure record (exception chain with types, messages and stack traces, scenario, phase and exit codes) when a native-smoke lane fails, under `%LOCALAPPDATA%` or at `-FailureRecordPath`. The console output of the catch is unchanged apart from one `FailureRecord=<name>; Sha256=<hash>` line, and the existing pins that withhold exception messages from the console and CI logs stay green. A passing lane writes nothing. The record is never uploaded and never printed.
+- The record redacts the current user, computer and domain values and collapses `Users\<name>` paths. The reviewer proved it on a real failing child harness in Windows PowerShell 5.1 and with 24 mutants (20 killed). It was not run on a real native lane, a CI runner, ARM64 or a lane that fails inside UI Automation.
+- **Known gaps, to fix before any record is committed under `evidence/`** (the reviewer's notes 1 to 3, tracked on #293): the `Users` collapse is case-sensitive, so other users' names in lower or upper case paths leak; JSON-escaped (`\\`) paths are not redacted; profile values match as raw substrings with no path boundary (a short USERPROFILE can mangle a path, a whitespace-only value replaces spaces). Also open: USERDNSDOMAIN and LOGONSERVER are not redacted, message size is unbounded, `-FailureRecordPath` is not validated, and four test gaps (empty value, placeholder step, forward-slash path, exit code) have surviving mutants. A secret placed in an exception message is recorded verbatim (intended boundary, to be documented). Until the gaps are fixed, treat a record as local-only and review it before sharing.
+- The diff was about 420 lines (tests about 340), above the roughly 300 line stop; it was disclosed and accepted as one concern.
+
+### 2026-12-16: #265 S3 landed: the human "Try in sandbox" guide, after one rejection
+
+**By:** Squad coordinator (independent exact-head reviews: first head REQUEST CHANGES, revision approve with non-blocking notes)
+**Status:** Accepted
+
+- `docs\user-guide.rst` has a "Try an image in a sandbox" subsection under Images and `docs\mcp-integration.rst` has one sentence separating the human trial from MCP. A docs-contract test pins the subsection (`HumanSandboxTrialDocsTests`). The text says the action is in an image row's menu, needs a pullable tag or digest, works with the MCP listener off, lists the consent fields (network pull into a separate session, fixed `cat /etc/os-release`, deny-all networking, 600 s lifetime, 60 s timeout, 16,384 UTF-8 bytes per output limit), what Cancel and Stop do, and that Stop does not delete retained storage.
+- **Rejection and revision.** The first head said the action "is unavailable on real hosts" and "cannot run today". The reviewer proved from source that this is false on a qualified Store x64 host, where the action is enabled and the flow runs. The first author (`7eb0870b`) is locked out of that artifact. A new writer (`1cea92bf`) replaced the sentences with conditional wording ("stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC"), pointed the MCP cross-reference at the shipped "Agent Sandboxes and opt-in MCP" section, made the row-menu wording precise and hardened the test (17 banned phrases, heading count and order). The same reviewer approved the revision; no support, channel or build claim was added.
+- **Open (non-blocking, a later polish slice):** "On other PCs it stays disabled" is true but redundant and loosely worded; the preferred text is "If it never observes one, the action stays disabled." The denylist cannot stop every positive phrase ("You can use it now", "It runs on x64 PCs"); the MCP fact is not hardened; the test finds the repository root by a `.git` directory, so it fails in a git worktree where `.git` is a file (CI and ordinary clones are unaffected; `SourceTree` is the robust helper).
+- Nothing proves the flow on a real host; native Narrator, keyboard and visual checks are owner-gated. The feature stays gated until owner x64 qualification.
+
+### 2026-12-16: #293 S1b and #282 S1 landed
+
+**By:** Squad coordinator (independent exact-head reviews: #293 S1b approve with non-blocking notes; #282 S1 first head REQUEST CHANGES, revision approve with non-blocking notes)
+**Status:** Accepted
+
+- **#293 S1b (redaction hardening of the local failure record).** Fixes the S1 review's notes 1 to 4, 6, 7 and the four test gaps: the `Users` collapse is case-insensitive and handles forward, doubled and end-of-text forms; profile values are skipped when blank or shorter than 3 characters and are anchored at word boundaries; `USERDNSDOMAIN` and `LOGONSERVER` are redacted; each message and stack is cut to 8,192 characters after redaction with a `Truncated` flag; `-FailureRecordPath` must be a new FileSystem file path or the writer throws to the guard before any directory is created. The console output is identical to S1. 28 author mutants and 32 reviewer mutants (7 survivors judged untested properties or immaterial). Proven on this x64 machine with a fake environment only.
+  - **Open (follow-up 293 S1c):** with profile `C:\Users\alice`, `C:\Users\alice.CORP\x` becomes `<USERPROFILE>.CORP\x` (a suffix after the profile value is not redacted; the name itself is). Also: the new word-boundary anchor means the existing S1 assertion that the record does not contain the raw user name as a substring fails when the repository path contains a longer word that starts with the user name (for example a worktree folder `swigerb-laughing-potato` for user `swige`): a test-environment fragility, not a leak (the word is a different word); the assertion should be word-bounded. CI paths are unaffected. Until S1c, treat a record as local-only and review it before sharing.
+- **#282 S1 (Core validation codes).** Each Run form error the ordinary dialog can reach now carries a stable `RunConfigurationErrorCode` (outside `Contracts`; every `Message` string byte-identical), so a later slice can map codes to localized resource keys. The first head was rejected: the canonical port-mapping message carried `PortMappingRequired`, which the planned text ("Enter both a host port and a container port") would misdescribe for an out-of-range port. The first author (`da78c6ab`) is locked out; a new writer (`507b6d91`) added `PortMappingInvalid`, closed the three test gaps and strengthened the per-row assertions. Production adds exactly 70 lines; full Core suite 7984/7984 at the revision head.
+  - **For S2 (not done here):** no localization, UI or resource change exists yet, `#57` stays gated. S2 must add a plan row for `PortMappingInvalid` and de-duplicate it against `PortHostPortOutOfRange` and `PortContainerPortOutOfRange` (a bad port otherwise shows two lines), use neutral wording for `CapabilityUnavailable` (its reasons include build, SDK package, runtime, architecture and channel), cover "invalid characters" for `CommandArgumentInvalid`, and show one message for an empty Name (`NameRequired` plus `NameInvalid`).
+- Evidence boundary: Core-only and harness-only evidence on x64; nothing ran against real WSLc, a native lane, ARM64 hardware or the Store.
+
+### 2026-12-16: #287 S2a landed: About-notes label parity and docs polish
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes)
+**Status:** Accepted
+
+- **What changed.** The fr-FR About note now quotes the exact resource label (« Non signalé »), the ja-JP note quotes the exact notice title ("WSLc" followed by a space), and the About-notes test anchors each label to its clause so the three S1 survivors are killed. The user guide's duplicated "PodWin-owned sessions and SDK routes:" bullet label became "SDK route requirements:", a new test keeps bullet labels distinct, and one doubled space in troubleshooting and one table row in the Store listing draft were corrected. No en-US resource, no `PodWinApprovedLocales`, no packaging and no Store-submission file changed. The new author (`6e0e58bf`) was not on the #284 roster; the S1 reviewer reviewed it. Full Core suite 7938/7938 at the reviewed head; both App builds clean.
+- **Open (non-blocking, planned 287-S2b):** a wrong second use of a label inside one clause still passes (only the first use is checked), and the distinct-label test misses a duplicate that differs only by capitalization or by a dash bullet.
+- The localized texts are not native-speaker reviewed and non-English packaging stays OFF (#57); nothing here proves a localized UI.
+
+### 2026-12-16: Owner decisions D1 to D6, release v1.4.1 published, x64 and ARM64 probes
+
+**By:** Squad coordinator, recording owner decisions given on 2026-12-16
+**Status:** Accepted
+
+- **v1.4.1 GitHub release published as latest** after the owner approved the `direct-release` environment (run 49712825956). The notes say the Microsoft Store is the supported channel, the Setup, Portable and Velopack files are unsigned open-source builds, and the Store build's hands-on WSLc 3.1.0 smoke was pending certification. The owner's Store-installed 1.4.0 still shows the 1.4.0 "unreviewed WSLc client" block; that is the #284 bug, fixed in 1.4.1 and not yet delivered by the Store.
+- **D1 (#57): ENABLE de-DE, es-ES, fr-FR and ja-JP in 1.5.0.** This reverses "English-only until native-speaker review". The owner directs verification with Google Translate, Bing and any other free resource. Plan: a read-only machine-translation verification pass, corrections reviewed independently, the new #282 S2 keys included, Arm64 and Direct claims updated in all five locales with #20 and #288, then the `PodWinApprovedLocales` flip with tests, manifest qualifiers and docs. The release notes and Store text must say the translations are machine-verified and agent-reviewed, not native-speaker reviewed. Layout at 200% text, high contrast and long German and French strings is an owner check on the release candidate.
+- **D2 (#152), D5 (#151), D6 (#150): moved to the new 1.6.0 milestone.** No code or gate changes.
+- **D3 (#19):** deny-all by default with per-destination user approval; starter list GitHub, PyPI, NuGet and npm hosts; no private or enterprise destinations in the first release. `SandboxEgressFeature.IsEnabled` stays false until Phase R and the owner's explicit flip.
+- **D4: x64 qualification probe approved**, run on the owner's own PC (no VM). Branch `qual/x64-wslc-probe` at `36833b73e2f9366a2b47da782ed4a895aa11b523` (DO NOT MERGE, no PR): current dev plus `SupportsContainerRun` and `OrdinaryRunRelease.Production` switched on, so the Run wizard (#153) can be qualified; #91 and #92 need no probe change. The unsigned x64 Store MSIX was built from it (SHA-256 `8034E7442B52415D1AD3BACE7F2E6206614C32CB303A707633B976F8A97C174F`). The owner runbook is `C:\PodWinQual\PodWin-Owner-Runbook-1.5.0.md`.
+- **ARM64 Run 3 and Run 3b evidence** (`evidence/arm64-qual-7856028`): Run 3 failed because of the host (pending reboot, `HCS_E_SERVICE_NOT_AVAILABLE`); after a reboot Run 3b reports B2 to B7 PASS on build 28000 with WSLc 3.1.0. An independent review of that evidence (approve with notes, 0 blockers; seven low or informational privacy findings, no secret) precedes any enablement. The narrow enablement is ARM64 together with build 28000 only (#20). A further probe `qual/arm64-wslc-probe-run4` at `932c30bfe85286b3325d3f4abeb5e47940edf976` (DO NOT MERGE) adds the Run wizard so Run 4 can close Run 3b's CLI-fixture caveat; the prompt for the ARM64 agent is `C:\PodWinQual\PodWin-ARM64-Run4-agent-prompt.md`. New issues from the review: #299, #300, #301.
+- **#14 approved and closed** by the owner.
+- Evidence boundary: nothing here proves a localized UI, a real x64 run of the Run wizard, #91, #92 or #148, or a Store-signed ARM64 package.
+
+### 2026-12-16: #282 S2 landed: localized Run field validation text
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The Run dialog now shows localized validation text for each `RunConfigurationErrorCode` instead of the English Core `Message`: a presentation mapper (`RunFieldErrorText`) maps codes to `ContainerRunError<Code>` resource keys (unknown or `Unspecified` codes fall back to a generic key and never throw), drops the redundant `NameInvalid` after `NameRequired` and `PortMappingInvalid` beside a specific port error, and de-duplicates by localized text. The view model exposes `ErrorMessages`, the dialog binds it, and the live region follows it. 21 new keys in all five locale files (2,051 keys each). Production is about 67 lines; the full Core suite passed 8060/8060 for the author and the reviewer; both App builds are clean; the PRI and payload gates pass. `PodWinApprovedLocales` is unchanged (en-US only) and no locale is enabled by this slice. Author: new PodWin Builder session `45c80236`.
+- **Translations.** The reviewer back-translated all 84 non-English strings and cross-checked them with the free MyMemory engine: none wrong or inverted; five terminology or style notes. They are machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Open (non-blocking, goes into the #57 localization slice):** (1) the English `PortMappingRequired` text ("Enter both a host port and a container port.") does not describe either Core site that emits it (neither is reachable from the form); suggested "Add a port mapping." in all five locales; (2) five survivors change a string's meaning without failing a test (the tests pin keys, tokens and negations, not en-US content, quantifiers or the lower bound 1): add exact-text pins; (3) the raise order of `Errors` and `ErrorMessages` is unpinned; (4) fr, es and ja terminology notes (for example fr "port hôte" versus the field label "Port de l’hôte").
+- Evidence boundary: source, resource and build level on x64 only. No running dialog, Narrator, 200% text, high contrast, wrapping of the longer German and French text, native-speaker review, ARM64 or real WSLc was exercised (#57, #223).
+
+### 2026-12-16: #293 S1c landed: failure-record redaction and path guard hardening
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The local native-smoke failure record (`tools\Test-Startup.UiPrimitives.ps1`) now collapses a profile-name suffix (`C:\Users\alice.CORP\x`, `alice-admin`, `alice smith`), other users' folders under `\\host\c$\Users`, a USERNAME equal to `Users`, and rejects an alternate data stream or a 248-character-or-longer record path before `CreateDirectory`, with the existing constant message. The word-bounded user-name assertion no longer false-fails on a worktree folder that merely starts with the user name. Console output and exit codes are unchanged. Author: new PodWin Builder session `c76677a5`. The full Core suite passed 8046/8046 for author and reviewer, and 559/559 NativeSmokeRuntimeTests-family tests passed on the integrated tree; both App builds are clean.
+- **Open (non-blocking, harness backlog under #293):** a folder name of three or more words still prints its trailing words; `\\host\Users\bob` and `\\?\UNC\host\c$\Users\bob` are not collapsed; a profile outside `C:\Users` shows its root folder; an other-user path before a CRLF in mid-message needs a pin; the 248 comment is misleading.
+- The record is local-only evidence for a human to review before sharing; nothing here claims complete anonymization. No native lane or real WSLc ran.
+
+### 2026-12-16: #57 L1 landed: consent, allowlist and trial strings translated in de-DE, es-ES, fr-FR and ja-JP
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The 412 values that still shipped in English in the four non-English locales (de-DE 104, es-ES 103, fr-FR 102, ja-JP 103) are translated: the Human sandbox trial consent dialog and its controls, the sandbox destination allowlist including the wildcard trust warning and Deny all, the Images trial and image-try text, `SessionLaunchNotQualified`, and the German `SensitiveValueRedacted` marker. Values only: en-US, key names, XAML, code, Contracts and `PodWinApprovedLocales` (still en-US only) are unchanged; all five files keep 2,051 identical keys, BOM and CRLF. A new test file pins that each in-scope value is translated, tokens and placeholders survive, counted negations are exact, and five consent controls per locale match reviewed text. Author: PodWin Builder session `d9075c4c`; 68 of 68 author mutants killed; the full Core suite passed 8126/8126 for author and reviewer; both App builds are clean.
+- **Translation check (owner D1: free engines).** The reviewer read every safety, consent, negation and quantifier sentence word by word in all four locales and back-translated all 412 values with Bing Translator web (412/412) and offline Argos (412/412), plus MyMemory for 32 safety strings. Google Translate was CAPTCHA-blocked and returned nothing; DeepL and LibreTranslate were not tried. No inversion, dropped negation, softened warning or wrong button verb. The claim is machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Open (non-blocking, goes into #57 L2 to L4):** German `HumanSandboxTrialCanceledBeforeExecute` subject and `HumanSandboxTrialValueDenyAll` wording; es and fr "aplicación/application de red" can read as "network application"; fr gendered "vous seul"; long es, fr and de labels need a 200% text check; the reviewer's 10 surviving mutants (verb polarity, moved negation, actor swap, quantifier, fr ne…que, substring token matches) call for full safety-sentence pins and word-bounded token checks.
+- Evidence boundary: resource, test and build level on x64 only. No running UI, Narrator, 200% text, high contrast, wrapping, ARM64 or real WSLc was exercised; no locale is enabled yet (#57 L5).
+
+### 2026-12-16: #302 landed: ARM64 allowed and newer Windows builds run with a notice
+
+**By:** Squad coordinator (independent exact-head review: first head 1980d153 rejected with 3 blockers; revision by a different writer approved with notes, 0 blockers)
+**Status:** Accepted
+
+- **Owner decision (#302):** "I do not want any ARM64 blockers." X64 and Arm64 pass the architecture check; only `Unknown` is still refused. Windows build 28000 joins the reviewed set {26100, 26200, 26300, 28000}; SDK-owner builds at or above 26100 outside that set run with a localized informational notice (`RuntimeWindowsBuildNewerThanTestedMessage`), shown together with the newer-WSLc notice when both apply. Missing or below-22621 builds keep `UnsupportedWindowsBuild`; SDK-owner 22621 to 26099 keep `UnreviewedSdkWindowsBuild`.
+- **Unchanged:** the 3.0.5 runtime floor stays exactly on 26100 and 26200 (no new floor, correcting an earlier coordinator assumption, #302 comment 7773584904); the stream-mode rule; no upper WSLc bound; `MaxVersionTested`; operation consent; MCP and egress gating; both ordinary Run production locks. The human sandbox trial keeps x64 on {26100, 26200, 26300} through a named `RuntimeCapabilities` set, with the base channel-first reason order pinned. A source-scan contract test keeps these build literals in `RuntimeCapabilities.cs` only.
+- **Removed:** the ARM64-only container and network-delete refusals and their strings; the native-smoke ARM64 refusal fixture became `--native-smoke-unknown-architecture` (`-UnknownArchitecture`), still asserting `UnsupportedArchitecture`. Docs, README and the Store drafts say ARM64 is allowed, not verified.
+- **Review trail:** writer `9e8ed664` (head 1980d153) rejected for stale x64-only doc text, duplicated trial build literals and a missing source-scan test; locked out. Revision writer `2b8a80b4` added two commits (head 88cf6ccd). Reviewer `fe70e04c`: full Core 8200/8200, App Release and NativeSmoke clean with `-warnaserror`, win-arm64 App compile clean (writer), payload gates pass, 16 of 16 valid first-round mutants and both revision mutants killed. During RED setup the reviewer briefly appended to the shared checkout's `RuntimeCapabilities.cs` through a relative path and restored it byte-exact (blob 107748d9); later prompts require absolute paths.
+- **Open (non-blocking):** no test pins the removed x64 doc wording; README and user guide still say Direct installs are "on x64" (#288 owns Direct retirement); the ja-JP notice join uses an ASCII space; the owned network-read native smoke stays x64-only (#236); `MaxVersionTested` is 10.0.26300.0 (owner follow-up).
+- Evidence boundary: physical ARM64 evidence is one Snapdragon X2 device on build 28000 with WSLc 3.1.0 for create, pull, inspect, logs, stats, events, Agent Sandbox, stop, delete and image remove (#20 Run 3/3b, unsigned probe). Not verified on ARM64: Start, Restart, ordinary Run, network mutation, a Store-signed package. No real WSLc ran for this slice.
+
+### 2026-12-16: U1 landed: session event row names (#297) and the stale pull card (#298)
+
+**By:** Squad coordinator (independent exact-head review: first head 94edcae8 rejected with 1 blocker; revision by a different writer approved with notes, 0 blockers)
+**Status:** Accepted
+
+- **#297.** Session event rows now carry a short localized accessible name ("07:14:11, container create, d465dffe275a"; ja-JP uses 、) instead of the record's `ToString()`, set in `ContainerContentChanging` and cleared for recycled containers. Only full 64-hex runtime IDs and `sha256:` digests are shortened; volume names and registry references are read exactly as displayed. The first head truncated every identifier to 12 characters, so `project-data-a` and `project-data-b` sounded the same (rejected; author locked out; revision writer `a66ea1bd`).
+- **#298.** A Succeeded pull card closes when an inventory snapshot captured after the pull settled is applied (equal timestamps keep it); Failed and Canceled cards stay; the InfoBar is closable and dismissing it is a no-op while a pull runs. The race where an earlier refresh finishes later is unreachable while `MainWindow.RunOperationAsync` serializes pull and refresh.
+- Integrated onto `c8d7dd6a` (#302) by cherry-pick with matching patch IDs; the combined tree passed the full Core suite 8221/8221 and both App builds with `-warnaserror`. Reviewer `07777fcf`: full Core 8143/8143 and 8147/8147 at the two U1 heads, behavioral RED at base, mutants killed except documented equivalents.
+- **Open (non-blocking):** a hex ID of another length is not pinned; focus may fall to the page root when the pull panel collapses (verify natively); no Narrator or running-UI check.
+
+### 2026-12-16: #295 landed: pins for the pre-consent refusal guards
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Commit `5c1291c8` (`test(session): pin pre-consent refusal guards`, Refs #295) adds 123 lines across two test files and makes no production change. It pins the surviving mutants R1, R3, R5, R7, R8, R11 and R12 in `SessionFlyoutPresenter` and `SessionLaunchFlowViewModel`; each red-pin test fails against the real source on the relevant mutant and was restored byte for byte. The catalog IDs remain visible in the test names, and R3 is a direct source-text pin.
+- **Review trail.** Author Ash in session `d857e1bb`; independent reviewer Ripley in session `1f35f62d`. The author and reviewer both passed the full Core suite 8227/8227 (baseline 8221/8221); the reviewer also tested six extra mutants, killing five and finding one equivalent. CI run `49886896763` on `5c1291c8` passed.
+- **Open (non-blocking).** Item 5 of #295 proposed moving `WslcService.GetVersion` off the UI continuation, but source review disproved the premise: the pre-consent host check never calls `GetVersion`; it runs after consent in `SdkSessionOwnerFactory.EnsureCreateCapability` after `ConfigureAwait(false)` and fails closed before storage. No production change was made, and optional hardening is recommended for 1.6.0. #295 remains open as Refs only for the owner.
+- **Evidence boundary.** Evidence is limited to fakes and source scans; no real WSLc session, native UI, ARM64 hardware, Narrator, or Store package was exercised.
+
+### 2026-12-16: #300 landed: unavailable session VM failures read as fixed text
+
+**By:** Squad coordinator (independent exact-head reviews: 300-A approve with non-blocking notes; 300-B approve with non-blocking notes from Ripley and Lambert, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Slice 300-A at commit `9f6bba06` (Parker patch `7bfcdc51`, patch-id `82fff5fa`) adds `WslcCommandFailureKind` and `WslcCommandException.FailureKind`, plus ordinal case-sensitive whole-token classification of `HCS_E_SERVICE_NOT_AVAILABLE` from the stderr details argument only. Its synthetic PodWin-path fixture passes through the real `WslcClient` and adds 212 lines across Core and tests.
+- **Review trail.** Slice 300-B comprises `bc29d57c` and `62b3ae1d`: `SessionLaunchFlowViewModel` now classifies create, reconnect and Check failures, keeps `OutcomeUnknown` with `State Unknown`, and preserves ownership persistence through `OwnedSessionCreateCompletionPolicy` (reviewer Ripley R1). It shows fixed localized `SessionLaunchVmUnavailable` copy in all five locales (2052 keys each), with a non-causal pre-retry hint to check that Virtual Machine Platform is enabled and that Windows has no pending update or restart, and no recovery text.
+- **Review trail.** The second commit folds three classifier test gaps found in 300-A. `DiagnosticEvent.SessionVmUnavailable` is appended as ordinal 29 and records HResult `none`, once per classified outcome, with no stderr, token or session data. 300-A passed Core 8233/8233 and the combined tree with #295 passed 8239/8239. 300-B passed Core 8247/8247, App Release and NativeSmoke builds with `-warnaserror` at 0 warnings and 0 errors; Parker's ten mutants were all killed and restored, while two of the reviewer's six mutants survived.
+- **Open (non-blocking).** A near-equivalent message-text mutant needs a flow-level look-alike case; the latent stale-flag race has the Run-confirmed Target-changed early return before the session-VM-unavailable reset, and the launch-start reset is unpinned. The coordinator queued both follow-ups, and the three-info call pin remains tied to the current probe count.
+- **Coordinator decisions (autopilot; the owner may overrule).** The synthetic `HCS_E_SERVICE_NOT_AVAILABLE` failure through PodWin's own path is the gate, diagnostics record HResult `none`, and no dismiss action is offered. #300 remains open as Refs only.
+- **Evidence boundary.** Synthetic command failures only prove this path; real WSLc emission of the token is unproven. No cause or reboot claim is made. Real x64 and ARM64 capture, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast, and light and dark themes remain owner checks. Non-English strings are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed.
+
+### 2026-12-16: 1.5.0 same-day drive: owner directive, parallel writers and lockouts
+
+**By:** Owner direction, recorded by the Squad coordinator: "I only see Parker and our main session running. Why do we not have others working the backlog of issues? We need to release 1.5.0 today."
+**Status:** Accepted
+
+- **Owner directive.** The owner's earlier request was to archive old sessions associated with PodWin, work the backlog with multiple Squad agents visible in the GitHub Copilot app, merge PRs as needed and work toward a new release version.
+- **Archive and coordination.** The 25 old PodWin sessions show `archived: true`; the app or owner set that state because the coordinator archive tool refuses sessions it did not create. This drive relaxes the one-development-writer rule for file-disjoint slices in private clones with push disabled and the noreply identity. Independent exact-head review remains required for every slice; a rejected author is locked out of that artifact.
+- **Integration.** The coordinator integrated sequentially by cherry-pick, compared `git patch-id --stable` with the reviewed value and ran the full Core suite plus Release and NativeSmoke App builds with `-warnaserror` on the integrated tree before pushing. Pushes to `dev` are batched because a push cancels the in-progress CI run on that ref.
+- **Lockouts.** Parker was locked out of 299-A and 299-B: Ripley rejected his 299-A inventory-read blocker and later rejected 299-B for missing test pins, with Ash revising 299-A and Dallas adding the 299-B tests. Dallas was locked out of S2: both reviewers rejected the original. Ash was locked out of the S2 revision: Lambert rejected it. The S2 outcome is recorded in its own entry.
+- **Deferred.** 1.6.0 holds #301 S4 (logs Stop drain), #289 S2, #265 pins, #287 S2b, #57 L2 to L5, #288 (retire Direct and winget), #258, #260, #262, #295 item 5, and the recorded non-blocking test follow-ups.
+- **Owner-only.** The owner alone tags `v1.5.0` on reviewed `main`, approves the `direct-release` environment, publishes the GitHub release, dispatches `store-publish.yml` from `main`, handles Partner Center submission and milestone moves, decides #288, closes owner-gated issues and runs the real-host/native checks for #148, #91, #92, #20 and #153 plus Narrator, 200% text and high contrast for #299, #300 and #301.
+- **Open (non-blocking).** `.github/copilot-instructions.md` still says `Program.Main` must run Velopack first, which contradicts the Store-only decision of 2026-12-15; the owner decides whether to correct it.
+- **Evidence boundary.** This record contains coordinator decisions and reviewed source/test/build evidence only; no release, tag, publication or certification is claimed.
+
+### 2026-12-16: #300 follow-up N2 landed
+
+**By:** Squad coordinator (independent exact-head review: Ripley approved with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Ash revised the stale VM-unavailable flag v2. Review head `99ffaf3e2fdb104f2bf78e081c768f47cb25389a` moved `sessionVmUnavailable = false;` ahead of the Run-confirmed target check in `SessionLaunchFlowViewModel`; it is cleared after consent and before changed-target handling, while the launch reset and `NotifyState` positions remain unchanged. Integrated into dev as `77ee5fd6`; patch-id `4ae1d1c7a85bc71b36e555083a0bab0ad7e673cd`.
+- **Review trail.** Reviewer Ripley approved head `99ffaf3e`; Ripley's five-class focused run passed 324/324. Five of his six mutants went RED (M1 to M4 and M6); M5, which lets a declined consent clear the VM-unavailable text, survived. The 106 test count is the size of the mutant filter, not an author run. The reviewer did not run the full Core suite; the author ran 8,251/8,251 on the first revision, which the reviewer did not reproduce.
+- **Open (non-blocking).** N1: replace or supplement the whitespace-stripped source pin with the behavioral retry sequence and rename or split the test. N2: pin that ConsentDeclined and a cancel before the action keep the VM-unavailable status text; M5 survives. N3: optional hardening for the residual stale path through Failed plus a throwing consent callback; low priority and not a release regression.
+- **Evidence boundary.** No real WSLc, VM, ARM64, native UI, Narrator or Store validation ran; no GitHub action or push was performed by the review.
+
+### 2026-12-16: #301 S3 landed: image consent usage wording
+
+**By:** Squad coordinator (independent exact-head reviews: Lambert approve; Ripley approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Dallas added `ImageUsageText.Format` and made remove, force, multi-image and prune consent use the shared usage formatting. The resource diff is eight value edits: the five `ImagesMutationFieldContainers` field labels, including en-US `Container usage`, plus three de-DE usage sentences. The other 17 of the 25 key and locale values were already exact. All five locale files retain 2,052 keys. Review head `c58c1f2881b789133e94d271ec1383bdf6207da7` is integrated into dev as `c58c1f28`.
+- **Review trail.** Lambert matched all 25 key/locale values 25/25 and approved the source accessibility and wrapping path; Dallas's final full Core run passed 8,258/8,258 and 15 tests failed on BASE with the intended RED assertions. Ripley approved the 594-test focused lane and both App builds, and all six of six listed mutants went RED on the revised source.
+- **Open (non-blocking).** Add a de-DE consent culture case for 1,234 grouping; volume consent still prints a raw count and remains outside S3.
+- **Evidence boundary.** No real WSLc, Docker Desktop, ARM64, app launch, native UI, Narrator, keyboard-only dialog traversal, high-contrast or 200% German/French wrapping check ran; source wrapping is not native layout proof.
+
+### 2026-12-16: #301 S1 landed: owned-session flyout actions gated by retained state
+
+**By:** Squad coordinator (independent exact-head reviews: Lambert and Ripley approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Dallas narrowed v1 after the coordinator found its over-broad `None && resolvedRequest != legacyRequest` normalization could hide Create for first-run customized settings. V2 head `d23893b3c69806b608b65afe1a8f383829e1751f`, tree `c910edb8777465e76666ef7aa08f4cf46f1f5ae4`, uses `RetainedSessionRequestResolution.StorageReadFailed`: successful null reads remain `None`, while a thrown read normalizes probe `None` to `Unknown`. Integrated into dev as `a52a7b5b`; patch-id `0ef82ca27f98e6e1095714cefd3dfefb10a83c95`.
+- **Review trail.** Lambert approved the retained-state UX matrix and focus order with notes. Ripley's focused run passed 311/311; ten of his eleven mutants R1 to R11 went RED, while R3 survived because the presenter passing `false` instead of `StorageReadFailed` was not pinned.
+- **Open (non-blocking).** Pin the presenter `StorageReadFailed` branch or failed-read probe Unknown behavior; use direct calls instead of reflection for `ResolveWithStatus`; recheck the cancellation lambda's close/disposed guard; and consider terminal retry status for a caller cancellation that leaves an initial Unknown state showing as Checking.
+- **Evidence boundary.** The reviewers ran focused lanes; no native WinUI focus/UIA, Narrator, keyboard-only navigation, light/dark/high-contrast visual check, real WSLc, ARM64 or Store behavior was exercised. The integrated-tree full Core suite is the coordinator's gate and is recorded in the promotion PR.
+
+### 2026-12-16: #301 S2 landed: container mutation refresh, lifecycle summary and Delete focus handoff
+
+**By:** Squad coordinator (independent exact-head reviews: Ripley approved with non-blocking notes; Lambert approved after downgrading one finding to a non-blocking note, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Dallas's two commits `a39d2492` (patch-id `60806a21793290809eb22e0393e898e1a2ece720`) and `1906ab0e` (patch-id `f3c46bf7697a94a65316aa495f0e5f6b616fd37e`) were rejected by Lambert and Ripley. Lambert found Delete focus was not gated by the mutation outcome and Details could restore the stale opener; Ripley found the Details opener block could run after the new page-level fallback and pull focus back onto a removed or recycled row. Dallas is locked out.
+- **Revision trail.** Ash's revision `5fc5e6c7` (patch-id `f96bb1aacb40728fa7ca81d1532b8e60b88f9ae4`, tree `f0a53d31`) passed the mutation-result boolean through the wrapper and gated row/Details handoffs on success. Ripley approved it with notes; Lambert rejected it because a failed or unknown Details Delete whose refreshed inventory omitted the row could still attempt stale-opener restoration and had no explicit live destination. Ash is locked out.
+- **Final revision.** Parker, who had no earlier S2 commit, wrote `b6579327` (patch-id `55cf5c2cc9bed9d5813a3c9066274bae51fecebc`, tree `b6ef4ada97ebd5705863213c7e2c760e0a7839a7`). Opener restoration now requires the row to remain in the current snapshot and the opener to be loaded, enabled, visible and current; `!removed &&` suppresses stale restoration, the redundant fallback `if` is collapsed, and an exact-count pin rejects a forced-success shape. Ripley's rev3 review found 12 of his 13 mutants RED (the one GREEN, R5, is an equivalent mutant), the 94/94 focused lane passed, and both App builds were clean on the combined tree.
+- **Lambert addendum.** Lambert first requested a page-level fallback for failed or unknown row absence; after Ripley's N1 and comparison with baseline `7ed92192`, he downgraded the finding to non-blocking. The baseline already lacked a live destination for that state: it could focus a detached/recycled Details opener and had no row-menu restore. The result is an incomplete improvement of a pre-existing gap, not an S2 regression. The two reviewers rated the path differently before the downgrade, and Brett's hedge revision was started and then cancelled unused.
+- **Integration.** Integrated into dev as `cc6e62b9` for `a39d2492`, `1491b414` for `1906ab0e`, `e3dd6bdf` for `5fc5e6c7`, and `1eb86500` for `b6579327`; every integrated patch-id equals its source.
+- **Open (non-blocking).** When the refreshed row is absent, prefer a verified page-level fallback (Refresh, filter, list) regardless of the unconfirmed mutation result, without changing the reported outcome. The source pins are structural because the WinUI page cannot be built in the Core test assembly.
+- **Evidence boundary.** Synthetic and source-contract evidence covers mutation refresh and focus wiring, not native control behavior. Native focus and Narrator checks for success, failure, unknown, declined, canceled and unavailable-refresh outcomes remain owner checks; no real WSLc, native UI, 200% text, high contrast, ARM64, WACK or Store certification was exercised.
+
+### 2026-12-16: #299 landed: failed Agent Sandbox create is reported once and shown as fixed text
+
+**By:** Squad coordinator (independent exact-head reviews: Parker original rejected; Ash revision approved with notes; Lambert 299-B approve with notes; Ripley 299-B stack approve with notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Parker's first 299-A head `3cf00640b603abf5e9fc276c936dae9589c76237` was rejected by Ripley because it added an unauthorized inventory read that changed the human create path and could fail successful creates. Parker was locked out. Ash's revision head `d9e4f915f14395f9de19c7c9244070c5b6258278`, tree `d29e91ca7530ffe18211c5a51a1a6ea4f7e74a29`, patch-id `1ef72e0a61c3de51d5faa29474ee5d22461802d2`, removed that read and retained report-once semantics. It is integrated into dev as `2e8ed858`.
+- **What changed.** Parker's 299-B head `7a3f8147757c20464fcb733c3c1ed67c7608c947`, patch-id `4d3bb9834bab7ed02c345145e8193dd6c90a3994`, integrated as `0c6ac02d`, was rejected by Ripley for missing test pins only: the supersede contract and one more pin. Dallas added head `36598119ab6dd1af97493e899e77c5a0ec02e386`, patch-id `144fbed868753171333b7ac44773c07309d62feb`, integrated as `5365df0f`.
+- **Binding contract.** `SandboxFailureOperation.AgentCreate` is appended, and the failure is reported once after cleanup and before the rethrow only for failures MCP maps to `SandboxOperationFailed`. Consent, capability, busy, not-found, TTL, token and output-budget refusals, timeout, caller cancellation and `ObjectDisposedException` are excluded. No inventory read is added and the human create path is unchanged. `DiagnosticEvent.AgentSandboxCreateFailed` is appended as 30. The App has a separate create-failure counter that never increments consent `Revision`; the fixed signal is non-blocking under `globalGate`, announces once with catch-up, and is superseded by newer success. The two fixed keys, `AgentSandboxesCreateFailed` and `AgentSandboxesCreateFailedDetail`, exist in all five locales with 2,054 keys each, BOM and CRLF preserved.
+- **Review trail.** Ripley approved the revised 299-A exact head with notes; the 299-B production head was production-approved and its test delta was re-reviewed as approved with notes. The final six-class focused gate passed 147/147, and the 299-A filter passed 203/203. Mutant R11, dropping the mark-seen `Math.Max`, survived and remains a cheap follow-up test.
+- **English copy.** `AgentSandboxesCreateFailed`: "PodWin could not finish creating the sandbox." `AgentSandboxesCreateFailedDetail`: "PodWin did not add an active sandbox to the Agent Sandboxes list."
+- **Open (non-blocking).** Add the R11 mark-seen follow-up test and the throwing-subscriber test from the design/reviews; owner native checks remain required for real WSLc emission and cleanup, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast and light/dark themes.
+- **Evidence boundary.** Synthetic/fake source and test evidence only; no real WSLc, native UI, Narrator, keyboard, 200% text, high contrast, ARM64 or Store validation ran.
+
+### 2026-12-16: 1.5.0 release preparation: version, Store notes and pins
+
+**By:** Squad coordinator (independent exact-head reviews: Ripley approved with non-blocking notes, twice, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Brett, with Store-copy author Lambert, updated the 1.5.0 Store package set atomically across 23 files. Directory.Build.props writes product version `1.5.0` and `Package.appxmanifest` writes Store package version `1.5.0.0`. What's new is one paragraph per locale, at most 1,500 characters: final lengths are de-DE 1361, en-US and `store-listing.md` 1209, es-ES 1475, fr-FR 1326 and ja-JP 652. The listing matches en-US; previous 1.4.1 text is retained under "Previous release notes (1.4.1)", and locale hashes are pinned in `VersionPinContractTests`.
+- **Review trail.** Ripley's first exact-head review of `568ef266153a5644e1f3551a53fff5b3e530cfb3`, patch-id `7329c18cc77d7de46b92a062434ec7cf8b43d4d5`, integrated as `455af1fa`, found N1 (development.rst BOM), N2 (the fr-FR "(0 conteneurs)" example) and N3 (jargon). The polish commit `2fc2afde50abf18f7d674ff0ab7025263fe5e396`, patch-id `6571f987584f5e3ff35a3abf50814ea5ef03950b`, integrated as `c2b04e8b`, fixed the BOM and copy, and the optional 299 commit `83737ebb4530d9a745d97af88ef9cbb21ffe85fe`, patch-id `1b5928d25e4fee98236a2872eefe5d65066a512e`, integrated as `e577f11a`, added the final note.
+- **Delta review.** Ripley's two-commit delta review approved both exact heads with notes. Its focused recipe passed 108/108 at each head, and the StoreStartup lane passed 19/19; five of six mutants went RED, while the BOM-stripped development.rst mutant survived because no test pins the BOM.
+- **Open (non-blocking).** No test pins the development.rst BOM. The [299] Store sentence does not say the failure status appears only while no sandbox is listed. The S1 flyout sentence and the S2 footer and lifecycle summary depend on those slices landing, so strip those sentences and refresh all hashes and counts if either slice is cut.
+- **Release-note honesty.** The Store listing keeps ordinary container Run locked, sandbox egress off, and Arm64 evidence to the checked qualification text; it makes no ordinary-x64 Run, 200% text, high-contrast, Narrator, WACK or Store-certification claim. The 1.5.0 isolation text says isolation is not independently qualified and no secure-isolation or reclaimed-byte claim is made. Non-English locales are machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Evidence boundary.** Text and pin changes only; the coordinator's integrated-tree full Core suite and both App builds are recorded in the promotion PR. Release, tag, publication, Store submission and Partner Center steps remain owner-only.
+
 ## Governance
 
 - All meaningful changes require team consensus

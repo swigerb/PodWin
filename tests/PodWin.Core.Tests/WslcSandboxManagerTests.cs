@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
 using System.Text;
+using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.McpServer;
 
 namespace PodWin.Core.Tests;
 
@@ -12,6 +15,8 @@ namespace PodWin.Core.Tests;
 // and network policy is enforced before dispatch.
 public sealed partial class WslcSandboxManagerTests
 {
+    private const string privateContainerCreateFailure = "PRIVATE_CONTAINER_CREATE_FAILURE HCS_E_SERVICE_NOT_AVAILABLE";
+
     private static SandboxConfig Config(int ttl = 1800, int? budget = null, int outputLimit = SandboxLimits.DefaultOutputLimitBytes,
         int? cumulative = null)
     {
@@ -145,6 +150,90 @@ public sealed partial class WslcSandboxManagerTests
         Assert.True(Assert.Single(h.Authorizer.Leases).Disposed);
     }
 
+    [Fact]
+    public async Task AgentCreateContainerFailureReportsAgentCreateOnceAndRegistersNothing()
+    {
+        var h = Harness();
+        h.Scopes.ConfigureOwner = owner =>
+            owner.CreateContainerFailure = new WslcCommandException(31, privateContainerCreateFailure);
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(
+            () => h.Manager.CreateAsync(Config(), CancellationToken.None));
+
+        Assert.Equal((SandboxFailureOperation.AgentCreate, failure.HResult),
+            Assert.Single(h.Failures.Events));
+    }
+
+    [Fact]
+    public async Task HumanCreateUsesBaseCommandsAndDoesNotReportFailure()
+    {
+        var h = Harness();
+        h.Scopes.ConfigureOwner = owner =>
+            owner.CreateContainerFailure = new WslcCommandException(31, privateContainerCreateFailure);
+        var human = (ISandboxUserOperations)h.Manager;
+        await Assert.ThrowsAsync<WslcCommandException>(() =>
+            human.CreateAsync(SandboxUserApproval.ForCreate(Config()), CancellationToken.None));
+        Assert.Empty(h.Failures.Events);
+        AssertBaseCreateCommands(Assert.Single(h.Scopes.Scopes).Runner);
+        h.Scopes.ConfigureOwner = null;
+        var successful = Harness();
+        await ((ISandboxUserOperations)successful.Manager).CreateAsync(
+            SandboxUserApproval.ForCreate(Config()), CancellationToken.None);
+        AssertBaseCreateCommands(Assert.Single(successful.Scopes.Scopes).Runner);
+        await successful.Manager.DisposeAsync();
+        await h.Manager.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData("io", "SandboxOperationFailed", true)]
+    [InlineData("invalid", "SandboxOperationFailed", true)]
+    [InlineData("consent", "ConsentRequired", false)]
+    [InlineData("capability", "CapabilityUnavailable", false)]
+    [InlineData("busy", "Busy", false)]
+    [InlineData("not-found", "SandboxNotFound", false)]
+    [InlineData("ttl", "Timeout", false)]
+    [InlineData("token", "TokenBudgetUnavailable", false)]
+    [InlineData("output", "OutputBudgetExhausted", false)]
+    [InlineData("timeout", "Timeout", false)]
+    [InlineData("cancel", "Canceled", false)]
+    [InlineData("disposed", "SandboxOperationFailed", false)]
+    public async Task AgentCreateReportDecisionMatchesMcpFailureMapping(
+        string failureKind, string expectedCode, bool shouldReport)
+    {
+        var h = Harness();
+        h.Authorizer.BeforeGrant = _ => throw AgentCreateFailure(failureKind);
+        using var arguments = JsonDocument.Parse("""{"image":"nginx"}""");
+
+        var result = await new SandboxMcpTools(h.Manager).CallAsync(
+            "create_sandbox", arguments.RootElement, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal(expectedCode, Assert.IsType<TextContentBlock>(result.Content[0]).Text);
+        var reported = h.Failures.Events.Where(
+            item => item.Operation == SandboxFailureOperation.AgentCreate).ToArray();
+        if (shouldReport)
+            Assert.Single(reported);
+        else
+            Assert.Empty(reported);
+    }
+
+    private static Exception AgentCreateFailure(string failureKind) => failureKind switch
+    {
+        "io" => new IOException("private create failure"),
+        "invalid" => new InvalidOperationException("private create failure"),
+        "consent" => new SandboxConsentRequiredException("refused"),
+        "capability" => new SandboxCapabilityUnavailableException("unavailable"),
+        "busy" => new SandboxBusyException("busy"),
+        "not-found" => new SandboxNotFoundException(Guid.NewGuid()),
+        "ttl" => new SandboxTtlExpiredException("expired"),
+        "token" => new SandboxTokenBudgetException("budget"),
+        "output" => new SandboxOutputBudgetExhaustedException(1, 1),
+        "timeout" => new TimeoutException("timeout"),
+        "cancel" => new OperationCanceledException("canceled"),
+        "disposed" => new ObjectDisposedException("sandbox manager"),
+        _ => throw new ArgumentOutOfRangeException(nameof(failureKind)),
+    };
+
     [Theory]
     [InlineData(null)]
     [InlineData(-1L)]
@@ -166,7 +255,7 @@ public sealed partial class WslcSandboxManagerTests
     public async Task FailedCreateRetainsFailedCleanupForDisposalRetry(string stage)
     {
         var h = Harness();
-        using var cancellation = new CancellationTokenSource();
+        var originalFailure = new IOException("private create failure");
         h.Scopes.ConfigureOwner = owner =>
         {
             owner.OnStart = () =>
@@ -175,11 +264,27 @@ public sealed partial class WslcSandboxManagerTests
                     h.Network.Leases[0].FailuresRemaining = 1;
                 if (stage == "authorization")
                     h.Authorizer.Leases[0].FailuresRemaining = 1;
-                cancellation.Cancel();
+                throw originalFailure;
             };
             owner.DisposeThrows = stage == "owner";
         };
-        await Assert.ThrowsAsync<AggregateException>(() => h.Manager.CreateAsync(Config(), cancellation.Token));
+        h.Failures.OnReport = () =>
+        {
+            h.ReleaseOrder.Add("report");
+            throw new IOException("private reporter failure");
+        };
+        var aggregate = await Assert.ThrowsAsync<AggregateException>(
+            () => h.Manager.CreateAsync(Config(), CancellationToken.None));
+        Assert.StartsWith("Sandbox creation and cleanup failed.", aggregate.Message, StringComparison.Ordinal);
+        Assert.Same(originalFailure,
+            Assert.IsType<SessionOwnerException>(aggregate.InnerExceptions[0]).InnerException);
+        Assert.IsAssignableFrom<IOException>(
+            stage == "owner"
+                ? Assert.IsType<SessionOwnerException>(aggregate.InnerExceptions[1]).InnerException
+                : aggregate.InnerExceptions[1]);
+        Assert.Single(h.Failures.Events,
+            item => item.Operation == SandboxFailureOperation.AgentCreate);
+        Assert.Equal("report", h.ReleaseOrder[^1]);
         var fakes = Assert.Single(h.Scopes.Scopes);
         Assert.Equal(stage != "owner", fakes.Storage.Disposed);
         fakes.Owner.DisposeThrows = false;
@@ -190,6 +295,9 @@ public sealed partial class WslcSandboxManagerTests
         Assert.All(h.Authorizer.Leases, l => Assert.True(l.Disposed));
         Assert.Equal(stage == "owner" ? 2 : 1, fakes.Owner.DisposeCalls);
     }
+
+    private static void AssertBaseCreateCommands(FakeRunner runner) =>
+        Assert.Equal([["info", "--format", "json"], ["info", "--format", "json"]], runner.Arguments);
 
     [Theory]
     [InlineData(false)]
@@ -358,6 +466,7 @@ public sealed partial class WslcSandboxManagerTests
         await disposal;
         Assert.Empty(h.Scopes.Scopes);
         Assert.True(Assert.Single(h.Authorizer.Leases).Disposed);
+        Assert.Empty(h.Failures.Events);
     }
 
     [Theory]
@@ -878,6 +987,7 @@ public sealed partial class WslcSandboxManagerTests
         await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => h.Manager.CreateAsync(Config(), CancellationToken.None));
         Assert.Empty(h.Scopes.Scopes); // no scope allocated
         Assert.Empty(h.Network.Policies); // network not enforced after consent refusal
+        Assert.Empty(h.Failures.Events);
     }
 
     [Fact]
@@ -1189,6 +1299,7 @@ public sealed partial class WslcSandboxManagerTests
         var owner = h.Scopes.Scopes[0].Owner;
         Assert.True(owner.Disposed); // owner released, not abandoned
         Assert.True(h.Scopes.Scopes[0].Storage.Disposed); // storage released
+        Assert.Empty(h.Failures.Events);
         Assert.True(Assert.Single(h.Network.Leases).Disposed);
         Assert.True(Assert.Single(h.Authorizer.Leases).Disposed);
     }
@@ -1403,11 +1514,12 @@ public sealed partial class WslcSandboxManagerTests
         public string SessionName { get; set; } = "";
         public long SessionId { get; set; } = 1;
         public string ClientVersion { get; set; } = "3.0.4";
+        public List<IReadOnlyList<string>> Arguments { get; } = [];
         public async Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (!arguments.SequenceEqual(["info", "--format", "json"]))
-                return new CommandResult(0, "", "");
+            Arguments.Add(arguments.ToArray());
+            Assert.Equal(["info", "--format", "json"], arguments);
             var sessions = Owner is { Registered: true }
                 ? $"[{{\"ID\":{SessionId},\"Name\":\"{SessionName}\"}}]" : "[]";
             var json = "{\"Client\":{\"Version\":\"" + ClientVersion + "\"},\"Server\":{\"SessionManagerVersion\":\"3.0.3\",\"Sessions\":" + sessions + "}}";
@@ -1455,6 +1567,7 @@ public sealed partial class WslcSandboxManagerTests
         {
             public required FakeSandboxOwner Owner { get; init; }
             public required FakeStorage Storage { get; init; }
+            public required FakeRunner Runner { get; init; }
             public required OwnedSessionService Scope { get; init; }
         }
         public Action<FakeSandboxOwner>? ConfigureOwner { get; set; }
@@ -1464,11 +1577,14 @@ public sealed partial class WslcSandboxManagerTests
         {
             var owner = new FakeSandboxOwner(releaseOrder);
             ConfigureOwner?.Invoke(owner);
-            var runner = new FakeRunner { Owner = owner, ClientVersion = ClientVersion };
+            var runner = new FakeRunner
+            {
+                Owner = owner, ClientVersion = ClientVersion
+            };
             var storage = new FakeStorage(releaseOrder);
             var factory = new FakeSandboxOwnerFactory { Owner = owner, Runner = runner };
             var scope = new OwnedSessionService(storage, factory, new WslcClient(runner), requireReviewedClient: true);
-            Scopes.Add(new ScopeFakes { Owner = owner, Storage = storage, Scope = scope });
+            Scopes.Add(new ScopeFakes { Owner = owner, Storage = storage, Runner = runner, Scope = scope });
             return scope;
         }
     }
@@ -1484,6 +1600,7 @@ public sealed partial class WslcSandboxManagerTests
         public bool DisposeThrows { get; set; }
         public SessionState ObservedState { get; set; } = SessionState.Running;
         public string ContainerId { get; set; } = "container-1";
+        public Exception? CreateContainerFailure { get; set; }
         public List<string> CreateContainerCalls { get; } = [];
         public List<(string ContainerId, ImmutableArray<string> Command)> ExecuteCalls { get; } = [];
         public List<SandboxLimits> ExecuteLimits { get; } = [];
@@ -1518,7 +1635,9 @@ public sealed partial class WslcSandboxManagerTests
         public Task<string> CreateContainerAsync(SandboxConfig config, CancellationToken token)
         {
             CreateContainerCalls.Add(config.Image);
-            return Task.FromResult(ContainerId);
+            return CreateContainerFailure is { } failure
+                ? Task.FromException<string>(failure)
+                : Task.FromResult(ContainerId);
         }
 
         public Task<ExecResult> ExecuteAsync(string exactContainerId, ImmutableArray<string> command, SandboxLimits limits, CancellationToken token)
@@ -1690,10 +1809,12 @@ public sealed partial class WslcSandboxManagerTests
     {
         public List<(SandboxFailureOperation Operation, int ErrorCode)> Events { get; } = [];
         public CallSignal Reported { get; } = new();
+        public Action? OnReport { get; set; }
         public void Report(SandboxFailureOperation operation, int errorCode)
         {
             Events.Add((operation, errorCode));
             Reported.Increment();
+            OnReport?.Invoke();
         }
     }
 }

@@ -177,6 +177,80 @@ public sealed class ContainerRunConsentTextTests
         Assert.Contains("port is already in use", port.Message, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(OrdinaryContainerRunFailure.OwnerBusy, "Another PodWin operation is running")]
+    [InlineData(OrdinaryContainerRunFailure.StalePlan, "changed after you reviewed")]
+    [InlineData(OrdinaryContainerRunFailure.SessionUnavailable, "session is not running")]
+    [InlineData(OrdinaryContainerRunFailure.CapabilityUnavailable, "not available on this PC")]
+    [InlineData(OrdinaryContainerRunFailure.Unclassified, "could not check the image")]
+    [InlineData(OrdinaryContainerRunFailure.None, "Nothing was changed.")]
+    public void RefusedOutcomeNamesItsReason(OrdinaryContainerRunFailure failure, string expected)
+    {
+        var presentation = ContainerRunOutcomePresenter.Present(
+            LocalizationTests.English,
+            new(OrdinaryContainerRunOutcome.Refused, failure, null, null, null));
+
+        Assert.Contains(expected, presentation.Message, StringComparison.Ordinal);
+        Assert.Contains("Nothing was changed.", presentation.Message, StringComparison.Ordinal);
+        Assert.Equal(ContainerRunOutcomeSeverity.Informational, presentation.Severity);
+    }
+
+    [Fact]
+    public void RefusedReasonsAreDistinctAndNeverClaimAnImageChange()
+    {
+        var messages = new[]
+            {
+                OrdinaryContainerRunFailure.OwnerBusy,
+                OrdinaryContainerRunFailure.StalePlan,
+                OrdinaryContainerRunFailure.SessionUnavailable,
+                OrdinaryContainerRunFailure.CapabilityUnavailable,
+                OrdinaryContainerRunFailure.Unclassified,
+                OrdinaryContainerRunFailure.None
+            }
+            .Select(failure => ContainerRunOutcomePresenter.Present(
+                LocalizationTests.English,
+                new(OrdinaryContainerRunOutcome.Refused, failure, null, null, null)).Message)
+            .ToArray();
+
+        Assert.Equal(messages.Length, messages.Distinct().Count());
+        Assert.DoesNotContain(messages, message => message.Contains("Image changed", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void NewRefusalKeysExistWithTextInEveryLocale(string locale)
+    {
+        var root = XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!;
+        var values = root.Elements("data").ToDictionary(
+            element => (string)element.Attribute("name")!,
+            element => (string)element.Element("value")!);
+        string[] keys =
+        [
+            "ContainerRunOutcomeRefusedOwnerBusyMessage",
+            "ContainerRunOutcomeRefusedStalePlanMessage",
+            "ContainerRunOutcomeRefusedSessionUnavailableMessage",
+            "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
+            "ContainerRunOutcomeRefusedUnclassifiedMessage",
+            ContainerRunOutcomePresenter.PostRunRefreshFailedKey
+        ];
+
+        foreach (var key in keys)
+        {
+            Assert.True(values.TryGetValue(key, out var value), key);
+            Assert.False(string.IsNullOrWhiteSpace(value), key);
+        }
+
+        // The generic refusal text is the locale's own "nothing was changed" sentence.
+        var generic = values["ContainerRunOutcomeRefusedMessage"];
+        foreach (var key in keys.Take(5))
+            Assert.Contains(generic, values[key], StringComparison.Ordinal);
+    }
+
     private static OrdinaryContainerRunFailure Failure(OrdinaryContainerRunOutcome outcome) => outcome switch
     {
         OrdinaryContainerRunOutcome.CreateFailed => OrdinaryContainerRunFailure.Unclassified,

@@ -3187,6 +3187,62 @@ public sealed class OwnedSessionTests
     }
 
     [Fact]
+    public async Task UnqualifiedHostRefusesCreateBeforeAnyStorageIsTouched()
+    {
+        var storage = new Storage();
+        var reasons = new[] { "This Windows build is not reviewed." };
+        var factory = new Factory { CapabilityRefusal = new SessionCapabilityUnavailableException(reasons) };
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        var failure = await Assert.ThrowsAsync<SessionCapabilityUnavailableException>(() =>
+            service.CreateAsync(Request, Request, CancellationToken.None));
+
+        Assert.Equal(reasons, failure.UnavailableReasons);
+        Assert.IsNotAssignableFrom<IOException>(failure);
+        Assert.IsNotAssignableFrom<SessionOwnerException>(failure);
+        Assert.IsNotAssignableFrom<OperationCanceledException>(failure);
+        Assert.Equal(0, storage.Calls);
+        Assert.Equal(0, storage.OpenCalls);
+        Assert.Null(factory.Settings);
+        Assert.Empty(factory.Owner.Calls);
+        Assert.Null(service.Lifecycle);
+    }
+
+    [Fact]
+    public async Task CapabilityCheckRunsBeforeStorageAndQualifiedCreateIsUnchanged()
+    {
+        var storage = new Storage();
+        var storageCallsAtCheck = -1;
+        var factory = new Factory { OnEnsure = () => storageCallsAtCheck = storage.Calls };
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        await service.CreateAsync(Request, Request, CancellationToken.None);
+
+        Assert.Equal(1, factory.EnsureCalls);
+        Assert.Equal(0, storageCallsAtCheck);
+        Assert.Equal(1, storage.Calls);
+        Assert.NotNull(factory.Settings);
+    }
+
+    [Fact]
+    public async Task CapabilityRefusalIsReportedAsNotQualifiedNeverAsAnUnknownOutcome()
+    {
+        var storage = new Storage();
+        var factory = new Factory
+        {
+            CapabilityRefusal = new SessionCapabilityUnavailableException(["Unreviewed build."])
+        };
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        var outcome = await new SessionLaunchCoordinator(service).CreateAsync(Request, Request, default);
+
+        Assert.Equal(SessionLaunchFailureKind.CapabilityUnavailable, outcome.FailureKind);
+        Assert.Contains("Nothing was started or kept", outcome.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown", outcome.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, storage.Calls);
+    }
+
+    [Fact]
     public async Task DefaultOwnedSessionStillCreatesWithPatchFiveClient()
     {
         var storage = new Storage();
@@ -3310,6 +3366,15 @@ public sealed class OwnedSessionTests
         public (SessionCreationRequest, string)? Settings { get; private set; }
         public Exception? Error { get; init; }
         public Action? OnCreate { get; init; }
+        public Exception? CapabilityRefusal { get; init; }
+        public Action? OnEnsure { get; init; }
+        public int EnsureCalls { get; private set; }
+        public void EnsureCreateCapability()
+        {
+            EnsureCalls++;
+            OnEnsure?.Invoke();
+            if (CapabilityRefusal is not null) throw CapabilityRefusal;
+        }
         public ISessionOwner Create(SessionCreationRequest request, string path)
         {
             Settings = (request, path);

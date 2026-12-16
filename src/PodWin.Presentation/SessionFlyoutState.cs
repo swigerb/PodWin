@@ -55,9 +55,10 @@ public sealed record SessionFlyoutActions(
                 if (input.RetainedSession is not (
                     RetainedSessionProbeResult.Unusable or RetainedSessionProbeResult.Unknown))
                 {
-                    if (input.RetainedSession != RetainedSessionProbeResult.Reusable)
+                    if (input.RetainedSession == RetainedSessionProbeResult.Reusable)
+                        primary.Add(SessionFlyoutAction.Reconnect);
+                    else if (input.RetainedSession == RetainedSessionProbeResult.None)
                         primary.Add(SessionFlyoutAction.Create);
-                    primary.Add(SessionFlyoutAction.Reconnect);
                 }
             }
             if (ready && !input.HasOwnedTarget &&

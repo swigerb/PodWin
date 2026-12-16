@@ -75,6 +75,18 @@ public sealed class LocalDiagnosticsTests : IDisposable
     }
 
     [Fact]
+    public void AgentSandboxCreateFailureUsesOnlyItsFixedEventAndNumericError()
+    {
+        using var diagnostics = new LocalDiagnostics(directory);
+
+        Assert.True(diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, unchecked((int)0x80070005)));
+
+        var line = Assert.Single(File.ReadAllLines(LogPath));
+        Assert.EndsWith(" AgentSandboxCreateFailed HResult=-2147024891", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("sandbox", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task DiscoveryFailureFlowsThroughProductionLoggerWithoutRuntimeOutput()
     {
         using var diagnostics = new LocalDiagnostics(directory);

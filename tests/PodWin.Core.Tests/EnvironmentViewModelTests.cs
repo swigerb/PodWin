@@ -247,7 +247,7 @@ public sealed class EnvironmentViewModelTests
         model.ApplyDiscovery(null, failed: true, [PrerequisiteFailure.UnsupportedArchitecture]);
         model.ApplyInventory(null, null, ContainerInventoryState.Unknown);
 
-        const string unavailable = "Unavailable (Arm64)";
+        const string unavailable = "Unavailable (unrecognized architecture)";
         Assert.Equal(unavailable, model.WslVersion);
         Assert.Equal(unavailable, model.ClientVersion);
         Assert.Equal(unavailable, model.ManagerVersion);
@@ -500,11 +500,11 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Fact]
-    public void Arm64AndUnknownVersionsAreNeverPresentedAsSupported()
+    public void UnknownArchitectureAndUnknownVersionsAreNeverPresentedAsSupported()
     {
         var arm64 = NewModel();
         arm64.ConfigureDiagnostics("1.2.3", RuntimeChannel.Store,
-            new("3.0.5", "3.0.5", "3.0.3", 26100, RuntimeArchitecture.Arm64, RuntimeChannel.Store));
+            new("3.0.5", "3.0.5", "3.0.3", 26100, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
         arm64.ApplyDiscovery(new("3.0.5", "3.0.5", []));
         Assert.All(arm64.Capabilities, row =>
             Assert.Equal(EnvironmentCapabilityStatus.NotQualified, row.Summary.Status));
@@ -586,7 +586,7 @@ public sealed class EnvironmentViewModelTests
     public void CapabilityReasonsUseTypedHostAndVersionChecks()
     {
         var arm64 = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
         Assert.Equal(EnvironmentCapabilityReason.HostNotQualified,
             Capability(arm64, EnvironmentCapabilityAction.DiscoveryInventory).Reason);
 
@@ -609,13 +609,32 @@ public sealed class EnvironmentViewModelTests
     }
 
     [Theory]
+    [InlineData(26300)]
+    [InlineData(28000)]
+    [InlineData(28100)]
+    public void Arm64ProjectsEveryEnvironmentCapabilityExactlyLikeX64(int build)
+    {
+        var arm64 = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+        var x64 = ProjectedModel(
+            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+
+        Assert.Equal(
+            x64.Capabilities.Select(row => (row.Summary.Status, row.Summary.Reason)),
+            arm64.Capabilities.Select(row => (row.Summary.Status, row.Summary.Reason)));
+        Assert.Contains(arm64.Capabilities, row => row.Summary.Status == EnvironmentCapabilityStatus.Supported);
+        Assert.DoesNotContain(arm64.Capabilities,
+            row => row.Summary.Reason == EnvironmentCapabilityReason.HostNotQualified);
+    }
+
+    [Theory]
     [InlineData(26100)]
     [InlineData(26200)]
     [InlineData(26300)]
-    public void Arm64ProjectsEveryEnvironmentCapabilityAsHostNotQualified(int build)
+    public void UnknownArchitectureProjectsEveryEnvironmentCapabilityAsHostNotQualified(int build)
     {
         var model = ProjectedModel(
-            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Arm64, RuntimeChannel.Direct));
+            new("3.0.4", "3.0.4", "3.0.3", build, RuntimeArchitecture.Unknown, RuntimeChannel.Direct));
 
         Assert.All(model.Capabilities, row =>
         {

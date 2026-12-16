@@ -1,0 +1,293 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+using PodWin.App;
+using PodWin.Core;
+
+namespace PodWin.Core.Tests;
+
+public sealed partial class NativeSmokeRuntimeTests
+{
+    private static readonly RuntimeSession runTarget = new(70, "PodWin");
+    private static readonly OrdinaryRunPort loopbackPort = new("127.0.0.1", 8080, 80);
+    private const string unlistedRunReference = "example.invalid/podwin/run-unlisted:fixture";
+
+    private static (NativeSmokeRuntime Fake, IContainerRunOwner Owner) RunFixture(bool containerRun = true)
+    {
+        var fake = new NativeSmokeRuntime(
+            ownedScenario: NativeSmokeOwnedScenario.Succeed, containerRun: containerRun,
+            containerRunTimeProvider: new InstantRunTimeProvider());
+        fake.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        return (fake, Assert.IsAssignableFrom<IContainerRunOwner>(owner));
+    }
+
+    private static Task<OrdinaryContainerRunResult> RunSyntheticAsync(
+        IContainerRunOwner owner, string reference, OrdinaryRunPort? port = null) =>
+        owner.RunContainerAsync(
+            new OrdinaryContainerRunPlan(
+                runTarget, reference,
+                reference == unlistedRunReference ? "sha256:" + new string('9', 64) : NativeSmokeRuntime.RunImageId(reference),
+                "smoke-run", ImmutableArray<string>.Empty, port),
+            default);
+
+    private static int RunTraceCount(NativeSmokeRuntime fake, string entry) =>
+        fake.Trace.Split(',').Count(item => item == entry);
+
+    [Theory]
+    [InlineData(NativeSmokeRuntime.RunRunningReference, OrdinaryContainerRunOutcome.Running,
+        OrdinaryContainerRunFailure.None, true, null, null)]
+    [InlineData(NativeSmokeRuntime.RunLoopbackReference, OrdinaryContainerRunOutcome.Running,
+        OrdinaryContainerRunFailure.None, true, null, null)]
+    [InlineData(NativeSmokeRuntime.RunWildcardReference, OrdinaryContainerRunOutcome.Running,
+        OrdinaryContainerRunFailure.None, true, null, null)]
+    [InlineData(NativeSmokeRuntime.RunQuickExitReference, OrdinaryContainerRunOutcome.ExitedQuickly,
+        OrdinaryContainerRunFailure.None, true, 3, null)]
+    [InlineData(NativeSmokeRuntime.RunNameConflictReference, OrdinaryContainerRunOutcome.CreateFailed,
+        OrdinaryContainerRunFailure.NameConflict, false, null, 0x800700B7L)]
+    [InlineData(NativeSmokeRuntime.RunPortConflictReference, OrdinaryContainerRunOutcome.CreatedStartFailed,
+        OrdinaryContainerRunFailure.PortConflict, true, null, 0x80072740L)]
+    [InlineData(NativeSmokeRuntime.RunStartFailureReference, OrdinaryContainerRunOutcome.CreatedStartFailed,
+        OrdinaryContainerRunFailure.Unclassified, true, null, 0x80004005L)]
+    [InlineData(NativeSmokeRuntime.RunSessionLostReference, OrdinaryContainerRunOutcome.Unknown,
+        OrdinaryContainerRunFailure.SessionLost, true, null, 0x800706BAL)]
+    [InlineData(NativeSmokeRuntime.RunListFailureReference, OrdinaryContainerRunOutcome.Refused,
+        OrdinaryContainerRunFailure.Unclassified, false, null, 0x80131620L)]
+    [InlineData(NativeSmokeRuntime.RunImageChangedReference, OrdinaryContainerRunOutcome.ImageChanged,
+        OrdinaryContainerRunFailure.ImageChanged, false, null, null)]
+    [InlineData(NativeSmokeRuntime.RunImageMissingReference, OrdinaryContainerRunOutcome.ImageChanged,
+        OrdinaryContainerRunFailure.ImageMissing, false, null, null)]
+    [InlineData(unlistedRunReference, OrdinaryContainerRunOutcome.Refused,
+        OrdinaryContainerRunFailure.CapabilityUnavailable, false, null, null)]
+    public async Task ContainerRunScenarioYieldsTheExactResultOfTheRealExecutor(
+        string reference, OrdinaryContainerRunOutcome outcome, OrdinaryContainerRunFailure failure,
+        bool hasId, int? exitCode, long? hresult)
+    {
+        var (_, owner) = RunFixture();
+
+        var result = await RunSyntheticAsync(owner, reference);
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(failure, result.Failure);
+        Assert.Equal(hasId, result.ContainerId is not null);
+        if (hasId)
+            Assert.Matches("^[0-9a-f]{64}$", result.ContainerId!);
+        Assert.Equal(exitCode, result.ExitCode);
+        Assert.Equal(hresult is null ? (int?)null : unchecked((int)hresult.Value), result.NativeHResult);
+    }
+
+    [Theory]
+    [InlineData(NativeSmokeRuntime.RunListFailureReference)]
+    [InlineData(NativeSmokeRuntime.RunImageChangedReference)]
+    [InlineData(NativeSmokeRuntime.RunImageMissingReference)]
+    [InlineData(unlistedRunReference)]
+    public async Task ContainerRunRefusalsAndPreCreateFailuresHaveZeroNativeEffects(string reference)
+    {
+        var (fake, owner) = RunFixture();
+        var before = fake.Trace;
+
+        await RunSyntheticAsync(owner, reference);
+
+        Assert.Equal(0, fake.ContainerRunCreates);
+        Assert.DoesNotContain("owned:run-create", fake.Trace);
+        Assert.DoesNotContain("owned:run-start", fake.Trace);
+        Assert.DoesNotContain(
+            (await new WslcClient(fake).ReadInventoryAsync(runTarget, default)).Containers,
+            container => container.Name == "smoke-run");
+        Assert.StartsWith(before, fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(NativeSmokeRuntime.RunRunningReference)]
+    [InlineData(NativeSmokeRuntime.RunLoopbackReference)]
+    [InlineData(NativeSmokeRuntime.RunWildcardReference)]
+    [InlineData(NativeSmokeRuntime.RunQuickExitReference)]
+    [InlineData(NativeSmokeRuntime.RunNameConflictReference)]
+    [InlineData(NativeSmokeRuntime.RunPortConflictReference)]
+    [InlineData(NativeSmokeRuntime.RunStartFailureReference)]
+    [InlineData(NativeSmokeRuntime.RunSessionLostReference)]
+    public async Task DispatchedContainerRunCreatesExactlyOnceAndNeverDeletesOrRetries(string reference)
+    {
+        var (fake, owner) = RunFixture();
+
+        await RunSyntheticAsync(owner, reference, loopbackPort);
+
+        Assert.Equal(1, fake.ContainerRunCreates);
+        Assert.Equal(1, RunTraceCount(fake, "owned:run-create"));
+        Assert.True(RunTraceCount(fake, "owned:run-start") <= 1);
+        Assert.Equal(0, fake.ContainerMutations);
+        Assert.Equal(0, fake.InventoryReads);
+        Assert.Equal(0, fake.ImageMutations);
+        Assert.DoesNotContain("delete", fake.Trace, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("remove", fake.Trace, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("container-rm", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContainerRunAddsOnlyANewSyntheticContainerAndNeverTouchesExistingRows()
+    {
+        var (fake, owner) = RunFixture();
+        var client = new WslcClient(fake);
+        var before = (await client.ReadInventoryAsync(runTarget, default)).Containers;
+        Assert.NotEmpty(before);
+
+        var result = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
+
+        var after = (await client.ReadInventoryAsync(runTarget, default)).Containers;
+        Assert.Equal(before, after.Where(container => container.Id != result.ContainerId));
+        Assert.Equal(before.Count + 1, after.Count);
+        var created = Assert.Single(after, container => container.Id == result.ContainerId);
+        Assert.Equal("smoke-run", created.Name);
+        Assert.NotEqual(NativeSmokeRuntime.ContainerActionsId, created.Id);
+        Assert.Equal(0, fake.ContainerMutations);
+    }
+
+    [Fact]
+    public async Task SyntheticRunImagesAppearInTheOwnedInventoryOnlyForTheRunScenario()
+    {
+        var (fake, _) = RunFixture();
+        var images = (await new WslcClient(fake).ReadInventoryAsync(runTarget, default)).Images;
+        foreach (var reference in new[]
+        {
+            NativeSmokeRuntime.RunRunningReference, NativeSmokeRuntime.RunLoopbackReference,
+            NativeSmokeRuntime.RunWildcardReference, NativeSmokeRuntime.RunQuickExitReference,
+            NativeSmokeRuntime.RunNameConflictReference, NativeSmokeRuntime.RunPortConflictReference,
+            NativeSmokeRuntime.RunStartFailureReference, NativeSmokeRuntime.RunSessionLostReference,
+            NativeSmokeRuntime.RunListFailureReference, NativeSmokeRuntime.RunImageChangedReference,
+            NativeSmokeRuntime.RunImageMissingReference
+        })
+        {
+            var separator = reference.LastIndexOf(':');
+            var image = Assert.Single(images, item =>
+                item.Repository == reference[..separator] && item.Tag == reference[(separator + 1)..]);
+            Assert.Equal(NativeSmokeRuntime.RunImageId(reference), image.Id);
+            Assert.StartsWith("example.invalid/podwin/", image.Repository, StringComparison.Ordinal);
+        }
+        Assert.Equal(images.Count, images.Select(item => item.Id).Distinct().Count());
+
+        var (plain, _) = RunFixture(containerRun: false);
+        Assert.Empty((await new WslcClient(plain).ReadInventoryAsync(runTarget, default)).Images);
+    }
+
+    [Fact]
+    public async Task OnlyAnObservedExplicitLoopbackBindProducesALink()
+    {
+        var (fake, owner) = RunFixture();
+        var client = new WslcClient(fake);
+
+        var loopback = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunLoopbackReference, loopbackPort);
+        var link = PublishedPortLinkBuilder.BuildObservedExplicitLoopback(
+            await client.InspectContainerAsync(runTarget, loopback.ContainerId!, default), loopbackPort);
+        Assert.NotNull(link);
+        Assert.True(link.CanOpen);
+        Assert.Equal("http://127.0.0.1:8080/", link.Url!.AbsoluteUri);
+
+        var wildcard = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunWildcardReference, loopbackPort);
+        var wildcardInspect = await client.InspectContainerAsync(runTarget, wildcard.ContainerId!, default);
+        var binding = Assert.Single(wildcardInspect.Ports["80/tcp"]!);
+        Assert.Equal("0.0.0.0", binding!.HostIp);
+        Assert.Null(PublishedPortLinkBuilder.BuildObservedExplicitLoopback(wildcardInspect, loopbackPort));
+
+        var plain = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
+        var plainInspect = await client.InspectContainerAsync(runTarget, plain.ContainerId!, default);
+        Assert.Empty(plainInspect.Ports);
+        Assert.Null(PublishedPortLinkBuilder.BuildObservedExplicitLoopback(plainInspect, loopbackPort));
+    }
+
+    [Fact]
+    public async Task CreatedButNotStartedContainerIsListedWithoutALinkAndNameConflictIsNotListed()
+    {
+        var (fake, owner) = RunFixture();
+        var client = new WslcClient(fake);
+
+        var portConflict = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunPortConflictReference, loopbackPort);
+        var nameConflict = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunNameConflictReference);
+
+        var containers = (await client.ReadInventoryAsync(runTarget, default)).Containers;
+        var created = Assert.Single(containers, container => container.Id == portConflict.ContainerId);
+        Assert.NotEqual("running", created.State);
+        Assert.Null(nameConflict.ContainerId);
+        Assert.DoesNotContain(containers, container => container.Image == NativeSmokeRuntime.RunNameConflictReference);
+        Assert.Null(PublishedPortLinkBuilder.BuildObservedExplicitLoopback(
+            await client.InspectContainerAsync(runTarget, portConflict.ContainerId!, default), loopbackPort));
+    }
+
+    [Fact]
+    public async Task WithoutTheRunScenarioTheOwnerStillRefusesWithCapabilityUnavailable()
+    {
+        var (fake, owner) = RunFixture(containerRun: false);
+
+        var result = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.CapabilityUnavailable, result.Failure);
+        Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    [Fact]
+    public async Task ContainerRunArgumentTurnsRunModeOnThroughFromArguments()
+    {
+        var run = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerRunArgument]);
+        run.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        run.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath).Start();
+        var images = (await new WslcClient(run).ReadInventoryAsync(runTarget, default)).Images;
+        Assert.Contains(images, image => image.Id == NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference));
+        Assert.Contains(images, image => image.Id == NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunImageMissingReference));
+
+        var plain = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        plain.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        plain.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath).Start();
+        Assert.Empty((await new WslcClient(plain).ReadInventoryAsync(runTarget, default)).Images);
+    }
+
+    [Fact]
+    public void ContainerRunArgumentSelectsTheOwnedSucceedScenarioAndRunsAlone()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerRunArgument]);
+        fake.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        Assert.IsAssignableFrom<IContainerRunOwner>(
+            fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerRunArgument, NativeSmokeRuntime.LargeInventoryArgument]));
+    }
+
+    [Fact]
+    public void ScenarioCapabilityContextIsSyntheticX64AndUnknownArchitectureIsHonestlyUnavailable()
+    {
+        var x64 = new NativeSmokeRuntime(containerRun: true)
+            .ContainerRunCapabilityContext(RuntimeChannel.Direct);
+        Assert.Equal(
+            new RuntimeCapabilityContext("3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            x64);
+        Assert.True(RuntimeCapabilities.Evaluate(x64, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+
+        var unknown = new NativeSmokeRuntime(unknownArchitecture: true).ContainerRunCapabilityContext(RuntimeChannel.Direct);
+        Assert.Equal(RuntimeArchitecture.Unknown, unknown.Architecture);
+        var capability = RuntimeCapabilities.Evaluate(unknown, RuntimeOperation.ContainerCreateStartStopDelete);
+        Assert.False(capability.IsAvailable);
+        Assert.Contains(capability.UnavailableReasons, reason => reason.Contains("architecture", StringComparison.Ordinal));
+    }
+
+    // Advances its own clock by each requested delay so the executor's observation window completes instantly.
+    private sealed class InstantRunTimeProvider : TimeProvider
+    {
+        private long timestamp;
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public override long GetTimestamp() => Interlocked.Read(ref timestamp);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime != Timeout.InfiniteTimeSpan)
+                Interlocked.Add(ref timestamp, dueTime.Ticks);
+            ThreadPool.QueueUserWorkItem(_ => callback(state));
+            return new InstantTimer();
+        }
+
+        private sealed class InstantTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
+}

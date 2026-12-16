@@ -18,10 +18,10 @@ public sealed partial class ImagesViewModel : ObservableObject
     private RuntimeSession? mutationSession;
     private DateTimeOffset? capturedAt;
 
-    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null)
+    public ImagesViewModel(IUiStrings strings, ContainersViewModel? inventory = null, TimeProvider? timeProvider = null)
     {
         this.strings = strings;
-        Pull = new ImagePullViewModel(strings);
+        Pull = new ImagePullViewModel(strings, timeProvider);
         Pull.PropertyChanged += OnPullPropertyChanged;
         this.inventory = inventory;
         if (inventory is not null)
@@ -188,6 +188,8 @@ public sealed partial class ImagesViewModel : ObservableObject
         this.capturedAt = rows is null ? null : capturedAt;
         if (rows is null)
             Pull.ResetIfIdle();
+        else
+            Pull.NoteInventory(capturedAt);
         var counts = rows is null ? null : ImageUsage.CountContainers(rows, containers);
         var keys = rows is null ? null : ImageRowKeys.Assign(rows);
         var previousItems = new Dictionary<ImageSummary, ImageListItem>(ReferenceEqualityComparer.Instance);
@@ -549,13 +551,7 @@ public sealed partial class ImagesViewModel : ObservableObject
             ContainersViewModel.Display(item.Repository, strings), ContainersViewModel.Display(item.Tag, strings),
             ContainersViewModel.Display(FormatSize(item.Size), strings), item.Usage);
 
-    private string UsageText(int? count) => count switch
-    {
-        null => strings.GetString("ImagesUsageUnknown"),
-        0 => strings.GetString("ImagesUsageUnused"),
-        1 => strings.GetString("ImagesUsageSingular"),
-        _ => string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagesUsagePlural"), count)
-    };
+    private string UsageText(int? count) => ImageUsageText.Format(count, strings);
 
     private string UsageHelp(int? count) =>
         count is null ? strings.GetString("ImagesUsageUnknownHelp") : "";

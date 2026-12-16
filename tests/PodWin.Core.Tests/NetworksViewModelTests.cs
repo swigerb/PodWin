@@ -613,13 +613,26 @@ public sealed class NetworksViewModelTests
     }
 
     [Fact]
-    public async Task DeleteDisabledWithExactReasonOnArm64()
+    public async Task DeleteIsAvailableOnArm64LikeX64()
+    {
+        var arm64 = await DeleteRowAsync(
+            capabilities: context with { Architecture = RuntimeArchitecture.Arm64 });
+        var x64 = await DeleteRowAsync(capabilities: context);
+
+        Assert.True(arm64.CanDelete);
+        Assert.Equal(x64.CanDelete, arm64.CanDelete);
+        Assert.Equal(x64.DeleteUnavailableReason, arm64.DeleteUnavailableReason);
+    }
+
+    [Fact]
+    public async Task DeleteDisabledWithExactReasonWhenTheArchitectureIsUnrecognized()
     {
         var row = await DeleteRowAsync(
-            capabilities: context with { Architecture = RuntimeArchitecture.Arm64 });
+            capabilities: context with { Architecture = RuntimeArchitecture.Unknown });
 
         Assert.False(row.CanDelete);
-        Assert.Equal("Delete is unavailable on ARM64.", row.DeleteUnavailableReason);
+        Assert.Equal("Delete is unavailable for the current device or WSLc capability.",
+            row.DeleteUnavailableReason);
     }
 
     [Fact]

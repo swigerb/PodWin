@@ -911,7 +911,7 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.DoesNotMatch(@"if \(\$DialogGeometry\) \{ \$startInfo\.Arguments", source);
         Assert.Contains(
-            "if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }",
+            "if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }",
             source, StringComparison.Ordinal);
         Assert.Contains("if ($DialogGeometry) {\n        $phase = 'dialog geometry and theme'\n" +
             "        Assert-DialogGeometryJourney\n        return\n    }", source, StringComparison.Ordinal);

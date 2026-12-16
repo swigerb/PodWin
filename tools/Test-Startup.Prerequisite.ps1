@@ -308,7 +308,7 @@ function Assert-PrerequisiteRetry {
 }
 
 function Assert-RuntimeUnavailableGuide([string] $LinkId) {
-    $link = Wait-InViewport { By-Id $LinkId } "the $LinkId Arm64 support link"
+    $link = Wait-InViewport { By-Id $LinkId } "the $LinkId support link"
     $link.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { By-Id 'UserGuideSections' } "the Limits guide opened from $LinkId"
     $selected = Wait-ForUi {
@@ -323,32 +323,32 @@ function Assert-RuntimeUnavailableGuide([string] $LinkId) {
     $null = Wait-ForUi {
         $text = By-Id 'UserGuideText'
         if ($text -and (Read-ElementText $text).IndexOf(
-                'On Arm64 PCs', [StringComparison]::Ordinal) -ge 0) { $text }
-    } "the Arm64 Limits text opened from $LinkId"
+                'cannot recognize the processor architecture', [StringComparison]::Ordinal) -ge 0) { $text }
+    } "the unrecognized-architecture Limits text opened from $LinkId"
     Assert-Calls 0 $startupTrace
-    Close-Dialog 'Arm64 support guide' $LinkId -Escape -GoneId 'UserGuideSections'
+    Close-Dialog 'Support guide' $LinkId -Escape -GoneId 'UserGuideSections'
     Assert-FocusedId $LinkId "focus restored to $LinkId"
     Assert-Calls 0 $startupTrace
 }
 
-function Assert-Arm64Journey {
+function Assert-UnknownArchitectureJourney {
     Initialize-KeyboardInput
-    $null = Wait-InViewport { By-Id 'RuntimeUnavailableActions' } 'the Arm64 support card actions'
+    $null = Wait-InViewport { By-Id 'RuntimeUnavailableActions' } 'the support card actions'
     if (By-Id 'FirstRunSetupCard') {
-        throw 'Arm64 exposed the four-step first-run setup card.'
+        throw 'An unrecognized architecture exposed the four-step first-run setup card.'
     }
     foreach ($setupAction in @('FirstRunSessionAction', 'FirstRunStorageAction', 'FirstRunCheckAgain')) {
         if (By-Id $setupAction) {
-            throw "Arm64 exposed the first-run action $setupAction."
+            throw "An unrecognized architecture exposed the first-run action $setupAction."
         }
     }
     if (-not $PseudoLocale) {
         $null = Wait-InViewport {
-            Visible-Name 'Container features aren''t available on this PC'
-        } 'the informational Arm64 unavailable notice'
+            Visible-Name 'Container features are unavailable on this processor architecture'
+        } 'the informational unrecognized-architecture notice'
     }
     if (By-Id 'PrerequisiteCheckAgain') {
-        throw 'Arm64 exposed the non-retryable Check again action.'
+        throw 'An unrecognized architecture exposed the non-retryable Check again action.'
     }
     $pages = @(
         @('NavigateContainers', 'ContainersPageReady', 'ContainersConnectSession',
@@ -364,10 +364,10 @@ function Assert-Arm64Journey {
     foreach ($theme in @('Light', 'Dark')) {
         Set-DialogAppearance $theme
         foreach ($page in $pages) {
-            Select-Navigation $page[0] "Arm64 $($page[0]) destination in $theme"
+            Select-Navigation $page[0] "$($page[0]) destination in $theme"
             $pageName = $page[0].Substring('Navigate'.Length)
             $null = Wait-VisiblePageContent $pageName $page[1] `
-                "Arm64 $($page[1]) page ready and visible in $theme"
+                "$($page[1]) page ready and visible in $theme"
             if ($page[0] -in 'NavigateContainers', 'NavigateImages', 'NavigateVolumes', 'NavigateNetworks') {
                 $toolbarIds = switch ($page[0]) {
                     'NavigateContainers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
@@ -377,22 +377,22 @@ function Assert-Arm64Journey {
                 }
                 foreach ($toolbarId in $toolbarIds) {
                     if (By-Id $toolbarId) {
-                        throw "Arm64 exposed toolbar control $toolbarId in $theme."
+                        throw "An unrecognized architecture exposed toolbar control $toolbarId in $theme."
                     }
                 }
             }
-            Assert-ButtonAbsentOrDisabled $page[2] "Arm64 exposed $($page[2]) in $theme."
-            if (By-Id $page[2]) { throw "Arm64 still exposed $($page[2]) in $theme." }
+            Assert-ButtonAbsentOrDisabled $page[2] "An unrecognized architecture exposed $($page[2]) in $theme."
+            if (By-Id $page[2]) { throw "An unrecognized architecture still exposed $($page[2]) in $theme." }
             Assert-RuntimeUnavailableGuide $page[3]
         }
     }
-    Select-Navigation 'NavigateEnvironment' 'Arm64 Environment destination'
-    $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Arm64 Environment page ready'
+    Select-Navigation 'NavigateEnvironment' 'Environment destination'
+    $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Environment page ready'
     Assert-RuntimeUnavailableGuide 'Arm64LearnAboutSupport'
     if (-not $PseudoLocale) {
         $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
             [System.Windows.Automation.AutomationElement]::NameProperty,
-            'Unavailable (Arm64)')
+            'Unavailable (unrecognized architecture)')
         $unavailableValues = @(Wait-ForUi {
             try {
                 $values = @($window.FindAll(
@@ -402,14 +402,14 @@ function Assert-Arm64Journey {
             catch {
                 if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
             }
-        } 'Arm64 Environment unavailable values')
+        } 'Environment unavailable values')
         if (Visible-Name 'Unavailable on Arm64 PCs in this version') {
             throw 'Environment still displayed the verbose Arm64 value.'
         }
         if (Visible-Name 'Unknown; runtime discovery failed or was canceled.') {
-            throw 'Environment still displayed a discovery-failed warning on Arm64.'
+            throw 'Environment still displayed a discovery-failed warning for an unrecognized architecture.'
         }
     }
     Assert-Calls 0 $startupTrace
-    Write-Host "PASS: Arm64 exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
+    Write-Host "PASS: An unrecognized architecture exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
 }

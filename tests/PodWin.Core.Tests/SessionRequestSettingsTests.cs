@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Reflection;
 using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -92,6 +93,84 @@ public sealed class SessionRequestSettingsTests : IDisposable
     }
 
     [Fact]
+    public async Task CustomizedSettingsWithoutRetainedStorageKeepCreateApplicable()
+    {
+        var legacy = new SessionCreationRequest("PodWinStore", 2, 2048);
+        var customized = new SessionCreationRequest("CustomPodWin", 6, 12288);
+        var viewModel = new SettingsViewModel(
+            new JsonSettingsStore(directory), LocalizationTests.English);
+        await viewModel.LoadAsync(CancellationToken.None);
+        Assert.True(await viewModel.SetOwnedSessionAsync(customized, CancellationToken.None));
+        var storage = new NoRecordStorage();
+        var request = RetainedSessionRequestResolver.Resolve(storage, viewModel, legacy);
+        var probed = RetainedSessionProbePolicy.Probe(storage, request);
+        var normalize = typeof(RetainedSessionRequestResolver).GetMethod(
+            "NormalizeProbeOutcome", BindingFlags.Static | BindingFlags.Public);
+
+        Assert.DoesNotContain(
+            "resolvedRequest != legacyRequest",
+            SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"),
+            StringComparison.Ordinal);
+        Assert.NotNull(normalize);
+        var normalized = (RetainedSessionProbeOutcome)normalize.Invoke(
+            null,
+            [probed, false])!;
+        var state = SessionFlyoutState.Calculate(
+            new(
+                null, false, ContainerInventoryState.Unknown, null, false,
+                SessionState.Unknown, SessionStatusOperation.None, false, false,
+                false, false, true, true, true, normalized.State),
+            LocalizationTests.English);
+
+        Assert.Equal(RetainedSessionProbeResult.None, normalized.State);
+        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.Contains(
+            "CreateOwnedSessionButton.IsEnabled = launchable &&" +
+            "\n            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;",
+            SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task FailedRetainedRequestReadKeepsProbeNoneRecoverableAsUnknown()
+    {
+        var legacy = new SessionCreationRequest("PodWinStore", 2, 2048);
+        var customized = new SessionCreationRequest("CustomPodWin", 6, 12288);
+        var viewModel = new SettingsViewModel(
+            new JsonSettingsStore(directory), LocalizationTests.English);
+        await viewModel.LoadAsync(CancellationToken.None);
+        Assert.True(await viewModel.SetOwnedSessionAsync(customized, CancellationToken.None));
+        var storage = new NoRecordStorage(failRead: true);
+        var resolver = typeof(RetainedSessionRequestResolver).GetMethod(
+            "ResolveWithStatus", BindingFlags.Static | BindingFlags.Public |
+            BindingFlags.NonPublic);
+
+        Assert.NotNull(resolver);
+        var resolution = resolver.Invoke(null, [storage, viewModel, legacy])!;
+        Assert.True((bool)resolution.GetType().GetProperty("StorageReadFailed")!.GetValue(resolution)!);
+        var request = (SessionCreationRequest)resolution.GetType().GetProperty("Request")!
+            .GetValue(resolution)!;
+        var probed = RetainedSessionProbePolicy.Probe(storage, request);
+        var normalize = typeof(RetainedSessionRequestResolver).GetMethod(
+            "NormalizeProbeOutcome", BindingFlags.Static | BindingFlags.Public)!;
+        var normalized = (RetainedSessionProbeOutcome)normalize.Invoke(
+            null, [probed, true])!;
+
+        Assert.Equal(RetainedSessionProbeResult.None, probed.State);
+        Assert.Equal(RetainedSessionProbeResult.Unknown, normalized.State);
+        var state = SessionFlyoutState.Calculate(
+            new(
+                null, false, ContainerInventoryState.Unknown, null, false,
+                SessionState.Unknown, SessionStatusOperation.None, false, false,
+                false, false, true, true, true, normalized.State, false, false, true),
+            LocalizationTests.English);
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.CheckAgain));
+    }
+
+    [Fact]
     public async Task PersistedRequestAboveSyntheticCurrentLimitsSurvivesLoadAndSave()
     {
         var constrained = new SessionResourceLimits(1, 1024);
@@ -150,6 +229,21 @@ public sealed class SessionRequestSettingsTests : IDisposable
                 ? RetainedSessionProbeResult.Reusable
                 : RetainedSessionProbeResult.Unusable;
         }
+    }
+
+    private sealed class NoRecordStorage(bool failRead = false) : ISessionStorage
+    {
+        public ISessionStorageLease CreateNew(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
+            throw new NotSupportedException();
+
+        public SessionCreationRequest? ReadRetainedSessionRequest() =>
+            failRead ? throw new IOException("read failed") : null;
+
+        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
+            RetainedSessionProbeResult.None;
     }
 
     public void Dispose()

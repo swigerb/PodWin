@@ -66,11 +66,18 @@ public sealed partial class ContainersViewModel
         ContainerSummary row, ContainerMutationAction action)
         => MutationUnavailableReason(row, action, CanUseIdentity(row));
 
-    public string MutationUnavailableReasonText(ContainerSummary row) =>
-        string.Join(Environment.NewLine, Enum.GetValues<ContainerMutationAction>()
-            .Select(action => MutationUnavailableReason(row, action))
-            .Where(reason => reason.Length > 0)
-            .Distinct(StringComparer.Ordinal));
+    public string MutationUnavailableReasonText(ContainerSummary row)
+    {
+        var reasons = new List<string>();
+        foreach (var action in Enum.GetValues<ContainerMutationAction>())
+        {
+            var reason = MutationUnavailableReason(row, action);
+            if (reason.Length == 0)
+                return "";
+            reasons.Add(reason);
+        }
+        return string.Join(Environment.NewLine, reasons.Distinct(StringComparer.Ordinal));
+    }
 
     private string MutationUnavailableReason(
         ContainerSummary row, ContainerMutationAction action, bool currentIdentity)
@@ -84,8 +91,6 @@ public sealed partial class ContainersViewModel
         if (mutationCapabilities is null ||
             inventorySession is null || mutationSession != inventorySession)
             return strings.GetString("ContainersActionUnavailableDisconnected");
-        if (mutationCapabilities.Architecture == RuntimeArchitecture.Arm64)
-            return strings.GetString("ContainersActionUnavailableArm64");
         var capability = RuntimeCapabilities.Evaluate(
             mutationCapabilities, RuntimeOperation.ContainerCreateStartStopDelete);
         if (!capability.IsAvailable)
@@ -112,7 +117,8 @@ public sealed partial class ContainersViewModel
             RuntimeCapabilityContext, CancellationToken,
             Task<ContainerLifecycleItemStatus>> execute,
         Func<CancellationToken, Task<Inventory>> read,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Action<Inventory>? publishRefreshedInventory = null)
     {
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
@@ -189,6 +195,7 @@ public sealed partial class ContainersViewModel
             refreshed = await ReadInventoryAsync(read, cancellationToken);
             if (mutationSession != session || inventorySession != session)
                 throw new InvalidOperationException("The connected session changed during refresh.");
+            publishRefreshedInventory?.Invoke(refreshed);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

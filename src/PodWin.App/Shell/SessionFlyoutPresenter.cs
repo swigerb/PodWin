@@ -130,9 +130,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         retainedSessionProbeCoordinator = new(
             token => Task.Run(() =>
             {
-                var request = RetainedSessionRequestResolver.Resolve(
+                var resolution = RetainedSessionRequestResolver.ResolveWithStatus(
                     sessionStorage, settings, requestDefaults.LegacyRequest);
-                return RetainedSessionProbePolicy.Probe(sessionStorage, request);
+                var outcome = RetainedSessionProbePolicy.Probe(sessionStorage, resolution.Request);
+                return RetainedSessionRequestResolver.NormalizeProbeOutcome(
+                    outcome, resolution.StorageReadFailed);
             }, token),
             ApplyRetainedProbeStatus,
             () => disposed || callbacks.IsClosing(),
@@ -224,6 +226,13 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     public async Task CreateOwnedSessionAsync()
     {
+        if (disposed || callbacks.IsClosing())
+            return;
+        if (sessionFlow.RefuseUnqualifiedCreate() is { } refused)
+        {
+            await RunOwnedOperationAsync(_ => Task.FromResult(refused));
+            return;
+        }
         var request = await ConfigureOwnedSessionAsync();
         if (request is null)
             return;
@@ -402,7 +411,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     private void ApplyRetainedProbeStatus()
     {
-        callbacks.ApplySessionStatus();
+        callbacks.UpdateControls();
         ApplyAccent();
         KeepFocus();
     }
@@ -528,7 +537,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         [
             parts.Picker, parts.ConnectButton, parts.SwitchSessionButton,
             parts.ObserveOwnedSessionButton, parts.DisconnectButton,
-            parts.CreateOwnedSessionButton, parts.ReconnectOwnedSessionButton, parts.CheckAgainButton,
+            parts.CreateOwnedSessionButton, parts.RemoveEmptySessionRootButton,
+            parts.ReconnectOwnedSessionButton, parts.CheckAgainButton,
             parts.DiscoverButton,
             parts.TerminateOwnedSessionButton
         ];

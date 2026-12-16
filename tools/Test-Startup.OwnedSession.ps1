@@ -88,10 +88,10 @@ function Assert-CloseConsentWhileVisible([string] $ClosePath) {
 
 function Assert-CloseWithDialogJourney {
     $connectDependentDialogs = @('ContainerDetailsDialog', 'ImageDetailsDialog')
-    if ($Arm64 -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs) {
-        throw "CloseDialog '$CloseDialog' requires session connection and is not supported with -Arm64."
+    if ($UnknownArchitecture -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs) {
+        throw "CloseDialog '$CloseDialog' requires session connection and is not supported with -UnknownArchitecture."
     }
-    $dialogs = if ($CloseDialog -eq 'All' -and $Arm64) {
+    $dialogs = if ($CloseDialog -eq 'All' -and $UnknownArchitecture) {
         @('UserGuideDialog', 'CommandPaletteDialog')
     } elseif ($CloseDialog -eq 'All' -and $CloseDialogOwnedSession) {
         @('UserGuideDialog', 'ContainerDetailsDialog', 'ImageDetailsDialog', 'CommandPaletteDialog', 'ConsentDialog')

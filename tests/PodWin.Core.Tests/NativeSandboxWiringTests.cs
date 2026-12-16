@@ -160,7 +160,50 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("SdkSandboxOwnerFactory", block);
         Assert.DoesNotContain("SdkNativeSandbox", block);
         Assert.DoesNotContain("SdkOrdinaryRunNativeSession", block);
+        Assert.DoesNotContain("SdkSessionOwnerFactory", block);
+        Assert.DoesNotContain("SdkOrdinaryContainerRunner", block);
         Assert.DoesNotContain("IContainerRunOwner", block);
+        Assert.DoesNotContain("OrdinaryRunRelease", block);
+    }
+
+    // Deliberate inversion of the S5 pin that the smoke payload has no IContainerRunOwner: the synthetic owner
+    // now lives in NativeSmokeRuntime.cs, which only the NativeSmoke configuration compiles.
+    [Fact]
+    public void NativeSmokeRunOwnerIsSyntheticQualifiedAndNeverTouchesProductionOrSdkTypes()
+    {
+        string smoke = ReadRepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner",
+            smoke);
+        Assert.Contains("OrdinaryContainerRunExecutor.RunAsync(", smoke);
+        Assert.Contains("OrdinaryRunQualification.Qualified", smoke);
+        Assert.DoesNotContain("OrdinaryRunRelease", smoke);
+        Assert.DoesNotContain("SdkOrdinaryContainerRunner", smoke);
+        Assert.DoesNotContain("SdkOrdinaryRunNativeSession", smoke);
+        Assert.DoesNotContain("SdkSessionOwnerFactory", smoke);
+        Assert.DoesNotContain("OrdinaryRunQualification.NotQualified", smoke);
+        Assert.DoesNotContain("new OrdinaryContainerRunResult(", smoke);
+        Assert.DoesNotContain("new(OrdinaryContainerRunOutcome", smoke);
+        Assert.DoesNotContain("OrdinaryContainerRunOutcome", smoke);
+        Assert.DoesNotContain("Environment.OSVersion", smoke);
+    }
+
+    [Fact]
+    public void RunCapabilityContextOverrideIsSmokeOnlyAndConfinedToTheRunViewModel()
+    {
+        string window = ReadRepoFile("src", "PodWin.App", "MainWindow.xaml.cs").ReplaceLineEndings("\n");
+        int start = window.IndexOf("private ContainerRunViewModel CreateContainerRunViewModel(", StringComparison.Ordinal);
+        int end = window.IndexOf("private async Task<ContainerRunFlowResult> RunContainerAsync(", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        string runViewModel = window[start..end];
+
+        Assert.Matches(
+            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason\);",
+            runViewModel);
+        Assert.DoesNotContain("OrdinaryRunRelease", runViewModel);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"ContainerRunCapabilityContext\("));
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\("));
     }
 
     [Fact]
@@ -321,6 +364,27 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
+    public void PayloadGateMutantsAreBuiltInAnIsolatedCopyNeverTheCallerTree()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1");
+
+        Assert.DoesNotMatch(@"dotnet publish\s+'src\\", gate);
+        Assert.Matches(@"\$sourcePath\s*=\s*Join-Path \$mutationRoot ", gate);
+        Assert.Matches(@"dotnet publish \(Join-Path \$mutationRoot 'src\\PodWin\.App\\PodWin\.App\.csproj'\)", gate);
+        Assert.DoesNotMatch(@"WriteAllBytes\(\$sourcePath", gate);
+    }
+
+    [Fact]
+    public void PayloadGateFailsClosedWhenItChangesItsInputAssemblies()
+    {
+        string gate = ReadRepoFile("tools", "Test-UiSmokePayloadGate.ps1");
+
+        Assert.Contains("Get-FileHash -LiteralPath $inputPath -Algorithm SHA256", gate);
+        Assert.Matches(@"throw ""Gate changed its input assembly: \$inputPath", gate);
+        Assert.Matches(@"\$SmokeAssembly,\s*\$ProductionAssembly", gate);
+    }
+
+    [Fact]
     public void OrdinaryRunAndSandboxRoutesStaySeparate()
     {
         string[] ordinaryFiles =
@@ -351,7 +415,7 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs");
         Assert.Contains(
-            "The executor intentionally records ListImages failures as ImageChanged",
+            "The executor records ListImages failures as Refused/Unclassified",
             text);
     }
 
@@ -438,6 +502,50 @@ public class NativeSandboxWiringTests
             text);
         Assert.Contains("UnavailableReasons = unavailableReasons", text);
         Assert.DoesNotContain("class SdkSandboxOwner ", text);
+    }
+
+    // Structural pin, not behavioral: SdkSandboxOwner is not compiled into this project and the
+    // post-storage path needs the SDK. Callers see the arm only as the inner exception type or
+    // HResult of SessionOwnerException.
+    [Fact]
+    public void PostStorageRefusalArmsMapChannelToNotSupportedAndCapabilityToInvalidOperationSourceOnly()
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs"), @"\s+", " ");
+        var channel = Segment(text,
+            "if (!channelCapabilities.SupportsAgentSandboxes)", "var context = CapabilityContext();");
+        Assert.Contains("ThrowUnavailable(", channel);
+        Assert.Contains("postStorageChannelRefusal: true", channel);
+        Assert.DoesNotContain("postStorageChannelRefusal: false", channel);
+        var capability = Segment(text,
+            "private static void RequireCapabilities(", "private static void ThrowUnavailable(");
+        Assert.Contains("ThrowUnavailable(", capability);
+        Assert.Contains("postStorageChannelRefusal: false", capability);
+        Assert.DoesNotContain("postStorageChannelRefusal: true", capability);
+        var arms = Segment(text,
+            "private static void ThrowUnavailable(", "throw new SandboxCapabilityUnavailableException(message)");
+        Assert.Contains(
+            "if (!preStorage) throw postStorageChannelRefusal ? new NotSupportedException(message) "
+            + ": new InvalidOperationException(message);",
+            arms);
+        foreach (var literal in new[]
+        {
+            "postStorageChannelRefusal: true", "postStorageChannelRefusal: false",
+            "new NotSupportedException(", "new InvalidOperationException(",
+        })
+            Assert.True(
+                System.Text.RegularExpressions.Regex.Count(
+                    text, System.Text.RegularExpressions.Regex.Escape(literal)) == 1,
+                $"{literal} must occur exactly once so no decoy or second throw site can hide an arm change.");
+    }
+
+    private static string Segment(string text, string start, string end)
+    {
+        var startIndex = text.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(startIndex >= 0, $"Missing '{start}'.");
+        var endIndex = text.IndexOf(end, startIndex, StringComparison.Ordinal);
+        Assert.True(endIndex >= 0, $"Missing '{end}' after '{start}'.");
+        return text[startIndex..endIndex];
     }
 
     private static string ReadRepoFile(params string[] segments)

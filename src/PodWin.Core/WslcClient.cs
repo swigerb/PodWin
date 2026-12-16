@@ -1,9 +1,38 @@
 namespace PodWin.Core;
 
+public enum WslcCommandFailureKind
+{
+    Unknown = 0,
+    SessionVirtualMachineUnavailable
+}
+
 public sealed class WslcCommandException(int exitCode, string details)
     : IOException($"WSLc exited with code {exitCode}.{Environment.NewLine}{details}")
 {
+    private const string sessionVirtualMachineUnavailableToken = "HCS_E_SERVICE_NOT_AVAILABLE";
+    private readonly WslcCommandFailureKind failureKind = Classify(details);
     public int ExitCode { get; } = exitCode;
+    public WslcCommandFailureKind FailureKind => failureKind;
+
+    private static WslcCommandFailureKind Classify(string? details)
+    {
+        if (details is null)
+            return WslcCommandFailureKind.Unknown;
+        var index = 0;
+        while ((index = details.IndexOf(
+            sessionVirtualMachineUnavailableToken, index, StringComparison.Ordinal)) >= 0)
+        {
+            var end = index + sessionVirtualMachineUnavailableToken.Length;
+            if ((index == 0 || !IsIdentifierCharacter(details[index - 1])) &&
+                (end == details.Length || !IsIdentifierCharacter(details[end])))
+                return WslcCommandFailureKind.SessionVirtualMachineUnavailable;
+            index = end;
+        }
+        return WslcCommandFailureKind.Unknown;
+    }
+
+    private static bool IsIdentifierCharacter(char value) =>
+        value is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '_';
 }
 
 public sealed partial class WslcClient(ICommandRunner runner) :

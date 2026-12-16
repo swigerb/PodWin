@@ -29,6 +29,9 @@ public sealed partial class AgentSandboxesViewModel(
     private volatile bool enablePending;
     private Task priorRequest = Task.CompletedTask;
     private readonly SemaphoreSlim refreshGate = new(1, 1);
+    private long lastProjectedCreateFailureRevision;
+    private bool awaitingActivationRefresh;
+    private bool createFailureVisible;
 
     internal IUiStrings Strings => strings;
     internal DateTimeOffset Now => clock.GetUtcNow();
@@ -162,6 +165,8 @@ public sealed partial class AgentSandboxesViewModel(
         if (activation is not null)
             return;
         activation = new();
+        awaitingActivationRefresh = true;
+        consent.Session.CreateFailureChanged += CreateFailureChanged;
         manager.Changed += Changed;
         controller.Changed += Changed;
         // Rows kept from an earlier activation must never show a stale remaining time.
@@ -177,6 +182,9 @@ public sealed partial class AgentSandboxesViewModel(
             return;
         manager.Changed -= Changed;
         controller.Changed -= Changed;
+        consent.Session.CreateFailureChanged -= CreateFailureChanged;
+        awaitingActivationRefresh = false;
+        ClearCreateFailure();
         RetainedStorage?.Deactivate();
         ttlTimer?.Dispose();
         ttlTimer = null;
@@ -232,6 +240,34 @@ public sealed partial class AgentSandboxesViewModel(
             // No UI thread is available; preserve the last snapshot for the next activation.
             Interlocked.Exchange(ref pending, 1);
         }
+    }
+
+    private void CreateFailureChanged(object? sender, EventArgs args)
+    {
+        if (activation is null || disposed)
+            return;
+        dispatcher.TryEnqueue(ProjectCreateFailure);
+    }
+
+    private void ProjectCreateFailure()
+    {
+        if (activation is null || disposed || awaitingActivationRefresh)
+            return;
+        var revision = consent.Session.CreateFailureRevision;
+        if (Items.Count != 0)
+        {
+            lastProjectedCreateFailureRevision = Math.Max(lastProjectedCreateFailureRevision, revision);
+            ClearCreateFailure();
+            return;
+        }
+        if (revision <= lastProjectedCreateFailureRevision)
+            return;
+        lastProjectedCreateFailureRevision = revision;
+        createFailureVisible = true;
+        LastAction = strings.GetString("AgentSandboxesCreateFailed");
+        LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
+        LastActionErrorDetail = strings.GetString("AgentSandboxesCreateFailedDetail");
+        OnPropertyChanged(nameof(HasLastActionError));
     }
 
     private async void RefreshLatest()
@@ -292,6 +328,8 @@ public sealed partial class AgentSandboxesViewModel(
                 IsStale = false;
                 IsEmpty = Items.Count == 0;
                 Notice = strings.GetString(Items.Count == 0 ? "AgentSandboxesEmpty" : "AgentSandboxesCached");
+                awaitingActivationRefresh = false;
+                ProjectCreateFailure();
                 UpdateHost();
                 return Task.FromResult(true);
             }, token);
@@ -304,6 +342,8 @@ public sealed partial class AgentSandboxesViewModel(
                 IsStale = true;
                 IsEmpty = false;
                 Notice = Format("AgentSandboxesRefreshFailed", ex.HResult);
+                awaitingActivationRefresh = false;
+                ProjectCreateFailure();
                 UpdateHost();
                 return Task.FromResult(true);
             }, token);
@@ -514,6 +554,7 @@ public sealed partial class AgentSandboxesViewModel(
 
     private void SetLastAction(string text)
     {
+        createFailureVisible = false;
         LastAction = text;
         LastActionTitle = strings.GetString("AgentSandboxesActionTitle");
         LastActionErrorDetail = "";
@@ -522,6 +563,7 @@ public sealed partial class AgentSandboxesViewModel(
 
     private void SetStopFailure(int hresult)
     {
+        createFailureVisible = false;
         LastAction = strings.GetString("AgentSandboxesStopFailed");
         LastActionTitle = strings.GetString("AgentSandboxesStopFailedTitle");
         LastActionErrorDetail = Format("AgentSandboxesStopFailedDetail", hresult);
@@ -530,6 +572,17 @@ public sealed partial class AgentSandboxesViewModel(
 
     private string Format(string key, int hresult) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), hresult);
+
+    private void ClearCreateFailure()
+    {
+        if (!createFailureVisible)
+            return;
+        createFailureVisible = false;
+        LastAction = "";
+        LastActionTitle = "";
+        LastActionErrorDetail = "";
+        OnPropertyChanged(nameof(HasLastActionError));
+    }
 
     public void Dispose()
     {

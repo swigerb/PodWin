@@ -188,15 +188,53 @@ public sealed class ShellAccessibilityTests
             "ObserveOwnedSessionButton", "TerminateOwnedSessionButton" })
             Assert.Equal("False", (string?)Named(shell, name).Attribute("IsEnabled"));
 
-        var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs"));
-        Assert.Contains("CreateOwnedSessionButton.IsEnabled = launchable;", source);
-        Assert.Contains("ReconnectOwnedSessionButton.IsEnabled = launchable;", source);
+        var source = File.ReadAllText(SourcePath("MainWindow.xaml.cs"))
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "CreateOwnedSessionButton.IsEnabled = launchable &&\n" +
+            "            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;",
+            source);
+        Assert.Contains(
+            "RemoveEmptySessionRootButton.IsEnabled = launchable &&\n" +
+            "            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.EmptyPrivateRoot;",
+            source);
+        Assert.Contains(
+            "ReconnectOwnedSessionButton.IsEnabled = launchable &&\n" +
+            "            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.Reusable;",
+            source);
         Assert.Contains("ObserveOwnedSessionButton.IsEnabled = hasTarget;", source);
         Assert.Contains(
             "TerminateOwnedSessionButton.IsEnabled = hasTarget && sessionFlow.State != SessionState.Stopped;",
             source);
         Assert.Contains("sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true", source);
         Assert.Contains("!sessionFlow.IsBusy", source);
+    }
+
+    [Fact]
+    public void RetainedProbeTransitionsRefreshEnabledActions()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var apply = Regex.Match(source,
+            @"(?ms)^    private void ApplyRetainedProbeStatus\(\).*?^    \}");
+
+        Assert.True(apply.Success);
+        Assert.Contains("callbacks.UpdateControls();", apply.Value,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EmptyPrivateRootRemovalPrecedesReconnectInFocusOrder()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var focus = Regex.Match(source,
+            @"(?ms)^    public void KeepFocus\(\).*?^    \}");
+
+        Assert.True(focus.Success);
+        Assert.Contains(
+            "parts.CreateOwnedSessionButton, parts.RemoveEmptySessionRootButton, " +
+            "parts.ReconnectOwnedSessionButton",
+            Regex.Replace(focus.Value, @"\s+", " "),
+            StringComparison.Ordinal);
     }
 
     [Fact]

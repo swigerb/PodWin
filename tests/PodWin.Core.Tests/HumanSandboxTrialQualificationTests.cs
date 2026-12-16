@@ -99,6 +99,55 @@ public sealed class HumanSandboxTrialQualificationTests
         Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, unsupportedChannel.Evaluate()!.Reason);
     }
 
+    // #302: the ARM64 and newer-build enablement must not widen the human sandbox trial.
+    [Theory]
+    [InlineData(RuntimeArchitecture.Arm64, 26300)]
+    [InlineData(RuntimeArchitecture.Arm64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 26400)]
+    [InlineData(RuntimeArchitecture.X64, 28100)]
+    public void TrialStaysX64AndLimitedToTheOriginallyReviewedBuilds(RuntimeArchitecture architecture, int build)
+    {
+        foreach (var store in new[] { false, true })
+        {
+            var provider = new DiscoveredHumanSandboxTrialAvailability(
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                architecture, RuntimeChannelOf(store), true);
+            Assert.False(HumanSandboxTrialQualification.IsQualified(provider));
+            Assert.Equal(EnvironmentCapabilityReason.HostNotQualified, provider.Evaluate()!.Reason);
+        }
+    }
+
+    [Theory]
+    [InlineData(RuntimeArchitecture.Arm64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 28000)]
+    [InlineData(RuntimeArchitecture.X64, 19045)]
+    public void UnsupportedChannelIsReportedBeforeAnOutOfSetHost(RuntimeArchitecture architecture, int build)
+    {
+        foreach (var store in new[] { false, true })
+        {
+            var provider = new DiscoveredHumanSandboxTrialAvailability(
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                architecture, RuntimeChannelOf(store), false);
+            Assert.Equal(EnvironmentCapabilityReason.ChannelNotSupported, provider.Evaluate()!.Reason);
+        }
+    }
+
+    [Theory]
+    [InlineData(26100)]
+    [InlineData(26200)]
+    [InlineData(26300)]
+    public void TrialStillQualifiesOnX64ForTheOriginallyReviewedBuilds(int build)
+    {
+        foreach (var store in new[] { false, true })
+        {
+            var provider = new DiscoveredHumanSandboxTrialAvailability(
+                () => new RuntimeEnvironment("3.0.5", "3.0.5", []), Observed(store), "3.0.3", build,
+                RuntimeArchitecture.X64, RuntimeChannelOf(store), true);
+            Assert.True(HumanSandboxTrialQualification.IsQualified(provider));
+        }
+    }
+
     [Fact]
     public void SmokeProviderIsAnExplicitFakeAndTheUnqualifiedFakeIsDisabledWithAReason()
     {

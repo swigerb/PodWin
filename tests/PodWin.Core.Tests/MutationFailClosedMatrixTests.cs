@@ -25,6 +25,9 @@ public sealed class MutationFailClosedMatrixTests
         "build-26301" => qualified with { WindowsBuild = 26301 },
         "build-null" => qualified with { WindowsBuild = null },
         "arm64" => qualified with { Architecture = RuntimeArchitecture.Arm64 },
+        "arm64-28000" => qualified with { Architecture = RuntimeArchitecture.Arm64, WindowsBuild = 28000 },
+        "build-28000" => qualified with { WindowsBuild = 28000 },
+        "build-28100" => qualified with { WindowsBuild = 28100 },
         "unknown-arch" => qualified with { Architecture = RuntimeArchitecture.Unknown },
         "client-3.0.5" => qualified with { ClientVersion = "3.0.5" },
         "client-3.0.2" => qualified with { ClientVersion = "3.0.2" },
@@ -67,6 +70,17 @@ public sealed class MutationFailClosedMatrixTests
             "store-far-above-build" => patch5 with { Channel = RuntimeChannel.Store, WindowsBuild = 27000 },
             "arm64" => patch5 with { Architecture = RuntimeArchitecture.Arm64 },
             "store-arm64" => patch5 with { Channel = RuntimeChannel.Store, Architecture = RuntimeArchitecture.Arm64 },
+            "build-28000" => patch5 with { WindowsBuild = 28000 },
+            "store-arm64-28000" => patch5 with
+            {
+                Channel = RuntimeChannel.Store, Architecture = RuntimeArchitecture.Arm64, WindowsBuild = 28000
+            },
+            "arm64-28100" => patch5 with { Architecture = RuntimeArchitecture.Arm64, WindowsBuild = 28100 },
+            "unknown-arch" => patch5 with { Architecture = RuntimeArchitecture.Unknown },
+            "store-unknown-arch" => patch5 with
+            {
+                Channel = RuntimeChannel.Store, Architecture = RuntimeArchitecture.Unknown
+            },
             "runtime-3.0.2" => patch5 with { InstalledRuntimeVersion = "3.0.2" },
             "client-3.0.2" => patch5 with { ClientVersion = "3.0.2" },
             "runtime-3.0.4" => patch5 with { InstalledRuntimeVersion = "3.0.4" },
@@ -87,15 +101,20 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("build-26200", true)]
     [InlineData("store-build-26200", true)]
     [InlineData("below-build-26100", false)]
-    [InlineData("above-build-26100", false)]
-    [InlineData("below-build-26200", false)]
-    [InlineData("above-build-26200", false)]
-    [InlineData("above-build", false)]
-    [InlineData("store-above-build", false)]
-    [InlineData("far-above-build", false)]
-    [InlineData("store-far-above-build", false)]
-    [InlineData("arm64", false)]
-    [InlineData("store-arm64", false)]
+    [InlineData("above-build-26100", true)]
+    [InlineData("below-build-26200", true)]
+    [InlineData("above-build-26200", true)]
+    [InlineData("above-build", true)]
+    [InlineData("store-above-build", true)]
+    [InlineData("far-above-build", true)]
+    [InlineData("store-far-above-build", true)]
+    [InlineData("arm64", true)]
+    [InlineData("store-arm64", true)]
+    [InlineData("build-28000", true)]
+    [InlineData("store-arm64-28000", true)]
+    [InlineData("arm64-28100", true)]
+    [InlineData("unknown-arch", false)]
+    [InlineData("store-unknown-arch", false)]
     [InlineData("runtime-3.0.2", false)]
     [InlineData("client-3.0.2", false)]
     [InlineData("runtime-3.0.4", true)]
@@ -113,12 +132,7 @@ public sealed class MutationFailClosedMatrixTests
     [InlineData("unknown-channel")]
     [InlineData("build-22621")]
     [InlineData("build-26099")]
-    [InlineData("build-26101")]
-    [InlineData("build-26199")]
-    [InlineData("build-26201")]
-    [InlineData("build-26301")]
     [InlineData("build-null")]
-    [InlineData("arm64")]
     [InlineData("unknown-arch")]
     [InlineData("client-3.0.2")]
     [InlineData("client-null")]
@@ -130,6 +144,22 @@ public sealed class MutationFailClosedMatrixTests
     {
         foreach (var action in new[] { "start", "stop", "restart", "kill", "rm" })
             Assert.Throws<NotSupportedException>(() => BuildLifecycle(action, Cell(cell)));
+    }
+
+    [Theory]
+    [InlineData("build-26101")]
+    [InlineData("build-26199")]
+    [InlineData("build-26201")]
+    [InlineData("build-26301")]
+    [InlineData("build-28000")]
+    [InlineData("build-28100")]
+    [InlineData("arm64")]
+    [InlineData("arm64-28000")]
+    public void EveryLifecycleMutationIsBuiltOnArm64AndOnNewerBuilds(string cell)
+    {
+        var context = Cell(cell);
+        foreach (var action in new[] { "start", "stop", "restart", "kill", "rm" })
+            Assert.Equal(BuildLifecycle(action, qualified), BuildLifecycle(action, context));
     }
 
     [Theory]
@@ -162,7 +192,6 @@ public sealed class MutationFailClosedMatrixTests
     [Theory]
     [InlineData("unknown-channel")]
     [InlineData("build-null")]
-    [InlineData("arm64")]
     [InlineData("unknown-arch")]
     [InlineData("client-null")]
     public void VolumeRemoveIsRefusedOnEveryUnqualifiedCliCell(string cell) =>

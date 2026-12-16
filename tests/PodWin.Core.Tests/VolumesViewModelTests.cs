@@ -679,7 +679,7 @@ public sealed class VolumesViewModelTests
     public void DeleteIsUnavailableWhenCapabilityIsUnavailable()
     {
         var model = MutationModel(0,
-            capableVolumeDelete with { Architecture = RuntimeArchitecture.Arm64 });
+            capableVolumeDelete with { Architecture = RuntimeArchitecture.Unknown });
 
         var row = Assert.Single(model.Items);
 

@@ -69,6 +69,17 @@ public static class HumanSandboxTrialText
         strings.GetString(key) + " " + strings.GetString("HumanSandboxTrialStorageRetained");
     internal static string Unexpected(IUiStrings strings, int hresult) =>
         Format(strings, "HumanSandboxTrialUnexpected", hresult);
+    // Reasons are English evaluator text; only the base sentence is localized.
+    internal static string CapabilityRefusal(IUiStrings strings, IReadOnlyList<string>? reasons)
+    {
+        var status = strings.GetString("HumanSandboxTrialCapabilityUnavailable");
+        var kept = (reasons ?? [])
+            .Where(reason => !string.IsNullOrWhiteSpace(reason))
+            .Select(reason => reason.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return kept.Length == 0 ? status : status + " " + string.Join(" ", kept);
+    }
     private static string Format(IUiStrings strings, string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
 }

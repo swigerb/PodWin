@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -30,7 +31,7 @@ public sealed class ImageMutationUiTests
         Assert.Equal([true, false, false, false],
             consent.Fields.Select(field => field.Monospace));
         Assert.Equal("UI smoke", consent.Fields[1].Value);
-        Assert.Equal("fedcba987654: 1", consent.Fields[2].Value);
+        Assert.Equal("fedcba987654: In use by 1 container", consent.Fields[2].Value);
         Assert.Equal("Yes (--force)", consent.Fields[3].Value);
         Assert.Contains("smoke:latest (fedcba987654)", consent.Title, StringComparison.Ordinal);
         Assert.Contains("--force", consent.Explanation, StringComparison.Ordinal);
@@ -91,7 +92,7 @@ public sealed class ImageMutationUiTests
             LocalizationTests.English, session, inventory, plan);
 
         Assert.Equal("Image", consent.Fields[0].Label);
-        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Container usage", consent.Fields[2].Label);
         Assert.Equal("Remove image", consent.PrimaryButton);
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveForceOptionOne"),
@@ -133,7 +134,7 @@ public sealed class ImageMutationUiTests
             LocalizationTests.English, session, inventory, plan);
 
         Assert.Equal("Images", consent.Fields[0].Label);
-        Assert.Equal("In use by", consent.Fields[2].Label);
+        Assert.Equal("Container usage", consent.Fields[2].Label);
         Assert.Equal("Remove images", consent.PrimaryButton);
         Assert.Equal(
             LocalizationTests.English.GetString("ImagesRemoveForceOption"),
@@ -160,7 +161,7 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
-    public void RemoveConsentForAMultiTagImageListsEveryReferenceOfThatImageOnly()
+    public void RemoveConsentForAMultiTagImageListsEveryReferenceAndLocalizedUsage()
     {
         var otherId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
         var inventory = new Inventory(
@@ -186,7 +187,71 @@ public sealed class ImageMutationUiTests
         Assert.Equal(
             "Remove smoke:latest (fedcba987654), smoke:v2 (fedcba987654)?",
             consent.Title);
-        Assert.Equal("fedcba987654: 0", consent.Fields[2].Value);
+        Assert.Equal("fedcba987654: Not in use (0 containers)", consent.Fields[2].Value);
+    }
+
+    [Theory]
+    [InlineData(0, "Not in use (0 containers)")]
+    [InlineData(1, "In use by 1 container")]
+    [InlineData(2, "In use by 2 containers")]
+    [InlineData(1234, "In use by 1,234 containers")]
+    [InlineData(null, "Usage unknown")]
+    public void RemoveConsentFormatsContainerUsageAsLocalizedSentence(
+        int? referencingContainerCount, string expectedUsage)
+    {
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            var containers = referencingContainerCount is null
+                ? [new ContainerSummary("unresolved", "legacy", "unresolved-image", "exited", "", "")]
+                : Enumerable.Range(1, referencingContainerCount.Value)
+                    .Select(index => new ContainerSummary(
+                        $"container-{index}", "legacy", imageId, "exited", "", ""))
+                    .ToArray();
+            var inventory = new Inventory(
+                containers,
+                [new(imageId, "smoke", "latest", "1 MB")],
+                DateTimeOffset.UtcNow);
+            var plan = ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]);
+
+            var consent = ImageConsentText.Mutation(
+                LocalizationTests.English, session, inventory, plan);
+
+            Assert.Equal(
+                $"fedcba987654: {expectedUsage}",
+                consent.Fields[2].Value);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Fact]
+    public void RemoveAndPruneConsentUseTheSameUsageFormatterAsImageRows()
+    {
+        var inventory = new Inventory(
+            [],
+            [new(imageId, "<none>", "<none>", "1 MB")],
+            DateTimeOffset.UtcNow);
+        var model = new ImagesViewModel(LocalizationTests.English);
+        model.Apply(inventory.Images, inventory.Containers);
+        var usage = Assert.Single(model.Items).Usage;
+
+        var remove = ImageConsentText.Mutation(
+            LocalizationTests.English,
+            session,
+            inventory,
+            ImageMutationPlanner.CreateRemovePlan(inventory, [imageId]));
+        var prune = ImageConsentText.Mutation(
+            LocalizationTests.English,
+            session,
+            inventory,
+            ImageMutationPlanner.CreatePrunePreview(inventory));
+
+        Assert.EndsWith(usage, remove.Fields[2].Value, StringComparison.Ordinal);
+        Assert.EndsWith(usage, prune.Fields[2].Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -224,6 +289,36 @@ public sealed class ImageMutationUiTests
                 Assert.NotEqual(english[key], localized[key]);
             }
         }
+    }
+
+    [Theory]
+    [InlineData("en-US", "Container usage", "Not in use (0 containers)",
+        "In use by 1 container", "In use by {0:N0} containers", "Usage unknown")]
+    [InlineData("de-DE", "Containernutzung", "Nicht verwendet (0 Container)",
+        "Von 1 Container verwendet", "Von {0:N0} Containern verwendet", "Verwendung unbekannt")]
+    [InlineData("es-ES", "Uso de contenedores", "Sin usar (0 contenedores)",
+        "En uso por 1 contenedor", "En uso por {0:N0} contenedores", "Uso desconocido")]
+    [InlineData("fr-FR", "Utilisation des conteneurs", "Non utilisée (0 conteneur)",
+        "Utilisée par 1 conteneur", "Utilisée par {0:N0} conteneurs", "Utilisation inconnue")]
+    [InlineData("ja-JP", "コンテナーの使用状況", "未使用 (コンテナー 0 個)",
+        "コンテナー 1 個で使用中", "コンテナー {0:N0} 個で使用中", "使用状況は不明")]
+    public void ImageUsageConsentResourcesMatchApprovedCopy(
+        string locale,
+        string fieldLabel,
+        string unused,
+        string singular,
+        string plural,
+        string unknown)
+    {
+        var resourceRoot = Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings");
+        var localized = Resources(resourceRoot, locale);
+
+        Assert.Equal(fieldLabel, localized["ImagesMutationFieldContainers"]);
+        Assert.Equal(unused, localized["ImagesUsageUnused"]);
+        Assert.Equal(singular, localized["ImagesUsageSingular"]);
+        Assert.Equal(plural, localized["ImagesUsagePlural"]);
+        Assert.Equal(unknown, localized["ImagesUsageUnknown"]);
     }
 
     private static void AssertTargetCountArgument(string source, string methodName)
@@ -754,7 +849,8 @@ public sealed class ImageMutationUiTests
 
         Assert.Equal("<none>:<none> (aaaaaaaaaaaa)\n<none>:<none> (fedcba987654)",
             consent.Fields[0].Value.ReplaceLineEndings("\n"));
-        Assert.Equal("aaaaaaaaaaaa: 0\nfedcba987654: 0",
+        Assert.Equal(
+            "aaaaaaaaaaaa: Not in use (0 containers)\nfedcba987654: Not in use (0 containers)",
             consent.Fields[2].Value.ReplaceLineEndings("\n"));
         Assert.Equal("No", consent.Fields[3].Value);
         Assert.Equal("Cancel", consent.CloseButton);
@@ -940,10 +1036,10 @@ public sealed class ImageMutationUiTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CapabilityAndArm64GatesDisableRemoveAndPrune(bool arm64)
+    public void CapabilityAndUnknownArchitectureGatesDisableRemoveAndPrune(bool unknownArchitecture)
     {
-        var context = arm64
-            ? capabilities with { Architecture = RuntimeArchitecture.Arm64 }
+        var context = unknownArchitecture
+            ? capabilities with { Architecture = RuntimeArchitecture.Unknown }
             : capabilities with { ClientVersion = "missing" };
         var (model, inventory) = ReadyPruneModel(context);
 

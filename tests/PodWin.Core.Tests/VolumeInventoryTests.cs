@@ -196,7 +196,7 @@ public sealed class VolumeInventoryTests
         foreach (var invalid in new[]
         {
             context with { ClientVersion = "3.0.2" }, context with { WindowsBuild = 22000 },
-            context with { Architecture = RuntimeArchitecture.Arm64 }, context with { Channel = RuntimeChannel.Unknown }
+            context with { Architecture = RuntimeArchitecture.Unknown }, context with { Channel = RuntimeChannel.Unknown }
         })
             await Assert.ThrowsAsync<NotSupportedException>(() =>
                 client.ReadVolumeInventoryAsync(session, invalid, CancellationToken.None));

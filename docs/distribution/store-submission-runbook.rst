@@ -40,7 +40,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``1.4.1.0`` for product version ``1.4.1``). The Store requires
+       Revision of ``0`` (``1.5.0.0`` for product version ``1.5.0``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -58,8 +58,8 @@ Store package
 The Store manifest requires Windows 11 24H2 (build 26100). ``build-and-test.yml`` builds unsigned
 x64 and ARM64 packages, gates each one, bundles them, and wraps the bundle in
 ``PodWin.msixupload``. Native ARM64 install and launch evidence is recorded in
-#75. WSLc runtime operations remain gated on ARM64 until they are verified on
-ARM64 hardware with virtualization. On a push to ``main``, only the
+#75. WSLc runtime operations run on ARM64; hands-on verification covers one ARM64
+device only (build 28000, WSLc 3.1.0). On a push to ``main``, only the
 ``PodWin.msixupload`` file is published as the
 ``store-msixbundle`` artifact; the bundle is not retained separately. Microsoft
 signs the package after certification.
@@ -173,9 +173,9 @@ Owner checklist: first submission
 - [ ] Confirm the Store packaging contract (#76) holds for the commit.
 - [ ] Record passing WACK evidence for both final x64 and ARM64 MSIX packages
   (#78), and confirm the ARM64 install and launch evidence (#75) in the
-  `ARM64 results template <arm64-results-template.rst>`_. Keep WSLc runtime
-  operations gated on ARM64 until ARM64 hardware with virtualization passes
-  runtime verification.
+  `ARM64 results template <arm64-results-template.rst>`_. Record any further
+  ARM64 hardware results there; do not claim ARM64 verification beyond the one
+  device and operations already recorded.
 - [ ] Review the `Store listing <store-listing.md>`_ text (#79).
 - [ ] Download ``PodWin.msixupload`` from the ``build-and-test.yml`` run for the
   reviewed ``main`` commit; record its SHA-256.
@@ -208,13 +208,13 @@ setup:
    ``AZURE_AD_APPLICATION_CLIENT_ID``, and ``AZURE_AD_APPLICATION_SECRET``.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``1.4.1.0``. The
-``$identity.Version -cne '1.4.1.0'`` guard is in both scripts.
+the product identity version to ``1.5.0.0``. The
+``$identity.Version -cne '1.5.0.0'`` guard is in both scripts.
 
-The complete 1.4.1.0 pin set is:
+The complete 1.5.0.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>1.4.1``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.4.1.0"``
+* ``Directory.Build.props`` — ``<Version>1.5.0``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.5.0.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -229,9 +229,14 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``1.4.1.0`` script pins together;
+* replace both ``1.5.0.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
+* set the previous-version constant in
+  ``tests\PodWin.Core.Tests\VersionPinContractTests.cs`` to the version being
+  replaced, then move the previous-release notes and fixtures it allowlists to
+  that version;
+* refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
 * rerun WACK on both final package architectures, then dispatch
   ``store-publish.yml`` or stage the manual upload.
 

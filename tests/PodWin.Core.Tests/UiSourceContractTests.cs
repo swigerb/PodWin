@@ -520,6 +520,63 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void MainWindowContainerMutationReturnsViewModelSuccess()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var shell = SourceTree.Read(@"src\PodWin.App\ShellPages.cs")
+            .ReplaceLineEndings("\n");
+        var mutation = Assert.Single(Regex.Matches(source,
+            @"private async Task<bool> MutateContainerAsync\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+
+        Assert.Contains("var success = false;", mutation, StringComparison.Ordinal);
+        Assert.Contains("success = await viewModel.Containers.MutateAsync(", mutation,
+            StringComparison.Ordinal);
+        Assert.Contains("return success;", mutation, StringComparison.Ordinal);
+        Assert.Contains(
+            "Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task<bool>>",
+            shell,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerMutationRefreshAppliesFullInventoryInMainWindow()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var viewModel = SourceTree.Read(
+            @"src\PodWin.Presentation\ContainersViewModel.Mutations.cs")
+            .ReplaceLineEndings("\n");
+        var mutation = Assert.Single(Regex.Matches(source,
+            @"private async Task<bool> MutateContainerAsync\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+        var apply = Assert.Single(Regex.Matches(source,
+            @"private void ApplyContainerMutationInventory\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+
+        Assert.Contains("var session = connectedSession;", mutation, StringComparison.Ordinal);
+        Assert.Contains("refreshed =>", mutation, StringComparison.Ordinal);
+        Assert.Contains("if (connectedSession == session)", mutation, StringComparison.Ordinal);
+        Assert.Contains("ApplyContainerMutationInventory(refreshed);", mutation, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyInventory(refreshed)", mutation, StringComparison.Ordinal);
+        Assert.Contains("inventory = snapshot;", apply, StringComparison.Ordinal);
+        Assert.Contains("viewModel.Images.Apply(", apply, StringComparison.Ordinal);
+        Assert.Contains("viewModel.EnvironmentPage.ApplyInventory(", apply, StringComparison.Ordinal);
+        Assert.Contains("ApplySessionStatus();", apply, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(apply, @"ScheduleSnapshotAnnouncement\(", RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("viewModel.Containers.Apply(", apply, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetNotice(", apply, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShellConnected", apply, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (mutationSession != session || inventorySession != session)\n" +
+            "                throw new InvalidOperationException(\"The connected session changed during refresh.\");\n" +
+            "            publishRefreshedInventory?.Invoke(refreshed);",
+            viewModel,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PageDescriptionWrapsUnderTheTitleInThePageHeader()
     {
         var shell = LoadSources()["MainWindow.xaml"];

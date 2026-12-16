@@ -12,20 +12,34 @@ public enum SessionDiscoveryState { NotStarted, Discovering, Failed, Succeeded }
 internal static class RetainedSessionRequestResolver
 {
     public static SessionCreationRequest Resolve(
+        ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest) =>
+        ResolveWithStatus(storage, settings, legacyRequest).Request;
+
+    public static RetainedSessionRequestResolution ResolveWithStatus(
         ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest)
     {
         try
         {
-            return storage.ReadRetainedSessionRequest()
-                ?? settings.CurrentOwnedSession(legacyRequest);
+            return new(
+                storage.ReadRetainedSessionRequest() ?? settings.CurrentOwnedSession(legacyRequest),
+                false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and
             not AccessViolationException and not StackOverflowException)
         {
-            return settings.CurrentOwnedSession(legacyRequest);
+            return new(settings.CurrentOwnedSession(legacyRequest), true);
         }
     }
+
+    public static RetainedSessionProbeOutcome NormalizeProbeOutcome(
+        RetainedSessionProbeOutcome outcome, bool storageReadFailed) =>
+        outcome.State == RetainedSessionProbeResult.None && storageReadFailed
+            ? new(RetainedSessionProbeResult.Unknown, null)
+            : outcome;
 }
+
+internal readonly record struct RetainedSessionRequestResolution(
+    SessionCreationRequest Request, bool StorageReadFailed);
 
 public enum SessionLaunchFlowState
 {
@@ -127,10 +141,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly ISessionLaunchFlowActions actions;
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
+    private readonly LocalDiagnostics? diagnostics;
+    private readonly Func<bool>? isHostQualifiedForCreate;
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
+    private bool sessionVmUnavailable;
     private string? storageFailureMessage;
     private string? repairableStoragePath;
     private bool consolidatedConnectAuthorized;
@@ -141,7 +158,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private int disposed;
 
     public SessionLaunchFlowViewModel(
-        ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities)
+        ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
+        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(strings);
@@ -149,6 +167,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         this.actions = actions;
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
+        this.diagnostics = diagnostics;
+        this.isHostQualifiedForCreate = isHostQualifiedForCreate;
         synchronizationContext = SynchronizationContext.Current;
         actions.StateChanged += OnActionsStateChanged;
         var initialState = actions.State;
@@ -184,10 +204,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             : SessionPickerTextKey);
     public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
-    public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
+    public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown && !sessionVmUnavailable
         ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
-    public string StatusText => FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
-        ? storageFailureMessage
+    public string StatusText =>
+        FlowState == SessionLaunchFlowState.OutcomeUnknown && sessionVmUnavailable
+            ? strings.GetString("SessionLaunchVmUnavailable")
+        : FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
+            ? storageFailureMessage
         : strings.GetString(FlowState switch
     {
         SessionLaunchFlowState.Ready => "SessionLaunchFlowReady",
@@ -307,6 +330,20 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public void AuthorizeConsolidatedConnect() =>
         consolidatedConnectAuthorized = true;
 
+    // Refuses before any setup dialog or consent when the host is already known not to qualify. The installed
+    // runtime version is not known here; that part is still checked after consent by the owned-session service.
+    public SessionLaunchFlowState? RefuseUnqualifiedCreate()
+    {
+        if (IsBusy || isHostQualifiedForCreate?.Invoke() != false)
+            return null;
+        state = SessionState.Unknown;
+        stateUncertain = false;
+        storageFailureMessage = strings.GetString("SessionLaunchNotQualified");
+        repairableStoragePath = null;
+        diagnostics?.Record(DiagnosticEvent.SessionCreateRefused);
+        return SetFlowState(SessionLaunchFlowState.Failed);
+    }
+
     private bool TakeConsolidatedConnectAuthorization()
     {
         var authorized = consolidatedConnectAuthorized;
@@ -328,6 +365,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirm);
+        if (!reconnect && RefuseUnqualifiedCreate() is { } refused)
+            return refused;
         if (!TryBegin())
             return SetFlowState(SessionLaunchFlowState.Busy);
 
@@ -342,6 +381,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 return SetFlowState(SessionLaunchFlowState.Canceled);
 
             stateUncertain = true;
+            sessionVmUnavailable = false;
             NotifyState();
             SetFlowState(SessionLaunchFlowState.Launching);
             var outcome = reconnect
@@ -384,6 +424,11 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 {
                     observed = await actions.ObserveAsync(target, cancellationToken);
                 }
+                catch (WslcCommandException exception) when (
+                    exception.FailureKind == WslcCommandFailureKind.SessionVirtualMachineUnavailable)
+                {
+                    return SetSessionVmUnavailable();
+                }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or IOException)
                 {
@@ -414,7 +459,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             stateUncertain = false;
             if (outcome.FailureKind is SessionLaunchFailureKind.StorageUnavailable or
                 SessionLaunchFailureKind.RetainedSessionExists or
-                SessionLaunchFailureKind.RetainedSessionUnusable)
+                SessionLaunchFailureKind.RetainedSessionUnusable or
+                SessionLaunchFailureKind.CapabilityUnavailable)
             {
                 storageFailureMessage = outcome.FailureKind switch
                 {
@@ -422,9 +468,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                         strings.GetString("SessionStorageUnavailable"),
                     SessionLaunchFailureKind.RetainedSessionUnusable =>
                         strings.GetString("SessionStorageRetainedSessionUnusable"),
+                    SessionLaunchFailureKind.CapabilityUnavailable =>
+                        strings.GetString("SessionLaunchNotQualified"),
                     _ => outcome.Message
                 };
                 repairableStoragePath = outcome.RepairableStoragePath;
+                if (outcome.FailureKind == SessionLaunchFailureKind.CapabilityUnavailable)
+                    diagnostics?.Record(DiagnosticEvent.SessionCreateRefused);
             }
             else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
             {
@@ -465,6 +515,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
+            sessionVmUnavailable = false;
             if (Target != target)
             {
                 state = SessionState.Unknown;
@@ -494,6 +545,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 SessionState.Stopped => SessionLaunchFlowState.Stopped,
                 _ => SessionLaunchFlowState.OutcomeUnknown
             });
+        }
+        catch (WslcCommandException exception) when (
+            action == SessionLaunchAction.Observe &&
+            exception.FailureKind == WslcCommandFailureKind.SessionVirtualMachineUnavailable)
+        {
+            if (actions.State == SessionState.Stopped)
+                return SetStopped();
+            return SetSessionVmUnavailable();
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or OperationCanceledException)
         {
@@ -584,6 +643,16 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         return true;
     }
 
+    private SessionLaunchFlowState SetSessionVmUnavailable()
+    {
+        state = SessionState.Unknown;
+        stateUncertain = true;
+        sessionVmUnavailable = true;
+        diagnostics?.Record(DiagnosticEvent.SessionVmUnavailable);
+        NotifyState();
+        return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+    }
+
     private SessionLaunchFlowState SetFlowState(SessionLaunchFlowState value)
     {
         switch (value)
@@ -594,6 +663,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             // Only a definitive result clears it; a pending operation must not erase it.
             case SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped
                 or SessionLaunchFlowState.ReadyForObservation:
+                sessionVmUnavailable = false;
                 storageFailureMessage = null;
                 repairableStoragePath = null;
                 unresolvedFlow = null;

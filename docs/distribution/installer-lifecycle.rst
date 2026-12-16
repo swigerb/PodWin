@@ -9,8 +9,8 @@ clean-machine verification remain follow-up work. The Direct build targets
 Windows 11 22H2 (10.0.22621.0). The Store manifest separately sets
 ``MinVersion`` to 10.0.26100.0 (Windows 11 24H2) and ``MaxVersionTested`` to
 10.0.26300.0. The Store bundle contains x64 and ARM64 packages. Native ARM64
-install and launch evidence is recorded in #75; WSLc runtime operations remain
-gated on ARM64 until verification on ARM64 hardware with virtualization.
+install and launch evidence is recorded in #75. WSLc runtime operations run on ARM64;
+hands-on verification covers one ARM64 device only (build 28000, WSLc 3.1.0).
 
 Current Direct state
 --------------------
@@ -258,9 +258,9 @@ Direct channel:
 Store channel:
 
 * [ ] Install the matching Store package from the x64/ARM64 bundle; verify first
-  launch and the opt-in StartupTask behavior. Use qualified x64 hardware for
-  WSLc runtime operations because ARM64 remains product-gated for those
-  operations.
+  launch and the opt-in StartupTask behavior. Use hardware qualified for the
+  WSLc runtime operations below; only one ARM64 device (build 28000, WSLc 3.1.0)
+  has been hands-on verified.
 * [ ] Verify a Store-managed update preserves expected package data and does
   not change the external session storage path. Verify the previous owner
   registration is released and Reconnect can re-register the retained disk.
@@ -269,7 +269,7 @@ Store channel:
   confirmed Running. Create a consented MCP sandbox, then verify Ctrl+6, Kill
   Switch, TTL, and Destroy behavior. Terminate and close the owned session with
   the normal confirmations. Perform these WSLc operations on qualified x64
-  hardware, not ARM64.
+  hardware; ARM64 has hands-on verification on one device only.
 * [ ] Uninstall the Store package; verify
   ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` and its ownership record and
   VHDX, plus any ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`` GUID

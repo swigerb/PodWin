@@ -204,12 +204,16 @@
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
     <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Si une session est détenue, choisissez Vérifier l'état pour la relire avec votre confirmation. Sinon, redémarrez PodWin et choisissez Reconnecter pour inspecter la session conservée avant de réessayer.</value>
   </data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve">
+    <value>WSLc n'a pas pu rendre disponible la machine virtuelle de cette session. PodWin n'a pas pu confirmer l'état de la session. Avant de réessayer, vérifiez que la fonctionnalité Windows Plateforme de machine virtuelle est activée et qu'aucune mise à jour ni aucun redémarrage Windows n'est en attente.</value>
+  </data>
   <data name="SessionLaunchCanceled" xml:space="preserve">
     <value>L'action a été annulée avant d'avoir commencé. PodWin n'a pas modifié la session.</value>
   </data>
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Une autre action de session est déjà en cours.</value>
   </data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Non qualifié sur ce PC. PodWin ne peut pas créer de session appartenant à PodWin ici ; rien n'a été démarré ni conservé.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Le chemin du profil utilisateur Windows nécessaire au stockage de la session Store conservée n'a pas pu être résolu. PodWin ne peut pas créer ou reconnecter sa session appartenant au Store lors de ce lancement.</value>
   </data>
@@ -1291,8 +1295,12 @@
     <value>Paramètres</value>
   </data>
   <data name="RuntimeVersionNotice.Title" xml:space="preserve">
-    <value>WSLc est plus récent que les versions testées</value>
-    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+    <value>Plus récent que les versions testées</value>
+    <comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment>
+  </data>
+  <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve">
+    <value>PodWin n'a pas été testé sur le build {0} de Windows. Vous pouvez continuer à utiliser PodWin, mais certaines fonctionnalités peuvent se comporter différemment. Si quelque chose ne fonctionne pas comme prévu, recherchez une mise à jour de PodWin.</value>
+    <comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment>
   </data>
   <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
     <value>WSLc {0} est plus récent que les versions avec lesquelles PodWin a été testé (3.0.3 à 3.0.5). Vous pouvez continuer à utiliser PodWin. Si quelque chose ne fonctionne pas comme prévu, recherchez une mise à jour de PodWin.</value>
@@ -1425,19 +1433,19 @@
     <value>Les fonctionnalités de conteneur ne sont pas disponibles sur ce PC</value>
   </data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve">
-    <value>PodWin s'exécute nativement sur Arm64, mais les fonctionnalités d'exécution de WSLc ne sont pas disponibles sur Arm64 dans cette version.</value>
+    <value>PodWin n'a pas pu reconnaître l'architecture du processeur de ce PC ; les fonctionnalités d'exécution de WSLc ne sont donc pas disponibles.</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve">
-    <value>Indisponible (Arm64)</value>
+    <value>Indisponible (architecture non reconnue)</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve">
-    <value>Les fonctionnalités de conteneur ne sont pas disponibles sur ce PC Arm64 dans cette version.</value>
+    <value>Les fonctionnalités de conteneur ne sont pas disponibles, car l'architecture du processeur de ce PC n'est pas reconnue.</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve">
     <value>Les bacs à sable d'agent ne sont pas disponibles</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve">
-    <value>Les bacs à sable d'agent ne sont pas disponibles sur les PC Arm64 dans cette version.</value>
+    <value>Les bacs à sable d'agent ne sont pas disponibles, car l'architecture du processeur de ce PC n'est pas reconnue.</value>
   </data>
   <data name="DiscoveryNoticeWithHResult" xml:space="preserve">
     <value>{0} HResult={1} (0x{1:X8}).</value>
@@ -1461,10 +1469,10 @@
     <value>La configuration Windows, WSLc ou SDK ne répond pas aux exigences validées de PodWin. Consultez les instructions de configuration de Microsoft WSLc et choisissez Vérifier à nouveau; apportez toute modification à l'environnement en dehors de PodWin.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve">
-    <value>Les fonctionnalités de conteneur ne sont pas disponibles sur les PC Arm64 dans cette version</value>
+    <value>Les fonctionnalités de conteneur ne sont pas disponibles avec cette architecture de processeur</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve">
-    <value>PodWin s'exécute sur ce PC Arm64, mais les fonctionnalités de conteneur qui utilisent le runtime WSLc ne sont pas disponibles sur Arm64 dans cette version. PodWin n'a rien changé sur ce PC. Vous pouvez toujours consulter les paramètres de PodWin et les diagnostics locaux, ainsi que lire le guide de l'utilisateur hors ligne.</value>
+    <value>PodWin n'a pas pu reconnaître l'architecture du processeur de ce PC ; les fonctionnalités de conteneur qui utilisent le runtime WSLc ne sont donc pas disponibles. PodWin n'a rien changé sur ce PC. Vous pouvez toujours consulter les paramètres de PodWin et les diagnostics locaux, ainsi que lire le guide de l'utilisateur hors ligne.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslcMissingTitle" xml:space="preserve">
     <value>WSLc n'a pas été trouvé</value>
@@ -2772,7 +2780,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Après une découverte réussie, PodWin affiche l’avis informatif « WSLc est plus récent que les versions testées » pour un client plus récent que 3.0.5. Les versions WSLc plus récentes ne sont jamais bloquées. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte, à Arm64 et au canal s’appliquent. Sur Arm64, toutes les opérations WSLc restent indisponibles. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalées ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. Les builds Direct et Store peuvent gérer la session détenue par PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge dans les deux builds après confirmation que cette session détenue par le canal est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent x64 et les builds 26100, 26200 ou 26300 de Windows 11. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. Sur le build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent x64, Windows 11 build 22621 ou ultérieur et le client WSLc 3.0.3 ou ultérieur.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.0.5 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. Les builds Direct et Store peuvent gérer la session détenue par PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge dans les deux builds après confirmation que cette session détenue par le canal est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent Windows 11 build 22621 ou ultérieur et le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versions WSLc absentes, mal formées ou anciennes</value>
@@ -2784,7 +2792,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Configuration système requise</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct nécessite Windows 11 22H2 ou version ultérieure. Le package Store nécessite Windows 11 24H2 (build 26100) ou version ultérieure sur les PC x64 ou ARM64. Sur les PC ARM64, PodWin s'exécute de manière native, mais toutes les opérations du runtime WSLc restent indisponibles. Les capacités du runtime sont qualifiées uniquement sur x64.</value>
+    <value>Direct nécessite Windows 11 22H2 ou version ultérieure. Le package Store nécessite Windows 11 24H2 (build 26100) ou version ultérieure sur les PC x64 ou ARM64. PodWin s'exécute sur x64 et ARM64. La vérification pratique couvre x64 et un appareil ARM64 (Windows build 28000, WSLc 3.1.0 ; création de conteneur, extraction d'image, inspection, journaux, statistiques, événements, arrêt, suppression, suppression d'image et Agent Sandbox). Les builds Windows plus récents s'exécutent avec un avis informatif. L'essai de sandbox avec des personnes reste limité à x64.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Activation du runtime</value>
@@ -3524,9 +3532,6 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ContainersActionUnavailableManaged" xml:space="preserve">
     <value>Géré dans Bacs à sable d'agent. Utilisez Bacs à sable d'agent pour arrêter ou supprimer ce conteneur.</value>
-  </data>
-  <data name="ContainersActionUnavailableArm64" xml:space="preserve">
-    <value>Les mutations de conteneur ne sont pas disponibles sur ARM64.</value>
   </data>
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve">
     <value>Connectez-vous à la même session qui a fourni cet inventaire de conteneurs.</value>
@@ -4347,6 +4352,10 @@ Ports : {5}</value>
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>Détails pour {0}, ID de conteneur {1}</value>
   </data>
+  <data name="SessionEventsRowAccessibleName" xml:space="preserve">
+    <value>{0}, {1} {2}, {3}</value>
+    <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}, {1}, {2}, image {3}</value>
     <comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment>
@@ -4719,9 +4728,6 @@ Ports : {5}</value>
   </data>
   <data name="NetworksDeleteUnavailableCapability" xml:space="preserve">
     <value>La suppression n'est pas disponible pour l'appareil actuel ou la fonctionnalité WSLc actuelle.</value>
-  </data>
-  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve">
-    <value>La suppression n'est pas disponible sur ARM64.</value>
   </data>
   <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve">
     <value>Connectez-vous à la session exacte avant de supprimer ce réseau.</value>
@@ -5225,13 +5231,13 @@ Ports : {5}</value>
     <value>Guide de l'utilisateur</value>
   </data>
   <data name="Arm64LearnAboutSupport.Content" xml:space="preserve">
-    <value>En savoir plus sur la prise en charge d'Arm64</value>
+    <value>En savoir plus sur les PC pris en charge</value>
   </data>
   <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve">
-    <value>En savoir plus sur la prise en charge d'Arm64</value>
+    <value>En savoir plus sur les PC pris en charge</value>
   </data>
   <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve">
-    <value>Actions de prise en charge d'Arm64</value>
+    <value>Actions pour architecture non prise en charge</value>
   </data>
   <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve">
     <value>Configurer PodWin</value>
@@ -5573,7 +5579,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImagesPruneTitle" xml:space="preserve"><value>Supprimer toutes les images inutilisées de cet aperçu ?</value></data>
   <data name="ImagesMutationFieldTarget" xml:space="preserve"><value>Image</value></data>
   <data name="ImagesMutationFieldTargets" xml:space="preserve"><value>Images</value></data>
-  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>En cours d’utilisation par</value></data>
+  <data name="ImagesMutationFieldContainers" xml:space="preserve"><value>Utilisation des conteneurs</value></data>
   <data name="ImagesMutationFieldForce" xml:space="preserve"><value>Suppression forcée</value></data>
   <data name="ImagesRemoveForceEnabled" xml:space="preserve"><value>Oui (--force)</value></data>
   <data name="ImagesRemoveForceDisabled" xml:space="preserve"><value>Non</value></data>
@@ -5620,182 +5626,182 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Redémarre PodWin</value></data>
 
   <data name="SandboxDestinationCount" xml:space="preserve">
-    <value>{0} of {1} destinations</value>
+    <value>{0} destinations sur {1}</value>
     <comment>{0} = count; {1} = maximum (64).</comment>
   </data>
   <data name="SandboxDestinationName" xml:space="preserve">
-    <value>Allowed destination {0}</value>
+    <value>Destination autorisée {0}</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationRemoveName" xml:space="preserve">
-    <value>Remove destination {0}</value>
+    <value>Supprimer la destination {0}</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationErrorEmpty" xml:space="preserve">
-    <value>Enter a host name, such as pypi.org.</value>
+    <value>Entrez un nom d'hôte, par exemple pypi.org.</value>
   </data>
   <data name="SandboxDestinationErrorUrl" xml:space="preserve">
-    <value>Enter only a host name, without https:// or a path.</value>
+    <value>Entrez uniquement un nom d'hôte, sans https:// ni chemin.</value>
   </data>
   <data name="SandboxDestinationErrorIpAddress" xml:space="preserve">
-    <value>Enter a host name, not an IP address. PodWin doesn&#x27;t allow IP addresses.</value>
+    <value>Entrez un nom d'hôte, pas une adresse IP. PodWin n'autorise pas les adresses IP.</value>
   </data>
   <data name="SandboxDestinationErrorPort" xml:space="preserve">
-    <value>Don&#x27;t include a port. PodWin allows only port 443.</value>
+    <value>N'indiquez pas de port. PodWin autorise uniquement le port 443.</value>
   </data>
   <data name="SandboxDestinationErrorNonAscii" xml:space="preserve">
-    <value>Enter international host names in their xn-- form.</value>
+    <value>Entrez les noms d'hôte internationaux sous leur forme xn--.</value>
   </data>
   <data name="SandboxDestinationErrorWildcard" xml:space="preserve">
-    <value>A wildcard must be *. followed by a domain with at least two labels, such as *.example.com.</value>
+    <value>Un caractère générique doit être *. suivi d'un domaine comportant au moins deux étiquettes, par exemple *.example.com.</value>
   </data>
   <data name="SandboxDestinationErrorInvalid" xml:space="preserve">
-    <value>That isn&#x27;t a valid host name. Use letters, digits, hyphens, and dots, such as pypi.org.</value>
+    <value>Ce nom d'hôte n'est pas valide. Utilisez des lettres, des chiffres, des traits d'union et des points, par exemple pypi.org.</value>
   </data>
   <data name="SandboxDestinationErrorDuplicate" xml:space="preserve">
-    <value>{0} is already allowed.</value>
+    <value>{0} est déjà autorisé.</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationErrorFull" xml:space="preserve">
-    <value>You can allow up to {0} destinations. Remove one first.</value>
+    <value>Vous pouvez autoriser jusqu'à {0} destinations. Supprimez-en d'abord une.</value>
     <comment>{0} = maximum (64).</comment>
   </data>
   <data name="SandboxDestinationErrorBusy" xml:space="preserve">
-    <value>Settings are loading or saving. Try again in a moment.</value>
+    <value>Les paramètres sont en cours de chargement ou d'enregistrement. Réessayez dans un instant.</value>
   </data>
   <data name="SandboxDestinationAdded" xml:space="preserve">
-    <value>{0} is allowed for new agent sandboxes.</value>
+    <value>{0} est autorisé pour les nouveaux bacs à sable d'agent.</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationAddCanceled" xml:space="preserve">
-    <value>Nothing was added.</value>
+    <value>Rien n'a été ajouté.</value>
   </data>
   <data name="SandboxDestinationRemoved" xml:space="preserve">
-    <value>{0} was removed. Running sandboxes keep their destinations until they stop.</value>
+    <value>{0} a été supprimé. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt.</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationNotSaved" xml:space="preserve">
-    <value>PodWin couldn&#x27;t save the destination list. Nothing was changed.</value>
+    <value>PodWin n'a pas pu enregistrer la liste des destinations. Rien n'a été modifié.</value>
   </data>
   <data name="SandboxDestinationAddTitle" xml:space="preserve">
-    <value>Allow agent sandboxes to reach {0}?</value>
+    <value>Autoriser les bacs à sable d'agent à accéder à {0} ?</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationAddWildcardTitle" xml:space="preserve">
-    <value>Allow agent sandboxes to reach every subdomain of {0}?</value>
+    <value>Autoriser les bacs à sable d'agent à accéder à tous les sous-domaines de {0} ?</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationFieldDestination" xml:space="preserve">
     <value>Destination</value>
   </data>
   <data name="SandboxDestinationFieldMatches" xml:space="preserve">
-    <value>Matches</value>
+    <value>Correspondance</value>
   </data>
   <data name="SandboxDestinationValueExact" xml:space="preserve">
-    <value>Only this exact host name</value>
+    <value>Uniquement ce nom d'hôte exact</value>
   </data>
   <data name="SandboxDestinationValueWildcard" xml:space="preserve">
-    <value>Any host name that ends in .{0}, at any depth, but not {0} itself</value>
+    <value>Tout nom d'hôte se terminant par .{0}, quelle que soit la profondeur, mais pas {0} lui-même</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationFieldProtocol" xml:space="preserve">
-    <value>Protocol and port</value>
+    <value>Protocole et port</value>
   </data>
   <data name="SandboxDestinationValueProtocol" xml:space="preserve">
-    <value>HTTPS (TLS) on port 443 only</value>
+    <value>HTTPS (TLS) sur le port 443 uniquement</value>
   </data>
   <data name="SandboxDestinationFieldAppliesTo" xml:space="preserve">
-    <value>Applies to</value>
+    <value>S'applique à</value>
   </data>
   <data name="SandboxDestinationValueNewSandboxes" xml:space="preserve">
-    <value>Agent sandboxes created after you allow it</value>
+    <value>Bacs à sable d'agent créés après votre autorisation</value>
   </data>
   <data name="SandboxDestinationAddExplanation" xml:space="preserve">
-    <value>Programs in those sandboxes will be able to exchange data with this destination through PodWin. PodWin checks the host name and the TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent there. Agents can&#x27;t add destinations; only you can.</value>
+    <value>Les programmes de ces bacs à sable pourront échanger des données avec cette destination par l'intermédiaire de PodWin. PodWin vérifie le nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les agents ne peuvent pas ajouter de destinations ; vous seul le pouvez.</value>
   </data>
   <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
-    <value>A wildcard also allows host names you haven&#x27;t seen, including names created later by whoever controls {0}. PodWin doesn&#x27;t check whether {0} is a shared suffix such as co.uk. Allow it only if you trust everyone who can publish under that domain.</value>
+    <value>Un caractère générique autorise également des noms d'hôte que vous n'avez pas vus, y compris des noms créés ultérieurement par quiconque contrôle {0}. PodWin ne vérifie pas si {0} est un suffixe partagé tel que co.uk. N'autorisez-le que si vous faites confiance à toutes les personnes qui peuvent publier sous ce domaine.</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationAddPrimary" xml:space="preserve">
-    <value>Allow destination</value>
+    <value>Autoriser la destination</value>
   </data>
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
-    <value>Allow wildcard</value>
+    <value>Autoriser le caractère générique</value>
   </data>
-  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Ready to run the bounded sandbox trial.</value></data>
-  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>The human sandbox trial is unavailable because this channel or the explicit human admission route is unavailable.</value></data>
-  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Select a pullable image repository tag or repository digest. A local image ID is not a pull reference.</value></data>
-  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
-  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
-  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
-  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
-  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>The sandbox command timed out after dispatch.</value></data>
-  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>The sandbox command stop could not be confirmed.</value></data>
-  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>Run this bounded sandbox trial?</value></data>
-  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>Image pull reference</value></data>
-  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>Separate session</value></data>
-  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Network pull into a new sandbox session; the Images cache is not reused for this trial.</value></data>
-  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fixed command</value></data>
-  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Workload network</value></data>
-  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Deny all</value></data>
-  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Sandbox lifetime</value></data>
-  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Command timeout</value></data>
-  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Command output limit</value></data>
-  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Cumulative output limit</value></data>
-  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} seconds</value><comment>{0} is the exact configured whole-second limit.</comment></data>
-  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only cat /etc/os-release, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
-  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Run trial</value></data>
-  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>The command completed with exit code 0.</value></data>
-  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>The command completed with observed exit code {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
-  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>The returned output was bounded and truncated.</value></data>
-  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>The command was canceled after dispatch; it may have run.</value></data>
-  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Sandbox creation was canceled. Creation did not report success, and PodWin cannot prove that no partial storage remains.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>The trial was canceled before creation. Nothing was created or run.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Stopping or cancellation does not delete retained sandbox storage; separate cleanup consent is required.</value></data>
-  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Sandbox stop was requested, but stopping has not been confirmed.</value></data>
-  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>The sandbox stop was confirmed.</value></data>
-  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>The stop operation was canceled before its outcome could be confirmed.</value></data>
-  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>The sandbox trial encountered an unexpected visible failure (0x{0:X8}). No fallback operation was attempted.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
-  <data name="HumanSandboxTrialConfirmationUnavailable" xml:space="preserve"><value>The specific human trial confirmation is unavailable. No sandbox operation can be dispatched.</value></data>
-  <data name="HumanSandboxTrialConsentRequired" xml:space="preserve"><value>The required sandbox consent was not granted for this exact operation.</value></data>
-  <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>The sandbox cumulative output budget is exhausted.</value></data>
-  <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>The sandbox token budget could not be satisfied.</value></data>
-  <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>The owned sandbox target was no longer found.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>The sandbox was created, but cancellation occurred before the command was dispatched.</value></data>
-  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Sandbox trial result</value></data>
-  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
-  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Image reference</value></data>
-  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>Exact image pull reference</value></data>
-  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>Trial status</value></data>
-  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial status</value></data>
-  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>Exit code</value></data>
-  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>Observed command exit code</value></data>
-  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>Standard output</value></data>
-  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard output</value></data>
-  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>Standard error</value></data>
-  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard error</value></data>
-  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>Output truncated</value></data>
-  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>Sandbox output was truncated</value></data>
-  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>Stop sandbox</value></data>
-  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Prêt à exécuter l'essai limité en bac à sable.</value></data>
+  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>L'essai en bac à sable lancé par l'utilisateur n'est pas disponible, car ce canal ou la voie d'admission explicite pour les utilisateurs n'est pas disponible.</value></data>
+  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Sélectionnez une balise ou un condensat de référentiel d'image pouvant être extrait. Un ID d'image local n'est pas une référence d'extraction.</value></data>
+  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
+  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité requise du runtime ou d'application réseau n'est pas qualifiée.</value></data>
+  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
+  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Le délai de la commande du bac à sable a expiré après son envoi.</value></data>
+  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>L'arrêt de la commande du bac à sable n'a pas pu être confirmé.</value></data>
+  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>Exécuter cet essai limité en bac à sable ?</value></data>
+  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>Référence d'extraction de l'image</value></data>
+  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>Session distincte</value></data>
+  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Extraction par le réseau dans une nouvelle session de bac à sable ; le cache Images n'est pas réutilisé pour cet essai.</value></data>
+  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Commande fixe</value></data>
+  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Réseau de la charge de travail</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Durée de vie du bac à sable</value></data>
+  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Délai d'expiration de la commande</value></data>
+  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Limite de sortie de la commande</value></data>
+  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Limite de sortie cumulée</value></data>
+  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} secondes</value><comment>{0} is the exact configured whole-second limit.</comment></data>
+  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} octets UTF-8</value><comment>{0} is the exact configured byte limit.</comment></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin extraira la référence d'image exacte par le réseau dans une session de bac à sable distincte. L'essai exécute uniquement cat /etc/os-release, ne donne aucun accès réseau à la charge de travail et stocke la sortie en mémoire uniquement. L'arrêt ou l'expiration ne supprime pas le stockage conservé du bac à sable ; le nettoyage reste une action distincte soumise à consentement.</value></data>
+  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Exécuter l'essai</value></data>
+  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>La commande s'est terminée avec le code de sortie 0.</value></data>
+  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>La commande s'est terminée avec le code de sortie observé {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
+  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>La sortie renvoyée a été limitée et tronquée.</value></data>
+  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>La commande a été annulée après son envoi ; elle a peut-être été exécutée.</value></data>
+  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>La création du bac à sable a été annulée. La création n'a pas signalé de réussite, et PodWin ne peut pas prouver qu'il ne reste aucun stockage partiel.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>L'essai a été annulé avant la création. Rien n'a été créé ni exécuté.</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>L'arrêt ou l'annulation ne supprime pas le stockage conservé du bac à sable ; un consentement distinct est requis pour le nettoyage.</value></data>
+  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>L'arrêt du bac à sable a été demandé, mais il n'a pas encore été confirmé.</value></data>
+  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>L'arrêt du bac à sable a été confirmé.</value></data>
+  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>L'opération d'arrêt a été annulée avant que son résultat puisse être confirmé.</value></data>
+  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>L'essai en bac à sable a rencontré un échec visible inattendu (0x{0:X8}). Aucune opération de repli n'a été tentée.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="HumanSandboxTrialConfirmationUnavailable" xml:space="preserve"><value>La confirmation spécifique de l'essai lancé par l'utilisateur n'est pas disponible. Aucune opération de bac à sable ne peut être envoyée.</value></data>
+  <data name="HumanSandboxTrialConsentRequired" xml:space="preserve"><value>Le consentement de bac à sable requis n'a pas été accordé pour cette opération précise.</value></data>
+  <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>Le budget de sortie cumulé du bac à sable est épuisé.</value></data>
+  <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>Le budget de jetons du bac à sable n'a pas pu être respecté.</value></data>
+  <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>La cible de bac à sable appartenant à PodWin n'a plus été trouvée.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>Le bac à sable a été créé, mais une annulation s'est produite avant l'envoi de la commande.</value></data>
+  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Résultat de l'essai en bac à sable</value></data>
+  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Fermer</value></data>
+  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Référence de l'image</value></data>
+  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>Référence d'extraction exacte de l'image</value></data>
+  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>État de l'essai</value></data>
+  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>État de l'essai en bac à sable</value></data>
+  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>Code de sortie</value></data>
+  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>Code de sortie observé de la commande</value></data>
+  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>Sortie standard</value></data>
+  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>Sortie standard limitée</value></data>
+  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>Erreur standard</value></data>
+  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>Erreur standard limitée</value></data>
+  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>Sortie tronquée</value></data>
+  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>La sortie du bac à sable a été tronquée</value></data>
+  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>Arrêter le bac à sable</value></data>
+  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Arrêter le bac à sable</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
-  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
-  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
-  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
-  <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>The trial did not start because another dialog is open. Close it, then choose Try in sandbox again.</value></data>
-  <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>The sandbox trial result is available, but its dialog could not be shown. Choose View sandbox trial result.</value></data>
-  <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>A previous sandbox trial still has a live sandbox. Choose View sandbox trial result to reach Stop before starting another trial.</value></data>
-  <data name="ImagesTrialResultOpen.Content" xml:space="preserve"><value>View sandbox trial result</value></data>
-  <data name="ImagesTrialResultOpen.AutomationProperties.Name" xml:space="preserve"><value>View sandbox trial result</value></data>
+  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Arrêt du bac à sable en cours</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Essayer en bac à sable</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Essayer en bac à sable</value></data>
+  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Résolution de la référence d'extraction exacte avant l'essai.</value></data>
+  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Un essai en bac à sable est déjà en cours. Attendez son résultat avant d'en lancer un autre.</value></data>
+  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Aucune référence d'image pouvant être extraite n'est disponible.</value></data>
+  <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>L'essai n'a pas démarré, car une autre boîte de dialogue est ouverte. Fermez-la, puis choisissez à nouveau Essayer en bac à sable.</value></data>
+  <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>Le résultat de l'essai en bac à sable est disponible, mais sa boîte de dialogue n'a pas pu être affichée. Choisissez Afficher le résultat de l'essai en bac à sable.</value></data>
+  <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Un essai précédent en bac à sable a encore un bac à sable actif. Choisissez Afficher le résultat de l'essai en bac à sable pour accéder à Arrêter le bac à sable avant de lancer un autre essai.</value></data>
+  <data name="ImagesTrialResultOpen.Content" xml:space="preserve"><value>Afficher le résultat de l'essai en bac à sable</value></data>
+  <data name="ImagesTrialResultOpen.AutomationProperties.Name" xml:space="preserve"><value>Afficher le résultat de l'essai en bac à sable</value></data>
   <data name="ImagesTrialResultOpen.AccessKey" xml:space="preserve"><value>B</value></data>
-  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
-  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
-  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
+  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Progression de l'essai en bac à sable</value></data>
+  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Essai en bac à sable en cours</value></data>
+  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Essai en bac à sable en cours d'exécution</value></data>
   <data name="ContainerRunConsentTitle" xml:space="preserve"><value>Exécuter {0} ?</value></data>
   <data name="ContainerRunFieldImage" xml:space="preserve"><value>Image</value></data>
   <data name="ContainerRunFieldImageId" xml:space="preserve"><value>ID d’image</value></data>
@@ -5813,6 +5819,12 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeNotStartedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedTitle" xml:space="preserve"><value>Exécution refusée</value></data>
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Une autre opération PodWin est en cours. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>Les paramètres ou la session ont changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
+  <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La session PodWin n’est pas en cours d’exécution sur la cible sélectionnée. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>L’exécution n’est pas disponible sur ce PC ou cette build. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin n’a pas pu vérifier l’image. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunPostRunRefreshFailed" xml:space="preserve"><value>La liste des conteneurs n’a pas pu être actualisée.</value></data>
   <data name="ContainerRunOutcomeNotQualifiedTitle" xml:space="preserve"><value>Exécution indisponible dans cette build</value></data>
   <data name="ContainerRunOutcomeNotQualifiedMessage" xml:space="preserve"><value>Cette build n’est pas qualifiée pour créer et démarrer des conteneurs ordinaires. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeImageChangedTitle" xml:space="preserve"><value>L’image a changé</value></data>
@@ -5831,4 +5843,53 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Le résultat de l’exécution est inconnu</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin a perdu le contact avec l’opération. Vérifiez Conteneurs avant d’essayer une autre action.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>ID de conteneur : {0}.</value></data>
+  <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Saisissez un nom de conteneur.</value></data>
+  <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement des lettres, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Un argument ne peut pas être une ligne vide.</value></data>
+  <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Le premier argument ne peut pas être vide, et les arguments ne peuvent pas contenir de caractères nuls ou non valides.</value></data>
+  <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Cette image n’a ni nom ni balise. Ajoutez-lui une balise avant de l’exécuter.</value></data>
+  <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>Cette image nécessite un condensat sha256 complet.</value></data>
+  <data name="ContainerRunErrorImageReferenceMismatch" xml:space="preserve"><value>L’image sélectionnée ne correspond plus. Actualisez Images, puis réessayez.</value></data>
+  <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Ce nom d’image n’est pas valide.</value></data>
+  <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Sélectionnez une session existante.</value></data>
+  <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Ce paramètre n’est pas disponible dans cette version de PodWin.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Vous ne pouvez publier qu’un seul port.</value></data>
+  <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Saisissez à la fois un port hôte et un port de conteneur.</value></data>
+  <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Utilisez des numéros de port valides de 1 à 65535.</value></data>
+  <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Les ports ne peuvent être publiés que sur 127.0.0.1.</value></data>
+  <data name="ContainerRunErrorPortHostPortOutOfRange" xml:space="preserve"><value>Saisissez un port hôte de 1 à 65535.</value></data>
+  <data name="ContainerRunErrorPortContainerPortOutOfRange" xml:space="preserve"><value>Saisissez un port de conteneur de 1 à 65535.</value></data>
+  <data name="ContainerRunErrorPortRangeNotSupported" xml:space="preserve"><value>Les plages de ports ne sont pas prises en charge. Saisissez un seul port.</value></data>
+  <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Seuls les ports TCP sont pris en charge.</value></data>
+  <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Ce PC ne peut pas exécuter de conteneurs avec la configuration WSLc actuelle.</value></data>
+  <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin n’a pas été vérifié avec cette version de WSLc.</value></data>
+  <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
+  <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
+  <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>
+  <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Annuler</value></data>
+  <data name="ContainerRunDialog.AutomationProperties.Name" xml:space="preserve"><value>Exécuter une image comme conteneur</value></data>
+  <data name="ContainerRunUnavailable.Title" xml:space="preserve"><value>L'exécution n'est pas disponible</value></data>
+  <data name="ContainerRunImageLabel.Text" xml:space="preserve"><value>Image</value></data>
+  <data name="ContainerRunName.Header" xml:space="preserve"><value>Nom du conteneur</value></data>
+  <data name="ContainerRunName.AutomationProperties.Name" xml:space="preserve"><value>Nom du conteneur</value></data>
+  <data name="ContainerRunArguments.Header" xml:space="preserve"><value>Arguments</value></data>
+  <data name="ContainerRunArguments.AutomationProperties.Name" xml:space="preserve"><value>Arguments, un par ligne</value></data>
+  <data name="ContainerRunArgumentsHelp.Text" xml:space="preserve"><value>Un argument par ligne. Pas de shell.</value></data>
+  <data name="ContainerRunPublish.Header" xml:space="preserve"><value>Publier un seul port sur ce PC uniquement</value></data>
+  <data name="ContainerRunPublish.OnContent" xml:space="preserve"><value>Activé</value></data>
+  <data name="ContainerRunPublish.OffContent" xml:space="preserve"><value>Désactivé</value></data>
+  <data name="ContainerRunPublish.AutomationProperties.Name" xml:space="preserve"><value>Publier un seul port sur ce PC uniquement</value></data>
+  <data name="ContainerRunHostAddress.Text" xml:space="preserve"><value>127.0.0.1</value></data>
+  <data name="ContainerRunHostAddress.AutomationProperties.Name" xml:space="preserve"><value>127.0.0.1, adresse de l'hôte limitée à ce PC</value></data>
+  <data name="ContainerRunHostPort.Header" xml:space="preserve"><value>Port de l'hôte</value></data>
+  <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Port de l'hôte sur ce PC</value></data>
+  <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Port du conteneur</value></data>
+  <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Port du conteneur, TCP</value></data>
+  <data name="ContainerRunErrors.AutomationProperties.Name" xml:space="preserve"><value>Problèmes de paramètres d'exécution</value></data>
+  <data name="ImageRunAction.Text" xml:space="preserve"><value>Exécuter…</value></data>
+  <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Exécuter l'image comme conteneur</value></data>
+  <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Ouvrir dans le navigateur</value></data>
+  <data name="ContainerRunResultClose" xml:space="preserve"><value>Fermer</value></data>
+  <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin n'a pas pu terminer la création du bac à sable.</value></data>
+  <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent.</value></data>
 </root>

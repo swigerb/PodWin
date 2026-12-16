@@ -47,6 +47,12 @@ public sealed partial class SessionEventsDialog : ContentDialog, IAsyncDisposabl
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) =>
         EventList.Focus(FocusState.Programmatic);
 
+    private void EventList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args) =>
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(args.ItemContainer,
+            !args.InRecycleQueue && args.Item is SessionEventRow row
+                ? SessionEventsViewModel.RowAccessibleName(row, strings)
+                : "");
+
     private async void PrimaryButton_Click(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         args.Cancel = true;

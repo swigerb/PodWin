@@ -502,7 +502,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         if (!ViewModel.CanMutate(row, action))
             return;
         await Task.Yield();
-        await pages.MutateContainerAsync(row, action, XamlRoot);
+        var mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);
+        if (mutationSucceeded)
+            RestoreFocusAfterRemovedContainer(row, action, true);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
@@ -546,17 +548,54 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         {
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
-        if (ViewModel.TakeRequestedMutation(row) is { } action &&
+        var requestedMutation = ViewModel.TakeRequestedMutation(row);
+        var mutationRan = false;
+        var mutationSucceeded = false;
+        if (requestedMutation is { } action &&
             !pages.AppLifetimeToken.IsCancellationRequested &&
             ViewModel.CanMutate(row, action))
-            await pages.MutateContainerAsync(row, action, XamlRoot);
-        if (!pages.AppLifetimeToken.IsCancellationRequested &&
+        {
+            mutationRan = true;
+            mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);
+        }
+        var removed = RestoreFocusAfterRemovedContainer(
+            row,
+            mutationRan && mutationSucceeded ? requestedMutation : null,
+            mutationRan && mutationSucceeded);
+        if (!removed &&
+            !pages.AppLifetimeToken.IsCancellationRequested &&
             XamlRoot is { } root &&
             root.Content is FrameworkElement content &&
             content.XamlRoot == root &&
+            FindItemByIdentity(row.Id) is not null &&
+            opener.IsLoaded &&
+            opener.IsEnabled &&
+            opener.Visibility == Visibility.Visible &&
             openerStillCurrent() &&
             opener.FocusState == FocusState.Unfocused)
             opener.Focus(FocusState.Programmatic);
+    }
+
+    private bool RestoreFocusAfterRemovedContainer(
+        ContainerSummary row, ContainerMutationAction? action, bool mutationSucceeded)
+    {
+        if (!mutationSucceeded ||
+            action != ContainerMutationAction.Delete ||
+            FindItemByIdentity(row.Id) is not null)
+            return false;
+        _ = TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList);
+        return true;
+    }
+
+    private static bool TryFocus(Control target)
+    {
+        if (target.IsLoaded && target.IsEnabled &&
+            target.Visibility == Visibility.Visible)
+        {
+            target.Focus(FocusState.Programmatic);
+            return true;
+        }
+        return false;
     }
 
     private void CopyRowId_Click(object sender, RoutedEventArgs e)

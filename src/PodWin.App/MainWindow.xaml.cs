@@ -66,6 +66,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly OwnedSessionService ownedSession;
     private readonly OwnedRuntimeTelemetry ownedTelemetry;
     private readonly ContainerResourceUsageViewModel resourceUsage;
+    private readonly ContainerRunFlow containerRunFlow = new();
+    private readonly IRunUiThread runUi;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -84,7 +86,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedSessionService ownedSession,
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
-        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer
+        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
+        IPortLinkLauncher portLinkLauncher
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -110,6 +113,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        runUi = new DispatcherRunUiThread(DispatcherQueue);
         this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
         {
@@ -149,6 +153,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             DeleteNetworkAsync = DeleteNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
             TagImageAsync = TagImageAsync,
+            CreateContainerRunViewModel = CreateContainerRunViewModel,
+            RunContainerAsync = RunContainerAsync,
+            LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
             DiscoverAsync = DiscoverAsync,
@@ -948,17 +955,19 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
     }
 
-    private Task MutateContainerAsync(
+    private async Task<bool> MutateContainerAsync(
         ContainerSummary row, ContainerMutationAction action, XamlRoot? xamlRoot)
     {
-        return RunOperationAsync(async token =>
+        var success = false;
+        await RunOperationAsync(async token =>
         {
             var context = ContainerCapabilityContext();
+            var session = connectedSession;
             viewModel.Containers.SetManagedContainerIds(
                 pages.AgentSandboxes.Items.Select(item => item.ContainerId));
             viewModel.Containers.SetMutationContext(
-                connectedSession, connectedSession, context);
-            await viewModel.Containers.MutateAsync(
+                session, session, context);
+            success = await viewModel.Containers.MutateAsync(
                 row,
                 action,
                 (prompt, cancellation) =>
@@ -970,12 +979,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         capabilities, cancellation),
                 readToken =>
                 {
-                    if (connectedSession is not { } session)
+                    if (session is null)
                         throw new InvalidOperationException();
                     return connection.RefreshAsync(session, readToken);
                 },
-                token);
+                token,
+                refreshed =>
+                {
+                    if (connectedSession == session)
+                        ApplyContainerMutationInventory(refreshed);
+                });
         });
+        return success;
     }
 
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
@@ -1131,6 +1146,58 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         });
         return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+    }
+
+    private ContainerRunViewModel CreateContainerRunViewModel(ImageListItem row)
+    {
+        var target = connectedSession ?? new RuntimeSession(0, "");
+        var isAvailable = channelCapabilities.SupportsContainerRun &&
+            inventory is not null &&
+            ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+            owner.Target == connectedSession &&
+            viewModel.Images.CanUseIdentity(row.Image);
+        var reason = isAvailable ? "" : strings.GetString("ContainerRunOutcomeRefusedCapabilityUnavailableMessage");
+        // The NativeSmoke build evaluates Run capability against the synthetic scenario context; production keeps
+        // the real context.
+#if PODWIN_UI_SMOKE
+        var context = NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);
+#else
+        var context = ContainerCapabilityContext();
+#endif
+        return new(strings, row.Image, target, context, isAvailable, reason);
+    }
+
+    private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
+    {
+        ContainerRunFlowResult? outcome = null;
+        await RunOperationAsync(async token =>
+        {
+            outcome = await ContainerRunComposition.RunAsync(containerRunFlow, model, new ContainerRunHostPorts(
+                IsOwnerReady: () => channelCapabilities.SupportsContainerRun &&
+                    ownedSession.Lifecycle is { State: SessionState.Running } owner &&
+                    owner.Target == model.Target &&
+                    model.Target == connectedSession,
+                Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,
+                    dialog => AutomationProperties.SetAutomationId(dialog, "ContainerRunReviewDialog")),
+                ReadInventory: connection.RefreshAsync,
+                Run: ownedSession.RunContainerAsync,
+                RefreshContainers: async t =>
+                {
+                    var refreshed = await connection.RefreshAsync(model.Target, t);
+                    ApplyInventory(refreshed);
+                    return refreshed;
+                },
+                InspectContainer: async (id, t) =>
+                {
+                    var summary = inventory?.Containers.FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.Ordinal));
+                    return summary is null
+                        ? null
+                        : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
+                }), runUi, token);
+        });
+        return outcome ?? new(ContainerRunFlowStatus.Completed,
+            new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
+            null, ContainerRunPostRun.NotAttempted);
     }
 
     private async Task PullImageAsync()
@@ -1355,6 +1422,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             snapshot.Containers.Count == 0
                 ? strings.GetString("ShellConnectedEmpty")
                 : strings.GetString("ShellConnectedMessage"));
+        var snapshotText = SnapshotText.Text;
+        if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
+            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            ScheduleSnapshotAnnouncement(snapshotText);
+    }
+
+    private void ApplyContainerMutationInventory(Inventory snapshot)
+    {
+        var previousSnapshotText = SnapshotText.Text;
+        inventory = snapshot;
+        viewModel.Images.SetMutationContext(
+            snapshot, connectedSession!, VolumeCapabilityContext());
+        viewModel.Images.Apply(
+            snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
+        viewModel.EnvironmentPage.ApplyInventory(
+            connectedSession, snapshot, viewModel.Containers.InventoryState);
+        ApplySessionStatus();
         var snapshotText = SnapshotText.Text;
         if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
             !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
@@ -1622,9 +1706,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
             sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
-        CreateOwnedSessionButton.IsEnabled = launchable;
-        RemoveEmptySessionRootButton.IsEnabled = launchable;
-        ReconnectOwnedSessionButton.IsEnabled = launchable;
+        CreateOwnedSessionButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;
+        RemoveEmptySessionRootButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.EmptyPrivateRoot;
+        ReconnectOwnedSessionButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.Reusable;
         CheckAgainButton.IsEnabled = canUseRuntime;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;

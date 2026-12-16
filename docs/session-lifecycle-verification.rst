@@ -37,18 +37,19 @@ Prerequisites
   require installed WSLc runtime 3.0.5 or later.
 * WSL version 2.9.3 or later (the minimum in ``RuntimePrerequisites``).
 * WSLc 3.0.3 or later is supported; PodWin has tested 3.0.3 through 3.0.5.
-  Newer client and runtime versions work and show no block. After successful
-  discovery, PodWin shows the informational "WSLc is newer than tested" notice.
+  PodWin does not block newer WSLc versions. After successful discovery, it
+  shows the informational "Newer than tested" notice when the WSLc
+  client is newer than 3.0.5 or the Windows build is 26100 or later and not reviewed.
   Missing, malformed or older-than-3.0.3 versions fail closed. The SDK is pinned
   at 3.0.3. On builds 26100 and 26200, SDK routes require installed runtime
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.
-  Qualified x64 hosts can discover sessions and read inventories and details in both
+  Qualified hosts can discover sessions and read inventories and details in both
   Direct and Store builds. Ordinary container actions use the SDK-owner route and
-  keep every SDK gate: x64, Direct or Store channel, builds 26100/26200/26300, exact SDK 3.0.3, runtime
-  3.0.5 or later on 26100/26200, runtime 3.0.3 or later on 26300, and WSLc client
-  3.0.3 or later. CLI-route reads and removals require x64, Windows 11 build
+  keep every SDK gate: Direct or Store channel, Windows build 26100 or later, exact SDK 3.0.3, runtime
+  3.0.5 or later on 26100/26200, runtime 3.0.3 or later on 26300 and later, and WSLc client
+  3.0.3 or later. CLI-route reads and removals require Windows 11 build
   22621 or later, Direct or Store, and WSLc client 3.0.3 or later. Consent and
-  ownership gates remain unchanged. Arm64 remains unavailable.
+  ownership gates remain unchanged. Arm64 is verified on one device only (build 28000, WSLc 3.1.0).
   PodWin can read one on-demand, session-wide resource usage snapshot of the
   running containers in the exact PodWin-owned session after consent. This is
   a single snapshot with no live, auto-refreshing, or streaming stats; runtime

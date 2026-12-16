@@ -17,6 +17,12 @@ internal static partial class AppServices
 #else
         false;
 #endif
+    private static bool SupportsContainerRun =>
+#if PODWIN_UI_SMOKE
+        true;
+#else
+        false;
+#endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
         "Test-only in-memory runtime";
@@ -58,7 +64,7 @@ internal static partial class AppServices
         var services = new ServiceCollection();
         services.AddLogging(logging => logging.AddProvider(diagnostics));
         services.AddSingleton(diagnostics);
-        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag));
+        services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun));
 #if PODWIN_UI_SMOKE
         services.AddSingleton<ICommandRunner>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISessionStorage>(NativeSmokeRuntime.Instance);
@@ -67,6 +73,7 @@ internal static partial class AppServices
         services.AddSingleton<IPrivateStorageRepairer>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
         services.AddSingleton<ISdkPrerequisiteProbe, NativeSmokeSdkPrerequisiteProbe>();
+        services.AddSingleton<Func<int?>>(() => NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild);
         services.AddSingleton(provider => new NativeRuntimeObserver(
             provider.GetRequiredService<ISdkPrerequisiteProbe>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
@@ -77,6 +84,7 @@ internal static partial class AppServices
 #else
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
+        services.AddSingleton<Func<int?>>(() => Environment.OSVersion.Version.Build);
         services.AddSingleton(provider => new NativeRuntimeObserver(
             provider.GetRequiredService<ISdkPrerequisiteProbe>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),

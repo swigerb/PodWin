@@ -118,12 +118,15 @@ Requires the native TextScale to match this value within 0.01 (for example 2.0 f
 
 .PARAMETER ExpectDisplayScale
 Requires the native window's RasterizationScale (from the PageTitle ItemStatus smoke line) to match this value within 0.01. It applies to every scenario except -CrashPreview (which ignores it), and it fails right after launch, before the scenario checks, when the scale differs. Owners record title bar and caption evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example: tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>.
+.PARAMETER FailureRecordPath
+Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain, script stack trace and phase). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
 .PARAMETER PrerequisiteRetry
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the
 metadata-only preflight still rejects production payloads before launch.
-.PARAMETER Arm64
-Opts into the NativeSmoke-only UnsupportedArchitecture prerequisite result.
+.PARAMETER UnknownArchitecture
+Opts into the NativeSmoke-only UnsupportedArchitecture prerequisite result for an
+unrecognized processor architecture.
 The journey visits every runtime page, verifies no Connect or MCP Enable action,
 and opens the offline Limits guide with zero runtime dispatch. It is fake-only.
 .PARAMETER RightToLeft
@@ -299,8 +302,9 @@ param(
     [switch] $ContainerDetails,
     [switch] $ContainerActions,
     [switch] $ContainerStart,
+    [switch] $ContainerRun,
     [switch] $PrerequisiteRetry,
-    [switch] $Arm64,
+    [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
     [ValidateSet('Saved', 'Unavailable')]
     [string] $CrashPreview,
@@ -354,13 +358,14 @@ param(
     [switch] $UpdateRestart,
     [switch] $UpdateRestartFailure,
     [switch] $MissingGuide,
-    [string] $EvidenceDirectory
+    [string] $EvidenceDirectory,
+    [string] $FailureRecordPath
 )
 
 function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
     $nonScenarioParameters = @(
-        'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'Arm64', 'RightToLeft',
-        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory',
+        'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'UnknownArchitecture', 'RightToLeft',
+        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory', 'FailureRecordPath',
         'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
         'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
     $boundScenarios = @(
@@ -383,6 +388,10 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     }
 
     $scenarioKey = $boundScenarios -join '+'
+    # The app accepts --native-smoke-container-run alone, so it cannot also carry --native-smoke-unknown-architecture.
+    if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
+        throw 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
+    }
     $combinedScenarios = @{
         'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
         'LargeInventory+MinimumSize' = 'LargeInventoryMinimumSize'
@@ -555,7 +564,7 @@ function Start-CloseWithDialogWatchdog {
     }
 
     $dialogCount = if ($CloseDialog -ne 'All') { 1 }
-    elseif ($Arm64) { 2 }
+    elseif ($UnknownArchitecture) { 2 }
     elseif ($CloseDialogOwnedSession) { 5 }
     else { 4 }
     $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
@@ -862,6 +871,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerActions.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
@@ -876,7 +887,7 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Volumes.ps1')
 
-$startupTrace = if ($Arm64) {
+$startupTrace = if ($UnknownArchitecture) {
     'gate:Discover,prerequisite:UnsupportedArchitecture'
 } else {
     'gate:Discover,info'
@@ -1053,7 +1064,7 @@ try {
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
-    if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
+    if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($EmptyPicker) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-empty-picker').Trim()
@@ -1072,16 +1083,17 @@ try {
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
+    if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
-    if ($PseudoLocale -and -not $Arm64) {
+    if ($PseudoLocale -and -not $UnknownArchitecture) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-pseudo-locale').Trim()
     }
-    if ($PseudoLocale -and $Arm64) {
-        $startInfo.Arguments = '--native-smoke-arm64 --native-smoke-pseudo-locale'
+    if ($PseudoLocale -and $UnknownArchitecture) {
+        $startInfo.Arguments = '--native-smoke-unknown-architecture --native-smoke-pseudo-locale'
     }
     if ($RightToLeft -and $TitleBar) {
         Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
@@ -1175,7 +1187,7 @@ try {
         $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
-    if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }
+    if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
     if ($RetainedStorage) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
@@ -1239,9 +1251,9 @@ try {
         return
     }
 
-    if ($Arm64 -and -not $MissingGuide) {
-        $phase = 'Arm64 unavailable journey'
-        Assert-Arm64Journey
+    if ($UnknownArchitecture -and -not $MissingGuide) {
+        $phase = 'Unrecognized architecture unavailable journey'
+        Assert-UnknownArchitectureJourney
         return
     }
 
@@ -1414,6 +1426,11 @@ try {
     if ($ContainerStart) {
         $phase = 'synthetic container start'
         Assert-ContainerStart
+        return
+    }
+    if ($ContainerRun) {
+        $phase = 'synthetic container run'
+        Assert-ContainerRun
         return
     }
 
@@ -2134,6 +2151,7 @@ catch {
         $innermostException = $innermostException.InnerException
     }
     [Console]::Error.WriteLine("SmokeScriptLine=$($failure.InvocationInfo.ScriptLineNumber); HResult=$($failure.Exception.HResult); Type=$($failure.Exception.GetType().Name); InnerType=$($innermostException.GetType().FullName)")
+        try { Write-LocalFailureRecord $failure } catch { [Console]::Error.WriteLine('Local failure record unavailable.') }
     exit 1
 }
 finally {
@@ -2168,7 +2186,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or
-                            $resolvedScenario -eq 'ImageTag' -or $LateTermination) {
+                            $resolvedScenario -eq 'ImageTag' -or $LateTermination -or $ContainerRun) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'

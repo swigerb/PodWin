@@ -1008,6 +1008,205 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(2, clock.Timers.Count);
     }
 
+    [Fact]
+    public void AgentCreateFailureUsesASeparateMonotonicRevision()
+    {
+        var session = new AgentSandboxSession();
+        var notifications = 0;
+        session.CreateFailureChanged += (_, _) => notifications++;
+        session.SetEnabled(true);
+
+        session.ReportCreateFailure();
+        session.ReportCreateFailure();
+
+        Assert.Equal(1, session.Revision);
+        Assert.Equal(2, session.CreateFailureRevision);
+        Assert.Equal(2, notifications);
+        Assert.Contains("Interlocked.Increment(ref createFailureRevision)",
+            SourceTree.Read(@"src\PodWin.Presentation\AgentSandboxConsent.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AgentCreateFailureIsQueuedAndAnnouncedOnceOnlyForAnEmptyCurrentView()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        var announcements = 0;
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.LastAction))
+                announcements++;
+        };
+
+        session.ReportCreateFailure();
+
+        Assert.Equal("", vm.LastAction);
+        Assert.Single(dispatcher.Actions);
+        dispatcher.RunOne();
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailed"), vm.LastAction);
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesActionTitle"), vm.LastActionTitle);
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailedDetail"),
+            vm.LastActionErrorDetail);
+        Assert.True(vm.HasLastActionError);
+        Assert.Equal(1, announcements);
+
+        vm.ReportIdCopied(true);
+        Assert.False(vm.HasLastActionError);
+        vm.Deactivate();
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 2 && dispatcher.Actions.IsEmpty);
+        Assert.False(vm.HasLastActionError);
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesIdCopied"), vm.LastAction);
+    }
+
+    [Fact]
+    public async Task NewerNonEmptySnapshotClearsAVisibleAgentCreateFailure()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() => vm.HasLastActionError && dispatcher.Actions.IsEmpty);
+        Assert.Equal(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            vm.LastAction);
+
+        manager.Empty = false;
+        manager.Notify();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.Empty(vm.LastAction);
+        Assert.Empty(vm.LastActionTitle);
+        Assert.Empty(vm.LastActionErrorDetail);
+        Assert.False(vm.HasLastActionError);
+        Assert.Single(vm.Items);
+    }
+
+    [Fact]
+    public async Task ActivationRefreshSuppressesCreateFailureAgainstTheStaleEmptySnapshot()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        vm.Deactivate();
+
+        manager.Empty = false;
+        var lastActions = new List<string>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.LastAction))
+                lastActions.Add(vm.LastAction);
+        };
+
+        vm.Activate();
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.DoesNotContain(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            lastActions);
+        Assert.Empty(vm.LastAction);
+        Assert.Single(vm.Items);
+    }
+
+    [Fact]
+    public async Task DeactivationUnsubscribesAndLateActivationWaitsForAReplacementSnapshot()
+    {
+        var manager = new NotificationManager();
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        await Task.Delay(10);
+        vm.Deactivate();
+
+        session.ReportCreateFailure();
+        Assert.Empty(dispatcher.Actions);
+        var block = new TaskCompletionSource<ImmutableArray<SandboxInstance>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        manager.Block = block;
+        vm.Activate();
+        dispatcher.RunOne();
+        Assert.Empty(vm.LastAction);
+
+        block.SetResult([manager.Instance]);
+        await dispatcher.RunUntilAsync(() => manager.Reads == 2 && dispatcher.Actions.IsEmpty);
+        Assert.Empty(vm.LastAction);
+        Assert.False(vm.HasLastActionError);
+
+        session.ReportCreateFailure();
+        Assert.Single(dispatcher.Actions);
+    }
+
+    [Fact]
+    public async Task LateActivationAnnouncesAnUnrepresentedCreateFailureAfterRefresh()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        session.ReportCreateFailure();
+
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailed"), vm.LastAction);
+        Assert.Equal(LocalizationTests.English.GetString("AgentSandboxesCreateFailedDetail"),
+            vm.LastActionErrorDetail);
+    }
+
+    [Fact]
+    public void AgentCreateFailureCopyAndLocaleContractsAreExact()
+    {
+        var expected = new Dictionary<string, (string Message, string Detail)>
+        {
+            ["en-US"] = (
+                "PodWin could not finish creating the sandbox.",
+                "PodWin did not add an active sandbox to the Agent Sandboxes list."),
+            ["de-DE"] = (
+                "PodWin konnte die Erstellung der Sandbox nicht abschließen.",
+                "PodWin hat der Liste Agent-Sandboxes keine aktive Sandbox hinzugefügt."),
+            ["es-ES"] = (
+                "PodWin no pudo terminar de crear el espacio aislado.",
+                "PodWin no agregó ningún espacio aislado activo a la lista Espacios aislados de agentes."),
+            ["fr-FR"] = (
+                "PodWin n'a pas pu terminer la création du bac à sable.",
+                "PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent."),
+            ["ja-JP"] = (
+                "PodWin はサンドボックスの作成を完了できませんでした。",
+                "PodWin はエージェント サンドボックスの一覧にアクティブなサンドボックスを追加しませんでした。")
+        };
+
+        var keySets = new List<HashSet<string>>(expected.Count);
+        foreach (var (locale, copy) in expected)
+        {
+            var path = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw");
+            var values = XDocument.Load(path).Root!.Elements("data")
+                .ToDictionary(element => (string)element.Attribute("name")!,
+                    element => (string)element.Element("value")!);
+            keySets.Add(values.Keys.ToHashSet(StringComparer.Ordinal));
+            Assert.Equal(copy.Message, values["AgentSandboxesCreateFailed"]);
+            Assert.Equal(copy.Detail, values["AgentSandboxesCreateFailedDetail"]);
+        }
+
+        Assert.All(keySets, keys => Assert.Equal(2054, keys.Count));
+        Assert.All(keySets, keys => Assert.True(keySets[0].SetEquals(keys), "All locale key sets must match."));
+    }
+
     private static SandboxInstance SampleInstance(Guid id, string containerId = "cached-only", long? tokens = null,
         SandboxState state = SandboxState.Running, DateTimeOffset? expiresAt = null)
     {
@@ -1031,9 +1230,10 @@ public sealed class AgentSandboxesViewModelTests
         "^" + Regex.Escape(format).Replace(Regex.Escape("{0:X8}"), "[0-9A-F]{8}", StringComparison.Ordinal) + "$";
 
     private static AgentSandboxesViewModel Create(ISandboxManager manager, IAgentSandboxDispatcher dispatcher,
-        IUiStrings? strings = null, SandboxTestDialogs? dialogs = null, TimeProvider? clock = null)
+        IUiStrings? strings = null, SandboxTestDialogs? dialogs = null, TimeProvider? clock = null,
+        AgentSandboxSession? session = null)
     {
-        var session = new AgentSandboxSession();
+        session ??= new AgentSandboxSession();
         dialogs ??= new SandboxTestDialogs();
         return new(manager, new(session, dialogs, dispatcher), new SandboxTestController(session),
             dialogs, dispatcher, new(new SandboxTestSettings(), strings ?? LocalizationTests.English), strings ?? LocalizationTests.English,

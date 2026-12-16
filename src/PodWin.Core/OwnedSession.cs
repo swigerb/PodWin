@@ -47,6 +47,28 @@ public interface ISessionOwner : IDisposable
 public interface ISessionOwnerFactory
 {
     ISessionOwner Create(SessionCreationRequest request, string storagePath);
+
+    /// <summary>
+    /// Throws <see cref="SessionCapabilityUnavailableException"/> when this host cannot create an owned session.
+    /// Called strictly before any storage is touched.
+    /// </summary>
+    void EnsureCreateCapability() { }
+
+    /// <summary>
+    /// Pure host-only answer (no runtime read) used to refuse an owned-session create before any dialog.
+    /// The installed runtime version is still checked by <see cref="EnsureCreateCapability"/>.
+    /// </summary>
+    bool IsCreateQualifiedOnHost() => true;
+}
+
+/// <summary>
+/// The host is not qualified to create an owned session. Raised before storage is touched, so nothing was
+/// started or retained; it is deliberately not an <see cref="IOException"/> (those mean the outcome is unknown).
+/// </summary>
+public sealed class SessionCapabilityUnavailableException(IReadOnlyList<string> unavailableReasons)
+    : InvalidOperationException(string.Join(" ", unavailableReasons))
+{
+    public IReadOnlyList<string> UnavailableReasons { get; } = unavailableReasons;
 }
 
 public interface IContainerRunOwner
@@ -151,6 +173,7 @@ public sealed class OwnedSessionService(
             if (!MeetsClientBaseline(before) || before.Sessions.Any(s =>
                 string.Equals(s.Name, request.Name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("Unsupported runtime or session name collision.");
+            factory.EnsureCreateCapability();
             cancellationToken.ThrowIfCancellationRequested();
             lease = await Task.Run(() =>
             {

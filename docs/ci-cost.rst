@@ -33,7 +33,7 @@ and requires the process to remain alive.
 The full NativeSmoke UIA journeys are intentionally restricted to
 ``workflow_dispatch``. They run on both native hosted architectures and cover
 navigation, themes, consent, prerequisite recovery, close behavior, retained
-storage, updates, owned sessions, image pull, and ARM64-unavailable behavior.
+storage, updates, owned sessions, image pull, and unrecognized-architecture behavior.
 They do not touch real WSL, WSLc, registry data, or Docker Desktop.
 
 Store artifacts are validated for each architecture and combined by MakeAppx
@@ -41,7 +41,7 @@ into the gated multi-architecture upload. Native execution of the Store package
 is not part of CI.
 
 Both Store payload jobs build and gate their architecture, and the bundle job downloads and bundles the gated x64 and ARM64 packages.
-Native ARM64 install and launch evidence is recorded in #75; WSLc runtime operations remain gated on ARM64 until verification.
+Native ARM64 install and launch evidence is recorded in #75. CI does not run WSLc runtime operations on ARM64; hands-on verification covers one ARM64 device only (build 28000, WSLc 3.1.0).
 
 Cost controls
 -------------

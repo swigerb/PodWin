@@ -1,11 +1,10 @@
 ﻿function Get-EnvironmentCapabilityExpectations([int] $HostBuild, [System.Runtime.InteropServices.Architecture] $HostArchitecture) {
     $sdkOwnerNotQualified = $wslc305OnlySdkHostBuilds -contains $HostBuild
-    $nonX64 = $HostArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', $(if ($nonX64) { 'Discovery and inventory. Not qualified.' } else { 'Discovery and inventory. Supported on this PC.' })))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', $(if ($nonX64) { 'Container logs. Not qualified.' } else { 'Container logs. Supported on this PC.' })))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($nonX64) { 'Owned-session image pull. Not qualified.' } elseif ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
-    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($nonX64 -or $sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_DiscoveryInventory', 'Discovery and inventory. Supported on this PC.'))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_Logs', 'Container logs. Supported on this PC.'))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OwnedImagePull', $(if ($sdkOwnerNotQualified) { 'Owned-session image pull. Not qualified.' } else { 'Owned-session image pull. Needs a confirmed running owner.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_OrdinaryContainerActions', $(if ($sdkOwnerNotQualified) { 'Ordinary container actions. Not qualified.' } else { 'Ordinary container actions. Supported on this PC.' })))
+    Write-Output -NoEnumerate ([object[]] @('EnvironmentCapability_AgentSandboxCreation', $(if ($sdkOwnerNotQualified) { 'Agent sandbox creation. Not qualified.' } else { 'Agent sandbox creation. Supported on this PC.' })))
 }
 
 function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exception) {
@@ -19,6 +18,111 @@ function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exc
         'X8', [System.Globalization.CultureInfo]::InvariantCulture)
     [Console]::Error.WriteLine(
         "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
+}
+
+function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
+    $redactions = @()
+    foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
+        $value = ([string] [Environment]::GetEnvironmentVariable($name)).Trim().TrimEnd('\')
+        if ($name -eq 'LOGONSERVER') { $value = $value.TrimStart('\') }
+        if ($value.Length -lt 3) { continue }
+        # A separator run also matches the JSON-escaped and forward-slash forms; the anchors keep a value from matching inside a longer word.
+        # A profile-style path value must end at a separator, delimiter or end of text, so another profile folder that shares its prefix (alice.CORP, alice smith\x) falls to the Users collapse.
+        # Whitespace ends it only when the next word has no separator, so "C:\Users\alice failed" is redacted but "C:\Users\alice smith\x" is collapsed.
+        $tail = if ($name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP') { '(?=[\\/]|$|["'';,)\r\n]|\s(?![^\s\\/]*[\\/]))' } else { '(?!\w)' }
+        # A user name that equals the Users folder must not consume that folder in other users' paths.
+        $lead = if ($value -ieq 'Users') { '(?<![:$][\\/]+)' } else { '' }
+        $pattern = '(?<!\w)' + $lead + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + $tail
+        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
+    }
+    $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
+    # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
+    $redact = {
+        param([string] $Text)
+        if ([string]::IsNullOrEmpty($Text)) { return $Text }
+        for ($index = 0; $index -lt $redactions.Count; $index++) {
+            $Text = [regex]::Replace(
+                $Text, $redactions[$index].Pattern,
+                "$([char] 0xE000)$index$([char] 0xE001)",
+                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
+                [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        }
+        $users = '(?i)(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
+        $Text = [regex]::Replace($Text, $users + '[\\/]+', '<USERS>\<redacted>\')
+        $Text = [regex]::Replace($Text, $users + '(?=\r|\n|$)', '<USERS>\<redacted>')
+        for ($index = 0; $index -lt $redactions.Count; $index++) {
+            $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
+        }
+        return $Text
+    }
+    $state = @{ Truncated = $false }
+    $fit = {
+        param([string] $Text)
+        $Text = & $redact $Text
+        if ($Text.Length -le 8192) { return $Text }
+        $state.Truncated = $true
+        $end = if ([char]::IsHighSurrogate($Text[8191])) { 8191 } else { 8192 }
+        return $Text.Substring(0, $end)
+    }
+
+    $chain = @()
+    for ($level = $ErrorRecord.Exception; $level -and $chain.Count -lt 16; $level = $level.InnerException) {
+        $chain += [ordered]@{
+            Type = & $redact ([string] $level.GetType().FullName)
+            HResult = $level.HResult
+            Message = & $fit ([string] $level.Message)
+        }
+    }
+    $invocation = $ErrorRecord.InvocationInfo
+    $payloadExitCode = $null
+    if ($null -ne $process) {
+        try { if ($process.HasExited) { $payloadExitCode = $process.ExitCode } }
+        catch { $payloadExitCode = $null }
+    }
+    $record = [ordered]@{
+        Schema = 'podwin.native-smoke.failure/1'
+        TimestampUtc = [DateTime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+        Scenario = & $redact ([string] $resolvedScenario)
+        Phase = & $redact ([string] $phase)
+        ScriptName = if ($invocation) { & $redact ([System.IO.Path]::GetFileName([string] $invocation.ScriptName)) } else { '' }
+        ScriptLineNumber = if ($invocation) { $invocation.ScriptLineNumber } else { 0 }
+        OffsetInLine = if ($invocation) { $invocation.OffsetInLine } else { 0 }
+        Exceptions = $chain
+        ScriptStackTrace = & $fit ([string] $ErrorRecord.ScriptStackTrace)
+        ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
+        PayloadExitCode = $payloadExitCode
+        Truncated = $state.Truncated
+    }
+    $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))
+
+    $path = $FailureRecordPath
+    $suppliedPath = -not [string]::IsNullOrWhiteSpace($path)
+    if (-not $suppliedPath) {
+        if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is unavailable.' }
+        $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfff', [System.Globalization.CultureInfo]::InvariantCulture)
+        $scenarioLeaf = [regex]::Replace([string] $resolvedScenario, '[^A-Za-z0-9._-]', '_')
+        $path = Join-Path $env:LOCALAPPDATA "PodWin.NativeSmoke\failures\${stamp}Z-$scenarioLeaf.json"
+    }
+    $unsafePath = 'FailureRecordPath must name a new file on the FileSystem provider.'
+    if ($path -match '[\\/]$') { throw $unsafePath }
+    $provider = $null
+    $drive = $null
+    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref] $provider, [ref] $drive)
+    # A colon after the drive qualifier names an NTFS stream; 248 characters is the .NET Framework directory limit.
+    if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path) -or $path.LastIndexOf(':') -gt 1 -or $path.Length -ge 248) { throw $unsafePath }
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
+    $stream = [System.IO.File]::Open(
+        $path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    try { $stream.Write($bytes, 0, $bytes.Length) }
+    finally { $stream.Dispose() }
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+    # The default leaf is built only from a timestamp and [A-Za-z0-9._-]; a supplied path stays redacted.
+    $leaf = [System.IO.Path]::GetFileName($path)
+    if ($suppliedPath) { $leaf = & $redact $leaf }
+    [Console]::Error.WriteLine("FailureRecord=$leaf; Sha256=$hash")
 }
 
 function Test-PodWinOwnedElement($Element) {

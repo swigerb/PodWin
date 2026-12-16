@@ -398,6 +398,16 @@ public sealed class LocalizationTests
     [InlineData("ja-JP", "SessionEventsAction.Content")]
     [InlineData("ja-JP", "SessionEventsStart")]
     [InlineData("ja-JP", "OwnedSessionStateRunning")]
+    [InlineData("en-US", "ResourceUsageNotReported")]
+    [InlineData("de-DE", "ResourceUsageNotReported")]
+    [InlineData("es-ES", "ResourceUsageNotReported")]
+    [InlineData("fr-FR", "ResourceUsageNotReported")]
+    [InlineData("ja-JP", "ResourceUsageNotReported")]
+    [InlineData("en-US", "RuntimeVersionNotice.Title")]
+    [InlineData("de-DE", "RuntimeVersionNotice.Title")]
+    [InlineData("es-ES", "RuntimeVersionNotice.Title")]
+    [InlineData("fr-FR", "RuntimeVersionNotice.Title")]
+    [InlineData("ja-JP", "RuntimeVersionNotice.Title")]
     public void AboutQualifiedNotesNameTheLocalesOwnControlLabels(string locale, string labelKey)
     {
         var values = ReadResources(Path.Combine(
@@ -407,9 +417,44 @@ public sealed class LocalizationTests
 
         Assert.False(string.IsNullOrWhiteSpace(label), $"{locale}: {labelKey} is empty.");
         Assert.False(string.IsNullOrWhiteSpace(body), $"{locale}: AboutNotesQualifiedBody.Text is empty.");
-        Assert.True(body.Contains(label, StringComparison.Ordinal),
-            $"{locale}: AboutNotesQualifiedBody.Text must contain {labelKey} '{label}'.");
+
+        // {0} is the label; each clause is the sentence part that names the control, state or notice,
+        // with the locale's own quotes where the body quotes it.
+        var clause = aboutNotesLabelClauses[(locale, labelKey)];
+        var pattern = string.Format(CultureInfo.InvariantCulture, Regex.Escape(clause)
+            .Replace(Regex.Escape("{0}"), "{0}", StringComparison.Ordinal), Regex.Escape(label));
+        Assert.True(Regex.Count(body, pattern) == 1,
+            $"{locale}: AboutNotesQualifiedBody.Text must name {labelKey} '{label}' exactly once in its clause '{clause}'.");
     }
+
+    private static readonly Dictionary<(string Locale, string Key), string> aboutNotesLabelClauses = new()
+    {
+        [("en-US", "SessionEventsAction.Content")] = "Open {0} from the session status flyout",
+        [("en-US", "SessionEventsStart")] = "Choose {0} in the dialog to start the stream",
+        [("en-US", "OwnedSessionStateRunning")] = "is confirmed {0}.",
+        [("en-US", "ResourceUsageNotReported")] = "are shown as \"{0}\".",
+        [("en-US", "RuntimeVersionNotice.Title")] = "the informational \"{0}\" notice",
+        [("de-DE", "SessionEventsAction.Content")] = "Öffnen Sie „{0}“ über das Status-Popup",
+        [("de-DE", "SessionEventsStart")] = "Wählen Sie im Dialog „{0}“, um",
+        [("de-DE", "OwnedSessionStateRunning")] = "als „{0}“ bestätigt wurde",
+        [("de-DE", "ResourceUsageNotReported")] = "werden als „{0}“ angezeigt",
+        [("de-DE", "RuntimeVersionNotice.Title")] = "Informationshinweis „{0}“,",
+        [("es-ES", "SessionEventsAction.Content")] = "Abra {0} desde el panel emergente",
+        [("es-ES", "SessionEventsStart")] = "Elija {0} en el diálogo",
+        [("es-ES", "OwnedSessionStateRunning")] = "canal está {0}.",
+        [("es-ES", "ResourceUsageNotReported")] = "se muestran como «{0}».",
+        [("es-ES", "RuntimeVersionNotice.Title")] = "aviso informativo «{0}» para",
+        [("fr-FR", "SessionEventsAction.Content")] = "Ouvrez {0} depuis le panneau contextuel",
+        [("fr-FR", "SessionEventsStart")] = "Choisissez {0} dans la boîte de dialogue",
+        [("fr-FR", "OwnedSessionStateRunning")] = "canal est {0}.",
+        [("fr-FR", "ResourceUsageNotReported")] = "sont indiquées comme « {0} ».",
+        [("fr-FR", "RuntimeVersionNotice.Title")] = "avis informatif « {0} » pour",
+        [("ja-JP", "SessionEventsAction.Content")] = "「{0}」を開きます",
+        [("ja-JP", "SessionEventsStart")] = "ダイアログで「{0}」を選択",
+        [("ja-JP", "OwnedSessionStateRunning")] = "チャネル所有セッションが{0}であることを確認",
+        [("ja-JP", "ResourceUsageNotReported")] = "「{0}」と表示されます",
+        [("ja-JP", "RuntimeVersionNotice.Title")] = "「{0}」という通知",
+    };
 
     [Theory]
     [InlineData("es-ES", "Alt+Left goes back.", "Alt+Izquierda retrocede.")]
@@ -1677,7 +1722,8 @@ public sealed class LocalizationTests
         Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
 
         var outcome = children[3];
-        Assert.Equal("False", (string?)outcome.Attribute("IsClosable"));
+        Assert.Equal("True", (string?)outcome.Attribute("IsClosable"));
+        Assert.Equal("ImagePullOutcome_Closed", (string?)outcome.Attribute("Closed"));
         Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
         Assert.Equal("{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}", (string?)outcome.Attribute("Title"));
@@ -2561,10 +2607,31 @@ public sealed class LocalizationTests
     [Fact]
     public void RuntimeVersionNoticeHasExactEnglishWording()
     {
-        Assert.Equal("WSLc is newer than tested", resources["RuntimeVersionNotice.Title"]);
+        Assert.Equal("Newer than tested", resources["RuntimeVersionNotice.Title"]);
         Assert.Equal(
             "WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
             resources["RuntimeVersionNewerThanTestedMessage"]);
+        Assert.Equal(
+            "PodWin has not been tested on Windows build {0}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.",
+            resources["RuntimeWindowsBuildNewerThanTestedMessage"]);
+    }
+
+    [Theory]
+    [InlineData("de-DE", "nicht getestet")]
+    [InlineData("es-ES", "no se ha probado")]
+    [InlineData("fr-FR", "n'a pas été testé")]
+    [InlineData("ja-JP", "テストされていません")]
+    public void WindowsBuildNoticeIsLocalizedWithTheBuildPlaceholderAndTheNotTestedMeaning(
+        string locale, string notTestedPhrase)
+    {
+        var values = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var message = values["RuntimeWindowsBuildNewerThanTestedMessage"];
+
+        Assert.Equal(1, Regex.Count(message, Regex.Escape("{0}")));
+        Assert.Contains(notTestedPhrase, message, StringComparison.Ordinal);
+        Assert.Contains("PodWin", message, StringComparison.Ordinal);
+        Assert.NotEqual(resources["RuntimeWindowsBuildNewerThanTestedMessage"], message);
     }
 
     [Fact]

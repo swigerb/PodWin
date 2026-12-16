@@ -210,8 +210,8 @@ it did not confirm removal without retrying with force. Owner-approved native
 qualification on disposable sessions showed
 that WSLc 3.0.5 refuses removal of a volume referenced only by stopped
 containers on x64 Windows builds 26100, 26200 and 26300. Volume removal is
-available at CLI client 3.0.3 or later on qualified x64 hosts and remains
-unavailable on Arm64. Newer client versions widen availability; the host,
+available at CLI client 3.0.3 or later on qualified hosts; volume removal itself is not part of
+the Arm64 device verification. Newer client versions widen availability; the host,
 architecture and channel gates remain unchanged. The pinned
 prune command does not provide an exact-name preview boundary, so execution
 removes only the exact names in the confirmed preview and never invokes blanket
@@ -245,8 +245,10 @@ native architecture and distribution channel, the installed CLI file version,
 and ``wsl.exe --version`` using UTF-16 decoding. The WSL package feature minimum
 is 2.9.3; it is separate from the WSLc 3.0.3 or later floor.
 WSLc 3.0.3 or later is the client and runtime floor. PodWin has tested 3.0.3
-through 3.0.5. Newer observed versions work and show an informational
-"WSLc is newer than tested" notice after successful discovery. Missing,
+through 3.0.5. PodWin does not block newer WSLc versions. After successful
+discovery, it shows the informational "Newer than tested" notice when the WSLc
+client is newer than 3.0.5, and the same notice with a Windows-build sentence when the
+Windows build is 26100 or later and not a reviewed build (26100, 26200, 26300 or 28000). Missing,
 malformed or older-than-3.0.3 versions fail closed with the reason shown.
 The executable location remains the Microsoft WSL installation under Program
 Files; PodWin does not search arbitrary PATH entries or other runtimes.
@@ -264,18 +266,17 @@ The host architecture, channel and Windows build gates remain unchanged. CLI rea
 never activate the SDK. A missing runtime component surfaces through a typed CLI
 error, never an empty successful inventory.
 
-SDK-owner operations retain the exact pinned SDK 3.0.3, x64, Windows 11 builds
-26100/26200/26300 and Direct/Store channel gates. On builds 26100/26200, installed
-runtime 3.0.5 or later is required; on build 26300, 3.0.3 or later is required.
+SDK-owner operations retain the exact pinned SDK 3.0.3, Windows build 26100 or later and Direct/Store channel gates. On builds 26100/26200, installed
+runtime 3.0.5 or later is required; on build 26300 and later, 3.0.3 or later is required.
 Agent Sandbox streaming requires installed runtime 3.0.5 or later on every build.
 Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 SDK gate plus the WSLc client 3.0.3 or later floor. CLI-route reads and removals
-require x64, Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
+require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 The GPU and VHD volume route-table entries have no product path: no UI or App caller
 uses them, ``EnableGpu`` is false, and ``RuntimeOperation.VhdVolumes`` is only a
 route-table entry. Consent and ownership gates remain unchanged.
 The host architecture is the OS architecture, so an x64 process emulated on
-ARM64 is reported as ARM64 and remains gated.
+ARM64 is reported as ARM64. Only an unrecognized architecture is refused.
 
 Connection consent completes before prerequisite queries or inventory reads.
 Refresh and log streams require that same successfully connected exact session,

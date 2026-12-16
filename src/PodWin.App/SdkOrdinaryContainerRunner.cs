@@ -33,7 +33,7 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
     public IReadOnlyList<OrdinaryNativeImage> ListImages() =>
         InvokeNative<IReadOnlyList<OrdinaryNativeImage>>(() =>
         [
-            // The executor intentionally records ListImages failures as ImageChanged.
+            // The executor records ListImages failures as Refused/Unclassified.
             // Re-labeling that S2 result is outside this adapter slice.
             .. session.GetImages().Select(image =>
                 new OrdinaryNativeImage(

@@ -126,7 +126,7 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreEnablesOwnedSessionCreateAndReconnectControls()
+    public void StoreExposesOnlyTheApplicableOwnedSessionControl()
     {
         Assert.True(PodWinChannelCapabilities.Store.SupportsOwnedSessions);
         var input = new SessionStatusInput(
@@ -136,7 +136,12 @@ public sealed class StoreReadinessTests
         var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
 
         Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Create));
-        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        var retained = SessionFlyoutState.Calculate(
+            input with { RetainedSession = RetainedSessionProbeResult.Reusable },
+            LocalizationTests.English);
+        Assert.False(retained.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.True(retained.Actions.IsVisible(SessionFlyoutAction.Reconnect));
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
         Assert.Contains(
             "channelCapabilities.SupportsOwnedSessions && flowIdle",
@@ -199,6 +204,23 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
+    public void ProductionChannelsKeepLocalContainerRunDisabled()
+    {
+        Assert.False(PodWinChannelCapabilities.Direct.SupportsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Direct.ShowsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Store.SupportsContainerRun);
+        Assert.False(PodWinChannelCapabilities.Store.ShowsContainerRun);
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        var flag = services[services.IndexOf("private static bool SupportsContainerRun", StringComparison.Ordinal)..];
+        flag = flag[..flag.IndexOf("#endif", StringComparison.Ordinal)];
+        Assert.Matches(@"=>\s*#if PODWIN_UI_SMOKE\s+true;\s*#else\s+false;\s*", flag);
+        Assert.Contains("DistributionChannel, SupportsImageTag, SupportsContainerRun", services, StringComparison.Ordinal);
+        Assert.Contains("OrdinaryRunRelease.Production",
+            SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs"), StringComparison.Ordinal);
+        Assert.Equal(OrdinaryRunQualification.NotQualified, OrdinaryRunRelease.Production);
+    }
+
+    [Fact]
     public void StoreNetworkReadsRemainAvailableWithoutSessionMutations()
     {
         var context = new RuntimeCapabilityContext(
@@ -257,7 +279,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -386,9 +408,16 @@ public sealed class StoreReadinessTests
         var sandboxServices = SourceTree.Read(
             @"src\PodWin.App\AppServices.Sandboxes.cs");
 
+        // One contiguous registration: dropping or nulling any argument must fail, and another
+        // registration's LocalDiagnostics argument must not satisfy it.
         Assert.Contains(
-            "provider.GetRequiredService<PodWinChannelCapabilities>()))",
-            sessions,
+            "newSessionLaunchFlowViewModel(" +
+            "provider.GetRequiredService<ISessionLaunchFlowActions>()," +
+            "provider.GetRequiredService<IUiStrings>()," +
+            "provider.GetRequiredService<PodWinChannelCapabilities>()," +
+            "provider.GetService<LocalDiagnostics>()," +
+            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost))",
+            string.Concat(sessions.Where(character => !char.IsWhiteSpace(character))),
             StringComparison.Ordinal);
         Assert.Contains(
             "storagePaths.GetStorageUnavailableMessage(strings)",

@@ -431,12 +431,13 @@ public sealed class MaintenanceWorkflowContractTests
                      "-ImagePull",
                      "-Volumes",
                      "-CloseWithDialog",
+                     "-ContainerRun",
                  })
         {
             Assert.Contains($"'{scenario}'", scenarioList, StringComparison.Ordinal);
         }
         Assert.Contains("'-PrerequisiteRetry'", scenarioList, StringComparison.Ordinal);
-        Assert.Contains("'-Arm64'", scenarioList, StringComparison.Ordinal);
+        Assert.Contains("'-UnknownArchitecture'", scenarioList, StringComparison.Ordinal);
         Assert.Contains(
             "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog'))",
             smoke, StringComparison.Ordinal);

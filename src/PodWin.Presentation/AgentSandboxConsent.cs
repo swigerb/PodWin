@@ -31,14 +31,23 @@ public interface IAgentMcpController
 public sealed class AgentSandboxSession
 {
     private long revision;
+    private long createFailureRevision;
     private int enabled;
     public long Revision => Interlocked.Read(ref revision);
+    public long CreateFailureRevision => Interlocked.Read(ref createFailureRevision);
     public bool IsEnabled => Volatile.Read(ref enabled) != 0;
+    public event EventHandler? CreateFailureChanged;
 
     public void SetEnabled(bool value)
     {
         Interlocked.Increment(ref revision);
         Volatile.Write(ref enabled, value ? 1 : 0);
+    }
+
+    public void ReportCreateFailure()
+    {
+        Interlocked.Increment(ref createFailureRevision);
+        CreateFailureChanged?.Invoke(this, EventArgs.Empty);
     }
 }
 
@@ -46,6 +55,7 @@ public sealed class AgentSandboxConsent(
     AgentSandboxSession session, IAgentSandboxDialogs dialogs, IAgentSandboxDispatcher dispatcher) : ISandboxAuthorizer
 {
     private readonly AsyncLocal<KillAuthority?> killAuthority = new();
+    internal AgentSandboxSession Session => session;
 
     public async Task KillFromUserActionAsync(ISandboxManager manager, Guid id, CancellationToken token)
     {

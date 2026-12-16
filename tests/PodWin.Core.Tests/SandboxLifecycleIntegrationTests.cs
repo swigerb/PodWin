@@ -13,6 +13,35 @@ namespace PodWin.Core.Tests;
 public sealed class SandboxLifecycleIntegrationTests
 {
     private static readonly string[] executionArgv = ["printf", "a b", ";not a shell"];
+
+    [Fact]
+    public async Task AgentCreateContainerFailureKeepsFixedMcpResult()
+    {
+        await using var h = new SandboxUiHarness();
+        await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+        h.Scopes.Owner.CreateContainerFailure = new WslcCommandException(
+            31, "PRIVATE_CONTAINER_CREATE_FAILURE HCS_E_SERVICE_NOT_AVAILABLE");
+        using var arguments = JsonDocument.Parse("""{"image":"nginx"}""");
+
+        var result = await new SandboxMcpTools(h.Manager).CallAsync(
+            "create_sandbox", arguments.RootElement, CancellationToken.None);
+
+        Assert.True(result.IsError);
+        Assert.Equal("SandboxOperationFailed",
+            Assert.IsType<TextContentBlock>(Assert.Single(result.Content)).Text);
+        Assert.Null(result.StructuredContent);
+        var wire = JsonSerializer.Serialize(result);
+        Assert.DoesNotContain("PRIVATE_CONTAINER_CREATE_FAILURE", wire, StringComparison.Ordinal);
+        Assert.DoesNotContain("HCS_E_SERVICE_NOT_AVAILABLE", wire, StringComparison.Ordinal);
+        Assert.DoesNotContain("nginx", wire, StringComparison.Ordinal);
+        Assert.DoesNotContain(h.Scopes.Owner.ContainerId, wire, StringComparison.Ordinal);
+        Assert.DoesNotContain(h.Scopes.SessionName, wire, StringComparison.Ordinal);
+        Assert.Equal(
+            SandboxFailureOperation.AgentCreate,
+            Assert.Single(h.Failures.Events).Operation);
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+    }
+
     [Fact]
     public async Task OfficialSdkCreateShowsSameIdAndOneClickKillStopsOnlyExactRetainedOwnerDuringExec()
     {
@@ -62,7 +91,7 @@ public sealed class SandboxLifecycleIntegrationTests
             await Assert.ThrowsAsync<SandboxConsentRequiredException>(() => h.Manager.KillAsync(row.Id, stop.Token));
             Assert.Empty(h.Scopes.Owner.Deletes);
             Assert.Equal(1, h.Scopes.Created);
-            Assert.All(h.Scopes.Commands, args => Assert.Equal(["info", "--format", "json"], args));
+            Assert.Equal([["info", "--format", "json"], ["info", "--format", "json"]], h.Scopes.Commands);
             Assert.Equal(executionArgv, h.Scopes.Owner.Argv.ToArray());
             Assert.DoesNotContain(await client.ListToolsAsync(cancellationToken: stop.Token), tool => tool.Name.Contains("kill", StringComparison.OrdinalIgnoreCase));
         }
@@ -349,6 +378,7 @@ internal sealed class SandboxUiHarness : IAsyncDisposable
     public SandboxTestController Controller { get; }
     public SandboxTestSettings Store { get; } = new();
     public SandboxTestScopes Scopes { get; } = new();
+    public SandboxTestFailureReporter Failures { get; } = new();
     public TimeProvider Clock { get; } = new SandboxTestClock();
     public WslcSandboxManager Manager { get; }
     public AgentSandboxConsent Consent { get; }
@@ -364,7 +394,7 @@ internal sealed class SandboxUiHarness : IAsyncDisposable
         ISandboxNetworkEnforcer enforcer = network ?? (refuseNetwork ? new RefusingSandboxNetworkEnforcer() : new SandboxTestNetwork());
         Manager = new(Scopes, new(Consent,
             enforcer,
-            new AbsentSandboxTokenMeter(), new RefusingSandboxReclaimer()), Clock);
+            new AbsentSandboxTokenMeter(), new RefusingSandboxReclaimer()), Clock, Failures);
         View = new(Manager, Consent, Controller, Dialogs, Dispatcher, Settings,
             LocalizationTests.English, PodWinChannelCapabilities.Direct);
     }
@@ -463,7 +493,7 @@ internal sealed class SandboxTestScopes : ISandboxOwnerScopeFactory, ISessionOwn
     public int Created { get; private set; }
     public long ReportedId { get; set; } = 1;
     public List<IReadOnlyList<string>> Commands { get; } = [];
-    private string name = "";
+    public string SessionName { get; private set; } = "";
     public string StoragePath => "in-memory-test-storage";
     public bool StorageDisposed { get; private set; }
     public RuntimeSession? ExpectedSession { get; private set; }
@@ -472,7 +502,11 @@ internal sealed class SandboxTestScopes : ISandboxOwnerScopeFactory, ISessionOwn
         Created++;
         return new(this, this, new WslcClient(this));
     }
-    public ISessionOwner Create(SessionCreationRequest request, string storagePath) { name = request.Name; return NextOwner ?? Owner; }
+    public ISessionOwner Create(SessionCreationRequest request, string storagePath)
+    {
+        SessionName = request.Name;
+        return NextOwner ?? Owner;
+    }
     public ISessionStorageLease CreateNew(SessionCreationRequest request) => this;
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) => throw new NotSupportedException();
     public void MarkReady(RuntimeSession session) => ExpectedSession = session;
@@ -482,10 +516,18 @@ internal sealed class SandboxTestScopes : ISandboxOwnerScopeFactory, ISessionOwn
     {
         Commands.Add(arguments.ToArray());
         Assert.Equal(["info", "--format", "json"], arguments);
-        var sessions = Owner.Registered ? $$"""[{"ID":{{ReportedId}},"Name":"{{name}}"}]""" : "[]";
+        var sessions = Owner.Registered
+            ? $$"""[{"ID":{{ReportedId}},"Name":"{{SessionName}}"}]"""
+            : "[]";
         return Task.FromResult(new CommandResult(0,
             """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.3","Sessions":""" + sessions + "}}", ""));
     }
+}
+
+internal sealed class SandboxTestFailureReporter : ISandboxFailureReporter
+{
+    public List<(SandboxFailureOperation Operation, int ErrorCode)> Events { get; } = [];
+    public void Report(SandboxFailureOperation operation, int errorCode) => Events.Add((operation, errorCode));
 }
 
 internal sealed class SandboxTestOwner : ISandboxSessionOwner
@@ -500,12 +542,14 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner
     public TaskCompletionSource<ExecResult>? ExecutionResult { get; set; }
     public CancellationToken ExecutionToken { get; private set; }
     public bool Disposed { get; private set; }
+    public Exception? CreateContainerFailure { get; set; }
     public TaskCompletionSource Executing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public void Start() => Registered = true;
     public SessionState ObserveState() => SessionState.Running;
     public void Terminate() => Terminated?.Invoke();
     public void Dispose() => Disposed = true;
-    public Task<string> CreateContainerAsync(SandboxConfig config, CancellationToken token) => Task.FromResult(ContainerId);
+    public Task<string> CreateContainerAsync(SandboxConfig config, CancellationToken token) =>
+        CreateContainerFailure is { } failure ? Task.FromException<string>(failure) : Task.FromResult(ContainerId);
     public async Task<ExecResult> ExecuteAsync(string exactContainerId, ImmutableArray<string> command, SandboxLimits limits, CancellationToken token)
     {
         Assert.Equal(ContainerId, exactContainerId);

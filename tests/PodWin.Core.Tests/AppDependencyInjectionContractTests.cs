@@ -115,4 +115,16 @@ public sealed class AppDependencyInjectionContractTests
         Assert.DoesNotContain("Dialog_Closed", dialog, StringComparison.Ordinal);
         Assert.Null(XDocument.Load(Path.Combine(app, "ImageDetailsDialog.xaml")).Root!.Attribute("Closed"));
     }
+
+    [Fact]
+    public void RunFormUsesTheOwnedDialogLifetime()
+    {
+        var app = Path.Combine([Root().FullName, "src", "PodWin.App"]);
+        var page = File.ReadAllText(Path.Combine(app, "ImagesPage.xaml.cs"));
+        Assert.Contains("ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(", page,
+            StringComparison.Ordinal);
+        var dialog = File.ReadAllText(Path.Combine(app, "ContainerRunDialog.xaml.cs"));
+        Assert.Contains("ContentDialog, IAsyncDisposable", dialog, StringComparison.Ordinal);
+        Assert.Null(XDocument.Load(Path.Combine(app, "ContainerRunDialog.xaml")).Root!.Attribute("Closed"));
+    }
 }

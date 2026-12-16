@@ -214,7 +214,7 @@ public sealed class ContainerRunOptionTests
         yield return [Known with { ClientVersion = "3.0.2" }];
         yield return [Known with { ClientVersion = null }];
         yield return [Known with { SdkPackageVersion = null }];
-        yield return [Known with { Architecture = RuntimeArchitecture.Arm64 }];
+        yield return [Known with { Architecture = RuntimeArchitecture.Unknown }];
     }
 
     [Theory]
