@@ -10,63 +10,91 @@ public sealed class RunConfigurationErrorCodeTests
     private static readonly RuntimeCapabilityContext known = new(
         "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
+    private const string imageField = "Image";
+    private const string portField = "Ports[0]";
+
+    // Others lists every other error the same input yields, so an extra wrong code anywhere fails the row.
     private sealed record Row(
         Func<OrdinaryContainerRunValidation> Run,
         string Field,
         string Message,
-        RunConfigurationErrorCode Code);
+        RunConfigurationErrorCode Code,
+        (string Field, RunConfigurationErrorCode Code)[] Others);
+
+    private static readonly (string Field, RunConfigurationErrorCode Code)[] none = [];
 
     private static readonly Row[] rows =
     [
         new(() => Run(Cfg(name: null)), "Name",
-            "A container name is required.", RunConfigurationErrorCode.NameRequired),
+            "A container name is required.", RunConfigurationErrorCode.NameRequired, none),
         new(() => Run(Cfg(name: "-bad")), "Name",
             "Use an alphanumeric first character, followed by letters, digits, _, . or -.",
-            RunConfigurationErrorCode.NameInvalid),
+            RunConfigurationErrorCode.NameInvalid, none),
         new(() => Run(Cfg(command: ["sh", ""])), "Command[1]",
-            "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty),
+            "Command elements cannot be empty.", RunConfigurationErrorCode.CommandArgumentEmpty, none),
         new(() => Run(Cfg(command: ["sh", "a\0b"])), "Command[1]",
-            "Provide a nonempty executable and NUL-free arguments.", RunConfigurationErrorCode.CommandArgumentInvalid),
+            "Provide a nonempty executable and NUL-free arguments.", RunConfigurationErrorCode.CommandArgumentInvalid, none),
         new(() => Run(Cfg(command: [" "])), "Command[0]",
-            "Provide a nonempty executable and NUL-free arguments.", RunConfigurationErrorCode.CommandArgumentInvalid),
+            "Provide a nonempty executable and NUL-free arguments.", RunConfigurationErrorCode.CommandArgumentInvalid, none),
         new(() => Run(Cfg(nullCommand: true)), "Command",
             "Provide an argv list, or an empty list to use the image command.",
-            RunConfigurationErrorCode.CommandArgumentInvalid),
-        new(() => Run(Cfg(), image: new("", "", "<none>", "1")), "Image",
-            "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling),
-        new(() => Run(Cfg(), image: image with { Id = "sha256:short" }), "Image",
-            "Use an image row with a full digest.", RunConfigurationErrorCode.ImageDigestRequired),
-        new(() => Run(Cfg(image: "synthetic/run:other")), "Image",
-            "Use the exact image row reference.", RunConfigurationErrorCode.ImageReferenceMismatch),
-        new(() => Run(Cfg(image: "UPPER:latest")), "Image",
+            RunConfigurationErrorCode.CommandArgumentInvalid, none),
+        new(() => Run(Cfg(), image: new("", "", "<none>", "1")), imageField,
+            "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling,
+            [(imageField, RunConfigurationErrorCode.ImageDigestRequired), (imageField, RunConfigurationErrorCode.ImageReferenceMismatch)]),
+        new(() => Run(Cfg(), image: image with { Id = "sha256:short" }), imageField,
+            "Use an image row with a full digest.", RunConfigurationErrorCode.ImageDigestRequired, none),
+        new(() => Run(Cfg(image: "synthetic/run:other")), imageField,
+            "Use the exact image row reference.", RunConfigurationErrorCode.ImageReferenceMismatch, none),
+        new(() => Run(Cfg(image: "UPPER:latest")), imageField,
             "Use a lowercase image path with an optional registry/port, tag, or sha256 digest.",
-            RunConfigurationErrorCode.ImageReferenceInvalid),
+            RunConfigurationErrorCode.ImageReferenceInvalid, [(imageField, RunConfigurationErrorCode.ImageReferenceMismatch)]),
         new(() => Run(Cfg(), session: new(7, "")), "Target",
-            "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid),
+            "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid,
+            [("session", RunConfigurationErrorCode.SessionInvalid)]),
         new(() => Run(Cfg(), session: new(7, "-x")), "session",
-            "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid),
+            "Select an exact existing session.", RunConfigurationErrorCode.SessionInvalid, none),
         new(() => Run(Cfg(hostname: "host")), "Hostname",
-            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported),
+            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
         new(() => Run(Cfg(ports: [Port(), Port()])), "Ports",
-            "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany),
-        new(() => Run(Cfg(ports: [null!])), "Ports[0]",
-            "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired),
+            "Only one port mapping is supported.", RunConfigurationErrorCode.PortsTooMany, none),
+        new(() => Run(Cfg(ports: [null!])), portField,
+            "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
+            [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
         new(() => Run(Cfg(nullPorts: true)), "Ports",
-            "Provide a port list, or an empty list.", RunConfigurationErrorCode.PortMappingRequired),
-        new(() => Run(Cfg(ports: [Port(address: "bad")])), "Ports[0]", canonicalPort,
-            RunConfigurationErrorCode.PortMappingRequired),
+            "Provide a port list, or an empty list.", RunConfigurationErrorCode.PortMappingRequired, none),
+        new(() => Run(Cfg(ports: [Port(address: "bad")])), portField, canonicalPort,
+            RunConfigurationErrorCode.PortMappingInvalid,
+            [("Ports[0].HostAddress", RunConfigurationErrorCode.PortHostAddressNotLoopback)]),
         new(() => Run(Cfg(ports: [Port(address: "0.0.0.0")])), "Ports[0].HostAddress",
-            "Bind to the exact IPv4 loopback address.", RunConfigurationErrorCode.PortHostAddressNotLoopback),
+            "Bind to the exact IPv4 loopback address.", RunConfigurationErrorCode.PortHostAddressNotLoopback, none),
         new(() => Run(Cfg(ports: [Port(hostPort: null)])), "Ports[0].HostPort",
-            "Provide a host port from 1 through 65535.", RunConfigurationErrorCode.PortHostPortOutOfRange),
+            "Provide a host port from 1 through 65535.", RunConfigurationErrorCode.PortHostPortOutOfRange, none),
         new(() => Run(Cfg(ports: [Port(containerPort: 0)])), "Ports[0].ContainerPort",
-            "Provide a container port from 1 through 65535.", RunConfigurationErrorCode.PortContainerPortOutOfRange),
+            "Provide a container port from 1 through 65535.", RunConfigurationErrorCode.PortContainerPortOutOfRange,
+            [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
         new(() => Run(Cfg(ports: [Port(hostEnd: 8081)])), "Ports[0].HostPortEnd",
-            "Host port ranges are not supported.", RunConfigurationErrorCode.PortRangeNotSupported),
+            "Host port ranges are not supported.", RunConfigurationErrorCode.PortRangeNotSupported,
+            [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
         new(() => Run(Cfg(ports: [Port(containerEnd: 81)])), "Ports[0].ContainerPortEnd",
-            "Container port ranges are not supported.", RunConfigurationErrorCode.PortRangeNotSupported),
+            "Container port ranges are not supported.", RunConfigurationErrorCode.PortRangeNotSupported,
+            [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
         new(() => Run(Cfg(ports: [Port(protocol: ContainerPortProtocol.Udp)])),
-            "Ports[0].Protocol", "Only TCP is supported.", RunConfigurationErrorCode.PortProtocolNotSupported)
+            "Ports[0].Protocol", "Only TCP is supported.", RunConfigurationErrorCode.PortProtocolNotSupported, none),
+        // The form clamps the address and protocol but not the numbers: these inputs are reachable from it.
+        new(() => Run(Cfg(ports: [Port(hostPort: 70000)])), portField, canonicalPort,
+            RunConfigurationErrorCode.PortMappingInvalid,
+            [("Ports[0].HostPort", RunConfigurationErrorCode.PortHostPortOutOfRange)]),
+        new(() => Run(Cfg(ports: [Port(containerPort: 0)])), portField, canonicalPort,
+            RunConfigurationErrorCode.PortMappingInvalid,
+            [("Ports[0].ContainerPort", RunConfigurationErrorCode.PortContainerPortOutOfRange)]),
+        new(() => Run(Cfg(ports: [Port(containerPort: 70000)])), portField, canonicalPort,
+            RunConfigurationErrorCode.PortMappingInvalid,
+            [("Ports[0].ContainerPort", RunConfigurationErrorCode.PortContainerPortOutOfRange)]),
+        new(() => Run(Cfg(ports: [Port(hostPort: null, containerPort: 0)])), portField, canonicalPort,
+            RunConfigurationErrorCode.PortMappingInvalid,
+            [("Ports[0].HostPort", RunConfigurationErrorCode.PortHostPortOutOfRange),
+             ("Ports[0].ContainerPort", RunConfigurationErrorCode.PortContainerPortOutOfRange)])
     ];
 
     private const string canonicalPort =
@@ -99,8 +127,137 @@ public sealed class RunConfigurationErrorCodeTests
         var row = rows[index];
         var validation = row.Run();
         Assert.Null(validation.Plan);
-        Assert.Contains(validation.Errors, error =>
+        Assert.Single(validation.Errors, error =>
             error.Field == row.Field && error.Message == row.Message && error.Code == row.Code);
+
+        var expected = row.Others.Append((row.Field, row.Code)).OrderBy(pair => pair.Field, StringComparer.Ordinal)
+            .ThenBy(pair => pair.Code).ToArray();
+        var actual = validation.Errors.Select(error => (error.Field, error.Code))
+            .OrderBy(pair => pair.Field, StringComparer.Ordinal).ThenBy(pair => pair.Code).ToArray();
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void FormReachablePortInputsReachThePortMappingInvalidSite()
+    {
+        foreach (var (host, container) in new (int?, int)[] { (70000, 80), (8080, 0), (null, 0), (0, 80), (8080, 70000) })
+        {
+            var errors = Run(Cfg(ports: [Port(hostPort: host, containerPort: container)])).Errors;
+            Assert.Contains(errors, error =>
+                error.Field == portField && error.Message == canonicalPort &&
+                error.Code == RunConfigurationErrorCode.PortMappingInvalid);
+            Assert.DoesNotContain(errors, error => error.Code == RunConfigurationErrorCode.PortMappingRequired);
+        }
+    }
+
+    [Fact]
+    public void EarlierErrorsKeepTheirCodeWhenCapabilityErrorsAreStamped()
+    {
+        foreach (var capabilities in new[] { known with { WindowsBuild = 22621 }, known with { ClientVersion = "3.0.2" } })
+        {
+            var validation = Run(Cfg(name: "-bad", ports: [Port()]), capabilities: capabilities);
+            var name = Assert.Single(validation.Errors, error => error.Field == "Name");
+            Assert.Equal(RunConfigurationErrorCode.NameInvalid, name.Code);
+            var stamped = validation.Errors.Where(error => error.Field != "Name").ToArray();
+            Assert.NotEmpty(stamped);
+            var expected = capabilities.ClientVersion == "3.0.2"
+                ? RunConfigurationErrorCode.ClientVersionUnreviewed
+                : RunConfigurationErrorCode.CapabilityUnavailable;
+            Assert.All(stamped, error => Assert.Equal(expected, error.Code));
+        }
+    }
+
+    private sealed record UnspecifiedCase(ContainerRunConfiguration Config, string[] Fields);
+
+    private static ContainerMount Mount(
+        ContainerMountKind kind = ContainerMountKind.Bind,
+        string source = @"C:\data",
+        string target = "/t",
+        bool createSource = false,
+        string? recursive = null,
+        string? propagation = null,
+        IReadOnlyList<string>? tmpfsOptions = null,
+        long? tmpfsSize = null,
+        uint? tmpfsMode = null,
+        bool readOnly = false,
+        bool? nonRecursive = null,
+        bool? noCopy = null,
+        string? driver = null,
+        IReadOnlyList<ContainerLabel>? volumeLabels = null,
+        IReadOnlyList<ContainerLabel>? volumeOptions = null,
+        string? consistency = null,
+        bool nullTmpfsOptions = false) =>
+        new()
+        {
+            Kind = kind,
+            Source = source,
+            Target = target,
+            CreateSourceIfMissing = createSource,
+            BindRecursive = recursive,
+            BindPropagation = propagation,
+            TmpfsOptions = nullTmpfsOptions ? null! : tmpfsOptions ?? [],
+            TmpfsSizeBytes = tmpfsSize,
+            TmpfsMode = tmpfsMode,
+            ReadOnly = readOnly,
+            BindNonRecursive = nonRecursive,
+            VolumeNoCopy = noCopy,
+            VolumeDriver = driver,
+            VolumeLabels = volumeLabels ?? [],
+            VolumeOptions = volumeOptions ?? [],
+            Consistency = consistency
+        };
+
+    private static ContainerRunConfiguration WithMount(ContainerMount mount) =>
+        new() { Image = "alpine", Mounts = [mount] };
+
+    private static readonly ContainerLabel label = new() { Key = "k", Value = "v" };
+
+    private static readonly UnspecifiedCase[] unspecifiedCases =
+    [
+        new(WithMount(Mount(ContainerMountKind.NamedVolume, "valid", "/v", createSource: true)), ["Mounts[0].CreateSourceIfMissing"]),
+        new(WithMount(Mount(target: "/a:b", createSource: true)), ["Mounts[0].Target"]),
+        new(WithMount(Mount(createSource: true, recursive: "enabled")), ["Mounts[0].BindRecursive"]),
+        new(WithMount(Mount(ContainerMountKind.NamedVolume, "valid", "/v", recursive: "enabled")), ["Mounts[0].BindRecursive"]),
+        new(WithMount(Mount(recursive: "disabled")), ["Mounts[0].BindRecursive"]),
+        new(WithMount(Mount(nullTmpfsOptions: true)), ["Mounts[0].TmpfsOptions"]),
+        new(WithMount(Mount(ContainerMountKind.Tmpfs, "", tmpfsOptions: ["ro"], readOnly: true)), ["Mounts[0].TmpfsOptions"]),
+        new(WithMount(Mount(ContainerMountKind.Tmpfs, "", "/a:b", tmpfsOptions: ["ro"])), ["Mounts[0].Target"]),
+        new(WithMount(Mount(ContainerMountKind.Tmpfs, "", tmpfsOptions: ["bad,token"])), ["Mounts[0].TmpfsOptions[0]"]),
+        new(WithMount(Mount(tmpfsSize: -1)), ["Mounts[0].TmpfsSizeBytes"]),
+        new(WithMount(Mount(tmpfsMode: 1)), ["Mounts[0].TmpfsMode"]),
+        new(WithMount(Mount(propagation: "rshared")), ["Mounts[0].BindPropagation"]),
+        new(WithMount(Mount(nonRecursive: true)), ["Mounts[0].BindNonRecursive"]),
+        new(WithMount(Mount(noCopy: true)), ["Mounts[0].VolumeNoCopy"]),
+        new(WithMount(Mount(driver: "local")), ["Mounts[0].VolumeDriver"]),
+        new(WithMount(Mount(volumeLabels: [label])), ["Mounts[0].VolumeLabels"]),
+        new(WithMount(Mount(volumeOptions: [label])), ["Mounts[0].VolumeOptions"]),
+        new(WithMount(Mount(consistency: "cached")), ["Mounts[0].Consistency"]),
+        new(WithMount(Mount(target: "relative")), ["Mounts[0].Target"]),
+        new(new() { Image = "alpine", Mounts = [null!] }, ["Mounts[0]"]),
+        new(new() { Image = "alpine", Environment = [new() { Name = "1bad", Value = "x" }] }, ["Environment[0]"]),
+        new(new() { Image = "alpine", EnvironmentFiles = ["relative.env"] }, ["EnvironmentFiles[0]"]),
+        new(new() { Image = "alpine", Labels = [new() { Key = "a=b", Value = "v" }] }, ["Labels[0].Key"]),
+        new(new() { Image = "alpine", Labels = [new() { Key = "a", Value = null! }] }, ["Labels[0].Value"]),
+        new(new() { Image = "alpine", Gpus = "1" }, ["Gpus"]),
+        new(new() { Image = "alpine", SharedMemoryBytes = -1 }, ["SharedMemoryBytes"]),
+        new(new() { Image = "alpine", StopSignal = 99 }, ["StopSignal"]),
+        new(new() { Image = "alpine", PullPolicy = (ContainerPullPolicy)9 }, ["PullPolicy"]),
+        new(new() { Image = "alpine", PrimaryIpAddress = "10.0.0.2" }, ["PrimaryIpAddress"]),
+        new(new() { Image = "alpine", Privileged = true }, ["Privileged"]),
+        new(new() { Image = "alpine", Hostname = "bad host" }, ["Hostname"])
+    ];
+
+    public static IEnumerable<object[]> UnspecifiedIndexes() => unspecifiedCases.Select((_, index) => new object[] { index });
+
+    [Theory]
+    [MemberData(nameof(UnspecifiedIndexes))]
+    public void NonOrdinarySitesStayUnspecified(int index)
+    {
+        var item = unspecifiedCases[index];
+        var errors = ContainerRunCommandBuilder.BuildPreview(item.Config, target, known, ContainerCreationMode.Create).Errors;
+
+        Assert.Equal(item.Fields.Order(StringComparer.Ordinal), errors.Select(error => error.Field).Order(StringComparer.Ordinal));
+        Assert.All(errors, error => Assert.Equal(RunConfigurationErrorCode.Unspecified, error.Code));
     }
 
     [Fact]

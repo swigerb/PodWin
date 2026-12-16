@@ -95,6 +95,7 @@ public enum RunConfigurationErrorCode
     FieldNotSupported,
     PortsTooMany,
     PortMappingRequired,
+    PortMappingInvalid,
     PortHostAddressNotLoopback,
     PortHostPortOutOfRange,
     PortContainerPortOutOfRange,
