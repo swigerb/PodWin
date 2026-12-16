@@ -955,10 +955,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
     }
 
-    private Task MutateContainerAsync(
+    private async Task<bool> MutateContainerAsync(
         ContainerSummary row, ContainerMutationAction action, XamlRoot? xamlRoot)
     {
-        return RunOperationAsync(async token =>
+        var success = false;
+        await RunOperationAsync(async token =>
         {
             var context = ContainerCapabilityContext();
             var session = connectedSession;
@@ -966,7 +967,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 pages.AgentSandboxes.Items.Select(item => item.ContainerId));
             viewModel.Containers.SetMutationContext(
                 session, session, context);
-            await viewModel.Containers.MutateAsync(
+            success = await viewModel.Containers.MutateAsync(
                 row,
                 action,
                 (prompt, cancellation) =>
@@ -989,6 +990,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         ApplyContainerMutationInventory(refreshed);
                 });
         });
+        return success;
     }
 
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>

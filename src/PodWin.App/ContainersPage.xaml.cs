@@ -502,8 +502,9 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         if (!ViewModel.CanMutate(row, action))
             return;
         await Task.Yield();
-        await pages.MutateContainerAsync(row, action, XamlRoot);
-        RestoreFocusAfterRemovedContainer(row, action);
+        var mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);
+        if (mutationSucceeded)
+            RestoreFocusAfterRemovedContainer(row, action, true);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
@@ -548,14 +549,21 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
         var requestedMutation = ViewModel.TakeRequestedMutation(row);
+        var mutationRan = false;
+        var mutationSucceeded = false;
         if (requestedMutation is { } action &&
             !pages.AppLifetimeToken.IsCancellationRequested &&
             ViewModel.CanMutate(row, action))
         {
-            await pages.MutateContainerAsync(row, action, XamlRoot);
+            mutationRan = true;
+            mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);
         }
-        RestoreFocusAfterRemovedContainer(row, requestedMutation);
-        if (!pages.AppLifetimeToken.IsCancellationRequested &&
+        var removed = RestoreFocusAfterRemovedContainer(
+            row,
+            mutationRan && mutationSucceeded ? requestedMutation : null,
+            mutationRan && mutationSucceeded);
+        if (!removed &&
+            !pages.AppLifetimeToken.IsCancellationRequested &&
             XamlRoot is { } root &&
             root.Content is FrameworkElement content &&
             content.XamlRoot == root &&
@@ -564,13 +572,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             opener.Focus(FocusState.Programmatic);
     }
 
-    private void RestoreFocusAfterRemovedContainer(
-        ContainerSummary row, ContainerMutationAction? action)
+    private bool RestoreFocusAfterRemovedContainer(
+        ContainerSummary row, ContainerMutationAction? action, bool mutationSucceeded)
     {
-        if (action != ContainerMutationAction.Delete || FindItemByIdentity(row.Id) is not null)
-            return;
+        if (!mutationSucceeded ||
+            action != ContainerMutationAction.Delete ||
+            FindItemByIdentity(row.Id) is not null)
+            return false;
         if (TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList))
-            return;
+            return true;
+        return true;
     }
 
     private static bool TryFocus(Control target)

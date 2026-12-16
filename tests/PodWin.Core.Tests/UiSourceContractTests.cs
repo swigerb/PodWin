@@ -520,6 +520,27 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void MainWindowContainerMutationReturnsViewModelSuccess()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var shell = SourceTree.Read(@"src\PodWin.App\ShellPages.cs")
+            .ReplaceLineEndings("\n");
+        var mutation = Assert.Single(Regex.Matches(source,
+            @"private async Task<bool> MutateContainerAsync\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+
+        Assert.Contains("var success = false;", mutation, StringComparison.Ordinal);
+        Assert.Contains("success = await viewModel.Containers.MutateAsync(", mutation,
+            StringComparison.Ordinal);
+        Assert.Contains("return success;", mutation, StringComparison.Ordinal);
+        Assert.Contains(
+            "Func<ContainerSummary, ContainerMutationAction, XamlRoot?, Task<bool>>",
+            shell,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ContainerMutationRefreshAppliesFullInventoryInMainWindow()
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
@@ -528,7 +549,7 @@ public sealed class UiSourceContractTests
             @"src\PodWin.Presentation\ContainersViewModel.Mutations.cs")
             .ReplaceLineEndings("\n");
         var mutation = Assert.Single(Regex.Matches(source,
-            @"private Task MutateContainerAsync\(.*?(?=\n    private )",
+            @"private async Task<bool> MutateContainerAsync\(.*?(?=\n    private )",
             RegexOptions.Singleline)).Value;
         var apply = Assert.Single(Regex.Matches(source,
             @"private void ApplyContainerMutationInventory\(.*?(?=\n    private )",

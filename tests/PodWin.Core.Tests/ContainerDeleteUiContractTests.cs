@@ -11,26 +11,78 @@ public sealed class ContainerDeleteUiContractTests
             .ReplaceLineEndings("\n");
         var rowMutation = Method(source, "private async Task MutateAsync");
         var details = Method(source, "private async Task OpenDetailsAsync");
-        var handoff = Method(source, "private void RestoreFocusAfterRemovedContainer");
+        var handoff = Method(source, "private bool RestoreFocusAfterRemovedContainer");
 
         Assert.Contains(
-            "await pages.MutateContainerAsync(row, action, XamlRoot);",
+            "var mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);",
             rowMutation,
             StringComparison.Ordinal);
         Assert.Contains(
-            "RestoreFocusAfterRemovedContainer(row, action);",
+            "if (mutationSucceeded)",
             rowMutation,
             StringComparison.Ordinal);
         Assert.Contains(
-            "RestoreFocusAfterRemovedContainer(row, requestedMutation);",
+            "var mutationRan = false;",
             details,
             StringComparison.Ordinal);
         Assert.Contains(
-            "action != ContainerMutationAction.Delete || FindItemByIdentity(row.Id) is not null",
+            "var mutationSucceeded = false;",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "mutationRan = true;",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "mutationSucceeded = await pages.MutateContainerAsync(row, action, XamlRoot);",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "var removed = RestoreFocusAfterRemovedContainer",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "mutationRan && mutationSucceeded ? requestedMutation : null",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "mutationRan && mutationSucceeded)",
+            details,
+            StringComparison.Ordinal);
+        Assert.Contains("var removed =", details, StringComparison.Ordinal);
+        Assert.Contains("!removed &&", details, StringComparison.Ordinal);
+        var removedGuard = details.IndexOf("!removed &&", StringComparison.Ordinal);
+        var openerRestore = details.IndexOf("opener.Focus(FocusState.Programmatic);", StringComparison.Ordinal);
+        Assert.True(removedGuard >= 0 && openerRestore > removedGuard,
+            "The details opener restore must be suppressed after the removed-row handoff.");
+        Assert.Contains(
+            "!mutationSucceeded ||",
             handoff,
+            StringComparison.Ordinal);
+        Assert.Contains("action != ContainerMutationAction.Delete", handoff,
+            StringComparison.Ordinal);
+        Assert.Contains("FindItemByIdentity(row.Id) is not null", handoff,
             StringComparison.Ordinal);
         Assert.Contains("TryFocus(RefreshButton)", handoff, StringComparison.Ordinal);
         Assert.DoesNotContain("opener.Focus(FocusState.Programmatic);", handoff,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FailedUnknownOrDeclinedDeleteDoesNotRunTheRowOrDetailsHandoff()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var rowMutation = Method(source, "private async Task MutateAsync");
+        var details = Method(source, "private async Task OpenDetailsAsync");
+
+        Assert.Contains(
+            "if (mutationSucceeded)",
+            rowMutation,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "mutationRan && mutationSucceeded);",
+            details,
             StringComparison.Ordinal);
     }
 
@@ -39,7 +91,7 @@ public sealed class ContainerDeleteUiContractTests
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
             .ReplaceLineEndings("\n");
-        var handoff = Method(source, "private void RestoreFocusAfterRemovedContainer");
+        var handoff = Method(source, "private bool RestoreFocusAfterRemovedContainer");
         var tryFocus = Method(source, "private static bool TryFocus");
 
         var refresh = handoff.IndexOf("TryFocus(RefreshButton)", StringComparison.Ordinal);
