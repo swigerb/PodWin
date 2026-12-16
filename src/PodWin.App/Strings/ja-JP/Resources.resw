@@ -1291,8 +1291,12 @@
     <value>設定</value>
   </data>
   <data name="RuntimeVersionNotice.Title" xml:space="preserve">
-    <value>WSLc はテスト済みのバージョンより新しいバージョンです</value>
-    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+    <value>テスト済みの環境より新しい</value>
+    <comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment>
+  </data>
+  <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve">
+    <value>PodWin は Windows ビルド {0} ではテストされていません。PodWin は引き続き使用できますが、一部の機能が異なる動作をする可能性があります。想定どおりに動作しない場合は、PodWin の更新プログラムを確認してください。</value>
+    <comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment>
   </data>
   <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
     <value>WSLc {0} は、PodWin のテストに使用したバージョン (3.0.3 ～ 3.0.5) より新しいバージョンです。PodWin は引き続き使用できます。想定どおりに動作しない場合は、PodWin の更新プログラムを確認してください。</value>
@@ -1425,19 +1429,19 @@
     <value>この PC ではコンテナー機能を利用できません</value>
   </data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve">
-    <value>PodWin は Arm64 でネイティブに動作しますが、このバージョンでは Arm64 で WSLc のランタイム機能を利用できません。</value>
+    <value>PodWin はこの PC のプロセッサ アーキテクチャを認識できなかったため、WSLc のランタイム機能を利用できません。</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve">
-    <value>利用不可 (Arm64)</value>
+    <value>利用不可 (アーキテクチャを認識できません)</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve">
-    <value>このバージョンでは、この Arm64 PC でコンテナー機能を使用できません。</value>
+    <value>この PC のプロセッサ アーキテクチャが認識されないため、コンテナー機能を使用できません。</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve">
     <value>エージェント サンドボックスは使用できません</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve">
-    <value>このバージョンでは、Arm64 PC でエージェント サンドボックスを使用できません。</value>
+    <value>この PC のプロセッサ アーキテクチャが認識されないため、エージェント サンドボックスを使用できません。</value>
   </data>
   <data name="DiscoveryNoticeWithHResult" xml:space="preserve">
     <value>{0} HResult={1} (0x{1:X8}).</value>
@@ -1461,10 +1465,10 @@
     <value>Windows、WSLc、または SDK の構成が、PodWin で検証済みの要件を満たしていません。Microsoft WSLc のセットアップ手順を確認し、[再確認] を選択してください。環境の変更が必要な場合は、PodWin の外部で行ってください。</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve">
-    <value>このバージョンでは、Arm64 PC でコンテナー機能を使用できません</value>
+    <value>このプロセッサ アーキテクチャではコンテナー機能を使用できません</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve">
-    <value>PodWin はこの Arm64 PC で動作していますが、このバージョンでは Arm64 で WSLc ランタイムを使用するコンテナー機能を利用できません。PodWin はこの PC に変更を加えていません。PodWin の設定やローカル診断情報の確認、オフライン ユーザー ガイドの閲覧は引き続き行えます。</value>
+    <value>PodWin はこの PC のプロセッサ アーキテクチャを認識できなかったため、WSLc ランタイムを使用するコンテナー機能を利用できません。PodWin はこの PC に変更を加えていません。PodWin の設定やローカル診断情報の確認、オフライン ユーザー ガイドの閲覧は引き続き行えます。</value>
   </data>
   <data name="DiscoveryPrerequisiteWslcMissingTitle" xml:space="preserve">
     <value>WSLc が見つかりませんでした</value>
@@ -2772,7 +2776,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>検出が成功すると、クライアントが3.0.5より新しい場合、PodWinは情報提供用の「WSLc はテスト済みのバージョンより新しいバージョンです」という通知を表示します。新しいWSLcバージョンはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホスト、Arm64、チャネルのゲートが適用されます。Arm64では、すべてのWSLc操作を利用できません。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。DirectビルドとStoreビルドのどちらでも、PodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。チャネル所有セッションが実行中であることを確認した後、どちらのビルドでもネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、x64とWindows 11ビルド26100、26200または26300が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。正確なSDKパッケージは3.0.3のままです。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、x64、Windows 11ビルド22621以降、およびWSLcクライアント3.0.3以降が必要です。</value>
+    <value>検出が成功すると、PodWinは情報提供用の「テスト済みの環境より新しい」という通知を、3.0.5より新しいWSLcクライアントの場合、またはPodWinが確認していない26100以降のWindowsビルドの場合に表示します（確認済みのビルドは26100、26200、26300、28000です）。新しいWSLcバージョンや新しいWindowsビルドはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホストとチャネルのゲートが適用されます。PodWinはx64およびARM64のPCで動作します。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。DirectビルドとStoreビルドのどちらでも、PodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。チャネル所有セッションが実行中であることを確認した後、どちらのビルドでもネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、Windows 11ビルド26100以降が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300以降では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。正確なSDKパッケージは3.0.3のままです。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、Windows 11ビルド22621以降、およびWSLcクライアント3.0.3以降が必要です。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>WSLcバージョンがない、形式が正しくない、または古い場合</value>
@@ -2784,7 +2788,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>システム要件</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>直接配布版には Windows 11 22H2 以降が必要です。Store 版のパッケージには、x64 または ARM64 PC 上の Windows 11 24H2 (ビルド 26100) 以降が必要です。ARM64 PC では PodWin はネイティブで動作しますが、WSLc ランタイムの操作は一切利用できません。ランタイムの機能は x64 でのみ検証済みです。</value>
+    <value>直接配布版には Windows 11 22H2 以降が必要です。Store 版のパッケージには、x64 または ARM64 PC 上の Windows 11 24H2 (ビルド 26100) 以降が必要です。PodWin は x64 と ARM64 で動作します。動作確認は x64 と ARM64 デバイス 1 台 (Windows ビルド 28000、WSLc 3.1.0。コンテナーの作成、イメージの取得、検査、ログ、統計、イベント、停止、削除、イメージの削除、Agent Sandbox) を対象としています。新しい Windows ビルドでは、情報通知を表示して動作します。人による Sandbox 試験は x64 のみです。</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>ランタイムの起動</value>
@@ -3524,9 +3528,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainersActionUnavailableManaged" xml:space="preserve">
     <value>このコンテナーは [エージェント サンドボックス] で管理されています。停止または削除するには、[エージェント サンドボックス] を使用してください。</value>
-  </data>
-  <data name="ContainersActionUnavailableArm64" xml:space="preserve">
-    <value>ARM64 ではコンテナーを変更する操作を利用できません。</value>
   </data>
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve">
     <value>このコンテナー インベントリを取得したセッションに接続してください。</value>
@@ -4720,9 +4721,6 @@ ID: {1}
   <data name="NetworksDeleteUnavailableCapability" xml:space="preserve">
     <value>現在のデバイスまたは WSLc の機能では削除できません。</value>
   </data>
-  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve">
-    <value>ARM64 では削除できません。</value>
-  </data>
   <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve">
     <value>このネットワークを削除するには、対象のセッションに接続してください。</value>
   </data>
@@ -5225,13 +5223,13 @@ ID: {1}
     <value>ユーザー ガイド</value>
   </data>
   <data name="Arm64LearnAboutSupport.Content" xml:space="preserve">
-    <value>Arm64 のサポートについて</value>
+    <value>サポートされる PC について</value>
   </data>
   <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve">
-    <value>Arm64 のサポートについて</value>
+    <value>サポートされる PC について</value>
   </data>
   <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve">
-    <value>Arm64 サポートの操作</value>
+    <value>サポートされないアーキテクチャの操作</value>
   </data>
   <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve">
     <value>PodWin をセットアップする</value>

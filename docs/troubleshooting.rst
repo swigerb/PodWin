@@ -9,7 +9,7 @@ Discovery and prerequisites
 ---------------------------
 
 Most prerequisite notices link to failure-specific Microsoft documentation.
-The architecture-specific Arm64 notice has no help link and hides
+The architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) has no help link and hides
 **Check again**. Empty-session notices do not link to the user guide or
 troubleshooting pages. Use the available guidance before changing your
 separately installed runtime.
@@ -25,7 +25,7 @@ inventory.
 Match the displayed discovery notice:
 
 Prerequisite failures use specific titles: **Container features are unavailable
-on Arm64 PCs in this version**, **Runtime configuration is not qualified**,
+on this processor architecture**, **Runtime configuration is not qualified**,
 **WSLc was not found**, **Windows WSL was not found**, **WSL version could not
 be read**, **WSL is below the required version**, **Virtual Machine Platform is
 missing**, **Microsoft WSL package is missing**, **WSLc SDK needs attention**,
@@ -35,22 +35,22 @@ failed**. Read the specific reason and any numeric HRESULT. The `Getting
 started requirements <user-guide.rst#getting-started>`_ distinguish the Direct
 and Store installation baselines. The SDK-owner probe applies in both builds
 to a qualified host on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or
-26300), x64. On builds 26100 and 26200, owned-session, image-pull and
+26300) or a newer build, on x64 or Arm64. On builds 26100 and 26200, owned-session, image-pull and
 agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later.
-On build 26300, installed runtimes 3.0.3 or later work for those routes.
-CLI-route reads and image, network and volume removal need x64, Windows 11 build
-22621 or later, and WSLc client 3.0.3 or later. Direct and Store channel gates
+On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
+CLI-route reads and image, network and volume removal need Windows 11 build
+22621 or later and WSLc client 3.0.3 or later. Direct and Store channel gates
 apply; the Store bundle has a build 26100 minimum and contains native x64 and Arm64
 packages.
-On Arm64 PCs, PodWin runs natively, but every WSLc runtime operation remains
-unavailable in this version. A newer WSLc client or installed WSLc runtime
-does not bypass the Arm64 gate. On other hosts, review official setup guidance
+PodWin runs natively on Arm64. Builds newer than the reviewed set show an informational
+notice. Only a processor architecture PodWin cannot recognize makes runtime operations
+unavailable. On other hosts, review official setup guidance
 with your administrator, then retry; PodWin does not install components,
 elevate or start a session as part of these checks.
 
-* **Container features are unavailable on Arm64 PCs in this version:** PodWin
-  is running on this Arm64 PC, but container features that use the WSLc
-  runtime are unavailable on Arm64 in this version. PodWin has not changed
+* **Container features are unavailable on this processor architecture:** PodWin
+  could not recognize this PC's processor architecture, so container features that use the WSLc
+  runtime are unavailable. PodWin has not changed
   anything on this PC. You can still review PodWin settings and local
   diagnostics, and read the offline user guide.
 
@@ -68,16 +68,15 @@ elevate or start a session as part of these checks.
   guidance and retry. If it persists, use the local diagnostic evidence below.
 * **WSLc version is missing, malformed or older:** PodWin requires WSLc 3.0.3 or later
   and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
-  After successful discovery, PodWin shows the informational "WSLc is newer than tested"
-  notice only when the WSLc client is newer than 3.0.5; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3
-  WSLc client and runtime versions, with the reason shown. Host, channel and Arm64
-  gates apply; on Arm64, every WSLc operation remains unavailable.
+  After successful discovery, PodWin shows the informational "Newer than tested"
+  notice when the WSLc client is newer than 3.0.5; it never blocks. It shows the same notice, with a Windows-build sentence, when the Windows build is 26100 or later and not reviewed (26100, 26200, 26300 or 28000). PodWin refuses missing, malformed or older-than-3.0.3
+  WSLc client and runtime versions, with the reason shown. Host and channel
+  gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
   PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
   Consult setup guidance before changing versions, then retry.
-  PodWin-owned sessions, image pull and Agent Sandboxes need x64 and Windows 11 builds
-  26100, 26200 or 26300. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
+  PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
   The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
-  CLI-route reads and removals require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.
+  CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 * **No existing WSLc sessions:** Discovery succeeded but found none. Discovery
   cannot create one; **Create session** can, after you confirm its dialog. Review
   `Choose the intended runtime and session
@@ -312,8 +311,7 @@ manual folder fallback.
 
 **PodWin couldn't confirm with WSLc** means discovery prerequisites or runtime
 output could not prove that the exact registration is absent. Check that WSLc
-is installed and working and that the discovery notice is clear. On Arm64,
-removal stays unavailable until runtime support is available. If WSLc is
+is installed and working and that the discovery notice is clear. If WSLc is
 uninstalled or the check cannot succeed, close PodWin and use the manual steps
 below. Do not delete files to work around this result.
 

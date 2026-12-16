@@ -39,8 +39,7 @@ Features
   PodWin-owned session.
 * Volumes: filter, sort, inspect, and delete unused volumes in the connected
   session. Delete requires consent and WSLc client 3.0.3 or later on x64 hosts
-  with Windows 11 build 22621 or later. Delete remains unavailable on Arm64.
-  Values stay redacted by default.
+  with Windows 11 build 22621 or later. Values stay redacted by default.
 * Create, reconnect to, check, and terminate the PodWin-owned session.
 * Read networks for the PodWin-owned session.
 * View an environment overview.
@@ -67,14 +66,14 @@ Get started
    * The Microsoft WSLc runtime, installed separately
      (`setup guidance <https://learn.microsoft.com/windows/wsl/wsl-container>`_).
      PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
-     After successful discovery, PodWin shows the informational "WSLc is newer than tested" notice only when the WSLc client is newer than 3.0.5; it never blocks.
+     After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5 or the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
      PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown.
-     Host, x64/Arm64 architecture and Direct/Store channel gates apply; on Arm64, every WSLc operation remains unavailable.
+     Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
      PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
-     PodWin-owned sessions, image pull and Agent Sandboxes need x64 and Windows 11 builds 26100, 26200 or 26300.
-     On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
+     PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later.
+     On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
      The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires runtime 3.0.5 or later on every build.
-     CLI-route reads and removals require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.
+     CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 
 2. Choose an install channel:
 
@@ -86,8 +85,7 @@ Get started
    * **Store:** install PodWin from `Microsoft Store
      <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_. It requires Windows 11
      24H2 (build 26100) or later. The Store bundle contains native x64 and Arm64
-     packages. On an Arm64 PC, PodWin runs natively, but every WSLc operation
-     stays unavailable until Arm64 support is verified.
+     packages. PodWin runs natively on both.
      The Store command that works today is
      ``winget install --id 9P48Q1CXZ8KH --source msstore``.
      Release maintainers generate the Direct channel's three-file manifest at
@@ -144,7 +142,6 @@ Planned features, not yet available:
 * Network allowlisting beyond deny-all, token metering, and owned VHDX disk
   reclamation for agent sandboxes.
 * Signed Direct releases.
-* Arm64 runtime support (WSLc features on Arm64).
 * Completed accessibility qualification.
 
 Docker API compatibility, Kubernetes, pods, extensions, and cloud services are

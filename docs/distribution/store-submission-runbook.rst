@@ -58,8 +58,8 @@ Store package
 The Store manifest requires Windows 11 24H2 (build 26100). ``build-and-test.yml`` builds unsigned
 x64 and ARM64 packages, gates each one, bundles them, and wraps the bundle in
 ``PodWin.msixupload``. Native ARM64 install and launch evidence is recorded in
-#75. WSLc runtime operations remain gated on ARM64 until they are verified on
-ARM64 hardware with virtualization. On a push to ``main``, only the
+#75. WSLc runtime operations run on ARM64; hands-on verification covers one ARM64
+device only (build 28000, WSLc 3.1.0). On a push to ``main``, only the
 ``PodWin.msixupload`` file is published as the
 ``store-msixbundle`` artifact; the bundle is not retained separately. Microsoft
 signs the package after certification.
@@ -173,9 +173,9 @@ Owner checklist: first submission
 - [ ] Confirm the Store packaging contract (#76) holds for the commit.
 - [ ] Record passing WACK evidence for both final x64 and ARM64 MSIX packages
   (#78), and confirm the ARM64 install and launch evidence (#75) in the
-  `ARM64 results template <arm64-results-template.rst>`_. Keep WSLc runtime
-  operations gated on ARM64 until ARM64 hardware with virtualization passes
-  runtime verification.
+  `ARM64 results template <arm64-results-template.rst>`_. Record any further
+  ARM64 hardware results there; do not claim ARM64 verification beyond the one
+  device and operations already recorded.
 - [ ] Review the `Store listing <store-listing.md>`_ text (#79).
 - [ ] Download ``PodWin.msixupload`` from the ``build-and-test.yml`` run for the
   reviewed ``main`` commit; record its SHA-256.

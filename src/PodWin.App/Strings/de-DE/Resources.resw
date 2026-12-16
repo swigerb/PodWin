@@ -1256,8 +1256,12 @@
     <value>Einstellungen</value>
   </data>
   <data name="RuntimeVersionNotice.Title" xml:space="preserve">
-    <value>WSLc ist neuer als getestet</value>
-    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+    <value>Neuer als getestet</value>
+    <comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment>
+  </data>
+  <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve">
+    <value>PodWin wurde unter Windows Build {0} nicht getestet. Sie können PodWin weiterhin verwenden, aber einige Funktionen verhalten sich möglicherweise anders. Falls etwas nicht wie erwartet funktioniert, suchen Sie nach einem PodWin-Update.</value>
+    <comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment>
   </data>
   <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
     <value>WSLc {0} ist neuer als die Versionen, mit denen PodWin getestet wurde (3.0.3 bis 3.0.5). Sie können PodWin weiterhin verwenden. Falls etwas nicht wie erwartet funktioniert, suchen Sie nach einem PodWin-Update.</value>
@@ -1390,19 +1394,19 @@
     <value>Containerfunktionen sind auf diesem PC nicht verfügbar</value>
   </data>
   <data name="RuntimeUnavailableEmptySubtitle" xml:space="preserve">
-    <value>PodWin läuft nativ auf Arm64, aber WSLc-Laufzeitfunktionen sind auf Arm64 in dieser Version nicht verfügbar.</value>
+    <value>PodWin konnte die Prozessorarchitektur dieses PCs nicht erkennen. Daher sind WSLc-Laufzeitfunktionen nicht verfügbar.</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableValue" xml:space="preserve">
-    <value>Nicht verfügbar (Arm64)</value>
+    <value>Nicht verfügbar (Architektur nicht erkannt)</value>
   </data>
   <data name="EnvironmentRuntimeUnavailableMessage" xml:space="preserve">
-    <value>Container-Funktionen sind auf diesem Arm64-PC in dieser Version nicht verfügbar.</value>
+    <value>Container-Funktionen sind nicht verfügbar, weil die Prozessorarchitektur dieses PCs nicht erkannt wird.</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableTitle" xml:space="preserve">
     <value>Agent-Sandboxes sind nicht verfügbar</value>
   </data>
   <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve">
-    <value>Agent-Sandboxes sind auf Arm64-PCs in dieser Version nicht verfügbar.</value>
+    <value>Agent-Sandboxes sind nicht verfügbar, weil die Prozessorarchitektur dieses PCs nicht erkannt wird.</value>
   </data>
   <data name="DiscoveryNoticeWithHResult" xml:space="preserve">
     <value>{0} HResult={1} (0x{1:X8}).</value>
@@ -1426,10 +1430,10 @@
     <value>Die Windows-, WSLc- oder SDK-Konfiguration erfüllt nicht die von PodWin überprüften Anforderungen. Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve">
-    <value>Container-Funktionen sind auf Arm64-PCs in dieser Version nicht verfügbar</value>
+    <value>Container-Funktionen sind auf dieser Prozessorarchitektur nicht verfügbar</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureMessage" xml:space="preserve">
-    <value>PodWin läuft auf diesem Arm64-PC, aber Containerfunktionen, die die WSLc-Laufzeit verwenden, sind in dieser Version auf Arm64 nicht verfügbar. PodWin hat nichts an diesem PC geändert. Sie können weiterhin die PodWin-Einstellungen und die lokale Diagnose überprüfen und das Offline-Benutzerhandbuch lesen.</value>
+    <value>PodWin konnte die Prozessorarchitektur dieses PCs nicht erkennen. Daher sind Containerfunktionen, die die WSLc-Laufzeit verwenden, nicht verfügbar. PodWin hat nichts an diesem PC geändert. Sie können weiterhin die PodWin-Einstellungen und die lokale Diagnose überprüfen und das Offline-Benutzerhandbuch lesen.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslcMissingTitle" xml:space="preserve">
     <value>WSLc wurde nicht gefunden</value>
@@ -2737,7 +2741,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Nach einer erfolgreichen Ermittlung zeigt PodWin den Informationshinweis „WSLc ist neuer als getestet“, wenn ein Client neuer als 3.0.5 ist. Neuere WSLc-Versionen werden nie blockiert. Nur fehlende, fehlerhafte oder ältere als 3.0.3 WSLc-Client- oder Laufzeitversionen lehnt PodWin ab und zeigt den Grund an. Die Beschränkungen für Host, Arm64 und Kanal gelten. Auf Arm64 bleibt jeder WSLc-Vorgang nicht verfügbar. PodWin kann nach Zustimmung eine einzelne on-demand Sitzungsschnappaufnahme des Ressourcenverbrauchs für die laufenden Container in der genauen eigenen Sitzung lesen. Dies ist eine einzelne Schnappaufnahme ohne Live-Aktualisierung, automatische Aktualisierung oder Streaming; Laufzeitmetriken, die nicht gemeldet werden, werden als „Nicht gemeldet“ angezeigt. Öffnen Sie „Sitzungsereignisse beobachten“ über das Status-Popup der Titelleiste. Wählen Sie im Dialog „Beobachtung starten“, um den Datenstrom zu starten; Ereignisse vor dem Start sind nicht verfügbar. Wenn der Datenstrom endet oder fehlschlägt oder die PodWin-eigene Sitzung oder der Besitzer sich ändert, markiert der Dialog die Überwachung als getrennt und die Zeitleiste als unvollständig. Sowohl Direct- als auch Store-Builds können ihre PodWin-eigene Sitzung verwalten, Images abrufen und die Agent-Sandbox-Route verwenden. Die Listen- und Prüfvorgänge für Netzwerke werden in beiden Builds unterstützt, nachdem diese kanalgebundene eigene Sitzung als „Wird ausgeführt“ bestätigt wurde. PodWin-eigene Sitzungen, Image-Pull und Agent Sandboxes benötigen x64 sowie die Windows-11-Builds 26100, 26200 oder 26300. Bei Builds 26100 und 26200 benötigen SDK-Routen für eigene Sitzungen, Image-Abrufe und Agent-Sandboxes die installierte WSLc-Laufzeit 3.0.5 oder neuer. Bei Build 26300 funktionieren installierte Laufzeiten 3.0.3 oder neuer für diese Routen. Das genaue SDK-Paket bleibt auf 3.0.3 festgelegt. Normale Containeraktionen verwenden die SDK-Owner-Route und behalten alle SDK-Beschränkungen sowie den WSLc-Client-Mindeststand 3.0.3 oder neuer bei. CLI-Routen für Lesevorgänge sowie Image-, Netzwerk- und Volumenentfernung benötigen x64, Windows 11 Build 22621 oder neuer und den WSLc-Client 3.0.3 oder neuer.</value>
+    <value>Nach einer erfolgreichen Ermittlung zeigt PodWin den Informationshinweis „Neuer als getestet“, wenn ein WSLc-Client neuer als 3.0.5 ist oder ein Windows-Build ab 26100 von PodWin nicht geprüft wurde (geprüft sind die Builds 26100, 26200, 26300 und 28000). Neuere WSLc-Versionen und neuere Windows-Builds werden nie blockiert. Nur fehlende, fehlerhafte oder ältere als 3.0.3 WSLc-Client- oder Laufzeitversionen lehnt PodWin ab und zeigt den Grund an. Die Beschränkungen für Host und Kanal gelten. PodWin läuft auf x64- und ARM64-PCs. PodWin kann nach Zustimmung eine einzelne on-demand Sitzungsschnappaufnahme des Ressourcenverbrauchs für die laufenden Container in der genauen eigenen Sitzung lesen. Dies ist eine einzelne Schnappaufnahme ohne Live-Aktualisierung, automatische Aktualisierung oder Streaming; Laufzeitmetriken, die nicht gemeldet werden, werden als „Nicht gemeldet“ angezeigt. Öffnen Sie „Sitzungsereignisse beobachten“ über das Status-Popup der Titelleiste. Wählen Sie im Dialog „Beobachtung starten“, um den Datenstrom zu starten; Ereignisse vor dem Start sind nicht verfügbar. Wenn der Datenstrom endet oder fehlschlägt oder die PodWin-eigene Sitzung oder der Besitzer sich ändert, markiert der Dialog die Überwachung als getrennt und die Zeitleiste als unvollständig. Sowohl Direct- als auch Store-Builds können ihre PodWin-eigene Sitzung verwalten, Images abrufen und die Agent-Sandbox-Route verwenden. Die Listen- und Prüfvorgänge für Netzwerke werden in beiden Builds unterstützt, nachdem diese kanalgebundene eigene Sitzung als „Wird ausgeführt“ bestätigt wurde. PodWin-eigene Sitzungen, Image-Pull und Agent Sandboxes benötigen die Windows-11-Build 26100 oder neuer. Bei Builds 26100 und 26200 benötigen SDK-Routen für eigene Sitzungen, Image-Abrufe und Agent-Sandboxes die installierte WSLc-Laufzeit 3.0.5 oder neuer. Ab Build 26300 funktionieren installierte Laufzeiten 3.0.3 oder neuer für diese Routen. Das genaue SDK-Paket bleibt auf 3.0.3 festgelegt. Normale Containeraktionen verwenden die SDK-Owner-Route und behalten alle SDK-Beschränkungen sowie den WSLc-Client-Mindeststand 3.0.3 oder neuer bei. CLI-Routen für Lesevorgänge sowie Image-, Netzwerk- und Volumenentfernung benötigen Windows 11 Build 22621 oder neuer und den WSLc-Client 3.0.3 oder neuer.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Fehlende, fehlerhafte oder ältere WSLc-Versionen</value>
@@ -2749,7 +2753,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Systemanforderungen</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct erfordert Windows 11 22H2 oder höher. Das Store-Paket erfordert Windows 11 24H2 (Build 26100) oder höher auf x64- oder ARM64-PCs. Auf ARM64-PCs läuft PodWin nativ, aber jeder WSLc-Laufzeitbetrieb bleibt nicht verfügbar. Laufzeitfähigkeiten sind nur auf x64 qualifiziert.</value>
+    <value>Direct erfordert Windows 11 22H2 oder höher. Das Store-Paket erfordert Windows 11 24H2 (Build 26100) oder höher auf x64- oder ARM64-PCs. PodWin läuft auf x64 und ARM64. Die praktische Überprüfung umfasst x64 und ein ARM64-Gerät (Windows Build 28000, WSLc 3.1.0; Container erstellen, Image abrufen, prüfen, Protokolle, Statistiken, Ereignisse, Stoppen, Löschen, Image entfernen und Agent Sandbox). Neuere Windows-Builds laufen mit einem Informationshinweis. Die Sandbox-Testphase mit Menschen bleibt auf x64 beschränkt.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Laufzeit-Aktivierung</value>
@@ -3378,9 +3382,6 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainersActionUnavailableManaged" xml:space="preserve">
     <value>Verwaltet in Agent Sandboxes. Verwenden Sie Agent Sandboxes, um diesen Container zu stoppen oder zu entfernen.</value>
-  </data>
-  <data name="ContainersActionUnavailableArm64" xml:space="preserve">
-    <value>Containermutationen sind auf ARM64 nicht verfügbar.</value>
   </data>
   <data name="ContainersActionUnavailableDisconnected" xml:space="preserve">
     <value>Verbinden Sie sich mit derselben Sitzung, die dieses Containerinventar geliefert hat.</value>
@@ -4693,9 +4694,6 @@ Ports: {5}</value>
   <data name="NetworksDeleteUnavailableCapability" xml:space="preserve">
     <value>Löschen ist für das aktuelle Gerät oder die WSLc-Fähigkeit nicht verfügbar.</value>
   </data>
-  <data name="NetworksDeleteUnavailableArm64" xml:space="preserve">
-    <value>Löschen ist auf ARM64 nicht verfügbar.</value>
-  </data>
   <data name="NetworksDeleteUnavailableDisconnected" xml:space="preserve">
     <value>Verbinden Sie sich mit der genauen Sitzung, bevor Sie dieses Netzwerk löschen.</value>
   </data>
@@ -5192,13 +5190,13 @@ Ports: {5}</value>
     <value>Benutzerhandbuch</value>
   </data>
   <data name="Arm64LearnAboutSupport.Content" xml:space="preserve">
-    <value>Erfahren Sie mehr über die Unterstützung von Arm64</value>
+    <value>Informationen zu unterstützten PCs</value>
   </data>
   <data name="Arm64LearnAboutSupport.AutomationProperties.Name" xml:space="preserve">
-    <value>Erfahren Sie mehr über die Unterstützung von Arm64</value>
+    <value>Informationen zu unterstützten PCs</value>
   </data>
   <data name="RuntimeUnavailableActions.AutomationProperties.Name" xml:space="preserve">
-    <value>Arm64 Unterstützungsaktionen</value>
+    <value>Aktionen zu nicht unterstützter Architektur</value>
   </data>
   <data name="FirstRunSetupCard.AutomationProperties.Name" xml:space="preserve">
     <value>PodWin einrichten</value>

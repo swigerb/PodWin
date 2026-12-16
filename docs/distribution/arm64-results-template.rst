@@ -5,13 +5,14 @@ Status and rules
 ----------------
 
 This is an empty template. No result is recorded in this file. The Store bundle
-ships the native ARM64 package with every WSLc runtime operation unavailable.
+ships the native ARM64 package; WSLc runtime operations run on ARM64 and one
+device has been verified by hand (build 28000, WSLc 3.1.0).
 Every row is an **Owner action** on real ARM64 hardware; agents must not run any
 of it.
 
 Copy the table into the release issue or #75 and fill it in there; keep this
 file unchanged. A row counts only when it has a result, evidence, and a date.
-ARM64 container features stay unadvertised until every runtime row passes on
+ARM64 claims stay limited to the rows that pass on
 ARM64 hardware with virtualization (#75).
 
 * Use a disposable environment and synthetic names.

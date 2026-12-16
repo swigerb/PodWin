@@ -283,7 +283,9 @@ Current limitations
 
 * Live App and sidecar qualification is not complete.
 * Native isolation is not complete.
-* Native ARM64 is not available.
+* Native ARM64 hands-on verification covers one device only (build 28000, WSLc 3.1.0;
+  container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and
+  Agent Sandbox). The human sandbox trial stays x64-only.
 * Direct and Store expose the same Agent Sandboxes page, Ctrl+6 route, consent
   model, four MCP tools, and WSLc sandbox lifecycle.
 * Network allowlisting beyond deny-all, token metering, and VHDX compaction
