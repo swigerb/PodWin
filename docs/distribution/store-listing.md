@@ -209,7 +209,7 @@ PodWin is a desktop (Win32) app that must run as full trust to launch the Micros
 ### Notes for certification
 
 ```text
-PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5; newer WSLc versions work and show the informational "WSLc is newer than tested" notice after successful discovery. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.
+PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational "WSLc is newer than tested" notice only when the WSLc client is newer than 3.0.5. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.
 
 On a host without a qualified WSLc runtime, launch PodWin and verify that it shows prerequisite guidance and remains usable for browsing Settings and opening the built-in User Guide without crashing. No runtime setup action is required from the tester. Check again reruns the prerequisite check.
 
@@ -226,7 +226,7 @@ Verify that Settings > Updates and startup > Start at sign-in can be turned on o
 Open the in-app User Guide from Settings > About PodWin. Test only the Store build and do not require real credentials or private data.
 ```
 
-**Character count:** 3913.
+**Character count:** 3978.
 
 ## Interface shortcut map
 
@@ -372,7 +372,7 @@ This document assigns no regional age rating.
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
 | Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
-| Certification notes | 3913 | Plain text; no verified numeric limit |
+| Certification notes | 3978 | Plain text; no verified numeric limit |
 
 ## Accuracy review
 
@@ -386,7 +386,7 @@ This document assigns no regional age rating.
 | Retained owned-session and Agent Sandboxes disks and ownership records | Kept outside the package | Distinguish termination from Destroy, list both channel paths, and publish manual removal in the User Guide and on the website |
 | Pull OCI images | Available in Store 1.0 only on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; builds 26100 and 26200 require installed WSLc 3.0.5; unavailable on Arm64 | Require explicit consent and name the PodWin-owned session |
 | Network reads | Available in Store 1.0 only with a running owned session on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; unavailable on Arm64 | State read-only and the owned-session requirement |
-| Container logs and Follow | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; newer WSLc clients work and successful discovery shows the informational notice; unavailable on Arm64 | Describe bounded logs and Follow and keep the Arm64 gate unchanged |
+| Container logs and Follow | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; newer WSLc versions are not blocked, and a client newer than 3.0.5 shows the informational notice after successful discovery; unavailable on Arm64 | Describe bounded logs and Follow and keep the Arm64 gate unchanged |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on x64 with Windows 11 24H2 (build 26100) or later; unavailable on Arm64 | State redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |
 | MCP server and Agent Sandboxes | Available in Store 1.0 only on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or 26300), x64; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later; unavailable on Arm64 | State four tools, private containers with networking disabled, the independent-isolation caveat, per-operation confirmation and an off-by-default per-launch listener |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |

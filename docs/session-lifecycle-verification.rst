@@ -37,8 +37,9 @@ Prerequisites
   require installed WSLc runtime 3.0.5 or later.
 * WSL version 2.9.3 or later (the minimum in ``RuntimePrerequisites``).
 * WSLc 3.0.3 or later is supported; PodWin has tested 3.0.3 through 3.0.5.
-  Newer client and runtime versions work and show no block. After successful
-  discovery, PodWin shows the informational "WSLc is newer than tested" notice.
+  PodWin does not block newer WSLc versions. After successful discovery, it
+  shows the informational "WSLc is newer than tested" notice only when the WSLc
+  client is newer than 3.0.5.
   Missing, malformed or older-than-3.0.3 versions fail closed. The SDK is pinned
   at 3.0.3. On builds 26100 and 26200, SDK routes require installed runtime
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.

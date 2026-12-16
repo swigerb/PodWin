@@ -16,8 +16,8 @@ runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
 PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
-Newer WSLc client and runtime versions work. After successful discovery, PodWin
-shows the informational "WSLc is newer than tested" notice; it never blocks.
+PodWin does not block newer WSLc versions. After successful discovery, PodWin shows
+the informational "WSLc is newer than tested" notice only when the WSLc client is newer than 3.0.5; it never blocks.
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
 with the reason shown. Host, x64/Arm64 and Direct/Store channel gates apply; every
 WSLc operation remains unavailable on Arm64.

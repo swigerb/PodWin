@@ -26,7 +26,7 @@ Getting started
   `official WSLc setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
   does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
-* **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. Newer WSLc versions work, and successful discovery shows the informational "WSLc is newer than tested" notice without blocking.
+* **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions, and successful discovery shows the informational "WSLc is newer than tested" notice only when the WSLc client is newer than 3.0.5.
 * **Qualified WSLc versions:** PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network and volume data, and manage a PodWin-owned session on qualified x64 hosts in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
 * **Ordinary container actions:** Ordinary container actions use the SDK-owner route and keep every SDK gate: x64, Direct or Store channel, Windows 11 builds 26100, 26200 or 26300, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.
@@ -896,8 +896,9 @@ Limits
   in-use volumes, force removal, pruning, and VHDX or disk reclamation are
   unavailable. Networks support separately gated reads and exact-name-confirmed
   Delete for unused, non-reserved networks on x64 with WSLc CLI 3.0.3 or later.
-* WSLc 3.0.3 or later is supported; 3.0.3 through 3.0.5 has been tested. Newer
-  versions work and show an informational notice after successful discovery.
+* WSLc 3.0.3 or later is supported; 3.0.3 through 3.0.5 has been tested. PodWin
+  does not block newer WSLc versions and shows an informational notice after
+  successful discovery only when the WSLc client is newer than 3.0.5.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

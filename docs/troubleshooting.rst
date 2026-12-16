@@ -67,9 +67,9 @@ elevate or start a session as part of these checks.
 * **WSLc discovery failed** or **WSLc readiness is unknown:** Review setup
   guidance and retry. If it persists, use the local diagnostic evidence below.
 * **WSLc version is missing, malformed or older:** PodWin requires WSLc 3.0.3 or later
-  and has tested WSLc 3.0.3 through 3.0.5. Newer client and runtime versions work.
+  and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
   After successful discovery, PodWin shows the informational "WSLc is newer than tested"
-  notice and never blocks. PodWin refuses missing, malformed or older-than-3.0.3
+  notice only when the WSLc client is newer than 3.0.5; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3
   WSLc client and runtime versions, with the reason shown. Host, channel and Arm64
   gates apply; on Arm64, every WSLc operation remains unavailable.
   PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
