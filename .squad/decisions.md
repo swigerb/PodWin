@@ -712,6 +712,15 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   - **For S2 (not done here):** no localization, UI or resource change exists yet, `#57` stays gated. S2 must add a plan row for `PortMappingInvalid` and de-duplicate it against `PortHostPortOutOfRange` and `PortContainerPortOutOfRange` (a bad port otherwise shows two lines), use neutral wording for `CapabilityUnavailable` (its reasons include build, SDK package, runtime, architecture and channel), cover "invalid characters" for `CommandArgumentInvalid`, and show one message for an empty Name (`NameRequired` plus `NameInvalid`).
 - Evidence boundary: Core-only and harness-only evidence on x64; nothing ran against real WSLc, a native lane, ARM64 hardware or the Store.
 
+### 2026-12-16: #287 S2a landed: About-notes label parity and docs polish
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes)
+**Status:** Accepted
+
+- **What changed.** The fr-FR About note now quotes the exact resource label (« Non signalé »), the ja-JP note quotes the exact notice title ("WSLc" followed by a space), and the About-notes test anchors each label to its clause so the three S1 survivors are killed. The user guide's duplicated "PodWin-owned sessions and SDK routes:" bullet label became "SDK route requirements:", a new test keeps bullet labels distinct, and one doubled space in troubleshooting and one table row in the Store listing draft were corrected. No en-US resource, no `PodWinApprovedLocales`, no packaging and no Store-submission file changed. The new author (`6e0e58bf`) was not on the #284 roster; the S1 reviewer reviewed it. Full Core suite 7938/7938 at the reviewed head; both App builds clean.
+- **Open (non-blocking, planned 287-S2b):** a wrong second use of a label inside one clause still passes (only the first use is checked), and the distinct-label test misses a duplicate that differs only by capitalization or by a dash bullet.
+- The localized texts are not native-speaker reviewed and non-English packaging stays OFF (#57); nothing here proves a localized UI.
+
 ## Governance
 
 - All meaningful changes require team consensus
