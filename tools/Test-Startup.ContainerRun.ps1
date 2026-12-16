@@ -15,9 +15,15 @@
     })[0]
     if (-not $more) { throw "The $repository row did not expose its More button." }
     $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $run = Wait-ForUi { By-IdPrefix 'ImageRunAction_' } 'the Run image menu item'
-    $run.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Invoke-Button 'ImageRunAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ContainerRunDialog' } 'the Run image form'
+}
+
+function Initialize-ContainerRunForm($Scenario, [string] $Name) {
+    Open-ContainerRunDialog $Scenario.Image
+    $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
+    $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
+    if ($Scenario.ContainsKey('Port')) { Set-ContainerRunPort $Scenario.Port }
 }
 
 function Set-ContainerRunPort([int] $Port) {
@@ -29,28 +35,69 @@ function Set-ContainerRunPort([int] $Port) {
     }
 }
 
-function Assert-ContainerRunReview([string] $Reference, [string] $Name) {
+function Assert-ContainerRunReview($Scenario, [string] $Name) {
     $null = Wait-ForUi { By-Id 'ContainerRunReviewDialog' } 'the Run exact-target review'
-    foreach ($text in @($Reference, $Name,
+    $port = if ($Scenario.ContainsKey('Port')) {
+        (Get-ResourceValue 'ContainerRunPortExplicit') -f $Scenario.Port, $Scenario.Port
+    }
+    else { Get-ResourceValue 'ContainerRunPortNone' }
+    foreach ($text in @($Scenario.Image, $Name,
             (Get-ResourceValue 'ContainerRunCommandImageDefault'),
             (Get-ResourceValue 'ContainerRunNetworkBridged'),
-            (Get-ResourceValue 'ContainerRunPortNone'),
+            $port,
             (Get-ResourceValue 'ContainerRunConsentExplanation'))) {
         $null = Wait-ForUi { Visible-Name $text } "review text '$text'"
     }
 }
 
 function Get-ContainerRunDialogText {
-    $dialog = By-Id 'ContainerRunResultDialog'
-    if (-not $dialog) { return $null }
-    $names = foreach ($element in $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition)) { $element.Current.Name }
-    return ($names -join "`n")
+    try {
+        $dialog = By-Id 'ContainerRunResultDialog'
+        if (-not $dialog) { return $null }
+        $names = foreach ($element in $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)) { $element.Current.Name }
+        return ($names -join "`n")
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# Returns the owned:run-* entries of the smoke trace; it grows only when a Run is dispatched.
+function Get-ContainerRunCalls {
+    $status = Wait-ForUi {
+        try {
+            $title = By-Id 'PageTitle'
+            if ($title) { $title.Current.ItemStatus }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } 'the smoke trace'
+    if ($status -notmatch ';Trace=(?<trace>[^;]*);') { throw "The smoke trace was missing from: $status" }
+    return @($Matches['trace'] -split ',' | Where-Object { $_.StartsWith('owned:run-', [StringComparison]::Ordinal) })
+}
+
+function Assert-ContainerRunCalls([int] $Baseline, [string] $Step) {
+    Start-Sleep -Milliseconds 500
+    $calls = @(Get-ContainerRunCalls)
+    if ($calls.Count -ne $Baseline) {
+        throw "$Step changed state: $($calls.Count) owned:run calls, expected $Baseline ($($calls -join ','))."
+    }
+}
+
+function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
+    $calls = @(Get-ContainerRunCalls)
+    $dispatches = @($calls | Where-Object { $_ -ceq 'owned:run-list' }).Count
+    if ($dispatches -ne $Confirmed) {
+        throw "$Step dispatched $dispatches Run operations in total, expected $Confirmed ($($calls -join ','))."
+    }
+    return $calls.Count
 }
 
 function Assert-ContainerRunOutcome($Scenario) {
     $text = Wait-ForUi { Get-ContainerRunDialogText } "the $($Scenario.Name) outcome dialog"
-    foreach ($key in $Scenario.Keys) {
+    foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }
     $idPattern = [regex]::Escape(((Get-ResourceValue 'ContainerRunOutcomeContainerId') -split '\{0\}')[0]) + '[0-9a-f]{64}'
@@ -69,47 +116,51 @@ function Assert-ContainerRun {
     $prefix = 'example.invalid/podwin/'
     $scenarios = @(
         @{ Name = 'running'; Image = "${prefix}run-running:fixture"; Id = $true; Link = $false
-           Keys = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
+           Texts = 'ContainerRunOutcomeRunningTitle', 'ContainerRunOutcomeRunningMessage' },
         @{ Name = 'loopback link'; Image = "${prefix}run-loopback:fixture"; Id = $true; Link = $true; Port = 8080
-           Keys = 'ContainerRunOutcomeRunningTitle' },
+           Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'wildcard bind'; Image = "${prefix}run-wildcard:fixture"; Id = $true; Link = $false; Port = 8081
-           Keys = 'ContainerRunOutcomeRunningTitle' },
+           Texts = 'ContainerRunOutcomeRunningTitle' },
         @{ Name = 'quick exit'; Image = "${prefix}run-quick-exit:fixture"; Id = $true; Link = $false
-           Keys = 'ContainerRunOutcomeExitedQuicklyTitle' },
+           Texts = 'ContainerRunOutcomeExitedQuicklyTitle' },
         @{ Name = 'name conflict'; Image = "${prefix}run-name-conflict:fixture"; Id = $false; Link = $false
-           Keys = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
+           Texts = 'ContainerRunOutcomeCreateFailedTitle', 'ContainerRunOutcomeCreateNameConflictMessage' },
         @{ Name = 'port conflict'; Image = "${prefix}run-port-conflict:fixture"; Id = $true; Link = $false
-           Keys = 'ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage' },
-        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $false; Link = $false
-           Keys = 'ContainerRunOutcomeUnknownTitle', 'ContainerRunOutcomeUnknownMessage' },
+           Texts = 'ContainerRunOutcomeCreatedStartFailedTitle', 'ContainerRunOutcomeCreatedStartFailedMessage' },
+        @{ Name = 'session lost'; Image = "${prefix}run-session-lost:fixture"; Id = $true; Link = $false
+           Texts = 'ContainerRunOutcomeUnknownTitle', 'ContainerRunOutcomeUnknownMessage' },
         @{ Name = 'list images failure'; Image = "${prefix}run-list-failure:fixture"; Id = $false; Link = $false
-           Keys = 'ContainerRunOutcomeRefusedTitle', 'ContainerRunOutcomeRefusedUnclassifiedMessage' },
+           Texts = 'ContainerRunOutcomeRefusedTitle', 'ContainerRunOutcomeRefusedUnclassifiedMessage' },
         @{ Name = 'image changed'; Image = "${prefix}run-image-changed:fixture"; Id = $false; Link = $false
-           Keys = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' }
+           Texts = 'ContainerRunOutcomeImageChangedTitle', 'ContainerRunOutcomeImageChangedMessage' }
     )
     Select-Navigation 'NavigateImages' 'Images for the Run journey'
-    $name = 'smoke-run'
+    $baseline = 0
+    $confirmed = 0
     foreach ($scenario in $scenarios) {
-        Open-ContainerRunDialog $scenario.Image
-        $nameBox = Wait-ForUi { By-Id 'ContainerRunName' } 'the container name box'
-        $nameBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($name)
-        if ($scenario.Port) { Set-ContainerRunPort $scenario.Port }
+        $name = 'smoke-' + ($scenario.Name -replace ' ', '-')
+        Initialize-ContainerRunForm $scenario $name
         Invoke-Button 'ContainerRunReview'
-        Assert-ContainerRunReview $scenario.Image $name
+        Assert-ContainerRunReview $scenario $name
         Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
         $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Esc to close the review without effect'
-        Open-ContainerRunDialog $scenario.Image
+        Assert-ContainerRunCalls $baseline 'Esc on the review'
+        Initialize-ContainerRunForm $scenario $name
         Invoke-Button 'ContainerRunReview'
         Invoke-Button 'CloseButton'
         $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review without effect'
-        Open-ContainerRunDialog $scenario.Image
+        Assert-ContainerRunCalls $baseline 'Cancel on the review'
+        Initialize-ContainerRunForm $scenario $name
         Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
         $null = Wait-ForUi { -not (By-Id 'ContainerRunDialog') } 'Esc to close the form without effect'
-        Open-ContainerRunDialog $scenario.Image
-        if ($scenario.Port) { Set-ContainerRunPort $scenario.Port }
+        Assert-ContainerRunCalls $baseline 'Esc on the form'
+        Initialize-ContainerRunForm $scenario $name
         Invoke-Button 'ContainerRunReview'
+        Assert-ContainerRunReview $scenario $name
         Invoke-Button 'PrimaryButton'
         Assert-ContainerRunOutcome $scenario
+        $confirmed++
+        $baseline = Assert-ContainerRunDispatched $confirmed "Confirm of the $($scenario.Name) scenario"
     }
     Write-Host "PASS: Run review, Cancel and Esc, and $($scenarios.Count) honest outcomes completed against synthetic images."
 }
