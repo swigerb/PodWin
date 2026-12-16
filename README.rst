@@ -38,7 +38,7 @@ Features
 * Images: browse the inventory, view details, and pull images into the
   PodWin-owned session.
 * Volumes: filter, sort, inspect, and delete unused volumes in the connected
-  session. Delete requires consent and WSLc client 3.0.3 or later on x64 hosts
+  session. Delete requires consent and WSLc client 3.0.3 or later
   with Windows 11 build 22621 or later. Values stay redacted by default.
 * Create, reconnect to, check, and terminate the PodWin-owned session.
 * Read networks for the PodWin-owned session.

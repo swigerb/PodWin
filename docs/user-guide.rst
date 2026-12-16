@@ -555,7 +555,7 @@ session** or **Reconnect**, then a consented **Check state**) and requires a spe
 confirmation. When an external session is selected, **Open session controls** opens the
 session flyout; disconnect, create or reconnect the PodWin session, and check its state before
 reading networks. After a fresh connected inventory read, **Delete** is available for an
-unused, non-reserved network only on x64, Windows 11 build 22621 or later, in Direct
+unused, non-reserved network, Windows 11 build 22621 or later, in Direct
 or Store, with WSLc client 3.0.3 or later. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact

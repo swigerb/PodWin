@@ -1038,7 +1038,7 @@ Networks
 ~~~~~~~~
 
 The Networks page reads the owned session after a consented Check state read.
-Delete requires the exact target name to be confirmed, an x64 host, and WSLc CLI
+Delete requires the exact target name to be confirmed and WSLc CLI
 3.0.3 or later (the supported floor). Network creation and pruning
 remain unavailable. A connected read supplies fresh attachment evidence immediately
 before the Delete plan is executed.
