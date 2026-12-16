@@ -47,6 +47,52 @@ public sealed class WslcClientTests
     }
 
     [Theory]
+    [InlineData("0x80370102 HCS_E_SERVICE_NOT_AVAILABLE.", WslcCommandFailureKind.SessionVirtualMachineUnavailable)]
+    [InlineData("xHCS_E_SERVICE_NOT_AVAILABLE", WslcCommandFailureKind.Unknown)]
+    [InlineData("HCS_E_SERVICE_NOT_AVAILABLEx", WslcCommandFailureKind.Unknown)]
+    [InlineData("_HCS_E_SERVICE_NOT_AVAILABLE", WslcCommandFailureKind.Unknown)]
+    [InlineData("HCS_E_SERVICE_NOT_AVAILABLE_", WslcCommandFailureKind.Unknown)]
+    [InlineData("hcs_e_service_not_available", WslcCommandFailureKind.Unknown)]
+    [InlineData("", WslcCommandFailureKind.Unknown)]
+    [InlineData("unrelated stderr", WslcCommandFailureKind.Unknown)]
+    public async Task InventoryFailureClassificationRequiresWholeTokenInStderr(
+        string stderr, WslcCommandFailureKind expected)
+    {
+        var runner = new FakeRunner(new CommandResult(7, "", stderr));
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(
+            () => new WslcClient(runner).ReadInventoryAsync(new(1, "test"), CancellationToken.None));
+
+        Assert.Equal(7, failure.ExitCode);
+        Assert.Equal(expected, failure.FailureKind);
+    }
+
+    [Fact]
+    public async Task InventoryFailureDoesNotClassifyTokenFromStdout()
+    {
+        var runner = new FakeRunner(new CommandResult(
+            7, "HCS_E_SERVICE_NOT_AVAILABLE", "unrelated stderr"));
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(
+            () => new WslcClient(runner).ReadInventoryAsync(new(1, "test"), CancellationToken.None));
+
+        Assert.Equal(WslcCommandFailureKind.Unknown, failure.FailureKind);
+    }
+
+    [Fact]
+    public async Task LogCommandUsesTheSameStderrOnlyClassificationRule()
+    {
+        var runner = new FakeRunner(new CommandResult(
+            8, "", "HCS_E_SERVICE_NOT_AVAILABLE private log failure"));
+
+        var failure = await Assert.ThrowsAsync<WslcCommandException>(() =>
+            new WslcClient(runner).ReadLogsAsync(
+                new(1, "test"), new("container", "name", "image", "running", "", ""), CancellationToken.None));
+
+        Assert.Equal(WslcCommandFailureKind.SessionVirtualMachineUnavailable, failure.FailureKind);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData(" ")]
     [InlineData("--default")]
