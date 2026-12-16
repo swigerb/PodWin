@@ -101,6 +101,28 @@ public sealed class SessionLaunchVmUnavailableTests
     }
 
     [Fact]
+    public async Task LookAlikeServiceTokenKeepsGenericTextAndNoDiagnostic()
+    {
+        const string lookAlike = "XHCS_E_SERVICE_NOT_AVAILABLE";
+        await using var fixture = new PodWinInventoryFailureFixture(
+            PodWinInventoryFailureRoute.ImageList, failureStderr: lookAlike);
+        await WithDiagnosticsAsync(async (diagnostics, log) =>
+        {
+            var flow = CreateFlow(fixture, diagnostics);
+            flow.AuthorizeConsolidatedConnect();
+
+            var state = await flow.CreateAsync(fixture.Request, Accept, default);
+
+            Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, state);
+            Assert.Equal(LocalizationTests.English.GetString(
+                "SessionLaunchOutcomeUnknown"), flow.StatusText);
+            Assert.Equal(LocalizationTests.English.GetString(
+                "SessionLaunchOutcomeUnknownRecovery"), flow.RecoveryText);
+            Assert.Empty(log());
+        });
+    }
+
+    [Fact]
     public void SessionVmUnavailableCopyMatchesEveryApprovedLocale()
     {
         var expected = new Dictionary<string, (string Value, string Feature)>

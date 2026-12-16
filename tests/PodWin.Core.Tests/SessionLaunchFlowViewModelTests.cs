@@ -556,6 +556,102 @@ public sealed class SessionLaunchFlowViewModelTests
         Assert.NotNull(viewModel.RecoveryText);
     }
 
+    [Fact]
+    public async Task VmUnavailableFlagClearsBeforeChangedTargetCheck()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Failure = new WslcCommandException(
+                31, "HCS_E_SERVICE_NOT_AVAILABLE")
+        };
+        var viewModel = CreateViewModel(actions);
+        viewModel.AuthorizeConsolidatedConnect();
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchVmUnavailable"),
+            viewModel.StatusText);
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) =>
+            {
+                actions.Target = new RuntimeSession(30, target.Name);
+                return Task.FromResult(true);
+            }, default));
+
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"),
+            viewModel.StatusText);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+    }
+
+    [Fact]
+    public async Task LaunchStartClearsVmUnavailableBeforeGenericOutcome()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            LaunchOutcome = Success(target),
+            ObservationFactory = _ => Task.FromException<SessionState>(
+                new WslcCommandException(31, "HCS_E_SERVICE_NOT_AVAILABLE"))
+        };
+        var viewModel = CreateViewModel(actions);
+        viewModel.AuthorizeConsolidatedConnect();
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchVmUnavailable"),
+            viewModel.StatusText);
+
+        actions.LaunchOutcome = new(
+            SessionLaunchFailureKind.OutcomeUnknown, null, "generic");
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default));
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"),
+            viewModel.StatusText);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+    }
+
+    [Fact]
+    public async Task SuccessfulRetryClearsVmUnavailableBeforeLaterGenericOutcome()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs")
+            .ReplaceLineEndings("\n");
+        Assert.Contains(
+            "orSessionLaunchFlowState.ReadyForObservation:sessionVmUnavailable=false;",
+            string.Concat(source.Where(character => !char.IsWhiteSpace(character))),
+            StringComparison.Ordinal);
+
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Failure = new WslcCommandException(
+                31, "HCS_E_SERVICE_NOT_AVAILABLE")
+        };
+        var viewModel = CreateViewModel(actions);
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchVmUnavailable"),
+            viewModel.StatusText);
+
+        actions.Failure = null;
+        actions.Observation = SessionState.Running;
+        Assert.Equal(SessionLaunchFlowState.Running,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+        Assert.Null(viewModel.RecoveryText);
+
+        actions.Observation = SessionState.Unknown;
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"),
+            viewModel.StatusText);
+        Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+    }
+
     [Theory]
     [InlineData("refused")]
     [InlineData("io")]

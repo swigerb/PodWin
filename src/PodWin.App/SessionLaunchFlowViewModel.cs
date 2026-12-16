@@ -501,6 +501,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
+            sessionVmUnavailable = false;
             if (Target != target)
             {
                 state = SessionState.Unknown;
@@ -510,7 +511,6 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             }
 
             stateUncertain = true;
-            sessionVmUnavailable = false;
             NotifyState();
             SetFlowState(action == SessionLaunchAction.Observe
                 ? SessionLaunchFlowState.Observing : SessionLaunchFlowState.Terminating);
