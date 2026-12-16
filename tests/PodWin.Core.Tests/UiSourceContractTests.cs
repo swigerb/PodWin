@@ -524,6 +524,9 @@ public sealed class UiSourceContractTests
     {
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
             .ReplaceLineEndings("\n");
+        var viewModel = SourceTree.Read(
+            @"src\PodWin.Presentation\ContainersViewModel.Mutations.cs")
+            .ReplaceLineEndings("\n");
         var mutation = Assert.Single(Regex.Matches(source,
             @"private Task MutateContainerAsync\(.*?(?=\n    private )",
             RegexOptions.Singleline)).Value;
@@ -544,6 +547,12 @@ public sealed class UiSourceContractTests
         Assert.DoesNotContain("viewModel.Containers.Apply(", apply, StringComparison.Ordinal);
         Assert.DoesNotContain("SetNotice(", apply, StringComparison.Ordinal);
         Assert.DoesNotContain("ShellConnected", apply, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (mutationSession != session || inventorySession != session)\n" +
+            "                throw new InvalidOperationException(\"The connected session changed during refresh.\");\n" +
+            "            publishRefreshedInventory?.Invoke(refreshed);",
+            viewModel,
+            StringComparison.Ordinal);
     }
 
     [Fact]
