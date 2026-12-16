@@ -23,6 +23,8 @@ public sealed class TranslatedConsentAndAllowlistTests
         "443", "TLS", "HTTPS", "UTF-8", "PodWin", "127.0.0.1", "sha256", "MCP", "WSLc",
     ];
 
+    private static readonly string[] allLocales = ["de-DE", "es-ES", "fr-FR", "ja-JP"];
+
     public static TheoryData<string> Locales => ["de-DE", "es-ES", "fr-FR", "ja-JP"];
 
     // Negation or limiting words each safety string keeps, per locale (de, es, fr, ja). A reviewed
@@ -97,7 +99,7 @@ public sealed class TranslatedConsentAndAllowlistTests
     {
         var english = Load("en-US");
         var keys = ScopeKeys(english);
-        var locales = new[] { "de-DE", "es-ES", "fr-FR", "ja-JP" }.ToDictionary(l => l, Load);
+        var locales = allLocales.ToDictionary(l => l, Load);
         var copies = new List<string>();
         foreach (var key in keys)
         {
