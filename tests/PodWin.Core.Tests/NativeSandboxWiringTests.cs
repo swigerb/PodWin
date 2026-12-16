@@ -504,6 +504,50 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("class SdkSandboxOwner ", text);
     }
 
+    // Structural pin, not behavioral: SdkSandboxOwner is not compiled into this project and the
+    // post-storage path needs the SDK. Callers see the arm only as the inner exception type or
+    // HResult of SessionOwnerException.
+    [Fact]
+    public void PostStorageRefusalArmsMapChannelToNotSupportedAndCapabilityToInvalidOperationSourceOnly()
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs"), @"\s+", " ");
+        var channel = Segment(text,
+            "if (!channelCapabilities.SupportsAgentSandboxes)", "var context = CapabilityContext();");
+        Assert.Contains("ThrowUnavailable(", channel);
+        Assert.Contains("postStorageChannelRefusal: true", channel);
+        Assert.DoesNotContain("postStorageChannelRefusal: false", channel);
+        var capability = Segment(text,
+            "private static void RequireCapabilities(", "private static void ThrowUnavailable(");
+        Assert.Contains("ThrowUnavailable(", capability);
+        Assert.Contains("postStorageChannelRefusal: false", capability);
+        Assert.DoesNotContain("postStorageChannelRefusal: true", capability);
+        var arms = Segment(text,
+            "private static void ThrowUnavailable(", "throw new SandboxCapabilityUnavailableException(message)");
+        Assert.Contains(
+            "if (!preStorage) throw postStorageChannelRefusal ? new NotSupportedException(message) "
+            + ": new InvalidOperationException(message);",
+            arms);
+        foreach (var literal in new[]
+        {
+            "postStorageChannelRefusal: true", "postStorageChannelRefusal: false",
+            "new NotSupportedException(", "new InvalidOperationException(",
+        })
+            Assert.True(
+                System.Text.RegularExpressions.Regex.Count(
+                    text, System.Text.RegularExpressions.Regex.Escape(literal)) == 1,
+                $"{literal} must occur exactly once so no decoy or second throw site can hide an arm change.");
+    }
+
+    private static string Segment(string text, string start, string end)
+    {
+        var startIndex = text.IndexOf(start, StringComparison.Ordinal);
+        Assert.True(startIndex >= 0, $"Missing '{start}'.");
+        var endIndex = text.IndexOf(end, startIndex, StringComparison.Ordinal);
+        Assert.True(endIndex >= 0, $"Missing '{end}' after '{start}'.");
+        return text[startIndex..endIndex];
+    }
+
     private static string ReadRepoFile(params string[] segments)
     {
         var relative = string.Join(Path.DirectorySeparatorChar, segments);
