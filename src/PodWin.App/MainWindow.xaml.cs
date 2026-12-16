@@ -1681,9 +1681,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var flowIdle = canUseRuntime && !sessionFlow.IsBusy;
         var launchable = channelCapabilities.SupportsOwnedSessions && flowIdle &&
             sessionFlow.Target is null && viewModel.Environment?.MeetsBaseline == true;
-        CreateOwnedSessionButton.IsEnabled = launchable;
-        RemoveEmptySessionRootButton.IsEnabled = launchable;
-        ReconnectOwnedSessionButton.IsEnabled = launchable;
+        CreateOwnedSessionButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.None;
+        RemoveEmptySessionRootButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.EmptyPrivateRoot;
+        ReconnectOwnedSessionButton.IsEnabled = launchable &&
+            sessionFlyout.RetainedSessionState == RetainedSessionProbeResult.Reusable;
         CheckAgainButton.IsEnabled = canUseRuntime;
         var hasTarget = flowIdle && sessionFlow.Target is not null;
         ObserveOwnedSessionButton.IsEnabled = hasTarget;

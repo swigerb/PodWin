@@ -126,7 +126,7 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreEnablesOwnedSessionCreateAndReconnectControls()
+    public void StoreExposesOnlyTheApplicableOwnedSessionControl()
     {
         Assert.True(PodWinChannelCapabilities.Store.SupportsOwnedSessions);
         var input = new SessionStatusInput(
@@ -136,7 +136,12 @@ public sealed class StoreReadinessTests
         var state = SessionFlyoutState.Calculate(input, LocalizationTests.English);
 
         Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Create));
-        Assert.True(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        Assert.False(state.Actions.IsVisible(SessionFlyoutAction.Reconnect));
+        var retained = SessionFlyoutState.Calculate(
+            input with { RetainedSession = RetainedSessionProbeResult.Reusable },
+            LocalizationTests.English);
+        Assert.False(retained.Actions.IsVisible(SessionFlyoutAction.Create));
+        Assert.True(retained.Actions.IsVisible(SessionFlyoutAction.Reconnect));
         var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
         Assert.Contains(
             "channelCapabilities.SupportsOwnedSessions && flowIdle",

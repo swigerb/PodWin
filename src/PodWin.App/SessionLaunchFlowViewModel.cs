@@ -12,20 +12,34 @@ public enum SessionDiscoveryState { NotStarted, Discovering, Failed, Succeeded }
 internal static class RetainedSessionRequestResolver
 {
     public static SessionCreationRequest Resolve(
+        ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest) =>
+        ResolveWithStatus(storage, settings, legacyRequest).Request;
+
+    public static RetainedSessionRequestResolution ResolveWithStatus(
         ISessionStorage storage, SettingsViewModel settings, SessionCreationRequest legacyRequest)
     {
         try
         {
-            return storage.ReadRetainedSessionRequest()
-                ?? settings.CurrentOwnedSession(legacyRequest);
+            return new(
+                storage.ReadRetainedSessionRequest() ?? settings.CurrentOwnedSession(legacyRequest),
+                false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and
             not AccessViolationException and not StackOverflowException)
         {
-            return settings.CurrentOwnedSession(legacyRequest);
+            return new(settings.CurrentOwnedSession(legacyRequest), true);
         }
     }
+
+    public static RetainedSessionProbeOutcome NormalizeProbeOutcome(
+        RetainedSessionProbeOutcome outcome, bool storageReadFailed) =>
+        outcome.State == RetainedSessionProbeResult.None && storageReadFailed
+            ? new(RetainedSessionProbeResult.Unknown, null)
+            : outcome;
 }
+
+internal readonly record struct RetainedSessionRequestResolution(
+    SessionCreationRequest Request, bool StorageReadFailed);
 
 public enum SessionLaunchFlowState
 {

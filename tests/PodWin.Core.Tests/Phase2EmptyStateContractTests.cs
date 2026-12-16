@@ -73,6 +73,29 @@ public sealed class Phase2EmptyStateContractTests
                 "ReconnectOwnedSessionButton").Select(call => call.Value).ToArray());
     }
 
+    [Theory]
+    [InlineData(RetainedSessionProbeResult.None, SessionFlyoutAction.Create)]
+    [InlineData(RetainedSessionProbeResult.Reusable, SessionFlyoutAction.Reconnect)]
+    [InlineData(RetainedSessionProbeResult.EmptyPrivateRoot, SessionFlyoutAction.RemoveEmptyRoot)]
+    public void RetainedStateExposesOnlyItsApplicableOwnedSessionAction(
+        RetainedSessionProbeResult retained,
+        SessionFlyoutAction expected)
+    {
+        var input = new SessionStatusInput(
+            null, false, ContainerInventoryState.Unknown, null, false,
+            SessionState.Unknown, SessionStatusOperation.None, false, false,
+            false, false, true, true, true, retained);
+        var actions = SessionFlyoutActions.For(input);
+        SessionFlyoutAction[] owned =
+        [
+            SessionFlyoutAction.Create,
+            SessionFlyoutAction.RemoveEmptyRoot,
+            SessionFlyoutAction.Reconnect
+        ];
+
+        Assert.Equal([expected], actions.Primary.Where(owned.Contains));
+    }
+
     [Fact]
     public void ConnectActionIsVisibleOnlyWhenInventoryIsNotConnected()
     {
