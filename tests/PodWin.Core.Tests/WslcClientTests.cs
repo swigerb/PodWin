@@ -48,6 +48,10 @@ public sealed class WslcClientTests
 
     [Theory]
     [InlineData("0x80370102 HCS_E_SERVICE_NOT_AVAILABLE.", WslcCommandFailureKind.SessionVirtualMachineUnavailable)]
+    [InlineData("XHCS_E_SERVICE_NOT_AVAILABLE HCS_E_SERVICE_NOT_AVAILABLE",
+        WslcCommandFailureKind.SessionVirtualMachineUnavailable)]
+    [InlineData("HCS_E_SERVICE_NOT_AVAILABLE", WslcCommandFailureKind.SessionVirtualMachineUnavailable)]
+    [InlineData("HCS_E_SERVICE_NOT_AVAILABLE\n", WslcCommandFailureKind.SessionVirtualMachineUnavailable)]
     [InlineData("xHCS_E_SERVICE_NOT_AVAILABLE", WslcCommandFailureKind.Unknown)]
     [InlineData("HCS_E_SERVICE_NOT_AVAILABLEx", WslcCommandFailureKind.Unknown)]
     [InlineData("_HCS_E_SERVICE_NOT_AVAILABLE", WslcCommandFailureKind.Unknown)]
@@ -71,7 +75,7 @@ public sealed class WslcClientTests
     public async Task InventoryFailureDoesNotClassifyTokenFromStdout()
     {
         var runner = new FakeRunner(new CommandResult(
-            7, "HCS_E_SERVICE_NOT_AVAILABLE", "unrelated stderr"));
+            7, "HCS_E_SERVICE_NOT_AVAILABLE ", "unrelated stderr"));
 
         var failure = await Assert.ThrowsAsync<WslcCommandException>(
             () => new WslcClient(runner).ReadInventoryAsync(new(1, "test"), CancellationToken.None));
