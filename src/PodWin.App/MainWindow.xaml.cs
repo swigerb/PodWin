@@ -961,10 +961,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return RunOperationAsync(async token =>
         {
             var context = ContainerCapabilityContext();
+            var session = connectedSession;
             viewModel.Containers.SetManagedContainerIds(
                 pages.AgentSandboxes.Items.Select(item => item.ContainerId));
             viewModel.Containers.SetMutationContext(
-                connectedSession, connectedSession, context);
+                session, session, context);
             await viewModel.Containers.MutateAsync(
                 row,
                 action,
@@ -977,11 +978,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                         capabilities, cancellation),
                 readToken =>
                 {
-                    if (connectedSession is not { } session)
+                    if (session is null)
                         throw new InvalidOperationException();
                     return connection.RefreshAsync(session, readToken);
                 },
-                token);
+                token,
+                refreshed =>
+                {
+                    if (connectedSession == session)
+                        ApplyContainerMutationInventory(refreshed);
+                });
         });
     }
 
@@ -1414,6 +1420,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             snapshot.Containers.Count == 0
                 ? strings.GetString("ShellConnectedEmpty")
                 : strings.GetString("ShellConnectedMessage"));
+        var snapshotText = SnapshotText.Text;
+        if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
+            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            ScheduleSnapshotAnnouncement(snapshotText);
+    }
+
+    private void ApplyContainerMutationInventory(Inventory snapshot)
+    {
+        var previousSnapshotText = SnapshotText.Text;
+        inventory = snapshot;
+        viewModel.Images.SetMutationContext(
+            snapshot, connectedSession!, VolumeCapabilityContext());
+        viewModel.Images.Apply(
+            snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
+        viewModel.EnvironmentPage.ApplyInventory(
+            connectedSession, snapshot, viewModel.Containers.InventoryState);
+        ApplySessionStatus();
         var snapshotText = SnapshotText.Text;
         if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
             !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))

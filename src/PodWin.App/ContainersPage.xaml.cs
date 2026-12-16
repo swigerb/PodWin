@@ -503,6 +503,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         await Task.Yield();
         await pages.MutateContainerAsync(row, action, XamlRoot);
+        RestoreFocusAfterRemovedContainer(row, action);
     }
 
     private async void Details_Click(object sender, RoutedEventArgs e)
@@ -546,10 +547,14 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         {
             RequestedTheme = ActualTheme
         }, dialog => dialog.SelectSection(section), pages.AppLifetimeToken);
-        if (ViewModel.TakeRequestedMutation(row) is { } action &&
+        var requestedMutation = ViewModel.TakeRequestedMutation(row);
+        if (requestedMutation is { } action &&
             !pages.AppLifetimeToken.IsCancellationRequested &&
             ViewModel.CanMutate(row, action))
+        {
             await pages.MutateContainerAsync(row, action, XamlRoot);
+        }
+        RestoreFocusAfterRemovedContainer(row, requestedMutation);
         if (!pages.AppLifetimeToken.IsCancellationRequested &&
             XamlRoot is { } root &&
             root.Content is FrameworkElement content &&
@@ -557,6 +562,26 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             openerStillCurrent() &&
             opener.FocusState == FocusState.Unfocused)
             opener.Focus(FocusState.Programmatic);
+    }
+
+    private void RestoreFocusAfterRemovedContainer(
+        ContainerSummary row, ContainerMutationAction? action)
+    {
+        if (action != ContainerMutationAction.Delete || FindItemByIdentity(row.Id) is not null)
+            return;
+        if (TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList))
+            return;
+    }
+
+    private static bool TryFocus(Control target)
+    {
+        if (target.IsLoaded && target.IsEnabled &&
+            target.Visibility == Visibility.Visible)
+        {
+            target.Focus(FocusState.Programmatic);
+            return true;
+        }
+        return false;
     }
 
     private void CopyRowId_Click(object sender, RoutedEventArgs e)

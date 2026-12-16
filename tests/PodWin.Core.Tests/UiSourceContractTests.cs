@@ -520,6 +520,33 @@ public sealed class UiSourceContractTests
     }
 
     [Fact]
+    public void ContainerMutationRefreshAppliesFullInventoryInMainWindow()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var mutation = Assert.Single(Regex.Matches(source,
+            @"private Task MutateContainerAsync\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+        var apply = Assert.Single(Regex.Matches(source,
+            @"private void ApplyContainerMutationInventory\(.*?(?=\n    private )",
+            RegexOptions.Singleline)).Value;
+
+        Assert.Contains("var session = connectedSession;", mutation, StringComparison.Ordinal);
+        Assert.Contains("refreshed =>", mutation, StringComparison.Ordinal);
+        Assert.Contains("if (connectedSession == session)", mutation, StringComparison.Ordinal);
+        Assert.Contains("ApplyContainerMutationInventory(refreshed);", mutation, StringComparison.Ordinal);
+        Assert.DoesNotContain("ApplyInventory(refreshed)", mutation, StringComparison.Ordinal);
+        Assert.Contains("inventory = snapshot;", apply, StringComparison.Ordinal);
+        Assert.Contains("viewModel.Images.Apply(", apply, StringComparison.Ordinal);
+        Assert.Contains("viewModel.EnvironmentPage.ApplyInventory(", apply, StringComparison.Ordinal);
+        Assert.Contains("ApplySessionStatus();", apply, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(apply, @"ScheduleSnapshotAnnouncement\(", RegexOptions.CultureInvariant));
+        Assert.DoesNotContain("viewModel.Containers.Apply(", apply, StringComparison.Ordinal);
+        Assert.DoesNotContain("SetNotice(", apply, StringComparison.Ordinal);
+        Assert.DoesNotContain("ShellConnected", apply, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PageDescriptionWrapsUnderTheTitleInThePageHeader()
     {
         var shell = LoadSources()["MainWindow.xaml"];
