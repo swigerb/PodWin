@@ -399,6 +399,37 @@ changed.
 operation settles. Partial layers, or even a completed image, may remain, so refresh
 inventory before you retry. Image removal and registry sign-in are not available.
 
+Try an image in a sandbox
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Try in sandbox** is an action in the row menu of an image that has a pullable
+repository tag or repository digest. A local image ID is not a pull reference. This is a
+trial that you start yourself. It is separate from MCP: it works with the MCP listener off
+and needs no MCP setup. For agent-driven sandboxes, see the MCP integration guide.
+
+**The action stays unavailable, with its reason shown, until PodWin observes a qualified
+native runtime. In this release it is unavailable on real hosts.** This section describes
+what the flow shows once it can run. It does not mean the flow can run today.
+
+Before anything is created, a consent dialog names:
+
+* the network pull of the exact image reference into a separate sandbox session. The
+  Images cache is not reused;
+* the fixed command ``cat /etc/os-release``, with output kept in memory only;
+* workload networking set to deny all;
+* a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
+* a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
+
+Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
+
+The result dialog shows the observed exit code and the bounded standard output and
+standard error. Output that reaches a limit is marked truncated. A command that runs past
+its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
+requested but not yet confirmed, or that the stop was confirmed.
+
+Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
+Cleaning it up needs its own separate consent.
+
 Run an image as a container
 ---------------------------
 

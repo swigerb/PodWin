@@ -10,6 +10,9 @@ discovery file, saved credential, automatic App launch, or startup listener.
 The protocol version is ``2025-11-25``, implemented with the official
 ModelContextProtocol 2.4.0 SDK.
 
+The human **Try an image in a sandbox** flow is separate from MCP and needs none of
+this setup; see the Images section of the user guide.
+
 Sidecar by channel
 ------------------
 
