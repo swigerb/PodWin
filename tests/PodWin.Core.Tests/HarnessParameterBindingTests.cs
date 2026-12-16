@@ -95,7 +95,11 @@ public sealed class HarnessParameterBindingTests
             Invalid("-TitleBar -DialogGeometry"),
             Invalid("-ContainerRun -Arm64"),
             Invalid("-ContainerRun -ContainerActions"),
-            Invalid("-ContainerRun -PseudoLocale")
+            Invalid("-ContainerRun -PseudoLocale"),
+            Invalid("-ContainerRun -ContainerStart"),
+            Invalid("-ContainerRun -OwnedSession"),
+            Invalid("-ContainerRun -ImagePull"),
+            Invalid("-ContainerRun -Volumes")
         };
 
         var script = """

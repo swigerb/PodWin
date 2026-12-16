@@ -232,7 +232,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         }
 
         string code = CodeOnly(script);
-        Assert.Equal(1, Regex.Count(code, @"Invoke-Button 'PrimaryButton'"));
+        Assert.Equal(1, Regex.Count(loop, @"Invoke-Button 'PrimaryButton'"));
         Assert.Equal(2, Regex.Count(code, @"\[uint16\] 0x1B"));
         Assert.Equal(4, Regex.Count(loop, @"Initialize-ContainerRunForm \$scenario \$name"));
         Assert.Equal(1, Regex.Count(code, @"Open-ContainerRunDialog \$"));
@@ -416,10 +416,106 @@ public sealed class NativeSmokeRunJourneyContractTests
         string workflow = ReadRepoFile(".github", "workflows", "build-and-test.yml").ReplaceLineEndings("\n");
         var job = Regex.Match(workflow, @"(?ms)^  native-smoke:\n.*?(?=^  [a-z-]+:\n|\z)").Value;
 
-        Assert.Contains("if: github.event_name == 'workflow_dispatch'", job, StringComparison.Ordinal);
+        // Only the job header (before steps:) counts; a step-level if must not satisfy the dispatch-only gate.
+        string header = job[..job.IndexOf("\n    steps:\n", StringComparison.Ordinal)];
+        Assert.Matches(@"(?m)^    if: github\.event_name == 'workflow_dispatch'$", header);
         Assert.Equal(1, Regex.Count(workflow, "ContainerRun"));
         Assert.Equal(1, Regex.Count(job, @"(?m)^\s+'-ContainerRun'$"));
         Assert.Equal(Regex.Count(workflow, @"Test-Startup\.ps1"), Regex.Count(job, @"Test-Startup\.ps1"));
+    }
+
+    [Fact]
+    public void ContainerRunIsTheLastScenarioInTheWorkflowListBecauseItHasNeverRunNatively()
+    {
+        string workflow = ReadRepoFile(".github", "workflows", "build-and-test.yml").ReplaceLineEndings("\n");
+        var list = Regex.Match(workflow, @"\$scenarios = @\(\n(?<items>(?:\s+'-[A-Za-z0-9]+'\n)+)\s+\)").Groups["items"].Value;
+        var items = Regex.Matches(list, @"'(-[A-Za-z0-9]+)'").Select(match => match.Groups[1].Value).ToArray();
+
+        Assert.NotEmpty(items);
+        Assert.Equal("-ContainerRun", items[^1]);
+        Assert.Equal(1, items.Count(item => item == "-ContainerRun"));
+        Assert.Contains("-Arm64", items);
+    }
+
+    [Fact]
+    public void TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
+    {
+        string startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
+        var branch = Regex.Match(startup, @"elseif \((?<condition>[^{]*?)\)\s*\{\s*\$exitTitle = ");
+
+        Assert.True(branch.Success, "The owned-session exit consent branch was not found.");
+        Assert.Contains("$ContainerRun", branch.Groups["condition"].Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void JourneyCreatesAndConnectsTheOwnedSessionBeforeNavigatingToImages()
+    {
+        string script = Script();
+        string journey = FunctionBody(script, "Assert-ContainerRun");
+        string navigation = "Select-Navigation 'NavigateImages'";
+        var setup = Regex.Match(script, @"(?ms)^function (?<name>Connect-[A-Za-z]+)\b.*?^}");
+
+        Assert.True(setup.Success, "The journey has no owned-session setup function.");
+        int call = journey.IndexOf(setup.Groups["name"].Value, StringComparison.Ordinal);
+        Assert.True(call >= 0, "Assert-ContainerRun never calls the owned-session setup.");
+        Assert.True(call < journey.IndexOf(navigation, StringComparison.Ordinal),
+            "The owned session must be created and connected before the journey navigates to Images.");
+        int cursor = 0;
+        foreach (string step in new[]
+        {
+            "Open-SessionFlyout", "Invoke-Button 'CreateOwnedSessionButton'", "Continue-DefaultSessionSetup",
+            "SessionLaunchCreateConnectTitle", "Invoke-Button 'PrimaryButton'", "Assert-RunningOwnedSessionFlyout",
+            "Close-SessionFlyout"
+        })
+        {
+            int found = setup.Value.IndexOf(step, cursor, StringComparison.Ordinal);
+            Assert.True(found >= 0, $"The owned-session setup is missing or misorders: {step}");
+            cursor = found + step.Length;
+        }
+    }
+
+    [Fact]
+    public async Task JourneyConnectsTheSessionFirstAndStopsWhenTheSetupThrowsInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = FunctionBody(script, "Assert-ContainerRun");
+        foreach (var setup in Regex.Matches(script, @"(?ms)^function Connect-[A-Za-z]+\b.*?^}"))
+            functions += "\n" + setup;
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-setup-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, setupHarness + "\n" + functions + "\n" + setupCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Equal(expectedSetupBehavior, ParseResults(output));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task HostRunnerKillsTheWholeProcessTreeWhenTheChildTimesOut()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-hang-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, "Start-Sleep -Seconds 600\n", new System.Text.UTF8Encoding(true));
+        try
+        {
+            int started = 0;
+            await Assert.ThrowsAsync<TimeoutException>(() =>
+                RunHostAsync(PowerShellHosts()[0], path, TimeSpan.FromSeconds(3), id => started = id));
+
+            Assert.NotEqual(0, started);
+            using var process = System.Diagnostics.Process.GetProcesses().FirstOrDefault(item => item.Id == started);
+            Assert.True(process is null || process.HasExited, "The timed-out PowerShell child was left running.");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -450,30 +546,10 @@ public sealed class NativeSmokeRunJourneyContractTests
         File.WriteAllText(path, behaviorHarness + "\n" + functions + "\n" + behaviorCases, new System.Text.UTF8Encoding(true));
         try
         {
-            string windows = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-                "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
-            string pwsh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
-                "PowerShell", "7", "pwsh.exe");
-            var hosts = new[] { windows, pwsh }.Where(File.Exists).ToArray();
-            if (hosts.Length == 0)
-                return;
-            foreach (string host in hosts)
+            foreach (string host in PowerShellHosts())
             {
-                var start = new System.Diagnostics.ProcessStartInfo(host)
-                {
-                    RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
-                    CreateNoWindow = true
-                };
-                foreach (string argument in hostArguments.Append(path))
-                    start.ArgumentList.Add(argument);
-                using var process = System.Diagnostics.Process.Start(start)!;
-                var error = process.StandardError.ReadToEndAsync();
-                string output = process.StandardOutput.ReadToEnd();
-                Assert.True(process.WaitForExit(60_000), host);
-                Assert.True(process.ExitCode == 0, $"{host}: {output}{await error}");
-                var results = output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
-                    .Select(line => line.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts[1]);
-                Assert.Equal(expectedBehavior, results);
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Equal(expectedBehavior, ParseResults(output));
             }
         }
         finally
@@ -481,6 +557,100 @@ public sealed class NativeSmokeRunJourneyContractTests
             File.Delete(path);
         }
     }
+
+    private static string[] PowerShellHosts()
+    {
+        string windows = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        Assert.True(File.Exists(windows), $"Windows PowerShell 5.1 is required for the journey behavior tests: {windows}");
+        string? pwsh = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty)
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(directory => Path.Combine(directory, "pwsh.exe")).FirstOrDefault(File.Exists);
+        Assert.True(pwsh is not null, "pwsh.exe (PowerShell 7) was not found on PATH; install it to run the journey behavior tests.");
+        return [windows, pwsh];
+    }
+
+    private static Dictionary<string, string> ParseResults(string output) =>
+        output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts[1]);
+
+    private static async Task<string> RunHostAsync(string host, string path, TimeSpan timeout, Action<int>? started = null)
+    {
+        var start = new System.Diagnostics.ProcessStartInfo(host)
+        {
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        foreach (string argument in hostArguments.Append(path))
+            start.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(start)!;
+        started?.Invoke(process.Id);
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(timeout);
+        try
+        {
+            await process.WaitForExitAsync(cancellation.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            throw new TimeoutException($"{host} did not finish within {timeout.TotalSeconds:0} seconds.");
+        }
+        string text = await output;
+        Assert.True(process.ExitCode == 0, $"{host}: {text}{await error}");
+        return text;
+    }
+
+    private static readonly Dictionary<string, string> expectedSetupBehavior = new(StringComparer.Ordinal)
+    {
+        ["setup-order"] = "Open-SessionFlyout|Invoke-Button:CreateOwnedSessionButton|Continue-DefaultSessionSetup|" +
+            "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages",
+        ["setup-throws"] = "THREW:setup boom;navigated=False",
+        ["connect-assert-throws"] = "THREW:not running;navigated=False"
+    };
+
+    private const string setupHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $script:calls = @()
+        $script:throwIn = ''
+        function Step($name) {
+            $script:calls += $name
+            if ($script:throwIn -eq $name) { throw 'setup boom' }
+        }
+        function Open-SessionFlyout { Step 'Open-SessionFlyout' }
+        function Invoke-Button([string] $Id, [switch] $Prefix, [switch] $Popup) { Step "Invoke-Button:$Id" }
+        function Continue-DefaultSessionSetup([string] $Description) { Step 'Continue-DefaultSessionSetup' }
+        function Assert-RunningOwnedSessionFlyout([string] $Description, [string] $Text) {
+            $script:calls += 'Assert-RunningOwnedSessionFlyout'
+            if ($script:throwIn -eq 'Assert-RunningOwnedSessionFlyout') { throw 'not running' }
+        }
+        function Close-SessionFlyout { Step 'Close-SessionFlyout' }
+        function Get-ResourceValue([string] $Key) { "[$Key]{0}" }
+        function Visible-Name($text) { $true }
+        function By-Id($id) { $true }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) { & $Block }
+        function Select-Navigation([string] $Id, [string] $What) {
+            $script:calls += "Select-Navigation:$Id"
+            throw 'STOP-AT-NAVIGATION'
+        }
+        """;
+
+    private const string setupCases = """
+        function Case($name, [string] $throwIn) {
+            $script:calls = @()
+            $script:throwIn = $throwIn
+            $result = 'COMPLETED'
+            try { Assert-ContainerRun } catch { $result = "THREW:$($_.Exception.Message)" }
+            if ($result -eq 'THREW:STOP-AT-NAVIGATION') { $result = $script:calls -join '|' }
+            else { $result = "$result;navigated=$([bool] ($script:calls -like 'Select-Navigation*'))" }
+            Write-Output "$name=$result"
+        }
+        Case 'setup-order' ''
+        Case 'setup-throws' 'Continue-DefaultSessionSetup'
+        Case 'connect-assert-throws' 'Assert-RunningOwnedSessionFlyout'
+        """;
 
     private static readonly string[] behaviorFunctions =
     [
