@@ -754,6 +754,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Open (non-blocking, harness backlog under #293):** a folder name of three or more words still prints its trailing words; `\\host\Users\bob` and `\\?\UNC\host\c$\Users\bob` are not collapsed; a profile outside `C:\Users` shows its root folder; an other-user path before a CRLF in mid-message needs a pin; the 248 comment is misleading.
 - The record is local-only evidence for a human to review before sharing; nothing here claims complete anonymization. No native lane or real WSLc ran.
 
+### 2026-12-16: #57 L1 landed: consent, allowlist and trial strings translated in de-DE, es-ES, fr-FR and ja-JP
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The 412 values that still shipped in English in the four non-English locales (de-DE 104, es-ES 103, fr-FR 102, ja-JP 103) are translated: the Human sandbox trial consent dialog and its controls, the sandbox destination allowlist including the wildcard trust warning and Deny all, the Images trial and image-try text, `SessionLaunchNotQualified`, and the German `SensitiveValueRedacted` marker. Values only: en-US, key names, XAML, code, Contracts and `PodWinApprovedLocales` (still en-US only) are unchanged; all five files keep 2,051 identical keys, BOM and CRLF. A new test file pins that each in-scope value is translated, tokens and placeholders survive, counted negations are exact, and five consent controls per locale match reviewed text. Author: PodWin Builder session `d9075c4c`; 68 of 68 author mutants killed; the full Core suite passed 8126/8126 for author and reviewer; both App builds are clean.
+- **Translation check (owner D1: free engines).** The reviewer read every safety, consent, negation and quantifier sentence word by word in all four locales and back-translated all 412 values with Bing Translator web (412/412) and offline Argos (412/412), plus MyMemory for 32 safety strings. Google Translate was CAPTCHA-blocked and returned nothing; DeepL and LibreTranslate were not tried. No inversion, dropped negation, softened warning or wrong button verb. The claim is machine-verified and agent-reviewed, not native-speaker reviewed.
+- **Open (non-blocking, goes into #57 L2 to L4):** German `HumanSandboxTrialCanceledBeforeExecute` subject and `HumanSandboxTrialValueDenyAll` wording; es and fr "aplicación/application de red" can read as "network application"; fr gendered "vous seul"; long es, fr and de labels need a 200% text check; the reviewer's 10 surviving mutants (verb polarity, moved negation, actor swap, quantifier, fr ne…que, substring token matches) call for full safety-sentence pins and word-bounded token checks.
+- Evidence boundary: resource, test and build level on x64 only. No running UI, Narrator, 200% text, high contrast, wrapping, ARM64 or real WSLc was exercised; no locale is enabled yet (#57 L5).
+
 ## Governance
 
 - All meaningful changes require team consensus
