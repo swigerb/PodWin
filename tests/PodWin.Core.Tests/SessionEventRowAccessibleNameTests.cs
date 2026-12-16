@@ -22,6 +22,43 @@ public sealed class SessionEventRowAccessibleNameTests
     }
 
     [Fact]
+    public void DistinctNamedResourcesKeepTheirFullDisplayedNames()
+    {
+        var a = SessionEventsViewModel.RowAccessibleName(
+            row with { ResourceType = "volume", Identifier = "project-data-a" }, LocalizationTests.English);
+        var b = SessionEventsViewModel.RowAccessibleName(
+            row with { ResourceType = "volume", Identifier = "project-data-b" }, LocalizationTests.English);
+
+        Assert.Equal("07:14:11, volume create, project-data-a", a);
+        Assert.Equal("07:14:11, volume create, project-data-b", b);
+        Assert.NotEqual(a, b);
+    }
+
+    [Fact]
+    public void RegistryReferencesAreReadWhole()
+    {
+        var name = SessionEventsViewModel.RowAccessibleName(
+            row with { ResourceType = "image", Action = "pull", Identifier = "mcr.microsoft.com/dotnet/runtime:8.0" },
+            LocalizationTests.English);
+
+        Assert.Equal("07:14:11, image pull, mcr.microsoft.com/dotnet/runtime:8.0", name);
+    }
+
+    [Fact]
+    public void JapaneseNameUsesTheIdeographicSeparators()
+    {
+        var path = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", "ja-JP", "Resources.resw");
+        var template = (string)XDocument.Load(path).Root!.Elements("data")
+            .Single(element => (string)element.Attribute("name")! == "SessionEventsRowAccessibleName")
+            .Element("value")!;
+        var strings = new ResourceStrings(key => key == "SessionEventsRowAccessibleName" ? template : "");
+
+        var name = SessionEventsViewModel.RowAccessibleName(row, strings);
+
+        Assert.Equal("07:14:11\u3001container create\u3001d465dffe275a", name);
+    }
+
+    [Fact]
     public void ImageDigestsUseTheDisplayedShortForm()
     {
         var digest = "sha256:" + new string('a', 64);

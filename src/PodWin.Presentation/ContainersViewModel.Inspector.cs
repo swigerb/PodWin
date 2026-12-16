@@ -48,6 +48,10 @@ public sealed partial class ContainersViewModel
     public static string ShortId(string? id) =>
         id is null ? "" : id.Length <= ShortIdLength ? id : id[..ShortIdLength];
 
+    // A full runtime ID: exactly 64 ASCII hex digits.
+    internal static bool IsFullRuntimeId(string? id) =>
+        id is { Length: fullIdLength } && id.All(char.IsAsciiHexDigit);
+
     // Machine suffix for per-row AutomationIds. Short IDs are display-only and collide on shared prefixes, so the
     // suffix is the FULL ID whenever it is a valid container ID: 1-64 ASCII hex digits (runtime IDs are 64 hex
     // characters; --no-trunc inventory supplies them). Exceptions, all deterministic and collision-free against
