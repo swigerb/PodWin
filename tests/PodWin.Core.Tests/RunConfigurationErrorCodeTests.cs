@@ -144,12 +144,19 @@ public sealed class RunConfigurationErrorCodeTests
     public void NonOrdinaryOptionErrorsStayUnspecified()
     {
         var preview = ContainerRunCommandBuilder.BuildPreview(
-            new() { Image = "alpine", Mounts = [new() { Source = @"C:\data", Target = "relative" }] },
+            new()
+            {
+                Image = "alpine",
+                Mounts =
+                [
+                    new() { Source = @"C:\data", Target = "relative" },
+                    new() { Kind = ContainerMountKind.NamedVolume, Source = "valid", Target = "/v", CreateSourceIfMissing = true }
+                ]
+            },
             target, known, ContainerCreationMode.Create);
 
-        var error = Assert.Single(preview.Errors);
-        Assert.Equal("Mounts[0].Target", error.Field);
-        Assert.Equal(RunConfigurationErrorCode.Unspecified, error.Code);
+        Assert.Equal(["Mounts[0].Target", "Mounts[1].CreateSourceIfMissing"], preview.Errors.Select(error => error.Field));
+        Assert.All(preview.Errors, error => Assert.Equal(RunConfigurationErrorCode.Unspecified, error.Code));
     }
 
     [Fact]
