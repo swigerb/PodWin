@@ -55,7 +55,12 @@ internal static class ContainerRunResultDialog
                 try
                 {
                     if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened)
+                    {
                         status.Text = strings.GetString("PublishedPortLaunchFailed");
+                        (FrameworkElementAutomationPeer.FromElement(status)
+                            ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+                            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+                    }
                 }
                 catch (OperationCanceledException)
                 {

@@ -299,6 +299,7 @@ param(
     [switch] $ContainerDetails,
     [switch] $ContainerActions,
     [switch] $ContainerStart,
+    [switch] $ContainerRun,
     [switch] $PrerequisiteRetry,
     [switch] $Arm64,
     [switch] $RightToLeft,
@@ -383,6 +384,10 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     }
 
     $scenarioKey = $boundScenarios -join '+'
+    # The app accepts --native-smoke-container-run alone, so it cannot also carry --native-smoke-arm64.
+    if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('Arm64')) {
+        throw 'Invalid native smoke scenario combination: -ContainerRun -Arm64.'
+    }
     $combinedScenarios = @{
         'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
         'LargeInventory+MinimumSize' = 'LargeInventoryMinimumSize'
@@ -1074,6 +1079,7 @@ try {
     if ($LargeInventory) { $startInfo.Arguments = '--native-smoke-large-inventory' }
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
+    if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
@@ -1416,6 +1422,11 @@ try {
     if ($ContainerStart) {
         $phase = 'synthetic container start'
         Assert-ContainerStart
+        return
+    }
+    if ($ContainerRun) {
+        $phase = 'synthetic container run'
+        Assert-ContainerRun
         return
     }
 

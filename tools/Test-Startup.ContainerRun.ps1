@@ -112,6 +112,7 @@ function Assert-ContainerRunOutcome($Scenario) {
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerRunResultDialog') } "the $($Scenario.Name) outcome dialog to close"
 }
+
 function Assert-ContainerRun {
     $prefix = 'example.invalid/podwin/'
     $scenarios = @(
@@ -147,6 +148,7 @@ function Assert-ContainerRun {
         Assert-ContainerRunCalls $baseline 'Esc on the review'
         Initialize-ContainerRunForm $scenario $name
         Invoke-Button 'ContainerRunReview'
+        $null = Wait-ForUi { By-Id 'ContainerRunReviewDialog' } 'the review to open before Cancel'
         Invoke-Button 'CloseButton'
         $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review without effect'
         Assert-ContainerRunCalls $baseline 'Cancel on the review'
