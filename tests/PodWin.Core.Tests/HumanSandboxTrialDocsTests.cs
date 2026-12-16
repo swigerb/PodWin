@@ -17,9 +17,10 @@ public sealed class HumanSandboxTrialDocsTests
                  {
                      "**Try in sandbox**",
                      "A local image ID is not a pull reference.",
+                     "A row without one is refused when you choose it.",
                      "works with the MCP listener off",
                      "needs no MCP setup",
-                     "MCP integration guide",
+                     "see Agent Sandboxes and opt-in MCP in this guide.",
                      "network pull",
                      "separate sandbox session",
                      "``cat /etc/os-release``",
@@ -35,8 +36,7 @@ public sealed class HumanSandboxTrialDocsTests
                      "stop was confirmed",
                      "does not delete retained sandbox storage",
                      "separate consent",
-                     "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime",
-                     "unavailable on real hosts"
+                     "stays unavailable, with its reason shown, until PodWin observes a qualified native runtime on this PC. On other PCs it stays disabled."
                  })
         {
             Assert.Contains(phrase, flat, StringComparison.OrdinalIgnoreCase);
@@ -46,16 +46,23 @@ public sealed class HumanSandboxTrialDocsTests
         foreach (var banned in new[]
                  {
                      @"\bDirect\b", @"\bVelopack\b", @"\bwinget\b", @"\bsupported\b",
-                     @"\bqualified and available\b", @"\bavailable now\b", @"\btested on\b"
+                     @"\bqualified and available\b", @"\bavailable now\b", @"\btested on\b",
+                     // Multi-word phrases only, so the conditional "stays unavailable" sentence is not caught.
+                     @"\bunavailable on real hosts\b", @"\bin this release it is unavailable\b",
+                     @"\bcan['’]t run today\b", @"\bcannot run today\b", @"\bcan run today\b",
+                     @"\bavailable once\b", @"\bready to use\b", @"\bworks on your PC\b",
+                     @"\bMCP integration guide\b"
                  })
         {
             Assert.DoesNotMatch(new Regex(banned, RegexOptions.IgnoreCase), flat);
         }
 
-        Assert.True(guide.IndexOf("Images\n------", StringComparison.Ordinal)
-            < guide.IndexOf(heading, StringComparison.Ordinal));
-        Assert.True(guide.IndexOf(heading,  StringComparison.Ordinal)
-            < guide.IndexOf("Run an image as a container\n----", StringComparison.Ordinal));
+        var images = guide.IndexOf("Images\n------", StringComparison.Ordinal);
+        var trial = guide.IndexOf(heading, StringComparison.Ordinal);
+        var run = guide.IndexOf("Run an image as a container\n----", StringComparison.Ordinal);
+        Assert.True(images >= 0 && trial >= 0 && run >= 0, "A heading is missing from docs\\user-guide.rst.");
+        Assert.True(images < trial && trial < run);
+        Assert.Equal(1, Regex.Count(guide, $@"^{Regex.Escape(heading)}\n~+$", RegexOptions.Multiline));
     }
 
     [Fact]
