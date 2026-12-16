@@ -23,9 +23,13 @@ function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exc
 
 function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
     $redactions = @()
-    foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN') {
-        $value = ([string] [Environment]::GetEnvironmentVariable($name)).TrimEnd('\')
-        if ($value) { $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value } }
+    foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
+        $value = ([string] [Environment]::GetEnvironmentVariable($name)).Trim().TrimEnd('\')
+        if ($name -eq 'LOGONSERVER') { $value = $value.TrimStart('\') }
+        if ($value.Length -lt 3) { continue }
+        # A separator run also matches the JSON-escaped and forward-slash forms; the anchors keep a value from matching inside a longer word.
+        $pattern = '(?<!\w)' + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + '(?!\w)'
+        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
     }
     $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
     # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
@@ -34,16 +38,26 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         if ([string]::IsNullOrEmpty($Text)) { return $Text }
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = [regex]::Replace(
-                $Text, [regex]::Escape($redactions[$index].Value),
+                $Text, $redactions[$index].Pattern,
                 "$([char] 0xE000)$index$([char] 0xE001)",
                 [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
                 [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
         }
-        $Text = [regex]::Replace($Text, '[A-Za-z]:[\\/]Users[\\/][^\\/\r\n]+[\\/]', '<USERS>\<redacted>\')
+        $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:[\\/]+Users[\\/]+[^\\/\r\n]+[\\/]+', '<USERS>\<redacted>\')
+        $Text = [regex]::Replace($Text, '(?i)[A-Za-z]:[\\/]+Users[\\/]+[^\\/\r\n]+(?=\r|\n|$)', '<USERS>\<redacted>')
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
         }
         return $Text
+    }
+    $state = @{ Truncated = $false }
+    $fit = {
+        param([string] $Text)
+        $Text = & $redact $Text
+        if ($Text.Length -le 8192) { return $Text }
+        $state.Truncated = $true
+        $end = if ([char]::IsHighSurrogate($Text[8191])) { 8191 } else { 8192 }
+        return $Text.Substring(0, $end)
     }
 
     $chain = @()
@@ -51,7 +65,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         $chain += [ordered]@{
             Type = & $redact ([string] $level.GetType().FullName)
             HResult = $level.HResult
-            Message = & $redact ([string] $level.Message)
+            Message = & $fit ([string] $level.Message)
         }
     }
     $invocation = $ErrorRecord.InvocationInfo
@@ -69,20 +83,27 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         ScriptLineNumber = if ($invocation) { $invocation.ScriptLineNumber } else { 0 }
         OffsetInLine = if ($invocation) { $invocation.OffsetInLine } else { 0 }
         Exceptions = $chain
-        ScriptStackTrace = & $redact ([string] $ErrorRecord.ScriptStackTrace)
-        ExceptionStackTrace = & $redact ([string] $ErrorRecord.Exception.StackTrace)
+        ScriptStackTrace = & $fit ([string] $ErrorRecord.ScriptStackTrace)
+        ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
         PayloadExitCode = $payloadExitCode
+        Truncated = $state.Truncated
     }
     $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))
 
     $path = $FailureRecordPath
-    if ([string]::IsNullOrWhiteSpace($path)) {
+    $suppliedPath = -not [string]::IsNullOrWhiteSpace($path)
+    if (-not $suppliedPath) {
         if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is unavailable.' }
         $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfff', [System.Globalization.CultureInfo]::InvariantCulture)
         $scenarioLeaf = [regex]::Replace([string] $resolvedScenario, '[^A-Za-z0-9._-]', '_')
         $path = Join-Path $env:LOCALAPPDATA "PodWin.NativeSmoke\failures\${stamp}Z-$scenarioLeaf.json"
     }
-    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+    $unsafePath = 'FailureRecordPath must name a new file on the FileSystem provider.'
+    if ($path -match '[\\/]$') { throw $unsafePath }
+    $provider = $null
+    $drive = $null
+    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref] $provider, [ref] $drive)
+    if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path)) { throw $unsafePath }
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
     $stream = [System.IO.File]::Open(
         $path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
@@ -92,8 +113,10 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $sha = [System.Security.Cryptography.SHA256]::Create()
     try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
     finally { $sha.Dispose() }
-    [Console]::Error.WriteLine(
-        "FailureRecord=$(& $redact ([System.IO.Path]::GetFileName($path))); Sha256=$hash")
+    # The default leaf is built only from a timestamp and [A-Za-z0-9._-]; a supplied path stays redacted.
+    $leaf = [System.IO.Path]::GetFileName($path)
+    if ($suppliedPath) { $leaf = & $redact $leaf }
+    [Console]::Error.WriteLine("FailureRecord=$leaf; Sha256=$hash")
 }
 
 function Test-PodWinOwnedElement($Element) {
