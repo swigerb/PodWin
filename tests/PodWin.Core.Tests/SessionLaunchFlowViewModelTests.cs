@@ -171,6 +171,40 @@ public sealed class SessionLaunchFlowViewModelTests
         Assert.Equal(SessionState.Running, viewModel.State);
     }
 
+    [Fact]
+    public async Task CapabilityRefusalShowsNotQualifiedAndRecordsOnlyAFixedDiagnosticEvent()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "PodWin-diag-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var diagnostics = new LocalDiagnostics(directory);
+            var actions = new FakeActions
+            {
+                LaunchOutcome = new(SessionLaunchFailureKind.CapabilityUnavailable, null,
+                    "Not displayed: secret-reason-text")
+            };
+            var viewModel = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics);
+
+            var result = await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+
+            Assert.Equal(SessionLaunchFlowState.Failed, result);
+            Assert.Equal(LocalizationTests.English.GetString("SessionLaunchNotQualified"), viewModel.StatusText);
+            Assert.Contains("Not qualified", viewModel.StatusText, StringComparison.Ordinal);
+            Assert.DoesNotContain("unknown", viewModel.StatusText, StringComparison.OrdinalIgnoreCase);
+            Assert.Null(viewModel.RecoveryText);
+            Assert.Equal(SessionState.Unknown, viewModel.State);
+            var log = File.ReadAllText(Path.Combine(directory, "diagnostics.log"));
+            Assert.Contains("SessionCreateRefused HResult=none", log, StringComparison.Ordinal);
+            Assert.DoesNotContain("secret-reason-text", log, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
     [Theory]
     [InlineData(RuntimeChannel.Direct, @"%LOCALAPPDATA%\PodWin.Sessions.Direct")]
     [InlineData(RuntimeChannel.Store, @"%USERPROFILE%\.podwin\PodWin.Sessions.Store")]

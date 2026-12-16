@@ -404,7 +404,11 @@ public sealed class StoreReadinessTests
             @"src\PodWin.App\AppServices.Sandboxes.cs");
 
         Assert.Contains(
-            "provider.GetRequiredService<PodWinChannelCapabilities>()))",
+            "provider.GetRequiredService<PodWinChannelCapabilities>(),",
+            sessions,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "provider.GetService<LocalDiagnostics>()))",
             sessions,
             StringComparison.Ordinal);
         Assert.Contains(

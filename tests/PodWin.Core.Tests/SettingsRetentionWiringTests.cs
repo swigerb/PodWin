@@ -62,7 +62,8 @@ public sealed class SettingsRetentionWiringTests
                 "ShutdownOwnerPhaseCompleted", "ShutdownServicesDisposed", "ShutdownServicesTimedOut",
                 "ShutdownWindowClosed", "ShutdownExitCompleted",
                 "SandboxStorageInventoryFailed", "SandboxStorageRemoved",
-                "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed"
+                "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed",
+                "SessionCreateRefused"
             ],
             Enum.GetNames<DiagnosticEvent>());
         Assert.Equal(9, (int)DiagnosticEvent.PlacementSaveFailed);
@@ -72,6 +73,7 @@ public sealed class SettingsRetentionWiringTests
         Assert.Equal(23, (int)DiagnosticEvent.ShutdownExitCompleted);
         Assert.Equal(24, (int)DiagnosticEvent.SandboxStorageInventoryFailed);
         Assert.Equal(27, (int)DiagnosticEvent.SandboxStorageRemovalFailed);
+        Assert.Equal(28, (int)DiagnosticEvent.SessionCreateRefused);
     }
 
     [Theory]

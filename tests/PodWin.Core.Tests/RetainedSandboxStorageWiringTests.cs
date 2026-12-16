@@ -61,7 +61,7 @@ public sealed class RetainedSandboxStorageWiringTests
     {
         var names = Enum.GetNames<DiagnosticEvent>();
         Assert.Equal(["SandboxStorageInventoryFailed", "SandboxStorageRemoved",
-            "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed"], names[^4..]);
+            "SandboxStorageRemovalIncomplete", "SandboxStorageRemovalFailed"], names[^5..^1]);
         var reporter = SourceTree.Read(@"src\PodWin.Presentation\RetainedSandboxStorageDiagnostics.cs");
         Assert.DoesNotContain("SandboxId", reporter, StringComparison.Ordinal);
         Assert.DoesNotContain("Bytes", reporter, StringComparison.Ordinal);
