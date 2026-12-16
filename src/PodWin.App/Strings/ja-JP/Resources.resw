@@ -209,7 +209,7 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>別のセッション操作が既に実行中です。</value>
   </data>
-  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Not qualified on this PC. PodWin cannot create an owned session here, and nothing was started or kept.</value></data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>この PC では未検証です。PodWin はここで PodWin が所有するセッションを作成できません。何も開始されず、保持もされていません。</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
     <value>Store 版のセッション データの保存に必要な Windows ユーザー プロファイルのパスを特定できませんでした。今回の起動中、PodWin は Store 版が所有するセッションを作成したり、セッションに再接続したりできません。</value>
   </data>
@@ -5620,182 +5620,182 @@ ID: {1}
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>PodWin を再起動します</value></data>
 
   <data name="SandboxDestinationCount" xml:space="preserve">
-    <value>{0} of {1} destinations</value>
+    <value>接続先 {0} / {1} 個</value>
     <comment>{0} = count; {1} = maximum (64).</comment>
   </data>
   <data name="SandboxDestinationName" xml:space="preserve">
-    <value>Allowed destination {0}</value>
+    <value>許可された接続先 {0}</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationRemoveName" xml:space="preserve">
-    <value>Remove destination {0}</value>
+    <value>接続先 {0} を削除</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationErrorEmpty" xml:space="preserve">
-    <value>Enter a host name, such as pypi.org.</value>
+    <value>ホスト名を入力してください (例: pypi.org)。</value>
   </data>
   <data name="SandboxDestinationErrorUrl" xml:space="preserve">
-    <value>Enter only a host name, without https:// or a path.</value>
+    <value>https:// やパスを付けずに、ホスト名だけを入力してください。</value>
   </data>
   <data name="SandboxDestinationErrorIpAddress" xml:space="preserve">
-    <value>Enter a host name, not an IP address. PodWin doesn&#x27;t allow IP addresses.</value>
+    <value>IP アドレスではなく、ホスト名を入力してください。PodWin では IP アドレスは許可されません。</value>
   </data>
   <data name="SandboxDestinationErrorPort" xml:space="preserve">
-    <value>Don&#x27;t include a port. PodWin allows only port 443.</value>
+    <value>ポートは含めないでください。PodWin で許可されるのはポート 443 のみです。</value>
   </data>
   <data name="SandboxDestinationErrorNonAscii" xml:space="preserve">
-    <value>Enter international host names in their xn-- form.</value>
+    <value>国際化ホスト名は xn-- 形式で入力してください。</value>
   </data>
   <data name="SandboxDestinationErrorWildcard" xml:space="preserve">
-    <value>A wildcard must be *. followed by a domain with at least two labels, such as *.example.com.</value>
+    <value>ワイルドカードは、*. の後に 2 つ以上のラベルを持つドメインを続けた形式にする必要があります (例: *.example.com)。</value>
   </data>
   <data name="SandboxDestinationErrorInvalid" xml:space="preserve">
-    <value>That isn&#x27;t a valid host name. Use letters, digits, hyphens, and dots, such as pypi.org.</value>
+    <value>有効なホスト名ではありません。英字、数字、ハイフン、ピリオドを使用してください (例: pypi.org)。</value>
   </data>
   <data name="SandboxDestinationErrorDuplicate" xml:space="preserve">
-    <value>{0} is already allowed.</value>
+    <value>{0} は既に許可されています。</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationErrorFull" xml:space="preserve">
-    <value>You can allow up to {0} destinations. Remove one first.</value>
+    <value>許可できる接続先は最大 {0} 個です。先にいずれかを削除してください。</value>
     <comment>{0} = maximum (64).</comment>
   </data>
   <data name="SandboxDestinationErrorBusy" xml:space="preserve">
-    <value>Settings are loading or saving. Try again in a moment.</value>
+    <value>設定の読み込みまたは保存中です。しばらくしてから、もう一度お試しください。</value>
   </data>
   <data name="SandboxDestinationAdded" xml:space="preserve">
-    <value>{0} is allowed for new agent sandboxes.</value>
+    <value>{0} は新しいエージェント サンドボックスで許可されています。</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationAddCanceled" xml:space="preserve">
-    <value>Nothing was added.</value>
+    <value>何も追加されませんでした。</value>
   </data>
   <data name="SandboxDestinationRemoved" xml:space="preserve">
-    <value>{0} was removed. Running sandboxes keep their destinations until they stop.</value>
+    <value>{0} を削除しました。実行中のサンドボックスは、停止するまで現在の接続先を保持します。</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationNotSaved" xml:space="preserve">
-    <value>PodWin couldn&#x27;t save the destination list. Nothing was changed.</value>
+    <value>PodWin は接続先の一覧を保存できませんでした。何も変更されていません。</value>
   </data>
   <data name="SandboxDestinationAddTitle" xml:space="preserve">
-    <value>Allow agent sandboxes to reach {0}?</value>
+    <value>エージェント サンドボックスに {0} への接続を許可しますか？</value>
     <comment>{0} = destination entry.</comment>
   </data>
   <data name="SandboxDestinationAddWildcardTitle" xml:space="preserve">
-    <value>Allow agent sandboxes to reach every subdomain of {0}?</value>
+    <value>エージェント サンドボックスに {0} のすべてのサブドメインへの接続を許可しますか？</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationFieldDestination" xml:space="preserve">
-    <value>Destination</value>
+    <value>接続先</value>
   </data>
   <data name="SandboxDestinationFieldMatches" xml:space="preserve">
-    <value>Matches</value>
+    <value>一致条件</value>
   </data>
   <data name="SandboxDestinationValueExact" xml:space="preserve">
-    <value>Only this exact host name</value>
+    <value>このホスト名と完全に一致する場合のみ</value>
   </data>
   <data name="SandboxDestinationValueWildcard" xml:space="preserve">
-    <value>Any host name that ends in .{0}, at any depth, but not {0} itself</value>
+    <value>末尾が .{0} のすべてのホスト名 (階層の深さは問わない。{0} 自体は含まない)</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationFieldProtocol" xml:space="preserve">
-    <value>Protocol and port</value>
+    <value>プロトコルとポート</value>
   </data>
   <data name="SandboxDestinationValueProtocol" xml:space="preserve">
-    <value>HTTPS (TLS) on port 443 only</value>
+    <value>ポート 443 での HTTPS (TLS) のみ</value>
   </data>
   <data name="SandboxDestinationFieldAppliesTo" xml:space="preserve">
-    <value>Applies to</value>
+    <value>適用範囲</value>
   </data>
   <data name="SandboxDestinationValueNewSandboxes" xml:space="preserve">
-    <value>Agent sandboxes created after you allow it</value>
+    <value>許可した後に作成されるエージェント サンドボックス</value>
   </data>
   <data name="SandboxDestinationAddExplanation" xml:space="preserve">
-    <value>Programs in those sandboxes will be able to exchange data with this destination through PodWin. PodWin checks the host name and the TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent there. Agents can&#x27;t add destinations; only you can.</value>
+    <value>これらのサンドボックス内のプログラムは、PodWin を介してこの接続先とデータをやり取りできるようになります。PodWin はホスト名と TLS サーバー名を確認し、この PC で名前を解決して、プライベート アドレス、ループバック アドレス、その他の非公開アドレスを拒否します。サンドボックスが読み取れるものは、すべてそこに送信される可能性があります。エージェントは接続先を追加できません。追加できるのはユーザーだけです。</value>
   </data>
   <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
-    <value>A wildcard also allows host names you haven&#x27;t seen, including names created later by whoever controls {0}. PodWin doesn&#x27;t check whether {0} is a shared suffix such as co.uk. Allow it only if you trust everyone who can publish under that domain.</value>
+    <value>ワイルドカードを使用すると、まだ確認していないホスト名も許可されます。これには、{0} を管理する者が後から作成する名前も含まれます。PodWin は、{0} が co.uk のような共有サフィックスかどうかを確認しません。そのドメインで公開できるすべての人を信頼できる場合にのみ許可してください。</value>
     <comment>{0} = wildcard domain.</comment>
   </data>
   <data name="SandboxDestinationAddPrimary" xml:space="preserve">
-    <value>Allow destination</value>
+    <value>接続先を許可</value>
   </data>
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
-    <value>Allow wildcard</value>
+    <value>ワイルドカードを許可</value>
   </data>
-  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Ready to run the bounded sandbox trial.</value></data>
-  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>The human sandbox trial is unavailable because this channel or the explicit human admission route is unavailable.</value></data>
-  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Select a pullable image repository tag or repository digest. A local image ID is not a pull reference.</value></data>
-  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>The sandbox trial was canceled. Nothing was created or run.</value></data>
-  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Another sandbox operation or retained cleanup is still using the single sandbox slot. Try again later.</value></data>
-  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>The sandbox trial is unavailable because the required runtime or network-enforcement capability is not qualified.</value></data>
-  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>The sandbox lifetime expired.</value></data>
-  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>The sandbox command timed out after dispatch.</value></data>
-  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>The sandbox command stop could not be confirmed.</value></data>
-  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>Run this bounded sandbox trial?</value></data>
-  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>Image pull reference</value></data>
-  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>Separate session</value></data>
-  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Network pull into a new sandbox session; the Images cache is not reused for this trial.</value></data>
-  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fixed command</value></data>
-  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Workload network</value></data>
-  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Deny all</value></data>
-  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Sandbox lifetime</value></data>
-  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Command timeout</value></data>
-  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Command output limit</value></data>
-  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Cumulative output limit</value></data>
-  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} seconds</value><comment>{0} is the exact configured whole-second limit.</comment></data>
-  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only cat /etc/os-release, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
-  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Run trial</value></data>
-  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>The command completed with exit code 0.</value></data>
-  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>The command completed with observed exit code {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
-  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>The returned output was bounded and truncated.</value></data>
-  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>The command was canceled after dispatch; it may have run.</value></data>
-  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>Sandbox creation was canceled. Creation did not report success, and PodWin cannot prove that no partial storage remains.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>The trial was canceled before creation. Nothing was created or run.</value></data>
-  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>Stopping or cancellation does not delete retained sandbox storage; separate cleanup consent is required.</value></data>
-  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>Sandbox stop was requested, but stopping has not been confirmed.</value></data>
-  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>The sandbox stop was confirmed.</value></data>
-  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>The stop operation was canceled before its outcome could be confirmed.</value></data>
-  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>The sandbox trial encountered an unexpected visible failure (0x{0:X8}). No fallback operation was attempted.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
-  <data name="HumanSandboxTrialConfirmationUnavailable" xml:space="preserve"><value>The specific human trial confirmation is unavailable. No sandbox operation can be dispatched.</value></data>
-  <data name="HumanSandboxTrialConsentRequired" xml:space="preserve"><value>The required sandbox consent was not granted for this exact operation.</value></data>
-  <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>The sandbox cumulative output budget is exhausted.</value></data>
-  <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>The sandbox token budget could not be satisfied.</value></data>
-  <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>The owned sandbox target was no longer found.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>The sandbox was created, but cancellation occurred before the command was dispatched.</value></data>
-  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Sandbox trial result</value></data>
-  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
-  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Image reference</value></data>
-  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>Exact image pull reference</value></data>
-  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>Trial status</value></data>
-  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial status</value></data>
-  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>Exit code</value></data>
-  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>Observed command exit code</value></data>
-  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>Standard output</value></data>
-  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard output</value></data>
-  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>Standard error</value></data>
-  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>Bounded standard error</value></data>
-  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>Output truncated</value></data>
-  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>Sandbox output was truncated</value></data>
-  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>Stop sandbox</value></data>
-  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>Stop sandbox</value></data>
+  <data name="HumanSandboxTrialReady" xml:space="preserve"><value>制限付きのサンドボックス試行を実行する準備ができました。</value></data>
+  <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>このチャネル、またはユーザー向けの明示的な受付経路を利用できないため、ユーザーによるサンドボックス試行は利用できません。</value></data>
+  <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>プル可能なイメージのリポジトリ タグまたはリポジトリ ダイジェストを選択してください。ローカル イメージ ID はプル参照ではありません。</value></data>
+  <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>サンドボックス試行はキャンセルされました。何も作成または実行されていません。</value></data>
+  <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>別のサンドボックス操作または保持データのクリーンアップが、1 つしかないサンドボックス枠をまだ使用しています。後でもう一度お試しください。</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>必要なランタイム機能またはネットワーク制御機能が検証されていないため、サンドボックス試行は利用できません。</value></data>
+  <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>サンドボックスの有効期間が終了しました。</value></data>
+  <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>サンドボックスのコマンドは、送信後にタイムアウトしました。</value></data>
+  <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>サンドボックスのコマンドの停止を確認できませんでした。</value></data>
+  <data name="HumanSandboxTrialConsentTitle" xml:space="preserve"><value>この制限付きのサンドボックス試行を実行しますか？</value></data>
+  <data name="HumanSandboxTrialFieldReference" xml:space="preserve"><value>イメージのプル参照</value></data>
+  <data name="HumanSandboxTrialFieldSession" xml:space="preserve"><value>別のセッション</value></data>
+  <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>ネットワーク経由で新しいサンドボックス セッションにプルします。この試行では [イメージ] のキャッシュは再利用されません。</value></data>
+  <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>固定コマンド</value></data>
+  <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>ワークロードのネットワーク</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>すべて拒否</value></data>
+  <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>サンドボックスの有効期間</value></data>
+  <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>コマンドのタイムアウト</value></data>
+  <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>コマンド出力の上限</value></data>
+  <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>累積出力の上限</value></data>
+  <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} 秒</value><comment>{0} is the exact configured whole-second limit.</comment></data>
+  <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 バイト</value><comment>{0} is the exact configured byte limit.</comment></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin は、指定されたイメージ参照をネットワーク経由で別のサンドボックス セッションにプルします。試行では cat /etc/os-release のみを実行し、ワークロードにはネットワーク アクセスを許可せず、出力はメモリ内にのみ保存します。停止や有効期限切れによって、保持されたサンドボックスのストレージが削除されることはありません。クリーンアップは、別途同意が必要な個別の操作です。</value></data>
+  <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>試行を実行</value></data>
+  <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>コマンドは終了コード 0 で完了しました。</value></data>
+  <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>コマンドは、観測された終了コード {0} で完了しました。</value><comment>{0} is the exact nonzero command exit code.</comment></data>
+  <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>返された出力は上限に合わせて切り詰められました。</value></data>
+  <data name="HumanSandboxTrialCanceledAfterExecute" xml:space="preserve"><value>コマンドは送信後にキャンセルされました。実行された可能性があります。</value></data>
+  <data name="HumanSandboxTrialCanceledDuringCreate" xml:space="preserve"><value>サンドボックスの作成はキャンセルされました。作成の成功は報告されておらず、PodWin は部分的なストレージが残っていないことを証明できません。</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeCreate" xml:space="preserve"><value>試行は作成前にキャンセルされました。何も作成または実行されていません。</value></data>
+  <data name="HumanSandboxTrialStorageRetained" xml:space="preserve"><value>停止またはキャンセルしても、保持されたサンドボックスのストレージは削除されません。クリーンアップには別途同意が必要です。</value></data>
+  <data name="HumanSandboxTrialStopRequested" xml:space="preserve"><value>サンドボックスの停止を要求しましたが、停止はまだ確認されていません。</value></data>
+  <data name="HumanSandboxTrialStopped" xml:space="preserve"><value>サンドボックスの停止を確認しました。</value></data>
+  <data name="HumanSandboxTrialStopCanceled" xml:space="preserve"><value>停止操作は、結果を確認する前にキャンセルされました。</value></data>
+  <data name="HumanSandboxTrialUnexpected" xml:space="preserve"><value>サンドボックス試行で予期しないエラーが発生しました (0x{0:X8})。代替の操作は試行していません。</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
+  <data name="HumanSandboxTrialConfirmationUnavailable" xml:space="preserve"><value>ユーザーによる試行に必要な個別の確認を利用できません。サンドボックス操作は送信できません。</value></data>
+  <data name="HumanSandboxTrialConsentRequired" xml:space="preserve"><value>この操作に必要なサンドボックスの同意が得られていません。</value></data>
+  <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>サンドボックスの累積出力上限に達しました。</value></data>
+  <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>サンドボックスのトークン上限を満たせませんでした。</value></data>
+  <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>PodWin が所有するサンドボックスの対象が見つからなくなりました。</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>サンドボックスは作成されましたが、コマンドを送信する前にキャンセルされました。</value></data>
+  <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>サンドボックス試行の結果</value></data>
+  <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>閉じる</value></data>
+  <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>イメージの参照</value></data>
+  <data name="HumanSandboxTrialReference.AutomationProperties.Name" xml:space="preserve"><value>イメージの正確なプル参照</value></data>
+  <data name="HumanSandboxTrialStatus.Title" xml:space="preserve"><value>試行の状態</value></data>
+  <data name="HumanSandboxTrialStatus.AutomationProperties.Name" xml:space="preserve"><value>サンドボックス試行の状態</value></data>
+  <data name="HumanSandboxTrialExitCodeLabel.Text" xml:space="preserve"><value>終了コード</value></data>
+  <data name="HumanSandboxTrialExitCode.AutomationProperties.Name" xml:space="preserve"><value>観測されたコマンドの終了コード</value></data>
+  <data name="HumanSandboxTrialStandardOutputLabel.Text" xml:space="preserve"><value>標準出力</value></data>
+  <data name="HumanSandboxTrialStandardOutput.AutomationProperties.Name" xml:space="preserve"><value>上限付きの標準出力</value></data>
+  <data name="HumanSandboxTrialStandardErrorLabel.Text" xml:space="preserve"><value>標準エラー出力</value></data>
+  <data name="HumanSandboxTrialStandardError.AutomationProperties.Name" xml:space="preserve"><value>上限付きの標準エラー出力</value></data>
+  <data name="HumanSandboxTrialTruncation.Title" xml:space="preserve"><value>出力は切り詰められました</value></data>
+  <data name="HumanSandboxTrialTruncation.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスの出力は切り詰められました</value></data>
+  <data name="HumanSandboxTrialStop.Content" xml:space="preserve"><value>サンドボックスを停止</value></data>
+  <data name="HumanSandboxTrialStop.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止</value></data>
   <data name="HumanSandboxTrialStop.AccessKey" xml:space="preserve"><value>S</value></data>
-  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>Stopping sandbox</value></data>
-  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>Try in sandbox</value></data>
-  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
-  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
-  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
-  <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>The trial did not start because another dialog is open. Close it, then choose Try in sandbox again.</value></data>
-  <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>The sandbox trial result is available, but its dialog could not be shown. Choose View sandbox trial result.</value></data>
-  <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>A previous sandbox trial still has a live sandbox. Choose View sandbox trial result to reach Stop before starting another trial.</value></data>
-  <data name="ImagesTrialResultOpen.Content" xml:space="preserve"><value>View sandbox trial result</value></data>
-  <data name="ImagesTrialResultOpen.AutomationProperties.Name" xml:space="preserve"><value>View sandbox trial result</value></data>
+  <data name="HumanSandboxTrialStopProgress.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスを停止しています</value></data>
+  <data name="ImageTryInSandboxAction.Text" xml:space="preserve"><value>サンドボックスで試す</value></data>
+  <data name="ImageTryInSandboxAction.AutomationProperties.Name" xml:space="preserve"><value>サンドボックスで試す</value></data>
+  <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>試行の前に、正確なプル参照を解決しています。</value></data>
+  <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>サンドボックス試行は既に実行中です。結果が出てから、次の試行を開始してください。</value></data>
+  <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>プル可能なイメージ参照がありません。</value></data>
+  <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>別のダイアログが開いているため、試行を開始できませんでした。そのダイアログを閉じてから、もう一度 [サンドボックスで試す] を選択してください。</value></data>
+  <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>サンドボックス試行の結果は利用できますが、ダイアログを表示できませんでした。[サンドボックス試行の結果を表示] を選択してください。</value></data>
+  <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>以前のサンドボックス試行のサンドボックスがまだ稼働しています。別の試行を開始する前に、[サンドボックス試行の結果を表示] を選択して [サンドボックスを停止] を実行してください。</value></data>
+  <data name="ImagesTrialResultOpen.Content" xml:space="preserve"><value>サンドボックス試行の結果を表示</value></data>
+  <data name="ImagesTrialResultOpen.AutomationProperties.Name" xml:space="preserve"><value>サンドボックス試行の結果を表示</value></data>
   <data name="ImagesTrialResultOpen.AccessKey" xml:space="preserve"><value>B</value></data>
-  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial progress</value></data>
-  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial in progress</value></data>
-  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>Sandbox trial running</value></data>
+  <data name="ImagesTrialProgressHost.AutomationProperties.Name" xml:space="preserve"><value>サンドボックス試行の進行状況</value></data>
+  <data name="HumanSandboxTrialProgress.AutomationProperties.Name" xml:space="preserve"><value>サンドボックス試行を実行中</value></data>
+  <data name="HumanSandboxTrialRunProgress.AutomationProperties.Name" xml:space="preserve"><value>サンドボックス試行の実行中</value></data>
   <data name="ContainerRunConsentTitle" xml:space="preserve"><value>{0} を実行しますか?</value></data>
   <data name="ContainerRunFieldImage" xml:space="preserve"><value>イメージ</value></data>
   <data name="ContainerRunFieldImageId" xml:space="preserve"><value>イメージ ID</value></data>
