@@ -786,6 +786,28 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - Integrated onto `c8d7dd6a` (#302) by cherry-pick with matching patch IDs; the combined tree passed the full Core suite 8221/8221 and both App builds with `-warnaserror`. Reviewer `07777fcf`: full Core 8143/8143 and 8147/8147 at the two U1 heads, behavioral RED at base, mutants killed except documented equivalents.
 - **Open (non-blocking):** a hex ID of another length is not pinned; focus may fall to the page root when the pull panel collapses (verify natively); no Narrator or running-UI check.
 
+### 2026-12-16: #295 landed: pins for the pre-consent refusal guards
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Commit `5c1291c8` (`test(session): pin pre-consent refusal guards`, Refs #295) adds 123 lines across two test files and makes no production change. It pins the surviving mutants R1, R3, R5, R7, R8, R11 and R12 in `SessionFlyoutPresenter` and `SessionLaunchFlowViewModel`; each red-pin test fails against the real source on the relevant mutant and was restored byte for byte. The catalog IDs remain visible in the test names, and R3 is a direct source-text pin.
+- **Review trail.** Author Ash in session `d857e1bb`; independent reviewer Ripley in session `1f35f62d`. The author and reviewer both passed the full Core suite 8227/8227 (baseline 8221/8221); the reviewer also tested six extra mutants, killing five and finding one equivalent. CI run `49886896763` on `5c1291c8` passed.
+- **Open (non-blocking).** Item 5 of #295 proposed moving `WslcService.GetVersion` off the UI continuation, but source review disproved the premise: the pre-consent host check never calls `GetVersion`; it runs after consent in `SdkSessionOwnerFactory.EnsureCreateCapability` after `ConfigureAwait(false)` and fails closed before storage. No production change was made, and optional hardening is recommended for 1.6.0. #295 remains open as Refs only for the owner.
+- **Evidence boundary.** Evidence is limited to fakes and source scans; no real WSLc session, native UI, ARM64 hardware, Narrator, or Store package was exercised.
+
+### 2026-12-16: #300 landed: unavailable session VM failures read as fixed text
+
+**By:** Squad coordinator (independent exact-head reviews: 300-A approve with non-blocking notes; 300-B approve with non-blocking notes from Ripley and Lambert, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Slice 300-A at commit `9f6bba06` (Parker patch `7bfcdc51`, patch-id `82fff5fa`) adds `WslcCommandFailureKind` and `WslcCommandException.FailureKind`, plus ordinal case-sensitive whole-token classification of `HCS_E_SERVICE_NOT_AVAILABLE` from the stderr details argument only. Its synthetic PodWin-path fixture passes through the real `WslcClient` and adds 212 lines across Core and tests.
+- **Review trail.** Slice 300-B comprises `bc29d57c` and `62b3ae1d`: `SessionLaunchFlowViewModel` now classifies create, reconnect and Check failures, keeps `OutcomeUnknown` with `State Unknown`, and preserves ownership persistence through `OwnedSessionCreateCompletionPolicy` (reviewer Ripley R1). It shows fixed localized `SessionLaunchVmUnavailable` copy in all five locales (2052 keys each), with a non-causal pre-retry hint to check that Virtual Machine Platform is enabled and that Windows has no pending update or restart, and no recovery text.
+- **Review trail.** The second commit folds three classifier test gaps found in 300-A. `DiagnosticEvent.SessionVmUnavailable` is appended as ordinal 29 and records HResult `none`, once per classified outcome, with no stderr, token or session data. 300-A passed Core 8233/8233 and the combined tree with #295 passed 8239/8239. 300-B passed Core 8247/8247, App Release and NativeSmoke builds with `-warnaserror` at 0 warnings and 0 errors; Parker's ten mutants were all killed and restored, while two of the reviewer's six mutants survived.
+- **Open (non-blocking).** A near-equivalent message-text mutant needs a flow-level look-alike case; the latent stale-flag race has the Run-confirmed Target-changed early return before the session-VM-unavailable reset, and the launch-start reset is unpinned. The coordinator queued both follow-ups, and the three-info call pin remains tied to the current probe count.
+- **Coordinator decisions (autopilot; the owner may overrule).** The synthetic `HCS_E_SERVICE_NOT_AVAILABLE` failure through PodWin's own path is the gate, diagnostics record HResult `none`, and no dismiss action is offered. #300 remains open as Refs only.
+- **Evidence boundary.** Synthetic command failures only prove this path; real WSLc emission of the token is unproven. No cause or reboot claim is made. Real x64 and ARM64 capture, Narrator announce-once, keyboard, 200% German and French wrapping, high contrast, and light and dark themes remain owner checks. Non-English strings are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed.
+
 ## Governance
 
 - All meaningful changes require team consensus
