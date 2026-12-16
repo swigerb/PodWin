@@ -25,21 +25,22 @@ public sealed class TranslatedConsentAndAllowlistTests
 
     public static TheoryData<string> Locales => ["de-DE", "es-ES", "fr-FR", "ja-JP"];
 
-    // Minimum number of negation or limiting words each safety string must keep, by key.
-    private static readonly (string Key, int Minimum)[] negationMinimums =
+    // Negation or limiting words each safety string keeps, per locale (de, es, fr, ja). A reviewed
+    // translation that legitimately changes the count must update this table deliberately.
+    private static readonly (string Key, int De, int Es, int Fr, int Ja)[] negationCounts =
     [
-        ("HumanSandboxTrialConsentExplanation", 2),
-        ("HumanSandboxTrialStorageRetained", 1),
-        ("SandboxDestinationWildcardWarning", 2),
-        ("SandboxDestinationAddExplanation", 1),
-        ("SessionLaunchNotQualified", 2),
-        ("HumanSandboxTrialCanceled", 1),
-        ("HumanSandboxTrialCanceledBeforeCreate", 1),
-        ("HumanSandboxTrialConsentRequired", 1),
-        ("SandboxDestinationErrorIpAddress", 1),
-        ("SandboxDestinationErrorPort", 1),
-        ("SandboxDestinationNotSaved", 1),
-        ("HumanSandboxTrialUnexpected", 1),
+        ("HumanSandboxTrialConsentExplanation", 2, 2, 2, 2),
+        ("HumanSandboxTrialStorageRetained", 1, 1, 1, 1),
+        ("SandboxDestinationWildcardWarning", 2, 2, 2, 2),
+        ("SandboxDestinationAddExplanation", 2, 2, 1, 2),
+        ("SessionLaunchNotQualified", 3, 5, 2, 2),
+        ("HumanSandboxTrialCanceled", 1, 3, 1, 1),
+        ("HumanSandboxTrialCanceledBeforeCreate", 1, 3, 1, 1),
+        ("HumanSandboxTrialConsentRequired", 1, 1, 1, 1),
+        ("SandboxDestinationErrorIpAddress", 2, 2, 2, 1),
+        ("SandboxDestinationErrorPort", 1, 1, 1, 1),
+        ("SandboxDestinationNotSaved", 2, 3, 2, 2),
+        ("HumanSandboxTrialUnexpected", 1, 1, 1, 2),
     ];
 
     public static TheoryData<string, string, string> ExactTexts => new()
@@ -148,11 +149,12 @@ public sealed class TranslatedConsentAndAllowlistTests
     {
         var translated = Load(locale);
         var errors = new List<string>();
-        foreach (var (key, minimum) in negationMinimums)
+        foreach (var (key, de, es, fr, ja) in negationCounts)
         {
+            var expected = locale[..2] switch { "de" => de, "es" => es, "fr" => fr, _ => ja };
             var count = Regex.Count(translated[key], NegationPattern(locale), RegexOptions.IgnoreCase);
-            if (count < minimum)
-                errors.Add($"{key}: {count} negation markers, expected at least {minimum}: {translated[key]}");
+            if (count != expected)
+                errors.Add($"{key}: {count} negation markers, expected {expected}: {translated[key]}");
         }
         Assert.True(errors.Count == 0, $"{locale}:{Environment.NewLine}{string.Join(Environment.NewLine, errors)}");
     }
@@ -175,7 +177,7 @@ public sealed class TranslatedConsentAndAllowlistTests
     {
         "de" => @"(?<![\p{L}])(?:nicht|nichts|nie|niemals|keine?|keinen|keiner|keines|keinem)(?![\p{L}])",
         "es" => @"(?<![\p{L}])(?:no|ni|nada|nunca|jamás)(?![\p{L}])",
-        "fr" => @"(?<![\p{L}])(?:ne|pas|aucune?|jamais|rien)(?![\p{L}])|(?<![\p{L}])n['’]",
+        "fr" => @"(?<![\p{L}])(?:pas|aucune?|jamais|rien)(?![\p{L}])",
         "ja" => @"ない|ません|せず|決して",
         _ => throw new ArgumentOutOfRangeException(nameof(locale)),
     };
