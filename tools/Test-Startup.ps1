@@ -118,6 +118,8 @@ Requires the native TextScale to match this value within 0.01 (for example 2.0 f
 
 .PARAMETER ExpectDisplayScale
 Requires the native window's RasterizationScale (from the PageTitle ItemStatus smoke line) to match this value within 0.01. It applies to every scenario except -CrashPreview (which ignores it), and it fails right after launch, before the scenario checks, when the scale differs. Owners record title bar and caption evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example: tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>.
+.PARAMETER FailureRecordPath
+Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain, script stack trace and phase). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
 .PARAMETER PrerequisiteRetry
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the
@@ -355,13 +357,14 @@ param(
     [switch] $UpdateRestart,
     [switch] $UpdateRestartFailure,
     [switch] $MissingGuide,
-    [string] $EvidenceDirectory
+    [string] $EvidenceDirectory,
+    [string] $FailureRecordPath
 )
 
 function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
     $nonScenarioParameters = @(
         'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'Arm64', 'RightToLeft',
-        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory',
+        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory', 'FailureRecordPath',
         'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
         'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
     $boundScenarios = @(
@@ -2147,6 +2150,7 @@ catch {
         $innermostException = $innermostException.InnerException
     }
     [Console]::Error.WriteLine("SmokeScriptLine=$($failure.InvocationInfo.ScriptLineNumber); HResult=$($failure.Exception.HResult); Type=$($failure.Exception.GetType().Name); InnerType=$($innermostException.GetType().FullName)")
+        try { Write-LocalFailureRecord $failure } catch { [Console]::Error.WriteLine('Local failure record unavailable.') }
     exit 1
 }
 finally {

@@ -135,7 +135,7 @@ public sealed partial class NativeSmokeRuntimeTests
     private static async Task<(int ExitCode, string Output, string Error)> RunFailingHarnessAsync(
         string executable, string recordPath)
     {
-        var harness = Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "Test-Startup.ps1");
+        var harness = HarnessSource.OutputEntry;
         var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
             Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
         {
@@ -223,7 +223,7 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Equal("Startup", root.GetProperty("Scenario").GetString());
             Assert.Equal("compiled runtime preflight", root.GetProperty("Phase").GetString());
             var scriptName = root.GetProperty("ScriptName").GetString()!;
-            Assert.Equal("Test-Startup.ps1", scriptName);
+            Assert.Equal(Path.GetFileName(HarnessSource.OutputEntry), scriptName);
             Assert.DoesNotContain('\\', scriptName);
             Assert.True(root.GetProperty("ScriptLineNumber").GetInt32() > 0);
             Assert.True(root.GetProperty("OffsetInLine").GetInt32() > 0);
@@ -239,7 +239,8 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.DoesNotContain(marker, decoded, StringComparison.OrdinalIgnoreCase);
             if (Environment.UserName.Length >= 4)
                 Assert.DoesNotContain(Environment.UserName, decoded, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("<USERPROFILE>", decoded, StringComparison.Ordinal);
+            Assert.Contains(
+                "<USERPROFILE>", chain[0].GetProperty("Message").GetString(), StringComparison.Ordinal);
         }
         finally
         {
@@ -367,7 +368,7 @@ public sealed partial class NativeSmokeRuntimeTests
         const string body = """
             $mainCatch = @($ast.FindAll({ param($node)
                 $node -is [System.Management.Automation.Language.CatchClauseAst] -and
-                $node.Body.Extent.Text -match '(?m)^\s*\$failed = \$true\s*$' }, $true))
+                $node.Body.Extent.Text.Contains('exception details were withheld') }, $true))
             if ($mainCatch.Count -ne 1) { throw 'The main catch was not found exactly once.' }
             function Write-LocalFailureRecord { [Console]::Out.WriteLine('WRITER-INVOKED') }
             $failed = $false

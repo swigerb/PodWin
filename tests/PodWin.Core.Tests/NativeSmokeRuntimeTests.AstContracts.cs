@@ -786,7 +786,8 @@ public sealed partial class NativeSmokeRuntimeTests
 
             $mainCatches = @($ast.FindAll({ param($node)
                 $node -is [System.Management.Automation.Language.CatchClauseAst] -and
-                @($node.Body.Statements | Where-Object { $_.Extent.Text -ceq '$failed = $true' }).Count -eq 1 }, $true))
+                @($node.Body.Statements | Where-Object { $_.Extent.Text -ceq '$failed = $true' }).Count -eq 1 -and
+                $node.Body.Extent.Text.Contains('exception details were withheld') }, $true))
             if ($mainCatches.Count -ne 1) { throw 'The main catch was not found exactly once.' }
             $mainCatch = $mainCatches[0]
 

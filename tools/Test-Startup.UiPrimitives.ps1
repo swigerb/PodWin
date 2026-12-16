@@ -21,6 +21,81 @@ function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exc
         "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
 }
 
+function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
+    $redactions = @()
+    foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN') {
+        $value = ([string] [Environment]::GetEnvironmentVariable($name)).TrimEnd('\')
+        if ($value) { $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value } }
+    }
+    $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
+    # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
+    $redact = {
+        param([string] $Text)
+        if ([string]::IsNullOrEmpty($Text)) { return $Text }
+        for ($index = 0; $index -lt $redactions.Count; $index++) {
+            $Text = [regex]::Replace(
+                $Text, [regex]::Escape($redactions[$index].Value),
+                "$([char] 0xE000)$index$([char] 0xE001)",
+                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
+                [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        }
+        $Text = [regex]::Replace($Text, '[A-Za-z]:[\\/]Users[\\/][^\\/\r\n]+[\\/]', '<USERS>\<redacted>\')
+        for ($index = 0; $index -lt $redactions.Count; $index++) {
+            $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
+        }
+        return $Text
+    }
+
+    $chain = @()
+    for ($level = $ErrorRecord.Exception; $level -and $chain.Count -lt 16; $level = $level.InnerException) {
+        $chain += [ordered]@{
+            Type = & $redact ([string] $level.GetType().FullName)
+            HResult = $level.HResult
+            Message = & $redact ([string] $level.Message)
+        }
+    }
+    $invocation = $ErrorRecord.InvocationInfo
+    $payloadExitCode = $null
+    if ($null -ne $process) {
+        try { if ($process.HasExited) { $payloadExitCode = $process.ExitCode } }
+        catch { $payloadExitCode = $null }
+    }
+    $record = [ordered]@{
+        Schema = 'podwin.native-smoke.failure/1'
+        TimestampUtc = [DateTime]::UtcNow.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+        Scenario = & $redact ([string] $resolvedScenario)
+        Phase = & $redact ([string] $phase)
+        ScriptName = if ($invocation) { & $redact ([System.IO.Path]::GetFileName([string] $invocation.ScriptName)) } else { '' }
+        ScriptLineNumber = if ($invocation) { $invocation.ScriptLineNumber } else { 0 }
+        OffsetInLine = if ($invocation) { $invocation.OffsetInLine } else { 0 }
+        Exceptions = $chain
+        ScriptStackTrace = & $redact ([string] $ErrorRecord.ScriptStackTrace)
+        ExceptionStackTrace = & $redact ([string] $ErrorRecord.Exception.StackTrace)
+        PayloadExitCode = $payloadExitCode
+    }
+    $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))
+
+    $path = $FailureRecordPath
+    if ([string]::IsNullOrWhiteSpace($path)) {
+        if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) { throw 'LOCALAPPDATA is unavailable.' }
+        $stamp = [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssfff', [System.Globalization.CultureInfo]::InvariantCulture)
+        $scenarioLeaf = [regex]::Replace([string] $resolvedScenario, '[^A-Za-z0-9._-]', '_')
+        $path = Join-Path $env:LOCALAPPDATA "PodWin.NativeSmoke\failures\${stamp}Z-$scenarioLeaf.json"
+    }
+    $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path)
+    [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
+    $stream = [System.IO.File]::Open(
+        $path, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+    try { $stream.Write($bytes, 0, $bytes.Length) }
+    finally { $stream.Dispose() }
+
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '') }
+    finally { $sha.Dispose() }
+    [Console]::Error.WriteLine(
+        "FailureRecord=$(& $redact ([System.IO.Path]::GetFileName($path))); Sha256=$hash")
+}
+
 function Test-PodWinOwnedElement($Element) {
     if ($null -eq $Element -or $null -eq $process) { return $false }
     try {
