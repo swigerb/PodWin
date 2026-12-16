@@ -776,6 +776,16 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Open (non-blocking):** no test pins the removed x64 doc wording; README and user guide still say Direct installs are "on x64" (#288 owns Direct retirement); the ja-JP notice join uses an ASCII space; the owned network-read native smoke stays x64-only (#236); `MaxVersionTested` is 10.0.26300.0 (owner follow-up).
 - Evidence boundary: physical ARM64 evidence is one Snapdragon X2 device on build 28000 with WSLc 3.1.0 for create, pull, inspect, logs, stats, events, Agent Sandbox, stop, delete and image remove (#20 Run 3/3b, unsigned probe). Not verified on ARM64: Start, Restart, ordinary Run, network mutation, a Store-signed package. No real WSLc ran for this slice.
 
+### 2026-12-16: U1 landed: session event row names (#297) and the stale pull card (#298)
+
+**By:** Squad coordinator (independent exact-head review: first head 94edcae8 rejected with 1 blocker; revision by a different writer approved with notes, 0 blockers)
+**Status:** Accepted
+
+- **#297.** Session event rows now carry a short localized accessible name ("07:14:11, container create, d465dffe275a"; ja-JP uses 、) instead of the record's `ToString()`, set in `ContainerContentChanging` and cleared for recycled containers. Only full 64-hex runtime IDs and `sha256:` digests are shortened; volume names and registry references are read exactly as displayed. The first head truncated every identifier to 12 characters, so `project-data-a` and `project-data-b` sounded the same (rejected; author locked out; revision writer `a66ea1bd`).
+- **#298.** A Succeeded pull card closes when an inventory snapshot captured after the pull settled is applied (equal timestamps keep it); Failed and Canceled cards stay; the InfoBar is closable and dismissing it is a no-op while a pull runs. The race where an earlier refresh finishes later is unreachable while `MainWindow.RunOperationAsync` serializes pull and refresh.
+- Integrated onto `c8d7dd6a` (#302) by cherry-pick with matching patch IDs; the combined tree passed the full Core suite 8221/8221 and both App builds with `-warnaserror`. Reviewer `07777fcf`: full Core 8143/8143 and 8147/8147 at the two U1 heads, behavioral RED at base, mutants killed except documented equivalents.
+- **Open (non-blocking):** a hex ID of another length is not pinned; focus may fall to the page root when the pull panel collapses (verify natively); no Narrator or running-UI check.
+
 ## Governance
 
 - All meaningful changes require team consensus
