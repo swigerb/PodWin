@@ -1832,8 +1832,8 @@ public sealed class DocsContractTests
         Assert.Contains("Open published loopback ports", features, StringComparison.Ordinal);
         Assert.Contains(
             "| Container logs and Follow | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or " +
-            "26300), x64; newer WSLc clients work and successful discovery shows the informational notice; unavailable on " +
-            "Arm64 | Describe bounded logs and Follow and keep the Arm64 gate unchanged |",
+            "26300), x64; newer WSLc versions are not blocked, and a client newer than 3.0.5 shows the informational " +
+            "notice after successful discovery; unavailable on Arm64 | Describe bounded logs and Follow and keep the Arm64 gate unchanged |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
             "| Compose files | No top-level destination; not loaded or run | " +
@@ -1921,7 +1921,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5; newer WSLc versions work and show the informational \"WSLc is newer than tested\" notice after successful discovery. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"WSLc is newer than tested\" notice only when the WSLc client is newer than 3.0.5. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
