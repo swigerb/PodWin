@@ -22,6 +22,69 @@ public class SessionCreateRefusalWiringTests
     }
 
     [Fact]
+    public void SdkFactoryChecksHostBeforeRuntimeReadForCreateStart()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
+        var start = text.IndexOf("public bool IsCreateQualifiedOnHost()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Missing IsCreateQualifiedOnHost.");
+        var end = text.IndexOf("public ISessionOwner Create(", start, StringComparison.Ordinal);
+        Assert.True(end > start, "IsCreateQualifiedOnHost must precede Create.");
+        var body = string.Concat(text[start..end].Where(character => !char.IsWhiteSpace(character)));
+        Assert.Equal(
+            "publicboolIsCreateQualifiedOnHost()=>RuntimeCapabilities.EvaluateBeforeRuntimeRead(" +
+            "CapabilityContext(channelCapabilities),RuntimeOperation.CreateStartEnvironment).IsAvailable;",
+            body);
+    }
+
+    [Fact]
+    public void DefaultFactoryHostCheckIsQualifiedSoOtherFactoriesAreNotRefused()
+    {
+        ISessionOwnerFactory factory = new DefaultFactory();
+
+        Assert.True(factory.IsCreateQualifiedOnHost());
+    }
+
+    [Fact]
+    public void PresenterRefusesBeforeTheSetupDialogAndConsent()
+    {
+        var text = ReadRepoFile("src", "PodWin.App", "Shell", "SessionFlyoutPresenter.cs")
+            .ReplaceLineEndings("\n");
+        var start = text.IndexOf("public async Task CreateOwnedSessionAsync()", StringComparison.Ordinal);
+        Assert.True(start >= 0, "Missing CreateOwnedSessionAsync.");
+        var end = text.IndexOf("private async void ReconnectOwnedSession_Click", start, StringComparison.Ordinal);
+        Assert.True(end > start);
+        var body = text[start..end];
+        var refusal = body.IndexOf("sessionFlow.RefuseUnqualifiedCreate()", StringComparison.Ordinal);
+        var dialog = body.IndexOf("ConfigureOwnedSessionAsync()", StringComparison.Ordinal);
+        var consent = body.IndexOf("sessionFlow.CreateAsync(", StringComparison.Ordinal);
+        Assert.True(refusal >= 0, "The create entry must refuse an unqualified host.");
+        Assert.True(refusal < dialog && dialog < consent);
+    }
+
+    [Theory]
+    [InlineData(28000, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
+    [InlineData(28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, false)]
+    [InlineData(26100, RuntimeArchitecture.Arm64, RuntimeChannel.Store, false)]
+    [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Unknown, false)]
+    [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
+    [InlineData(26200, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    public void HostSignalIsDecidedBeforeAnyRuntimeRead(
+        int build, RuntimeArchitecture architecture, RuntimeChannel channel, bool expected)
+    {
+        var capability = RuntimeCapabilities.EvaluateBeforeRuntimeRead(
+            new RuntimeCapabilityContext(null, null, "3.0.3", build, architecture, channel),
+            RuntimeOperation.CreateStartEnvironment);
+
+        Assert.Equal(expected, capability.IsAvailable);
+    }
+
+    private sealed class DefaultFactory : ISessionOwnerFactory
+    {
+        public ISessionOwner Create(SessionCreationRequest request, string storagePath) =>
+            throw new NotSupportedException();
+    }
+
+    [Fact]
     public void NotQualifiedMessageExistsInEveryMaintainedLocale()
     {
         foreach (var language in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })

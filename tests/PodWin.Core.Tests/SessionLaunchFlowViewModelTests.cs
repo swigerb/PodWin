@@ -205,6 +205,165 @@ public sealed class SessionLaunchFlowViewModelTests
         }
     }
 
+    [Fact]
+    public async Task UnqualifiedHostIsRefusedBeforeConsentAndNothingIsCalled()
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, null, () => false);
+        var states = new List<SessionLaunchFlowState>();
+        viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(viewModel.FlowState))
+                states.Add(viewModel.FlowState);
+        };
+        var confirmations = 0;
+
+        viewModel.AuthorizeConsolidatedConnect();
+        var result = await viewModel.CreateAsync(
+            request, (_, _) => { confirmations++; return Task.FromResult(true); }, default);
+
+        Assert.Equal(SessionLaunchFlowState.Failed, result);
+        Assert.Equal(0, confirmations);
+        Assert.Empty(actions.Calls);
+        Assert.DoesNotContain(SessionLaunchFlowState.AwaitingConsent, states);
+        Assert.False(viewModel.IsAwaitingConsent);
+        Assert.False(viewModel.IsBusy);
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchNotQualified"), viewModel.StatusText);
+        Assert.Null(viewModel.RecoveryText);
+        Assert.Null(viewModel.RepairableStoragePath);
+        Assert.Null(viewModel.Target);
+        Assert.Equal(SessionState.Unknown, viewModel.State);
+    }
+
+    [Fact]
+    public async Task UnqualifiedHostRefusalRecordsTheFixedEventExactlyOncePerAttempt()
+    {
+        await WithDiagnosticsAsync(async (diagnostics, log) =>
+        {
+            var actions = new FakeActions();
+            var viewModel = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics, () => false);
+
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+            Assert.Equal(1, CountRefusals(log()));
+
+            Assert.Equal(SessionLaunchFlowState.Failed, viewModel.RefuseUnqualifiedCreate());
+            Assert.Equal(2, CountRefusals(log()));
+            Assert.Empty(actions.Calls);
+        });
+    }
+
+    [Fact]
+    public async Task PresenterEntryRefusalShowsNotQualifiedWithoutBeginningAFlow()
+    {
+        await WithDiagnosticsAsync(async (diagnostics, log) =>
+        {
+            var actions = new FakeActions();
+            var unqualified = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics, () => false);
+
+            var refused = unqualified.RefuseUnqualifiedCreate();
+
+            Assert.Equal(SessionLaunchFlowState.Failed, refused);
+            Assert.Equal(SessionLaunchFlowState.Failed, unqualified.FlowState);
+            Assert.False(unqualified.IsBusy);
+            Assert.Equal(
+                LocalizationTests.English.GetString("SessionLaunchNotQualified"), unqualified.StatusText);
+            Assert.Equal(1, CountRefusals(log()));
+            Assert.Empty(actions.Calls);
+
+            var qualified = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics, () => true);
+            var unwired = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics);
+            Assert.Null(qualified.RefuseUnqualifiedCreate());
+            Assert.Null(unwired.RefuseUnqualifiedCreate());
+            Assert.Equal(SessionLaunchFlowState.Ready, qualified.FlowState);
+            Assert.Equal(1, CountRefusals(log()));
+        });
+    }
+
+    [Fact]
+    public async Task QualifiedHostCreateIsUnchangedAndAsksForConsentExactlyOnce()
+    {
+        await WithDiagnosticsAsync(async (diagnostics, log) =>
+        {
+            var actions = new FakeActions { LaunchOutcome = Success(target) };
+            var viewModel = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics, () => true);
+            var confirmations = 0;
+
+            var result = await viewModel.CreateAsync(
+                request, (_, _) => { confirmations++; return Task.FromResult(true); }, default);
+
+            Assert.Equal(SessionLaunchFlowState.ReadyForObservation, result);
+            Assert.Equal(1, confirmations);
+            Assert.Equal([new Call("create", request, request, null)], actions.Calls);
+            Assert.Equal(0, CountRefusals(log()));
+        });
+    }
+
+    [Fact]
+    public async Task ReconnectIsNeverGatedByTheCreateHostCheck()
+    {
+        var actions = new FakeActions { LaunchOutcome = Success(target) };
+        var viewModel = new SessionLaunchFlowViewModel(
+            actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, null, () => false);
+        var confirmations = 0;
+
+        var result = await viewModel.ReconnectAsync(
+            request, (_, _) => { confirmations++; return Task.FromResult(true); }, default);
+
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, result);
+        Assert.Equal(1, confirmations);
+        Assert.Equal([new Call("reconnect", request, request, null)], actions.Calls);
+    }
+
+    [Theory]
+    [InlineData(SessionLaunchFailureKind.StorageUnavailable)]
+    [InlineData(SessionLaunchFailureKind.RetainedSessionExists)]
+    [InlineData(SessionLaunchFailureKind.RetainedSessionUnusable)]
+    [InlineData(SessionLaunchFailureKind.Failed)]
+    public async Task StorageGroupFailuresRecordNoSessionCreateRefusedEvent(SessionLaunchFailureKind kind)
+    {
+        await WithDiagnosticsAsync(async (diagnostics, log) =>
+        {
+            var actions = new FakeActions { LaunchOutcome = new(kind, null, "storage text") };
+            var viewModel = new SessionLaunchFlowViewModel(
+                actions, LocalizationTests.English, PodWinChannelCapabilities.Direct, diagnostics, () => true);
+
+            var result = await viewModel.CreateAsync(request, (_, _) => Task.FromResult(true), default);
+
+            Assert.Equal(SessionLaunchFlowState.Failed, result);
+            Assert.NotEqual(
+                LocalizationTests.English.GetString("SessionLaunchNotQualified"), viewModel.StatusText);
+            Assert.Equal(0, CountRefusals(log()));
+        });
+    }
+
+    private static int CountRefusals(string log) =>
+        log.Split("SessionCreateRefused", StringSplitOptions.None).Length - 1;
+
+    private static async Task WithDiagnosticsAsync(Func<LocalDiagnostics, Func<string>, Task> body)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "PodWin-diag-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var diagnostics = new LocalDiagnostics(directory);
+            await body(diagnostics, () =>
+            {
+                var path = Path.Combine(directory, "diagnostics.log");
+                return File.Exists(path) ? File.ReadAllText(path) : string.Empty;
+            });
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, true);
+        }
+    }
+
     [Theory]
     [InlineData(RuntimeChannel.Direct, @"%LOCALAPPDATA%\PodWin.Sessions.Direct")]
     [InlineData(RuntimeChannel.Store, @"%USERPROFILE%\.podwin\PodWin.Sessions.Store")]

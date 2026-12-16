@@ -3199,6 +3199,8 @@ public sealed class OwnedSessionTests
 
         Assert.Equal(reasons, failure.UnavailableReasons);
         Assert.IsNotAssignableFrom<IOException>(failure);
+        Assert.IsNotAssignableFrom<SessionOwnerException>(failure);
+        Assert.IsNotAssignableFrom<OperationCanceledException>(failure);
         Assert.Equal(0, storage.Calls);
         Assert.Equal(0, storage.OpenCalls);
         Assert.Null(factory.Settings);

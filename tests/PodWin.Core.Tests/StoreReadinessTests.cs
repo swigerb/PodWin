@@ -403,13 +403,16 @@ public sealed class StoreReadinessTests
         var sandboxServices = SourceTree.Read(
             @"src\PodWin.App\AppServices.Sandboxes.cs");
 
+        // One contiguous registration: dropping or nulling any argument must fail, and another
+        // registration's LocalDiagnostics argument must not satisfy it.
         Assert.Contains(
-            "provider.GetRequiredService<PodWinChannelCapabilities>(),",
-            sessions,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "provider.GetService<LocalDiagnostics>()))",
-            sessions,
+            "newSessionLaunchFlowViewModel(" +
+            "provider.GetRequiredService<ISessionLaunchFlowActions>()," +
+            "provider.GetRequiredService<IUiStrings>()," +
+            "provider.GetRequiredService<PodWinChannelCapabilities>()," +
+            "provider.GetService<LocalDiagnostics>()," +
+            "provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost))",
+            string.Concat(sessions.Where(character => !char.IsWhiteSpace(character))),
             StringComparison.Ordinal);
         Assert.Contains(
             "storagePaths.GetStorageUnavailableMessage(strings)",
