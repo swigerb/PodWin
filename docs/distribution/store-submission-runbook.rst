@@ -232,6 +232,10 @@ Change every pin together. For every update:
 * replace both ``1.4.1.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
+* set the previous-version constant in
+  ``tests\PodWin.Core.Tests\VersionPinContractTests.cs`` to the version being
+  replaced, then move the previous-release notes and fixtures it allowlists to
+  that version;
 * rerun WACK on both final package architectures, then dispatch
   ``store-publish.yml`` or stage the manual upload.
 
