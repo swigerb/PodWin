@@ -53,6 +53,17 @@ public sealed class ImagePullOutcomeLifetimeTests
     }
 
     [Fact]
+    public async Task SucceededCardStaysForASnapshotCapturedAtTheSettleInstant()
+    {
+        var (images, _) = await SettledAsync();
+
+        images.Apply([], [], start);
+
+        Assert.Equal(ImagePullOutcome.Succeeded, images.Pull.Outcome);
+        Assert.True(images.Pull.IsOutcomeBannerVisible);
+    }
+
+    [Fact]
     public async Task RemovalThatEmptiesTheListLeavesNoSucceededCard()
     {
         var (images, _) = await SettledAsync();
