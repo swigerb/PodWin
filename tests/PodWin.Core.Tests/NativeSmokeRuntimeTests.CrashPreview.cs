@@ -391,4 +391,281 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(Regex.Count(failing.Output, "WRITER-INVOKED") == 1, failing.Output);
         Assert.DoesNotContain("synthetic failure", failing.Output + failing.Error, StringComparison.Ordinal);
     }
+
+    private static async Task<string> RunFailureRecordWriterAsync(string preamble)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "record.json");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], $$"""
+                foreach ($n in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME',
+                    'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') { [Environment]::SetEnvironmentVariable($n, $null) }
+                function New-SyntheticFailure([string] $Message) {
+                    try { throw [System.InvalidOperationException]::new($Message) } catch { return $_ }
+                }
+                $phase = 'synthetic phase'
+                $resolvedScenario = 'Startup'
+                $process = $null
+                $FailureRecordPath = '{{recordPath}}'
+                {{preamble}}
+                Write-LocalFailureRecord $failure
+                """);
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            return await File.ReadAllTextAsync(recordPath);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private static string FirstRecordedMessage(string raw)
+    {
+        using var document = JsonDocument.Parse(raw);
+        return document.RootElement.GetProperty("Exceptions")[0].GetProperty("Message").GetString()!;
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordCollapsesOtherUsersCaseInsensitivelyWithAnySeparator()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $failure = New-SyntheticFailure ('c:\users\bob\x; D:\USERS\carol\y; E:/Users/dave/z; ' +
+                'F:\\Users\\erin\\w; G:\Users\frank')
+            """);
+
+        Assert.Equal(
+            @"<USERS>\<redacted>\x; <USERS>\<redacted>\y; <USERS>\<redacted>\z; <USERS>\<redacted>\w; <USERS>\<redacted>",
+            FirstRecordedMessage(raw));
+        foreach (var leak in new[] { "bob", "carol", "dave", "erin", "frank" })
+            Assert.DoesNotContain(leak, raw, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordRedactsDoubledAndForwardSlashProfilePathsInTheSerializedText()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $env:USERPROFILE = 'C:\Users\Alice.Smith'
+            $env:USERNAME = 'asmith'
+            $failure = New-SyntheticFailure ('C:\\Users\\Alice.Smith\\x; C:/Users/Alice.Smith/y; ' +
+                'C:\Users\Alice.Smith\z; asmith@host')
+            """);
+
+        Assert.Equal(
+            @"<USERPROFILE>\\x; <USERPROFILE>/y; <USERPROFILE>\z; <USERNAME>@host", FirstRecordedMessage(raw));
+        foreach (var leak in new[] { "alice", "smith", @":\\Users", @":\\\\Users" })
+            Assert.DoesNotContain(leak, raw, StringComparison.OrdinalIgnoreCase);
+        using var document = JsonDocument.Parse(raw);
+        Assert.False(document.RootElement.GetProperty("Truncated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordLeavesTextAloneForBlankShortAndUnsetVariables()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $env:USERNAME = 'a'
+            $env:COMPUTERNAME = 'ab'
+            $env:USERDOMAIN = '   '
+            $env:USERDNSDOMAIN = ''
+            $env:LOGONSERVER = '\\'
+            $env:TEMP = ''
+            $failure = New-SyntheticFailure 'a banana ab  0 and   spaces'
+            """);
+
+        Assert.Equal("a banana ab  0 and   spaces", FirstRecordedMessage(raw));
+    }
+
+    [Theory]
+    [InlineData("USERPROFILE", @"Q:\Home\Zed", @"Q:\Home\Zed")]
+    [InlineData("LOCALAPPDATA", @"Q:\Home\Zed\AppData\Local", @"Q:\Home\Zed\AppData\Local")]
+    [InlineData("APPDATA", @"Q:\Home\Zed\Roaming", @"Q:\Home\Zed\Roaming")]
+    [InlineData("TEMP", @"Q:\Scratch\Tmp", @"Q:\Scratch\Tmp")]
+    [InlineData("USERNAME", "zeddy", "zeddy")]
+    [InlineData("COMPUTERNAME", "PODBOX9", "PODBOX9")]
+    [InlineData("USERDOMAIN", "FAKEDOM", "FAKEDOM")]
+    [InlineData("USERDNSDOMAIN", "corp.example.net", "corp.example.net")]
+    [InlineData("LOGONSERVER", @"\\DC01SRV", "DC01SRV")]
+    public async Task LocalFailureRecordAnchorsEveryVariableAtBoundaries(string name, string value, string plain)
+    {
+        var raw = await RunFailureRecordWriterAsync($$"""
+            $env:{{name}} = '{{value}}'
+            $failure = New-SyntheticFailure 'see {{plain}}\k end; {{plain}}x; pre{{plain}}; {{plain}}'
+            """);
+
+        Assert.Equal(
+            $@"see <{name}>\k end; {plain}x; pre{plain}; <{name}>", FirstRecordedMessage(raw));
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordPartialProfilePathDoesNotTurnAnotherUsersFolderIntoAToken()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $env:USERPROFILE = 'C:\Users\Al'
+            $failure = New-SyntheticFailure 'C:\Users\Alice\y; C:\Users\Al\z'
+            """);
+
+        Assert.Equal(@"<USERS>\<redacted>\y; <USERPROFILE>\z", FirstRecordedMessage(raw));
+        Assert.DoesNotContain("ice", raw, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordPlaceholdersKeepShortValuesOutOfEarlierTokens()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $env:USERPROFILE = 'C:\Users\Zed'
+            $env:USERNAME = 'UserProfile'
+            $env:COMPUTERNAME = 'LocalAppData'
+            $failure = New-SyntheticFailure 'C:\Users\Zed\x UserProfile LocalAppData'
+            """);
+
+        Assert.Equal(@"<USERPROFILE>\x <USERNAME> <COMPUTERNAME>", FirstRecordedMessage(raw));
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordTruncatesMessagesAndStackTracesAndFlagsIt()
+    {
+        const string setup = """
+            Add-Type -TypeDefinition 'public sealed class LongStackException : System.Exception { public LongStackException(string m) : base(m) {} public override string StackTrace { get { return new string((char)115, 100000); } } }'
+            function Get-DeepFailure([int] $Depth, [int] $Length) {
+                if ($Depth -eq 0) { throw (New-Object LongStackException ('m' * $Length)) }
+                Get-DeepFailure ($Depth - 1) $Length
+            }
+            """;
+        var big = await RunFailureRecordWriterAsync(setup + """
+
+            try { Get-DeepFailure 800 8000000 } catch { $failure = $_ }
+            """);
+        Assert.True(big.Length < 100_000, $"The record was {big.Length} characters.");
+        using (var document = JsonDocument.Parse(big))
+        {
+            var root = document.RootElement;
+            Assert.Equal(8192, root.GetProperty("Exceptions")[0].GetProperty("Message").GetString()!.Length);
+            Assert.Equal(8192, root.GetProperty("ScriptStackTrace").GetString()!.Length);
+            Assert.Equal(8192, root.GetProperty("ExceptionStackTrace").GetString()!.Length);
+            Assert.True(root.GetProperty("Truncated").GetBoolean());
+        }
+
+        var exact = await RunFailureRecordWriterAsync("""
+            $failure = New-SyntheticFailure ('m' * 8192)
+            """);
+        using var exactDocument = JsonDocument.Parse(exact);
+        Assert.Equal(
+            8192, exactDocument.RootElement.GetProperty("Exceptions")[0].GetProperty("Message").GetString()!.Length);
+        Assert.False(exactDocument.RootElement.GetProperty("Truncated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordPrintsTheBuiltDefaultLeafButRedactsASuppliedLeaf()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"podwin-293-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var defaultRun = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], $$"""
+                $env:LOCALAPPDATA = '{{root}}'
+                $env:USERNAME = 'Temp'
+                $phase = 'synthetic phase'
+                $resolvedScenario = 'Temp-Run'
+                $process = $null
+                $FailureRecordPath = $null
+                try { throw 'synthetic' } catch { $failure = $_ }
+                Write-LocalFailureRecord $failure
+                """);
+            Assert.True(defaultRun.ExitCode == 0, $"{defaultRun.Output}\n{defaultRun.Error}");
+            var file = Assert.Single(Directory.GetFiles(root, "*.json", SearchOption.AllDirectories));
+            Assert.Matches(@"^\d{8}T\d{9}Z-Temp-Run\.json$", Path.GetFileName(file));
+            Assert.StartsWith(
+                $"FailureRecord={Path.GetFileName(file)}; Sha256=", defaultRun.Error.Trim(), StringComparison.Ordinal);
+
+            var suppliedRun = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], $$"""
+                $env:USERNAME = 'alice'
+                $phase = 'synthetic phase'
+                $resolvedScenario = 'Startup'
+                $process = $null
+                $FailureRecordPath = '{{Path.Combine(root, "alice-record.json")}}'
+                try { throw 'synthetic' } catch { $failure = $_ }
+                Write-LocalFailureRecord $failure
+                """);
+            Assert.True(suppliedRun.ExitCode == 0, $"{suppliedRun.Output}\n{suppliedRun.Error}");
+            Assert.StartsWith(
+                "FailureRecord=<USERNAME>-record.json; Sha256=", suppliedRun.Error.Trim(), StringComparison.Ordinal);
+            Assert.True(File.Exists(Path.Combine(root, "alice-record.json")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("HKCU:\\Software\\PodWinSyntheticS1b.json")]
+    [InlineData("{dir}\\sub\\")]
+    [InlineData("{dir}\\existing")]
+    public async Task LocalFailureRecordRejectsUnsafeFailureRecordPathsBeforeCreatingDirectories(string template)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(Path.Combine(directory, "existing"));
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], $$"""
+                Set-Location -LiteralPath '{{directory}}'
+                $phase = 'synthetic phase'
+                $resolvedScenario = 'Startup'
+                $process = $null
+                $FailureRecordPath = '{{template.Replace("{dir}", directory)}}'
+                try { throw 'synthetic' } catch { $failure = $_ }
+                try { Write-LocalFailureRecord $failure; 'NO-THROW' }
+                catch { 'THREW: ' + $_.Exception.Message }
+                Get-ChildItem -LiteralPath '{{directory}}' -Force -Recurse | ForEach-Object { 'ENTRY: ' + $_.Name }
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            Assert.Equal(
+                ["THREW: FailureRecordPath must name a new file on the FileSystem provider.", "ENTRY: existing"],
+                run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            Assert.DoesNotContain("FailureRecord=", run.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordReportsPayloadExitCodeOnlyForAnExitedProcess()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], $$"""
+                $phase = 'synthetic phase'
+                $resolvedScenario = 'Startup'
+                try { throw 'synthetic' } catch { $failure = $_ }
+                for ($case = 0; $case -lt 5; $case++) {
+                    if ($case -eq 0) { $process = $null }
+                    elseif ($case -eq 1) { $process = [pscustomobject]@{ HasExited = $true; ExitCode = 7 } }
+                    elseif ($case -eq 2) { $process = [pscustomobject]@{ HasExited = $false; ExitCode = 9 } }
+                    elseif ($case -eq 3) {
+                        $process = New-Object psobject
+                        $process | Add-Member -MemberType ScriptProperty -Name HasExited -Value { throw 'gone' }
+                    }
+                    else { $process = [pscustomobject]@{ HasExited = $true; ExitCode = 0 } }
+                    $FailureRecordPath = Join-Path '{{directory}}' "case$case.json"
+                    Write-LocalFailureRecord $failure
+                    "CASE$case=" + (ConvertFrom-Json ([IO.File]::ReadAllText($FailureRecordPath))).PayloadExitCode
+                }
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            Assert.Equal(
+                ["CASE0=", "CASE1=7", "CASE2=", "CASE3=", "CASE4=0"],
+                run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
 }
