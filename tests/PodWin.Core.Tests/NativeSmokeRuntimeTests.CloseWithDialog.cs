@@ -141,7 +141,7 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var source = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
-        Assert.Contains("$startupTrace = if ($Arm64)", source, StringComparison.Ordinal);
+        Assert.Contains("$startupTrace = if ($UnknownArchitecture)", source, StringComparison.Ordinal);
         Assert.Contains("'gate:Discover,info'", source, StringComparison.Ordinal);
         Assert.Contains("'gate:Discover,prerequisite:UnsupportedArchitecture'", source,
             StringComparison.Ordinal);
@@ -536,7 +536,7 @@ public sealed partial class NativeSmokeRuntimeTests
             $body = @'
                 $script:process = [Diagnostics.Process]::GetProcessById($TargetProcessId)
                 $CloseDialog = 'SessionMenu'
-                $Arm64 = $false
+                $UnknownArchitecture = $false
                 $CloseDialogOwnedSession = $false
                 $CloseDialogPath = 'WmClose'
                 $CloseDialogRepeatCount = 1
@@ -814,10 +814,10 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var journey = FunctionBody(source, "function Assert-CloseWithDialogJourney {");
         Assert.Contains(
-            "if ($Arm64 -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs)",
+            "if ($UnknownArchitecture -and $CloseDialog -ne 'All' -and $CloseDialog -in $connectDependentDialogs)",
             journey, StringComparison.Ordinal);
         Assert.Contains(
-            "if ($CloseDialog -eq 'All' -and $Arm64) {\n        @('UserGuideDialog', 'CommandPaletteDialog')",
+            "if ($CloseDialog -eq 'All' -and $UnknownArchitecture) {\n        @('UserGuideDialog', 'CommandPaletteDialog')",
             journey, StringComparison.Ordinal);
         Assert.Contains("Open-CloseWithDialog $dialogKind", journey, StringComparison.Ordinal);
         Assert.Contains("Prepare-CloseWithDialogOwnedSession", journey, StringComparison.Ordinal);

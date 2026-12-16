@@ -272,6 +272,55 @@ public sealed class MainViewModelTests
         Assert.False(canceled.IsRuntimeVersionNoticeOpen);
     }
 
+    [Theory]
+    [InlineData(26100, false)]
+    [InlineData(26200, false)]
+    [InlineData(26300, false)]
+    [InlineData(28000, false)]
+    [InlineData(26400, true)]
+    [InlineData(27000, true)]
+    [InlineData(28100, true)]
+    [InlineData(null, false)]
+    public async Task WindowsBuildNoticeShowsOnlyForUnreviewedBuildsAtOrAbove26100(int? build, bool shown)
+    {
+        var json = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(new CommandResult(0, json, "")))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites(),
+            readWindowsBuild: () => build);
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.Equal(shown, model.IsRuntimeVersionNoticeOpen);
+        if (shown)
+            Assert.Equal(
+                $"PodWin has not been tested on Windows build {build}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.",
+                model.RuntimeVersionNoticeMessage);
+    }
+
+    [Fact]
+    public async Task WindowsBuildAndClientVersionNoticesShowTogetherAndClearOnRediscovery()
+    {
+        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var older = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var responses = new Queue<CommandResult>([new(0, newer, ""), new(0, older, "")]);
+        int? build = 28100;
+        var model = new MainViewModel(
+            new(new FakeRunner(_ => Task.FromResult(responses.Dequeue()))),
+            new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites(),
+            readWindowsBuild: () => build);
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+
+        Assert.True(model.IsRuntimeVersionNoticeOpen);
+        Assert.Contains("WSLc 3.1.0 is newer than the versions PodWin was tested with", model.RuntimeVersionNoticeMessage);
+        Assert.Contains("PodWin has not been tested on Windows build 28100.", model.RuntimeVersionNoticeMessage);
+
+        build = 26300;
+        await model.DiscoverCommand.ExecuteAsync(null);
+        Assert.False(model.IsRuntimeVersionNoticeOpen);
+    }
+
     [Fact]
     public async Task BelowFloorClientShowsUnsupportedWarningWithoutTheNotice()
     {

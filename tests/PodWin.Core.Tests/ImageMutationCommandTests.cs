@@ -63,7 +63,9 @@ public sealed class ImageMutationCommandTests
     [InlineData("3.1.0", 26300, RuntimeArchitecture.X64, true)]
     [InlineData(null, 26300, RuntimeArchitecture.X64, false)]
     [InlineData("3.0.4", 22620, RuntimeArchitecture.X64, false)]
-    [InlineData("3.0.4", 26300, RuntimeArchitecture.Arm64, false)]
+    [InlineData("3.0.4", 26300, RuntimeArchitecture.Arm64, true)]
+    [InlineData("3.0.4", 28000, RuntimeArchitecture.Arm64, true)]
+    [InlineData("3.0.4", 28100, RuntimeArchitecture.X64, true)]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.Unknown, false)]
     public void BuilderReportsTheReviewedCapabilityReasons(
         string? version, int build, RuntimeArchitecture architecture, bool available)

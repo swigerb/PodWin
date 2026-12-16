@@ -318,20 +318,18 @@ public sealed partial class NativeSmokeRuntimeTests
             ["EnvironmentCapability_AgentSandboxCreation"] =
                 "Agent sandbox creation. Supported on this PC."
         };
-        var arm64NotQualified = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            ["EnvironmentCapability_DiscoveryInventory"] = "Discovery and inventory. Not qualified.",
-            ["EnvironmentCapability_Logs"] = "Container logs. Not qualified.",
-            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
-            ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
-            ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
-        };
         AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100/X64"), notQualified);
         AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200/X64"), notQualified);
         AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300/X64"), qualified);
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100/Arm64"), arm64NotQualified);
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200/Arm64"), arm64NotQualified);
-        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300/Arm64"), arm64NotQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26100/Arm64"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26200/Arm64"), notQualified);
+        AssertExpectedCapabilityRows(document.RootElement.GetProperty("26300/Arm64"), qualified);
+        foreach (var key in new[] { "26100/Arm64", "26300/Arm64" })
+            AssertExpectedCapabilityRows(document.RootElement.GetProperty(key), new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["EnvironmentCapability_DiscoveryInventory"] = "Discovery and inventory. Supported on this PC.",
+                ["EnvironmentCapability_Logs"] = "Container logs. Supported on this PC."
+            });
     }
 
     private static void AssertExpectedCapabilityRows(

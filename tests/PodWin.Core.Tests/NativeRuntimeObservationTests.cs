@@ -63,7 +63,7 @@ public sealed class NativeRuntimeObservationTests
 
     [Theory]
     [InlineData("3.0.4", 26300, RuntimeArchitecture.X64, "3.0.6")]
-    [InlineData("3.0.3", 26300, RuntimeArchitecture.Arm64, "3.0.3")]
+    [InlineData("3.0.3", 26300, RuntimeArchitecture.Unknown, "3.0.3")]
     [InlineData("3.0.3", 19045, RuntimeArchitecture.X64, "3.0.3")]
     [InlineData("3.0.3", 26300, RuntimeArchitecture.X64, "3.0.6")]
     public async Task UnqualifiedHostFactsNeverReachTheProbe(string client, int build, RuntimeArchitecture arch, string sdk)

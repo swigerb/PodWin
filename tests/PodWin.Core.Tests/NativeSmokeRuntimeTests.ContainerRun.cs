@@ -252,7 +252,7 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void ScenarioCapabilityContextIsSyntheticX64AndArm64IsHonestlyUnavailable()
+    public void ScenarioCapabilityContextIsSyntheticX64AndUnknownArchitectureIsHonestlyUnavailable()
     {
         var x64 = new NativeSmokeRuntime(containerRun: true)
             .ContainerRunCapabilityContext(RuntimeChannel.Direct);
@@ -261,11 +261,11 @@ public sealed partial class NativeSmokeRuntimeTests
             x64);
         Assert.True(RuntimeCapabilities.Evaluate(x64, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
 
-        var arm64 = new NativeSmokeRuntime(arm64: true).ContainerRunCapabilityContext(RuntimeChannel.Direct);
-        Assert.Equal(RuntimeArchitecture.Arm64, arm64.Architecture);
-        var capability = RuntimeCapabilities.Evaluate(arm64, RuntimeOperation.ContainerCreateStartStopDelete);
+        var unknown = new NativeSmokeRuntime(unknownArchitecture: true).ContainerRunCapabilityContext(RuntimeChannel.Direct);
+        Assert.Equal(RuntimeArchitecture.Unknown, unknown.Architecture);
+        var capability = RuntimeCapabilities.Evaluate(unknown, RuntimeOperation.ContainerCreateStartStopDelete);
         Assert.False(capability.IsAvailable);
-        Assert.Contains(capability.UnavailableReasons, reason => reason.Contains("ARM64", StringComparison.Ordinal));
+        Assert.Contains(capability.UnavailableReasons, reason => reason.Contains("architecture", StringComparison.Ordinal));
     }
 
     // Advances its own clock by each requested delay so the executor's observation window completes instantly.

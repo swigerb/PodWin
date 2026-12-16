@@ -17,13 +17,19 @@ public sealed class HostArchitectureTests
         Assert.Equal(expected, HostArchitecture.Map(os, process));
 
     [Fact]
-    public void EmulatedX64OnArm64IsNeverQualified()
+    public void EmulatedX64OnArm64IsTheArm64HostAndIsNotRefused()
     {
         var context = new RuntimeCapabilityContext(
             "3.0.4", "3.0.4", "3.0.3", 26300,
             HostArchitecture.Map(Architecture.Arm64, Architecture.X64), RuntimeChannel.Direct);
+        Assert.Equal(RuntimeArchitecture.Arm64, context.Architecture);
         Assert.All(new[] { RuntimeOperation.Inventory, RuntimeOperation.CreateStartEnvironment },
-            operation => Assert.Contains("ARM64", Assert.Single(RuntimeCapabilities.Evaluate(context, operation).UnavailableReasons)));
+            operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+        Assert.All(new[] { RuntimeOperation.Inventory, RuntimeOperation.CreateStartEnvironment },
+            operation => Assert.Equal(
+                ["The processor architecture could not be recognized."],
+                RuntimeCapabilities.Evaluate(context with { Architecture = HostArchitecture.Map(Architecture.X86, Architecture.X86) },
+                    operation).UnavailableReasons));
     }
 
     [Fact]

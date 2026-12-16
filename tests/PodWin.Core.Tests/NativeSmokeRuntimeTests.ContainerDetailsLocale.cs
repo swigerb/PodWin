@@ -940,11 +940,11 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void Arm64JourneySkipsHiddenComposeDestination()
+    public void UnknownArchitectureJourneySkipsHiddenComposeDestination()
     {
         var source = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
-        var journey = FunctionBody(source, "function Assert-Arm64Journey {");
+        var journey = FunctionBody(source, "function Assert-UnknownArchitectureJourney {");
 
         Assert.DoesNotContain("'NavigateCompose'", journey, StringComparison.Ordinal);
         Assert.Contains("'NavigateAgentSandboxes'", journey, StringComparison.Ordinal);

@@ -699,7 +699,7 @@ public sealed class ContainerRunConfigurationTests
         [
             Known with { ClientVersion = "3.0.2" }, Known with { SdkPackageVersion = "3.0.4" },
             Known with { InstalledRuntimeVersion = null }, Known with { WindowsBuild = 22621 },
-            Known with { Architecture = RuntimeArchitecture.Arm64 },
+            Known with { Architecture = RuntimeArchitecture.Unknown },
             new(null, null, null, null, RuntimeArchitecture.Unknown, RuntimeChannel.Unknown)
         ];
         foreach (var context in unavailable)

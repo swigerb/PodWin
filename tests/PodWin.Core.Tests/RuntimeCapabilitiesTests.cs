@@ -47,11 +47,18 @@ public sealed class RuntimeCapabilitiesTests
         Assert.True(RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead(
             context with { InstalledRuntimeVersion = null },
             operation).IsAvailable);
-        Assert.False(RuntimeCapabilities.EvaluateSandbox(
+        Assert.True(RuntimeCapabilities.EvaluateSandbox(
             context with
             {
                 InstalledRuntimeVersion = "3.0.5",
                 Architecture = RuntimeArchitecture.Arm64
+            },
+            operation).IsAvailable);
+        Assert.False(RuntimeCapabilities.EvaluateSandbox(
+            context with
+            {
+                InstalledRuntimeVersion = "3.0.5",
+                Architecture = RuntimeArchitecture.Unknown
             },
             operation).IsAvailable);
     }
@@ -284,7 +291,7 @@ public sealed class RuntimeCapabilitiesTests
 
     [Theory]
     [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, "3.0.3")]
-    [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, "3.0.3")]
+    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, "3.0.3")]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, "3.0.3")]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Direct, "3.0.4")]
     public void BeforeRuntimeReadStillAppliesHostChannelAndSdkPackageGates(
@@ -390,13 +397,14 @@ public sealed class RuntimeCapabilitiesTests
     [Theory]
     [InlineData(RuntimeChannel.Direct)]
     [InlineData(RuntimeChannel.Store)]
-    public void Arm64AndUnknownVersionsFailEveryUserFacingAction(RuntimeChannel channel)
+    public void UnknownArchitectureAndUnknownVersionsFailEveryUserFacingActionWhileArm64Passes(RuntimeChannel channel)
     {
         var arm64 = Known with
         {
             ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
             Architecture = RuntimeArchitecture.Arm64, Channel = channel
         };
+        var unknownArchitecture = arm64 with { Architecture = RuntimeArchitecture.Unknown };
         var unknown = Known with
         {
             ClientVersion = null, InstalledRuntimeVersion = null, Channel = channel
@@ -409,7 +417,8 @@ public sealed class RuntimeCapabilitiesTests
 
         Assert.All(actions, operation =>
         {
-            Assert.False(RuntimeCapabilities.Evaluate(arm64, operation).IsAvailable);
+            Assert.True(RuntimeCapabilities.Evaluate(arm64, operation).IsAvailable);
+            Assert.False(RuntimeCapabilities.Evaluate(unknownArchitecture, operation).IsAvailable);
             Assert.False((operation is RuntimeOperation.CreateStartEnvironment
                 ? RuntimeCapabilities.EvaluateSandbox(unknown, operation)
                 : RuntimeCapabilities.Evaluate(unknown, operation)).IsAvailable);
@@ -521,7 +530,9 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
     [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
     [InlineData(27000, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
-    [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, false)]
+    [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, true)]
+    [InlineData(28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true)]
+    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, false)]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, false)]
     public void ClientFloorRequiresOnlyTheExistingCliHostGates(int build, RuntimeArchitecture architecture,
         RuntimeChannel channel, bool available)
@@ -559,7 +570,7 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void Patch5RefusesEveryReviewedOperationOnArm64()
+    public void Patch5AllowsEveryReviewedOperationOnArm64AndRefusesUnknownArchitecture()
     {
         foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
         {
@@ -568,10 +579,78 @@ public sealed class RuntimeCapabilitiesTests
                 ClientVersion = "3.0.5", InstalledRuntimeVersion = "3.0.5",
                 Architecture = RuntimeArchitecture.Arm64, Channel = channel
             };
-            Assert.All(cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
-                    .Append(RuntimeOperation.NetworkRemove),
-                operation => Assert.False(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+            var operations = cliReadOperations.Concat(sdkOperations).Append(RuntimeOperation.VolumeRemove)
+                .Append(RuntimeOperation.NetworkRemove).ToArray();
+            Assert.All(operations,
+                operation => Assert.True(RuntimeCapabilities.Evaluate(context, operation).IsAvailable));
+            Assert.All(operations, operation => Assert.False(RuntimeCapabilities.Evaluate(
+                context with { Architecture = RuntimeArchitecture.Unknown }, operation).IsAvailable));
         }
+    }
+
+    [Theory]
+    [InlineData(RuntimeArchitecture.X64)]
+    [InlineData(RuntimeArchitecture.Arm64)]
+    public void SdkBuildsFrom26300OnAcceptRuntime303And304WhileOnly26100And26200NeedPatch5(
+        RuntimeArchitecture architecture)
+    {
+        foreach (var runtime in new[] { "3.0.3", "3.0.4" })
+        {
+            foreach (var build in new[] { 26300, 26400, 27000, 28000, 28001, 28100, 29999 })
+            {
+                var context = Known with
+                {
+                    InstalledRuntimeVersion = runtime, WindowsBuild = build, Architecture = architecture
+                };
+                Assert.All(sandboxOperations, operation =>
+                    Assert.True(RuntimeCapabilities.EvaluateSandbox(context, operation).IsAvailable,
+                        $"{build} {runtime} {operation}"));
+                Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.PullImage).IsAvailable);
+                Assert.True(RuntimeCapabilities.Evaluate(context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+            }
+            foreach (var build in new[] { 26100, 26200 })
+                Assert.Equal([wslc305RuntimeRequired], RuntimeCapabilities.Evaluate(
+                    Known with { InstalledRuntimeVersion = runtime, WindowsBuild = build, Architecture = architecture },
+                    RuntimeOperation.PullImage).UnavailableReasons);
+        }
+        foreach (var version in new[] { "3.0.5", "3.1.0", "9.0.0" })
+            foreach (var build in new[] { 26100, 26200, 26300, 28000, 28100 })
+                Assert.True(RuntimeCapabilities.Evaluate(
+                    Known with
+                    {
+                        ClientVersion = version, InstalledRuntimeVersion = version,
+                        WindowsBuild = build, Architecture = architecture
+                    }, RuntimeOperation.PullImage).IsAvailable);
+    }
+
+    [Theory]
+    [InlineData(26100, false)]
+    [InlineData(26200, false)]
+    [InlineData(26300, false)]
+    [InlineData(28000, false)]
+    [InlineData(26099, false)]
+    [InlineData(22621, false)]
+    [InlineData(null, false)]
+    [InlineData(26101, true)]
+    [InlineData(26400, true)]
+    [InlineData(27000, true)]
+    [InlineData(28001, true)]
+    [InlineData(28100, true)]
+    [InlineData(29999, true)]
+    public void NewerWindowsBuildThanTestedIsTrueOnlyForUnreviewedBuildsFrom26100(int? build, bool expected)
+    {
+        Assert.Equal(expected, RuntimeCapabilities.IsNewerWindowsBuildThanTested(build));
+        foreach (var architecture in new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64 })
+        {
+            var codes = RuntimeCapabilities.HostUnavailableReasonCodes(
+                Known with { WindowsBuild = build, Architecture = architecture }, RuntimeRoute.SdkOwner);
+            Assert.Equal(build is null or < 22621, codes.Contains(RuntimeHostUnavailableReason.UnsupportedWindowsBuild));
+            Assert.Equal(build is >= 22621 and < 26100, codes.Contains(RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild));
+            Assert.DoesNotContain(RuntimeHostUnavailableReason.UnsupportedArchitecture, codes);
+        }
+        Assert.Contains(RuntimeHostUnavailableReason.UnsupportedArchitecture,
+            RuntimeCapabilities.HostUnavailableReasonCodes(
+                Known with { WindowsBuild = build, Architecture = RuntimeArchitecture.Unknown }, RuntimeRoute.Cli));
     }
 
     [Fact]
@@ -735,10 +814,12 @@ public sealed class RuntimeCapabilitiesTests
     [InlineData(26200, RuntimeArchitecture.X64, RuntimeChannel.Store, true, false,
         "requires the installed WSLc runtime 3.0.5 or later")]
     [InlineData(26099, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "OS build")]
-    [InlineData(26101, RuntimeArchitecture.X64, RuntimeChannel.Store, true, false, "OS build")]
-    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, false, "OS build")]
-    [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, false, false, "ARM64")]
-    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, false, false, "architectures")]
+    [InlineData(26101, RuntimeArchitecture.X64, RuntimeChannel.Store, true, true, null)]
+    [InlineData(26301, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, true, null)]
+    [InlineData(28000, RuntimeArchitecture.X64, RuntimeChannel.Direct, true, true, null)]
+    [InlineData(28100, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true, true, null)]
+    [InlineData(26300, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, true, true, null)]
+    [InlineData(26300, RuntimeArchitecture.Unknown, RuntimeChannel.Direct, false, false, "architecture")]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Store, true, true, null)]
     [InlineData(26300, RuntimeArchitecture.X64, RuntimeChannel.Unknown, false, false, "channel")]
     public void HostAxesDoNotSilentlySubstituteRoutes(int? build, RuntimeArchitecture architecture,
@@ -824,7 +905,7 @@ public sealed class RuntimeCapabilitiesTests
         {
             Known with { ClientVersion = "3.0.2" }, Known with { ClientVersion = "malformed" },
             Known with { ClientVersion = null }, Known with { WindowsBuild = null },
-            Known with { WindowsBuild = 22000 }, Known with { Architecture = RuntimeArchitecture.Arm64 },
+            Known with { WindowsBuild = 22000 },
             Known with { Architecture = RuntimeArchitecture.Unknown }, Known with { Channel = RuntimeChannel.Unknown }
         })
         {
@@ -980,17 +1061,22 @@ public sealed class RuntimeCapabilitiesTests
         Assert.Equal(["Windows 11 build 22621 or later is required; the OS build is missing or unsupported."],
             RuntimeCapabilities.Evaluate(newer with { WindowsBuild = 22000 },
                 RuntimeOperation.Discover).UnavailableReasons);
-        Assert.Equal(["Native execution is qualified only for x64; ARM64 and unknown architectures remain gated."],
-            RuntimeCapabilities.Evaluate(newer with { Architecture = RuntimeArchitecture.Arm64 },
+        Assert.Equal(["The processor architecture could not be recognized."],
+            RuntimeCapabilities.Evaluate(newer with { Architecture = RuntimeArchitecture.Unknown },
                 RuntimeOperation.Discover).UnavailableReasons);
+        Assert.True(RuntimeCapabilities.Evaluate(newer with { Architecture = RuntimeArchitecture.Arm64 },
+            RuntimeOperation.Discover).IsAvailable);
         Assert.Equal(["The distribution channel is unknown."],
             RuntimeCapabilities.Evaluate(newer with { Channel = RuntimeChannel.Unknown },
                 RuntimeOperation.Discover).UnavailableReasons);
-        foreach (var build in new[] { 22631, 26400 })
+        foreach (var build in new[] { 22621, 22631, 26099 })
             Assert.Equal(
-                ["SDK execution is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed probe evidence."],
+                ["SDK execution requires Windows build 26100 or later; this OS build is older."],
                 RuntimeCapabilities.Evaluate(newer with { WindowsBuild = build },
                     RuntimeOperation.PullImage).UnavailableReasons);
+        foreach (var build in new[] { 26400, 28000, 28100 })
+            Assert.True(RuntimeCapabilities.Evaluate(newer with { WindowsBuild = build },
+                RuntimeOperation.PullImage).IsAvailable);
     }
 
     [Fact]

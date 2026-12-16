@@ -49,12 +49,12 @@ public sealed class VersionPinContractTests
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "E2380074C6D51844D4E41810C7AF804351D87DDEE6E0EECFC4D05846085977A2"),
-        ("store-submission/en-US.md", "## What's new", "60A36F45594D4E6064783E3D2AA5F77526AF11AF091C4E4462F0EB9A58B18CE4"),
-        ("store-submission/es-ES.md", "## What's new", "68BE3C6B9914030DE57CFDD0577319239FB675B4624451642008026166DAE798"),
-        ("store-submission/fr-FR.md", "## What's new", "330F0D78B67F1A3FBA3534A1466E1809180DF82FAE3D4615C178A88940956DE4"),
-        ("store-submission/ja-JP.md", "## What's new", "5503F63849A922EC03449FC517B53576C73482B1EFA4722B2D6B8570AD0AD826"),
-        ("docs/distribution/store-listing.md", "### What's new", "60A36F45594D4E6064783E3D2AA5F77526AF11AF091C4E4462F0EB9A58B18CE4"),
+        ("store-submission/de-DE.md", "## What's new", "074AF197CF177826A7CA58F913B1AAF9399A56A4F65DC238CDEF56D7D66602E0"),
+        ("store-submission/en-US.md", "## What's new", "C1BF57EC3F7E92D5A13364E678B0567BA068B1D21107B464A33D663D246D5BD8"),
+        ("store-submission/es-ES.md", "## What's new", "A3395AFE5E8A205BC7512FABFE607C24A69E988F32966AFEF6445209720DDA3B"),
+        ("store-submission/fr-FR.md", "## What's new", "964ECECA743D6D336D7570BD5B73C7E8605782CC29DA26970B754D9DFBEE350F"),
+        ("store-submission/ja-JP.md", "## What's new", "53E923BC260294F5978A4F84E0F7FD8359423D3F8A40C47F906650AE6A72D224"),
+        ("docs/distribution/store-listing.md", "### What's new", "C1BF57EC3F7E92D5A13364E678B0567BA068B1D21107B464A33D663D246D5BD8"),
     ];
 
     [Fact]

@@ -45,7 +45,7 @@ public sealed class ContainerMutationViewModelTests
 
     [Theory]
     [InlineData("managed")]
-    [InlineData("arm64")]
+    [InlineData("unknown-architecture")]
     [InlineData("capability")]
     [InlineData("disconnected")]
     public void AvailabilityExplainsEveryProtectedGatingReason(string gate)
@@ -53,8 +53,8 @@ public sealed class ContainerMutationViewModelTests
         var model = BuildModel();
         if (gate == "managed")
             model.SetManagedContainerIds([containerId]);
-        else if (gate == "arm64")
-            model.SetMutationContext(session, session, capable with { Architecture = RuntimeArchitecture.Arm64 });
+        else if (gate == "unknown-architecture")
+            model.SetMutationContext(session, session, capable with { Architecture = RuntimeArchitecture.Unknown });
         else if (gate == "capability")
             model.SetMutationContext(session, session, capable with
             {
@@ -69,15 +69,34 @@ public sealed class ContainerMutationViewModelTests
         Assert.NotEmpty(model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
         if (gate == "managed")
             Assert.Contains("Agent Sandboxes", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
-        if (gate == "arm64")
-            Assert.Contains("ARM64", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+        if (gate == "unknown-architecture")
+            Assert.Contains("processor architecture", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
         if (gate == "capability")
             Assert.Contains("Installed", model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
     }
 
     [Theory]
+    [InlineData(26300)]
+    [InlineData(28000)]
+    [InlineData(28100)]
+    public void Arm64ContainersAreStoppedAndDeletedLikeX64(int build)
+    {
+        var model = BuildModel();
+        var arm64 = capable with { Architecture = RuntimeArchitecture.Arm64, WindowsBuild = build };
+        model.SetMutationContext(session, session, arm64);
+        var row = Assert.Single(model.Items);
+
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Stop));
+        Assert.True(model.CanMutate(row, ContainerMutationAction.Delete));
+        Assert.Equal(string.Empty, model.MutationUnavailableReason(row, ContainerMutationAction.Delete));
+        var x64 = BuildModel();
+        x64.SetMutationContext(session, session, capable with { WindowsBuild = build });
+        Assert.Equal(
+            x64.MutationUnavailableReasonText(Assert.Single(x64.Items)), model.MutationUnavailableReasonText(row));
+    }
+
+    [Theory]
     [InlineData("disconnected", "Connect to the same session that supplied this container inventory.")]
-    [InlineData("arm64", "Container mutations are unavailable on ARM64.")]
     [InlineData("managed", "Managed in Agent Sandboxes. Use Agent Sandboxes to stop or remove this container.")]
     [InlineData("identity", "The container needs a unique full ID from a current inventory.")]
     public void MutationUnavailableReasonTextReturnsExactDistinctReason(
@@ -95,11 +114,6 @@ public sealed class ContainerMutationViewModelTests
 
         if (gate == "disconnected")
             model.SetMutationContext(null, session, capable);
-        else if (gate == "arm64")
-            model.SetMutationContext(session, session, capable with
-            {
-                Architecture = RuntimeArchitecture.Arm64
-            });
         else if (gate == "managed")
             model.SetManagedContainerIds([containerId]);
         else

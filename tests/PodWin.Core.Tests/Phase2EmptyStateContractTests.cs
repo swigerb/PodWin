@@ -200,7 +200,7 @@ public sealed class Phase2EmptyStateContractTests
         Assert.All([containers.EmptyStateSubtitle, images.EmptyStateSubtitle,
                 volumes.EmptyStateSubtitle, networks.EmptyStateSubtitle, compose.Message],
             subtitle => Assert.Equal(
-                "PodWin runs natively on Arm64, but WSLc runtime features are unavailable on Arm64 in this version.",
+                "PodWin could not recognize this PC's processor architecture, so WSLc runtime features are unavailable.",
                 subtitle));
         Assert.All([containers.EmptyStateLinkText, images.EmptyStateLinkText,
                 volumes.EmptyStateLinkText, networks.EmptyStateLinkText, compose.EmptyStateLinkText],

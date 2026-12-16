@@ -70,7 +70,7 @@ public sealed class HarnessParameterBindingTests
             Case("-UpdateRestart", "UpdateRestart"),
             Case("-UpdateRestartFailure", "UpdateRestartFailure"),
             Case("-MissingGuide", "MissingGuide"),
-            Case("-Arm64", "Startup"),
+            Case("-UnknownArchitecture", "Startup"),
             Case("-RightToLeft", "Startup"),
             Case("-ExpectDisplayScale 1.5", "Startup"),
             Case("-ExpectHighContrast", "Startup"),
@@ -95,7 +95,7 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ImagePrune -PseudoLocale"),
             Invalid("-PseudoLocale -MinimumSize -AgentSandboxes"),
             Invalid("-TitleBar -DialogGeometry"),
-            Invalid("-ContainerRun -Arm64"),
+            Invalid("-ContainerRun -UnknownArchitecture"),
             Invalid("-ContainerRun -ContainerActions"),
             Invalid("-ContainerRun -PseudoLocale"),
             Invalid("-ContainerRun -ContainerStart"),
@@ -165,7 +165,7 @@ public sealed class HarnessParameterBindingTests
                             }
                     })
             $commonSwitches = @(
-                'Maximize', 'Arm64', 'RightToLeft', 'ExpectHighContrast',
+                'Maximize', 'UnknownArchitecture', 'RightToLeft', 'ExpectHighContrast',
                 'CloseDialogOwnedSession', 'CloseDialogFast')
             $scenarioSwitches = @(
                 $param.Parameters | Where-Object {

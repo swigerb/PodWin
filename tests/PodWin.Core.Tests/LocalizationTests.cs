@@ -2606,10 +2606,31 @@ public sealed class LocalizationTests
     [Fact]
     public void RuntimeVersionNoticeHasExactEnglishWording()
     {
-        Assert.Equal("WSLc is newer than tested", resources["RuntimeVersionNotice.Title"]);
+        Assert.Equal("Newer than tested", resources["RuntimeVersionNotice.Title"]);
         Assert.Equal(
             "WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
             resources["RuntimeVersionNewerThanTestedMessage"]);
+        Assert.Equal(
+            "PodWin has not been tested on Windows build {0}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.",
+            resources["RuntimeWindowsBuildNewerThanTestedMessage"]);
+    }
+
+    [Theory]
+    [InlineData("de-DE", "nicht getestet")]
+    [InlineData("es-ES", "no se ha probado")]
+    [InlineData("fr-FR", "n'a pas été testé")]
+    [InlineData("ja-JP", "テストされていません")]
+    public void WindowsBuildNoticeIsLocalizedWithTheBuildPlaceholderAndTheNotTestedMeaning(
+        string locale, string notTestedPhrase)
+    {
+        var values = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var message = values["RuntimeWindowsBuildNewerThanTestedMessage"];
+
+        Assert.Equal(1, Regex.Count(message, Regex.Escape("{0}")));
+        Assert.Contains(notTestedPhrase, message, StringComparison.Ordinal);
+        Assert.Contains("PodWin", message, StringComparison.Ordinal);
+        Assert.NotEqual(resources["RuntimeWindowsBuildNewerThanTestedMessage"], message);
     }
 
     [Fact]

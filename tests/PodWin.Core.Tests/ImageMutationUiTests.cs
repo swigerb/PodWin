@@ -940,10 +940,10 @@ public sealed class ImageMutationUiTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CapabilityAndArm64GatesDisableRemoveAndPrune(bool arm64)
+    public void CapabilityAndUnknownArchitectureGatesDisableRemoveAndPrune(bool unknownArchitecture)
     {
-        var context = arm64
-            ? capabilities with { Architecture = RuntimeArchitecture.Arm64 }
+        var context = unknownArchitecture
+            ? capabilities with { Architecture = RuntimeArchitecture.Unknown }
             : capabilities with { ClientVersion = "missing" };
         var (model, inventory) = ReadyPruneModel(context);
 

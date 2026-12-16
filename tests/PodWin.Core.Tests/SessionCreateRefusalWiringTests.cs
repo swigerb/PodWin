@@ -62,9 +62,12 @@ public class SessionCreateRefusalWiringTests
     }
 
     [Theory]
-    [InlineData(28000, RuntimeArchitecture.X64, RuntimeChannel.Direct, false)]
-    [InlineData(28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, false)]
-    [InlineData(26100, RuntimeArchitecture.Arm64, RuntimeChannel.Store, false)]
+    [InlineData(28000, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]
+    [InlineData(28000, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true)]
+    [InlineData(28100, RuntimeArchitecture.Arm64, RuntimeChannel.Direct, true)]
+    [InlineData(26100, RuntimeArchitecture.Arm64, RuntimeChannel.Store, true)]
+    [InlineData(26100, RuntimeArchitecture.Unknown, RuntimeChannel.Store, false)]
+    [InlineData(26099, RuntimeArchitecture.Arm64, RuntimeChannel.Store, false)]
     [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Unknown, false)]
     [InlineData(26100, RuntimeArchitecture.X64, RuntimeChannel.Store, true)]
     [InlineData(26200, RuntimeArchitecture.X64, RuntimeChannel.Direct, true)]

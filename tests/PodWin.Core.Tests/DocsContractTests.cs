@@ -16,7 +16,7 @@ public sealed class DocsContractTests
             "DiscoveryPrerequisiteUnsupportedArchitectureTitle");
 
         Assert.Contains($"**{title}**", troubleshooting);
-        Assert.Contains("architecture-specific Arm64 notice has no help link", troubleshooting);
+        Assert.Contains("architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) has no help link", troubleshooting);
         Assert.Contains("hides **Check again**", troubleshooting);
         Assert.DoesNotContain("runs natively on this Arm64 PC", troubleshooting);
     }
@@ -1231,11 +1231,10 @@ public sealed class DocsContractTests
             "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later",
             development);
         Assert.Contains(
-            "On build 26300, installed runtimes 3.0.3 or later work for those routes",
+            "On build 26300 and later, installed runtimes 3.0.3 or later work for those routes",
             development);
-        Assert.Contains("Native ARM64 runtime operations remain unqualified for WSLc 3.0.5", development);
-        Assert.Contains("The native ARM64 Store package can install and launch", development);
-        Assert.Contains("WSLc runtime operations remain gated on ARM64 until", runbook);
+        Assert.Contains("Hands-on verification covers x64", development);
+        Assert.Contains("Native ARM64 install and launch", development);
     }
 
     [Fact]
@@ -1277,9 +1276,9 @@ public sealed class DocsContractTests
             StringComparison.Ordinal);
         Assert.Contains("The owner approved shipping the x64 and Arm64 packages on November 25", checklist,
             StringComparison.Ordinal);
-        Assert.Contains("Arm64 runs natively with WSLc features unavailable", checklist,
+        Assert.Contains("Arm64 runs natively; hands-on verification covers one Arm64 device", checklist,
             StringComparison.Ordinal);
-        Assert.Contains("record Arm64 results in #75 before advertising Arm64 container features", checklist,
+        Assert.Contains("Do not advertise Arm64 verification beyond it", checklist,
             StringComparison.Ordinal);
         Assert.DoesNotContain("**OWNER DECISION:**", checklist,
             StringComparison.Ordinal);
@@ -1471,10 +1470,10 @@ public sealed class DocsContractTests
         AssertMutationRejected("PENDING marker", raw,
             ReplaceBlock(raw, shortDescription,
                 shortDescription + "\nPENDING"));
-        AssertMutationRejected("host gate wording changed", raw,
+        AssertMutationRejected("newer WSLc blocked", raw,
             ReplaceBlock(raw, certification,
-                certification.Replace("Host, Arm64 and channel gates apply.",
-                    "Host, Arm64 and channel gates are bypassed.", StringComparison.Ordinal)));
+                certification.Replace("PodWin does not block newer WSLc versions.",
+                    "PodWin blocks newer WSLc versions.", StringComparison.Ordinal)));
         AssertMutationRejected("listener on by default", raw,
             ReplaceBlock(raw, description,
                 description.Replace("The MCP listener is off by default.",
@@ -1712,7 +1711,7 @@ public sealed class DocsContractTests
             TextLines(keywords));
 
         var firstParagraph = description.Split("\n\n", 2)[0];
-        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"WSLc is newer than tested\" notice and never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later, but every WSLc operation remains unavailable on Arm64. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require x64, Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
+        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"Newer than tested\" notice and never blocks, including when the Windows build is newer than the builds PodWin reviewed. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
         Assert.Equal(requirements, firstParagraph);
         Assert.Contains("wslVersion < new Version(2, 9, 3)",
             Read("src", "PodWin.Core", "RuntimePrerequisites.cs"), StringComparison.Ordinal);
@@ -1721,11 +1720,11 @@ public sealed class DocsContractTests
         var armCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
             "3.0.4", "3.0.4", "3.0.3", 26300, nativeArm64, RuntimeChannel.Store));
         Assert.All(armCapabilities, capability =>
-        {
-            Assert.False(capability.IsAvailable);
-            Assert.Contains("qualified only for x64",
-                string.Join(" ", capability.UnavailableReasons), StringComparison.OrdinalIgnoreCase);
-        });
+            Assert.DoesNotContain("architecture",
+                string.Join(" ", capability.UnavailableReasons), StringComparison.OrdinalIgnoreCase));
+        var unknownCapabilities = RuntimeCapabilities.Evaluate(new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26300, RuntimeArchitecture.Unknown, RuntimeChannel.Store));
+        Assert.All(unknownCapabilities, capability => Assert.False(capability.IsAvailable));
         var fieldMap = Flat(HeadingSection(raw, "## Partner Center field map"));
         Assert.Contains(
             "| Package architecture | Exact for the first upload | Native x64 and Arm64 packages |",
@@ -1831,9 +1830,8 @@ public sealed class DocsContractTests
         Assert.Contains("View bounded container logs", features, StringComparison.Ordinal);
         Assert.Contains("Open published loopback ports", features, StringComparison.Ordinal);
         Assert.Contains(
-            "| Container logs and Follow | Available on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or " +
-            "26300), x64; newer WSLc versions are not blocked, and a client newer than 3.0.5 shows the informational " +
-            "notice after successful discovery; unavailable on Arm64 | Describe bounded logs and Follow and keep the Arm64 gate unchanged |",
+            "| Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.0.5 or an unreviewed Windows build shows the informational " +
+            "notice after successful discovery | Describe bounded logs and Follow |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
             "| Compose files | No top-level destination; not loaded or run | " +
@@ -1844,7 +1842,7 @@ public sealed class DocsContractTests
             "List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on x64 with Windows 11 24H2 (build 26100) or later; unavailable on Arm64 | State " +
+            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | State " +
             "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
@@ -1921,7 +1919,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. On Arm64 PCs, PodWin runs natively, but every WSLc operation stays unavailable. PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"WSLc is newer than tested\" notice only when the WSLc client is newer than 3.0.5. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host, Arm64 and channel gates apply. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -2096,7 +2094,7 @@ public sealed class DocsContractTests
 
     [Theory]
     [InlineData("arm64-results-template.rst", 12,
-        "The Store bundle ships the native ARM64 package with every WSLc runtime operation unavailable")]
+        "The Store bundle ships the native ARM64 package; WSLc runtime operations run on ARM64 and one device has been verified by hand")]
     [InlineData("wack-evidence-template.rst", 8, "Passing WACK is not certification assurance")]
     public void EvidenceTemplatesRecordNoResults(string name, int rows, string disclaimer)
     {
@@ -2108,7 +2106,7 @@ public sealed class DocsContractTests
         if (name == "arm64-results-template.rst")
         {
             Assert.Contains(
-                "ARM64 container features stay unadvertised until every runtime row passes on ARM64 hardware with virtualization",
+                "ARM64 claims stay limited to the rows that pass on ARM64 hardware with virtualization",
                 Flat(text),
                 StringComparison.Ordinal);
         }
@@ -2698,7 +2696,7 @@ public sealed class DocsContractTests
         Assert.Contains("Each sandbox has a cumulative output budget counted in bytes of returned", readme);
         Assert.Contains("* Signed Direct releases.", readme);
         Assert.DoesNotContain("Signed releases and a Microsoft Store listing.", readme);
-        Assert.Contains("* Arm64 runtime support (WSLc features on Arm64).", readme);
+        Assert.DoesNotContain("Arm64 runtime support", readme);
         Assert.DoesNotContain("Native ARM64 support", readme);
         Assert.DoesNotContain("* Container start, stop, restart, and remove.", readme);
         Assert.DoesNotContain("* A terminal and resource-statistics screens.", readme);
@@ -2753,23 +2751,24 @@ public sealed class DocsContractTests
                 "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later",
                 text);
             Assert.Contains(
-                "On build 26300, installed runtimes 3.0.3 or later work for those routes",
+                "On build 26300 and later, installed runtimes 3.0.3 or later work for those routes",
                 text);
         }
         Assert.Contains("The Store bundle contains native x64 and Arm64 packages", readme);
-        Assert.Contains("On an Arm64 PC, PodWin runs natively", readme);
+        Assert.Contains("PodWin runs natively on both", readme);
         Assert.DoesNotContain("through emulation", readme, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("The Store bundle contains native x64 and Arm64 packages", guide);
-        Assert.Contains("On an Arm64 PC, PodWin runs natively, but every WSLc operation remains unavailable", guide);
+        Assert.Contains("PodWin runs on x64 and Arm64. Hands-on verification covers x64", guide);
+        Assert.DoesNotContain("every WSLc operation remains unavailable", guide);
         Assert.Contains("Store bundle has a build 26100 minimum and contains native x64 and Arm64 packages", troubleshooting);
-        Assert.Contains("On Arm64 PCs, PodWin runs natively, but every WSLc runtime operation remains unavailable", troubleshooting);
+        Assert.Contains("PodWin runs natively on Arm64. Builds newer than the reviewed set show an informational notice", troubleshooting);
         Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", guide);
         Assert.Contains("exact PodWin-owned session confirmed Running", guide);
         Assert.Contains("network reads only while that exact owned session is confirmed Running", runbook);
         Assert.Contains("after that channel-owned session is confirmed Running", about);
         Assert.Contains("The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs", architecture);
-        Assert.Contains("On ARM64 PCs, PodWin runs natively, but every WSLc runtime operation remains unavailable", architecture);
-        Assert.Contains("Runtime capabilities are qualified only on x64", architecture);
+        Assert.Contains("PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device", architecture);
+        Assert.Contains("Newer Windows builds run with an informational notice", architecture);
     }
 
     [Fact]

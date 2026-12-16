@@ -404,9 +404,9 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.Contains(
             "if ($ContainerRun) { $phase = 'synthetic container run' Assert-ContainerRun return }",
             Flat(startup), StringComparison.Ordinal);
-        // The app accepts the argument alone, so the resolver must refuse -Arm64 before any journey runs.
+        // The app accepts the argument alone, so the resolver must refuse -UnknownArchitecture before any journey runs.
         Assert.Contains(
-            "if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('Arm64')) { throw 'Invalid native smoke scenario combination: -ContainerRun -Arm64.' }",
+            "if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) { throw 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.' }",
             Flat(startup), StringComparison.Ordinal);
     }
 
@@ -434,7 +434,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.NotEmpty(items);
         Assert.Equal("-ContainerRun", items[^1]);
         Assert.Equal(1, items.Count(item => item == "-ContainerRun"));
-        Assert.Contains("-Arm64", items);
+        Assert.Contains("-UnknownArchitecture", items);
     }
 
     [Fact]
