@@ -1143,6 +1143,8 @@ public sealed class DocsContractTests
             var description = FirstTextBlock(listing, "## Description");
             var whatsNew = FirstTextBlock(listing, "## What's new");
 
+            AssertNoRetiredChannelNames(whatsNew, $"{locale}.md What's new");
+            AssertNoRetiredChannelNames(description, $"{locale}.md Description");
             Assert.False(string.IsNullOrWhiteSpace(whatsNew),
                 $"{locale}.md What's new must not be empty.");
             Assert.True(whatsNew.Length <= 1500,
@@ -1635,6 +1637,9 @@ public sealed class DocsContractTests
 
         AssertReportedCount(raw, "### Short description", shortDescription.Length);
         AssertReportedCount(raw, "### Description", description.Length);
+        AssertReportedCount(raw, "### What's new", whatsNew.Length);
+        AssertNoRetiredChannelNames(description, "Description");
+        AssertNoRetiredChannelNames(whatsNew, "What's new");
         AssertReportedCount(raw, "### Website", website.Length);
         AssertReportedCount(raw, "### Support contact / email", support.Length);
         AssertReportedCount(raw, "### Privacy policy URL", privacy.Length);
@@ -1707,7 +1712,7 @@ public sealed class DocsContractTests
             TextLines(keywords));
 
         var firstParagraph = description.Split("\n\n", 2)[0];
-        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions work. After successful discovery, PodWin shows the informational \"WSLc is newer than tested\" notice and never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later, but every WSLc operation remains unavailable on Arm64. The Direct and Store channel gates apply. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require x64, Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
+        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"WSLc is newer than tested\" notice and never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later, but every WSLc operation remains unavailable on Arm64. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require x64, Windows 11 builds 26100, 26200 or 26300, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require x64, Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
         Assert.Equal(requirements, firstParagraph);
         Assert.Contains("wslVersion < new Version(2, 9, 3)",
             Read("src", "PodWin.Core", "RuntimePrerequisites.cs"), StringComparison.Ordinal);
@@ -1839,7 +1844,7 @@ public sealed class DocsContractTests
             "List Ctrl+K, the assigned shortcuts, and the two inert keys in the paste copy and shortcut map |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
-            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on x64 with Windows 11 24H2 (build 26100) or later, in Direct or Store; unavailable on Arm64 | State " +
+            "| Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later on x64 with Windows 11 24H2 (build 26100) or later; unavailable on Arm64 | State " +
             "redacted values, unused-volume consent and confirmation, and no create, in-use removal, force removal, pruning or reclamation |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
 
@@ -2617,6 +2622,15 @@ public sealed class DocsContractTests
             Regex.IsMatch(text,
                 @"(?i)\b(?:https?://|www\.)\S+|(?:\b[\w-]+\.)+(?:com|org|net|io|app)\b"),
             $"{field} contains a URL.");
+    }
+
+    private static void AssertNoRetiredChannelNames(string text, string field)
+    {
+        Assert.DoesNotMatch(@"(?<![A-Za-z])Direct(?![A-Za-z])", text);
+        Assert.False(text.Contains("Velopack", StringComparison.Ordinal),
+            $"{field} names Velopack.");
+        Assert.False(text.Contains("winget", StringComparison.Ordinal),
+            $"{field} names winget.");
     }
 
     private static void AssertReportedCount(string raw, string heading, int count)
