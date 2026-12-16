@@ -579,6 +579,16 @@ public sealed class UserGuideTests
     }
 
     [Fact]
+    public void GuideBulletLabelsAreDistinct()
+    {
+        var labels = Regex.Matches(Read("docs", "user-guide.rst"), @"^\* \*\*(?<label>[^*\r\n]+?)\*\*", RegexOptions.Multiline)
+            .Select(match => match.Groups["label"].Value)
+            .ToArray();
+        Assert.NotEmpty(labels);
+        Assert.Equal(labels.Length, labels.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
     public void PackagedGuideKeepsTheRelatedResourcesSectionUsefulOffline()
     {
         var source = Read("docs", "user-guide.rst");

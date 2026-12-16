@@ -75,7 +75,7 @@ elevate or start a session as part of these checks.
   PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
   Consult setup guidance before changing versions, then retry.
   PodWin-owned sessions, image pull and Agent Sandboxes need x64 and Windows 11 builds
-  26100, 26200 or 26300.   On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
+  26100, 26200 or 26300. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300, installed runtimes 3.0.3 or later work for those routes.
   The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
   CLI-route reads and removals require x64, Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.
 * **No existing WSLc sessions:** Discovery succeeded but found none. Discovery
