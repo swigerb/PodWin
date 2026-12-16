@@ -470,10 +470,10 @@ public sealed partial class NativeSmokeRuntimeTests
             $env:USERDNSDOMAIN = ''
             $env:LOGONSERVER = '\\'
             $env:TEMP = ''
-            $failure = New-SyntheticFailure 'a banana ab  0 and   spaces'
+            $failure = New-SyntheticFailure 'a banana ab  0 ;   ; and   spaces'
             """);
 
-        Assert.Equal("a banana ab  0 and   spaces", FirstRecordedMessage(raw));
+        Assert.Equal("a banana ab  0 ;   ; and   spaces", FirstRecordedMessage(raw));
     }
 
     [Theory]
@@ -553,6 +553,14 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(
             8192, exactDocument.RootElement.GetProperty("Exceptions")[0].GetProperty("Message").GetString()!.Length);
         Assert.False(exactDocument.RootElement.GetProperty("Truncated").GetBoolean());
+
+        var over = await RunFailureRecordWriterAsync("""
+            $failure = New-SyntheticFailure ('m' * 8193)
+            """);
+        using var overDocument = JsonDocument.Parse(over);
+        Assert.Equal(
+            8192, overDocument.RootElement.GetProperty("Exceptions")[0].GetProperty("Message").GetString()!.Length);
+        Assert.True(overDocument.RootElement.GetProperty("Truncated").GetBoolean());
     }
 
     [Fact]
