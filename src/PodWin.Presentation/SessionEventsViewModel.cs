@@ -82,6 +82,15 @@ public partial class SessionEventsViewModel : ObservableObject, IAsyncDisposable
         EmptyMessage = strings.GetString("SessionEventsIdleEmpty");
     }
 
+    public static string RowAccessibleName(SessionEventRow row, IUiStrings strings)
+    {
+        // The displayed time carries milliseconds that only add noise when read aloud.
+        var time = row.LocalTime.Split('.')[0];
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString("SessionEventsRowAccessibleName"),
+            time, ContainersViewModel.Display(row.ResourceType, strings), ContainersViewModel.Display(row.Action, strings),
+            ContainersViewModel.Display(ContainersViewModel.ShortId(ImageIdText.Shorten(row.Identifier)), strings));
+    }
+
     public bool IsConsentRequired => subscription is null && !disposed;
     public bool CanCopyEvents => !HasNoEvents;
 

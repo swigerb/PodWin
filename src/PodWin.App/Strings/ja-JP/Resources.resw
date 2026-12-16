@@ -4348,6 +4348,10 @@ ID: {1}
   <data name="ContainersRowDetailsName" xml:space="preserve">
     <value>{0} (コンテナー ID: {1}) の詳細</value>
   </data>
+  <data name="SessionEventsRowAccessibleName" xml:space="preserve">
+    <value>{0}、{1} {2}、{3}</value>
+    <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}、{1}、{2}、イメージ: {3}</value>
     <comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment>

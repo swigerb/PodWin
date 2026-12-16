@@ -84,6 +84,7 @@
                   ItemsSource="{x:Bind ViewModel.Events}"
                   IsTabStop="True"
                   SelectionMode="None"
+                  ContainerContentChanging="EventList_ContainerContentChanging"
                   x:Uid="SessionEventsList"
                   AutomationProperties.AccessibilityView="Content"
                   AutomationProperties.AutomationId="SessionEventsList"

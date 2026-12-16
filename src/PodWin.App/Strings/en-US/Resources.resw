@@ -1734,6 +1734,7 @@ Metadata:
   <data name="ContainersNotReported" xml:space="preserve"><value>Not reported</value></data>
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
+  <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>
