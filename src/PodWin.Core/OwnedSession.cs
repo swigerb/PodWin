@@ -53,6 +53,12 @@ public interface ISessionOwnerFactory
     /// Called strictly before any storage is touched.
     /// </summary>
     void EnsureCreateCapability() { }
+
+    /// <summary>
+    /// Pure host-only answer (no runtime read) used to refuse an owned-session create before any dialog.
+    /// The installed runtime version is still checked by <see cref="EnsureCreateCapability"/>.
+    /// </summary>
+    bool IsCreateQualifiedOnHost() => true;
 }
 
 /// <summary>

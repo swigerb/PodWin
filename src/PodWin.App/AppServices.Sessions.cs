@@ -28,7 +28,8 @@ internal static partial class AppServices
             provider.GetRequiredService<ISessionLaunchFlowActions>(),
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            provider.GetService<LocalDiagnostics>()));
+            provider.GetService<LocalDiagnostics>(),
+            provider.GetRequiredService<ISessionOwnerFactory>().IsCreateQualifiedOnHost));
         services.AddSingleton<SessionStatusViewModel>();
         return services;
     }

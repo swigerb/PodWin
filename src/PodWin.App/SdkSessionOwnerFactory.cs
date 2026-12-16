@@ -13,6 +13,10 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
             throw new SessionCapabilityUnavailableException(capability.UnavailableReasons);
     }
 
+    public bool IsCreateQualifiedOnHost() =>
+        RuntimeCapabilities.EvaluateBeforeRuntimeRead(
+            CapabilityContext(channelCapabilities), RuntimeOperation.CreateStartEnvironment).IsAvailable;
+
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
         RequireCapability(RuntimeOperation.CreateStartEnvironment, channelCapabilities);

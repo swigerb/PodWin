@@ -224,6 +224,13 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     public async Task CreateOwnedSessionAsync()
     {
+        if (disposed || callbacks.IsClosing())
+            return;
+        if (sessionFlow.RefuseUnqualifiedCreate() is { } refused)
+        {
+            await RunOwnedOperationAsync(_ => Task.FromResult(refused));
+            return;
+        }
         var request = await ConfigureOwnedSessionAsync();
         if (request is null)
             return;

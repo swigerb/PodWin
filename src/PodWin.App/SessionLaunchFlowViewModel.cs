@@ -128,6 +128,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
     private readonly LocalDiagnostics? diagnostics;
+    private readonly Func<bool>? isHostQualifiedForCreate;
     private readonly SynchronizationContext? synchronizationContext;
     private SessionState state;
     private bool stateUncertain;
@@ -143,7 +144,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public SessionLaunchFlowViewModel(
         ISessionLaunchFlowActions actions, IUiStrings strings, PodWinChannelCapabilities channelCapabilities,
-        LocalDiagnostics? diagnostics = null)
+        LocalDiagnostics? diagnostics = null, Func<bool>? isHostQualifiedForCreate = null)
     {
         ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(strings);
@@ -152,6 +153,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
         this.diagnostics = diagnostics;
+        this.isHostQualifiedForCreate = isHostQualifiedForCreate;
         synchronizationContext = SynchronizationContext.Current;
         actions.StateChanged += OnActionsStateChanged;
         var initialState = actions.State;
@@ -310,6 +312,20 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public void AuthorizeConsolidatedConnect() =>
         consolidatedConnectAuthorized = true;
 
+    // Refuses before any setup dialog or consent when the host is already known not to qualify. The installed
+    // runtime version is not known here; that part is still checked after consent by the owned-session service.
+    public SessionLaunchFlowState? RefuseUnqualifiedCreate()
+    {
+        if (IsBusy || isHostQualifiedForCreate?.Invoke() != false)
+            return null;
+        state = SessionState.Unknown;
+        stateUncertain = false;
+        storageFailureMessage = strings.GetString("SessionLaunchNotQualified");
+        repairableStoragePath = null;
+        diagnostics?.Record(DiagnosticEvent.SessionCreateRefused);
+        return SetFlowState(SessionLaunchFlowState.Failed);
+    }
+
     private bool TakeConsolidatedConnectAuthorization()
     {
         var authorized = consolidatedConnectAuthorized;
@@ -331,6 +347,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(confirm);
+        if (!reconnect && RefuseUnqualifiedCreate() is { } refused)
+            return refused;
         if (!TryBegin())
             return SetFlowState(SessionLaunchFlowState.Busy);
 
