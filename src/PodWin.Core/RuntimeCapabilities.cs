@@ -43,8 +43,9 @@ public static class RuntimeCapabilities
     private static readonly Version minimumWslcVersion = new(3, 0, 3, 0);
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 0, 5, 0);
+    private const int firstSdkWindowsBuild = 26100;
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
-        new HashSet<int> { 26100, 26200, 26300 };
+        new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
         new HashSet<int> { 26100, 26200 };
 
@@ -183,9 +184,9 @@ public static class RuntimeCapabilities
         List<RuntimeHostUnavailableReason> reasons = [];
         if (context.WindowsBuild is not >= 22621)
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedWindowsBuild);
-        else if (route == RuntimeRoute.SdkOwner && !IsReviewedWslc305WindowsBuild(context.WindowsBuild))
+        else if (route == RuntimeRoute.SdkOwner && context.WindowsBuild < firstSdkWindowsBuild)
             reasons.Add(RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild);
-        if (context.Architecture != RuntimeArchitecture.X64)
+        if (context.Architecture == RuntimeArchitecture.Unknown)
             reasons.Add(RuntimeHostUnavailableReason.UnsupportedArchitecture);
         if (context.Channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             reasons.Add(RuntimeHostUnavailableReason.UnknownChannel);
@@ -197,16 +198,17 @@ public static class RuntimeCapabilities
         RuntimeHostUnavailableReason.UnsupportedWindowsBuild =>
             "Windows 11 build 22621 or later is required; the OS build is missing or unsupported.",
         RuntimeHostUnavailableReason.UnreviewedSdkWindowsBuild =>
-            "SDK execution is unverified on this OS build; only builds 26100, 26200 and 26300 have reviewed probe evidence.",
+            $"SDK execution requires Windows build {firstSdkWindowsBuild} or later; this OS build is older.",
         RuntimeHostUnavailableReason.UnsupportedArchitecture =>
-            "Native execution is qualified only for x64; ARM64 and unknown architectures remain gated.",
+            "The processor architecture could not be recognized.",
         RuntimeHostUnavailableReason.UnknownChannel =>
             "The distribution channel is unknown.",
         _ => throw new ArgumentOutOfRangeException(nameof(reason))
     };
 
-    private static bool IsReviewedWslc305WindowsBuild(int? value) =>
-        value is int build && reviewedWslc305WindowsBuilds.Contains(build);
+    /// <summary>Informational only; never a gate. True for a build at or above 26100 outside the reviewed set.</summary>
+    public static bool IsNewerWindowsBuildThanTested(int? build) =>
+        build is int value && value >= firstSdkWindowsBuild && !reviewedWslc305WindowsBuilds.Contains(value);
 
     internal static bool IsWslc305OnlySdkWindowsBuild(int? value) =>
         value is int build && wslc305OnlySdkWindowsBuilds.Contains(build);

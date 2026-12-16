@@ -219,7 +219,7 @@ jobs:
               '-ImagePull'
               '-Volumes'
               '-CloseWithDialog'
-              '-Arm64'
+              '-UnknownArchitecture'
               '-ContainerRun'
             )
             foreach ($scenario in $scenarios) {

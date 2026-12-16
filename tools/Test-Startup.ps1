@@ -124,8 +124,9 @@ Names the new UTF-8 JSON file that receives a local, redacted record of a failed
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the
 metadata-only preflight still rejects production payloads before launch.
-.PARAMETER Arm64
-Opts into the NativeSmoke-only UnsupportedArchitecture prerequisite result.
+.PARAMETER UnknownArchitecture
+Opts into the NativeSmoke-only UnsupportedArchitecture prerequisite result for an
+unrecognized processor architecture.
 The journey visits every runtime page, verifies no Connect or MCP Enable action,
 and opens the offline Limits guide with zero runtime dispatch. It is fake-only.
 .PARAMETER RightToLeft
@@ -303,7 +304,7 @@ param(
     [switch] $ContainerStart,
     [switch] $ContainerRun,
     [switch] $PrerequisiteRetry,
-    [switch] $Arm64,
+    [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
     [ValidateSet('Saved', 'Unavailable')]
     [string] $CrashPreview,
@@ -363,7 +364,7 @@ param(
 
 function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
     $nonScenarioParameters = @(
-        'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'Arm64', 'RightToLeft',
+        'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'UnknownArchitecture', 'RightToLeft',
         'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory', 'FailureRecordPath',
         'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
         'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
@@ -387,9 +388,9 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     }
 
     $scenarioKey = $boundScenarios -join '+'
-    # The app accepts --native-smoke-container-run alone, so it cannot also carry --native-smoke-arm64.
-    if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('Arm64')) {
-        throw 'Invalid native smoke scenario combination: -ContainerRun -Arm64.'
+    # The app accepts --native-smoke-container-run alone, so it cannot also carry --native-smoke-unknown-architecture.
+    if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
+        throw 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
     }
     $combinedScenarios = @{
         'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
@@ -563,7 +564,7 @@ function Start-CloseWithDialogWatchdog {
     }
 
     $dialogCount = if ($CloseDialog -ne 'All') { 1 }
-    elseif ($Arm64) { 2 }
+    elseif ($UnknownArchitecture) { 2 }
     elseif ($CloseDialogOwnedSession) { 5 }
     else { 4 }
     $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
@@ -886,7 +887,7 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Volumes.ps1')
 
-$startupTrace = if ($Arm64) {
+$startupTrace = if ($UnknownArchitecture) {
     'gate:Discover,prerequisite:UnsupportedArchitecture'
 } else {
     'gate:Discover,info'
@@ -1063,7 +1064,7 @@ try {
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
-    if ($Arm64) { $startInfo.Arguments = '--native-smoke-arm64' }
+    if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($EmptyPicker) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-empty-picker').Trim()
@@ -1088,11 +1089,11 @@ try {
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
-    if ($PseudoLocale -and -not $Arm64) {
+    if ($PseudoLocale -and -not $UnknownArchitecture) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-pseudo-locale').Trim()
     }
-    if ($PseudoLocale -and $Arm64) {
-        $startInfo.Arguments = '--native-smoke-arm64 --native-smoke-pseudo-locale'
+    if ($PseudoLocale -and $UnknownArchitecture) {
+        $startInfo.Arguments = '--native-smoke-unknown-architecture --native-smoke-pseudo-locale'
     }
     if ($RightToLeft -and $TitleBar) {
         Write-Host 'NOTE: -RightToLeft is combined with -TitleBar; TitleBar runs its own right-to-left phase.'
@@ -1186,7 +1187,7 @@ try {
         $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).
             SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Maximized)
     }
-    if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $Arm64) { Set-MinimumWindow }
+    if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
     if ($RetainedStorage) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
@@ -1250,9 +1251,9 @@ try {
         return
     }
 
-    if ($Arm64 -and -not $MissingGuide) {
-        $phase = 'Arm64 unavailable journey'
-        Assert-Arm64Journey
+    if ($UnknownArchitecture -and -not $MissingGuide) {
+        $phase = 'Unrecognized architecture unavailable journey'
+        Assert-UnknownArchitectureJourney
         return
     }
 

@@ -13,12 +13,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly IRuntimePrerequisites prerequisites;
     private readonly IUiStrings strings;
     private readonly NativeRuntimeObserver? nativeRuntimeObserver;
+    private readonly Func<int?>? readWindowsBuild;
 
     public MainViewModel(WslcClient client, ILogger<MainViewModel> logger, IUiStrings strings,
         IRuntimePrerequisites prerequisites, INetworkReader? networkReader = null,
-        NativeRuntimeObserver? nativeRuntimeObserver = null)
+        NativeRuntimeObserver? nativeRuntimeObserver = null, Func<int?>? readWindowsBuild = null)
     {
         this.nativeRuntimeObserver = nativeRuntimeObserver;
+        this.readWindowsBuild = readWindowsBuild;
         this.client = client;
         this.logger = logger;
         this.prerequisites = prerequisites;
@@ -85,12 +87,20 @@ public sealed partial class MainViewModel : ObservableObject
             (await prerequisites.CheckAsync(RuntimeOperation.Discover, cancellationToken)).EnsureReady();
             Environment = await client.DiscoverAsync(cancellationToken);
             Discovery = DiscoveryNotice.FromEnvironment(strings, Environment);
+            List<string> notices = [];
             if (RuntimeCapabilities.IsNewerThanTested(Environment.ClientVersion))
-            {
-                RuntimeVersionNoticeMessage = string.Format(
+                notices.Add(string.Format(
                     CultureInfo.CurrentCulture,
                     strings.GetString("RuntimeVersionNewerThanTestedMessage"),
-                    Environment.ClientVersion);
+                    Environment.ClientVersion));
+            if (readWindowsBuild?.Invoke() is { } build && RuntimeCapabilities.IsNewerWindowsBuildThanTested(build))
+                notices.Add(string.Format(
+                    CultureInfo.CurrentCulture,
+                    strings.GetString("RuntimeWindowsBuildNewerThanTestedMessage"),
+                    build));
+            if (notices.Count > 0)
+            {
+                RuntimeVersionNoticeMessage = string.Join(' ', notices);
                 IsRuntimeVersionNoticeOpen = true;
             }
             DiscoveryCompleted(logger);

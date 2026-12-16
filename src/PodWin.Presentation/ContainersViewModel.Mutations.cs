@@ -84,8 +84,6 @@ public sealed partial class ContainersViewModel
         if (mutationCapabilities is null ||
             inventorySession is null || mutationSession != inventorySession)
             return strings.GetString("ContainersActionUnavailableDisconnected");
-        if (mutationCapabilities.Architecture == RuntimeArchitecture.Arm64)
-            return strings.GetString("ContainersActionUnavailableArm64");
         var capability = RuntimeCapabilities.Evaluate(
             mutationCapabilities, RuntimeOperation.ContainerCreateStartStopDelete);
         if (!capability.IsAvailable)

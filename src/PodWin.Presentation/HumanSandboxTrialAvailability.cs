@@ -34,6 +34,10 @@ public sealed class DiscoveredHumanSandboxTrialAvailability(
     {
         if (environment() is not { } discovered)
             return null;
+        // The trial stays x64-only and limited to the builds qualified before the ARM64 and newer-build enablement.
+        if (architecture != RuntimeArchitecture.X64 || windowsBuild is not (26100 or 26200 or 26300))
+            return new(EnvironmentCapabilityAction.AgentSandboxCreation,
+                EnvironmentCapabilityStatus.NotQualified, EnvironmentCapabilityReason.HostNotQualified);
         var context = new RuntimeCapabilityContext(
             discovered.ClientVersion, observation.VersionFor(discovered, channel), sdkPackageVersion,
             windowsBuild, architecture, channel);

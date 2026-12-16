@@ -65,10 +65,10 @@ public sealed partial class RuntimePrerequisites(
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (readArchitecture?.Invoke() is RuntimeArchitecture.Arm64)
+            if (readArchitecture?.Invoke() is RuntimeArchitecture.Unknown)
                 return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
             var context = readContext();
-            if (context.Architecture is RuntimeArchitecture.Arm64)
+            if (context.Architecture is RuntimeArchitecture.Unknown)
                 return Blocked(PrerequisiteFailure.UnsupportedArchitecture);
             var requested = RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, operation);
             if (requested.Route != RuntimeRoute.SdkOwner)

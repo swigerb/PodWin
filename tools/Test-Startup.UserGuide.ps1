@@ -81,12 +81,12 @@ function Assert-MissingGuideJourney {
     $emptyPanes = @('UserGuideFilter', 'UserGuideText', 'UserGuideSections')
     $tab = [uint16] 0x09; $shift = [uint16] 0x10; $control = [uint16] 0x11
     $enter = [uint16] 0x0D; $keyK = [uint16] 0x4B
-    if ($Arm64) {
+    if ($UnknownArchitecture) {
         $linkId = 'Arm64LearnAboutSupport'
         Invoke-Button $linkId
-        $null = Wait-ForUi { Visible-Name $failedText } 'the Arm64 missing user guide failure'
-        Close-Dialog 'Arm64 missing user guide' $linkId -Escape -GoneId 'UserGuideSections'
-        Assert-FocusedId $linkId 'Arm64 guide link after the missing-guide failure'
+        $null = Wait-ForUi { Visible-Name $failedText } 'the unrecognized-architecture missing user guide failure'
+        Close-Dialog 'Unrecognized-architecture missing user guide' $linkId -Escape -GoneId 'UserGuideSections'
+        Assert-FocusedId $linkId 'Support guide link after the missing-guide failure'
         Assert-Calls 0 $startupTrace
     }
     foreach ($theme in @('Light', 'Dark')) {

@@ -136,7 +136,7 @@ internal sealed class NativeSmokeRuntime(
     TimeSpan? lateTerminationDelayOverride = null,
     TaskCompletionSource? lateTerminationGateOverride = null, bool retainedReusable = false,
     bool updateRestart = false, bool updateRestartFailure = false, Action<string>? updateApplyDiagnostic = null,
-    bool retainedSandboxStorage = false, bool arm64 = false, bool containerActions = false,
+    bool retainedSandboxStorage = false, bool unknownArchitecture = false, bool containerActions = false,
     bool imageRemove = false, bool imagePrune = false, bool containerStart = false,
     bool eventsScenario = false, bool imageTag = false, bool emptyPicker = false,
     NativeSmokeHumanSandboxTrialScenario humanSandboxTrialScenario =
@@ -153,7 +153,7 @@ internal sealed class NativeSmokeRuntime(
 
     internal const string PrerequisiteRetryArgument = "--native-smoke-prerequisite-retry";
     internal const string NewerWslcArgument = "--native-smoke-newer-wslc";
-    internal const string Arm64Argument = "--native-smoke-arm64";
+    internal const string UnknownArchitectureArgument = "--native-smoke-unknown-architecture";
     internal const string ContainerRunArgument = "--native-smoke-container-run";
     internal const string OwnedSessionArgument = "--native-smoke-owned-session";
     internal const string OwnedStartFailureArgument = "--native-smoke-owned-start-failure";
@@ -279,7 +279,7 @@ internal sealed class NativeSmokeRuntime(
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
-    private readonly bool arm64Mode = arm64;
+    private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
@@ -432,12 +432,12 @@ internal sealed class NativeSmokeRuntime(
         if (containerRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
-        var arm64 = arguments.Contains(Arm64Argument, StringComparer.Ordinal);
-        if (arm64 && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
+        var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
+        if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
                 agentServing || agentPopulated || agentKill || agentMcpEnable || agentOperationConsent ||
                 updateRestart || updateRestartFailure))
-            throw new ArgumentException("The Arm64 native smoke scenario runs alone.", nameof(arguments));
+            throw new ArgumentException("The unrecognized-architecture native smoke scenario runs alone.", nameof(arguments));
         var humanTrialSelections = new[]
         {
             (HumanSandboxTrialFullFlowArgument, NativeSmokeHumanSandboxTrialScenario.FullFlow),
@@ -471,7 +471,7 @@ internal sealed class NativeSmokeRuntime(
             : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
-            arm64: arm64, containerActions: containerActions, imageRemove: imageRemove,
+            unknownArchitecture: unknownArchitecture, containerActions: containerActions, imageRemove: imageRemove,
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
@@ -859,17 +859,17 @@ internal sealed class NativeSmokeRuntime(
         bool blocked;
         lock (gate)
         {
-            blocked = arm64Mode ||
+            blocked = unknownArchitectureMode ||
                 prerequisiteRetry && operation == RuntimeOperation.Discover && ++discoveryChecks == 2;
             trace.Add($"gate:{operation}");
             if (blocked)
-                trace.Add(arm64Mode
+                trace.Add(unknownArchitectureMode
                     ? "prerequisite:UnsupportedArchitecture"
                     : "prerequisite:PlatformMissing");
         }
         Changed?.Invoke();
         return Task.FromResult(new RuntimePrerequisiteReport(
-            arm64Mode
+            unknownArchitectureMode
                 ? [new(PrerequisiteFailure.UnsupportedArchitecture)]
                 : blocked ? [new(PrerequisiteFailure.PlatformMissing)] : []));
     }
@@ -1115,7 +1115,7 @@ internal sealed class NativeSmokeRuntime(
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
         new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
-            arm64Mode ? RuntimeArchitecture.Arm64 : RuntimeArchitecture.X64, channel);
+            unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
     private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
