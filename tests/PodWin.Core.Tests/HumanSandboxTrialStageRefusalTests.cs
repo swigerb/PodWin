@@ -32,12 +32,66 @@ public sealed class HumanSandboxTrialStageRefusalTests
         var trial = await RunAsync(scopes);
 
         Assert.True(trial.HasError);
-        Assert.Equal(CapabilityText, trial.Status);
+        Assert.Equal(CapabilityText + " Installed runtime is not reviewed.", trial.Status);
         Assert.DoesNotContain(StorageText, trial.Status, StringComparison.Ordinal);
         Assert.Equal(0, scopes.StorageCalls);
         Assert.Equal(0, scopes.FactoryCalls);
         Assert.Equal(0, scopes.StartCalls);
         Assert.Null(trial.Sandbox);
+    }
+
+    [Fact]
+    public async Task PreStorageRefusalShowsEveryReasonInEvaluatorOrder()
+    {
+        var scopes = new Scopes { ScopeError = PreStorage("B reason.", "A reason.") };
+
+        var trial = await RunAsync(scopes);
+
+        Assert.Equal(CapabilityText + " B reason. A reason.", trial.Status);
+        Assert.Equal(0, scopes.StorageCalls);
+    }
+
+    [Fact]
+    public async Task PreStorageRefusalDropsBlankAndDuplicateReasons()
+    {
+        var scopes = new Scopes { ScopeError = PreStorage("  First.  ", "", "   ", "First.", "Second.") };
+
+        var trial = await RunAsync(scopes);
+
+        Assert.Equal(CapabilityText + " First. Second.", trial.Status);
+    }
+
+    [Fact]
+    public async Task PreStorageRefusalWithoutReasonsShowsOnlyTheCapabilityText()
+    {
+        var scopes = new Scopes { ScopeError = PreStorage() };
+
+        var trial = await RunAsync(scopes);
+
+        Assert.True(trial.HasError);
+        Assert.Equal(CapabilityText, trial.Status);
+        Assert.DoesNotContain("must not render", trial.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain(StorageText, trial.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnflaggedRefusalWithReasonsKeepsStorageTextAndIsNotTreatedAsPreStorage()
+    {
+        var scopes = new Scopes
+        {
+            ContainerError = new SandboxCapabilityUnavailableException("container capability")
+            {
+                UnavailableReasons = ["Synthetic reason."]
+            }
+        };
+
+        var (trial, manager) = await RunAsyncWithManager(scopes);
+
+        Assert.Contains(CapabilityText, trial.Status, StringComparison.Ordinal);
+        Assert.Contains(StorageText, trial.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("Synthetic reason.", trial.Status, StringComparison.Ordinal);
+        Assert.Equal(1, scopes.StorageCalls);
+        await manager.DisposeAsync();
     }
 
     [Fact]
@@ -118,7 +172,8 @@ public sealed class HumanSandboxTrialStageRefusalTests
         var trial = await RunAsync(scopes);
 
         Assert.True(trial.HasError);
-        Assert.Equal(CapabilityText, trial.Status);
+        Assert.Equal(
+            CapabilityText + " The installed runtime client is not reviewed for sandboxes.", trial.Status);
         Assert.DoesNotContain(StorageText, trial.Status, StringComparison.Ordinal);
         Assert.Equal(0, scopes.StorageCalls);
         Assert.Equal(0, scopes.FactoryCalls);
@@ -258,6 +313,9 @@ public sealed class HumanSandboxTrialStageRefusalTests
             SelectedImage = new("sha256:" + new string('a', 64), "registry.example/pod", "latest", [])
         };
     }
+
+    private static SandboxCapabilityUnavailableException PreStorage(params string[] reasons) =>
+        new("must not render") { IsPreStorageRefusal = true, UnavailableReasons = reasons };
 
     private static Exception ExactException(Type type, params object?[] arguments) =>
         (Exception)Activator.CreateInstance(type, arguments)!;
