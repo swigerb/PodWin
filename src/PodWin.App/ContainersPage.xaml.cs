@@ -567,6 +567,10 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             XamlRoot is { } root &&
             root.Content is FrameworkElement content &&
             content.XamlRoot == root &&
+            FindItemByIdentity(row.Id) is not null &&
+            opener.IsLoaded &&
+            opener.IsEnabled &&
+            opener.Visibility == Visibility.Visible &&
             openerStillCurrent() &&
             opener.FocusState == FocusState.Unfocused)
             opener.Focus(FocusState.Programmatic);
@@ -579,8 +583,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             action != ContainerMutationAction.Delete ||
             FindItemByIdentity(row.Id) is not null)
             return false;
-        if (TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList))
-            return true;
+        _ = TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList);
         return true;
     }
 

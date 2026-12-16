@@ -84,6 +84,32 @@ public sealed class ContainerDeleteUiContractTests
             "mutationRan && mutationSucceeded);",
             details,
             StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(details, @"(?m)^\s*mutationSucceeded\s*="));
+    }
+
+    [Fact]
+    public void FailedOrUnknownDetailsDeleteDoesNotRestoreAnAbsentOpener()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var details = Method(source, "private async Task OpenDetailsAsync");
+        var removedGuard = details.IndexOf("!removed &&", StringComparison.Ordinal);
+        var currentRow = details.IndexOf("FindItemByIdentity(row.Id) is not null", StringComparison.Ordinal);
+        var loaded = details.IndexOf("opener.IsLoaded", StringComparison.Ordinal);
+        var enabled = details.IndexOf("opener.IsEnabled", StringComparison.Ordinal);
+        var visible = details.IndexOf("opener.Visibility == Visibility.Visible", StringComparison.Ordinal);
+        var stillCurrent = details.IndexOf("openerStillCurrent()", StringComparison.Ordinal);
+        var unfocused = details.IndexOf("opener.FocusState == FocusState.Unfocused", StringComparison.Ordinal);
+        var openerRestore = details.IndexOf("opener.Focus(FocusState.Programmatic);", StringComparison.Ordinal);
+
+        Assert.True(removedGuard >= 0);
+        Assert.True(currentRow > removedGuard);
+        Assert.True(loaded > currentRow);
+        Assert.True(enabled > loaded);
+        Assert.True(visible > enabled);
+        Assert.True(stillCurrent > visible);
+        Assert.True(unfocused > stillCurrent);
+        Assert.True(openerRestore > unfocused);
     }
 
     [Fact]
@@ -99,6 +125,10 @@ public sealed class ContainerDeleteUiContractTests
         var list = handoff.IndexOf("TryFocus(ContainerList)", StringComparison.Ordinal);
 
         Assert.True(refresh >= 0 && filter > refresh && list > filter);
+        Assert.Contains(
+            "_ = TryFocus(RefreshButton) || TryFocus(ContainerFilter) || TryFocus(ContainerList);",
+            handoff,
+            StringComparison.Ordinal);
         Assert.Contains("target.IsLoaded", tryFocus, StringComparison.Ordinal);
         Assert.Contains("target.IsEnabled", tryFocus, StringComparison.Ordinal);
         Assert.Contains("target.Visibility == Visibility.Visible", tryFocus, StringComparison.Ordinal);
