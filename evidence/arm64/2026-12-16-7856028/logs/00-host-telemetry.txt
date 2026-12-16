@@ -1,0 +1,56 @@
+# Run 3b host telemetry (post-reboot re-run of #20 B2-B7 at probe 7856028)
+UTC: 2026-12-16T12:02:09.2709496Z   Local: 2026-12-16T07:02:09.2768639-05:00
+LastBootUpTime (local): 2026-12-16T06:56:04.4893490-05:00
+Device: Microsoft Corporation Surface Laptop for Business 15in 8th Ed Snapdragon; CPU: Snapdragon X2 Elite @ 4.03 GHz
+PROCESSOR_ARCHITECTURE=ARM64
+Windows: Windows 10 Enterprise DisplayVersion=26H1 Build=28000.3784
+Probe: qual/arm64-wslc-probe 7856028de916caa5058d34e280f0cf53ef0250a4 (unchanged since run 3); origin/dev now 3d405eafcc3636be4a4f9d31ff44725f741448b7 (probe base dev was 7f62e6362dfcb808cf68feeff87a4cd308ab1c40)
+Theme: AppsUseLightTheme=0 SystemUsesLightTheme=0
+HighContrast Flags=126 (126 = off)
+TextScaleFactor=(absent = 100%)
+
+## wsl --version
+WSL version: 3.1.0.0
+Kernel version: 6.18.64.2-1
+WSLg version: 1.0.79
+MSRDC version: 1.2.7391
+Direct3D version: 1.611.1-81528511
+DXCore version: 10.0.26100.1-240331-1435.ge-release
+Windows version: 10.0.28000.3784
+exit=0
+
+## wsl --status
+Default Version: 2
+WSL1 is not supported with your current machine configuration.
+Please enable the "Windows Subsystem for Linux" optional component to use WSL1.
+exit=0
+
+## Virtualization / HCS state after reboot (read-only)
+HypervisorPresent: True
+vmcompute.exe present: True
+Name        Status StartType
+----        ------ ---------
+hns        Running    Manual
+vmcompute  Running    Manual
+WSLService Running Automatic
+CBS RebootPending: False
+PendingFileRenameOperations present: False
+Name                              InstallState
+----                              ------------
+VirtualMachinePlatform                       1
+HypervisorPlatform                           2
+Microsoft-Windows-Subsystem-Linux            2
+Microsoft-Hyper-V-All                        2
+Containers                                   2
+(InstallState 1 = Enabled, 2 = Disabled)
+## hcsdiag list
+
+Insufficient privileges. Only administrators or users that are members of the Hyper-V Administrators user group are permitted to access virtual machines or containers. To add yourself to the Hyper-V Administrators user group, please see https://aka.ms/hcsadmin for more information.
+
+exit=-2143878885
+
+Run 3 (pre-reboot) contrast: wsl --status said "WSL2 is unable to start since virtualization is not enabled", vmcompute/hns absent, vmcompute.exe absent, CBS RebootPending=True.
+## dotnet --version
+11.0.100
+exit=0
+

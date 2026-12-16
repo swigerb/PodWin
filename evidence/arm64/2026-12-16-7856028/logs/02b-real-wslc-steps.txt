@@ -1,0 +1,978 @@
+# Run 3b real-WSLc step log (post-reboot re-run of #20 B2-B7), redacted
+Harness: transient Windows PowerShell 5.1 UIA scripts and a pwsh 7 stdio MCP client under %TEMP%\pwr-tmp (deleted after the run). Timestamps are UTC.
+Every PodWin mutation below was approved by invoking the consent dialog's PrimaryButton after its full text was logged and screenshotted.
+CLI fixtures (marked FIXTURE) ran with ProcessStartInfo.ArgumentList against the disposable session only, because this SHA has no PodWin UI that runs an ordinary container:
+OwnedSessionService.RunContainerAsync (src/PodWin.Core/OwnedSession.cs:322) has no caller in src/PodWin.App or src/PodWin.Presentation, and ComposePage has only an empty state.
+## UIA steps.log
+[12:09:22.819Z] B2 pre: launch Start-Process shell:AppsFolder\MightyB.PodWin_d0y5j9g26c5nc!App
+[12:09:27.623Z]   wait 'PodWin window' satisfied after 4s
+[12:09:27.632Z] PodWin pid=22616
+[12:09:33.864Z]   wait 'prerequisites ready' satisfied after 0s
+[12:09:34.078Z] SHOT B2-00-launch.png 1800x1280 PrintWindow=True
+[12:09:34.126Z]   TEXT: Containers
+[12:09:34.129Z]   TEXT: Inspect containers and logs.
+[12:09:34.130Z]   TEXT: Informational icon
+[12:09:34.135Z]   TEXT: WSLc is newer than tested
+[12:09:34.136Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:09:34.138Z]   TEXT: Set up PodWin
+[12:09:34.142Z]   TEXT: Finish these steps to reach a working, PodWin-owned session.
+[12:09:34.144Z]   TEXT: WSL and WSLc prerequisites
+[12:09:34.145Z]   TEXT: WSL and WSLc are ready.
+[12:09:34.147Z]   TEXT: Session storage
+[12:09:34.150Z]   TEXT: Private session storage is ready.
+[12:09:34.153Z]   TEXT: Your PodWin session
+[12:09:34.155Z]   TEXT: Choose a name and resources, then review the consent.
+[12:09:34.157Z]   TEXT: Connected
+[12:09:34.158Z]   TEXT: Connect after the PodWin session is ready.
+[12:09:45.342Z] B2 step 1: click FirstRunSessionAction (Create session)
+[12:09:45.714Z]   click [Button] id='FirstRunSessionAction' name='Create session' enabled=True help='' status=''
+[12:09:45.899Z]   wait 'setup dialog' satisfied after 0s
+[12:09:46.098Z] SHOT B2-01-create-session-dialog.png 1800x1280 PrintWindow=True
+[12:09:46.165Z]   [Edit] id='SessionSetupName' name='Session name' enabled=True help='' status='' value='PodWin'
+[12:09:46.199Z]   [Spinner] id='SessionSetupCpu' name='CPUs for this session' enabled=True help='' status=''
+[12:09:46.231Z]   [Spinner] id='SessionSetupMemory' name='Memory (MiB) for this session' enabled=True help='' status=''
+[12:09:46.256Z]   [Button] id='PrimaryButton' name='Continue' enabled=True help='' status=''
+[12:09:46.281Z]   [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:09:47.373Z]   name now: 'podwin-arm64-qual'
+[12:09:47.532Z] SHOT B2-02-setup-named.png 1800x1280 PrintWindow=True
+[12:09:47.555Z] B2 step 2: setup primary: [Button] id='PrimaryButton' name='Continue' enabled=True help='' status=''
+[12:09:48.203Z]   wait 'create consent' satisfied after 1s
+[12:09:48.313Z] SHOT B2-03-create-consent.png 1800x1280 PrintWindow=True
+[12:09:48.349Z]   CONSENT TEXT: Create & connect 'podwin-arm64-qual'?
+[12:09:48.367Z]   CONSENT TEXT: Session
+[12:09:48.368Z]   CONSENT TEXT: podwin-arm64-qual
+[12:09:48.372Z]   CONSENT TEXT: CPUs
+[12:09:48.372Z]   CONSENT TEXT: 2
+[12:09:48.375Z]   CONSENT TEXT: Memory
+[12:09:48.378Z]   CONSENT TEXT: 2048 MiB
+[12:09:48.379Z]   CONSENT TEXT: PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.
+[12:09:48.381Z]   CONSENT TEXT: Containers
+[12:09:48.383Z]   CONSENT TEXT: Inspect containers and logs.
+[12:09:48.383Z]   CONSENT TEXT: Informational icon
+[12:09:48.386Z]   CONSENT TEXT: WSLc is newer than tested
+[12:09:48.389Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:09:48.391Z]   CONSENT TEXT: Set up PodWin
+[12:09:48.391Z]   CONSENT TEXT: Finish these steps to reach a working, PodWin-owned session.
+[12:09:48.395Z]   CONSENT TEXT: WSL and WSLc prerequisites
+[12:09:48.395Z]   CONSENT TEXT: WSL and WSLc are ready.
+[12:09:48.400Z]   CONSENT TEXT: Session storage
+[12:09:48.400Z]   CONSENT TEXT: Private session storage is ready.
+[12:09:48.405Z]   CONSENT TEXT: Your PodWin session
+[12:09:48.406Z]   CONSENT TEXT: Waiting for your confirmation.
+[12:09:48.408Z]   CONSENT TEXT: Connected
+[12:09:48.408Z]   CONSENT TEXT: Connect after the PodWin session is ready.
+[12:09:48.464Z] B2 step 3: consent primary: [Button] id='PrimaryButton' name='Create & connect' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:09:58.870Z] B2 step 4: click [Button] id='PrimaryButton' name='Create & connect' enabled=True help='' status=''
+[12:09:59.022Z]   +0s status='WSLc session details: No active session' | firstrun='Waiting for your confirmation.' | connected='Connect after the PodWin session is ready.'
+[12:09:59.675Z]   +1s status='WSLc session details: Checking…' | firstrun='The confirmed session action is in progress.' | connected='Connect after the PodWin session is ready.'
+[12:10:02.735Z]   +4s status='WSLc session details: Connected · PodWin session' | firstrun='' | connected=''
+[12:10:02.741Z] B2: loop ended after 4s
+[12:10:05.975Z] SHOT B2-04-after-create.png 1800x1280 PrintWindow=True
+[12:10:06.016Z]   TEXT: Containers
+[12:10:06.016Z]   TEXT: Inspect containers and logs.
+[12:10:06.021Z]   TEXT: Informational icon
+[12:10:06.022Z]   TEXT: WSLc is newer than tested
+[12:10:06.025Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:10:06.025Z]   TEXT: Filter containers…
+[12:10:06.029Z]   TEXT: Snapshot · 0 of 0 containers · 12/16/2026 7:10 AM
+[12:10:06.031Z]   TEXT: No containers
+[12:10:06.034Z]   TEXT: This session has no containers.
+[12:10:06.037Z]   TEXT: 0 containers · 0 images · Read 12/16/2026 7:10 AM
+[12:10:15.737Z] B2 verify: open SessionStatusButton flyout
+[12:10:16.090Z]   click [Button] id='SessionStatusButton' name='WSLc session details: Connected · PodWin session' enabled=True help='' status=''
+[12:10:18.346Z] SHOT B2-05-flyout-connected.png 1800x1280 PrintWindow=True
+[12:10:18.380Z]   [Text] id='SessionFlyoutStatusBadge' name='Connected · PodWin session. PodWin-owned' enabled=True help='' status=''
+[12:10:18.409Z]   [Text] id='SessionCapabilityText' name='PodWin-owned' enabled=True help='' status=''
+[12:10:18.468Z]   [ComboBox] id='SessionPicker' name='No external WSLc sessions discovered' enabled=False help='No external WSLc sessions discovered' status=''
+[12:10:18.492Z]   [Text] id='RuntimeText' name='WSLc 3.1.0.0' enabled=True help='' status=''
+[12:10:18.527Z]   <null>
+[12:10:18.562Z]   <null>
+[12:10:18.585Z]   [Button] id='DisconnectButton' name='Disconnect from the session' enabled=True help='Clears PodWin's connection only. Nothing is read, stopped, or changed in the session.' status=''
+[12:10:18.598Z]   [Button] id='TerminateOwnedSessionButton' name='Terminate the PodWin-owned session' enabled=True help='' status=''
+[12:10:18.635Z]   [Button] id='WatchSessionEventsButton' name='Watch session events for the exact PodWin-owned session' enabled=True help='' status=''
+[12:10:18.661Z]   [Button] id='ObserveOwnedSessionButton' name='Check state of the PodWin-owned session' enabled=True help='' status=''
+[12:10:34.020Z] NAV NavigateImages -> PageTitle='Images'
+[12:10:36.276Z] SHOT B3-01-images-empty.png 1800x1280 PrintWindow=True
+[12:10:36.341Z]   <null>
+[12:10:36.379Z]   [Button] id='ImagesPullOpenButton' name='Pull image…' enabled=True help='' status=''
+[12:10:36.424Z]   [Text] id='ImagesEmptyStateTitle' name='No images' enabled=True help='' status=''
+[12:10:36.428Z] B3 step 1: open pull dialog
+[12:10:36.459Z]   click [Button] id='ImagesPullOpenButton' name='Pull image…' enabled=True help='' status=''
+[12:10:36.544Z]   wait 'pull dialog' satisfied after 0s
+[12:10:36.596Z]   [Edit] id='ImagePullReference' name='Image reference to pull' enabled=True help='Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.' status='' value=''
+[12:10:36.637Z]   [Text] id='ImagePullSignpost' name='Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.' enabled=True help='' status=''
+[12:10:36.686Z]   <null>
+[12:10:36.713Z]   <null>
+[12:10:36.742Z]   <null>
+[12:10:36.775Z]   [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:10:37.866Z]   [Edit] id='ImagePullReference' name='Image reference to pull' enabled=True help='Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.' status='' value='alpine:latest'
+[12:10:37.908Z]   <null>
+[12:10:37.943Z]   <null>
+[12:10:38.112Z] SHOT B3-02-pull-dialog.png 1800x1280 PrintWindow=True
+[12:10:38.146Z]   DIALOG TEXT: Pull an image
+[12:10:38.146Z]   DIALOG TEXT: Image reference
+[12:10:38.157Z]   DIALOG TEXT: Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.
+[12:10:38.157Z]   DIALOG TEXT: Images
+[12:10:38.162Z]   DIALOG TEXT: Inspect images in the connected session.
+[12:10:38.166Z]   DIALOG TEXT: Informational icon
+[12:10:38.166Z]   DIALOG TEXT: WSLc is newer than tested
+[12:10:38.170Z]   DIALOG TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:10:38.172Z]   DIALOG TEXT: Filter images…
+[12:10:38.176Z]   DIALOG TEXT: Pull image…
+[12:10:38.178Z]   DIALOG TEXT: No images
+[12:10:38.181Z]   DIALOG TEXT: This session has no images.
+[12:10:38.183Z]   DIALOG TEXT: 0 containers · 0 images · Read 12/16/2026 7:10 AM
+[12:10:46.140Z]   BTN [Button] id='Minimize' name='Minimize' enabled=True help='' status=''
+[12:10:46.226Z]   BTN [Button] id='Maximize' name='Maximize' enabled=True help='' status=''
+[12:10:46.231Z]   BTN [Button] id='Close' name='Close' enabled=True help='' status=''
+[12:10:46.253Z]   BTN [Button] id='ImagePullStart' name='Review pull…' enabled=True help='' status=''
+[12:10:46.257Z]   BTN [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:10:46.259Z]   BTN [Button] id='PART_BackButton' name='Back' enabled=True help='' status=''
+[12:10:46.265Z]   BTN [Button] id='PART_PaneToggleButton' name='Toggle Navigation' enabled=True help='' status=''
+[12:10:46.267Z]   BTN [Button] id='CommandPaletteButton' name='Search or jump to' enabled=True help='' status=''
+[12:10:46.270Z]   BTN [Button] id='SessionStatusButton' name='WSLc session details: Connected · PodWin session' enabled=True help='' status=''
+[12:10:46.270Z]   BTN [Button] id='CloseButton' name='Close' enabled=True help='' status=''
+[12:10:46.270Z]   BTN [Button] id='ImagesRefreshButton' name='Refresh images' enabled=True help='' status=''
+[12:10:46.280Z]   BTN [Button] id='ImagesPruneButton' name='Remove unused images' enabled=True help='' status=''
+[12:10:46.284Z]   BTN [Button] id='ImagesPullOpenButton' name='Pull image…' enabled=True help='' status=''
+[12:10:46.286Z]   BTN [Button] id='ImagesUsageInfo' name='About image usage counts' enabled=True help='' status=''
+[12:10:53.466Z] B3 step 2: click [Button] id='ImagePullStart' name='Review pull…' enabled=True help='' status=''
+[12:10:55.769Z] SHOT B3-03-pull-consent.png 1800x1280 PrintWindow=True
+[12:10:55.818Z]   CONSENT TEXT: Pull this image?
+[12:10:55.818Z]   CONSENT TEXT: Download alpine:latest into podwin-arm64-qual? This uses network bandwidth and disk space and may leave partial layers on failure or cancellation. No environment will be created or started. Inventory will need a refresh afterward.
+[12:10:55.853Z]   CONSENT TEXT: Images
+[12:10:55.855Z]   CONSENT TEXT: Inspect images in the connected session.
+[12:10:55.860Z]   CONSENT TEXT: Informational icon
+[12:10:55.862Z]   CONSENT TEXT: WSLc is newer than tested
+[12:10:55.862Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:10:55.868Z]   CONSENT TEXT: Filter images…
+[12:10:55.869Z]   CONSENT TEXT: Pull image…
+[12:10:55.873Z]   CONSENT TEXT: No images
+[12:10:55.875Z]   CONSENT TEXT: This session has no images.
+[12:10:55.878Z]   CONSENT TEXT: 0 containers · 0 images · Read 12/16/2026 7:10 AM
+[12:10:55.906Z]   BTN [Button] id='PrimaryButton' name='Pull image' enabled=True help='' status=''
+[12:11:05.285Z] B3 step 3: click [Button] id='PrimaryButton' name='Pull image' enabled=True help='' status=''
+[12:11:05.560Z]   +0s ImagesActionStatus=''
+[12:11:06.410Z]   +1s ImagePullStatus='Starting the confirmed image pull...' | ImagesPullInventoryStatus='An image pull may have changed this inventory. Refresh to see current images.' | ImagesActionStatus=''
+[12:11:09.003Z]   +4s ImagePullStatus='Pulling: latest layer 0 bytes; total unknown' | ImagesPullInventoryStatus='An image pull may have changed this inventory. Refresh to see current images.' | ImagesActionStatus=''
+[12:11:09.860Z]   +5s ImagePullOutcome='Image pull result' | ImagesActionStatus=''
+[12:11:09.910Z] B3: pull loop ended after 5s
+[12:11:10.097Z] SHOT B3-04-pull-outcome.png 1800x1280 PrintWindow=True
+[12:11:10.129Z]   [StatusBar] id='ImagePullOutcome' name='Image pull result' enabled=True help='' status=''
+[12:11:10.173Z]   [Button] id='ImagePullRefresh' name='Refresh inventory from this pull result' enabled=True help='' status=''
+[12:11:10.213Z]   <null>
+[12:11:19.407Z]   OUTCOME TEXT: Success icon
+[12:11:19.444Z]   OUTCOME TEXT: Pull completed
+[12:11:19.446Z]   OUTCOME TEXT: Image pull completed. Refresh inventory to see the current images.
+[12:11:19.449Z] B3 step 4: refresh inventory
+[12:11:19.506Z]   click [Button] id='ImagePullRefresh' name='Refresh inventory from this pull result' enabled=True help='' status=''
+[12:11:20.324Z]   wait 'alpine row' satisfied after 1s
+[12:11:22.497Z] SHOT B3-05-images-alpine.png 1800x1280 PrintWindow=True
+[12:11:22.529Z]   <null>
+[12:11:22.573Z]   ROW id='ImagesRow_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='alpine:latest, 8.3 MB, Not in use (0 containers)'
+[12:11:22.573Z]   ROW id='ImageRepositoryCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='alpine'
+[12:11:22.578Z]   ROW id='ImageTagCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='latest'
+[12:11:22.581Z]   ROW id='ImageIdCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='d465dffe275a'
+[12:11:22.584Z]   ROW id='ImageCreatedCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Not reported'
+[12:11:22.587Z]   ROW id='ImageSizeCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='8.3 MB'
+[12:11:22.588Z]   ROW id='ImageUsageCell_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Not in use (0 containers)'
+[12:11:22.590Z]   ROW id='ImagesRowActions_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='More actions for alpine:latest (d465dffe275a)'
+[12:11:22.625Z]   PAGE TEXT: Images
+[12:11:22.625Z]   PAGE TEXT: Inspect images in the connected session.
+[12:11:22.625Z]   PAGE TEXT: Informational icon
+[12:11:22.632Z]   PAGE TEXT: WSLc is newer than tested
+[12:11:22.633Z]   PAGE TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:11:22.633Z]   PAGE TEXT: Filter images…
+[12:11:22.636Z]   PAGE TEXT: Pull image…
+[12:11:22.638Z]   PAGE TEXT: Success icon
+[12:11:22.638Z]   PAGE TEXT: Pull completed
+[12:11:22.642Z]   PAGE TEXT: Image pull completed. Refresh inventory to see the current images.
+[12:11:22.642Z]   PAGE TEXT: Repository
+[12:11:22.647Z]   PAGE TEXT: Tag
+[12:11:22.650Z]   PAGE TEXT: ID
+[12:11:22.651Z]   PAGE TEXT: Created
+[12:11:22.653Z]   PAGE TEXT: Size
+[12:11:22.654Z]   PAGE TEXT: Usage
+[12:11:22.656Z]   PAGE TEXT: Actions
+[12:11:22.656Z]   PAGE TEXT: alpine
+[12:11:22.659Z]   PAGE TEXT: latest
+[12:11:22.662Z]   PAGE TEXT: d465dffe275a
+[12:11:22.664Z]   PAGE TEXT: Not reported
+[12:11:22.666Z]   PAGE TEXT: 8.3 MB
+[12:11:22.667Z]   PAGE TEXT: Not in use (0 containers)
+[12:11:22.670Z]   PAGE TEXT: 0 containers · 1 image · Read 12/16/2026 7:11 AM
+[12:12:01.106Z] NAV NavigateContainers -> PageTitle='Containers'
+[12:12:01.133Z] B4 step 1: refresh container inventory
+[12:12:01.174Z]   click [Button] id='RefreshButton' name='Refresh containers' enabled=True help='' status=''
+[12:12:01.950Z]   wait 'container row' satisfied after 1s
+[12:12:04.205Z] SHOT B4-01-containers-running.png 1800x1280 PrintWindow=True
+[12:12:04.242Z]   [Text] id='ContainersInventoryCount' name='Snapshot · 1 of 1 container · 12/16/2026 7:12 AM' enabled=True help='' status=''
+[12:12:04.269Z]   <null>
+[12:12:04.300Z]   [Button] id='ContainerReadResourceUsage' name='Read resource usage for the owned session' enabled=True help='' status=''
+[12:12:04.348Z]   ROW [ListItem] id='ContainerRow_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='podwin-qual-c1, Running, Up 24 seconds, image alpine:latest' enabled=True help=''
+[12:12:04.348Z]   ROW [Group] id='ContainerNameCell_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='podwin-qual-c1' enabled=True help=''
+[12:12:04.359Z]   ROW [Group] id='ContainerStateCell_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Running' enabled=True help=''
+[12:12:04.363Z]   ROW [Text] id='ContainerPortsCell_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Not reported' enabled=True help=''
+[12:12:04.366Z]   ROW [Group] id='ContainerActionsCell_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='More read-only actions for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help=''
+[12:12:04.366Z]   ROW [Button] id='ContainerDetails_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Details for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help=''
+[12:12:04.372Z]   ROW [Button] id='ContainerActions_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='More read-only actions for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help=''
+[12:12:14.878Z] B4 step 2: open details
+[12:12:15.225Z]   click [Button] id='ContainerDetails_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Details for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help='' status=''
+[12:12:15.358Z]   wait 'details dialog' satisfied after 0s
+[12:12:17.557Z] SHOT B4-02-details-overview.png 1800x1280 PrintWindow=True
+[12:12:17.632Z]   [Text] id='ContainerDetailsHeaderName' name='podwin-qual-c1' enabled=True help='' status=''
+[12:12:17.663Z]   [Text] id='ContainerDetailsHeaderState' name='Running' enabled=True help='' status=''
+[12:12:17.710Z]   <null>
+[12:12:17.752Z]   <null>
+[12:12:17.797Z]   <null>
+[12:12:17.844Z]   <null>
+[12:12:17.888Z]   <null>
+[12:12:17.927Z]   <null>
+[12:12:17.969Z]   <null>
+[12:12:18.014Z]   OVERVIEW TEXT: Overview
+[12:12:18.018Z]   OVERVIEW TEXT: Inspect
+[12:12:18.022Z]   OVERVIEW TEXT: Logs
+[12:12:18.022Z] B4 step 3: Inspect tab
+[12:12:18.054Z]   click [ListItem] id='ContainerDetailsInspectTab' name='Container inspect' enabled=True help='' status=''
+[12:12:21.117Z]   wait 'inspect content' satisfied after 0s
+[12:12:21.235Z] SHOT B4-03-details-inspect.png 1800x1280 PrintWindow=True
+[12:12:21.263Z]   [Text] id='ContainerDetailsInspectStatus' name='Inspect status' enabled=True help='' status=''
+[12:12:21.293Z]   [List] id='ContainerDetailsEnvironment' name='Select an environment variable to copy' enabled=True help='' status=''
+[12:12:21.316Z]   [Button] id='ContainerDetailsReveal' name='Reveal environment values in inspect data' enabled=True help='' status=''
+[12:12:21.343Z]   [Button] id='ContainerDetailsCopyJson' name='Copy JSON of the inspect data' enabled=True help='' status=''
+[12:12:21.367Z]   INSPECT TEXT: Overview
+[12:12:21.367Z]   INSPECT TEXT: Inspect
+[12:12:21.372Z]   INSPECT TEXT: Logs
+[12:12:30.503Z]   INSPECT VIEW TEXT: Container details
+[12:12:30.539Z]   INSPECT VIEW TEXT: podwin-qual-c1
+[12:12:30.547Z]   INSPECT VIEW TEXT: Running
+[12:12:30.550Z]   INSPECT VIEW TEXT: Overview
+[12:12:30.552Z]   INSPECT VIEW TEXT: Inspect
+[12:12:30.555Z]   INSPECT VIEW TEXT: Logs
+[12:12:30.559Z]   INSPECT VIEW TEXT: Inspect status
+[12:12:30.561Z]   INSPECT VIEW TEXT: Environment variables
+[12:12:30.565Z]   INSPECT VIEW TEXT: Reveal environment values
+[12:12:30.566Z]   INSPECT VIEW TEXT: Copy all
+[12:12:30.569Z]   INSPECT VIEW TEXT: Environment variable
+[12:12:30.572Z]   INSPECT VIEW TEXT: PATH=<redacted>
+[12:12:30.574Z]   INSPECT VIEW TEXT: Copy variable
+[12:12:30.577Z]   INSPECT VIEW TEXT: Clipboard action status
+[12:12:30.577Z]   INSPECT VIEW TEXT: Raw inspect JSON
+[12:12:30.582Z]   INSPECT VIEW TEXT: Copy JSON
+[12:12:30.583Z]   INSPECT VIEW TEXT: Containers
+[12:12:30.586Z]   INSPECT VIEW TEXT: Inspect containers and logs.
+[12:12:30.589Z]   INSPECT VIEW TEXT: Informational icon
+[12:12:30.591Z]   INSPECT VIEW TEXT: WSLc is newer than tested
+[12:12:30.591Z]   INSPECT VIEW TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:12:30.596Z]   INSPECT VIEW TEXT: Filter containers…
+[12:12:30.596Z]   INSPECT VIEW TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:12:30.600Z]   INSPECT VIEW TEXT: Container
+[12:12:30.601Z]   INSPECT VIEW TEXT: State
+[12:12:30.604Z]   INSPECT VIEW TEXT: Ports
+[12:12:30.607Z]   INSPECT VIEW TEXT: Actions
+[12:12:30.609Z]   INSPECT VIEW TEXT: podwin-qual-c1
+[12:12:30.612Z]   INSPECT VIEW TEXT: alpine:latest
+[12:12:30.613Z]   INSPECT VIEW TEXT: Running
+[12:12:30.613Z]   INSPECT VIEW TEXT: Up 24 seconds
+[12:12:30.618Z]   INSPECT VIEW TEXT: Not reported
+[12:12:30.621Z]   INSPECT VIEW TEXT: 1 container · 1 image · Read 12/16/2026 7:12 AM
+[12:12:30.694Z]   [Button] id='ContainerDetailsActions' name='Container lifecycle actions' enabled=True help='' status=''
+[12:12:30.736Z]   <null>
+[12:12:30.767Z]   [Group] id='ContainerDetailsEnvironmentVariablesCard' name='Environment variables' enabled=True help='' status=''
+[12:12:30.793Z]   [Group] id='ContainerDetailsRawInspectJsonCard' name='Raw inspect JSON' enabled=True help='' status=''
+[12:12:42.794Z]   JSONCARD [Text] id='' name='Raw inspect JSON' text='Raw inspect JSON'
+[12:12:42.835Z]   JSONCARD [Button] id='ContainerDetailsCopyJson' name='Copy JSON of the inspect data' text=''
+[12:12:42.837Z]   JSONCARD [Text] id='ContainerDetailsCopyJsonLabel' name='Copy JSON' text='Copy JSON'
+[12:12:42.842Z]   JSONCARD [Edit] id='InspectJson' name='Container inspect JSON with environment values redacted by default' text='[  {    "Config": {      "Cmd": [        "sh",        "-c",        "i=0; while true; do echo podwin-qual-tick $i; i=$((i+1)); sleep 2; done"      ],      "Entrypoint": null,      "Env": [        "PATH=<redacted>"      ],      "Healthcheck": null,      "Image": "alpine:latest",      "Labels": {},      "StopTimeout": null,      "User": "",      "WorkingDir": "/"    },    "Created": "2026-12-16T12:11:36.3481819Z",    "HostConfig": {      "CapAdd": [],      "CapDrop": [],      "Memory": 0,      "NanoCpus": 0,      "NetworkMode": "bridge",      "RestartPolicy": {        "'
+[12:12:42.842Z]   JSONCARD [ScrollBar] id='VerticalScrollBar' name='Vertical' text=''
+[12:12:42.842Z] B4 step 4: Logs tab
+[12:12:42.877Z]   click [ListItem] id='ContainerDetailsLogsTab' name='Container logs' enabled=True help='' status=''
+[12:12:45.131Z] SHOT B4-04-logs-tab.png 1800x1280 PrintWindow=True
+[12:12:45.179Z]   <null>
+[12:12:45.214Z]   <null>
+[12:12:45.255Z]   <null>
+[12:12:45.287Z]   [Button] id='ContainerLogsFollowPrompt' name='Start following logs for this container' enabled=True help='' status=''
+[12:12:45.325Z]   <null>
+[12:12:45.352Z]   [CheckBox] id='ContainerLogsSecretsAcknowledgment' name='I understand logs may contain secrets and want to export them. Required before export.' enabled=True help='' status=''
+[12:12:45.382Z]   [Pane] id='ContainerLogsOutput' name='' enabled=True help='' status=''
+[12:12:45.415Z]   <null>
+[12:12:45.451Z]   <null>
+[12:12:45.507Z]   LOGS TEXT: Container details
+[12:12:45.510Z]   LOGS TEXT: podwin-qual-c1
+[12:12:45.515Z]   LOGS TEXT: Running
+[12:12:45.519Z]   LOGS TEXT: Overview
+[12:12:45.521Z]   LOGS TEXT: Inspect
+[12:12:45.521Z]   LOGS TEXT: Logs
+[12:12:45.527Z]   LOGS TEXT: Log stream status
+[12:12:45.527Z]   LOGS TEXT: Options
+[12:12:45.532Z]   LOGS TEXT: Container log output with standard output and standard error labels
+[12:12:45.533Z]   LOGS TEXT: PodWin reads logs only after you choose Follow. Tail and Since come from Options.
+[12:12:45.535Z]   LOGS TEXT: Export
+[12:12:45.538Z]   LOGS TEXT: Logs may contain credentials, tokens, personal data, or other secrets. Review the output before copying or saving.
+[12:12:45.541Z]   LOGS TEXT: Copy
+[12:12:45.541Z]   LOGS TEXT: Save
+[12:12:45.541Z]   LOGS TEXT: Containers
+[12:12:45.546Z]   LOGS TEXT: Inspect containers and logs.
+[12:12:45.548Z]   LOGS TEXT: Informational icon
+[12:12:45.552Z]   LOGS TEXT: WSLc is newer than tested
+[12:12:45.554Z]   LOGS TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:12:45.555Z]   LOGS TEXT: Filter containers…
+[12:12:45.558Z]   LOGS TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:12:45.561Z]   LOGS TEXT: Container
+[12:12:45.563Z]   LOGS TEXT: State
+[12:12:45.564Z]   LOGS TEXT: Ports
+[12:12:45.567Z]   LOGS TEXT: Actions
+[12:12:53.486Z] B4 step 5: Follow logs
+[12:12:53.815Z]   click [Button] id='ContainerLogsFollowPrompt' name='Start following logs for this container' enabled=True help='' status=''
+[12:13:01.052Z] SHOT B4-05-logs-following.png 1800x1280 PrintWindow=True
+[12:13:01.100Z]   [Button] id='ContainerLogsFollow' name='Follow container logs' enabled=True help='Follow with the selected tail and options.' status=''
+[12:13:01.161Z]   [Button] id='ContainerLogsStop' name='Stop following container logs' enabled=True help='' status=''
+[12:13:01.196Z]   LOGLINE [Text] 'Container log output with standard output and standard error labels'
+[12:13:01.203Z]   LOGLINE [ScrollBar] 'Vertical'
+[12:13:01.280Z]   LOGSTREAM TEXT: Container details
+[12:13:01.283Z]   LOGSTREAM TEXT: podwin-qual-c1
+[12:13:01.283Z]   LOGSTREAM TEXT: Running
+[12:13:01.287Z]   LOGSTREAM TEXT: Overview
+[12:13:01.290Z]   LOGSTREAM TEXT: Inspect
+[12:13:01.290Z]   LOGSTREAM TEXT: Logs
+[12:13:01.290Z]   LOGSTREAM TEXT: Follow
+[12:13:01.295Z]   LOGSTREAM TEXT: Stop
+[12:13:01.297Z]   LOGSTREAM TEXT: Log stream status
+[12:13:01.300Z]   LOGSTREAM TEXT: Options
+[12:13:01.301Z]   LOGSTREAM TEXT: Container log output with standard output and standard error labels
+[12:13:01.303Z]   LOGSTREAM TEXT: Export
+[12:13:01.305Z]   LOGSTREAM TEXT: Logs may contain credentials, tokens, personal data, or other secrets. Review the output before copying or saving.
+[12:13:01.307Z]   LOGSTREAM TEXT: Copy
+[12:13:01.307Z]   LOGSTREAM TEXT: Save
+[12:13:01.307Z]   LOGSTREAM TEXT: Containers
+[12:13:01.315Z]   LOGSTREAM TEXT: Inspect containers and logs.
+[12:13:01.319Z]   LOGSTREAM TEXT: Informational icon
+[12:13:01.319Z]   LOGSTREAM TEXT: WSLc is newer than tested
+[12:13:01.323Z]   LOGSTREAM TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:13:01.325Z]   LOGSTREAM TEXT: Filter containers…
+[12:13:01.327Z]   LOGSTREAM TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:13:01.327Z]   LOGSTREAM TEXT: Container
+[12:13:01.331Z]   LOGSTREAM TEXT: State
+[12:13:01.334Z]   LOGSTREAM TEXT: Ports
+[12:13:01.334Z]   LOGSTREAM TEXT: Actions
+[12:13:01.338Z]   LOGSTREAM TEXT: podwin-qual-c1
+[12:13:01.342Z]   LOGSTREAM TEXT: alpine:latest
+[12:13:01.343Z]   LOGSTREAM TEXT: Running
+[12:13:01.345Z]   LOGSTREAM TEXT: Up 24 seconds
+[12:13:01.347Z]   LOGSTREAM TEXT: Not reported
+[12:13:01.349Z]   LOGSTREAM TEXT: 1 container · 1 image · Read 12/16/2026 7:12 AM
+[12:13:01.379Z]   stream status element: [Text] id='StateLabel' name='Log stream status' enabled=True help='' status=''
+[12:13:14.078Z] B4 step 6: stop following and close details
+[12:13:14.301Z]   click [Button] id='ContainerLogsStop' name='Stop following container logs' enabled=True help='' status=''
+[12:13:16.510Z] SHOT B4-06-logs-stopped.png 1800x1280 PrintWindow=True
+[12:13:16.542Z]   click [Button] id='ContainerDetailsHeaderClose' name='Close container details' enabled=True help='' status=''
+[12:13:18.567Z] B4 step 7: Stats - click ContainerReadResourceUsage
+[12:13:18.673Z]   click [Button] id='ContainerReadResourceUsage' name='Read resource usage for the owned session' enabled=True help='' status=''
+[12:13:21.844Z] SHOT B4-07-stats-after-click.png 1800x1280 PrintWindow=True
+[12:13:21.904Z]   STATS TEXT: Read resource usage for 'podwin-arm64-qual' (ID 1)?
+[12:13:21.908Z]   STATS TEXT: Session
+[12:13:21.911Z]   STATS TEXT: podwin-arm64-qual
+[12:13:21.914Z]   STATS TEXT: Session ID
+[12:13:21.916Z]   STATS TEXT: 1
+[12:13:21.918Z]   STATS TEXT: PodWin will take one finite CPU and memory snapshot from running containers in this exact PodWin-owned session. It will not start monitoring or poll automatically.
+[12:13:21.920Z]   STATS TEXT: Containers
+[12:13:21.923Z]   STATS TEXT: Inspect containers and logs.
+[12:13:21.925Z]   STATS TEXT: Informational icon
+[12:13:21.926Z]   STATS TEXT: WSLc is newer than tested
+[12:13:21.930Z]   STATS TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:13:21.932Z]   STATS TEXT: Filter containers…
+[12:13:21.932Z]   STATS TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:13:21.935Z]   STATS TEXT: Container
+[12:13:21.937Z]   STATS TEXT: State
+[12:13:21.945Z]   STATS TEXT: Ports
+[12:13:21.950Z]   STATS TEXT: Actions
+[12:13:21.951Z]   STATS TEXT: podwin-qual-c1
+[12:13:21.953Z]   STATS TEXT: alpine:latest
+[12:13:21.954Z]   STATS TEXT: Running
+[12:13:21.958Z]   STATS TEXT: Up 24 seconds
+[12:13:21.959Z]   STATS TEXT: Not reported
+[12:13:21.961Z]   STATS TEXT: 1 container · 1 image · Read 12/16/2026 7:12 AM
+[12:13:21.995Z]   BTN [Button] id='PrimaryButton' name='Read snapshot' enabled=True help='' status=''
+[12:13:22.003Z]   BTN [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:13:22.003Z]   BTN [Button] id='CloseButton' name='Close' enabled=True help='' status=''
+[12:13:31.054Z] B4 step 8: approve [Button] id='PrimaryButton' name='Read snapshot' enabled=True help='' status=''
+[12:13:32.975Z]   wait 'resource usage dialog' satisfied after 2s
+[12:13:36.183Z] SHOT B4-08-stats-snapshot.png 1800x1280 PrintWindow=True
+[12:13:36.216Z]   [Text] id='ContainerResourceUsageCapture' name='Captured 12/16/2026 7:13 AM' enabled=True help='' status=''
+[12:13:36.246Z]   [Text] id='ContainerResourceUsageStatus' name='Resource usage snapshot complete.' enabled=True help='' status=''
+[12:13:36.287Z]   <null>
+[12:13:36.327Z]   <null>
+[12:13:36.359Z]   [List] id='ContainerResourceUsageTable' name='' enabled=True help='' status=''
+[12:13:36.399Z]   STATROW [ListItem] id='' 'podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7, CPU 0.00%, memory 608 KiB / 1.9 GiB'
+[12:13:36.403Z]   STATROW [Group] id='' 'podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7, CPU 0.00%, memory 608 KiB / 1.9 GiB'
+[12:13:36.404Z]   STATROW [Text] id='' 'podwin-qual-c1'
+[12:13:36.408Z]   STATROW [Text] id='' 'b221b23a5004'
+[12:13:36.409Z]   STATROW [Text] id='' '0.00%'
+[12:13:36.413Z]   STATROW [Text] id='' '608 KiB / 1.9 GiB'
+[12:13:36.452Z]   STATSDLG TEXT: Resource usage
+[12:13:36.457Z]   STATSDLG TEXT: Captured 12/16/2026 7:13 AM
+[12:13:36.459Z]   STATSDLG TEXT: Resource usage snapshot complete.
+[12:13:36.462Z]   STATSDLG TEXT: Container
+[12:13:36.462Z]   STATSDLG TEXT: Container ID
+[12:13:36.467Z]   STATSDLG TEXT: CPU
+[12:13:36.467Z]   STATSDLG TEXT: Memory
+[12:13:36.470Z]   STATSDLG TEXT: podwin-qual-c1
+[12:13:36.470Z]   STATSDLG TEXT: b221b23a5004
+[12:13:36.470Z]   STATSDLG TEXT: 0.00%
+[12:13:36.476Z]   STATSDLG TEXT: 608 KiB / 1.9 GiB
+[12:13:36.480Z]   STATSDLG TEXT: Containers
+[12:13:36.480Z]   STATSDLG TEXT: Inspect containers and logs.
+[12:13:36.483Z]   STATSDLG TEXT: Informational icon
+[12:13:36.486Z]   STATSDLG TEXT: WSLc is newer than tested
+[12:13:36.490Z]   STATSDLG TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:13:36.491Z]   STATSDLG TEXT: Filter containers…
+[12:13:36.492Z]   STATSDLG TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:13:36.496Z]   STATSDLG TEXT: Container
+[12:13:36.499Z]   STATSDLG TEXT: State
+[12:13:48.540Z]   click [Button] id='ContainerResourceUsageClose' name='Close resource usage' enabled=True help='' status=''
+[12:13:49.590Z] B4 step 9: Events - open session flyout, click WatchSessionEventsButton
+[12:13:49.627Z]   click [Button] id='SessionStatusButton' name='WSLc session details: Connected · PodWin session' enabled=True help='' status=''
+[12:13:51.678Z]   click [Button] id='WatchSessionEventsButton' name='Watch session events for the exact PodWin-owned session' enabled=True help='' status=''
+[12:13:54.892Z] SHOT B4-09-events-after-click.png 1800x1280 PrintWindow=True
+[12:13:54.992Z]   EVENTS TEXT: Watch session events: podwin-arm64-qual
+[12:13:54.995Z]   EVENTS TEXT: Start consents to watch future events from this exact Running PodWin-owned session while this dialog is open. Events from before Start are not available.
+[12:13:54.998Z]   EVENTS TEXT: Session
+[12:13:55.000Z]   EVENTS TEXT: podwin-arm64-qual
+[12:13:55.005Z]   EVENTS TEXT: Session ID
+[12:13:55.008Z]   EVENTS TEXT: 1
+[12:13:55.011Z]   EVENTS TEXT: Not watching. Choose Start watching to consent.
+[12:13:55.013Z]   EVENTS TEXT: No events are available yet. Events before Start are not shown.
+[12:13:55.016Z]   EVENTS TEXT: Time
+[12:13:55.017Z]   EVENTS TEXT: Type
+[12:13:55.022Z]   EVENTS TEXT: Target
+[12:13:55.022Z]   EVENTS TEXT: Containers
+[12:13:55.022Z]   EVENTS TEXT: Inspect containers and logs.
+[12:13:55.028Z]   EVENTS TEXT: Informational icon
+[12:13:55.030Z]   EVENTS TEXT: WSLc is newer than tested
+[12:13:55.032Z]   EVENTS TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:13:55.032Z]   EVENTS TEXT: Filter containers…
+[12:13:55.037Z]   EVENTS TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:12 AM
+[12:13:55.039Z]   EVENTS TEXT: Container
+[12:13:55.040Z]   EVENTS TEXT: State
+[12:13:55.079Z]   BTN [Button] id='PrimaryButton' name='Start watching' enabled=True help='' status=''
+[12:13:55.083Z]   BTN [Button] id='SecondaryButton' name='Copy events' enabled=False help='' status=''
+[12:13:55.089Z]   BTN [Button] id='CloseButton' name='Close' enabled=True help='' status=''
+[12:13:55.095Z]   BTN [Button] id='CloseButton' name='Close' enabled=True help='' status=''
+[12:13:55.129Z]   [Text] id='SessionEventsStatus' name='Not watching. Choose Start watching to consent.' enabled=True help='' status=''
+[12:13:55.168Z]   <null>
+[12:13:55.204Z]   <null>
+[12:13:55.227Z]   [Text] id='SessionEventsEmptyMessage' name='No events are available yet. Events before Start are not shown.' enabled=True help='' status=''
+[12:13:55.261Z]   [List] id='SessionEventsList' name='Session lifecycle event timeline' enabled=True help='' status=''
+[12:14:11.066Z] B4 step 10: click [Button] id='PrimaryButton' name='Start watching' enabled=True help='' status=''
+[12:14:11.215Z]   wait 'watching' satisfied after 0s
+[12:14:11.243Z]   [Text] id='SessionEventsStatus' name='Watching this exact session.' enabled=True help='' status=''
+[12:14:11.434Z] SHOT B4-10-events-watching.png 1800x1280 PrintWindow=True
+[12:14:18.015Z] SHOT B4-11-events-received.png 1800x1280 PrintWindow=True
+[12:14:18.113Z]   [Text] id='SessionEventsStatus' name='Watching this exact session.' enabled=True help='' status=''
+[12:14:18.167Z]   <null>
+[12:14:18.205Z]   <null>
+[12:14:18.240Z]   <null>
+[12:14:18.281Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.597, UtcTimestamp = 2026-12-16T12:14:11.597Z, ResourceType = container, Action = create, Identifier = eaecbdf545742acfc260a1168c4b25f0f5ab59f6acf123533363d1aecfd99987 }'
+[12:14:18.290Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.627, UtcTimestamp = 2026-12-16T12:14:11.627Z, ResourceType = network, Action = connect, Identifier = 55a8f6fd0df39e4640d43b7ab73d001540831a98b0f88b9fbb33dc4db0ad199d }'
+[12:14:18.293Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.798, UtcTimestamp = 2026-12-16T12:14:11.798Z, ResourceType = container, Action = start, Identifier = eaecbdf545742acfc260a1168c4b25f0f5ab59f6acf123533363d1aecfd99987 }'
+[12:14:18.296Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.872, UtcTimestamp = 2026-12-16T12:14:11.872Z, ResourceType = network, Action = disconnect, Identifier = 55a8f6fd0df39e4640d43b7ab73d001540831a98b0f88b9fbb33dc4db0ad199d }'
+[12:14:18.301Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.878, UtcTimestamp = 2026-12-16T12:14:11.878Z, ResourceType = container, Action = die, Identifier = eaecbdf545742acfc260a1168c4b25f0f5ab59f6acf123533363d1aecfd99987 }'
+[12:14:18.303Z]   EVENT [ListItem] 'SessionEventRow { LocalTime = 07:14:11.885, UtcTimestamp = 2026-12-16T12:14:11.885Z, ResourceType = container, Action = destroy, Identifier = eaecbdf545742acfc260a1168c4b25f0f5ab59f6acf123533363d1aecfd99987 }'
+[12:14:18.304Z]   event rows: 6
+[12:14:35.528Z] B4 step 11: Stop watching, then Close
+[12:14:37.049Z]   [Text] id='SessionEventsStatus' name='Watch stopped. Start again to open a fresh watch.' enabled=True help='' status=''
+[12:14:39.839Z] NAV NavigateAgentSandboxes -> PageTitle='Agent Sandboxes'
+[12:14:41.059Z] SHOT B5-01-agent-sandboxes-mcp-off.png 1800x1280 PrintWindow=True
+[12:14:41.095Z]   [Text] id='AgentMcpBadge' name='MCP off' enabled=True help='' status=''
+[12:14:41.129Z]   [Button] id='AgentMcpEnable' name='Enable MCP for this launch for local agents, with confirmation' enabled=True help='' status=''
+[12:14:41.173Z]   <null>
+[12:14:41.203Z]   [Text] id='AgentSandboxesPolicyQualifier' name='Kill Switch stops a sandbox's container and keeps its storage.' enabled=True help='' status=''
+[12:14:41.245Z]   <null>
+[12:14:41.252Z] B5 step 1: click AgentMcpEnable
+[12:14:41.293Z]   click [Button] id='AgentMcpEnable' name='Enable MCP for this launch for local agents, with confirmation' enabled=True help='' status=''
+[12:14:43.498Z] SHOT B5-02-mcp-enable-consent.png 1800x1280 PrintWindow=True
+[12:14:43.548Z]   CONSENT TEXT: Enable agent MCP for this launch?
+[12:14:43.551Z]   CONSENT TEXT: Applies to
+[12:14:43.553Z]   CONSENT TEXT: This PodWin launch only
+[12:14:43.553Z]   CONSENT TEXT: This opens a current-user local pipe for the App-issued stdio sidecar. Each create, execute, and destroy request still requires fresh, specific confirmation. A saved preference never starts this listener. Disabling cancels pending requests. Closing PodWin makes the sidecar unavailable; it never auto-launches PodWin.
+
+Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[12:14:43.560Z]   CONSENT TEXT: Agent Sandboxes
+[12:14:43.561Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[12:14:43.563Z]   CONSENT TEXT: Informational icon
+[12:14:43.566Z]   CONSENT TEXT: WSLc is newer than tested
+[12:14:43.567Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:14:43.567Z]   CONSENT TEXT: Agent connection
+[12:14:43.573Z]   CONSENT TEXT: MCP off
+[12:14:43.574Z]   CONSENT TEXT: Enabling…
+[12:14:43.574Z]   CONSENT TEXT: Owned sandboxes
+[12:14:43.578Z]   CONSENT TEXT: Refresh registry
+[12:14:43.579Z]   CONSENT TEXT: No agent sandboxes active
+[12:14:43.581Z]   CONSENT TEXT: Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.
+[12:14:43.583Z]   CONSENT TEXT: Kill Switch stops a sandbox's container and keeps its storage.
+[12:14:43.586Z]   CONSENT TEXT: Retained sandbox data
+[12:14:43.588Z]   CONSENT TEXT: Refresh retained data
+[12:14:43.589Z]   CONSENT TEXT: Stopped sandboxes keep their disk and ownership record on this PC. This list reads only PodWin's sandbox storage folder. Removing an item permanently deletes it after you confirm.
+[12:14:43.591Z]   CONSENT TEXT: No retained sandbox data
+[12:14:43.594Z]   CONSENT TEXT: Data that stopped sandboxes keep on this PC appears here.
+[12:14:43.595Z]   CONSENT TEXT: 1 container · 1 image · Read 12/16/2026 7:12 AM
+[12:14:43.612Z]   [Button] id='PrimaryButton' name='Enable for this launch' enabled=True help='' status=''
+[12:14:43.631Z]   [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:14:58.478Z] B5 step 2: click [Button] id='PrimaryButton' name='Enable for this launch' enabled=True help='' status=''
+[12:14:59.182Z]   wait 'MCP on' satisfied after 1s
+[12:14:59.233Z]   [Text] id='AgentMcpBadge' name='MCP on' enabled=True help='' status=''
+[12:14:59.286Z]   [Text] id='AgentMcpEndpoint' name='MCP endpoint' enabled=True help='' status=''
+[12:14:59.316Z]   [Button] id='AgentMcpDisable' name='Disable MCP for agents and cancel pending requests' enabled=True help='' status=''
+[12:14:59.349Z]   [Button] id='AgentMcpCopyConfig' name='Copy client config to the clipboard' enabled=True help='' status=''
+[12:14:59.394Z]   click [Button] id='AgentMcpCopyConfig' name='Copy client config to the clipboard' enabled=True help='' status=''
+[12:15:00.475Z]   [Text] id='AgentMcpCopyStatus' name='Client configuration copied.' enabled=True help='' status=''
+[12:15:00.522Z]   copied config length=382 (stored in temp only; not logged)
+[12:15:00.706Z] SHOT B5-03-mcp-enabled.png 1800x1280 PrintWindow=True
+[12:15:41.015Z] APPROVER waiting for consent matching 'A local agent over MCP' (bounded 90s)
+[12:15:41.530Z]   wait 'consent 'A local agent over MCP'' satisfied after 0s
+[12:15:42.738Z] SHOT B5-04-create-consent.png 1800x1280 PrintWindow=True
+[12:15:42.806Z]   CONSENT TEXT: Create a sandbox for a local agent?
+[12:15:42.806Z]   CONSENT TEXT: Requested by
+[12:15:42.806Z]   CONSENT TEXT: A local agent over MCP
+[12:15:42.823Z]   CONSENT TEXT: Sandbox ID
+[12:15:42.824Z]   CONSENT TEXT: 78a6f337-b30f-44a5-9f02-4562dae7433e
+[12:15:42.828Z]   CONSENT TEXT: Container
+[12:15:42.830Z]   CONSENT TEXT: not created
+[12:15:42.833Z]   CONSENT TEXT: Image
+[12:15:42.836Z]   CONSENT TEXT: alpine:latest
+[12:15:42.839Z]   CONSENT TEXT: Resources
+[12:15:42.841Z]   CONSENT TEXT: 2 CPUs · 2048 MiB
+[12:15:42.842Z]   CONSENT TEXT: Allowed hosts
+[12:15:42.845Z]   CONSENT TEXT: None (deny-all)
+[12:15:42.847Z]   CONSENT TEXT: Timeouts
+[12:15:42.849Z]   CONSENT TEXT: 900 seconds TTL · 60 seconds per command
+[12:15:42.851Z]   CONSENT TEXT: Output
+[12:15:42.853Z]   CONSENT TEXT: 65536 bytes per command · 4 MB total
+[12:15:42.857Z]   CONSENT TEXT: Token budget
+[12:15:42.858Z]   CONSENT TEXT: disabled (usage unavailable)
+[12:15:42.859Z]   CONSENT TEXT: TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[12:15:42.861Z]   CONSENT TEXT: Agent Sandboxes
+[12:15:42.864Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[12:15:42.866Z]   CONSENT TEXT: Informational icon
+[12:15:42.868Z]   CONSENT TEXT: WSLc is newer than tested
+[12:15:42.870Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:15:42.871Z]   CONSENT TEXT: Agent connection
+[12:15:42.871Z]   CONSENT TEXT: MCP on
+[12:15:42.871Z]   CONSENT TEXT: Disable MCP
+[12:15:42.877Z]   CONSENT TEXT: Copy client config
+[12:15:42.879Z]   CONSENT TEXT: Client configuration for this launch
+[12:15:42.958Z]   consent primary: [Button] id='PrimaryButton' name='Create sandbox' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:15:42.997Z]   approved
+[12:15:53.566Z] APPROVER waiting for consent matching 'A local agent over MCP' (bounded 180s)
+[12:15:53.990Z]   wait 'consent 'A local agent over MCP'' satisfied after 0s
+[12:15:55.213Z] SHOT B5-05-exec-consent.png 1800x1280 PrintWindow=True
+[12:15:55.310Z]   CONSENT TEXT: Run a command for a local agent?
+[12:15:55.316Z]   CONSENT TEXT: Requested by
+[12:15:55.317Z]   CONSENT TEXT: A local agent over MCP
+[12:15:55.319Z]   CONSENT TEXT: Sandbox ID
+[12:15:55.322Z]   CONSENT TEXT: 78a6f337-b30f-44a5-9f02-4562dae7433e
+[12:15:55.326Z]   CONSENT TEXT: Container
+[12:15:55.328Z]   CONSENT TEXT: 9141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045
+[12:15:55.332Z]   CONSENT TEXT: Image
+[12:15:55.334Z]   CONSENT TEXT: alpine:latest
+[12:15:55.335Z]   CONSENT TEXT: Resources
+[12:15:55.337Z]   CONSENT TEXT: 2 CPUs · 2048 MiB
+[12:15:55.341Z]   CONSENT TEXT: Allowed hosts
+[12:15:55.343Z]   CONSENT TEXT: None (deny-all)
+[12:15:55.343Z]   CONSENT TEXT: Timeouts
+[12:15:55.343Z]   CONSENT TEXT: 900 seconds TTL · 60 seconds per command
+[12:15:55.348Z]   CONSENT TEXT: Output
+[12:15:55.348Z]   CONSENT TEXT: 65536 bytes per command · 4 MB total
+[12:15:55.352Z]   CONSENT TEXT: Token budget
+[12:15:55.355Z]   CONSENT TEXT: disabled (usage unavailable)
+[12:15:55.357Z]   CONSENT TEXT: Command (exact argv, not a shell)
+[12:15:55.359Z]   CONSENT TEXT: ["sh","-c","echo arch=$(uname -m); echo --- links; ip -o link; echo --- addrs; ip -o addr; echo --- routes; ip route; echo --- egress-ip; wget -q -T 5 -O /dev/null http://1.1.1.1; echo wget_ip_exit=$?; echo --- egress-dns; nslookup example.com 2>&1 | tail -n 3; echo nslookup_exit=$?"]
+[12:15:55.361Z]   CONSENT TEXT: TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[12:15:55.362Z]   CONSENT TEXT: Agent Sandboxes
+[12:15:55.364Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[12:15:55.364Z]   CONSENT TEXT: Informational icon
+[12:15:55.367Z]   CONSENT TEXT: WSLc is newer than tested
+[12:15:55.369Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:15:55.369Z]   CONSENT TEXT: Agent connection
+[12:15:55.373Z]   CONSENT TEXT: MCP on
+[12:15:55.373Z]   CONSENT TEXT: Disable MCP
+[12:15:55.429Z]   consent primary: [Button] id='PrimaryButton' name='Run command' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:15:55.460Z]   approved
+[12:16:09.634Z] APPROVER waiting for consent matching 'A local agent over MCP' (bounded 120s)
+[12:16:10.029Z]   wait 'consent 'A local agent over MCP'' satisfied after 0s
+[12:16:11.213Z] SHOT B5-06-destroy-consent.png 1800x1280 PrintWindow=True
+[12:16:11.268Z]   CONSENT TEXT: Destroy a sandbox for a local agent?
+[12:16:11.270Z]   CONSENT TEXT: Requested by
+[12:16:11.271Z]   CONSENT TEXT: A local agent over MCP
+[12:16:11.275Z]   CONSENT TEXT: Sandbox ID
+[12:16:11.277Z]   CONSENT TEXT: 78a6f337-b30f-44a5-9f02-4562dae7433e
+[12:16:11.278Z]   CONSENT TEXT: Container
+[12:16:11.281Z]   CONSENT TEXT: 9141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045
+[12:16:11.283Z]   CONSENT TEXT: Image
+[12:16:11.285Z]   CONSENT TEXT: alpine:latest
+[12:16:11.287Z]   CONSENT TEXT: Resources
+[12:16:11.288Z]   CONSENT TEXT: 2 CPUs · 2048 MiB
+[12:16:11.289Z]   CONSENT TEXT: Allowed hosts
+[12:16:11.289Z]   CONSENT TEXT: None (deny-all)
+[12:16:11.291Z]   CONSENT TEXT: Timeouts
+[12:16:11.294Z]   CONSENT TEXT: 900 seconds TTL · 60 seconds per command
+[12:16:11.294Z]   CONSENT TEXT: Output
+[12:16:11.298Z]   CONSENT TEXT: 65536 bytes per command · 4 MB total
+[12:16:11.300Z]   CONSENT TEXT: Token budget
+[12:16:11.300Z]   CONSENT TEXT: disabled (usage unavailable)
+[12:16:11.302Z]   CONSENT TEXT: TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[12:16:11.304Z]   CONSENT TEXT: Agent Sandboxes
+[12:16:11.306Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[12:16:11.306Z]   CONSENT TEXT: Informational icon
+[12:16:11.309Z]   CONSENT TEXT: WSLc is newer than tested
+[12:16:11.311Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:16:11.313Z]   CONSENT TEXT: Agent connection
+[12:16:11.315Z]   CONSENT TEXT: MCP on
+[12:16:11.316Z]   CONSENT TEXT: Disable MCP
+[12:16:11.316Z]   CONSENT TEXT: Copy client config
+[12:16:11.318Z]   CONSENT TEXT: Client configuration for this launch
+[12:16:11.372Z]   consent primary: [Button] id='PrimaryButton' name='Destroy sandbox' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:16:11.489Z]   approved
+[12:16:31.306Z]   click [Button] id='AgentSandboxesRetainedRefresh' name='Refresh retained sandbox data' enabled=True help='' status=''
+[12:16:34.543Z] SHOT B5-07-after-destroy-retained.png 1800x1280 PrintWindow=True
+[12:16:34.584Z]   [StatusBar] id='AgentSandboxesLastAction' name='Preference saved. Only this launch's UI action controls the listener.' enabled=True help='' status=''
+[12:16:34.617Z]   <null>
+[12:16:34.664Z]   [Text] id='AgentSandboxesRetainedSummary' name='Verified retained data uses 66.0 MB on this PC.' enabled=True help='' status=''
+[12:16:34.697Z]   <null>
+[12:16:34.750Z]   RETAINED [Text] id='RetainedSandboxStatus_78a6f337b30f44a59f024562dae7433e' name='Retained data status: Retained' enabled=True
+[12:16:34.750Z]   RETAINED [Button] id='RetainedSandboxRemove_78a6f337b30f44a59f024562dae7433e' name='Remove retained data for sandbox 78a6f337-b30f-44a5-9f02-4562dae7433e' enabled=True
+[12:16:34.761Z]   RETAINED [Text] id='RetainedSandboxFolder_78a6f337b30f44a59f024562dae7433e' name='Folder %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\78a6f337b30f44a59f024562dae7433e' enabled=True
+[12:16:34.764Z]   RETAINED [Button] id='RetainedSandboxCopyPath_78a6f337b30f44a59f024562dae7433e' name='Copy retained sandbox folder path %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\78a6f337b30f44a59f024562dae7433e' enabled=True
+[12:16:34.834Z]   ACTIVE [Button] id='Minimize' name='Minimize'
+[12:16:34.848Z]   ACTIVE [Button] id='Maximize' name='Maximize'
+[12:16:34.849Z]   ACTIVE [Button] id='Close' name='Close'
+[12:16:34.852Z]   ACTIVE [TitleBar] id='ShellTitleBar' name='PodWin'
+[12:16:34.854Z]   ACTIVE [Button] id='PART_BackButton' name='Back'
+[12:16:34.856Z]   ACTIVE [Button] id='PART_PaneToggleButton' name='Toggle Navigation'
+[12:16:34.859Z]   ACTIVE [Button] id='CommandPaletteButton' name='Search or jump to'
+[12:16:34.863Z]   ACTIVE [Button] id='SessionStatusButton' name='WSLc session details: Connected · PodWin session'
+[12:16:34.866Z]   ACTIVE [Custom] id='ShellNavigation' name='Main navigation'
+[12:16:34.869Z]   ACTIVE [Window] id='PaneRoot' name=''
+[12:16:34.871Z]   ACTIVE [Pane] id='MenuItemsScrollViewer' name=''
+[12:16:34.872Z]   ACTIVE [Group] id='MenuItemsHost' name='Main navigation'
+[12:16:34.876Z]   ACTIVE [ListItem] id='NavigateContainers' name='Containers'
+[12:16:34.878Z]   ACTIVE [ListItem] id='NavigateImages' name='Images'
+[12:16:34.879Z]   ACTIVE [ListItem] id='NavigateVolumes' name='Volumes'
+[12:16:34.883Z]   ACTIVE [ListItem] id='NavigateNetworks' name='Networks'
+[12:16:34.885Z]   ACTIVE [ListItem] id='NavigateEnvironment' name='Environment'
+[12:16:34.887Z]   ACTIVE [ListItem] id='NavigateAgentSandboxes' name='Agent Sandboxes'
+[12:16:34.889Z]   ACTIVE [Pane] id='FooterItemsScrollViewer' name=''
+[12:16:34.892Z]   ACTIVE [Group] id='FooterMenuItemsHost' name=''
+[12:16:34.894Z]   ACTIVE [ListItem] id='NavigateHelp' name='Help — User guide'
+[12:16:34.897Z]   ACTIVE [ListItem] id='NavigateSettings' name='Settings'
+[12:16:34.897Z]   ACTIVE [Text] id='PageTitle' name='Agent Sandboxes'
+[12:16:34.900Z]   ACTIVE [Text] id='PageDescription' name='Local agents, sandboxes, and MCP.'
+[12:16:34.902Z]   ACTIVE [Pane] id='ShellActionNotices' name='Notifications'
+[12:16:34.904Z]   ACTIVE [StatusBar] id='RuntimeVersionNotice' name=''
+[12:16:34.908Z]   ACTIVE [Text] id='StandardIcon' name='Informational icon'
+[12:16:34.910Z]   ACTIVE [Text] id='Title' name='WSLc is newer than tested'
+[12:16:34.911Z]   ACTIVE [Text] id='Message' name='WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.'
+[12:16:34.914Z]   ACTIVE [Button] id='CloseButton' name='Close'
+[12:16:34.916Z]   ACTIVE [Text] id='AgentSandboxesPageReady' name='Agent connection'
+[12:16:34.918Z]   ACTIVE [Text] id='AgentMcpBadge' name='MCP on'
+[12:16:34.920Z]   ACTIVE [Button] id='AgentMcpDisable' name='Disable MCP for agents and cancel pending requests'
+[12:16:34.921Z]   ACTIVE [Button] id='AgentMcpCopyConfig' name='Copy client config to the clipboard'
+[12:16:34.925Z]   ACTIVE [Button] id='AgentMcpRawConfiguration' name='Configuration format: show raw MCP command line'
+[12:16:34.927Z]   ACTIVE [Text] id='AgentMcpEndpoint' name='MCP endpoint'
+[12:16:34.928Z]   ACTIVE [Text] id='AgentMcpCopyStatus' name='Client configuration copied.'
+[12:16:34.930Z]   ACTIVE [Button] id='AgentSandboxesRefresh' name='Refresh registry'
+[12:16:34.931Z]   ACTIVE [Pane] id='EmptyStateViewport' name=''
+[12:16:34.931Z]   ACTIVE [Text] id='AgentSandboxesEmptyStateTitle' name='No agent sandboxes active'
+[12:16:34.937Z]   ACTIVE [Text] id='EmptyStateSubtitle' name='Use Copy client config above to connect a local MCP client. Sandboxes it creates appear here.'
+[12:16:34.939Z]   ACTIVE [Hyperlink] id='AgentSandboxesMcpSetupGuideLink' name='MCP setup guide'
+[12:16:34.941Z]   ACTIVE [Text] id='AgentSandboxesPolicyQualifier' name='Kill Switch stops a sandbox's container and keeps its storage.'
+[12:16:34.942Z]   ACTIVE [Button] id='AgentSandboxesScopeHelp' name='About sandbox scope'
+[12:16:34.942Z]   ACTIVE [StatusBar] id='AgentSandboxesLastAction' name='Preference saved. Only this launch's UI action controls the listener.'
+[12:16:34.946Z]   ACTIVE [Text] id='StandardIcon' name='Informational icon'
+[12:16:34.948Z]   ACTIVE [Text] id='Title' name='Agent Sandboxes'
+[12:16:34.948Z]   ACTIVE [Text] id='Message' name='Preference saved. Only this launch's UI action controls the listener.'
+[12:16:34.950Z]   ACTIVE [Text] id='AgentSandboxesRetainedHeading' name='Retained sandbox data'
+[12:16:34.952Z]   ACTIVE [Button] id='AgentSandboxesRetainedRefresh' name='Refresh retained sandbox data'
+[12:16:34.954Z]   ACTIVE [Text] id='AgentSandboxesRetainedSummary' name='Verified retained data uses 66.0 MB on this PC.'
+[12:16:34.954Z]   ACTIVE [Group] id='AgentSandboxesRetainedList' name='Retained sandbox data'
+[12:16:34.957Z]   ACTIVE [Text] id='RetainedSandboxStatus_78a6f337b30f44a59f024562dae7433e' name='Retained data status: Retained'
+[12:16:34.957Z]   ACTIVE [Button] id='RetainedSandboxRemove_78a6f337b30f44a59f024562dae7433e' name='Remove retained data for sandbox 78a6f337-b30f-44a5-9f02-4562dae7433e'
+[12:16:34.960Z]   ACTIVE [Text] id='RetainedSandboxFolder_78a6f337b30f44a59f024562dae7433e' name='Folder %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\78a6f337b30f44a59f024562dae7433e'
+[12:16:34.964Z]   ACTIVE [Button] id='RetainedSandboxCopyPath_78a6f337b30f44a59f024562dae7433e' name='Copy retained sandbox folder path %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\78a6f337b30f44a59f024562dae7433e'
+[12:16:34.964Z]   ACTIVE [ScrollBar] id='VerticalScrollBar' name='Vertical'
+[12:16:34.964Z]   ACTIVE [Text] id='SnapshotText' name='1 container · 1 image · Read 12/16/2026 7:12 AM'
+[12:16:43.039Z] B5 cleanup: Remove retained data (consented) for disposable sandbox 78a6f337b30f44a59f024562dae7433e
+[12:16:43.400Z]   click [Button] id='RetainedSandboxRemove_78a6f337b30f44a59f024562dae7433e' name='Remove retained data for sandbox 78a6f337-b30f-44a5-9f02-4562dae7433e' enabled=True help='Permanently deletes this sandbox's retained disk and ownership record after you confirm. Agents can't request this.' status=''
+[12:16:45.606Z] SHOT B5-08-remove-retained-consent.png 1800x1280 PrintWindow=True
+[12:16:45.699Z]   CONSENT TEXT: Permanently remove retained data for sandbox 78a6f337?
+[12:16:45.706Z]   CONSENT TEXT: Sandbox ID
+[12:16:45.706Z]   CONSENT TEXT: 78a6f337-b30f-44a5-9f02-4562dae7433e
+[12:16:45.706Z]   CONSENT TEXT: Folder
+[12:16:45.706Z]   CONSENT TEXT: %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\78a6f337b30f44a59f024562dae7433e
+[12:16:45.706Z]   CONSENT TEXT: Files
+[12:16:45.706Z]   CONSENT TEXT: owner-v2.json
+storage\storage.vhdx
+[12:16:45.706Z]   CONSENT TEXT: Disk space
+[12:16:45.739Z]   CONSENT TEXT: 66.0 MB (69,210,112 bytes)
+[12:16:45.739Z]   CONSENT TEXT: Last used
+[12:16:45.755Z]   CONSENT TEXT: 12/16/2026 7:16 AM
+[12:16:45.755Z]   CONSENT TEXT: PodWin will permanently delete only the files listed above, then this sandbox's folder. They don't go to the Recycle Bin, and this can't be undone. Just before deleting, PodWin checks again that it created this data, that nothing is using it, and that WSLc no longer lists this sandbox. Your PodWin session, other sandboxes, and the sandbox storage folder itself aren't changed. Agents can't request this action.
+[12:16:45.755Z]   CONSENT TEXT: Agent Sandboxes
+[12:16:45.755Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[12:16:45.814Z]   consent primary: [Button] id='PrimaryButton' name='Remove permanently' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:16:57.636Z] B5 cleanup: click [Button] id='PrimaryButton' name='Remove permanently' enabled=True help='' status=''
+[12:17:01.735Z]   click [Button] id='AgentSandboxesRetainedRefresh' name='Refresh retained sandbox data' enabled=True help='' status=''
+[12:17:04.932Z] SHOT B5-09-retained-removed.png 1800x1280 PrintWindow=True
+[12:17:05.009Z]   [StatusBar] id='AgentSandboxesLastAction' name='Preference saved. Only this launch's UI action controls the listener.' enabled=True help='' status=''
+[12:17:05.038Z]   <null>
+[12:17:05.082Z]   <null>
+[12:17:05.116Z]   [Text] id='AgentSandboxesRetainedEmptyStateTitle' name='No retained sandbox data' enabled=True help='' status=''
+[12:17:05.118Z] B5 step 3: click AgentMcpDisable
+[12:17:05.150Z]   click [Button] id='AgentMcpDisable' name='Disable MCP for agents and cancel pending requests' enabled=True help='' status=''
+[12:17:07.203Z]   no confirmation dialog for disable
+[12:17:07.284Z]   wait 'MCP off' satisfied after 0s
+[12:17:07.404Z] SHOT B5-11-mcp-disabled.png 1800x1280 PrintWindow=True
+[12:17:07.450Z]   [Text] id='AgentMcpBadge' name='MCP off' enabled=True help='' status=''
+[12:17:07.473Z]   [Button] id='AgentMcpEnable' name='Enable MCP for this launch for local agents, with confirmation' enabled=True help='' status=''
+[12:17:07.502Z]   [StatusBar] id='AgentSandboxesLastAction' name='Preference saved. Only this launch's UI action controls the listener.' enabled=True help='' status=''
+[12:17:25.361Z] NAV NavigateContainers -> PageTitle='Containers'
+[12:17:25.414Z]   click [Button] id='RefreshButton' name='Refresh containers' enabled=True help='' status=''
+[12:17:28.451Z] B6 step 1: open details and lifecycle menu
+[12:17:28.490Z]   click [Button] id='ContainerDetails_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Details for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help='' status=''
+[12:17:28.594Z]   wait 'details' satisfied after 0s
+[12:17:29.644Z]   click [Button] id='ContainerDetailsActions' name='Container lifecycle actions' enabled=True help='' status=''
+[12:17:31.864Z] SHOT B6-01-lifecycle-menu.png 1800x1280 PrintWindow=True
+[12:17:32.057Z]   MENU [MenuItem] id='ContainerDetailsStart' name='Start' enabled=False help='The container is not positively stopped and cannot be started.' status=''
+[12:17:32.068Z]   MENU [MenuItem] id='ContainerDetailsStop' name='Stop' enabled=True help='' status=''
+[12:17:32.078Z]   MENU [MenuItem] id='ContainerDetailsRestart' name='Restart' enabled=True help='' status=''
+[12:17:32.087Z]   MENU [MenuItem] id='ContainerDetailsDelete' name='Delete' enabled=True help='' status=''
+[12:17:32.095Z]   MENU [MenuItem] id='ContainerDetailsActionReason' name='Container action unavailable' enabled=False help='' status=''
+[12:17:32.112Z]   [MenuItem] id='ContainerDetailsStart' name='Start' enabled=False help='The container is not positively stopped and cannot be started.' status=''
+[12:17:32.146Z]   [MenuItem] id='ContainerDetailsStop' name='Stop' enabled=True help='' status=''
+[12:17:32.168Z]   [MenuItem] id='ContainerDetailsRestart' name='Restart' enabled=True help='' status=''
+[12:17:32.197Z]   [MenuItem] id='ContainerDetailsDelete' name='Delete' enabled=True help='' status=''
+[12:17:32.222Z]   [MenuItem] id='ContainerDetailsActionReason' name='Container action unavailable' enabled=False help='' status=''
+[12:17:40.899Z] B6 step 2: click Stop
+[12:17:41.235Z]   click [MenuItem] id='ContainerDetailsStop' name='Stop' enabled=True help='' status=''
+[12:17:43.470Z] SHOT B6-02-stop-consent.png 1800x1280 PrintWindow=True
+[12:17:43.512Z]   CONSENT TEXT: Stop container podwin-qual-c1?
+[12:17:43.514Z]   CONSENT TEXT: Container
+[12:17:43.516Z]   CONSENT TEXT: podwin-qual-c1
+[12:17:43.517Z]   CONSENT TEXT: Short ID
+[12:17:43.519Z]   CONSENT TEXT: b221b23a5004
+[12:17:43.522Z]   CONSENT TEXT: Session
+[12:17:43.524Z]   CONSENT TEXT: podwin-arm64-qual
+[12:17:43.526Z]   CONSENT TEXT: Stop podwin-qual-c1 (b221b23a5004) in this exact session. Processes in the container will be stopped.
+[12:17:43.550Z]   CONSENT TEXT: Containers
+[12:17:43.552Z]   CONSENT TEXT: Inspect containers and logs.
+[12:17:43.555Z]   CONSENT TEXT: Informational icon
+[12:17:43.558Z]   CONSENT TEXT: WSLc is newer than tested
+[12:17:43.560Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:17:43.561Z]   CONSENT TEXT: Filter containers…
+[12:17:43.602Z]   consent primary: [Button] id='PrimaryButton' name='Stop container' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:17:58.669Z] B6 step 3: click [Button] id='PrimaryButton' name='Stop container' enabled=True help='' status=''
+[12:18:10.830Z]   +12s ContainerActionStatus='The container was stopped and inventory was refreshed.'
+[12:19:01.284Z] SHOT B6-03-after-stop-details.png 1800x1280 PrintWindow=True
+[12:19:01.376Z]   STATUS TEXT: Containers
+[12:19:01.379Z]   STATUS TEXT: Inspect containers and logs.
+[12:19:01.380Z]   STATUS TEXT: Informational icon
+[12:19:01.382Z]   STATUS TEXT: WSLc is newer than tested
+[12:19:01.384Z]   STATUS TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:19:01.385Z]   STATUS TEXT: Filter containers…
+[12:19:01.387Z]   STATUS TEXT: Snapshot · 1 of 1 container · 12/16/2026 7:18 AM
+[12:19:01.389Z]   STATUS TEXT: The container was stopped and inventory was refreshed.
+[12:19:01.390Z]   STATUS TEXT: Container
+[12:19:01.393Z]   STATUS TEXT: State
+[12:19:01.394Z]   STATUS TEXT: Ports
+[12:19:01.397Z]   STATUS TEXT: Actions
+[12:19:01.398Z]   STATUS TEXT: podwin-qual-c1
+[12:19:01.400Z]   STATUS TEXT: alpine:latest
+[12:19:01.404Z]   STATUS TEXT: Exited
+[12:19:01.405Z]   STATUS TEXT: Exited (137) Less than a second ago
+[12:19:01.405Z]   STATUS TEXT: Not reported
+[12:19:01.408Z]   STATUS TEXT: 1 container · 1 image · Read 12/16/2026 7:17 AM
+[12:19:01.432Z]   click <null>
+[12:19:25.223Z] B6b step 1: Delete exited container via details menu
+[12:19:25.568Z]   click [Button] id='ContainerDetails_b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' name='Details for podwin-qual-c1, container ID b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7' enabled=True help='' status=''
+[12:19:25.647Z]   wait 'details' satisfied after 0s
+[12:19:26.697Z]   click [Button] id='ContainerDetailsActions' name='Container lifecycle actions' enabled=True help='' status=''
+[12:19:28.890Z]   MENU [MenuItem] id='ContainerDetailsStart' name='Start' enabled=True help='' status=''
+[12:19:28.926Z]   MENU [MenuItem] id='ContainerDetailsStop' name='Stop' enabled=False help='The container is not running and cannot be stopped.' status=''
+[12:19:28.926Z]   MENU [MenuItem] id='ContainerDetailsRestart' name='Restart' enabled=True help='' status=''
+[12:19:28.939Z]   MENU [MenuItem] id='ContainerDetailsDelete' name='Delete' enabled=True help='' status=''
+[12:19:28.944Z]   MENU [MenuItem] id='ContainerDetailsActionReason' name='Container action unavailable' enabled=False help='' status=''
+[12:19:28.964Z]   click [MenuItem] id='ContainerDetailsDelete' name='Delete' enabled=True help='' status=''
+[12:19:31.162Z] SHOT B6-05-delete-consent.png 1800x1280 PrintWindow=True
+[12:19:31.214Z]   CONSENT TEXT: Delete container podwin-qual-c1?
+[12:19:31.214Z]   CONSENT TEXT: Container
+[12:19:31.220Z]   CONSENT TEXT: podwin-qual-c1
+[12:19:31.222Z]   CONSENT TEXT: Short ID
+[12:19:31.225Z]   CONSENT TEXT: b221b23a5004
+[12:19:31.227Z]   CONSENT TEXT: Session
+[12:19:31.229Z]   CONSENT TEXT: podwin-arm64-qual
+[12:19:31.230Z]   CONSENT TEXT: Running
+[12:19:31.244Z]   CONSENT TEXT: No
+[12:19:31.250Z]   CONSENT TEXT: Delete podwin-qual-c1 (b221b23a5004) from this exact session. This cannot be undone.
+[12:19:31.297Z]   consent primary: [Button] id='PrimaryButton' name='Delete container' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:19:41.003Z] B6b step 2: click [Button] id='PrimaryButton' name='Delete container' enabled=True help='' status=''
+[12:19:42.262Z]   wait 'delete status' satisfied after 1s
+[12:19:44.465Z] SHOT B6-06-after-delete.png 1800x1280 PrintWindow=True
+[12:19:44.505Z]   [Text] id='ContainerActionStatus' name='The container was deleted and inventory was refreshed.' enabled=True help='' status=''
+[12:19:44.533Z]   [Text] id='ContainersInventoryCount' name='Snapshot · 0 of 0 containers · 12/16/2026 7:19 AM' enabled=True help='' status=''
+[12:19:44.561Z]   [Text] id='ContainersEmptyStateTitle' name='No containers' enabled=True help='' status=''
+[12:19:57.308Z] NAV NavigateImages -> PageTitle='Images'
+[12:19:57.375Z]   click [Button] id='ImagesRefreshButton' name='Refresh images' enabled=True help='' status=''
+[12:20:00.460Z]   ROW alpine:latest, 8.3 MB, Not in use (0 containers)
+[12:20:00.664Z] SHOT B7-01-images-before-remove.png 1800x1280 PrintWindow=True
+[12:20:00.667Z] B7 step 1: open row actions
+[12:20:00.710Z]   click [Button] id='ImagesRowActions_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='More actions for alpine:latest (d465dffe275a)' enabled=True help='' status=''
+[12:20:02.885Z]   MENU [MenuItem] id='ImageDetailsAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Image details for this current image' enabled=True help='' status=''
+[12:20:02.926Z]   MENU [MenuItem] id='ImageCopyIdAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Copy image ID to the clipboard' enabled=True help='' status=''
+[12:20:02.933Z]   MENU [MenuItem] id='ImageCopyReferenceAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Copy reference to the clipboard' enabled=True help='' status=''
+[12:20:02.943Z]   MENU [MenuItem] id='ImagesRowActions_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521AddTagAutomationId' name='Add local tag without removing the current tags' enabled=False help='' status=''
+[12:20:02.951Z]   MENU [MenuItem] id='ImageTryInSandboxAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Try in sandbox' enabled=True help='' status=''
+[12:20:02.962Z]   MENU [MenuItem] id='ImageUsedByAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Show containers using this image in Image details' enabled=False help='' status=''
+[12:20:02.972Z]   MENU [MenuItem] id='ImageRemoveAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Remove image' enabled=True help='' status=''
+[12:20:02.999Z] B7 step 2: click [MenuItem] id='ImageRemoveAction_d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521' name='Remove image' enabled=True help='' status=''
+[12:20:05.149Z] SHOT B7-02-remove-consent.png 1800x1280 PrintWindow=True
+[12:20:05.198Z]   CONSENT TEXT: Remove alpine:latest (d465dffe275a)?
+[12:20:05.200Z]   CONSENT TEXT: Image
+[12:20:05.203Z]   CONSENT TEXT: alpine:latest (d465dffe275a)
+[12:20:05.206Z]   CONSENT TEXT: Session
+[12:20:05.206Z]   CONSENT TEXT: podwin-arm64-qual
+[12:20:05.210Z]   CONSENT TEXT: In use by
+[12:20:05.214Z]   CONSENT TEXT: d465dffe275a: 0
+[12:20:05.215Z]   CONSENT TEXT: Force removal
+[12:20:05.217Z]   CONSENT TEXT: No
+[12:20:05.222Z]   CONSENT TEXT: This exact image will be permanently removed. This action cannot be undone. By default, no force option is used; if the image is in use, removal is refused unless you select the force checkbox.
+[12:20:05.237Z]   CONSENT TEXT: Images
+[12:20:05.239Z]   CONSENT TEXT: Inspect images in the connected session.
+[12:20:05.289Z]   consent primary: [Button] id='PrimaryButton' name='Remove image' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:20:17.064Z] B7 step 3: click [Button] id='PrimaryButton' name='Remove image' enabled=True help='' status=''
+[12:20:18.294Z]   wait 'remove status' satisfied after 1s
+[12:20:20.365Z]   [Text] id='ImagesActionStatus' name='d465dffe275a alpine:latest: removed.' enabled=True help='' status=''
+[12:20:20.391Z]   click [Button] id='ImagesRefreshButton' name='Refresh images' enabled=True help='' status=''
+[12:20:23.585Z] SHOT B7-03-after-remove.png 1800x1280 PrintWindow=True
+[12:20:23.634Z]   [Text] id='ImagesActionStatus' name='' enabled=True help='' status=''
+[12:20:23.667Z]   [Text] id='ImagesEmptyStateTitle' name='No images' enabled=True help='' status=''
+[12:20:23.704Z]   alpine row present: False
+[12:20:23.743Z]   PAGE TEXT: Images
+[12:20:23.745Z]   PAGE TEXT: Inspect images in the connected session.
+[12:20:23.748Z]   PAGE TEXT: Informational icon
+[12:20:23.750Z]   PAGE TEXT: WSLc is newer than tested
+[12:20:23.750Z]   PAGE TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:20:23.750Z]   PAGE TEXT: Filter images…
+[12:20:23.750Z]   PAGE TEXT: Pull image…
+[12:20:23.750Z]   PAGE TEXT: Success icon
+[12:20:23.750Z]   PAGE TEXT: Pull completed
+[12:20:23.750Z]   PAGE TEXT: Image pull completed. Refresh inventory to see the current images.
+[12:20:23.762Z]   PAGE TEXT: No images
+[12:20:23.763Z]   PAGE TEXT: This session has no images.
+[12:20:23.765Z]   PAGE TEXT: 0 containers · 0 images · Read 12/16/2026 7:20 AM
+[12:20:36.670Z] TD step 1: open flyout, click TerminateOwnedSessionButton
+[12:20:37.026Z]   click [Button] id='SessionStatusButton' name='WSLc session details: Connected · PodWin session' enabled=True help='' status=''
+[12:20:39.069Z]   click [Button] id='TerminateOwnedSessionButton' name='Terminate the PodWin-owned session' enabled=True help='' status=''
+[12:20:41.294Z] SHOT TD-01-terminate-consent.png 1800x1280 PrintWindow=True
+[12:20:41.369Z]   CONSENT TEXT: Terminate podwin-arm64-qual (ID 1)?
+[12:20:41.369Z]   CONSENT TEXT: Session
+[12:20:41.379Z]   CONSENT TEXT: podwin-arm64-qual
+[12:20:41.383Z]   CONSENT TEXT: Session ID
+[12:20:41.386Z]   CONSENT TEXT: 1
+[12:20:41.387Z]   CONSENT TEXT: This stops this PodWin-owned session and every container running in it; in-memory data is lost. Disks are retained. No other session is affected, including the default and external sessions.
+[12:20:41.390Z]   CONSENT TEXT: Images
+[12:20:41.393Z]   CONSENT TEXT: Inspect images in the connected session.
+[12:20:41.393Z]   CONSENT TEXT: Informational icon
+[12:20:41.397Z]   CONSENT TEXT: WSLc is newer than tested
+[12:20:41.397Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[12:20:41.402Z]   CONSENT TEXT: Filter images…
+[12:20:41.437Z]   consent primary: [Button] id='PrimaryButton' name='Terminate session' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:20:49.170Z] TD step 2: click [Button] id='PrimaryButton' name='Terminate session' enabled=True help='' status=''
+[12:20:49.844Z]   wait 'session no longer connected' satisfied after 1s
+[12:20:52.882Z]   [Button] id='SessionStatusButton' name='WSLc session details: Terminating…' enabled=True help='' status=''
+[12:20:52.928Z]   click [Button] id='SessionStatusButton' name='WSLc session details: Terminating…' enabled=True help='' status=''
+[12:20:55.143Z] SHOT TD-02-after-terminate-flyout.png 1800x1280 PrintWindow=True
+[12:20:55.168Z]   [Text] id='SessionFlyoutStatusBadge' name='Session stopped (connection stale). PodWin-owned' enabled=True help='' status=''
+[12:20:55.196Z]   [Text] id='OwnedSessionStatusText' name='PodWin keeps this stopped session until you close PodWin, and its disks are retained. Reopen PodWin and choose Reconnect to use it again.' enabled=True help='' status=''
+[12:20:55.221Z]   <null>
+[12:20:55.245Z]   <null>
+[12:20:55.267Z]   <null>
+[12:21:06.018Z] TD step 3: close PodWin window
+[12:21:08.591Z] SHOT TD-03-close-exit-dialog.png 1800x1280 PrintWindow=True
+[12:21:08.629Z]   DIALOG TEXT: Close PodWin and release its session?
+[12:21:08.645Z]   DIALOG TEXT: Session
+[12:21:08.647Z]   DIALOG TEXT: podwin-arm64-qual
+[12:21:08.649Z]   DIALOG TEXT: Session ID
+[12:21:08.649Z]   DIALOG TEXT: 1
+[12:21:08.653Z]   DIALOG TEXT: This session is stopped. Closing releases PodWin's ownership of it. Disks are retained. External sessions are not terminated.
+[12:21:08.765Z]   exit dialog primary: [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''; secondary: <null>; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[12:21:18.156Z] TD step 4: click [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''
+[12:21:18.857Z]   wait 'PodWin exited' satisfied after 1s
+
+## CLI fixtures and read-only read-backs (fixture.log)
+[12:11:36.256Z] READ wslc --session podwin-arm64-qual image inspect alpine:latest --format json -> exit=0 Architecture=arm64 Os=linux Id=sha256:d465dffe275a416c4cf6fbd2dc0470791424c2b58d101f4b18df22d125314521 RepoDigests=alpine@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+[12:11:36.599Z] FIXTURE (owner-authorized, disposable session only; this SHA has no PodWin UI to run an ordinary container) wslc --session podwin-arm64-qual container run --detach --name podwin-qual-c1 alpine:latest sh -c i=0; while true; do echo podwin-qual-tick $i; i=$((i+1)); sleep 2; done -> exit=0 stdout=b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7 stderr=
+[12:11:41.730Z] READ wslc --session podwin-arm64-qual container list --all --format json -> exit=0 {"Command":"\"sh -c 'i=0; while t…\"","CreatedAt":"2026-12-16 07:11:36 -0500 EST","HealthStatus":"","ID":"b221b23a5004","Image":"alpine:latest","Labels":"com.microsoft.wsl.container.metadata={\"V1\":{\"Flags\":0,\"Image\":\"alpine:latest\",\"InitProcessFlags\":0,\"Ports\":[],\"RestartPolicy\":0,\"RestartPolicyMaximumRetryCount\":0,\"StateStorage\":1,\"Volumes\":[]}}","LocalVolumes":"0","Mounts":"","Names":"podwin-qual-c1","Networks":"bridge","Platform":{"architecture":"arm64","os":"linux"},"Ports":"","RunningFor":"5 seconds ago","Size":"0B","State":"running","Status":"Up 5 seconds"}
+[12:14:11.905Z] FIXTURE (event generator while Events dialog watches; disposable session only) wslc --session podwin-arm64-qual container run --rm --name podwin-qual-evt alpine:latest echo podwin-qual-event -> exit=0 stdout=podwin-qual-event stderr=
+[12:19:03.390Z] READ (B6 read-back) wslc --session podwin-arm64-qual container list --all --format json -> exit=0 Names=podwin-qual-c1 State=exited Status=Exited (137) 53 seconds ago
+[12:19:44.696Z] READ (B6b read-back) wslc --session podwin-arm64-qual container list --all --format json -> exit=0 stdout=''
+[12:20:23.899Z] READ (B7 read-back) wslc --session podwin-arm64-qual image list --format json -> exit=0 stdout='' stderr=''
+
+## B5 MCP agent transcript (stdio JSON-RPC to the App-issued podwin-mcp.exe sidecar)
+[12:15:40.223Z] sidecar started pid=17916
+[12:15:40.248Z] >> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"podwin-arm64-qual-run3b","version":"1.0"}}}
+[12:15:40.492Z] << {"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"tools":{}},"serverInfo":{"name":"PodWin","version":"1.4.1"}},"id":1,"jsonrpc":"2.0"}
+[12:15:40.506Z] >> {"jsonrpc":"2.0","method":"notifications/initialized"}
+[12:15:40.536Z] >> {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+[12:15:40.563Z] << {"result":{"tools":[{"name":"create_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["image"],"properties":{"image":{"type":"string","minLength":1,"maxLength":512},"cpu_count":{"type":"integer","minimum":1,"maximum":64},"memory_size_mb":{"type":"integer","minimum":256,"maximum":65536},"allowed_hosts":{"type":"array","maxItems":64,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":254}},"runtime_ttl_seconds":{"type":"integer","minimum":1,"maximum":86400},"command_timeout_seconds":{"type":"integer","minimum":1,"maximum":300},"output_limit_bytes":{"type":"integer","minimum":1,"maximum":1048576},"output_budget_bytes":{"type":"integer","minimum":1,"maximum":67108864},"token_budget":{"type":["integer","null"],"minimum":1,"maximum":1000000}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}},{"name":"exec_command","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","command"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"command":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"string"}}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["exit_code","stdout","stderr","output_truncated"],"properties":{"exit_code":{"type":"integer"},"stdout":{"type":"string"},"stderr":{"type":"string"},"output_truncated":{"type":"boolean"},"stdout_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"stderr_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"output_budget":{"type":["object","null"],"additionalProperties":false,"required":["limit_bytes","used_bytes","remaining_bytes"],"properties":{"limit_bytes":{"type":"integer","minimum":0},"used_bytes":{"type":"integer","minimum":0},"remaining_bytes":{"type":"integer","minimum":0}}}}}},{"name":"list_sandboxes","inputSchema":{"type":"object","additionalProperties":false,"properties":{}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandboxes"],"properties":{"sandboxes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}}}}},{"name":"destroy_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id"],"properties":{"sandbox_id":{"type":"string","format":"uuid"}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","destroyed"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"destroyed":{"type":"boolean","const":true}}}}]},"id":2,"jsonrpc":"2.0"}
+[12:15:40.582Z] tools: create_sandbox, exec_command, list_sandboxes, destroy_sandbox
+[12:15:40.602Z] >> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_sandboxes","arguments":{}}}
+[12:15:40.757Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandboxes\u0022:[]}"}],"structuredContent":{"sandboxes":[]}},"id":3,"jsonrpc":"2.0"}
+[12:15:40.768Z] STEP create_sandbox (awaiting PodWin consent)
+[12:15:40.776Z] >> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"create_sandbox","arguments":{"image":"alpine:latest","runtime_ttl_seconds":900,"command_timeout_seconds":60}}}
+[12:15:47.641Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandbox_id\u0022:\u002278a6f337-b30f-44a5-9f02-4562dae7433e\u0022,\u0022container_id\u0022:\u00229141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045\u0022,\u0022state\u0022:\u0022running\u0022,\u0022created_at\u0022:\u00222026-12-16T12:15:40.7899541\u002B00:00\u0022,\u0022expires_at\u0022:\u00222026-12-16T12:30:40.7899541\u002B00:00\u0022,\u0022tokens_used\u0022:null}"}],"structuredContent":{"sandbox_id":"78a6f337-b30f-44a5-9f02-4562dae7433e","container_id":"9141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045","state":"running","created_at":"2026-12-16T12:15:40.7899541\u002B00:00","expires_at":"2026-12-16T12:30:40.7899541\u002B00:00","tokens_used":null}},"id":4,"jsonrpc":"2.0"}
+[12:15:47.648Z] create isError= sandbox_id=78a6f337-b30f-44a5-9f02-4562dae7433e
+[12:15:47.671Z] >> {"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"list_sandboxes","arguments":{}}}
+[12:15:47.696Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandboxes\u0022:[{\u0022sandbox_id\u0022:\u002278a6f337-b30f-44a5-9f02-4562dae7433e\u0022,\u0022container_id\u0022:\u00229141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045\u0022,\u0022state\u0022:\u0022running\u0022,\u0022created_at\u0022:\u00222026-12-16T12:15:40.7899541\u002B00:00\u0022,\u0022expires_at\u0022:\u00222026-12-16T12:30:40.7899541\u002B00:00\u0022,\u0022tokens_used\u0022:null}]}"}],"structuredContent":{"sandboxes":[{"sandbox_id":"78a6f337-b30f-44a5-9f02-4562dae7433e","container_id":"9141c5e0ad830b7c399248f41ca2dd82ccfc735fae1b97428f308dd2fd54f045","state":"running","created_at":"2026-12-16T12:15:40.7899541\u002B00:00","expires_at":"2026-12-16T12:30:40.7899541\u002B00:00","tokens_used":null}]}},"id":5,"jsonrpc":"2.0"}
+[12:15:47.712Z] STEP exec_command arch + deny-all egress probe (awaiting PodWin consent)
+[12:15:47.725Z] >> {"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"exec_command","arguments":{"sandbox_id":"78a6f337-b30f-44a5-9f02-4562dae7433e","command":["sh","-c","echo arch=$(uname -m); echo --- links; ip -o link; echo --- addrs; ip -o addr; echo --- routes; ip route; echo --- egress-ip; wget -q -T 5 -O /dev/null http://1.1.1.1; echo wget_ip_exit=$?; echo --- egress-dns; nslookup example.com 2>&1 | tail -n 3; echo nslookup_exit=$?"]}}}
+[12:15:55.815Z] << {"result":{"content":[{"type":"text","text":"{\u0022exit_code\u0022:0,\u0022stdout\u0022:\u0022arch=aarch64\\n--- links\\n1: lo: \u003CLOOPBACK,UP,LOWER_UP\u003E mtu 65536 qdisc noqueue state UNKNOWN qlen 1000\\\\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\\n--- addrs\\n1: lo    inet 127.0.0.1/8 scope host lo\\\\       valid_lft forever preferred_lft forever\\n--- routes\\n--- egress-ip\\nwget_ip_exit=1\\n--- egress-dns\\nnslookup: can\u0027t connect to remote host (192.168.0.1): Network unreachable\\nnslookup_exit=0\\n\u0022,\u0022stderr\u0022:\u0022wget: can\u0027t connect to remote host (1.1.1.1): Network unreachable\\n\u0022,\u0022output_truncated\u0022:false,\u0022stdout_accounting\u0022:{\u0022observed_bytes\u0022:401,\u0022head_bytes\u0022:401,\u0022tail_bytes\u0022:0,\u0022retained_bytes\u0022:401,\u0022marker_bytes\u0022:0,\u0022delivered_bytes\u0022:401,\u0022omitted_bytes\u0022:0,\u0022truncated\u0022:false},\u0022stderr_accounting\u0022:{\u0022observed_bytes\u0022:66,\u0022head_bytes\u0022:66,\u0022tail_bytes\u0022:0,\u0022retained_bytes\u0022:66,\u0022marker_bytes\u0022:0,\u0022delivered_bytes\u0022:66,\u0022omitted_bytes\u0022:0,\u0022truncated\u0022:false},\u0022output_budget\u0022:{\u0022limit_bytes\u0022:4194304,\u0022used_bytes\u0022:467,\u0022remaining_bytes\u0022:4193837}}"}],"structuredContent":{"exit_code":0,"stdout":"arch=aarch64\n--- links\n1: lo: \u003CLOOPBACK,UP,LOWER_UP\u003E mtu 65536 qdisc noqueue state UNKNOWN qlen 1000\\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n--- addrs\n1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever\n--- routes\n--- egress-ip\nwget_ip_exit=1\n--- egress-dns\nnslookup: can\u0027t connect to remote host (192.168.0.1): Network unreachable\nnslookup_exit=0\n","stderr":"wget: can\u0027t connect to remote host (1.1.1.1): Network unreachable\n","output_truncated":false,"stdout_accounting":{"observed_bytes":401,"head_bytes":401,"tail_bytes":0,"retained_bytes":401,"marker_bytes":0,"delivered_bytes":401,"omitted_bytes":0,"truncated":false},"stderr_accounting":{"observed_bytes":66,"head_bytes":66,"tail_bytes":0,"retained_bytes":66,"marker_bytes":0,"delivered_bytes":66,"omitted_bytes":0,"truncated":false},"output_budget":{"limit_bytes":4194304,"used_bytes":467,"remaining_bytes":4193837}}},"id":6,"jsonrpc":"2.0"}
+[12:15:55.831Z] exec isError= exit_code=0
+[12:15:55.845Z] exec stdout:
+arch=aarch64
+--- links
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN qlen 1000\    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+--- addrs
+1: lo    inet 127.0.0.1/8 scope host lo\       valid_lft forever preferred_lft forever
+--- routes
+--- egress-ip
+wget_ip_exit=1
+--- egress-dns
+nslookup: can't connect to remote host (192.168.0.1): Network unreachable
+nslookup_exit=0
+
+[12:15:55.863Z] exec stderr:
+wget: can't connect to remote host (1.1.1.1): Network unreachable
+
+[12:15:55.879Z] STEP destroy_sandbox (awaiting PodWin consent)
+[12:15:55.897Z] >> {"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"destroy_sandbox","arguments":{"sandbox_id":"78a6f337-b30f-44a5-9f02-4562dae7433e"}}}
+[12:16:13.291Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandbox_id\u0022:\u002278a6f337-b30f-44a5-9f02-4562dae7433e\u0022,\u0022destroyed\u0022:true}"}],"structuredContent":{"sandbox_id":"78a6f337-b30f-44a5-9f02-4562dae7433e","destroyed":true}},"id":7,"jsonrpc":"2.0"}
+[12:16:13.294Z] destroy isError= destroyed=True
+[12:16:13.305Z] >> {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"list_sandboxes","arguments":{}}}
+[12:16:13.319Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandboxes\u0022:[]}"}],"structuredContent":{"sandboxes":[]}},"id":8,"jsonrpc":"2.0"}
+[12:16:13.351Z] sidecar exit=0
+[12:16:13.372Z] stderr: 
+[12:16:13.409Z] CLIENT DONE
+
+## Screenshot redaction (MCP client-config preview shows the Windows user path and the per-launch pipe name)
+Black rectangles (x, y, width, height in window pixels) were drawn over the preview area only:
+B5-03-mcp-enabled: x180 y885 w1565 h265
+B5-07-after-destroy-retained: x180 y885 w1565 h265
+B5-04-create-consent: x1617 y885 w128 h265 (strip right of the dialog)
+B5-05-exec-consent: x1620 y885 w125 h265 (strip right of the dialog)
+B5-06-destroy-consent: x1618 y885 w127 h265 (strip right of the dialog)
+B5-08-remove-retained-consent: x180 y1069 w1565 h81; x1606 y885 w139 h184
+No other screenshot shows the preview (B5-02 is before MCP is on; B5-09 and B5-11 are scrolled past it).

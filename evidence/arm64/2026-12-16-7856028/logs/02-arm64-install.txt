@@ -1,0 +1,1350 @@
+# Run 3b step 1b - Register the exact step-1 ARM64 Store MSIX (Developer Mode registration of the unpacked, unsigned package)
+UTC: 2026-12-16T12:06:27.3483395Z
+Package: %TEMP%\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix SHA-256 96907F5B406DDA58708D0E09CC17F0A443087F55E62BA1D10DD3316101D02F2E
+Developer Mode (AllowDevelopmentWithoutDevLicense): 1
+## makeappx unpack /p <msix> /d %TEMP%\pwri /o
+Microsoft (R) MakeAppx Tool
+
+Version 10.0.26100.9457
+
+Copyright (C) Microsoft. All rights reserved.
+
+
+
+The path (/p) parameter is: "\\?\C:\Users\<user>\AppData\Local\Temp\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix"
+
+The output directory (/d) parameter is: "\\?\C:\Users\<user>\AppData\Local\Temp\pwri"
+
+Unpacking "\\?\C:\Users\<user>\AppData\Local\Temp\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix" (package name) to "\\?\C:\Users\<user>\AppData\Local\Temp\pwri" (output directory).
+
+Extracting file AppxManifest.xml to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\AppxManifest.xml
+
+Extracting file AppxBlockMap.xml to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\AppxBlockMap.xml
+
+Extracting file af-ZA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\af-ZA\Microsoft.ui.xaml.dll.mui
+
+Extracting file af-ZA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\af-ZA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file am-ET\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\am-ET\Microsoft.ui.xaml.dll.mui
+
+Extracting file am-ET\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\am-ET\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ar-SA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ar-SA\Microsoft.ui.xaml.dll.mui
+
+Extracting file ar-SA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ar-SA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file as-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\as-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file as-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\as-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file Assets\AboutIcon.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-100.png
+
+Extracting file Assets\AboutIcon.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-125.png
+
+Extracting file Assets\AboutIcon.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-150.png
+
+Extracting file Assets\AboutIcon.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-200.png
+
+Extracting file Assets\AboutIcon.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-250.png
+
+Extracting file Assets\AboutIcon.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-300.png
+
+Extracting file Assets\AboutIcon.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\AboutIcon.scale-400.png
+
+Extracting file Assets\PodWin.ico to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\PodWin.ico
+
+Extracting file Assets\SplashScreen.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-100.png
+
+Extracting file Assets\SplashScreen.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-125.png
+
+Extracting file Assets\SplashScreen.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-150.png
+
+Extracting file Assets\SplashScreen.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-200.png
+
+Extracting file Assets\SplashScreen.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-250.png
+
+Extracting file Assets\SplashScreen.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-300.png
+
+Extracting file Assets\SplashScreen.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\SplashScreen.scale-400.png
+
+Extracting file Assets\Square150x150Logo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-100.png
+
+Extracting file Assets\Square150x150Logo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-125.png
+
+Extracting file Assets\Square150x150Logo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-150.png
+
+Extracting file Assets\Square150x150Logo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-200.png
+
+Extracting file Assets\Square150x150Logo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-250.png
+
+Extracting file Assets\Square150x150Logo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-300.png
+
+Extracting file Assets\Square150x150Logo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square150x150Logo.scale-400.png
+
+Extracting file Assets\Square310x310Logo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-100.png
+
+Extracting file Assets\Square310x310Logo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-125.png
+
+Extracting file Assets\Square310x310Logo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-150.png
+
+Extracting file Assets\Square310x310Logo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-200.png
+
+Extracting file Assets\Square310x310Logo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-250.png
+
+Extracting file Assets\Square310x310Logo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-300.png
+
+Extracting file Assets\Square310x310Logo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square310x310Logo.scale-400.png
+
+Extracting file Assets\Square44x44Logo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-100.png
+
+Extracting file Assets\Square44x44Logo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-125.png
+
+Extracting file Assets\Square44x44Logo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-150.png
+
+Extracting file Assets\Square44x44Logo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-200.png
+
+Extracting file Assets\Square44x44Logo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-250.png
+
+Extracting file Assets\Square44x44Logo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-300.png
+
+Extracting file Assets\Square44x44Logo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.scale-400.png
+
+Extracting file Assets\Square44x44Logo.targetsize-128.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-128.png
+
+Extracting file Assets\Square44x44Logo.targetsize-128_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-128_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-128_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-128_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-16.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-16.png
+
+Extracting file Assets\Square44x44Logo.targetsize-16_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-16_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-16_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-16_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-20.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-20.png
+
+Extracting file Assets\Square44x44Logo.targetsize-20_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-20_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-20_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-20_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-24.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-24.png
+
+Extracting file Assets\Square44x44Logo.targetsize-24_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-24_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-24_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-24_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-256.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-256.png
+
+Extracting file Assets\Square44x44Logo.targetsize-256_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-256_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-256_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-256_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-30.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-30.png
+
+Extracting file Assets\Square44x44Logo.targetsize-30_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-30_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-30_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-30_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-32.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-32.png
+
+Extracting file Assets\Square44x44Logo.targetsize-32_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-32_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-32_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-32_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-36.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-36.png
+
+Extracting file Assets\Square44x44Logo.targetsize-36_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-36_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-36_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-36_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-40.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-40.png
+
+Extracting file Assets\Square44x44Logo.targetsize-40_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-40_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-40_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-40_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-48.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-48.png
+
+Extracting file Assets\Square44x44Logo.targetsize-48_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-48_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-48_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-48_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-60.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-60.png
+
+Extracting file Assets\Square44x44Logo.targetsize-60_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-60_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-60_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-60_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-64.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-64.png
+
+Extracting file Assets\Square44x44Logo.targetsize-64_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-64_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-64_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-64_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-72.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-72.png
+
+Extracting file Assets\Square44x44Logo.targetsize-72_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-72_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-72_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-72_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-80.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-80.png
+
+Extracting file Assets\Square44x44Logo.targetsize-80_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-80_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-80_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-80_altform-unplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-96.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-96.png
+
+Extracting file Assets\Square44x44Logo.targetsize-96_altform-lightunplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-96_altform-lightunplated.png
+
+Extracting file Assets\Square44x44Logo.targetsize-96_altform-unplated.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square44x44Logo.targetsize-96_altform-unplated.png
+
+Extracting file Assets\Square71x71Logo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-100.png
+
+Extracting file Assets\Square71x71Logo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-125.png
+
+Extracting file Assets\Square71x71Logo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-150.png
+
+Extracting file Assets\Square71x71Logo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-200.png
+
+Extracting file Assets\Square71x71Logo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-250.png
+
+Extracting file Assets\Square71x71Logo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-300.png
+
+Extracting file Assets\Square71x71Logo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Square71x71Logo.scale-400.png
+
+Extracting file Assets\StoreLogo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-100.png
+
+Extracting file Assets\StoreLogo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-125.png
+
+Extracting file Assets\StoreLogo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-150.png
+
+Extracting file Assets\StoreLogo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-200.png
+
+Extracting file Assets\StoreLogo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-250.png
+
+Extracting file Assets\StoreLogo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-300.png
+
+Extracting file Assets\StoreLogo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\StoreLogo.scale-400.png
+
+Extracting file Assets\THIRD_PARTY_NOTICES.txt to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\THIRD_PARTY_NOTICES.txt
+
+Extracting file Assets\TitleBarIcon.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-100.png
+
+Extracting file Assets\TitleBarIcon.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-125.png
+
+Extracting file Assets\TitleBarIcon.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-150.png
+
+Extracting file Assets\TitleBarIcon.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-200.png
+
+Extracting file Assets\TitleBarIcon.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-250.png
+
+Extracting file Assets\TitleBarIcon.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-300.png
+
+Extracting file Assets\TitleBarIcon.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\TitleBarIcon.scale-400.png
+
+Extracting file Assets\Wide310x150Logo.scale-100.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-100.png
+
+Extracting file Assets\Wide310x150Logo.scale-125.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-125.png
+
+Extracting file Assets\Wide310x150Logo.scale-150.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-150.png
+
+Extracting file Assets\Wide310x150Logo.scale-200.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-200.png
+
+Extracting file Assets\Wide310x150Logo.scale-250.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-250.png
+
+Extracting file Assets\Wide310x150Logo.scale-300.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-300.png
+
+Extracting file Assets\Wide310x150Logo.scale-400.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Assets\Wide310x150Logo.scale-400.png
+
+Extracting file az-Latn-AZ\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\az-Latn-AZ\Microsoft.ui.xaml.dll.mui
+
+Extracting file az-Latn-AZ\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\az-Latn-AZ\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file bg-BG\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bg-BG\Microsoft.ui.xaml.dll.mui
+
+Extracting file bg-BG\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bg-BG\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file bn-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bn-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file bn-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bn-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file bs-Latn-BA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bs-Latn-BA\Microsoft.ui.xaml.dll.mui
+
+Extracting file bs-Latn-BA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\bs-Latn-BA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ca-Es-VALENCIA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ca-Es-VALENCIA\Microsoft.ui.xaml.dll.mui
+
+Extracting file ca-Es-VALENCIA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ca-Es-VALENCIA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ca-ES\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ca-ES\Microsoft.ui.xaml.dll.mui
+
+Extracting file ca-ES\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ca-ES\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file clretwrc.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\clretwrc.dll
+
+Extracting file clrgc.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\clrgc.dll
+
+Extracting file clrgcexp.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\clrgcexp.dll
+
+Extracting file clrjit.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\clrjit.dll
+
+Extracting file CommunityToolkit.Mvvm.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\CommunityToolkit.Mvvm.dll
+
+Extracting file coreclr.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\coreclr.dll
+
+Extracting file CoreMessagingXP.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\CoreMessagingXP.dll
+
+Extracting file createdump.exe to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\createdump.exe
+
+Extracting file cs-CZ\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\cs-CZ\Microsoft.ui.xaml.dll.mui
+
+Extracting file cs-CZ\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\cs-CZ\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file cy-GB\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\cy-GB\Microsoft.ui.xaml.dll.mui
+
+Extracting file cy-GB\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\cy-GB\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file da-DK\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\da-DK\Microsoft.ui.xaml.dll.mui
+
+Extracting file da-DK\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\da-DK\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file dcompi.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\dcompi.dll
+
+Extracting file de-DE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\de-DE\Microsoft.ui.xaml.dll.mui
+
+Extracting file de-DE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\de-DE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file DirectML.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\DirectML.dll
+
+Extracting file docs\user-guide.rst to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\docs\user-guide.rst
+
+Extracting file dwmcorei.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\dwmcorei.dll
+
+Extracting file DwmSceneI.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\DwmSceneI.dll
+
+Extracting file DWriteCore.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\DWriteCore.dll
+
+Extracting file el-GR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\el-GR\Microsoft.ui.xaml.dll.mui
+
+Extracting file el-GR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\el-GR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file en-GB\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\en-GB\Microsoft.ui.xaml.dll.mui
+
+Extracting file en-GB\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\en-GB\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file en-us\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\en-us\Microsoft.ui.xaml.dll.mui
+
+Extracting file en-us\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\en-us\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file es-ES\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\es-ES\Microsoft.ui.xaml.dll.mui
+
+Extracting file es-ES\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\es-ES\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file es-MX\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\es-MX\Microsoft.ui.xaml.dll.mui
+
+Extracting file es-MX\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\es-MX\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file et-EE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\et-EE\Microsoft.ui.xaml.dll.mui
+
+Extracting file et-EE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\et-EE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file eu-ES\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\eu-ES\Microsoft.ui.xaml.dll.mui
+
+Extracting file eu-ES\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\eu-ES\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file fa-IR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fa-IR\Microsoft.ui.xaml.dll.mui
+
+Extracting file fa-IR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fa-IR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file fi-FI\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fi-FI\Microsoft.ui.xaml.dll.mui
+
+Extracting file fi-FI\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fi-FI\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file fil-PH\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fil-PH\Microsoft.ui.xaml.dll.mui
+
+Extracting file fil-PH\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fil-PH\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file fr-CA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fr-CA\Microsoft.ui.xaml.dll.mui
+
+Extracting file fr-CA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fr-CA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file fr-FR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fr-FR\Microsoft.ui.xaml.dll.mui
+
+Extracting file fr-FR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\fr-FR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ga-IE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ga-IE\Microsoft.ui.xaml.dll.mui
+
+Extracting file ga-IE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ga-IE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file gd-gb\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gd-gb\Microsoft.ui.xaml.dll.mui
+
+Extracting file gd-gb\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gd-gb\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file gl-ES\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gl-ES\Microsoft.ui.xaml.dll.mui
+
+Extracting file gl-ES\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gl-ES\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file gu-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gu-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file gu-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\gu-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file he-IL\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\he-IL\Microsoft.ui.xaml.dll.mui
+
+Extracting file he-IL\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\he-IL\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file hi-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hi-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file hi-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hi-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file hostfxr.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hostfxr.dll
+
+Extracting file hostpolicy.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hostpolicy.dll
+
+Extracting file hr-HR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hr-HR\Microsoft.ui.xaml.dll.mui
+
+Extracting file hr-HR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hr-HR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file hu-HU\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hu-HU\Microsoft.ui.xaml.dll.mui
+
+Extracting file hu-HU\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hu-HU\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file hy-AM\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hy-AM\Microsoft.ui.xaml.dll.mui
+
+Extracting file hy-AM\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\hy-AM\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file id-ID\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\id-ID\Microsoft.ui.xaml.dll.mui
+
+Extracting file id-ID\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\id-ID\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file is-IS\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\is-IS\Microsoft.ui.xaml.dll.mui
+
+Extracting file is-IS\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\is-IS\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file it-IT\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\it-IT\Microsoft.ui.xaml.dll.mui
+
+Extracting file it-IT\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\it-IT\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ja-JP\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ja-JP\Microsoft.ui.xaml.dll.mui
+
+Extracting file ja-JP\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ja-JP\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ka-GE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ka-GE\Microsoft.ui.xaml.dll.mui
+
+Extracting file ka-GE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ka-GE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file kk-KZ\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kk-KZ\Microsoft.ui.xaml.dll.mui
+
+Extracting file kk-KZ\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kk-KZ\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file km-KH\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\km-KH\Microsoft.ui.xaml.dll.mui
+
+Extracting file km-KH\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\km-KH\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file kn-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kn-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file kn-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kn-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ko-KR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ko-KR\Microsoft.ui.xaml.dll.mui
+
+Extracting file ko-KR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ko-KR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file kok-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kok-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file kok-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\kok-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file lb-LU\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lb-LU\Microsoft.ui.xaml.dll.mui
+
+Extracting file lb-LU\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lb-LU\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file LICENSE to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\LICENSE
+
+Extracting file LICENSE.txt to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\LICENSE.txt
+
+Extracting file lo-LA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lo-LA\Microsoft.ui.xaml.dll.mui
+
+Extracting file lo-LA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lo-LA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file lt-LT\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lt-LT\Microsoft.ui.xaml.dll.mui
+
+Extracting file lt-LT\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lt-LT\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file lv-LV\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lv-LV\Microsoft.ui.xaml.dll.mui
+
+Extracting file lv-LV\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\lv-LV\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file marshal.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\marshal.dll
+
+Extracting file mi-NZ\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mi-NZ\Microsoft.ui.xaml.dll.mui
+
+Extracting file mi-NZ\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mi-NZ\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Asg.SemanticIndex.AiFabric.Compatibility.dll
+
+Extracting file Microsoft.CSharp.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.CSharp.dll
+
+Extracting file Microsoft.DiaSymReader.Native.arm64.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.DiaSymReader.Native.arm64.dll
+
+Extracting file Microsoft.DirectManipulation.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.DirectManipulation.dll
+
+Extracting file Microsoft.Extensions.AI.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.AI.Abstractions.dll
+
+Extracting file Microsoft.Extensions.Caching.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Caching.Abstractions.dll
+
+Extracting file Microsoft.Extensions.Configuration.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Configuration.Abstractions.dll
+
+Extracting file Microsoft.Extensions.DependencyInjection.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.DependencyInjection.Abstractions.dll
+
+Extracting file Microsoft.Extensions.DependencyInjection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.DependencyInjection.dll
+
+Extracting file Microsoft.Extensions.Diagnostics.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Diagnostics.Abstractions.dll
+
+Extracting file Microsoft.Extensions.FileProviders.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.FileProviders.Abstractions.dll
+
+Extracting file Microsoft.Extensions.Hosting.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Hosting.Abstractions.dll
+
+Extracting file Microsoft.Extensions.Logging.Abstractions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Logging.Abstractions.dll
+
+Extracting file Microsoft.Extensions.Logging.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Logging.dll
+
+Extracting file Microsoft.Extensions.Options.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Options.dll
+
+Extracting file Microsoft.Extensions.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Extensions.Primitives.dll
+
+Extracting file Microsoft.Foundation.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Foundation.winmd
+
+Extracting file Microsoft.Graphics.Display.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.Display.dll
+
+Extracting file Microsoft.Graphics.Imaging.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.Imaging.dll
+
+Extracting file Microsoft.Graphics.Imaging.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.Imaging.Projection.dll
+
+Extracting file Microsoft.Graphics.Imaging.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.Imaging.winmd
+
+Extracting file Microsoft.Graphics.ImagingInternal.ImageObjectRemover.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.ImagingInternal.ImageObjectRemover.winmd
+
+Extracting file Microsoft.Graphics.ImagingInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.ImagingInternal.winmd
+
+Extracting file Microsoft.Graphics.Internal.Imaging.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.Internal.Imaging.winmd
+
+Extracting file Microsoft.Graphics.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Graphics.winmd
+
+Extracting file Microsoft.InputStateManager.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.InputStateManager.dll
+
+Extracting file Microsoft.InteractiveExperiences.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.InteractiveExperiences.Projection.dll
+
+Extracting file Microsoft.Internal.FrameworkUdk.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Internal.FrameworkUdk.dll
+
+Extracting file Microsoft.ML.OnnxRuntime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.ML.OnnxRuntime.dll
+
+Extracting file Microsoft.Security.Authentication.OAuth.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Security.Authentication.OAuth.Projection.dll
+
+Extracting file Microsoft.Security.Authentication.OAuth.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Security.Authentication.OAuth.winmd
+
+Extracting file Microsoft.UI.Composition.OSSupport.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Composition.OSSupport.dll
+
+Extracting file Microsoft.UI.Designer.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Designer.dll
+
+Extracting file Microsoft.UI.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.dll
+
+Extracting file Microsoft.UI.Input.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Input.dll
+
+Extracting file Microsoft.UI.pri to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.pri
+
+Extracting file Microsoft.UI.Text.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Text.winmd
+
+Extracting file Microsoft.UI.Windowing.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Windowing.Core.dll
+
+Extracting file Microsoft.UI.Windowing.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Windowing.dll
+
+Extracting file Microsoft.UI.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.winmd
+
+Extracting file Microsoft.UI.Xaml.Controls.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml.Controls.dll
+
+Extracting file Microsoft.UI.Xaml.Controls.pri to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml.Controls.pri
+
+Extracting file Microsoft.ui.xaml.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.ui.xaml.dll
+
+Extracting file Microsoft.UI.Xaml.Internal.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml.Internal.dll
+
+Extracting file Microsoft.UI.Xaml.Phone.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml.Phone.dll
+
+Extracting file Microsoft.ui.xaml.resources.19h1.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.ui.xaml.resources.19h1.dll
+
+Extracting file Microsoft.ui.xaml.resources.common.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.ui.xaml.resources.common.dll
+
+Extracting file Microsoft.UI.Xaml.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml.winmd
+
+Extracting file Microsoft.UI.Xaml\Assets\map.html to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml\Assets\map.html
+
+Extracting file Microsoft.UI.Xaml\Assets\NoiseAsset_256x256_PNG.png to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.UI.Xaml\Assets\NoiseAsset_256x256_PNG.png
+
+Extracting file Microsoft.VisualBasic.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.VisualBasic.Core.dll
+
+Extracting file Microsoft.VisualBasic.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.VisualBasic.dll
+
+Extracting file Microsoft.Web.WebView2.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Web.WebView2.Core.dll
+
+Extracting file Microsoft.Web.WebView2.Core.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Web.WebView2.Core.Projection.dll
+
+Extracting file Microsoft.Web.WebView2.Core.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Web.WebView2.Core.winmd
+
+Extracting file Microsoft.Win32.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Win32.Primitives.dll
+
+Extracting file Microsoft.Win32.Registry.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Win32.Registry.dll
+
+Extracting file Microsoft.Windows.AI.AICapabilities.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.AICapabilities.dll
+
+Extracting file Microsoft.Windows.AI.ContentModerationInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.ContentModerationInternal.winmd
+
+Extracting file Microsoft.Windows.AI.ContentSafety.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.ContentSafety.dll
+
+Extracting file Microsoft.Windows.AI.ContentSafety.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.ContentSafety.Projection.dll
+
+Extracting file Microsoft.Windows.AI.ContentSafety.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.ContentSafety.winmd
+
+Extracting file Microsoft.Windows.AI.Foundation.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Foundation.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Foundation.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Foundation.winmd
+
+Extracting file Microsoft.Windows.AI.FoundationInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.FoundationInternal.winmd
+
+Extracting file Microsoft.Windows.AI.GenerativeInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.GenerativeInternal.winmd
+
+Extracting file Microsoft.Windows.AI.Imaging.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Imaging.dll
+
+Extracting file Microsoft.Windows.AI.Imaging.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Imaging.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Imaging.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Imaging.winmd
+
+Extracting file Microsoft.Windows.AI.MachineLearning.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.MachineLearning.dll
+
+Extracting file Microsoft.Windows.AI.MachineLearning.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.MachineLearning.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Search.Experimental.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Search.Experimental.dll
+
+Extracting file Microsoft.Windows.AI.Text.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Text.dll
+
+Extracting file Microsoft.Windows.AI.Text.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Text.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Text.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Text.winmd
+
+Extracting file Microsoft.Windows.AI.Video.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Video.dll
+
+Extracting file Microsoft.Windows.AI.Video.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Video.Projection.dll
+
+Extracting file Microsoft.Windows.AI.Video.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.Video.winmd
+
+Extracting file Microsoft.Windows.AI.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AI.winmd
+
+Extracting file Microsoft.Windows.ApplicationModel.Background.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Background.Projection.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Background.UniversalBGTask.winmd
+
+Extracting file Microsoft.Windows.ApplicationModel.Background.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Background.winmd
+
+Extracting file Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.DynamicDependency.Projection.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.DynamicDependency.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.DynamicDependency.winmd
+
+Extracting file Microsoft.Windows.ApplicationModel.Resources.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Resources.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.Resources.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Resources.Projection.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.Resources.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.Resources.winmd
+
+Extracting file Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Projection.dll
+
+Extracting file Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ApplicationModel.WindowsAppRuntime.winmd
+
+Extracting file Microsoft.Windows.AppLifecycle.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppLifecycle.Projection.dll
+
+Extracting file Microsoft.Windows.AppLifecycle.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppLifecycle.winmd
+
+Extracting file Microsoft.Windows.AppNotifications.Builder.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppNotifications.Builder.Projection.dll
+
+Extracting file Microsoft.Windows.AppNotifications.Builder.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppNotifications.Builder.winmd
+
+Extracting file Microsoft.Windows.AppNotifications.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppNotifications.Projection.dll
+
+Extracting file Microsoft.Windows.AppNotifications.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.AppNotifications.winmd
+
+Extracting file Microsoft.Windows.BadgeNotifications.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.BadgeNotifications.Projection.dll
+
+Extracting file Microsoft.Windows.BadgeNotifications.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.BadgeNotifications.winmd
+
+Extracting file Microsoft.Windows.Foundation.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Foundation.Projection.dll
+
+Extracting file Microsoft.Windows.Foundation.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Foundation.winmd
+
+Extracting file Microsoft.Windows.Globalization.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Globalization.winmd
+
+Extracting file Microsoft.Windows.ImageCreationInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.ImageCreationInternal.winmd
+
+Extracting file Microsoft.Windows.Internal.AI.ContentModeration.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Internal.AI.ContentModeration.winmd
+
+Extracting file Microsoft.Windows.Internal.AI.Generative.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Internal.AI.Generative.winmd
+
+Extracting file Microsoft.Windows.Internal.ImageCreation.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Internal.ImageCreation.winmd
+
+Extracting file Microsoft.Windows.Internal.SemanticSearch.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Internal.SemanticSearch.winmd
+
+Extracting file Microsoft.Windows.Internal.Vision.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Internal.Vision.winmd
+
+Extracting file Microsoft.Windows.Management.Deployment.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Management.Deployment.Projection.dll
+
+Extracting file Microsoft.Windows.Management.Deployment.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Management.Deployment.winmd
+
+Extracting file Microsoft.Windows.Media.Capture.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Media.Capture.Projection.dll
+
+Extracting file Microsoft.Windows.Media.Capture.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Media.Capture.winmd
+
+Extracting file Microsoft.Windows.Private.Workloads.SessionManager.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Private.Workloads.SessionManager.winmd
+
+Extracting file Microsoft.Windows.PrivateCommon.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.PrivateCommon.winmd
+
+Extracting file Microsoft.Windows.PushNotifications.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.PushNotifications.Projection.dll
+
+Extracting file Microsoft.Windows.PushNotifications.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.PushNotifications.winmd
+
+Extracting file Microsoft.Windows.SDK.NET.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.SDK.NET.dll
+
+Extracting file Microsoft.Windows.Search.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Search.dll
+
+Extracting file Microsoft.Windows.Search.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Search.Projection.dll
+
+Extracting file Microsoft.Windows.Search.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Search.winmd
+
+Extracting file Microsoft.Windows.Security.AccessControl.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Security.AccessControl.Projection.dll
+
+Extracting file Microsoft.Windows.Security.AccessControl.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Security.AccessControl.winmd
+
+Extracting file Microsoft.Windows.SemanticSearch.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.SemanticSearch.winmd
+
+Extracting file Microsoft.Windows.SemanticSearchInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.SemanticSearchInternal.winmd
+
+Extracting file Microsoft.Windows.Storage.Pickers.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Storage.Pickers.Projection.dll
+
+Extracting file Microsoft.Windows.Storage.Pickers.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Storage.Pickers.winmd
+
+Extracting file Microsoft.Windows.Storage.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Storage.Projection.dll
+
+Extracting file Microsoft.Windows.Storage.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Storage.winmd
+
+Extracting file Microsoft.Windows.System.Power.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.System.Power.Projection.dll
+
+Extracting file Microsoft.Windows.System.Power.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.System.Power.winmd
+
+Extracting file Microsoft.Windows.System.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.System.Projection.dll
+
+Extracting file Microsoft.Windows.System.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.System.winmd
+
+Extracting file Microsoft.Windows.Vision.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Vision.winmd
+
+Extracting file Microsoft.Windows.VisionInternal.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.VisionInternal.winmd
+
+Extracting file Microsoft.Windows.Widgets.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Widgets.dll
+
+Extracting file Microsoft.Windows.Widgets.Projection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Widgets.Projection.dll
+
+Extracting file Microsoft.Windows.Widgets.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Widgets.winmd
+
+Extracting file Microsoft.Windows.Workloads.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Workloads.dll
+
+Extracting file Microsoft.Windows.Workloads.pri to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Workloads.pri
+
+Extracting file Microsoft.Windows.Workloads.Resources.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Workloads.Resources.dll
+
+Extracting file Microsoft.Windows.Workloads.winmd to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.Windows.Workloads.winmd
+
+Extracting file Microsoft.WindowsAppRuntime.Bootstrap.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.WindowsAppRuntime.Bootstrap.dll
+
+Extracting file Microsoft.WindowsAppRuntime.Bootstrap.Net.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.WindowsAppRuntime.Bootstrap.Net.dll
+
+Extracting file Microsoft.WindowsAppRuntime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.WindowsAppRuntime.dll
+
+Extracting file Microsoft.WindowsAppRuntime.pri to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.WindowsAppRuntime.pri
+
+Extracting file Microsoft.WinUI.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\Microsoft.WinUI.dll
+
+Extracting file mk-MK\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mk-MK\Microsoft.ui.xaml.dll.mui
+
+Extracting file mk-MK\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mk-MK\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ml-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ml-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file ml-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ml-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ModelContextProtocol.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ModelContextProtocol.Core.dll
+
+Extracting file ModelContextProtocol.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ModelContextProtocol.dll
+
+Extracting file mr-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mr-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file mr-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mr-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file MRM.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\MRM.dll
+
+Extracting file ms-MY\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ms-MY\Microsoft.ui.xaml.dll.mui
+
+Extracting file ms-MY\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ms-MY\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file mscordaccore.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mscordaccore.dll
+
+Extracting file mscordaccore_arm64_arm64_11.0.26.53018.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mscordaccore_arm64_arm64_11.0.26.53018.dll
+
+Extracting file mscordbi.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mscordbi.dll
+
+Extracting file mscorlib.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mscorlib.dll
+
+Extracting file msquic.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\msquic.dll
+
+Extracting file mt-MT\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mt-MT\Microsoft.ui.xaml.dll.mui
+
+Extracting file mt-MT\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\mt-MT\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file nb-NO\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nb-NO\Microsoft.ui.xaml.dll.mui
+
+Extracting file nb-NO\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nb-NO\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ne-NP\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ne-NP\Microsoft.ui.xaml.dll.mui
+
+Extracting file ne-NP\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ne-NP\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file netstandard.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\netstandard.dll
+
+Extracting file nl-NL\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nl-NL\Microsoft.ui.xaml.dll.mui
+
+Extracting file nl-NL\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nl-NL\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file nn-NO\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nn-NO\Microsoft.ui.xaml.dll.mui
+
+Extracting file nn-NO\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\nn-NO\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file NOTICE to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\NOTICE
+
+Extracting file NOTICE.txt to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\NOTICE.txt
+
+Extracting file NPUDetect.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\NPUDetect.dll
+
+Extracting file onnxruntime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\onnxruntime.dll
+
+Extracting file or-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\or-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file or-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\or-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file pa-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pa-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file pa-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pa-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file PerceptiveStreaming.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PerceptiveStreaming.dll
+
+Extracting file pl-PL\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pl-PL\Microsoft.ui.xaml.dll.mui
+
+Extracting file pl-PL\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pl-PL\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file PodWin.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.Core.dll
+
+Extracting file PodWin.deps.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.deps.json
+
+Extracting file PodWin.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.dll
+
+Extracting file PodWin.exe to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe
+
+Extracting file PodWin.McpServer.deps.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.McpServer.deps.json
+
+Extracting file PodWin.McpServer.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.McpServer.dll
+
+Extracting file PodWin.McpServer.exe to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.McpServer.exe
+
+Extracting file PodWin.McpServer.runtimeconfig.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.McpServer.runtimeconfig.json
+
+Extracting file PodWin.Presentation.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.Presentation.dll
+
+Extracting file PodWin.runtimeconfig.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.runtimeconfig.json
+
+Extracting file pt-BR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pt-BR\Microsoft.ui.xaml.dll.mui
+
+Extracting file pt-BR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pt-BR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file pt-PT\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pt-PT\Microsoft.ui.xaml.dll.mui
+
+Extracting file pt-PT\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\pt-PT\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file PushNotificationsLongRunningTask.ProxyStub.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\PushNotificationsLongRunningTask.ProxyStub.dll
+
+Extracting file quz-PE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\quz-PE\Microsoft.ui.xaml.dll.mui
+
+Extracting file quz-PE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\quz-PE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file resources.pri to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\resources.pri
+
+Extracting file RestartAgent.exe to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\RestartAgent.exe
+
+Extracting file ro-RO\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ro-RO\Microsoft.ui.xaml.dll.mui
+
+Extracting file ro-RO\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ro-RO\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ru-RU\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ru-RU\Microsoft.ui.xaml.dll.mui
+
+Extracting file ru-RU\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ru-RU\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file SessionHandleIPCProxyStub.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\SessionHandleIPCProxyStub.dll
+
+Extracting file sk-SK\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sk-SK\Microsoft.ui.xaml.dll.mui
+
+Extracting file sk-SK\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sk-SK\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sl-SI\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sl-SI\Microsoft.ui.xaml.dll.mui
+
+Extracting file sl-SI\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sl-SI\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sq-AL\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sq-AL\Microsoft.ui.xaml.dll.mui
+
+Extracting file sq-AL\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sq-AL\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sr-Cyrl-BA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Cyrl-BA\Microsoft.ui.xaml.dll.mui
+
+Extracting file sr-Cyrl-BA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Cyrl-BA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sr-Cyrl-RS\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Cyrl-RS\Microsoft.ui.xaml.dll.mui
+
+Extracting file sr-Cyrl-RS\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Cyrl-RS\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sr-Latn-RS\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Latn-RS\Microsoft.ui.xaml.dll.mui
+
+Extracting file sr-Latn-RS\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sr-Latn-RS\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file sv-SE\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sv-SE\Microsoft.ui.xaml.dll.mui
+
+Extracting file sv-SE\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\sv-SE\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file System.AppContext.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.AppContext.dll
+
+Extracting file System.Buffers.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Buffers.dll
+
+Extracting file System.Collections.Concurrent.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Collections.Concurrent.dll
+
+Extracting file System.Collections.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Collections.dll
+
+Extracting file System.Collections.Immutable.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Collections.Immutable.dll
+
+Extracting file System.Collections.NonGeneric.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Collections.NonGeneric.dll
+
+Extracting file System.Collections.Specialized.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Collections.Specialized.dll
+
+Extracting file System.ComponentModel.Annotations.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.Annotations.dll
+
+Extracting file System.ComponentModel.DataAnnotations.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.DataAnnotations.dll
+
+Extracting file System.ComponentModel.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.dll
+
+Extracting file System.ComponentModel.EventBasedAsync.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.EventBasedAsync.dll
+
+Extracting file System.ComponentModel.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.Primitives.dll
+
+Extracting file System.ComponentModel.TypeConverter.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ComponentModel.TypeConverter.dll
+
+Extracting file System.Configuration.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Configuration.dll
+
+Extracting file System.Console.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Console.dll
+
+Extracting file System.Core.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Core.dll
+
+Extracting file System.Data.Common.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Data.Common.dll
+
+Extracting file System.Data.DataSetExtensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Data.DataSetExtensions.dll
+
+Extracting file System.Data.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Data.dll
+
+Extracting file System.Diagnostics.Contracts.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.Contracts.dll
+
+Extracting file System.Diagnostics.Debug.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.Debug.dll
+
+Extracting file System.Diagnostics.DiagnosticSource.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.DiagnosticSource.dll
+
+Extracting file System.Diagnostics.FileVersionInfo.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.FileVersionInfo.dll
+
+Extracting file System.Diagnostics.Process.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.Process.dll
+
+Extracting file System.Diagnostics.StackTrace.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.StackTrace.dll
+
+Extracting file System.Diagnostics.TextWriterTraceListener.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.TextWriterTraceListener.dll
+
+Extracting file System.Diagnostics.Tools.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.Tools.dll
+
+Extracting file System.Diagnostics.TraceSource.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.TraceSource.dll
+
+Extracting file System.Diagnostics.Tracing.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Diagnostics.Tracing.dll
+
+Extracting file System.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.dll
+
+Extracting file System.Drawing.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Drawing.dll
+
+Extracting file System.Drawing.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Drawing.Primitives.dll
+
+Extracting file System.Dynamic.Runtime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Dynamic.Runtime.dll
+
+Extracting file System.Formats.Asn1.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Formats.Asn1.dll
+
+Extracting file System.Formats.Tar.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Formats.Tar.dll
+
+Extracting file System.Globalization.Calendars.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Globalization.Calendars.dll
+
+Extracting file System.Globalization.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Globalization.dll
+
+Extracting file System.Globalization.Extensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Globalization.Extensions.dll
+
+Extracting file System.IO.Compression.Brotli.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Compression.Brotli.dll
+
+Extracting file System.IO.Compression.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Compression.dll
+
+Extracting file System.IO.Compression.FileSystem.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Compression.FileSystem.dll
+
+Extracting file System.IO.Compression.Native.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Compression.Native.dll
+
+Extracting file System.IO.Compression.ZipFile.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Compression.ZipFile.dll
+
+Extracting file System.IO.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.dll
+
+Extracting file System.IO.FileSystem.AccessControl.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.FileSystem.AccessControl.dll
+
+Extracting file System.IO.FileSystem.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.FileSystem.dll
+
+Extracting file System.IO.FileSystem.DriveInfo.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.FileSystem.DriveInfo.dll
+
+Extracting file System.IO.FileSystem.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.FileSystem.Primitives.dll
+
+Extracting file System.IO.FileSystem.Watcher.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.FileSystem.Watcher.dll
+
+Extracting file System.IO.IsolatedStorage.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.IsolatedStorage.dll
+
+Extracting file System.IO.MemoryMappedFiles.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.MemoryMappedFiles.dll
+
+Extracting file System.IO.Pipelines.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Pipelines.dll
+
+Extracting file System.IO.Pipes.AccessControl.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Pipes.AccessControl.dll
+
+Extracting file System.IO.Pipes.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.Pipes.dll
+
+Extracting file System.IO.UnmanagedMemoryStream.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.IO.UnmanagedMemoryStream.dll
+
+Extracting file System.Linq.AsyncEnumerable.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Linq.AsyncEnumerable.dll
+
+Extracting file System.Linq.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Linq.dll
+
+Extracting file System.Linq.Expressions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Linq.Expressions.dll
+
+Extracting file System.Linq.Parallel.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Linq.Parallel.dll
+
+Extracting file System.Linq.Queryable.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Linq.Queryable.dll
+
+Extracting file System.Memory.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Memory.dll
+
+Extracting file System.Net.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.dll
+
+Extracting file System.Net.Http.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Http.dll
+
+Extracting file System.Net.Http.Json.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Http.Json.dll
+
+Extracting file System.Net.HttpListener.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.HttpListener.dll
+
+Extracting file System.Net.Mail.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Mail.dll
+
+Extracting file System.Net.NameResolution.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.NameResolution.dll
+
+Extracting file System.Net.NetworkInformation.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.NetworkInformation.dll
+
+Extracting file System.Net.Ping.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Ping.dll
+
+Extracting file System.Net.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Primitives.dll
+
+Extracting file System.Net.Quic.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Quic.dll
+
+Extracting file System.Net.Requests.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Requests.dll
+
+Extracting file System.Net.Security.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Security.dll
+
+Extracting file System.Net.ServerSentEvents.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.ServerSentEvents.dll
+
+Extracting file System.Net.ServicePoint.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.ServicePoint.dll
+
+Extracting file System.Net.Sockets.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.Sockets.dll
+
+Extracting file System.Net.WebClient.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.WebClient.dll
+
+Extracting file System.Net.WebHeaderCollection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.WebHeaderCollection.dll
+
+Extracting file System.Net.WebProxy.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.WebProxy.dll
+
+Extracting file System.Net.WebSockets.Client.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.WebSockets.Client.dll
+
+Extracting file System.Net.WebSockets.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Net.WebSockets.dll
+
+Extracting file System.Numerics.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Numerics.dll
+
+Extracting file System.Numerics.Tensors.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Numerics.Tensors.dll
+
+Extracting file System.Numerics.Vectors.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Numerics.Vectors.dll
+
+Extracting file System.ObjectModel.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ObjectModel.dll
+
+Extracting file System.Private.CoreLib.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Private.CoreLib.dll
+
+Extracting file System.Private.DataContractSerialization.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Private.DataContractSerialization.dll
+
+Extracting file System.Private.Uri.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Private.Uri.dll
+
+Extracting file System.Private.Xml.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Private.Xml.dll
+
+Extracting file System.Private.Xml.Linq.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Private.Xml.Linq.dll
+
+Extracting file System.Reflection.DispatchProxy.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.DispatchProxy.dll
+
+Extracting file System.Reflection.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.dll
+
+Extracting file System.Reflection.Emit.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Emit.dll
+
+Extracting file System.Reflection.Emit.ILGeneration.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Emit.ILGeneration.dll
+
+Extracting file System.Reflection.Emit.Lightweight.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Emit.Lightweight.dll
+
+Extracting file System.Reflection.Extensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Extensions.dll
+
+Extracting file System.Reflection.Metadata.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Metadata.dll
+
+Extracting file System.Reflection.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.Primitives.dll
+
+Extracting file System.Reflection.TypeExtensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Reflection.TypeExtensions.dll
+
+Extracting file System.Resources.Reader.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Resources.Reader.dll
+
+Extracting file System.Resources.ResourceManager.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Resources.ResourceManager.dll
+
+Extracting file System.Resources.Writer.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Resources.Writer.dll
+
+Extracting file System.Runtime.CompilerServices.Unsafe.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.CompilerServices.Unsafe.dll
+
+Extracting file System.Runtime.CompilerServices.VisualC.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.CompilerServices.VisualC.dll
+
+Extracting file System.Runtime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.dll
+
+Extracting file System.Runtime.Extensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Extensions.dll
+
+Extracting file System.Runtime.Handles.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Handles.dll
+
+Extracting file System.Runtime.InteropServices.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.InteropServices.dll
+
+Extracting file System.Runtime.InteropServices.JavaScript.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.InteropServices.JavaScript.dll
+
+Extracting file System.Runtime.InteropServices.RuntimeInformation.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.InteropServices.RuntimeInformation.dll
+
+Extracting file System.Runtime.Intrinsics.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Intrinsics.dll
+
+Extracting file System.Runtime.Loader.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Loader.dll
+
+Extracting file System.Runtime.Numerics.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Numerics.dll
+
+Extracting file System.Runtime.Serialization.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Serialization.dll
+
+Extracting file System.Runtime.Serialization.Formatters.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Serialization.Formatters.dll
+
+Extracting file System.Runtime.Serialization.Json.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Serialization.Json.dll
+
+Extracting file System.Runtime.Serialization.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Serialization.Primitives.dll
+
+Extracting file System.Runtime.Serialization.Xml.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Runtime.Serialization.Xml.dll
+
+Extracting file System.Security.AccessControl.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.AccessControl.dll
+
+Extracting file System.Security.Claims.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Claims.dll
+
+Extracting file System.Security.Cryptography.Algorithms.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.Algorithms.dll
+
+Extracting file System.Security.Cryptography.Cng.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.Cng.dll
+
+Extracting file System.Security.Cryptography.Csp.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.Csp.dll
+
+Extracting file System.Security.Cryptography.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.dll
+
+Extracting file System.Security.Cryptography.Encoding.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.Encoding.dll
+
+Extracting file System.Security.Cryptography.OpenSsl.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.OpenSsl.dll
+
+Extracting file System.Security.Cryptography.Primitives.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.Primitives.dll
+
+Extracting file System.Security.Cryptography.X509Certificates.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Cryptography.X509Certificates.dll
+
+Extracting file System.Security.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.dll
+
+Extracting file System.Security.Principal.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Principal.dll
+
+Extracting file System.Security.Principal.Windows.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.Principal.Windows.dll
+
+Extracting file System.Security.SecureString.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Security.SecureString.dll
+
+Extracting file System.ServiceModel.Web.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ServiceModel.Web.dll
+
+Extracting file System.ServiceProcess.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ServiceProcess.dll
+
+Extracting file System.Text.Encoding.CodePages.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.Encoding.CodePages.dll
+
+Extracting file System.Text.Encoding.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.Encoding.dll
+
+Extracting file System.Text.Encoding.Extensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.Encoding.Extensions.dll
+
+Extracting file System.Text.Encodings.Web.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.Encodings.Web.dll
+
+Extracting file System.Text.Json.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.Json.dll
+
+Extracting file System.Text.RegularExpressions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Text.RegularExpressions.dll
+
+Extracting file System.Threading.AccessControl.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.AccessControl.dll
+
+Extracting file System.Threading.Channels.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Channels.dll
+
+Extracting file System.Threading.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.dll
+
+Extracting file System.Threading.Overlapped.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Overlapped.dll
+
+Extracting file System.Threading.Tasks.Dataflow.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Tasks.Dataflow.dll
+
+Extracting file System.Threading.Tasks.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Tasks.dll
+
+Extracting file System.Threading.Tasks.Extensions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Tasks.Extensions.dll
+
+Extracting file System.Threading.Tasks.Parallel.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Tasks.Parallel.dll
+
+Extracting file System.Threading.Thread.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Thread.dll
+
+Extracting file System.Threading.ThreadPool.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.ThreadPool.dll
+
+Extracting file System.Threading.Timer.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Threading.Timer.dll
+
+Extracting file System.Transactions.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Transactions.dll
+
+Extracting file System.Transactions.Local.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Transactions.Local.dll
+
+Extracting file System.ValueTuple.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.ValueTuple.dll
+
+Extracting file System.Web.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Web.dll
+
+Extracting file System.Web.HttpUtility.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Web.HttpUtility.dll
+
+Extracting file System.Windows.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Windows.dll
+
+Extracting file System.Xml.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.dll
+
+Extracting file System.Xml.Linq.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.Linq.dll
+
+Extracting file System.Xml.ReaderWriter.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.ReaderWriter.dll
+
+Extracting file System.Xml.Serialization.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.Serialization.dll
+
+Extracting file System.Xml.XDocument.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.XDocument.dll
+
+Extracting file System.Xml.XmlDocument.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.XmlDocument.dll
+
+Extracting file System.Xml.XmlSerializer.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.XmlSerializer.dll
+
+Extracting file System.Xml.XPath.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.XPath.dll
+
+Extracting file System.Xml.XPath.XDocument.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\System.Xml.XPath.XDocument.dll
+
+Extracting file ta-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ta-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file ta-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ta-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file te-IN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\te-IN\Microsoft.ui.xaml.dll.mui
+
+Extracting file te-IN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\te-IN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file th-TH\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\th-TH\Microsoft.ui.xaml.dll.mui
+
+Extracting file th-TH\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\th-TH\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file THIRD_PARTY_NOTICES.txt to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\THIRD_PARTY_NOTICES.txt
+
+Extracting file tr-TR\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\tr-TR\Microsoft.ui.xaml.dll.mui
+
+Extracting file tr-TR\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\tr-TR\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file tt-RU\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\tt-RU\Microsoft.ui.xaml.dll.mui
+
+Extracting file tt-RU\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\tt-RU\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ug-CN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ug-CN\Microsoft.ui.xaml.dll.mui
+
+Extracting file ug-CN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ug-CN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file uk-UA\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\uk-UA\Microsoft.ui.xaml.dll.mui
+
+Extracting file uk-UA\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\uk-UA\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file ur-PK\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ur-PK\Microsoft.ui.xaml.dll.mui
+
+Extracting file ur-PK\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\ur-PK\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file uz-Latn-UZ\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\uz-Latn-UZ\Microsoft.ui.xaml.dll.mui
+
+Extracting file uz-Latn-UZ\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\uz-Latn-UZ\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file vi-VN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\vi-VN\Microsoft.ui.xaml.dll.mui
+
+Extracting file vi-VN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\vi-VN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file WebView2Loader.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\WebView2Loader.dll
+
+Extracting file WindowsBase.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\WindowsBase.dll
+
+Extracting file WinRT.Runtime.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\WinRT.Runtime.dll
+
+Extracting file WinUIEdit.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\WinUIEdit.dll
+
+Extracting file workloads.j32.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\workloads.j32.json
+
+Extracting file workloads.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\workloads.json
+
+Extracting file workloads.qnn.json to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\workloads.qnn.json
+
+Extracting file wslcsdk.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\wslcsdk.dll
+
+Extracting file wslcsdkcs.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\wslcsdkcs.dll
+
+Extracting file wuceffectsi.dll to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\wuceffectsi.dll
+
+Extracting file zh-CN\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\zh-CN\Microsoft.ui.xaml.dll.mui
+
+Extracting file zh-CN\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\zh-CN\Microsoft.UI.Xaml.Phone.dll.mui
+
+Extracting file zh-TW\Microsoft.ui.xaml.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\zh-TW\Microsoft.ui.xaml.dll.mui
+
+Extracting file zh-TW\Microsoft.UI.Xaml.Phone.dll.mui to \\?\C:\Users\<user>\AppData\Local\Temp\pwri\zh-TW\Microsoft.UI.Xaml.Phone.dll.mui
+
+Package extraction succeeded.
+
+
+exit=0
+## Add-AppxPackage -Register %TEMP%\pwri\AppxManifest.xml (non-elevated)
+Add-AppxPackage: success
+## Get-AppxPackage -Name MightyB.PodWin
+Name              : MightyB.PodWin
+Publisher         : CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166
+Architecture      : Arm64
+Version           : 1.4.1.0
+PackageFullName   : MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc
+PackageFamilyName : MightyB.PodWin_d0y5j9g26c5nc
+IsDevelopmentMode : True
+SignatureKind     : None
+Status            : Ok
+InstallLocation   : C:\Users\<user>\AppData\Local\Temp\pwri
+PodWin.exe PE machine: 0xAA64 (0xAA64 = ARM64)
+PodWin.dll SHA-256 A9894D0727915CC722A966D69BD406CDD1ED5F9A7105FB8532367E4D9FA8829B
+PodWin.Core.dll SHA-256 806BEDC8E7B55C910C406F07F33B19C4040F27ECAAB1EA18EDB933E9E42C16CB
+PodWin.Presentation.dll SHA-256 ADC26FF229D4BA43DFC6F07D00C4ECEF502CD2A9F29990EC2DAC863B551BBDD2
+PodWin.McpServer.dll SHA-256 B9C85603FFBED4640208A5F1F43E8E0F3D237A5E373783E6234BFBE98450E8E5
+Run 3 per-binary hashes (same SHA, 2026-12-15 build): PodWin.dll E4147168..., PodWin.Core.dll 19CA39C0..., PodWin.Presentation.dll B9D87FBA..., PodWin.McpServer.dll 81B50E24... They differ from this build: the local Release build is not byte-reproducible across clean builds (not investigated; the source SHA is identical).

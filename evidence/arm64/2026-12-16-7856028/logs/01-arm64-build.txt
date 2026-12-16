@@ -1,0 +1,30 @@
+# Run 3b step 1 - ARM64 Store MSIX build at probe SHA 7856028de916caa5058d34e280f0cf53ef0250a4 (qual/arm64-wslc-probe; base dev 7f62e6362dfcb808cf68feeff87a4cd308ab1c40)
+Fresh local clone of the probe SHA (%TEMP%\pwrb, detached at 7856028, 0 bin/obj directories before build). Same commands as run 3 (CI Store commands, .github/workflows/build-and-test.yml:290,298; restore via nuget.org v2 endpoint). SDK: C:\Program Files\dotnet\dotnet.exe 11.0.100.
+Store MSIX: %TEMP%\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix size=106678582 SHA-256=96907F5B406DDA58708D0E09CC17F0A443087F55E62BA1D10DD3316101D02F2E
+Run 3 MSIX SHA-256 (same SHA, 2026-12-15): DC55FDF92B50187FEA391EDE5C97C0CE64C95D7259EC24CCD2CA08A1340BDCCF  (differs from this build; see 02-arm64-install.txt for per-binary hashes)
+
+## Full build output### COMMAND: dotnet restore src\PodWin.App\PodWin.App.csproj -r win-arm64 -p:PodWinChannel=Store --source https://www.nuget.org/api/v2/
+  Determining projects to restore...
+  Restored C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.Core\PodWin.Core.csproj (in 121 ms).
+  Restored C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.McpServer\PodWin.McpServer.csproj (in 192 ms).
+  Restored C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.Presentation\PodWin.Presentation.csproj (in 192 ms).
+  Restored C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.App\PodWin.App.csproj (in 821 ms).
+restore exit=0
+### COMMAND: dotnet build src\PodWin.App\PodWin.App.csproj -c Release -r win-arm64 -p:PodWinChannel=Store -p:AppxPackageSigningEnabled=false -p:AppxPackageDir=C:\Users\<user>\AppData\Local\Temp\pwrb\artifacts\store\packages\ --no-restore -nodeReuse:false -p:UseSharedCompilation=false
+  PodWin.Core -> C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.Core\bin\Release\net11.0\PodWin.Core.dll
+  PodWin.Presentation -> C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.Presentation\bin\Release\net11.0\PodWin.Presentation.dll
+  PodWin.Core -> C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.Core\bin\Release\net11.0\PodWin.Core.dll
+  PodWin.McpServer -> C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.McpServer\bin\Store\Release\net11.0\win-arm64\PodWin.McpServer.dll
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.App\bin\Store\arm64\Release\net11.0-windows10.0.26100.0\win-arm64\PodWin.dll
+C:\Users\<user>\.nuget\packages\microsoft.windows.sdk.buildtools.msix\1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.Packaging.targets(3034,5): warning : Path to `mspdbcmf.exe` could not be found. A symbols package will not be generated. Review https://aka.ms/windowsappsdkdocs and ensure that all prerequisites for Windows App SDK development have been installed. [C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.App\PodWin.App.csproj]
+  PodWin.App -> C:\Users\<user>\AppData\Local\Temp\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix
+
+Build succeeded.
+
+C:\Users\<user>\.nuget\packages\microsoft.windows.sdk.buildtools.msix\1.7.251221100\build\Microsoft.Windows.SDK.BuildTools.MSIX.Packaging.targets(3034,5): warning : Path to `mspdbcmf.exe` could not be found. A symbols package will not be generated. Review https://aka.ms/windowsappsdkdocs and ensure that all prerequisites for Windows App SDK development have been installed. [C:\Users\<user>\AppData\Local\Temp\pwrb\src\PodWin.App\PodWin.App.csproj]
+    1 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:03:10.81
+build exit=0
+

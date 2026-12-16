@@ -1,0 +1,121 @@
+# Run 3b teardown verification (read-only reads after teardown)
+UTC: 2026-12-16T12:22:05.1453438Z
+
+## Teardown actions (in order)
+- 12:16:57Z Remove retained data for disposable sandbox 78a6f337 through PodWin's consented "Remove permanently" (B5 cleanup; folder verified absent).
+- 12:17:05Z MCP disabled through the UI (no prompt); settings.json AgentSandboxes.Enabled=false, NetworkPolicy.AllowedHosts=[]; 0 AgentMcp pipes.
+- 12:19:41Z Disposable container podwin-qual-c1 deleted through PodWin's consented Delete (B6b); the --rm event-generator container removed itself.
+- 12:20:17Z Disposable image alpine:latest removed through PodWin's consented Remove image (B7).
+- 12:20:49Z Session podwin-arm64-qual (ID 1) terminated through PodWin's consented "Terminate session"; WSLc then listed zero sessions.
+- 12:21:18Z PodWin closed through "Release and close"; process exited in 1 s (diagnostics: ShutdownExitCompleted).
+- [12:21:35.798Z] Pre-removal %USERPROFILE%\.podwin files (absent in baseline; created by this run): %USERPROFILE%\.podwin\PodWin.Sessions.Store\owner-v2.json 411; %USERPROFILE%\.podwin\PodWin.Sessions.Store\storage\storage.vhdx 77594624
+- [12:21:35.812Z] Remove-Item %USERPROFILE%\.podwin -> exists now: False
+- [12:21:37.826Z] Remove-AppxPackage MightyB.PodWin: success
+- [12:21:37.968Z] Get-AppxPackage *PodWin*: not installed; LocalState exists: False
+- [12:21:38.209Z] Deleted %TEMP%\pwri: True
+- [12:21:41.222Z] Watcher stop requested
+
+## Baseline diff (13/13 rows match)
+wslservice process                           baseline=[wslservice pid=6604] now=[wslservice pid=6604] MATCH
+other wsl*/wslc*/vmmem*/vmwp* processes      baseline=[(none)] now=[(none)] MATCH
+wsl --list --verbose first line              baseline=[Windows Subsystem for Linux has no installed distributions.] now=[Windows Subsystem for Linux has no installed distributions.] MATCH
+wsl --list --verbose exit                    baseline=[-1] now=[-1] MATCH
+wslc system session list                     baseline=[ID        Creator PID   Display Name] now=[ID        Creator PID   Display Name] MATCH
+wslc system session list exit                baseline=[0] now=[0] MATCH
+Get-AppxPackage *PodWin*                     baseline=[not installed] now=[not installed] MATCH
+%USERPROFILE%\.podwin exists                 baseline=[False] now=[False] MATCH
+Package LocalState exists                    baseline=[False] now=[False] MATCH
+%LOCALAPPDATA%\wslc exists                   baseline=[False] now=[False] MATCH
+AppsUseLightTheme / SystemUsesLightTheme     baseline=[0 / 0] now=[0 / 0] MATCH
+HighContrast Flags                           baseline=[126] now=[126] MATCH
+TextScaleFactor                              baseline=[(absent = 100%)] now=[(absent = 100%)] MATCH
+
+## Raw reads
+### Process snapshot (wsl*/wslc*/vmmem*/vmwp*)
+wslservice pid=6604
+### wsl --list --verbose (exit=-1)
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+### wslc system session list (exit=0)
+ID        Creator PID   Display Name
+
+## Watcher log (Win32_Process poll ~250 ms + wslc system session list every ~5 s; redacted; the watcher's own session-list reads are not logged)
+[12:09:12.652Z] WATCH START 2026-12-16T12:09:12.6035397Z (Win32_Process poll ~250 ms; ^(wsl.*|wslc.*|wslhost|wslrelay|wslservice|vmmem.*|vmwp|vmcompute|PodWin.*|podwin-mcp)\.exe$)
+[12:09:13.790Z] EXISTING pid=6604 ppid=2144 name=wslservice.exe
+[12:09:13.805Z] EXISTING pid=10676 ppid=2144 name=vmcompute.exe
+[12:09:14.088Z] SESSIONS: ID        Creator PID   Display Name
+[12:09:23.505Z] START pid=22616 ppid=13588 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe" 
+[12:09:59.756Z] START pid=3140 ppid=2328 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+[12:09:59.759Z] START pid=21028 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container list --all --no-trunc --format json
+[12:10:00.131Z] START pid=480 ppid=10676 name=vmwp.exe cmd=
+[12:10:00.164Z] SESSIONS: ID        Creator PID   Display Name | 1         22616         podwin-arm64-qual
+[12:10:01.587Z] START pid=22788 ppid=3140 name=wslrelay.exe cmd="C:\Program Files\WSL\wslrelay.exe" --mode 2 --exit-event 1008 --port 1688262051 --vm-id {b8842d9a-d2ce-409f-a1f7-a7bcf003df29}
+[12:10:02.292Z] EXIT pid=21028 name=wslc.exe
+[12:10:57.071Z] EXIT pid=22788 name=wslrelay.exe
+[12:10:57.071Z] EXIT pid=480 name=vmwp.exe
+[12:11:05.773Z] START pid=21648 ppid=10676 name=vmwp.exe cmd=
+[12:11:06.814Z] START pid=4600 ppid=3140 name=wslrelay.exe cmd="C:\Program Files\WSL\wslrelay.exe" --mode 2 --exit-event 1076 --port 1995837277 --vm-id {76c920a2-a392-44bf-b59d-1ef8e406721e}
+[12:11:19.840Z] START pid=24348 ppid=22616 name=wslc.exe cmd=
+[12:11:20.199Z] EXIT pid=24348 name=wslc.exe
+[12:11:36.433Z] START pid=10492 ppid=4152 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container run --detach --name podwin-qual-c1 alpine:latest sh -c "i=0; while true; do echo podwin-qual-tick $i; i=$((i+1)); sleep 2; done"
+[12:11:36.859Z] EXIT pid=10492 name=wslc.exe
+[12:12:01.553Z] START pid=3680 ppid=22616 name=wslc.exe cmd=
+[12:12:01.905Z] EXIT pid=3680 name=wslc.exe
+[12:12:15.601Z] START pid=25792 ppid=22616 name=wslc.exe cmd=
+[12:12:15.968Z] EXIT pid=25792 name=wslc.exe
+[12:12:53.957Z] START pid=13368 ppid=22616 name=wsl.exe cmd="C:\Windows\system32\wsl.exe" --version
+[12:12:54.390Z] START pid=25832 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container logs --tail 200 --follow --timestamps b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7
+[12:12:54.393Z] EXIT pid=13368 name=wsl.exe
+[12:13:14.584Z] EXIT pid=25832 name=wslc.exe
+[12:13:31.536Z] START pid=13416 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container stats --no-trunc --format json
+[12:13:32.749Z] EXIT pid=13416 name=wslc.exe
+[12:14:11.504Z] START pid=26248 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual system events --format json
+[12:14:11.845Z] START pid=26300 ppid=17736 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container run --rm --name podwin-qual-evt alpine:latest echo podwin-qual-event
+[12:14:12.236Z] EXIT pid=26300 name=wslc.exe
+[12:14:36.464Z] EXIT pid=26248 name=wslc.exe
+[12:15:40.336Z] START pid=17916 ppid=3816 name=PodWin.McpServer.exe cmd="C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe" --pipe PodWin.AgentMcp.Store.<redacted> --app-executable C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe
+[12:15:43.358Z] START pid=24788 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" info --format json
+[12:15:43.707Z] START pid=4316 ppid=2328 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+[12:15:43.707Z] START pid=25700 ppid=10676 name=vmwp.exe cmd=
+[12:15:43.707Z] EXIT pid=24788 name=wslc.exe
+[12:15:44.752Z] START pid=9776 ppid=4316 name=wslrelay.exe cmd="C:\Program Files\WSL\wslrelay.exe" --mode 2 --exit-event 880 --port 1836609173 --vm-id {e78f4bb4-498a-485b-b25c-b18586ad1ce9}
+[12:15:48.375Z] SESSIONS: ID        Creator PID   Display Name | 1         22616         podwin-arm64-qual | 2         22616         78a6f337b30f44a59f024562dae7433e
+[12:16:13.323Z] EXIT pid=25700 name=vmwp.exe
+[12:16:13.698Z] EXIT pid=17916 name=PodWin.McpServer.exe
+[12:16:13.701Z] EXIT pid=4316 name=wslcsession.exe
+[12:16:13.701Z] EXIT pid=9776 name=wslrelay.exe
+[12:16:19.042Z] SESSIONS: ID        Creator PID   Display Name | 1         22616         podwin-arm64-qual
+[12:17:28.785Z] START pid=14624 ppid=22616 name=wslc.exe cmd=
+[12:17:29.136Z] EXIT pid=14624 name=wslc.exe
+[12:17:59.989Z] START pid=24444 ppid=22616 name=wslc.exe cmd=
+[12:18:00.355Z] START pid=9864 ppid=22616 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container stop b221b23a5004d7bbd974963c0c2c1103e2e3bd1fa07e4a04cbcfa88bb2321ee7
+[12:18:00.358Z] EXIT pid=24444 name=wslc.exe
+[12:18:10.316Z] START pid=10992 ppid=22616 name=wslc.exe cmd=
+[12:18:10.317Z] EXIT pid=9864 name=wslc.exe
+[12:18:10.680Z] EXIT pid=10992 name=wslc.exe
+[12:18:45.291Z] EXIT pid=4600 name=wslrelay.exe
+[12:18:45.295Z] EXIT pid=21648 name=vmwp.exe
+[12:19:01.859Z] START pid=9892 ppid=11424 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual container list --all --format json
+[12:19:01.862Z] START pid=8448 ppid=10676 name=vmwp.exe cmd=
+[12:19:02.913Z] START pid=20700 ppid=3140 name=wslrelay.exe cmd="C:\Program Files\WSL\wslrelay.exe" --mode 2 --exit-event 1152 --port 370307494 --vm-id {bcea13dc-09c3-4d8e-9b62-b290b7ce89a6}
+[12:19:03.612Z] EXIT pid=9892 name=wslc.exe
+[12:19:12.003Z] START pid=3184 ppid=18212 name=wslc.exe cmd=
+[12:19:12.369Z] EXIT pid=3184 name=wslc.exe
+[12:19:41.984Z] START pid=15628 ppid=22616 name=wslc.exe cmd=
+[12:19:42.337Z] EXIT pid=15628 name=wslc.exe
+[12:19:57.541Z] START pid=8456 ppid=22616 name=wsl.exe cmd=
+[12:19:57.541Z] START pid=6664 ppid=8456 name=wsl.exe cmd=
+[12:19:57.913Z] EXIT pid=6664 name=wsl.exe
+[12:19:57.919Z] EXIT pid=8456 name=wsl.exe
+[12:20:17.723Z] START pid=14764 ppid=22616 name=wslc.exe cmd=
+[12:20:18.090Z] EXIT pid=14764 name=wslc.exe
+[12:20:54.161Z] EXIT pid=8448 name=vmwp.exe
+[12:20:54.165Z] EXIT pid=20700 name=wslrelay.exe
+[12:20:57.109Z] SESSIONS: ID        Creator PID   Display Name
+[12:21:18.904Z] EXIT pid=22616 name=PodWin.exe
+[12:21:18.907Z] EXIT pid=3140 name=wslcsession.exe
+[12:21:38.283Z] WATCH STOP
+
