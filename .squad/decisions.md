@@ -627,6 +627,28 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - N-10 (S5b delta review): the Run form's errors live region announces on every keystroke and Narrator likely reads the static region name. It needs a native Narrator check (#223) before production opens; no behavior change now.
 - Evidence boundary: fakes and source-text pins only. Native UI, keyboard, Narrator, 200% text, contrast themes, real WSLc 3.1.0 Run behavior, physical ARM64 and Store MSIX install are not proven.
 
+### 2026-12-15: ARM64 qualification decisions: build 28000 on the probe, MCP toggle for B5, lane 15 and test flakiness
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted
+
+1. Build 28000 on `qual/arm64-wslc-probe`: approved. Windows 11 build 28000 is retail Windows 11 26H1 for Snapdragon X2 ARM64 hardware. The probe branch now also allows OS build 28000 (`7856028d`, one commit on top of `7bc37db2`; `RuntimeCapabilities.reviewedWslc305WindowsBuilds`), so B2 create, B3 pull, B4 stats and events, B5 Agent Sandbox and B6 container actions can run end to end on the owner's ARM64 device. Build 28000 is not in the 3.0.5-only SDK build set, so it behaves like build 26300 for the installed-runtime floor; the gate message is unchanged. The branch stays `DO NOT MERGE` with no pull request ever. `dev` and `main` stay ARM64-gated and do not recognize build 28000 until the #20 evidence passes independent review. Adding build 28000 to the supported build matrix on `dev` is bundled into the #20 enablement pull request once proven. This amends the build-gate sentence of the entry "ARM64 stays gated on dev and main during #20 qualification" for the probe only.
+   - Verified on `7856028d`: ARM64 Release and NativeSmoke App builds with `-warnaserror` give 0 warnings and 0 errors. The focused `RuntimeCapabilit|RuntimePrerequisites` tests fail the same nine tests at `7bc37db2` and at `7856028d`; none of them involves build 28000, so this commit adds no failure. Not run: the full suite, any native UI, any real WSLc.
+2. External `wslc` CLI session fallback: declined. PodWin must exercise its own session creation path on the probe.
+3. In-app MCP toggle for B5: approved for qualification only. MCP may be enabled in PodWin strictly during Phase B (B5 Agent Sandbox) against the disposable `podwin-arm64-qual` session, with deny-all egress and every other security gate intact, and reverted during teardown. No product code or default changes.
+4. Lane 15 crash investigation: delegated to the ARM64 agent (screenshot `Pictures\Screenshots\Screenshot 2026-12-15 145034.png`, Event Viewer records near `19:50:34Z`, a hands-off rerun for a stack trace). No issue is filed until that evidence branch lands.
+5. `LocalDiagnosticsTests` flakiness: filed as #291 (modeled on #230; passed 70 of 70 in isolation but failed 3 of 4 full-suite runs on different cases; root cause not established; no speculative fix). Not on the 1.4.1 critical path.
+6. `evidence/arm64-qual-50c3759` is left as is. It is not moved or rewritten. All new evidence runs go to root-level `evidence/arm64/<YYYY-MM-DD>-<short-sha>/`.
+
+### 2026-12-15: #153 S6a landed on dev; S6b first head rejected and revised by a new writer
+
+**By:** Squad coordinator
+**Status:** Accepted
+
+- S6a (`27aa168e`, five commits, independent exact-head APPROVE with 0 blockers) is on `dev`: the synthetic container-run owner and scenario capability context, smoke-only. Push CI was green on Native validation x64 and ARM64, both Store payload jobs and the Store unsigned bundle. L1 and L2 stay closed. The reviewer's non-blocking notes NB-1 to NB-8 (flag-enables-run-mode pin, vacuous existing-rows pin, dropped `IContainerRunOwner` pin, formatting-dependent hand-built-result pin, exact `Confirm:` statement pin, live-region raise on the launch-failure message, a host-equivalent build constant) are scheduled as S6c.
+- S6b (`dd1b8e52`, the Run smoke journey script, contract tests and Run docs) got REQUEST CHANGES: the journey would fail on first execution (strict-mode property access on an optional key, container name set only on the first form open, review text always expecting "No published ports", session-lost expecting no container ID), Esc and Cancel were not proven to have zero effect, both docs lost the next section heading to a missing blank line, and 15 of 34 mutants survived the full suite. The S6b author (session `0dacb58c`) is locked out of S6b. A new writer (session `8378f23f`) owns the revision (`00db51f2`), under a delta review. The script stays unreachable (no scenario switch) until S6c.
+- Evidence boundary: the script has been parse-checked, string-contract-tested and replayed only against the reviewer's in-memory model of the app; it has never run against real UI Automation (#223). Real x64 WSLc Run qualification is owner-only and unchanged.
+
 ## Governance
 
 - All meaningful changes require team consensus
