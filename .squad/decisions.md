@@ -745,6 +745,15 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Open (non-blocking, goes into the #57 localization slice):** (1) the English `PortMappingRequired` text ("Enter both a host port and a container port.") does not describe either Core site that emits it (neither is reachable from the form); suggested "Add a port mapping." in all five locales; (2) five survivors change a string's meaning without failing a test (the tests pin keys, tokens and negations, not en-US content, quantifiers or the lower bound 1): add exact-text pins; (3) the raise order of `Errors` and `ErrorMessages` is unpinned; (4) fr, es and ja terminology notes (for example fr "port hôte" versus the field label "Port de l’hôte").
 - Evidence boundary: source, resource and build level on x64 only. No running dialog, Narrator, 200% text, high contrast, wrapping of the longer German and French text, native-speaker review, ARM64 or real WSLc was exercised (#57, #223).
 
+### 2026-12-16: #293 S1c landed: failure-record redaction and path guard hardening
+
+**By:** Squad coordinator (independent exact-head review: approve with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** The local native-smoke failure record (`tools\Test-Startup.UiPrimitives.ps1`) now collapses a profile-name suffix (`C:\Users\alice.CORP\x`, `alice-admin`, `alice smith`), other users' folders under `\\host\c$\Users`, a USERNAME equal to `Users`, and rejects an alternate data stream or a 248-character-or-longer record path before `CreateDirectory`, with the existing constant message. The word-bounded user-name assertion no longer false-fails on a worktree folder that merely starts with the user name. Console output and exit codes are unchanged. Author: new PodWin Builder session `c76677a5`. The full Core suite passed 8046/8046 for author and reviewer, and 559/559 NativeSmokeRuntimeTests-family tests passed on the integrated tree; both App builds are clean.
+- **Open (non-blocking, harness backlog under #293):** a folder name of three or more words still prints its trailing words; `\\host\Users\bob` and `\\?\UNC\host\c$\Users\bob` are not collapsed; a profile outside `C:\Users` shows its root folder; an other-user path before a CRLF in mid-message needs a pin; the 248 comment is misleading.
+- The record is local-only evidence for a human to review before sharing; nothing here claims complete anonymization. No native lane or real WSLc ran.
+
 ## Governance
 
 - All meaningful changes require team consensus
