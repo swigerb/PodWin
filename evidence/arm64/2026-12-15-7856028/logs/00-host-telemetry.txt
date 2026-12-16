@@ -1,0 +1,67 @@
+# Host telemetry (Run 3: PodWin #20 real WSLc 3.1.0 ARM64 qualification, probe branch)
+UTC:   2026-12-16T03:33:20.5471233Z
+Local: 2026-12-15T22:33:20.5491176-05:00  TZ=Eastern Standard Time
+
+## Repository
+HEAD (probe): 7856028de916caa5058d34e280f0cf53ef0250a4
+Probe branch: origin/qual/arm64-wslc-probe = 7856028de916caa5058d34e280f0cf53ef0250a4
+Probe commit subject: DO NOT MERGE: qual(arm64): allow OS build 28000 on the #20 qualification probe
+Probe parent: 7bc37db2cfe5f38c4c23c67ffc933d357422aede (run 2 probe)
+Base dev (merge-base with origin/dev): 7f62e6362dfcb808cf68feeff87a4cd308ab1c40
+Current origin/dev (moved; not used): 3f68f572a1ee513a4ff597ea0059c4aa05612df6
+Evidence branch: evidence/arm64-qual-7856028
+
+## Device / CPU
+Manufacturer: Microsoft Corporation
+Model: Surface Laptop for Business 15in 8th Ed Snapdragon
+SystemType: ARM64-based PC
+HypervisorPresent: True
+TotalPhysicalMemoryGB: 63.5
+CPU: Snapdragon X2 Elite @ 4.03 GHz | Qualcomm Technologies Inc | Cores 12 | Logical 12
+Firmware: Microsoft Corporation 8.5140.155
+PROCESSOR_ARCHITECTURE: ARM64
+OSArchitecture: ARM 64-bit Processor
+
+## Windows
+Caption: Microsoft Windows 11 Enterprise | EditionID: Enterprise | DisplayVersion: 26H1
+Build: 28000.3784 (BuildLabEx 28000.1.arm64fre.br_release.251103-1709)
+
+## C:\Windows\System32\wsl.exe --version
+WSL version: 3.1.0.0
+Kernel version: 6.18.64.2-1
+WSLg version: 1.0.79
+MSRDC version: 1.2.7391
+Direct3D version: 1.611.1-81528511
+DXCore version: 10.0.26100.1-240331-1435.ge-release
+Windows version: 10.0.28000.3784
+exit=0
+
+## C:\Program Files\WSL\wslc.exe version
+wslc 3.1.0.0
+exit=0
+WSL package: MicrosoftCorporationII.WindowsSubsystemForLinux 3.1.0.0 Arm64
+
+## C:\Program Files\dotnet\dotnet.exe --info (abridged)
+.NET SDK:
+ Version:           11.0.100
+ Commit:            297acf930f
+ Workload version:  11.0.100-manifests.5d612b92
+ MSBuild version:   18.12.2-1.26529.118+297acf930
+
+Runtime Environment:
+ OS Name:     Windows
+ OS Version:  10.0.28000
+ OS Platform: Windows
+ RID:         win-arm64
+ Base Path:   C:\Program Files\dotnet\sdk\11.0.100
+
+.NET workloads installed:
+ [maui-windows]
+   Installation Source: VS 18.12.12412.261
+
+## Display / appearance (DPI-aware, Windows PowerShell 5.1)
+Primary display physical: 3270x2180 | System DPI: 144 | Display scale: 150% | Effective logical: 2180x1453
+HighContrast dwFlags: 126 (HCF_HIGHCONTRASTON=1 -> False) | scheme: ''
+TextScaleFactor: unset (100%)
+AppsUseLightTheme: 0 | SystemUsesLightTheme: 0 | EnableTransparency: 1 -> Theme: Dark
+Custom.theme SHA-256 (restore check): 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916

@@ -1,0 +1,28 @@
+# baseline_sessions (read-only; captured before any real WSLc action in run 3)
+UTC: 2026-12-16T03:33:50.5717864Z
+
+## Process snapshot (wsl*/wslc*/vmmem*/vmwp*)
+wslservice pid=19776
+
+## C:\Windows\System32\wsl.exe --list --verbose
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+exit=-1
+
+## C:\Program Files\WSL\wslc.exe system session list
+ID        Creator PID   Display Name
+exit=0
+
+## PodWin package / local state presence
+Get-AppxPackage *PodWin*: not installed
+%USERPROFILE%\.podwin exists: False
+Package LocalState exists: False
+%LOCALAPPDATA%\wslc (default CLI session storage) exists: False
+
+## Post-read process snapshot
+wslservice pid=19776
+
+NOTE: wslc 3.1.0 "system session list" has no --format option (verified in run 2); the table form is authoritative. Header only => zero WSLc sessions.

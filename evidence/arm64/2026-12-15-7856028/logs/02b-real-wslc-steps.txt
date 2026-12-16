@@ -1,0 +1,610 @@
+# Run 3 real-WSLc step log (UIA harness steps.log + MCP agent transcripts + host reads), redacted
+Harness: transient Windows PowerShell 5.1 UIA scripts under %TEMP% (deleted after the run). Timestamps are UTC.
+
+## UIA steps.log
+[03:37:49.228Z] watcher: WATCH START 2026-12-16T03:37:35.5915577Z (Win32_Process poll ~150 ms; names wsl*, wslc*, wslhost, wslrelay, wslservice, vmmem*, vmwp*, PodWin*)
+[03:37:49.262Z] watcher: EXISTING pid=19776 ppid=2152 name=wslservice.exe cmd=
+[03:37:49.275Z] B1 launch: Start-Process shell:AppsFolder\MightyB.PodWin_d0y5j9g26c5nc!App
+[03:37:49.728Z] PodWin pid=8996
+[03:37:56.181Z] Window: 'PodWin' PageTitle='Containers' status=''
+[03:37:56.380Z] SHOT B1-01-launch.png 1800x1200 PrintWindow=True
+[03:37:56.498Z]   TEXT: PodWin
+[03:37:56.504Z]   TEXT: WSLc container manager
+[03:37:56.508Z]   TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:37:56.511Z]   TEXT: Containers
+[03:37:56.515Z]   TEXT: Inspect containers and logs.
+[03:37:56.519Z]   TEXT: Informational icon
+[03:37:56.522Z]   TEXT: WSLc is newer than tested
+[03:37:56.524Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:37:56.527Z]   TEXT: Set up PodWin
+[03:37:56.530Z]   TEXT: Finish these steps to reach a working, PodWin-owned session.
+[03:37:56.533Z]   TEXT: WSL and WSLc prerequisites
+[03:37:56.535Z]   TEXT: WSL and WSLc are ready.
+[03:37:56.538Z]   TEXT: Session storage
+[03:37:56.541Z]   TEXT: Private session storage is ready.
+[03:37:56.546Z]   TEXT: Your PodWin session
+[03:37:56.549Z]   TEXT: Choose a name and resources, then review the consent.
+[03:37:56.551Z]   TEXT: Connected
+[03:37:56.553Z]   TEXT: Connect after the PodWin session is ready.
+[03:37:58.720Z] SHOT B1-02-session-flyout.png 1800x1200 PrintWindow=True
+[03:37:58.741Z]   [Text] id='SessionFlyoutStatusBadge' name='Disconnected' enabled=True help='' status=''
+[03:37:58.756Z]   [ComboBox] id='SessionPicker' name='No external WSLc sessions discovered' enabled=False help='No external WSLc sessions discovered' status=''
+[03:37:58.766Z]   [Text] id='RuntimeText' name='WSLc 3.1.0.0' enabled=True help='' status=''
+[03:37:58.791Z]   <null>
+[03:37:58.801Z]   [Button] id='CreateOwnedSessionButton' name='Create session owned by PodWin' enabled=True help='' status=''
+[03:37:58.811Z]   [Button] id='ReconnectOwnedSessionButton' name='Reconnect to the retained PodWin-owned session' enabled=True help='' status=''
+[03:37:58.819Z]   [Button] id='DiscoverButton' name='Retry discovery' enabled=True help='Discover existing WSLc sessions without opening a session.' status=''
+[03:37:58.821Z] B1: click DiscoverButton (read-only discovery)
+[03:38:03.986Z] SHOT B1-03-after-discover.png 1800x1200 PrintWindow=True
+[03:38:04.002Z]   <null>
+[03:38:04.018Z]   <null>
+[03:38:04.044Z]   <null>
+[03:38:08.232Z] NAV NavigateEnvironment -> PageTitle='Environment'
+[03:38:08.357Z] SHOT B1-04-environment.png 1800x1200 PrintWindow=True
+[03:38:08.522Z]   EnvironmentCapability_DiscoveryInventory: Discovery and inventory. Supported on this PC. This PC, channel, and WSLc version support this action.
+[03:38:08.522Z]   EnvironmentCapability_Logs: Container logs. Supported on this PC. This PC, channel, and WSLc version support this action.
+[03:38:08.532Z]   EnvironmentCapability_OwnedImagePull: Owned-session image pull. Not checked. The required WSLc version observation is not available yet.
+[03:38:08.535Z]   EnvironmentCapability_OrdinaryContainerActions: Ordinary container actions. Not checked. The required WSLc version observation is not available yet.
+[03:38:08.539Z]   EnvironmentCapability_AgentSandboxCreation: Agent sandbox creation. Not checked. The required WSLc version observation is not available yet.
+[03:38:35.674Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:38:35.691Z] B2 step 1: click FirstRunSessionAction (Create session)
+[03:38:35.742Z]   [Button] id='FirstRunSessionAction' name='Create session' enabled=True help='' status=''
+[03:38:37.028Z] SHOT B2-01-create-session-dialog.png 1800x1200 PrintWindow=True
+[03:38:37.050Z]   [Edit] id='SessionSetupName' name='Session name' enabled=True help='' status='' value='PodWin'
+[03:38:37.073Z]   [Spinner] id='SessionSetupCpu' name='CPUs for this session' enabled=True help='' status='' value=''
+[03:38:37.077Z]   [Spinner] id='SessionSetupMemory' name='Memory (MiB) for this session' enabled=True help='' status='' value=''
+[03:38:37.093Z]   [Button] id='PrimaryButton' name='Continue' enabled=True help='' status='' value=''
+[03:38:37.109Z]   [Button] id='CloseButton' name='Cancel' enabled=True help='' status='' value=''
+[03:38:38.146Z]   name now: 'podwin-arm64-qual'
+[03:38:38.233Z] SHOT B2-02-setup-named.png 1800x1200 PrintWindow=True
+[03:38:38.244Z] B2 step 2: setup primary: [Button] id='PrimaryButton' name='Continue' enabled=True help='' status=''
+[03:38:39.775Z] SHOT B2-03-create-consent.png 1800x1200 PrintWindow=True
+[03:38:39.841Z]   CONSENT TEXT: 2048 MiB
+[03:38:39.845Z]   CONSENT TEXT: PodWin will, in order:
+1. create the private PodWin WSLc session with these settings and start its VM;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.
+[03:38:39.846Z]   CONSENT TEXT: PodWin
+[03:38:39.848Z]   CONSENT TEXT: WSLc container manager
+[03:38:39.852Z]   CONSENT TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:38:39.854Z]   CONSENT TEXT: Containers
+[03:38:39.856Z]   CONSENT TEXT: Inspect containers and logs.
+[03:38:39.858Z]   CONSENT TEXT: Informational icon
+[03:38:39.861Z]   CONSENT TEXT: WSLc is newer than tested
+[03:38:39.863Z]   CONSENT TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:38:39.865Z]   CONSENT TEXT: Set up PodWin
+[03:38:39.867Z]   CONSENT TEXT: Finish these steps to reach a working, PodWin-owned session.
+[03:38:39.870Z]   CONSENT TEXT: WSL and WSLc prerequisites
+[03:38:39.871Z]   CONSENT TEXT: WSL and WSLc are ready.
+[03:38:39.874Z]   CONSENT TEXT: Session storage
+[03:38:39.876Z]   CONSENT TEXT: Private session storage is ready.
+[03:38:39.877Z]   CONSENT TEXT: Your PodWin session
+[03:38:39.879Z]   CONSENT TEXT: Waiting for your confirmation.
+[03:38:39.882Z]   CONSENT TEXT: Connected
+[03:38:39.884Z]   CONSENT TEXT: Connect after the PodWin session is ready.
+[03:38:39.898Z] B2 step 3: consent primary: [Button] id='PrimaryButton' name='Create & connect' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:38:39.916Z] B2 step 3: clicked Create & connect
+[03:38:43.035Z] SHOT B2-04-creating.png 1800x1200 PrintWindow=True
+[03:38:43.082Z]   +3s status='WSLc session details: Session state unknown' | firstrun='Your PodWin session started. Check its state to continue.' | connected='Connect after the PodWin session is ready.'
+[03:38:43.096Z] B2: loop ended after 3s done=True
+[03:38:46.258Z] SHOT B2-05-after-create.png 1800x1200 PrintWindow=True
+[03:38:46.281Z]   TEXT: PodWin
+[03:38:46.281Z]   TEXT: WSLc container manager
+[03:38:46.290Z]   TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:38:46.293Z]   TEXT: Containers
+[03:38:46.297Z]   TEXT: Inspect containers and logs.
+[03:38:46.300Z]   TEXT: Warning icon
+[03:38:46.303Z]   TEXT: PodWin-owned session state
+[03:38:46.307Z]   TEXT: PodWin could not confirm the outcome. The session state is unknown.
+[03:38:46.311Z]   TEXT: Informational icon
+[03:38:46.313Z]   TEXT: WSLc is newer than tested
+[03:38:46.316Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:38:46.321Z]   TEXT: Set up PodWin
+[03:38:46.326Z]   TEXT: Finish these steps to reach a working, PodWin-owned session.
+[03:38:46.329Z]   TEXT: WSL and WSLc prerequisites
+[03:38:46.331Z]   TEXT: WSL and WSLc are ready.
+[03:38:46.333Z]   TEXT: Session storage
+[03:38:46.336Z]   TEXT: Private session storage is ready.
+[03:38:46.341Z]   TEXT: Your PodWin session
+[03:38:46.344Z]   TEXT: Your PodWin session started. Check its state to continue.
+[03:38:46.347Z]   TEXT: Connected
+[03:38:46.349Z]   TEXT: Connect after the PodWin session is ready.
+[03:40:10.490Z] SHOT B2-06-flyout-outcome-unknown.png 1800x1200 PrintWindow=True
+[03:40:10.557Z]   [Text] id='SessionFlyoutStatusBadge' name='Detached � State unknown' enabled=True help='' status=''
+[03:40:10.568Z]   [Text] id='OwnedSessionStatusText' name='PodWin could not confirm the outcome. The session state is unknown.' enabled=True help='' status=''
+[03:40:10.578Z]   [Text] id='OwnedSessionRecoveryText' name='PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.' enabled=True help='' status=''
+[03:40:10.602Z]   <null>
+[03:40:10.622Z]   <null>
+[03:40:11.873Z] B2 step 4: first-run action: [Button] id='FirstRunSessionAction' name='Check state' enabled=True help='' status=''
+[03:40:13.059Z] SHOT B2-07-check-state-consent.png 1800x1200 PrintWindow=True
+[03:40:13.102Z]   CONSENT TEXT: Check state of podwin-arm64-qual (ID 3)?
+[03:40:13.111Z]   CONSENT TEXT: Session
+[03:40:13.112Z]   CONSENT TEXT: podwin-arm64-qual
+[03:40:13.117Z]   CONSENT TEXT: Session ID
+[03:40:13.121Z]   CONSENT TEXT: 3
+[03:40:13.123Z]   CONSENT TEXT: PodWin will check the state of this exact owned session. Reading it may start its VM and consume system resources.
+[03:40:13.125Z]   CONSENT TEXT: PodWin
+[03:40:13.127Z]   CONSENT TEXT: WSLc container manager
+[03:40:13.158Z]   consent primary: [Button] id='PrimaryButton' name='Check state' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:40:25.079Z] B2 step 5: click [Button] id='PrimaryButton' name='Check state' enabled=True help='' status=''
+[03:40:25.221Z]   +0s status='WSLc session details: Session state unknown' | firstrun='Waiting for your confirmation.' | action=''
+[03:40:26.334Z]   +1s status='WSLc session details: Session state unknown' | firstrun='Your PodWin session started. Check its state to continue.' | action='Check state'
+[03:40:31.732Z] SHOT B2-08-after-check-state.png 1800x1200 PrintWindow=True
+[03:40:31.774Z]   TEXT: PodWin
+[03:40:31.777Z]   TEXT: WSLc container manager
+[03:40:31.777Z]   TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:40:31.785Z]   TEXT: Containers
+[03:40:31.788Z]   TEXT: Inspect containers and logs.
+[03:40:31.790Z]   TEXT: Warning icon
+[03:40:31.793Z]   TEXT: PodWin-owned session state
+[03:40:31.798Z]   TEXT: PodWin could not confirm the outcome. The session state is unknown.
+[03:40:31.801Z]   TEXT: Informational icon
+[03:40:31.806Z]   TEXT: WSLc is newer than tested
+[03:40:31.808Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:40:31.812Z]   TEXT: Set up PodWin
+[03:40:31.815Z]   TEXT: Finish these steps to reach a working, PodWin-owned session.
+[03:40:31.819Z]   TEXT: WSL and WSLc prerequisites
+[03:40:31.827Z]   TEXT: WSL and WSLc are ready.
+[03:40:31.830Z]   TEXT: Session storage
+[03:40:31.833Z]   TEXT: Private session storage is ready.
+[03:40:31.836Z]   TEXT: Your PodWin session
+[03:40:31.839Z]   TEXT: Your PodWin session started. Check its state to continue.
+[03:40:31.841Z]   TEXT: Connected
+[03:40:31.845Z]   TEXT: Connect after the PodWin session is ready.
+[03:42:27.040Z] NAV NavigateImages -> PageTitle='Images'
+[03:42:27.277Z] SHOT B3-01-images-page.png 1800x1200 PrintWindow=True
+[03:42:27.304Z]   <null>
+[03:42:27.328Z]   [Button] id='ImagesConnectSession' name='Connect WSLc session' enabled=True help='' status=''
+[03:42:27.341Z]   <null>
+[03:42:27.380Z]   TEXT: Images
+[03:42:27.380Z]   TEXT: Inspect images in the connected session.
+[03:42:27.394Z]   TEXT: Warning icon
+[03:42:27.396Z]   TEXT: PodWin-owned session state
+[03:42:27.396Z]   TEXT: PodWin could not confirm the outcome. The session state is unknown.
+[03:42:27.404Z]   TEXT: Informational icon
+[03:42:27.407Z]   TEXT: WSLc is newer than tested
+[03:42:27.412Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:42:27.417Z]   TEXT: Connect a WSLc session
+[03:42:27.421Z]   TEXT: Images appear here after you connect.
+[03:42:30.493Z] NAV NavigateEnvironment -> PageTitle='Environment'
+[03:42:30.572Z]   EnvironmentCapability_DiscoveryInventory: Discovery and inventory. Supported on this PC. This PC, channel, and WSLc version support this action.
+[03:42:30.578Z]   EnvironmentCapability_Logs: Container logs. Supported on this PC. This PC, channel, and WSLc version support this action.
+[03:42:30.583Z]   EnvironmentCapability_OwnedImagePull: Owned-session image pull. Not checked. The required WSLc version observation is not available yet.
+[03:42:30.588Z]   EnvironmentCapability_OrdinaryContainerActions: Ordinary container actions. Not checked. The required WSLc version observation is not available yet.
+[03:42:30.597Z]   EnvironmentCapability_AgentSandboxCreation: Agent sandbox creation. Not checked. The required WSLc version observation is not available yet.
+[03:42:30.697Z] SHOT B3-03-environment-after-create.png 1800x1200 PrintWindow=True
+[03:43:10.306Z] NAV NavigateImages -> PageTitle='Images'
+[03:43:12.541Z] SHOT B3-02-connect-flyout-no-target.png 1800x1200 PrintWindow=True
+[03:43:12.570Z]   B3 flyout: [Text] id='SessionFlyoutStatusBadge' name='Detached � State unknown' enabled=True help='' status=''
+[03:43:12.580Z]   B3 flyout: [ComboBox] id='SessionPicker' name='No external WSLc sessions discovered' enabled=False help='No external WSLc sessions discovered' status=''
+[03:43:12.589Z]   B3 flyout: [Text] id='OwnedSessionStatusText' name='PodWin could not confirm the outcome. The session state is unknown.' enabled=True help='' status=''
+[03:43:16.777Z] NAV NavigateAgentSandboxes -> PageTitle='Agent Sandboxes'
+[03:43:16.904Z] SHOT B5-01-agent-sandboxes-mcp-off.png 1800x1200 PrintWindow=True
+[03:43:16.923Z]   [Text] id='AgentMcpBadge' name='MCP off' enabled=True help='' status=''
+[03:43:16.949Z]   <null>
+[03:43:16.956Z]   <null>
+[03:43:16.975Z]   [Button] id='AgentMcpEnable' name='Enable MCP for this launch for local agents, with confirmation' enabled=True help='' status=''
+[03:43:16.988Z]   <null>
+[03:43:17.000Z]   [Text] id='AgentSandboxesEmptyStateTitle' name='No agent sandboxes active' enabled=True help='' status=''
+[03:43:17.001Z] B5: click AgentMcpEnable
+[03:43:18.489Z] SHOT B5-02-mcp-enable-consent.png 1800x1200 PrintWindow=True
+[03:43:18.521Z]   CONSENT TEXT: Enable agent MCP for this launch?
+[03:43:18.521Z]   CONSENT TEXT: Applies to
+[03:43:18.521Z]   CONSENT TEXT: This PodWin launch only
+[03:43:18.521Z]   CONSENT TEXT: This opens a current-user local pipe for the App-issued stdio sidecar. Each create, execute, and destroy request still requires fresh, specific confirmation. A saved preference never starts this listener. Disabling cancels pending requests. Closing PodWin makes the sidecar unavailable; it never auto-launches PodWin.
+
+Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[03:43:18.533Z]   CONSENT TEXT: PodWin
+[03:43:18.536Z]   CONSENT TEXT: WSLc container manager
+[03:43:18.538Z]   CONSENT TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:43:18.541Z]   CONSENT TEXT: Agent Sandboxes
+[03:43:18.544Z]   CONSENT TEXT: Local agents, sandboxes, and MCP.
+[03:43:18.547Z]   CONSENT TEXT: Warning icon
+[03:43:18.547Z]   CONSENT TEXT: PodWin-owned session state
+[03:43:18.551Z]   CONSENT TEXT: PodWin could not confirm the outcome. The session state is unknown.
+[03:43:18.576Z]   consent primary: [Button] id='PrimaryButton' name='Enable for this launch' enabled=True help='' status=''
+[03:43:22.687Z] SHOT B5-03-mcp-enabled.png 1800x1200 PrintWindow=True
+[03:43:22.716Z]   [Text] id='AgentMcpBadge' name='MCP on' enabled=True help='' status=''
+[03:43:22.735Z]   <null>
+[03:43:22.746Z]   [Text] id='AgentMcpEndpoint' name='MCP endpoint' enabled=True help='' status=''
+[03:43:22.753Z]   [Button] id='AgentMcpDisable' name='Disable MCP for agents and cancel pending requests' enabled=True help='' status=''
+[03:43:22.769Z]   [Button] id='AgentMcpCopyConfig' name='Copy client config to the clipboard' enabled=True help='' status=''
+[03:43:24.834Z]   copied config length=381; status: [Text] id='AgentMcpCopyStatus' name='Client configuration copied.' enabled=True help='' status=''
+[03:43:24.840Z]   clipboard restored (had text: True)
+[03:45:12.897Z] SHOT B5-04-create-consent.png 1800x1200 PrintWindow=True
+[03:45:13.066Z]   B5-04-create-consent TEXT: Create a sandbox for a local agent?
+[03:45:13.082Z]   B5-04-create-consent TEXT: Requested by
+[03:45:13.085Z]   B5-04-create-consent TEXT: A local agent over MCP
+[03:45:13.091Z]   B5-04-create-consent TEXT: Sandbox ID
+[03:45:13.094Z]   B5-04-create-consent TEXT: 8de90b46-78ba-422a-a7cb-f161e8930ff8
+[03:45:13.098Z]   B5-04-create-consent TEXT: Container
+[03:45:13.100Z]   B5-04-create-consent TEXT: not created
+[03:45:13.104Z]   B5-04-create-consent TEXT: Image
+[03:45:13.107Z]   B5-04-create-consent TEXT: alpine:latest
+[03:45:13.112Z]   B5-04-create-consent TEXT: Resources
+[03:45:13.114Z]   B5-04-create-consent TEXT: 2 CPUs � 2048 MiB
+[03:45:13.117Z]   B5-04-create-consent TEXT: Allowed hosts
+[03:45:13.120Z]   B5-04-create-consent TEXT: None (deny-all)
+[03:45:13.122Z]   B5-04-create-consent TEXT: Timeouts
+[03:45:13.125Z]   B5-04-create-consent TEXT: 900 seconds TTL � 60 seconds per command
+[03:45:13.129Z]   B5-04-create-consent TEXT: Output
+[03:45:13.131Z]   B5-04-create-consent TEXT: 65536 bytes per command � 4 MB total
+[03:45:13.134Z]   B5-04-create-consent TEXT: Token budget
+[03:45:13.137Z]   B5-04-create-consent TEXT: disabled (usage unavailable)
+[03:45:13.142Z]   B5-04-create-consent TEXT: TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[03:45:13.145Z]   B5-04-create-consent TEXT: PodWin
+[03:45:13.149Z]   B5-04-create-consent TEXT: WSLc container manager
+[03:45:13.151Z]   B5-04-create-consent TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:45:13.154Z]   B5-04-create-consent TEXT: Agent Sandboxes
+[03:45:13.158Z]   B5-04-create-consent TEXT: Local agents, sandboxes, and MCP.
+[03:45:13.161Z]   B5-04-create-consent TEXT: Informational icon
+[03:45:13.164Z]   B5-04-create-consent TEXT: WSLc is newer than tested
+[03:45:13.166Z]   B5-04-create-consent TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:45:13.169Z]   B5-04-create-consent TEXT: Agent connection
+[03:45:13.172Z]   B5-04-create-consent TEXT: MCP on
+[03:45:13.218Z]   B5-04-create-consent primary: [Button] id='PrimaryButton' name='Create sandbox' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:45:13.239Z]   B5-04-create-consent: approved
+[03:45:16.468Z] SHOT B5-05-after-create-approve.png 1800x1200 PrintWindow=True
+[03:46:42.304Z] B5 post-create: PageTitle='Agent Sandboxes'
+[03:46:42.552Z] SHOT B5-06-after-create-failed.png 1800x1200 PrintWindow=True
+[03:46:42.633Z]   TEXT: PodWin
+[03:46:42.638Z]   TEXT: WSLc container manager
+[03:46:42.641Z]   TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:46:42.647Z]   TEXT: Agent Sandboxes
+[03:46:42.650Z]   TEXT: Local agents, sandboxes, and MCP.
+[03:46:42.654Z]   TEXT: Informational icon
+[03:46:42.655Z]   TEXT: WSLc is newer than tested
+[03:46:42.662Z]   TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:46:42.665Z]   TEXT: Agent connection
+[03:46:42.669Z]   TEXT: MCP on
+[03:46:42.673Z]   TEXT: Disable MCP
+[03:46:42.675Z]   TEXT: Copy client config
+[03:46:42.679Z]   TEXT: Client configuration for this launch
+[03:46:42.681Z]   TEXT: MCP endpoint
+[03:46:42.683Z]   TEXT: Client configuration copied.
+[03:46:42.686Z]   TEXT: Owned sandboxes
+[03:46:42.686Z]   TEXT: Refresh registry
+[03:46:44.966Z] SHOT B2-09-flyout-after-session-ended.png 1800x1200 PrintWindow=True
+[03:46:45.005Z]   B2 later: [Text] id='SessionFlyoutStatusBadge' name='Detached � Stopped' enabled=True help='' status=''
+[03:46:45.015Z]   B2 later: [Text] id='OwnedSessionStatusText' name='PodWin keeps this stopped session until you close PodWin, and its disks are retained. Reopen PodWin and choose Reconnect to use it again.' enabled=True help='' status=''
+[03:46:45.038Z]   B2 later: <null>
+[03:46:45.046Z]   B2 later: [ComboBox] id='SessionPicker' name='No external WSLc sessions discovered' enabled=False help='No external WSLc sessions discovered' status=''
+[03:48:18.379Z] SHOT B5-10-attempt2-create-consent.png 1800x1200 PrintWindow=True
+[03:48:18.446Z]   B5-10-attempt2-create-consent TEXT: Create a sandbox for a local agent?
+[03:48:18.446Z]   B5-10-attempt2-create-consent TEXT: Requested by
+[03:48:18.456Z]   B5-10-attempt2-create-consent TEXT: A local agent over MCP
+[03:48:18.458Z]   B5-10-attempt2-create-consent TEXT: Sandbox ID
+[03:48:18.465Z]   B5-10-attempt2-create-consent TEXT: 603c97b1-99c9-4b6b-8b55-5db1e7f689c8
+[03:48:18.465Z]   B5-10-attempt2-create-consent TEXT: Container
+[03:48:18.465Z]   B5-10-attempt2-create-consent TEXT: not created
+[03:48:18.478Z]   B5-10-attempt2-create-consent TEXT: Image
+[03:48:18.481Z]   B5-10-attempt2-create-consent TEXT: alpine:latest
+[03:48:18.481Z]   B5-10-attempt2-create-consent TEXT: Resources
+[03:48:18.481Z]   B5-10-attempt2-create-consent TEXT: 2 CPUs � 2048 MiB
+[03:48:18.481Z]   B5-10-attempt2-create-consent TEXT: Allowed hosts
+[03:48:18.495Z]   B5-10-attempt2-create-consent TEXT: None (deny-all)
+[03:48:18.498Z]   B5-10-attempt2-create-consent TEXT: Timeouts
+[03:48:18.498Z]   B5-10-attempt2-create-consent TEXT: 900 seconds TTL � 60 seconds per command
+[03:48:18.498Z]   B5-10-attempt2-create-consent TEXT: Output
+[03:48:18.498Z]   B5-10-attempt2-create-consent TEXT: 65536 bytes per command � 4 MB total
+[03:48:18.498Z]   B5-10-attempt2-create-consent TEXT: Token budget
+[03:48:18.512Z]   B5-10-attempt2-create-consent TEXT: disabled (usage unavailable)
+[03:48:18.515Z]   B5-10-attempt2-create-consent TEXT: TTL or an observed token-budget limit automatically stops the owned workload. When the output budget is spent, later commands are refused; the sandbox keeps running until TTL, Kill Switch, or Destroy. Cancellation may leave an uncertain outcome. Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
+[03:48:18.519Z]   B5-10-attempt2-create-consent TEXT: PodWin
+[03:48:18.519Z]   B5-10-attempt2-create-consent TEXT: WSLc container manager
+[03:48:18.519Z]   B5-10-attempt2-create-consent TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:48:18.519Z]   B5-10-attempt2-create-consent TEXT: Agent Sandboxes
+[03:48:18.530Z]   B5-10-attempt2-create-consent TEXT: Local agents, sandboxes, and MCP.
+[03:48:18.531Z]   B5-10-attempt2-create-consent TEXT: Informational icon
+[03:48:18.533Z]   B5-10-attempt2-create-consent TEXT: WSLc is newer than tested
+[03:48:18.533Z]   B5-10-attempt2-create-consent TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:48:18.533Z]   B5-10-attempt2-create-consent TEXT: Agent connection
+[03:48:18.546Z]   B5-10-attempt2-create-consent TEXT: MCP on
+[03:48:18.579Z]   B5-10-attempt2-create-consent primary: [Button] id='PrimaryButton' name='Create sandbox' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:48:18.598Z]   B5-10-attempt2-create-consent: approved
+[03:48:21.849Z] SHOT B5-11-attempt2-after-create-approve.png 1800x1200 PrintWindow=True
+[03:48:51.342Z] NAV NavigateAgentSandboxes -> PageTitle='Agent Sandboxes'
+[03:48:51.572Z] SHOT B5-16-before-mcp-disable.png 1800x1200 PrintWindow=True
+[03:48:51.575Z] B5: click AgentMcpDisable
+[03:48:54.668Z]   no prompt on disable
+[03:48:54.792Z] SHOT B5-17-mcp-disabled.png 1800x1200 PrintWindow=True
+[03:48:54.817Z]   [Text] id='AgentMcpBadge' name='MCP off' enabled=True help='' status=''
+[03:48:54.831Z]   [Button] id='AgentMcpEnable' name='Enable MCP for this launch for local agents, with confirmation' enabled=True help='' status=''
+[03:48:54.850Z]   <null>
+[03:48:54.867Z]   <null>
+[03:49:28.411Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:49:29.272Z]   (picker select exception ignored: Exception calling "Select" with "0" argument(s): "Unrecognized error.")
+[03:49:31.866Z]   appearance picker now: [ComboBox] id='SettingsAppearancePicker' name='Appearance' enabled=True help='' status=''
+[03:49:34.979Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:49:36.173Z] SHOT B8-01-light-100-containers.png 1800x1200 PrintWindow=True
+[03:49:39.217Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:49:41.161Z] SHOT B8-01-light-100-settings-about.png 1800x1200 PrintWindow=True
+[03:49:41.280Z]   B8-01-light-100 TEXT: WSLc container manager
+[03:49:41.285Z]   B8-01-light-100 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:49:41.289Z]   B8-01-light-100 TEXT: WSLc is newer than tested
+[03:49:41.293Z]   B8-01-light-100 TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:49:41.300Z]   B8-01-light-100 TEXT: Version 1.4.1.0 � Microsoft Store
+[03:49:41.305Z]   B8-01-light-100 TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:49:41.309Z]   B8-01-light-100 TEXT: Microsoft WSLc setup
+[03:49:41.314Z]   B8-01-light-100 TEXT: Microsoft Store
+[03:49:46.513Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:49:47.273Z]   (picker select exception ignored: Exception calling "Select" with "0" argument(s): "Unrecognized error.")
+[03:49:49.814Z]   appearance picker now: [ComboBox] id='SettingsAppearancePicker' name='Appearance' enabled=True help='' status=''
+[03:49:52.871Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:49:54.111Z] SHOT B8-02-dark-100-containers.png 1800x1200 PrintWindow=True
+[03:49:57.184Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:49:59.176Z] SHOT B8-02-dark-100-settings-about.png 1800x1200 PrintWindow=True
+[03:49:59.254Z]   B8-02-dark-100 TEXT: WSLc container manager
+[03:49:59.259Z]   B8-02-dark-100 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:49:59.263Z]   B8-02-dark-100 TEXT: WSLc is newer than tested
+[03:49:59.268Z]   B8-02-dark-100 TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:49:59.275Z]   B8-02-dark-100 TEXT: Version 1.4.1.0 � Microsoft Store
+[03:49:59.278Z]   B8-02-dark-100 TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:49:59.281Z]   B8-02-dark-100 TEXT: Microsoft WSLc setup
+[03:49:59.285Z]   B8-02-dark-100 TEXT: Microsoft Store
+[03:50:04.605Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:50:07.942Z]   appearance picker now: [ComboBox] id='SettingsAppearancePicker' name='Appearance' enabled=True help='' status=''
+[03:50:28.666Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:50:28.773Z] picker: [ComboBox] id='SettingsAppearancePicker' name='Appearance' enabled=True help='' status='' patterns=SelectionPatternIdentifiers.Pattern,ExpandCollapsePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern,ItemContainerPatternIdentifiers.Pattern
+[03:50:29.834Z]   child: [ControlType.ListItem] name='Use Windows setting' patterns=SelectionItemPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern,VirtualizedItemPatternIdentifiers.Pattern
+[03:50:29.847Z]   child: [ControlType.Text] name='Use Windows setting' patterns=TextPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+[03:50:29.854Z]   child: [ControlType.ListItem] name='Light' patterns=SelectionItemPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern,VirtualizedItemPatternIdentifiers.Pattern
+[03:50:29.859Z]   child: [ControlType.Text] name='Light' patterns=TextPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+[03:50:29.866Z]   child: [ControlType.ListItem] name='Dark' patterns=SelectionItemPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern,VirtualizedItemPatternIdentifiers.Pattern
+[03:50:29.871Z]   child: [ControlType.Text] name='Dark' patterns=TextPatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+[03:50:29.875Z]   child: [ControlType.Button] name='Close' patterns=InvokePatternIdentifiers.Pattern,ScrollItemPatternIdentifiers.Pattern
+[03:50:29.977Z]   Select() threw: Unrecognized error.
+[03:50:33.050Z]   picker selection now: Light
+[03:50:50.217Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:50:54.222Z]   appearance picker selection: Light
+[03:50:57.371Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:50:58.683Z] SHOT B8-01-light-100-containers.png 1800x1200 PrintWindow=True
+[03:51:01.748Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:51:03.754Z] SHOT B8-01-light-100-settings-about.png 1800x1200 PrintWindow=True
+[03:51:03.800Z]   B8-01-light-100 TEXT: WSLc container manager
+[03:51:03.808Z]   B8-01-light-100 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:51:03.811Z]   B8-01-light-100 TEXT: WSLc is newer than tested
+[03:51:03.820Z]   B8-01-light-100 TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:51:03.829Z]   B8-01-light-100 TEXT: Version 1.4.1.0 � Microsoft Store
+[03:51:03.836Z]   B8-01-light-100 TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:51:03.838Z]   B8-01-light-100 TEXT: Microsoft WSLc setup
+[03:51:03.843Z]   B8-01-light-100 TEXT: Microsoft Store
+[03:51:09.160Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:51:10.182Z]   (Select() threw 'Unrecognized error.'; verifying selection)
+[03:51:13.264Z]   appearance picker selection: Dark
+[03:51:16.348Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:51:17.548Z] SHOT B8-02-dark-100-containers.png 1800x1200 PrintWindow=True
+[03:51:20.590Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:51:22.608Z] SHOT B8-02-dark-100-settings-about.png 1800x1200 PrintWindow=True
+[03:51:22.655Z]   B8-02-dark-100 TEXT: WSLc container manager
+[03:51:22.665Z]   B8-02-dark-100 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:51:22.672Z]   B8-02-dark-100 TEXT: WSLc is newer than tested
+[03:51:22.675Z]   B8-02-dark-100 TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:51:22.678Z]   B8-02-dark-100 TEXT: Version 1.4.1.0 � Microsoft Store
+[03:51:22.683Z]   B8-02-dark-100 TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:51:22.686Z]   B8-02-dark-100 TEXT: Microsoft WSLc setup
+[03:51:22.692Z]   B8-02-dark-100 TEXT: Microsoft Store
+[03:51:27.900Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:51:28.818Z]   (Select() threw 'Unrecognized error.'; verifying selection)
+[03:51:31.842Z]   appearance picker selection: Use Windows setting
+[03:51:44.064Z] B8 HC: original flags=126
+[03:51:44.465Z]   SPI_SETHIGHCONTRAST flags=127 ok=True err=1460
+[03:51:50.499Z]   HC on flags=127
+[03:51:53.568Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:51:54.796Z] SHOT B8-03-high-contrast-containers.png 1800x1200 PrintWindow=True
+[03:51:57.877Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:51:59.862Z] SHOT B8-03-high-contrast-settings-about.png 1800x1200 PrintWindow=True
+[03:51:59.933Z]   B8-03-high-contrast TEXT: WSLc container manager
+[03:51:59.950Z]   B8-03-high-contrast TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:51:59.950Z]   B8-03-high-contrast TEXT: WSLc is newer than tested
+[03:51:59.958Z]   B8-03-high-contrast TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:51:59.965Z]   B8-03-high-contrast TEXT: Version 1.4.1.0 � Microsoft Store
+[03:51:59.967Z]   B8-03-high-contrast TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:51:59.972Z]   B8-03-high-contrast TEXT: Microsoft WSLc setup
+[03:51:59.980Z]   B8-03-high-contrast TEXT: Microsoft Store
+[03:52:00.322Z]   SPI_SETHIGHCONTRAST flags=126 ok=True err=1460
+[03:52:04.339Z]   HC restored flags=126
+[03:52:04.412Z]   HC scheme reg=''
+[03:52:21.931Z] B8-close1 close: Close-Window pid=8996
+[03:52:22.913Z] SHOT B8-close1-exit-dialog.png 1800x1200 PrintWindow=True
+[03:52:22.985Z]   EXIT DIALOG TEXT: Close PodWin and release its session?
+[03:52:22.990Z]   EXIT DIALOG TEXT: Session
+[03:52:22.992Z]   EXIT DIALOG TEXT: podwin-arm64-qual
+[03:52:22.995Z]   EXIT DIALOG TEXT: Session ID
+[03:52:22.999Z]   EXIT DIALOG TEXT: 3
+[03:52:23.001Z]   EXIT DIALOG TEXT: This session is stopped. Closing releases PodWin's ownership of it. Disks are retained. External sessions are not terminated.
+[03:52:23.004Z]   EXIT DIALOG TEXT: PodWin
+[03:52:23.006Z]   EXIT DIALOG TEXT: WSLc container manager
+[03:52:23.010Z]   EXIT DIALOG TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:52:23.014Z]   EXIT DIALOG TEXT: Settings
+[03:52:23.017Z]   EXIT DIALOG TEXT: Appearance, sandbox defaults, updates, and privacy.
+[03:52:23.019Z]   EXIT DIALOG TEXT: Informational icon
+[03:52:23.050Z]   exit dialog primary: [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:52:33.519Z] B8-close1: click [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''
+[03:52:34.213Z]   PodWin running after release: False (1s)
+[03:52:47.119Z] B8-200 launch: Start-Process shell:AppsFolder\MightyB.PodWin_d0y5j9g26c5nc!App
+[03:52:47.626Z] PodWin pid=9232
+[03:52:58.821Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:53:00.082Z] SHOT B8-04-text-200-containers.png 1800x1200 PrintWindow=True
+[03:53:03.190Z] NAV NavigateSettings -> PageTitle='Settings'
+[03:53:05.161Z] SHOT B8-04-text-200-settings-about.png 1800x1200 PrintWindow=True
+[03:53:05.217Z]   B8-04-text-200 TEXT: WSLc container manager
+[03:53:05.225Z]   B8-04-text-200 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:53:05.229Z]   B8-04-text-200 TEXT: WSLc is newer than tested
+[03:53:05.233Z]   B8-04-text-200 TEXT: WSLc 3.1.0.0 is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.
+[03:53:05.239Z]   B8-04-text-200 TEXT: MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).
+[03:53:05.244Z]   B8-04-text-200 TEXT: Microsoft WSLc setup
+[03:53:05.295Z]   200 TEXT: PodWin
+[03:53:05.302Z]   200 TEXT: WSLc container manager
+[03:53:05.307Z]   200 TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:53:05.312Z]   200 TEXT: Settings
+[03:53:05.316Z]   200 TEXT: Appearance, sandbox defaults, updates, and privacy.
+[03:53:05.318Z]   200 TEXT: Informational icon
+[03:53:26.404Z] NAV NavigateContainers -> PageTitle='Containers'
+[03:53:27.501Z]   B8-200 scroll: [ControlType.Pane] id='MenuItemsScrollViewer' vScrollable=False vView=100 vPct=-1 rect=747,534,599,881
+[03:53:27.504Z]   B8-200 scroll: [ControlType.Pane] id='FooterItemsScrollViewer' vScrollable=False vView=100 vPct=-1 rect=747,1516,599,120
+[03:53:27.510Z]   B8-200 scroll: [ControlType.Pane] id='ShellActionNotices' vScrollable=False vView=100 vPct=-1 rect=1384,713,1103,331
+[03:53:27.513Z]   B8-200 scroll: [ControlType.Pane] id='FirstRunSetupScrollViewer' vScrollable=True vView=54.9 vPct=0 rect=1410,1094,1052,342
+[03:53:27.517Z]   B8-200 scroll: [ControlType.Pane] id='ContainersPageViewport' vScrollable=True vView=50.7 vPct=0 rect=1384,1463,1103,74
+[03:53:27.529Z]   B8-200 FirstRunSessionStatus offscreen=True rect=Empty name='A retained PodWin session is available.'
+[03:53:27.541Z]   B8-200 FirstRunSessionAction offscreen=True rect=Empty name='Reconnect'
+[03:53:27.552Z]   B8-200 FirstRunConnectedStatus offscreen=True rect=Empty name='Connect after the PodWin session is ready.'
+[03:53:28.839Z] SHOT B8-04-text-200-containers-scrolled.png 1800x1200 PrintWindow=True
+[03:53:28.849Z]   scrolled to bottom
+[03:53:39.303Z] B8-close2 close: Close-Window pid=9232
+[03:53:39.953Z]   exited after 1s
+[03:53:54.948Z] B2R launch: Start-Process shell:AppsFolder\MightyB.PodWin_d0y5j9g26c5nc!App
+[03:53:55.471Z] PodWin pid=17108
+[03:54:03.789Z] SHOT B2R-01-relaunch-retained.png 1800x1200 PrintWindow=True
+[03:54:03.842Z] B2R: first-run action: [Button] id='FirstRunSessionAction' name='Reconnect' enabled=True help='' status=''; status: [Text] id='FirstRunSessionStatus' name='A retained PodWin session is available.' enabled=True help='' status=''
+[03:54:05.144Z] SHOT B2R-02-reconnect-consent.png 1800x1200 PrintWindow=True
+[03:54:05.185Z]   CONSENT TEXT: Reconnect & connect to 'podwin-arm64-qual'?
+[03:54:05.200Z]   CONSENT TEXT: Session
+[03:54:05.202Z]   CONSENT TEXT: podwin-arm64-qual
+[03:54:05.202Z]   CONSENT TEXT: CPUs
+[03:54:05.208Z]   CONSENT TEXT: 2
+[03:54:05.211Z]   CONSENT TEXT: Memory
+[03:54:05.214Z]   CONSENT TEXT: 2048 MiB
+[03:54:05.217Z]   CONSENT TEXT: PodWin will, in order:
+1. reopen the retained private PodWin WSLc session;
+2. verify that the exact session is running;
+3. read its container, image, and volume inventory.
+Reopening can start its VM and consume CPU, memory, and disk space on this PC. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.
+[03:54:05.217Z]   CONSENT TEXT: PodWin
+[03:54:05.225Z]   CONSENT TEXT: WSLc container manager
+[03:54:05.228Z]   CONSENT TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:54:05.233Z]   CONSENT TEXT: Containers
+[03:54:05.233Z]   CONSENT TEXT: Inspect containers and logs.
+[03:54:05.239Z]   CONSENT TEXT: Informational icon
+[03:54:05.260Z]   consent primary: [Button] id='PrimaryButton' name='Reconnect & connect' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:54:05.269Z] B2R: approved reconnect
+[03:54:05.303Z]   +0s status='WSLc session details: Retained PodWin session available' | firstrun='Waiting for your confirmation.'
+[03:54:06.322Z]   +1s status='WSLc session details: Session state unknown' | firstrun='Your PodWin session started. Check its state to continue.'
+[03:54:10.585Z] SHOT B2R-03-after-reconnect.png 1800x1200 PrintWindow=True
+[03:54:12.788Z] SHOT B2R-04-flyout-after-reconnect.png 1800x1200 PrintWindow=True
+[03:54:12.803Z]   B2R flyout: [Text] id='SessionFlyoutStatusBadge' name='Detached � State unknown' enabled=True help='' status=''
+[03:54:12.812Z]   B2R flyout: [Text] id='OwnedSessionStatusText' name='PodWin could not confirm the outcome. The session state is unknown.' enabled=True help='' status=''
+[03:54:12.822Z]   B2R flyout: [Text] id='OwnedSessionRecoveryText' name='PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.' enabled=True help='' status=''
+[03:54:12.831Z]   B2R flyout: [ComboBox] id='SessionPicker' name='No external WSLc sessions discovered' enabled=False help='No external WSLc sessions discovered' status=''
+[03:55:11.483Z] TD-close close: Close-Window pid=17108
+[03:55:13.133Z] SHOT TD-close-exit-dialog.png 1800x1200 PrintWindow=True
+[03:55:13.181Z]   EXIT DIALOG TEXT: Close PodWin and release its session?
+[03:55:13.187Z]   EXIT DIALOG TEXT: Session
+[03:55:13.191Z]   EXIT DIALOG TEXT: podwin-arm64-qual
+[03:55:13.195Z]   EXIT DIALOG TEXT: Session ID
+[03:55:13.197Z]   EXIT DIALOG TEXT: 3
+[03:55:13.200Z]   EXIT DIALOG TEXT: Closing releases PodWin's ownership of this session and may interrupt its workloads. Helper reads finish before release. Disks are retained. External sessions are not terminated. Background workload continuation is not guaranteed.
+[03:55:13.203Z]   EXIT DIALOG TEXT: PodWin
+[03:55:13.205Z]   EXIT DIALOG TEXT: WSLc container manager
+[03:55:13.206Z]   EXIT DIALOG TEXT: WSLc 3.1.0.0 � Microsoft Store
+[03:55:13.210Z]   EXIT DIALOG TEXT: Containers
+[03:55:13.213Z]   EXIT DIALOG TEXT: Inspect containers and logs.
+[03:55:13.214Z]   EXIT DIALOG TEXT: Warning icon
+[03:55:13.236Z]   exit dialog primary: [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''; close: [Button] id='CloseButton' name='Cancel' enabled=True help='' status=''
+[03:55:24.490Z] B8-close1: click [Button] id='PrimaryButton' name='Release and close' enabled=True help='' status=''
+[03:55:25.176Z]   PodWin running after release: False (1s)
+
+## B5 MCP agent transcript, attempt 1 (stdio JSON-RPC to podwin-mcp.exe)
+[03:44:03.331Z] sidecar started pid=15956
+[03:44:03.367Z] >> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{},"protocolVersion":"2025-06-18","clientInfo":{"version":"1.0","name":"podwin-arm64-qual-run3"}}}
+[03:44:03.581Z] << {"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"tools":{}},"serverInfo":{"name":"PodWin","version":"1.4.1"}},"id":1,"jsonrpc":"2.0"}
+[03:44:03.606Z] >> {"method":"notifications/initialized","jsonrpc":"2.0"}
+[03:44:03.618Z] >> {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+[03:44:03.646Z] << {"result":{"tools":[{"name":"create_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["image"],"properties":{"image":{"type":"string","minLength":1,"maxLength":512},"cpu_count":{"type":"integer","minimum":1,"maximum":64},"memory_size_mb":{"type":"integer","minimum":256,"maximum":65536},"allowed_hosts":{"type":"array","maxItems":64,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":254}},"runtime_ttl_seconds":{"type":"integer","minimum":1,"maximum":86400},"command_timeout_seconds":{"type":"integer","minimum":1,"maximum":300},"output_limit_bytes":{"type":"integer","minimum":1,"maximum":1048576},"output_budget_bytes":{"type":"integer","minimum":1,"maximum":67108864},"token_budget":{"type":["integer","null"],"minimum":1,"maximum":1000000}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}},{"name":"exec_command","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","command"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"command":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"string"}}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["exit_code","stdout","stderr","output_truncated"],"properties":{"exit_code":{"type":"integer"},"stdout":{"type":"string"},"stderr":{"type":"string"},"output_truncated":{"type":"boolean"},"stdout_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"stderr_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"output_budget":{"type":["object","null"],"additionalProperties":false,"required":["limit_bytes","used_bytes","remaining_bytes"],"properties":{"limit_bytes":{"type":"integer","minimum":0},"used_bytes":{"type":"integer","minimum":0},"remaining_bytes":{"type":"integer","minimum":0}}}}}},{"name":"list_sandboxes","inputSchema":{"type":"object","additionalProperties":false,"properties":{}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandboxes"],"properties":{"sandboxes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}}}}},{"name":"destroy_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id"],"properties":{"sandbox_id":{"type":"string","format":"uuid"}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","destroyed"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"destroyed":{"type":"boolean","const":true}}}}]},"id":2,"jsonrpc":"2.0"}
+[03:44:03.661Z] tools: create_sandbox, exec_command, list_sandboxes, destroy_sandbox
+[03:44:03.666Z] >> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"arguments":{},"name":"list_sandboxes"}}
+[03:44:03.816Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandboxes\u0022:[]}"}],"structuredContent":{"sandboxes":[]}},"id":3,"jsonrpc":"2.0"}
+[03:44:03.819Z] >> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"arguments":{"image":"alpine:latest","runtime_ttl_seconds":900,"command_timeout_seconds":60},"name":"create_sandbox"}}
+[03:45:13.721Z] << {"result":{"content":[{"type":"text","text":"SandboxOperationFailed"}],"isError":true},"id":4,"jsonrpc":"2.0"}
+[03:45:13.747Z] create isError=True sandbox_id=
+[03:45:13.774Z] sidecar exit=0
+[03:45:13.781Z] stderr: 
+
+## B5 MCP agent transcript, attempt 2 (one re-attempt after the external WSL Service restart; not a loop)
+[03:48:16.645Z] sidecar started pid=19916
+[03:48:16.681Z] >> {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"podwin-arm64-qual-run3-attempt2","version":"1.0"}}}
+[03:48:16.892Z] << {"result":{"protocolVersion":"2025-11-25","capabilities":{"logging":{},"tools":{}},"serverInfo":{"name":"PodWin","version":"1.4.1"}},"id":1,"jsonrpc":"2.0"}
+[03:48:16.928Z] >> {"jsonrpc":"2.0","method":"notifications/initialized"}
+[03:48:16.957Z] >> {"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}
+[03:48:16.992Z] << {"result":{"tools":[{"name":"create_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["image"],"properties":{"image":{"type":"string","minLength":1,"maxLength":512},"cpu_count":{"type":"integer","minimum":1,"maximum":64},"memory_size_mb":{"type":"integer","minimum":256,"maximum":65536},"allowed_hosts":{"type":"array","maxItems":64,"uniqueItems":true,"items":{"type":"string","minLength":1,"maxLength":254}},"runtime_ttl_seconds":{"type":"integer","minimum":1,"maximum":86400},"command_timeout_seconds":{"type":"integer","minimum":1,"maximum":300},"output_limit_bytes":{"type":"integer","minimum":1,"maximum":1048576},"output_budget_bytes":{"type":"integer","minimum":1,"maximum":67108864},"token_budget":{"type":["integer","null"],"minimum":1,"maximum":1000000}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}},{"name":"exec_command","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","command"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"command":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"string"}}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["exit_code","stdout","stderr","output_truncated"],"properties":{"exit_code":{"type":"integer"},"stdout":{"type":"string"},"stderr":{"type":"string"},"output_truncated":{"type":"boolean"},"stdout_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"stderr_accounting":{"type":["object","null"],"additionalProperties":false,"required":["observed_bytes","head_bytes","tail_bytes","retained_bytes","marker_bytes","delivered_bytes","omitted_bytes","truncated"],"properties":{"observed_bytes":{"type":"integer","minimum":0},"head_bytes":{"type":"integer","minimum":0},"tail_bytes":{"type":"integer","minimum":0},"retained_bytes":{"type":"integer","minimum":0},"marker_bytes":{"type":"integer","minimum":0},"delivered_bytes":{"type":"integer","minimum":0},"omitted_bytes":{"type":"integer","minimum":0},"truncated":{"type":"boolean"}}},"output_budget":{"type":["object","null"],"additionalProperties":false,"required":["limit_bytes","used_bytes","remaining_bytes"],"properties":{"limit_bytes":{"type":"integer","minimum":0},"used_bytes":{"type":"integer","minimum":0},"remaining_bytes":{"type":"integer","minimum":0}}}}}},{"name":"list_sandboxes","inputSchema":{"type":"object","additionalProperties":false,"properties":{}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandboxes"],"properties":{"sandboxes":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["sandbox_id","container_id","state","created_at","expires_at","tokens_used"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"container_id":{"type":"string"},"state":{"type":"string","enum":["unknown","running","stopping","stopped","destroyed"]},"created_at":{"type":"string","format":"date-time"},"expires_at":{"type":"string","format":"date-time"},"tokens_used":{"type":["integer","null"]}}}}}}},{"name":"destroy_sandbox","inputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id"],"properties":{"sandbox_id":{"type":"string","format":"uuid"}}},"outputSchema":{"type":"object","additionalProperties":false,"required":["sandbox_id","destroyed"],"properties":{"sandbox_id":{"type":"string","format":"uuid"},"destroyed":{"type":"boolean","const":true}}}}]},"id":2,"jsonrpc":"2.0"}
+[03:48:17.006Z] tools: create_sandbox, exec_command, list_sandboxes, destroy_sandbox
+[03:48:17.011Z] >> {"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_sandboxes","arguments":{}}}
+[03:48:17.108Z] << {"result":{"content":[{"type":"text","text":"{\u0022sandboxes\u0022:[]}"}],"structuredContent":{"sandboxes":[]}},"id":3,"jsonrpc":"2.0"}
+[03:48:17.113Z] >> {"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"create_sandbox","arguments":{"image":"alpine:latest","runtime_ttl_seconds":900,"command_timeout_seconds":60}}}
+[03:48:19.072Z] << {"result":{"content":[{"type":"text","text":"SandboxOperationFailed"}],"isError":true},"id":4,"jsonrpc":"2.0"}
+[03:48:19.094Z] create isError=True sandbox_id=
+[03:48:19.123Z] sidecar exit=0
+[03:48:19.128Z] stderr: 
+
+## Read-only host virtualization reads (captured 03:54:24Z-03:55:00Z, verbatim)
+### CLI VM-start probe on the disposable session only (read-only inventory; PodWin had just reopened podwin-arm64-qual ID 3)
+probe start 03:54:24.598Z: wslc --session podwin-arm64-qual image list --format json
+elapsed=702ms state=Completed
+exit=1
+The operation could not be started because a required feature is not installed. 
+Error code: HCS_E_SERVICE_NOT_AVAILABLE
+If this error was unexpected, please consider searching for existing issues or filing a new issue at https://github.com/microsoft/WSL/issues
+vm processes seen during probe: 
+--- storage (PodWin.Sessions.Store\storage) after probe: empty (no storage.vhdx)
+
+### Win32_ComputerSystem
+HypervisorPresent=True
+
+### Get-Service
+vmcompute: not present
+hns: not present
+vmms: not present
+WSLService status=Running start=Automatic
+
+### Win32_OptionalFeature (1=Enabled,2=Disabled,3=Absent)
+VirtualMachinePlatform InstallState=1
+Microsoft-Windows-Subsystem-Linux InstallState=2
+Microsoft-Hyper-V-All InstallState=2
+HypervisorPlatform InstallState=2
+Containers InstallState=2
+
+### wsl --status
+Default Version: 2
+WSL1 is not supported with your current machine configuration.
+Please enable the "Windows Subsystem for Linux" optional component to use WSL1.
+WSL2 is unable to start since virtualization is not enabled on this machine.
+Please ensure the "Virtual Machine Platform" optional component is enabled and virtualization is turned on in your computer's firmware settings.
+
+Enable "Virtual Machine Platform" by running: wsl.exe --install --no-distribution
+
+For information please visit https://aka.ms/enablevirtualization
+
+## Application event log, 2026-12-16 03:38-03:47Z (WSL/RestartManager/MsiInstaller entries, verbatim; Security-SPP entries omitted)
+03:42:34.375Z MsiInstaller id=1040 Beginning a Windows Installer transaction: C:\Windows\SoftwareDistribution\Download\91d6fc59d37f205b\MDE.WSL_arm64_2.26.1102.1.msi. Client Process Id: 2832.
+03:43:34.141Z Microsoft-Windows-RestartManager id=10000 Starting session 0 - 2026-12-16T03:43:34.140030600Z.
+03:43:34.643Z Microsoft-Windows-RestartManager id=10000 Starting session 0 - 2026-12-16T03:43:34.639733200Z.
+03:43:35.290Z Microsoft-Windows-RestartManager id=10002 Shutting down application or service 'WSL Service'.
+03:43:49.563Z MsiInstaller id=11707 Product: Microsoft Defender for Endpoint plug-in for WSL -- Installation completed successfully.
+03:43:49.563Z MsiInstaller id=1033 Windows Installer installed the product. Product Name: Microsoft Defender for Endpoint plug-in for WSL. Product Version: 2.26.1102.1. Product Language: 1033. Manufacturer: Microsoft Corporation. Installation success or error status: 0.
+03:43:51.671Z Microsoft-Windows-RestartManager id=10003 Restarting application or service 'WSL Service'.
+03:43:51.672Z Microsoft-Windows-RestartManager id=10001 Ending session 0 started 2026-12-16T03:43:34.140030600Z.
+03:43:51.713Z MsiInstaller id=1042 Ending a Windows Installer transaction: C:\Windows\SoftwareDistribution\Download\91d6fc59d37f205b\MDE.WSL_arm64_2.26.1102.1.msi. Client Process Id: 2832.
+03:43:51.764Z Microsoft-Windows-RestartManager id=10001 Ending session 0 started 2026-12-16T03:43:34.639733200Z.
+(No .NET Runtime, Application Error, or WER entries in this window.)
+
+## Read-only pending-servicing checks (captured ~03:58Z, verbatim)
+CBS RebootPending: True
+WU RebootRequired: False
+PendingFileRenameOperations present: True
+Last boot (UTC): 2026-12-15T17:27:47.0095810Z
+vmcompute service registry key present: False
+vmcompute.exe present: False
+HypervisorEnforcedCodeIntegrity/VBS: 2 (0=off,1=configured,2=running)
+
+## Code path that turned the HCS failure into "outcome unknown" (read from the probe SHA; no edits)
+- SessionPicker/first-run create -> SessionLaunchFlowViewModel.LaunchAsync (src/PodWin.App/SessionLaunchFlowViewModel.cs:325-414)
+  -> verify step ObserveAsync -> SessionLaunchCoordinator.ObserveAsync (src/PodWin.Core/SessionCoordination.cs:43-44)
+  -> OwnedSessionService.ObserveWithReadCoreAsync (src/PodWin.Core/OwnedSession.cs:452-485): DiscoverAsync ("wslc info --format json"),
+     then ReadInventoryAsync ("wslc --session <name> container list --all --no-trunc --format json", then "image list ...",
+     src/PodWin.Core/WslcClient.cs:35-54), then DiscoverAsync again, and only then ApplyObservation(Running).
+  -> A non-zero wslc exit raises WslcCommandException (an IOException, WslcClient.cs:3-7), which the flow maps to
+     SessionLaunchFlowState.OutcomeUnknown (SessionLaunchFlowViewModel.cs:385-394) -> "PodWin could not confirm the outcome. The session state is unknown."
+- The same read, issued once by hand against the same disposable session, returned exit=1 "HCS_E_SERVICE_NOT_AVAILABLE" (see above).
+  The watcher (150 ms poll) recorded wslc.exe pids 27556 and 20904 during create (03:38:40.44Z-03:38:40.96Z) with empty
+  command lines (exited before capture); their exact arguments are therefore not proven by this log.

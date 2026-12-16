@@ -1,0 +1,29 @@
+# Run 3 step 1b - Register the exact step-1 ARM64 Store MSIX (Developer Mode registration of the unpacked, unsigned package)
+UTC: 2026-12-16T03:36:48.7280122Z
+Package: %TEMP%\pwrb\artifacts\store\packages\PodWin.App_1.4.1.0_arm64_Test\PodWin.App_1.4.1.0_arm64.msix SHA-256 DC55FDF92B50187FEA391EDE5C97C0CE64C95D7259EC24CCD2CA08A1340BDCCF
+Pre-install Get-AppxPackage -Name MightyB.PodWin: not installed
+Developer Mode (AllowDevelopmentWithoutDevLicense): 1
+## makeappx: C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\arm64\makeappx.exe unpack /p <msix> /d %TEMP%\pwri /o
+
+Package extraction succeeded.
+
+exit=0
+## Add-AppxPackage -Register %TEMP%\pwri\AppxManifest.xml (non-elevated; no certificate install needed)
+Add-AppxPackage: success
+## Get-AppxPackage -Name MightyB.PodWin
+Name              : MightyB.PodWin
+Publisher         : CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166
+Architecture      : Arm64
+Version           : 1.4.1.0
+PackageFullName   : MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc
+PackageFamilyName : MightyB.PodWin_d0y5j9g26c5nc
+IsDevelopmentMode : True
+SignatureKind     : None
+Status            : Ok
+InstallLocation   : C:\Users\<user>\AppData\Local\Temp\pwri
+AUMID: MightyB.PodWin_d0y5j9g26c5nc!App
+PodWin.exe PE machine: 0xAA64 (ARM64)
+PodWin.dll SHA-256 E4147168E0FC6FDD2A01B5F6C8920CD749F660A5B06471D651BAA67450DD82E8
+PodWin.Core.dll SHA-256 19CA39C073FFA01E91D129AD735394334D258202D7E2226E2F72F0D16326F8E3
+PodWin.Presentation.dll SHA-256 B9D87FBACD4D466412D5BC9F3025EE1785FD263521374AFE41C4A416D7890FCF
+PodWin.McpServer.dll SHA-256 81B50E24640096FA3312760B8D0727644558206171B4DFA60D0F00A285471399

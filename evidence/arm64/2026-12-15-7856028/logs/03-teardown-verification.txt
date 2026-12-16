@@ -1,0 +1,107 @@
+# Run 3 teardown and baseline-integrity verification
+UTC: 2026-12-16T03:56:50.3830174Z
+Baseline: logs/00-baseline-sessions.txt (UTC 2026-12-16T03:33:50.5717864Z)
+
+## Teardown actions (in order)
+1. 03:55:11Z PodWin closed through the UI: "Close PodWin and release its session?" -> "Release and close" (screenshots/real-wslc/TD-close-exit-dialog.png). Diagnostics: ShutdownRequested ... ShutdownExitCompleted 03:55:24.921Z.
+2. 03:55:25Z wslcsession.exe pid=23208 (session podwin-arm64-qual, ID 3) exited together with PodWin pid=17108 (watcher log below). "wslc system session list" afterwards = header only. No CLI terminate was needed.
+3. Removal of run-created storage, package and layout:
+   === .podwin contents before removal (created by this run; absent at baseline 03:33:50Z)
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store <dir>
+     C:\Users\<user>\.podwin\PodWin.Sessions.Store <dir>
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\603c97b199c94b6b8b555db1e7f689c8 <dir>
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\8de90b4678ba422aa7cbf161e8930ff8 <dir>
+     C:\Users\<user>\.podwin\PodWin.Sessions.Store\owner-v2.json 411 bytes
+     C:\Users\<user>\.podwin\PodWin.Sessions.Store\storage <dir>
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\603c97b199c94b6b8b555db1e7f689c8\owner-v2.json 472 bytes
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\603c97b199c94b6b8b555db1e7f689c8\storage <dir>
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\8de90b4678ba422aa7cbf161e8930ff8\owner-v2.json 472 bytes
+     C:\Users\<user>\.podwin\PodWin.Sandboxes.Store\8de90b4678ba422aa7cbf161e8930ff8\storage <dir>
+   removed .podwin: exists now=False
+   === package before uninstall: MightyB.PodWin_1.4.1.0_arm64__d0y5j9g26c5nc Arch=Arm64 Dev=True
+   package after uninstall: ''
+   LocalState exists: False
+   deleted registered layout %TEMP%\pwri: exists now=False
+4. Watcher stopped (WATCH STOP 03:55:47Z).
+
+## Post-run reads vs baseline
+| Item | Baseline (03:33:50Z) | Post-run | Match |
+|---|---|---|---|
+| wsl --list --verbose | no installed distributions (exit=-1) | Windows Subsystem for Linux has no installed distributions. / exit=-1 | YES |
+| wslc system session list | header only | header only (exit=0) | YES |
+| wsl*/wslc*/vmmem*/vmwp*/PodWin* processes | wslservice pid=19776 | wslservice pid=10856 | YES - only wslservice; its pid changed because Windows Update's MDE-for-WSL install restarted 'WSL Service' at 03:43:35-03:43:51Z (see report) |
+| Get-AppxPackage *PodWin* | not installed | not installed | YES |
+| %USERPROFILE%\.podwin | absent | absent | YES |
+| Package LocalState | absent | absent | YES |
+| %LOCALAPPDATA%\wslc | absent | absent | YES |
+| %TEMP%\pwri (registered layout, created this run) | n/a | absent | YES |
+| AgentMcp named pipes | none | 0 | YES |
+| HighContrast Flags / scheme | 126 / '' | 126 / '' | YES |
+| TextScaleFactor | unset | unset | YES |
+| AppsUseLightTheme / SystemUsesLightTheme | 0 / 0 | 0 / 0 | YES |
+| Custom.theme SHA-256 | 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916 | 61E8DA5586B66C2DCD56005A3AC75C173A68AB498AE80DBE35DA9EFC8D891916 | YES |
+
+PodWin in-app Appearance was returned to "Use Windows setting" (settings.json Appearance=System, see 04-podwin-diagnostics/settings.json) before uninstall; uninstall then removed LocalState.
+MCP: disabled in the UI at 03:48:54Z (badge "MCP off", settings.json AgentSandboxes.Enabled=false, NetworkPolicy.AllowedHosts=[]); the package is now uninstalled.
+Pre-existing sessions touched: none. Baseline had zero distros and zero WSLc sessions; the only WSLc sessions during the run were PodWin-created: podwin-arm64-qual (ID 3, created 03:38:40Z, ended by the external WSL Service restart 03:43:34Z; reopened 03:54:05Z, ended at release 03:55:25Z) and two agent-sandbox sessions (03:45:13Z and 03:48:19Z, each ended within ~250 ms after the create failure).
+
+## Raw post-run reads
+### wsl --list --verbose
+Windows Subsystem for Linux has no installed distributions.
+You can resolve this by installing a distribution with the instructions below:
+
+Use 'wsl.exe --list --online' to list available distributions
+and 'wsl.exe --install <Distro>' to install.
+exit=-1
+### wslc system session list
+ID        Creator PID   Display Name
+exit=0
+
+## Full process watcher log (Win32_Process poll ~150 ms; redacted)
+WATCH START 2026-12-16T03:37:35.5915577Z (Win32_Process poll ~150 ms; names wsl*, wslc*, wslhost, wslrelay, wslservice, vmmem*, vmwp*, PodWin*)
+EXISTING pid=19776 ppid=2152 name=wslservice.exe cmd=
+NEW 2026-12-16T03:37:49.5700258Z pid=8996 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe" 
+NEW 2026-12-16T03:37:51.9427349Z pid=992 ppid=8996 name=wsl.exe cmd="C:\Windows\system32\wsl.exe" --version
+EXIT 2026-12-16T03:37:52.1799830Z pid=992 name=wsl.exe
+NEW 2026-12-16T03:37:58.9810343Z pid=16140 ppid=8996 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" info --format json
+EXIT 2026-12-16T03:37:59.1970695Z pid=16140 name=wslc.exe
+NEW 2026-12-16T03:38:40.2022336Z pid=16668 ppid=8996 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" info --format json
+NEW 2026-12-16T03:38:40.4309108Z pid=26980 ppid=2320 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+NEW 2026-12-16T03:38:40.4449342Z pid=27556 ppid=8996 name=wslc.exe cmd=
+EXIT 2026-12-16T03:38:40.4557906Z pid=16668 name=wslc.exe
+NEW 2026-12-16T03:38:40.6748170Z pid=20904 ppid=8996 name=wslc.exe cmd=
+EXIT 2026-12-16T03:38:40.6828439Z pid=27556 name=wslc.exe
+EXIT 2026-12-16T03:38:40.9635611Z pid=20904 name=wslc.exe
+NEW 2026-12-16T03:39:34.4640040Z pid=27452 ppid=14844 name=wslc.exe cmd=
+EXIT 2026-12-16T03:39:34.6720344Z pid=27452 name=wslc.exe
+NEW 2026-12-16T03:40:25.4683657Z pid=25704 ppid=8996 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" info --format json
+EXIT 2026-12-16T03:40:25.7456464Z pid=25704 name=wslc.exe
+EXIT 2026-12-16T03:43:34.9477943Z pid=26980 name=wslcsession.exe
+EXIT 2026-12-16T03:43:34.9499942Z pid=19776 name=wslservice.exe
+NEW 2026-12-16T03:43:49.8491129Z pid=10856 ppid=2152 name=wslservice.exe cmd=
+NEW 2026-12-16T03:44:03.5431790Z pid=15956 ppid=4984 name=PodWin.McpServer.exe cmd="C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe" --pipe PodWin.AgentMcp.Store.<redacted-pipe> --app-executable C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe
+NEW 2026-12-16T03:45:13.6437193Z pid=11476 ppid=2320 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+EXIT 2026-12-16T03:45:13.8688670Z pid=15956 name=PodWin.McpServer.exe
+EXIT 2026-12-16T03:45:13.8839866Z pid=11476 name=wslcsession.exe
+NEW 2026-12-16T03:48:16.7854037Z pid=19916 ppid=21032 name=PodWin.McpServer.exe cmd="C:\Users\<user>\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe" --pipe PodWin.AgentMcp.Store.<redacted-pipe> --app-executable C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe
+NEW 2026-12-16T03:48:19.0171329Z pid=16668 ppid=2320 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+EXIT 2026-12-16T03:48:19.2380995Z pid=19916 name=PodWin.McpServer.exe
+EXIT 2026-12-16T03:48:19.2544798Z pid=16668 name=wslcsession.exe
+EXIT 2026-12-16T03:52:34.2320114Z pid=8996 name=PodWin.exe
+NEW 2026-12-16T03:52:34.6607765Z pid=11288 ppid=7416 name=wslc.exe cmd=
+EXIT 2026-12-16T03:52:34.8747471Z pid=11288 name=wslc.exe
+NEW 2026-12-16T03:52:47.4619851Z pid=9232 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe" 
+EXIT 2026-12-16T03:53:39.6287272Z pid=9232 name=PodWin.exe
+NEW 2026-12-16T03:53:55.2357836Z pid=17108 ppid=10740 name=PodWin.exe cmd="C:\Users\<user>\AppData\Local\Temp\pwri\PodWin.exe" 
+NEW 2026-12-16T03:53:56.5277781Z pid=25772 ppid=17108 name=wsl.exe cmd=
+NEW 2026-12-16T03:53:56.5431930Z pid=26328 ppid=25772 name=wsl.exe cmd=
+EXIT 2026-12-16T03:53:56.8300834Z pid=25772 name=wsl.exe
+EXIT 2026-12-16T03:53:56.8603027Z pid=26328 name=wsl.exe
+NEW 2026-12-16T03:54:05.7457478Z pid=23208 ppid=2320 name=wslcsession.exe cmd="C:\Program Files\WSL\wslcsession.exe" -Embedding
+NEW 2026-12-16T03:54:05.7677724Z pid=14716 ppid=17108 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" info --format json
+EXIT 2026-12-16T03:54:06.0230507Z pid=14716 name=wslc.exe
+NEW 2026-12-16T03:54:25.2733786Z pid=7964 ppid=28404 name=wslc.exe cmd="C:\Program Files\WSL\wslc.exe" --session podwin-arm64-qual image list --format json
+EXIT 2026-12-16T03:54:25.4935250Z pid=7964 name=wslc.exe
+EXIT 2026-12-16T03:55:25.0411235Z pid=23208 name=wslcsession.exe
+EXIT 2026-12-16T03:55:25.0558009Z pid=17108 name=PodWin.exe
+WATCH STOP 2026-12-16T03:55:47.8082359Z
