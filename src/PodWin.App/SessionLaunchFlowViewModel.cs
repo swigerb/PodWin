@@ -133,6 +133,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private SessionState state;
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
+    private bool sessionVmUnavailable;
     private string? storageFailureMessage;
     private string? repairableStoragePath;
     private bool consolidatedConnectAuthorized;
@@ -189,10 +190,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             : SessionPickerTextKey);
     public string? RepairableStoragePath => repairableStoragePath;
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
-    public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown
+    public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown && !sessionVmUnavailable
         ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
-    public string StatusText => FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
-        ? storageFailureMessage
+    public string StatusText =>
+        FlowState == SessionLaunchFlowState.OutcomeUnknown && sessionVmUnavailable
+            ? strings.GetString("SessionLaunchVmUnavailable")
+        : FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
+            ? storageFailureMessage
         : strings.GetString(FlowState switch
     {
         SessionLaunchFlowState.Ready => "SessionLaunchFlowReady",
@@ -363,6 +367,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 return SetFlowState(SessionLaunchFlowState.Canceled);
 
             stateUncertain = true;
+            sessionVmUnavailable = false;
             NotifyState();
             SetFlowState(SessionLaunchFlowState.Launching);
             var outcome = reconnect
@@ -404,6 +409,11 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 try
                 {
                     observed = await actions.ObserveAsync(target, cancellationToken);
+                }
+                catch (WslcCommandException exception) when (
+                    exception.FailureKind == WslcCommandFailureKind.SessionVirtualMachineUnavailable)
+                {
+                    return SetSessionVmUnavailable();
                 }
                 catch (Exception exception) when (
                     exception is InvalidOperationException or IOException)
@@ -500,6 +510,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             }
 
             stateUncertain = true;
+            sessionVmUnavailable = false;
             NotifyState();
             SetFlowState(action == SessionLaunchAction.Observe
                 ? SessionLaunchFlowState.Observing : SessionLaunchFlowState.Terminating);
@@ -520,6 +531,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 SessionState.Stopped => SessionLaunchFlowState.Stopped,
                 _ => SessionLaunchFlowState.OutcomeUnknown
             });
+        }
+        catch (WslcCommandException exception) when (
+            action == SessionLaunchAction.Observe &&
+            exception.FailureKind == WslcCommandFailureKind.SessionVirtualMachineUnavailable)
+        {
+            if (actions.State == SessionState.Stopped)
+                return SetStopped();
+            return SetSessionVmUnavailable();
         }
         catch (Exception ex) when (ex is InvalidOperationException or IOException or OperationCanceledException)
         {
@@ -610,6 +629,16 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         return true;
     }
 
+    private SessionLaunchFlowState SetSessionVmUnavailable()
+    {
+        state = SessionState.Unknown;
+        stateUncertain = true;
+        sessionVmUnavailable = true;
+        diagnostics?.Record(DiagnosticEvent.SessionVmUnavailable);
+        NotifyState();
+        return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
+    }
+
     private SessionLaunchFlowState SetFlowState(SessionLaunchFlowState value)
     {
         switch (value)
@@ -620,6 +649,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             // Only a definitive result clears it; a pending operation must not erase it.
             case SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped
                 or SessionLaunchFlowState.ReadyForObservation:
+                sessionVmUnavailable = false;
                 storageFailureMessage = null;
                 repairableStoragePath = null;
                 unresolvedFlow = null;

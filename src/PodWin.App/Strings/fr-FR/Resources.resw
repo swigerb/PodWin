@@ -204,6 +204,9 @@
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
     <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Si une session est détenue, choisissez Vérifier l'état pour la relire avec votre confirmation. Sinon, redémarrez PodWin et choisissez Reconnecter pour inspecter la session conservée avant de réessayer.</value>
   </data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve">
+    <value>WSLc n'a pas pu rendre disponible la machine virtuelle de cette session. PodWin n'a pas pu confirmer l'état de la session. Avant de réessayer, vérifiez que la fonctionnalité Windows Plateforme de machine virtuelle est activée et qu'aucune mise à jour ni aucun redémarrage Windows n'est en attente.</value>
+  </data>
   <data name="SessionLaunchCanceled" xml:space="preserve">
     <value>L'action a été annulée avant d'avoir commencé. PodWin n'a pas modifié la session.</value>
   </data>

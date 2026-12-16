@@ -203,6 +203,9 @@
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
     <value>PodWin は、セッションが実行中か停止済みかを推測しません。セッションが保持されている場合は、[状態の確認] を選択して、確認に同意したうえで状態を取得し直してください。それ以外の場合は、PodWin を再起動して [再接続] を選び、保存されたセッションの状態を確認してからやり直してください。</value>
   </data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve">
+    <value>WSLc はこのセッションの仮想マシンを利用できる状態にできませんでした。PodWin はセッションの状態を確認できませんでした。もう一度試す前に、Windows の仮想マシン プラットフォームが有効で、保留中の更新または再起動がないことを確認してください。</value>
+  </data>
   <data name="SessionLaunchCanceled" xml:space="preserve">
     <value>操作は開始前にキャンセルされました。PodWin はセッションを変更していません。</value>
   </data>

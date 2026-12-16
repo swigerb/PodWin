@@ -68,6 +68,7 @@
   <data name="SessionLaunchTerminating" xml:space="preserve"><value>Terminating the confirmed session. Its state is unknown until the request finishes.</value></data>
   <data name="SessionLaunchOutcomeUnknown" xml:space="preserve"><value>PodWin could not confirm the outcome. The session state is unknown.</value></data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.</value></data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve"><value>WSLc could not make this session's virtual machine available. PodWin could not confirm the session state. Before trying again, check that Virtual Machine Platform is enabled and that Windows has no pending update or restart.</value></data>
   <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
   <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
   <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Not qualified on this PC. PodWin cannot create an owned session here, and nothing was started or kept.</value></data>

@@ -51,12 +51,15 @@ internal sealed class PodWinInventoryFailureFixture : IAsyncDisposable
     private readonly FakeRunner runner;
     private readonly PodWinInventoryFailureRoute route;
 
-    public PodWinInventoryFailureFixture(PodWinInventoryFailureRoute route)
+    public PodWinInventoryFailureFixture(
+        PodWinInventoryFailureRoute route, bool reconnect = false, string? failureStderr = null)
     {
         this.route = route;
         Request = new SessionCreationRequest(target.Name, 4, 4096);
-        runner = new FakeRunner(owner, Request.Name, route);
-        Service = new OwnedSessionService(new FakeStorage(), new FakeFactory(owner), new WslcClient(runner));
+        runner = new FakeRunner(owner, Request.Name, route,
+            failureStderr ?? $"0x80370102 HCS_E_SERVICE_NOT_AVAILABLE. {PrivateSentinel}");
+        Service = new OwnedSessionService(
+            new FakeStorage(reconnect ? target : null), new FakeFactory(owner), new WslcClient(runner));
         Launch = new SessionLaunchCoordinator(Service);
     }
 
@@ -87,12 +90,13 @@ internal sealed class PodWinInventoryFailureFixture : IAsyncDisposable
         public ISessionOwner Create(SessionCreationRequest request, string storagePath) => owner;
     }
 
-    private sealed class FakeStorage : ISessionStorage, ISessionStorageLease
+    private sealed class FakeStorage(RuntimeSession? expectedSession = null) : ISessionStorage, ISessionStorageLease
     {
         public string StoragePath => "private-storage";
-        public RuntimeSession? ExpectedSession { get; private set; }
+        public RuntimeSession? ExpectedSession { get; private set; } = expectedSession;
         public ISessionStorageLease CreateNew(SessionCreationRequest request) => this;
-        public ISessionStorageLease OpenExisting(SessionCreationRequest request) => throw new NotSupportedException();
+        public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
+            ExpectedSession is not null ? this : throw new IOException("No retained session.");
         public void MarkReady(RuntimeSession session) => ExpectedSession = session;
         public void Rebind(RuntimeSession session) => ExpectedSession = session;
         public void Dispose() { }
@@ -108,7 +112,7 @@ internal sealed class PodWinInventoryFailureFixture : IAsyncDisposable
     }
 
     private sealed class FakeRunner(
-        FakeOwner owner, string sessionName, PodWinInventoryFailureRoute route) : ICommandRunner
+        FakeOwner owner, string sessionName, PodWinInventoryFailureRoute route, string failureStderr) : ICommandRunner
     {
         public List<IReadOnlyList<string>> Arguments { get; } = [];
 
@@ -130,7 +134,7 @@ internal sealed class PodWinInventoryFailureFixture : IAsyncDisposable
                 ? PodWinInventoryFailureRoute.ContainerList
                 : PodWinInventoryFailureRoute.ImageList;
             return Task.FromResult(failingRoute == route
-                ? new CommandResult(ExitCode, "", $"0x80370102 HCS_E_SERVICE_NOT_AVAILABLE. {PrivateSentinel}")
+                ? new CommandResult(ExitCode, "", failureStderr)
                 : new CommandResult(0, "", ""));
         }
     }

@@ -204,6 +204,9 @@
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
     <value>PodWin geht nicht davon aus, dass die Sitzung ausgeführt wird oder beendet ist. Wenn eine Sitzung geöffnet ist, wählen Sie „Status prüfen“, um sie mit Ihrer Bestätigung erneut zu lesen. Andernfalls starten Sie PodWin neu und wählen „Erneut verbinden“, um die beibehaltene Sitzung vor einem neuen Versuch zu prüfen.</value>
   </data>
+  <data name="SessionLaunchVmUnavailable" xml:space="preserve">
+    <value>WSLc konnte den virtuellen Computer dieser Sitzung nicht verfügbar machen. PodWin konnte den Sitzungszustand nicht bestätigen. Vor einem erneuten Versuch: Prüfen Sie, ob das Windows-Feature Virtual Machine Platform aktiviert ist und ob in Windows ein Update oder Neustart aussteht.</value>
+  </data>
   <data name="SessionLaunchCanceled" xml:space="preserve">
     <value>Die Aktion wurde abgesagt, bevor sie begann. PodWin hat die Sitzung nicht geändert.</value>
   </data>
