@@ -76,6 +76,8 @@ public sealed class HarnessParameterBindingTests
             Case("-ExpectHighContrast", "Startup"),
             Case("-ExpectTextScale 2.0", "Startup"),
             Case("-EvidenceDirectory .", "Startup"),
+            Case("-FailureRecordPath failure.json", "Startup"),
+            Case("-MinimumSize -FailureRecordPath failure.json", "MinimumSize"),
             Case("-TimeoutSeconds 5", "Startup"),
             Invalid("-AgentSandboxes -LargeInventory"),
             Invalid("-CrashPreviewAppearance Light"),
@@ -321,7 +323,8 @@ public sealed class HarnessParameterBindingTests
             "-AccessKeyTips",
             "-CommandPalette",
             "-LargeInventory -MinimumSize",
-            "-ImageTag"
+            "-ImageTag",
+            "-FailureRecordPath failure.json"
         };
         var engines = new[]
         {

@@ -770,4 +770,78 @@ public sealed partial class NativeSmokeRuntimeTests
         return await AwaitStartedPowerShellAsync(
             start, startedPath, harnessHelperCompletionBound, "Typed-parameter case-shadow scan");
     }
+
+    [Fact]
+    public async Task FailureRecordWriterIsInvokedOnceInsideTheMainCatchAfterTheSmokeScriptLine()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(["Write-LocalFailureRecord"], """
+            $commandType = [System.Management.Automation.Language.CommandAst]
+            $calls = @($ast.FindAll({ param($node)
+                $node -is $commandType -and $node.GetCommandName() -ceq 'Write-LocalFailureRecord' }, $true))
+            if ($calls.Count -ne 1) { throw "Write-LocalFailureRecord is invoked $($calls.Count) times; expected 1." }
+            $definitions = @($ast.FindAll({ param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -ceq 'Write-LocalFailureRecord' }, $true))
+            if ($definitions.Count -ne 1) { throw 'The writer must be defined exactly once.' }
+
+            $mainCatches = @($ast.FindAll({ param($node)
+                $node -is [System.Management.Automation.Language.CatchClauseAst] -and
+                @($node.Body.Statements | Where-Object { $_.Extent.Text -ceq '$failed = $true' }).Count -eq 1 }, $true))
+            if ($mainCatches.Count -ne 1) { throw 'The main catch was not found exactly once.' }
+            $mainCatch = $mainCatches[0]
+
+            $enclosingStatement = $null
+            $insideMainCatch = $false
+            for ($node = $calls[0]; $node; $node = $node.Parent) {
+                if ($node -is [System.Management.Automation.Language.FunctionDefinitionAst]) {
+                    throw "The writer is invoked inside function $($node.Name)."
+                }
+                if ($node.Parent -eq $mainCatch.Body -and -not $enclosingStatement) { $enclosingStatement = $node }
+                if ($node -eq $mainCatch) { $insideMainCatch = $true }
+            }
+            if (-not $insideMainCatch) { throw 'The writer is not invoked inside the main catch.' }
+
+            $statements = @($mainCatch.Body.Statements)
+            $smokeIndex = -1; $callIndex = -1; $exitIndex = -1
+            for ($i = 0; $i -lt $statements.Count; $i++) {
+                if ($statements[$i].Extent.Text.Contains('SmokeScriptLine=')) { $smokeIndex = $i }
+                if ($statements[$i] -eq $enclosingStatement) { $callIndex = $i }
+                if ($statements[$i].Extent.Text -ceq 'exit 1') { $exitIndex = $i }
+            }
+            if ($smokeIndex -lt 0 -or $callIndex -ne $smokeIndex + 1 -or $exitIndex -ne $callIndex + 1) {
+                throw "Catch order is wrong: smoke=$smokeIndex call=$callIndex exit=$exitIndex."
+            }
+            $expected = "try { Write-LocalFailureRecord `$failure } catch { [Console]::Error.WriteLine('Local failure record unavailable.') }"
+            if ($enclosingStatement.Extent.Text -cne $expected) { throw "Unexpected guarded call: $($enclosingStatement.Extent.Text)" }
+            'ok'
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Failure-record AST pin failed: {run.Output}\n{run.Error}");
+        Assert.Equal("ok", run.Output.Trim());
+    }
+
+    [Fact]
+    public async Task FailureRecordPathParameterIsAStringAndNotAScenario()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(["Resolve-NativeSmokeScenario"], """
+            $parameter = @($ast.ParamBlock.Parameters | Where-Object {
+                $_.Name.VariablePath.UserPath -ceq 'FailureRecordPath' })
+            if ($parameter.Count -ne 1) { throw 'FailureRecordPath must be declared exactly once.' }
+            if ($parameter[0].StaticType -ne [string]) { throw 'FailureRecordPath must be a [string].' }
+            if ($parameter[0].Attributes | Where-Object {
+                    $_ -is [System.Management.Automation.Language.AttributeAst] -and $_.TypeName.Name -ceq 'Parameter' }) {
+                throw 'FailureRecordPath must not declare Parameter attributes.'
+            }
+            $list = @($ast.FindAll({ param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -ceq '$nonScenarioParameters' }, $true))
+            if ($list.Count -ne 1 -or -not $list[0].Right.Extent.Text.Contains("'FailureRecordPath'")) {
+                throw 'FailureRecordPath is missing from $nonScenarioParameters.'
+            }
+            'ok'
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Failure-record parameter pin failed: {run.Output}\n{run.Error}");
+        Assert.Equal("ok", run.Output.Trim());
+    }
 }
