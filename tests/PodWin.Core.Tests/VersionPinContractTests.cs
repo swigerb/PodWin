@@ -9,7 +9,7 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "1.4.0";
+    private const string previous = "1.4.1";
 
     private static readonly string[] excludedDirectories =
         [".git", ".squad", "artifacts", "evidence", "bin", "obj"];
@@ -28,20 +28,20 @@ public sealed class VersionPinContractTests
 
     private static readonly Allowed[] allowlist =
     [
-        new("docs/distribution/store-listing.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0 )", 2,
+        new("docs/distribution/store-listing.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
             "previous-release heading and notes"),
-        new("store-submission/de-DE.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0 )", 2,
+        new("store-submission/de-DE.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
             "previous-release heading and notes"),
-        new("store-submission/en-US.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0 )", 2,
+        new("store-submission/en-US.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
             "previous-release heading and notes"),
-        new("store-submission/es-ES.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0 )", 2,
+        new("store-submission/es-ES.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
             "previous-release heading and notes"),
-        new("store-submission/fr-FR.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0 )", 2,
+        new("store-submission/fr-FR.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
             "previous-release heading and notes"),
-        new("store-submission/ja-JP.md", @"^(## Previous release notes \(1\.4\.0\)|PodWin 1\.4\.0)", 2,
+        new("store-submission/ja-JP.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1)", 2,
             "previous-release heading and notes"),
         new("tools/Test-InstallLifecycleEvidenceGate.ps1",
-            @"(\$packageState\.Version = '1\.4\.0\.0'|New-PeFixture \$exeV2 '1\.4\.0\.0')", 2,
+            @"(\$packageState\.Version = '1\.4\.1\.0'|New-PeFixture \$exeV2 '1\.4\.1\.0')", 2,
             "upgrade-from fixtures that model the previous release"),
         new("tests/PodWin.Core.Tests/VersionPinContractTests.cs", @"^\s*private const string previous = ", 1,
             "the previous-version constant of this test"),
@@ -49,12 +49,12 @@ public sealed class VersionPinContractTests
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "074AF197CF177826A7CA58F913B1AAF9399A56A4F65DC238CDEF56D7D66602E0"),
-        ("store-submission/en-US.md", "## What's new", "C1BF57EC3F7E92D5A13364E678B0567BA068B1D21107B464A33D663D246D5BD8"),
-        ("store-submission/es-ES.md", "## What's new", "A3395AFE5E8A205BC7512FABFE607C24A69E988F32966AFEF6445209720DDA3B"),
-        ("store-submission/fr-FR.md", "## What's new", "964ECECA743D6D336D7570BD5B73C7E8605782CC29DA26970B754D9DFBEE350F"),
-        ("store-submission/ja-JP.md", "## What's new", "53E923BC260294F5978A4F84E0F7FD8359423D3F8A40C47F906650AE6A72D224"),
-        ("docs/distribution/store-listing.md", "### What's new", "C1BF57EC3F7E92D5A13364E678B0567BA068B1D21107B464A33D663D246D5BD8"),
+        ("store-submission/de-DE.md", "## What's new", "260ECA28BCEE86C34DB93D32EFF95D17BAE7E5DA5AC24F5667E95C61EE6E1F19"),
+        ("store-submission/en-US.md", "## What's new", "20ABB16D107AD22248A5C8C16CF2CE5646749AA6EF6FBFA9481990FCF4717BEB"),
+        ("store-submission/es-ES.md", "## What's new", "F7B8D764AF73F61BE7ED211590503160F8F6787751F1EA66E23A3A49BDFC46D5"),
+        ("store-submission/fr-FR.md", "## What's new", "60852D777D09E9CAB43A423CD15655E60DC88442325FB9588AFEB88D014CFFC5"),
+        ("store-submission/ja-JP.md", "## What's new", "83E22C4F0B3DC65D392B8B9ECA7E50424CBBEA687A59B30779C4BF452B879B4F"),
+        ("docs/distribution/store-listing.md", "### What's new", "20ABB16D107AD22248A5C8C16CF2CE5646749AA6EF6FBFA9481990FCF4717BEB"),
     ];
 
     [Fact]

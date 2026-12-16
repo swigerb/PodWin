@@ -160,8 +160,8 @@ public sealed class StoreManifestAssetContractTests
         var product = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Contracts", "Directory.Build.props"))
             .Descendants("Version").Single().Value;
         var numeric = product.Split('-', '+')[0];
-        Assert.Equal("1.4.1", product);
-        Assert.Equal("1.4.1.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
+        Assert.Equal("1.5.0", product);
+        Assert.Equal("1.5.0.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
         Assert.Equal($"{numeric}.0", (string?)Manifest().Element(foundation + "Identity")!.Attribute("Version"));
     }
 
