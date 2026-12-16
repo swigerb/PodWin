@@ -10,8 +10,10 @@ public enum ImagePullOutcome { None, Succeeded, Canceled, Failed }
 // What is wrong with the reference typed into the pull dialog, before any consent is requested.
 public enum ImagePullDraftIssue { None, InvalidReference }
 
-public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableObject
+public sealed partial class ImagePullViewModel(IUiStrings strings, TimeProvider? timeProvider = null) : ObservableObject
 {
+    private readonly TimeProvider clock = timeProvider ?? TimeProvider.System;
+    private DateTimeOffset? succeededAt;
     private CancellationTokenSource? cancellation;
     private ImagePullProgress? latestProgress;
 
@@ -76,11 +78,35 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
     // An idle edit must not leave the previous reference's result beside the new reference.
     partial void OnReferenceChanged(string value)
     {
-        if (IsPulling || Outcome == ImagePullOutcome.None) return;
+        DismissOutcome();
+    }
+    public string UnavailableMessage => strings.GetString("ImagePullUnavailable");
+
+    // The success card's only ask is "Refresh inventory". An inventory read that finished after the
+    // pull settled satisfies it. Canceled and Failed cards carry information a refresh does not
+    // replace, so only the user (or a later pull or reset) clears them.
+    public void NoteInventory(DateTimeOffset? capturedAt)
+    {
+        if (IsPulling || Outcome != ImagePullOutcome.Succeeded ||
+            succeededAt is not { } settled || capturedAt is not { } captured || captured <= settled)
+            return;
+        ClearOutcome();
+    }
+
+    // Closing the outcome card clears it. A pull in flight owns the status, so it is left alone.
+    public void DismissOutcome()
+    {
+        if (IsPulling || Outcome == ImagePullOutcome.None)
+            return;
+        ClearOutcome();
+    }
+
+    private void ClearOutcome()
+    {
+        succeededAt = null;
         Outcome = ImagePullOutcome.None;
         Status = strings.GetString("ImagePullUnavailable");
     }
-    public string UnavailableMessage => strings.GetString("ImagePullUnavailable");
 
     // An in-flight pull owns its state until it settles. Otherwise a session change or disconnect
     // drops the draft request and any finished result so neither is shown against another session.
@@ -89,6 +115,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
         if (IsPulling)
             return;
         // Clear the outcome first: editing the reference while an outcome is shown would reset it anyway.
+        succeededAt = null;
         Outcome = ImagePullOutcome.None;
         AllTags = false;
         Reference = "";
@@ -136,6 +163,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
         using var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
         cancellation = source;
         latestProgress = null;
+        succeededAt = null;
         Outcome = ImagePullOutcome.None;
         IsCancelRequested = false;
         IsPulling = true;
@@ -148,6 +176,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings) : ObservableO
             await operation(progress, source.Token);
             source.Token.ThrowIfCancellationRequested();
             Status = strings.GetString("ImagePullSucceeded");
+            succeededAt = clock.GetUtcNow();
             Outcome = ImagePullOutcome.Succeeded;
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)

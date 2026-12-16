@@ -121,7 +121,8 @@
                                    Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
                         <InfoBar x:Uid="ImagePullOutcome"
                                  AutomationProperties.AutomationId="ImagePullOutcome"
-                                 IsClosable="False"
+                                 IsClosable="True"
+                                 Closed="ImagePullOutcome_Closed"
                                  IsOpen="{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}"
                                  Title="{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}"
                                  Message="{x:Bind ViewModel.Pull.Status, Mode=OneWay}"

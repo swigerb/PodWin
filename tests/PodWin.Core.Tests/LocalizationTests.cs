@@ -1722,7 +1722,8 @@ public sealed class LocalizationTests
         Assert.Equal("Polite", (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
 
         var outcome = children[3];
-        Assert.Equal("False", (string?)outcome.Attribute("IsClosable"));
+        Assert.Equal("True", (string?)outcome.Attribute("IsClosable"));
+        Assert.Equal("ImagePullOutcome_Closed", (string?)outcome.Attribute("Closed"));
         Assert.Equal("{x:Bind ViewModel.Pull.IsOutcomeBannerVisible, Mode=OneWay}", (string?)outcome.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Pull.Status, Mode=OneWay}", (string?)outcome.Attribute("Message"));
         Assert.Equal("{x:Bind ViewModel.Pull.OutcomeTitle, Mode=OneWay}", (string?)outcome.Attribute("Title"));

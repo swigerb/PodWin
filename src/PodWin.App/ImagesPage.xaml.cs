@@ -123,6 +123,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
+
+    private void ImagePullOutcome_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        // Only the close button dismisses; the binding also closes the bar when the outcome clears.
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+            ViewModel.Pull.DismissOutcome();
+    }
     public bool CanExecute => ViewModel?.CanRefresh == true;
     public Task ExecuteAsync() => pages.RefreshAsync();
     internal void FocusPaletteResult(ImageListItem image)
