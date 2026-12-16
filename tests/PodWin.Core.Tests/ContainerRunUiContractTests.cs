@@ -370,10 +370,11 @@ public sealed class ContainerRunUiContractTests
         var confirm = body[start..end];
 
         // Esc, Close and a missing XamlRoot make ConfirmAsync return false; any wrapper could turn that into consent.
-        Assert.StartsWith(
-            "Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t,",
-            confirm, StringComparison.Ordinal);
-        foreach (var wrapper in new[] { "async", "await", "return", "true", "false", "??", "||", "&&", "!" })
+        // The whole statement is pinned, so ContinueWith(...), conditionals and other variants cannot slip past.
+        Assert.Equal(
+            "Confirm: (content, t) => ContentDialogPresenter.ConfirmAsync(xamlRoot, content, t, dialog => AutomationProperties.SetAutomationId(dialog, \"ContainerRunReviewDialog\")),",
+            System.Text.RegularExpressions.Regex.Replace(confirm, @"\s+", " ").Trim());
+        foreach (var wrapper in new[] { "async", "await", "return", "true", "false", "??", "||", "&&", "!", "ContinueWith" })
             Assert.DoesNotContain(wrapper, confirm, StringComparison.Ordinal);
     }
 
@@ -492,7 +493,21 @@ public sealed class ContainerRunUiContractTests
     {
         var code = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs");
 
-        Assert.Contains("flow.PostRun == ContainerRunPostRun.RefreshFailed", code, StringComparison.Ordinal);
+        Assert.Contains(
+            "var message = flow.PostRun == ContainerRunPostRun.RefreshFailed ? string.Concat(presentation.Message, \" \", strings.GetString(ContainerRunOutcomePresenter.PostRunRefreshFailedKey)) : presentation.Message;",
+            System.Text.RegularExpressions.Regex.Replace(code, @"\s+", " "), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResultDialogLaunchFailureRaisesTheLiveRegionEvent()
+    {
+        var code = System.Text.RegularExpressions.Regex.Replace(
+            SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs"), @"\s+", " ");
+
+        // A polite LiveSetting alone does not announce a Text change on this control; the repository raises the event.
+        Assert.Contains(
+            "if (await launch(url, cancellationToken) != PortLinkLaunchResult.Opened) { status.Text = strings.GetString(\"PublishedPortLaunchFailed\"); (FrameworkElementAutomationPeer.FromElement(status) ?? FrameworkElementAutomationPeer.CreatePeerForElement(status)) ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); }",
+            code, StringComparison.Ordinal);
     }
 
     [Fact]

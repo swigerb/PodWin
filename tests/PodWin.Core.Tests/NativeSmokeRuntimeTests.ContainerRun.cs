@@ -129,11 +129,13 @@ public sealed partial class NativeSmokeRuntimeTests
         var (fake, owner) = RunFixture();
         var client = new WslcClient(fake);
         var before = (await client.ReadInventoryAsync(runTarget, default)).Containers;
+        Assert.NotEmpty(before);
 
         var result = await RunSyntheticAsync(owner, NativeSmokeRuntime.RunRunningReference);
 
         var after = (await client.ReadInventoryAsync(runTarget, default)).Containers;
         Assert.Equal(before, after.Where(container => container.Id != result.ContainerId));
+        Assert.Equal(before.Count + 1, after.Count);
         var created = Assert.Single(after, container => container.Id == result.ContainerId);
         Assert.Equal("smoke-run", created.Name);
         Assert.NotEqual(NativeSmokeRuntime.ContainerActionsId, created.Id);
@@ -220,6 +222,22 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
         Assert.Equal(OrdinaryContainerRunFailure.CapabilityUnavailable, result.Failure);
         Assert.Equal(0, fake.ContainerRunCreates);
+    }
+
+    [Fact]
+    public async Task ContainerRunArgumentTurnsRunModeOnThroughFromArguments()
+    {
+        var run = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerRunArgument]);
+        run.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        run.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath).Start();
+        var images = (await new WslcClient(run).ReadInventoryAsync(runTarget, default)).Images;
+        Assert.Contains(images, image => image.Id == NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference));
+        Assert.Contains(images, image => image.Id == NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunImageMissingReference));
+
+        var plain = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        plain.CreateNew(NativeSmokeRuntime.OwnedRequest).Dispose();
+        plain.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath).Start();
+        Assert.Empty((await new WslcClient(plain).ReadInventoryAsync(runTarget, default)).Images);
     }
 
     [Fact]

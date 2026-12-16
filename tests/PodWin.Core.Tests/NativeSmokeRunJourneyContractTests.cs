@@ -392,6 +392,167 @@ public sealed class NativeSmokeRunJourneyContractTests
             _ => throw new InvalidOperationException($"No journey scenario drives {outcome}/{failure}.")
         };
 
+    [Fact]
+    public void ContainerRunSwitchIsDispatchedOnlyWithTheExactLaunchArgumentAndEntryPoint()
+    {
+        string startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
+
+        Assert.Contains("    [switch] $ContainerRun,\n", startup, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(startup,
+            @"(?m)^    if \(\$ContainerRun\) \{ \$startInfo\.Arguments = '" + Regex.Escape(NativeSmokeRuntime.ContainerRunArgument) + @"' \}$"));
+        Assert.Equal(1, Regex.Count(startup, @"\bAssert-ContainerRun\b"));
+        Assert.Contains(
+            "if ($ContainerRun) { $phase = 'synthetic container run' Assert-ContainerRun return }",
+            Flat(startup), StringComparison.Ordinal);
+        // The app accepts the argument alone, so the resolver must refuse -Arm64 before any journey runs.
+        Assert.Contains(
+            "if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('Arm64')) { throw 'Invalid native smoke scenario combination: -ContainerRun -Arm64.' }",
+            Flat(startup), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WorkflowRunsTheContainerRunJourneyOnlyInTheDispatchOnlyNativeSmokeJob()
+    {
+        string workflow = ReadRepoFile(".github", "workflows", "build-and-test.yml").ReplaceLineEndings("\n");
+        var job = Regex.Match(workflow, @"(?ms)^  native-smoke:\n.*?(?=^  [a-z-]+:\n|\z)").Value;
+
+        Assert.Contains("if: github.event_name == 'workflow_dispatch'", job, StringComparison.Ordinal);
+        Assert.Equal(1, Regex.Count(workflow, "ContainerRun"));
+        Assert.Equal(1, Regex.Count(job, @"(?m)^\s+'-ContainerRun'$"));
+        Assert.Equal(Regex.Count(workflow, @"Test-Startup\.ps1"), Regex.Count(job, @"Test-Startup\.ps1"));
+    }
+
+    [Fact]
+    public void CancelPassWaitsForTheReviewToOpenBeforeClosingIt()
+    {
+        Assert.Matches(
+            @"Invoke-Button 'ContainerRunReview'\s+\$null = Wait-ForUi \{ By-Id 'ContainerRunReviewDialog' \} '[^']+'\s+Invoke-Button 'CloseButton'",
+            LoopBody(Script()));
+    }
+
+    [Fact]
+    public void EachScenarioGetsItsOwnContainerNameAndTheIdMustBeAFullSha256()
+    {
+        string script = Script();
+        var derived = ParseScenarios(script).Select(row => "smoke-" + row.Name.Replace(' ', '-')).ToArray();
+
+        Assert.Equal(derived.Length, derived.Distinct(StringComparer.Ordinal).Count());
+        Assert.Contains("$name = 'smoke-' + ($scenario.Name -replace ' ', '-')", LoopBody(script), StringComparison.Ordinal);
+        Assert.Contains("[0-9a-f]{64}", FunctionBody(script, "Assert-ContainerRunOutcome"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task JourneyAssertionsFailOnRealRegressionsInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string functions = string.Join("\n", behaviorFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-journey-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, behaviorHarness + "\n" + functions + "\n" + behaviorCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            string windows = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+            string pwsh = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                "PowerShell", "7", "pwsh.exe");
+            var hosts = new[] { windows, pwsh }.Where(File.Exists).ToArray();
+            if (hosts.Length == 0)
+                return;
+            foreach (string host in hosts)
+            {
+                var start = new System.Diagnostics.ProcessStartInfo(host)
+                {
+                    RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false,
+                    CreateNoWindow = true
+                };
+                foreach (string argument in hostArguments.Append(path))
+                    start.ArgumentList.Add(argument);
+                using var process = System.Diagnostics.Process.Start(start)!;
+                var error = process.StandardError.ReadToEndAsync();
+                string output = process.StandardOutput.ReadToEnd();
+                Assert.True(process.WaitForExit(60_000), host);
+                Assert.True(process.ExitCode == 0, $"{host}: {output}{await error}");
+                var results = output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(line => line.Split('=', 2)).ToDictionary(parts => parts[0], parts => parts[1]);
+                Assert.Equal(expectedBehavior, results);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] behaviorFunctions =
+    [
+        "Get-ContainerRunDialogText", "Get-ContainerRunCalls", "Assert-ContainerRunCalls",
+        "Assert-ContainerRunDispatched", "Assert-ContainerRunReview"
+    ];
+
+    private static readonly string[] hostArguments = ["-NoProfile", "-NonInteractive", "-File"];
+
+    private static readonly Dictionary<string, string> expectedBehavior = new(StringComparer.Ordinal)
+    {
+        ["dispatched-one-run"] = "3",
+        ["dispatched-two-runs-for-one-confirm"] = "THREW",
+        ["dispatched-none"] = "THREW",
+        ["dispatched-one-for-two-confirms"] = "THREW",
+        ["dispatched-two-for-two"] = "4",
+        ["calls-unchanged"] = "OK",
+        ["calls-grew"] = "THREW",
+        ["calls-shrank"] = "THREW",
+        ["calls-transient-loss"] = "3",
+        ["dialog-text-absorbs-unavailable"] = "NULL",
+        ["dialog-text-rethrows-other"] = "THREW",
+        ["review-port-text"] = "PORT 8080 8080",
+        ["review-no-port-text"] = "[ContainerRunPortNone]",
+        ["review-port-omits-none"] = "True",
+        ["review-no-port-omits-explicit"] = "True"
+    };
+
+    private const string behaviorHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        $script:trace = ''
+        $script:failFirst = 0
+        $script:byIdMessage = 'unavailable'
+        $script:seen = @()
+        function Test-UiElementUnavailable($e) { $e.Message -eq 'unavailable' }
+        function Start-Sleep { param([int] $Milliseconds) }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 5; $i++) { $r = & $Block; if ($r) { return $r } }
+            throw "timeout: $What"
+        }
+        function By-Id($id) {
+            if ($script:failFirst -gt 0) { $script:failFirst--; throw $script:byIdMessage }
+            [pscustomobject] @{ Current = [pscustomobject] @{ ItemStatus = ";Trace=$($script:trace);" } }
+        }
+        function Visible-Name($text) { $script:seen += $text; $true }
+        function Get-ResourceValue($key) { if ($key -eq 'ContainerRunPortExplicit') { 'PORT {0} {1}' } else { "[$key]" } }
+        """;
+
+    private const string behaviorCases = """
+        function Case($name, [scriptblock] $body) {
+            try { $value = & $body; Write-Output "$name=$value" } catch { Write-Output "$name=THREW" }
+        }
+        $a = 'owned:run-list,owned:run-create,owned:run-start'
+        Case 'dispatched-one-run' { $script:trace = $a; Assert-ContainerRunDispatched 1 'x' }
+        Case 'dispatched-two-runs-for-one-confirm' { $script:trace = "$a,$a"; Assert-ContainerRunDispatched 1 'x' }
+        Case 'dispatched-none' { $script:trace = ''; Assert-ContainerRunDispatched 1 'x' }
+        Case 'dispatched-one-for-two-confirms' { $script:trace = $a; Assert-ContainerRunDispatched 2 'x' }
+        Case 'dispatched-two-for-two' { $script:trace = 'owned:run-list,owned:run-create,owned:run-list,owned:run-create'; Assert-ContainerRunDispatched 2 'x' }
+        Case 'calls-unchanged' { $script:trace = $a; Assert-ContainerRunCalls 3 'x'; 'OK' }
+        Case 'calls-grew' { $script:trace = $a; Assert-ContainerRunCalls 0 'x'; 'OK' }
+        Case 'calls-shrank' { $script:trace = ''; Assert-ContainerRunCalls 3 'x'; 'OK' }
+        Case 'calls-transient-loss' { $script:trace = $a; $script:failFirst = 1; (Get-ContainerRunCalls).Count }
+        Case 'dialog-text-absorbs-unavailable' { $script:failFirst = 1; $script:byIdMessage = 'unavailable'; if ($null -eq (Get-ContainerRunDialogText)) { 'NULL' } else { 'TEXT' } }
+        Case 'dialog-text-rethrows-other' { $script:failFirst = 1; $script:byIdMessage = 'boom'; Get-ContainerRunDialogText }
+        $script:failFirst = 0
+        Case 'review-port-text' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i'; Port = 8080 } 'n'; @($script:seen | Where-Object { $_ -like 'PORT*' })[0] }
+        Case 'review-no-port-text' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; @($script:seen | Where-Object { $_ -like '*PortNone*' })[0] }
+        Case 'review-port-omits-none' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i'; Port = 8080 } 'n'; $script:seen -notcontains '[ContainerRunPortNone]' }
+        Case 'review-no-port-omits-explicit' { $script:seen = @(); Assert-ContainerRunReview @{ Image = 'i' } 'n'; -not ($script:seen -like 'PORT*') }
+        """;
+
     private static string ReferenceOf(string image) =>
         syntheticReferences.Single(reference => reference.EndsWith("/" + image, StringComparison.Ordinal));
 

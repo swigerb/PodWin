@@ -431,6 +431,7 @@ public sealed class MaintenanceWorkflowContractTests
                      "-ImagePull",
                      "-Volumes",
                      "-CloseWithDialog",
+                     "-ContainerRun",
                  })
         {
             Assert.Contains($"'{scenario}'", scenarioList, StringComparison.Ordinal);

@@ -162,6 +162,7 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("SdkOrdinaryRunNativeSession", block);
         Assert.DoesNotContain("SdkSessionOwnerFactory", block);
         Assert.DoesNotContain("SdkOrdinaryContainerRunner", block);
+        Assert.DoesNotContain("IContainerRunOwner", block);
         Assert.DoesNotContain("OrdinaryRunRelease", block);
     }
 
@@ -184,6 +185,8 @@ public class NativeSandboxWiringTests
         Assert.DoesNotContain("OrdinaryRunQualification.NotQualified", smoke);
         Assert.DoesNotContain("new OrdinaryContainerRunResult(", smoke);
         Assert.DoesNotContain("new(OrdinaryContainerRunOutcome", smoke);
+        Assert.DoesNotContain("OrdinaryContainerRunOutcome", smoke);
+        Assert.DoesNotContain("Environment.OSVersion", smoke);
     }
 
     [Fact]

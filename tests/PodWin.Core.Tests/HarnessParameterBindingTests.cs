@@ -37,6 +37,7 @@ public sealed class HarnessParameterBindingTests
             Case("-ContainerDetails", "ContainerDetails"),
             Case("-ContainerActions", "ContainerActions"),
             Case("-ContainerStart", "ContainerStart"),
+            Case("-ContainerRun", "ContainerRun"),
             Case("-PrerequisiteRetry", "PrerequisiteRetry"),
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
@@ -91,7 +92,10 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ImageRemove -MinimumSize"),
             Invalid("-ImagePrune -PseudoLocale"),
             Invalid("-PseudoLocale -MinimumSize -AgentSandboxes"),
-            Invalid("-TitleBar -DialogGeometry")
+            Invalid("-TitleBar -DialogGeometry"),
+            Invalid("-ContainerRun -Arm64"),
+            Invalid("-ContainerRun -ContainerActions"),
+            Invalid("-ContainerRun -PseudoLocale")
         };
 
         var script = """
