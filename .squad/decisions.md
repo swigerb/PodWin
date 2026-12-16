@@ -662,6 +662,24 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - Run 2 evidence is posted on #20 and #223 (`Refs` only, nothing closed). Wave 3 queue: #293 makes failing native-smoke lanes write the exception type, message and stack trace to a local log (lanes 02, 03, 04, 06, 07, 10, 11 and the high-contrast and 200% rows A, C, D are opaque today), before the #223 reproof. No assertion or timeout is loosened.
 - Evidence boundary: no PodWin-owned session, container, image, network or sandbox exists on ARM64 against real WSLc yet; B2 to B7 stay unproven until run 3. Run 2 ran no unit tests at the probe SHA and no hosted ARM64 or x64 CI.
 
+### 2026-12-16: Overnight 1.5.0 drive: 1.4.1 release state, landed slices and process rules
+
+**By:** Owner direction ("Store submission complete for 1.4.1. Let's work overnight to 1.5.0"), recorded by the Squad coordinator
+**Status:** Accepted
+
+- **1.4.1 release state.** The owner submitted 1.4.1 to the Microsoft Store. `main` is `50c3759c` (PR #290). The annotated tag `v1.4.1` points at `50c3759c`; an agent created it at the owner's explicit direction, a one-time exception to the owner-only tag rule. Release run 49712825956 is waiting on the owner's approval of the `direct-release` environment (signing of the Direct update manifests); every other job is done, including the Store upload and attestation. No GitHub release is published. After the owner approves, the draft notes are edited truthfully (Store availability follows certification) and the release is published as latest. Retiring that environment and the Direct jobs is #288.
+- **Landed on `dev` since the ARM64 run 2 entry.** All with independent exact-head review and push CI where noted:
+  - #153 S6c (the smoke-only container Run journey wiring), after a first REQUEST CHANGES. The first S6c authors are locked out of that artifact. The weak pins and disclosures the revision reviewer found are tracked in #294.
+  - #265 S1: the Images trial shows the carried evaluator refusal reasons.
+  - #288-L1: the repository copy of the Store listing text matches the Store-only text the owner pasted into Partner Center, and tests pin the What's new count and the absence of retired channel names. The certification-notes text is not yet re-pasted into Partner Center.
+  - #289-S1: a stale-previous-version scan with a small explicit allowlist, and per-locale What's new SHA-256 pins. At the next bump the previous-version constant, the allowlist and the hash table change together (runbook bullet).
+  - #292: an unqualified owned-session create is refused before the setup dialog and before consent (the first head was rejected because consent was still shown), with the storage-level refusal kept as defense in depth. Fakes only: the real check is the owner's ARM64 run 3 on an unreviewed Windows build.
+- **Process rules confirmed.**
+  - One development writer at a time, in a private scratch clone with push disabled and the noreply identity. Every slice gets an independent exact-head review. A rejected artifact goes to a new writer and the original author is locked out of it.
+  - Writer sessions created with `create_session` must pass `workspace_type: "branch"`. The default creates a worktree and a branch, which this repository forbids (one such branch was created, deleted and the mistake recorded).
+  - A push to `dev` cancels the in-progress CI run, so approved slices are batched and a push waits for the previous run to finish.
+- **Evidence boundary.** Nothing above was run against real WSLc, a native UI Automation lane, ARM64 hardware or the Store. The Store, Partner Center, accessibility sign-off and real x64 and ARM64 proof remain owner-only gates.
+
 ## Governance
 
 - All meaningful changes require team consensus
