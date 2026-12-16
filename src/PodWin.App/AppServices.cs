@@ -18,11 +18,7 @@ internal static partial class AppServices
         false;
 #endif
     private static bool SupportsContainerRun =>
-#if PODWIN_UI_SMOKE
         true;
-#else
-        false;
-#endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
         "Test-only in-memory runtime";
