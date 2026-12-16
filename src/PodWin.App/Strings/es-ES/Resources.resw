@@ -5838,6 +5838,27 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Se desconoce el resultado de la ejecución</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin perdió contacto con la operación. Revise Contenedores antes de intentar otra acción.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Id. de contenedor: {0}.</value></data>
+  <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Escriba un nombre de contenedor.</value></data>
+  <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Empiece el nombre con una letra o un dígito. Use solo letras, dígitos, guiones bajos (_), puntos (.) o guiones (-).</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Un argumento no puede ser una línea vacía.</value></data>
+  <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>El primer argumento no puede estar en blanco, y los argumentos no pueden contener caracteres nulos ni no válidos.</value></data>
+  <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Esta imagen no tiene nombre ni etiqueta. Etiquétela antes de ejecutarla.</value></data>
+  <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>Esta imagen necesita un resumen sha256 completo.</value></data>
+  <data name="ContainerRunErrorImageReferenceMismatch" xml:space="preserve"><value>La imagen seleccionada ya no coincide. Actualice Imágenes e inténtelo de nuevo.</value></data>
+  <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Este nombre de imagen no es válido.</value></data>
+  <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Seleccione una sesión existente.</value></data>
+  <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Esta configuración no está disponible en esta versión de PodWin.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Solo puede publicar un puerto.</value></data>
+  <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Escriba tanto un puerto del host como un puerto del contenedor.</value></data>
+  <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Use números de puerto válidos del 1 al 65535.</value></data>
+  <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Los puertos solo se pueden publicar en 127.0.0.1.</value></data>
+  <data name="ContainerRunErrorPortHostPortOutOfRange" xml:space="preserve"><value>Escriba un puerto del host del 1 al 65535.</value></data>
+  <data name="ContainerRunErrorPortContainerPortOutOfRange" xml:space="preserve"><value>Escriba un puerto del contenedor del 1 al 65535.</value></data>
+  <data name="ContainerRunErrorPortRangeNotSupported" xml:space="preserve"><value>No se admiten intervalos de puertos. Escriba un solo puerto.</value></data>
+  <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Solo se admiten puertos TCP.</value></data>
+  <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Este equipo no puede ejecutar contenedores con la configuración actual de WSLc.</value></data>
+  <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin no se ha revisado con esta versión de WSLc.</value></data>
+  <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Cancelar</value></data>

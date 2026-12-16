@@ -79,7 +79,9 @@ public sealed class RunFieldErrorTextTests
                     if (english[key].Contains(token, StringComparison.Ordinal))
                         Assert.Contains(token, resources[key], StringComparison.Ordinal);
                 if (Regex.IsMatch(english[key], @"\b(?:no|not|can't|isn't|aren't|hasn't)\b"))
-                    Assert.Matches(NegationPattern(locale), resources[key]);
+                    Assert.True(
+                        Regex.IsMatch(resources[key], NegationPattern(locale), RegexOptions.IgnoreCase),
+                        $"{locale} {key} drops the negation");
                 Assert.Equal(
                     Regex.Matches(english[key], @"\(.\)").Select(m => m.Value),
                     Regex.Matches(resources[key], @"\(.\)").Select(m => m.Value));

@@ -182,6 +182,8 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         OnPropertyChanged(nameof(Validation));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(Errors));
+        ErrorMessages = RunFieldErrorText.Messages(strings, validation.Errors);
+        OnPropertyChanged(nameof(ErrorMessages));
         OnPropertyChanged(nameof(IsRunEnabled));
         OnPropertyChanged(nameof(ReviewContent));
         OnPropertyChanged(nameof(ConfirmedPlan));

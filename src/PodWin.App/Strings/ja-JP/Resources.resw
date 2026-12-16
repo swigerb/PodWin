@@ -5837,6 +5837,27 @@ ID: {1}
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>コンテナー実行の結果が不明です</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin は操作との接続を失いました。別の操作を試す前にコンテナーを確認してください。</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>コンテナー ID: {0}。</value></data>
+  <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>コンテナー名を入力してください。</value></data>
+  <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>名前は文字または数字で始めてください。使用できるのは、文字、数字、アンダースコア (_)、ピリオド (.)、ハイフン (-) のみです。</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>引数を空の行にすることはできません。</value></data>
+  <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>最初の引数を空白にすることはできません。また、引数に null 文字や無効な文字を含めることはできません。</value></data>
+  <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>このイメージには名前もタグもありません。実行する前にタグを付けてください。</value></data>
+  <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>このイメージには完全な sha256 ダイジェストが必要です。</value></data>
+  <data name="ContainerRunErrorImageReferenceMismatch" xml:space="preserve"><value>選択したイメージはもう一致しません。イメージを更新して、もう一度お試しください。</value></data>
+  <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>このイメージ名は有効ではありません。</value></data>
+  <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>既存のセッションを選択してください。</value></data>
+  <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>この設定は、このバージョンの PodWin では使用できません。</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>公開できるポートは 1 つだけです。</value></data>
+  <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>ホスト ポートとコンテナー ポートの両方を入力してください。</value></data>
+  <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>1 から 65535 までの有効なポート番号を使用してください。</value></data>
+  <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>ポートを公開できるのは 127.0.0.1 のみです。</value></data>
+  <data name="ContainerRunErrorPortHostPortOutOfRange" xml:space="preserve"><value>1 から 65535 までのホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortContainerPortOutOfRange" xml:space="preserve"><value>1 から 65535 までのコンテナー ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortRangeNotSupported" xml:space="preserve"><value>ポートの範囲はサポートされていません。1 つのポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>サポートされているのは TCP ポートのみです。</value></data>
+  <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>この PC では、現在の WSLc セットアップでコンテナーを実行できません。</value></data>
+  <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
+  <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>

@@ -44,7 +44,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
 
     private void ViewModel_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ContainerRunViewModel.Errors))
+        if (e.PropertyName == nameof(ContainerRunViewModel.ErrorMessages))
             (FrameworkElementAutomationPeer.FromElement(ErrorsList)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(ErrorsList))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);

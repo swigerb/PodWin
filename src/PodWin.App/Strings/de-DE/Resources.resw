@@ -5806,6 +5806,27 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeUnknownTitle" xml:space="preserve"><value>Ergebnis der Containerausführung ist unbekannt</value></data>
   <data name="ContainerRunOutcomeUnknownMessage" xml:space="preserve"><value>PodWin hat die Verbindung zum Vorgang verloren. Prüfen Sie Container, bevor Sie eine weitere Aktion versuchen.</value></data>
   <data name="ContainerRunOutcomeContainerId" xml:space="preserve"><value>Container-ID: {0}.</value></data>
+  <data name="ContainerRunErrorNameRequired" xml:space="preserve"><value>Geben Sie einen Containernamen ein.</value></data>
+  <data name="ContainerRunErrorNameInvalid" xml:space="preserve"><value>Beginnen Sie den Namen mit einem Buchstaben oder einer Ziffer. Verwenden Sie nur Buchstaben, Ziffern, Unterstriche (_), Punkte (.) oder Bindestriche (-).</value></data>
+  <data name="ContainerRunErrorCommandArgumentEmpty" xml:space="preserve"><value>Ein Argument darf keine leere Zeile sein.</value></data>
+  <data name="ContainerRunErrorCommandArgumentInvalid" xml:space="preserve"><value>Das erste Argument darf nicht leer sein, und Argumente dürfen keine Nullzeichen oder ungültigen Zeichen enthalten.</value></data>
+  <data name="ContainerRunErrorImageDangling" xml:space="preserve"><value>Dieses Image hat keinen Namen und kein Tag. Versehen Sie es mit einem Tag, bevor Sie es ausführen.</value></data>
+  <data name="ContainerRunErrorImageDigestRequired" xml:space="preserve"><value>Dieses Image benötigt einen vollständigen sha256-Digest.</value></data>
+  <data name="ContainerRunErrorImageReferenceMismatch" xml:space="preserve"><value>Das ausgewählte Image stimmt nicht mehr überein. Aktualisieren Sie die Images, und versuchen Sie es erneut.</value></data>
+  <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Dieser Imagename ist nicht gültig.</value></data>
+  <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Wählen Sie eine vorhandene Sitzung aus.</value></data>
+  <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Diese Einstellung ist in dieser Version von PodWin nicht verfügbar.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Sie können nur einen Port veröffentlichen.</value></data>
+  <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Geben Sie sowohl einen Hostport als auch einen Containerport ein.</value></data>
+  <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Verwenden Sie gültige Portnummern von 1 bis 65535.</value></data>
+  <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Ports können nur auf 127.0.0.1 veröffentlicht werden.</value></data>
+  <data name="ContainerRunErrorPortHostPortOutOfRange" xml:space="preserve"><value>Geben Sie einen Hostport von 1 bis 65535 ein.</value></data>
+  <data name="ContainerRunErrorPortContainerPortOutOfRange" xml:space="preserve"><value>Geben Sie einen Containerport von 1 bis 65535 ein.</value></data>
+  <data name="ContainerRunErrorPortRangeNotSupported" xml:space="preserve"><value>Portbereiche werden nicht unterstützt. Geben Sie einen einzelnen Port ein.</value></data>
+  <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Es werden nur TCP-Ports unterstützt.</value></data>
+  <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Dieser PC kann Container mit der aktuellen WSLc-Einrichtung nicht ausführen.</value></data>
+  <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin wurde mit dieser WSLc-Version nicht überprüft.</value></data>
+  <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Image ausführen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Überprüfen</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Abbrechen</value></data>
