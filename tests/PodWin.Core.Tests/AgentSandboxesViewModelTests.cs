@@ -1064,6 +1064,65 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
+    public async Task NewerNonEmptySnapshotClearsAVisibleAgentCreateFailure()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() => vm.HasLastActionError && dispatcher.Actions.IsEmpty);
+        Assert.Equal(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            vm.LastAction);
+
+        manager.Empty = false;
+        manager.Notify();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.Empty(vm.LastAction);
+        Assert.Empty(vm.LastActionTitle);
+        Assert.Empty(vm.LastActionErrorDetail);
+        Assert.False(vm.HasLastActionError);
+        Assert.Single(vm.Items);
+    }
+
+    [Fact]
+    public async Task ActivationRefreshSuppressesCreateFailureAgainstTheStaleEmptySnapshot()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        vm.Deactivate();
+
+        manager.Empty = false;
+        var lastActions = new List<string>();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(vm.LastAction))
+                lastActions.Add(vm.LastAction);
+        };
+
+        vm.Activate();
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.DoesNotContain(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            lastActions);
+        Assert.Empty(vm.LastAction);
+        Assert.Single(vm.Items);
+    }
+
+    [Fact]
     public async Task DeactivationUnsubscribesAndLateActivationWaitsForAReplacementSnapshot()
     {
         var manager = new NotificationManager();
