@@ -142,10 +142,11 @@ public sealed class ContainerRunUiContractTests
 
         Assert.Equal("ErrorsList", (string?)region.Attribute(xaml + "Name"));
         var item = region.Descendants().Single(e => e.Name.LocalName == "TextBlock");
-        Assert.Equal("{x:Bind Message}", (string?)item.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind}", (string?)item.Attribute("AutomationProperties.Name"));
         Assert.Contains("ViewModel.PropertyChanged += ", code, StringComparison.Ordinal);
         Assert.Contains("ViewModel.PropertyChanged -= ", code, StringComparison.Ordinal);
-        Assert.Contains("nameof(ContainerRunViewModel.Errors)", code, StringComparison.Ordinal);
+        Assert.Contains("nameof(ContainerRunViewModel.ErrorMessages)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("nameof(ContainerRunViewModel.Errors)", code, StringComparison.Ordinal);
         Assert.Contains("FrameworkElementAutomationPeer.FromElement(ErrorsList)", code, StringComparison.Ordinal);
         Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", code, StringComparison.Ordinal);
     }
@@ -157,11 +158,11 @@ public sealed class ContainerRunUiContractTests
 
         Assert.Equal("Polite", (string?)region.Attribute("AutomationProperties.LiveSetting"));
         Assert.Equal("False", (string?)region.Attribute("IsTabStop"));
-        Assert.Equal("{x:Bind ViewModel.Errors, Mode=OneWay}", (string?)region.Attribute("ItemsSource"));
+        Assert.Equal("{x:Bind ViewModel.ErrorMessages, Mode=OneWay}", (string?)region.Attribute("ItemsSource"));
         Assert.Equal("ContainerRunErrors", (string?)region.Attribute(xaml + "Uid"));
         // The message text is the signal; it is never conveyed by color alone.
         Assert.Contains(region.Descendants(), e => e.Name.LocalName == "TextBlock"
-            && (string?)e.Attribute("Text") == "{x:Bind Message}");
+            && (string?)e.Attribute("Text") == "{x:Bind}");
     }
 
     [Fact]

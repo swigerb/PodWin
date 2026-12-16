@@ -71,6 +71,7 @@ public sealed class LocalizationLiteralContractTests
         @"src\PodWin.Presentation\CountText.cs",
         @"src\PodWin.Presentation\ShellFooterText.cs",
         @"src\PodWin.Presentation\PropertyRow.cs",
+        @"src\PodWin.Presentation\RunFieldErrorText.cs",
         @"src\PodWin.Presentation\SessionConsentText.cs",
         @"src\PodWin.Presentation\SettingsStore.cs",
         @"src\PodWin.Presentation\SettingsViewModel.cs",

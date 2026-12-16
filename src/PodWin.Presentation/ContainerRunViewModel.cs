@@ -58,6 +58,7 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public OrdinaryContainerRunValidation Validation => validation;
     public OrdinaryContainerRunPlan? Plan => validation.Plan;
     public IReadOnlyList<RunConfigurationError> Errors => validation.Errors;
+    public IReadOnlyList<string> ErrorMessages { get; private set; } = [];
     public bool IsRunEnabled => IsAvailable && Plan is not null;
     public OrdinaryContainerRunPlan? ConfirmedPlan { get; private set; }
     public bool IsReviewConfirmed => ConfirmedPlan is not null;
