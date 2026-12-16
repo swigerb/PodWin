@@ -115,7 +115,7 @@ public interface ISandboxTokenMeter
     Task<long?> MeasureAsync(Guid id, CancellationToken token);
 }
 
-public enum SandboxFailureOperation { Notification, Expiry, Execution }
+public enum SandboxFailureOperation { Notification, Expiry, Execution, AgentCreate }
 
 // Diagnostics accept only a fixed operation and numeric code, never runtime payloads.
 public interface ISandboxFailureReporter

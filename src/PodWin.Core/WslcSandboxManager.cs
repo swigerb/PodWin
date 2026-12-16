@@ -55,6 +55,7 @@ public sealed class WslcSandboxManager(
             config,
             (operation, exactConfig, id, argv, admissionToken) => services.Authorizer.AuthorizeAsync(
                 operation, exactConfig, id, argv, admissionToken),
+            true,
             token).ConfigureAwait(false);
 
     async Task<SandboxInstance> ISandboxUserOperations.CreateAsync(
@@ -65,11 +66,12 @@ public sealed class WslcSandboxManager(
             approval.Config,
             (operation, exactConfig, id, argv, admissionToken) =>
                 AdmitApprovedAsync(approval, operation, exactConfig, id, argv, admissionToken),
+            false,
             token).ConfigureAwait(false);
     }
 
     private async Task<SandboxInstance> CreateCoreAsync(
-        SandboxConfig config, SandboxAdmission admission, CancellationToken token)
+        SandboxConfig config, SandboxAdmission admission, bool agentInitiated, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(config);
         EnterCall();
@@ -155,8 +157,12 @@ public sealed class WslcSandboxManager(
                     {
                         lock (registryLock)
                             pendingCleanup.Add(resources);
-                        throw new AggregateException("Sandbox creation and cleanup failed.", original, cleanupFailure);
+                        var aggregate = new AggregateException(
+                            "Sandbox creation and cleanup failed.", original, cleanupFailure);
+                        ReportAgentCreateFailure(agentInitiated, aggregate);
+                        throw aggregate;
                     }
+                    ReportAgentCreateFailure(agentInitiated, original);
                     throw;
                 }
                 PublishChanged();
@@ -744,6 +750,24 @@ public sealed class WslcSandboxManager(
             try { observer(this, EventArgs.Empty); }
             catch (Exception ex) { Report(SandboxFailureOperation.Notification, ex.HResult); }
         }
+    }
+
+    private void ReportAgentCreateFailure(bool agentInitiated, Exception failure)
+    {
+        if (!agentInitiated || failure is
+            SandboxConsentRequiredException or
+            SandboxCapabilityUnavailableException or
+            SandboxNotFoundException or
+            SandboxBusyException or
+            SandboxTtlExpiredException or
+            SandboxTokenBudgetException or
+            SandboxOutputBudgetExhaustedException or
+            TimeoutException or
+            OperationCanceledException or
+            // Covers all disposed-state failures, including the shutdown override.
+            ObjectDisposedException)
+            return;
+        Report(SandboxFailureOperation.AgentCreate, failure.HResult);
     }
 
     private void Report(SandboxFailureOperation operation, int errorCode)
