@@ -11,6 +11,7 @@ public sealed class WackWorkflowContractTests
         Assert.Matches(@"(?m)^  workflow_call:$", workflow);
         Assert.Matches(@"(?m)^      upload_artifact:$", workflow);
         Assert.Matches(@"(?m)^      version:$", workflow);
+        Assert.Matches(@"(?m)^      source_ref:$", workflow);
         Assert.Matches(@"(?m)^  workflow_dispatch:$", workflow);
         Assert.Contains("release_tag:", workflow, StringComparison.Ordinal);
         Assert.Contains("run_id:", workflow, StringComparison.Ordinal);
@@ -122,6 +123,49 @@ public sealed class WackWorkflowContractTests
     }
 
     [Fact]
+    public void ReusableCallsSelectModeFromInputsAndKeyAllStepsByMode()
+    {
+        string workflow = Wack();
+        AssertInputDrivenModes(workflow);
+        string checkout = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Checkout the historical package source.*?(?=^      - name:)").Value;
+        Assert.Contains(
+            "steps.source.outputs.mode == 'run' || steps.source.outputs.source_ref != ''",
+            checkout,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$env:SOURCE_MODE -eq 'artifact' -and -not $env:SOURCE_REF",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "SOURCE_REF: ${{ steps.source.outputs.source_ref }}",
+            workflow,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ModeContractsRejectReturningToCallerEventGuards()
+    {
+        string workflow = Wack();
+        string modeMutation = workflow.Replace(
+            "if ($env:CALL_UPLOAD_ARTIFACT)",
+            "if ($env:EVENT_NAME -eq 'workflow_call')",
+            StringComparison.Ordinal);
+        string stepMutation = workflow.Replace(
+            "if: steps.source.outputs.mode == 'artifact'",
+            "if: github.event_name == 'workflow_call'",
+            StringComparison.Ordinal);
+
+        Assert.NotEqual(workflow, modeMutation);
+        Assert.NotEqual(workflow, stepMutation);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertInputDrivenModes(modeMutation));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertInputDrivenModes(stepMutation));
+    }
+
+    [Fact]
     public void ConcurrencyPinRejectsUsingTheCallersWorkflowGroup()
     {
         string workflow = Wack();
@@ -145,7 +189,7 @@ public sealed class WackWorkflowContractTests
             @"(?ms)^  arm64-probe:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)").Value;
         Assert.NotEmpty(job);
         Assert.Contains(
-            "if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'",
+            "if: inputs.upload_artifact == '' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')",
             job,
             StringComparison.Ordinal);
         Assert.Contains("runs-on: windows-11-vs2026-arm", job, StringComparison.Ordinal);
@@ -181,6 +225,35 @@ public sealed class WackWorkflowContractTests
     }
 
     private static string Wack() => WorkflowText.Load("wack.yml");
+
+    private static void AssertInputDrivenModes(string workflow)
+    {
+        Assert.DoesNotContain(
+            "github.event_name == 'workflow_call'",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "'workflow_call' {",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($env:CALL_UPLOAD_ARTIFACT) {\n            'artifact'\n",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            3,
+            Regex.Count(
+                workflow,
+                @"(?m)^        if: steps\.source\.outputs\.mode == 'artifact'$"));
+        Assert.Equal(
+            3,
+            Regex.Count(
+                workflow,
+                @"(?m)^        if: steps\.source\.outputs\.mode == 'run'$"));
+        Assert.DoesNotMatch(
+            @"(?m)^        if: .*\bgithub\.event_name\b",
+            workflow);
+    }
 
     private static void AssertHistoricalCheckout(string workflow)
     {

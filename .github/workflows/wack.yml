@@ -11,6 +11,11 @@ on:
         description: Store package version (Major.Minor.Build.Revision)
         required: true
         type: string
+      source_ref:
+        description: Optional commit or tag containing the historical package scripts
+        required: false
+        default: ''
+        type: string
   workflow_dispatch:
     inputs:
       release_tag:
@@ -68,29 +73,37 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           CALL_UPLOAD_ARTIFACT: ${{ inputs.upload_artifact }}
           CALL_VERSION: ${{ inputs.version }}
+          CALL_SOURCE_REF: ${{ inputs.source_ref }}
           RELEASE_TAG: ${{ inputs.release_tag }}
           RUN_ID: ${{ inputs.run_id }}
           ARTIFACT_NAME: ${{ inputs.artifact_name }}
           DISPATCH_VERSION: ${{ inputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $mode = switch ($env:EVENT_NAME) {
-            'workflow_call' { 'artifact' }
-            'push' { 'release' }
-            'workflow_dispatch' {
-              if ($env:RELEASE_TAG -and $env:RUN_ID) {
-                throw 'Specify either release_tag or run_id, not both.'
-              }
-              if ($env:RELEASE_TAG) { 'release' } elseif ($env:RUN_ID) { 'run' }
-              else { throw 'workflow_dispatch requires release_tag or run_id.' }
+          $mode = if ($env:CALL_UPLOAD_ARTIFACT) {
+            'artifact'
+          }
+          elseif ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:RELEASE_TAG -and $env:RUN_ID) {
+              throw 'Specify either release_tag or run_id, not both.'
             }
-            default { throw "Unsupported event: $env:EVENT_NAME" }
+            if ($env:RELEASE_TAG) { 'release' } elseif ($env:RUN_ID) { 'run' }
+            else { throw 'workflow_dispatch requires release_tag or run_id.' }
+          }
+          elseif ($env:EVENT_NAME -eq 'push') {
+            'release'
+          }
+          else {
+            throw "Unsupported event: $env:EVENT_NAME"
           }
           $version = $env:DISPATCH_VERSION
           $tag = $env:RELEASE_TAG
-          $sourceRef = ''
-          if ($env:EVENT_NAME -eq 'workflow_call') {
+          $sourceRef = $env:CALL_SOURCE_REF
+          if ($mode -eq 'artifact') {
             $version = $env:CALL_VERSION
+            if ($version -match '^(?<base>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+              $version = $Matches['base'] + '.0'
+            }
           }
           if ($mode -eq 'release' -and -not $tag) {
             $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName,isDraft |
@@ -134,32 +147,32 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "source_ref=$sourceRef" >> $env:GITHUB_OUTPUT
       - name: Checkout the historical package source
-        if: steps.source.outputs.mode == 'release' || steps.source.outputs.mode == 'run'
+        if: steps.source.outputs.mode == 'release' || steps.source.outputs.mode == 'run' || steps.source.outputs.source_ref != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.source.outputs.source_ref }}
           path: source
           persist-credentials: false
       - name: Download upload from the calling run
-        if: github.event_name == 'workflow_call'
+        if: steps.source.outputs.mode == 'artifact'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ inputs.upload_artifact }}
           path: artifacts\wack-source\upload
       - name: Download x64 release package from the calling run
-        if: github.event_name == 'workflow_call'
+        if: steps.source.outputs.mode == 'artifact'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-store-package-x64
           path: artifacts\wack-source\release-assets
       - name: Download ARM64 release package from the calling run
-        if: github.event_name == 'workflow_call'
+        if: steps.source.outputs.mode == 'artifact'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-store-package-arm64
           path: artifacts\wack-source\release-assets
       - name: Download upload from the selected run
-        if: github.event_name == 'workflow_dispatch' && inputs.run_id != ''
+        if: steps.source.outputs.mode == 'run'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ inputs.artifact_name }}
@@ -167,7 +180,7 @@ jobs:
           github-token: ${{ github.token }}
           path: artifacts\wack-source\upload
       - name: Download x64 release package from the selected run
-        if: github.event_name == 'workflow_dispatch' && inputs.run_id != ''
+        if: steps.source.outputs.mode == 'run'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-store-package-x64
@@ -175,7 +188,7 @@ jobs:
           github-token: ${{ github.token }}
           path: artifacts\wack-source\release-assets
       - name: Download ARM64 release package from the selected run
-        if: github.event_name == 'workflow_dispatch' && inputs.run_id != ''
+        if: steps.source.outputs.mode == 'run'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: release-store-package-arm64
@@ -259,9 +272,10 @@ jobs:
           RELEASE_ASSETS: ${{ steps.upload.outputs.release_assets }}
           CHECKSUMS: ${{ steps.upload.outputs.checksums }}
           SOURCE_MODE: ${{ steps.source.outputs.mode }}
+          SOURCE_REF: ${{ steps.source.outputs.source_ref }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $sourceRoot = if ($env:SOURCE_MODE -eq 'artifact') {
+          $sourceRoot = if ($env:SOURCE_MODE -eq 'artifact' -and -not $env:SOURCE_REF) {
             (Resolve-Path .).Path
           }
           else {
@@ -316,7 +330,7 @@ jobs:
 
   arm64-probe:
     name: Probe WACK availability on hosted ARM64
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    if: inputs.upload_artifact == '' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: windows-11-vs2026-arm
     continue-on-error: true
     timeout-minutes: 30
