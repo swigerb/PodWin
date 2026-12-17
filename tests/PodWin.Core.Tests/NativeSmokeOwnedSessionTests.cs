@@ -143,6 +143,28 @@ public sealed class NativeSmokeOwnedSessionTests
     }
 
     [Fact]
+    public async Task CreateAwaitingConsentUsesHonestStatusBeforeDispatch()
+    {
+        var (fake, service, flow) = Compose(OwnedSessionArgument);
+        await using var disposable = service;
+        var consent = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var pending = flow.CreateAsync(OwnedRequest, (_, _) => consent.Task, default);
+
+        Assert.True(flow.IsAwaitingConsent);
+        Assert.Equal(SessionLaunchFlowState.AwaitingConsent, flow.FlowState);
+        Assert.Equal(
+            "Waiting for your confirmation. Nothing has started.",
+            flow.StatusText);
+        Assert.Empty(fake.Trace);
+
+        consent.SetResult(false);
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined, await pending);
+        Assert.False(flow.IsAwaitingConsent);
+        Assert.Empty(fake.Trace);
+    }
+
+    [Fact]
     public async Task StartFailureIsReportedAsUnknownWithoutAHeldTarget()
     {
         var (fake, _, flow) = Compose(OwnedStartFailureArgument);

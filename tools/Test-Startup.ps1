@@ -561,7 +561,7 @@ $SessionFlyoutControlIds = @(
 
 # Reconnect and Create decline with the same text, which also stays in the shell notice, so a window-wide
 # name match can pass on the earlier action. Read only OwnedSessionStatusText (UIA AutomationId from x:Name).
-# The modal hides the page from tree searches, so the awaiting read uses the element found before the dialog.
+# Resolve it after reopening the flyout because modal dialogs hide the page from tree searches.
 . (Join-Path $PSScriptRoot 'Test-Startup.OwnedNetworks.ps1')
 
 function Start-CloseWithDialogWatchdog {
