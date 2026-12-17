@@ -88,15 +88,16 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             catch { $payloadStandardError = $null }
         }
     }
-    $waitTimeout = $null
-    $waitTimeoutVariable = Get-Variable waitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
+    $lastWaitTimeout = $null
+    $waitTimeoutVariable = Get-Variable lastWaitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
     if ($waitTimeoutVariable -and $waitTimeoutVariable.Value) {
         $details = $waitTimeoutVariable.Value
         $observedElements = @(
             foreach ($observed in @($details.ObservedElements)) {
                 & $fit ([string] $observed)
             })
-        $waitTimeout = [ordered]@{
+        $lastWaitTimeout = [ordered]@{
+            TimestampUtc = & $fit ([string] $details.TimestampUtc)
             Description = & $fit ([string] $details.Description)
             Condition = & $fit ([string] $details.Condition)
             ElapsedMilliseconds = [int] $details.ElapsedMilliseconds
@@ -117,7 +118,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
-        WaitTimeout = $waitTimeout
+        LastWaitTimeout = $lastWaitTimeout
         Truncated = $state.Truncated
     }
     $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))

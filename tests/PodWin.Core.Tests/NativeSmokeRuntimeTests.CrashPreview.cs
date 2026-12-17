@@ -439,7 +439,7 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task WaitTimeoutRecordIncludesConditionAndObservedElementText()
+    public async Task HandledWaitTimeoutIsLabeledAsTheLastTimeoutOnAnUnrelatedFailure()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-wait-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
@@ -471,13 +471,28 @@ public sealed partial class NativeSmokeRuntimeTests
                     @($script:syntheticElement)
                 }
                 $FailureRecordPath = '{{recordPath}}'
-                try { Wait-ForUi { $false } 'synthetic wait condition' } catch { $failure = $_ }
+                try { Wait-ForUi { $false } 'synthetic wait condition' }
+                catch {
+                    if ($_.Exception.Message -cne 'Native UI assertion timed out.') { throw }
+                }
+                $phase = 'unrelated later failure'
+                try { throw 'later synthetic failure' } catch { $failure = $_ }
                 Write-LocalFailureRecord $failure
                 """);
 
             Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
             using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
-            var wait = document.RootElement.GetProperty("WaitTimeout");
+            Assert.Equal(
+                "unrelated later failure",
+                document.RootElement.GetProperty("Phase").GetString());
+            Assert.Equal(
+                "later synthetic failure",
+                document.RootElement.GetProperty("Exceptions")[0].GetProperty("Message").GetString());
+            var wait = document.RootElement.GetProperty("LastWaitTimeout");
+            Assert.True(DateTime.TryParse(
+                wait.GetProperty("TimestampUtc").GetString(),
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind, out _));
             Assert.Equal("synthetic wait condition", wait.GetProperty("Description").GetString());
             Assert.Equal("synthetic wait condition", wait.GetProperty("Condition").GetString());
             Assert.True(wait.GetProperty("ElapsedMilliseconds").GetInt32() >= 0);
