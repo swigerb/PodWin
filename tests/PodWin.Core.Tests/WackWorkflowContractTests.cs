@@ -1,9 +1,12 @@
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
 
 public sealed class WackWorkflowContractTests
 {
+    private const string storeVersion = "1." + "5.0.0";
+
     [Fact]
     public void WackWorkflowExposesReusableDispatchAndDevPushSources()
     {
@@ -16,11 +19,120 @@ public sealed class WackWorkflowContractTests
         Assert.Contains("release_tag:", workflow, StringComparison.Ordinal);
         Assert.Contains("run_id:", workflow, StringComparison.Ordinal);
         Assert.Contains("artifact_name:", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "description: Published release tag whose Store release assets are tested",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "description: release.yml run ID whose release-store artifacts are tested",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "description: Must be release-store-upload when run_id is supplied",
+            workflow,
+            StringComparison.Ordinal);
         Assert.Matches(@"(?m)^  push:$", workflow);
         Assert.Contains("branches: [dev]", workflow, StringComparison.Ordinal);
         Assert.Contains("'.github/workflows/wack.yml'", workflow, StringComparison.Ordinal);
         Assert.Contains("'tools/Test-StoreUpload.ps1'", workflow, StringComparison.Ordinal);
+        Assert.Contains("'tools/Test-WackEvidence.ps1'", workflow, StringComparison.Ordinal);
+        Assert.Contains("'tools/Test-StorePayload.ps1'", workflow, StringComparison.Ordinal);
         Assert.Contains("'tools/Invoke-WackValidation.ps1'", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResolveStepRejectsAnInvalidTagEvenWhenVersionIsSupplied()
+    {
+        PowerShellResult result = await RunSourceStepAsync(new Dictionary<string, string>
+        {
+            ["EVENT_NAME"] = "workflow_dispatch",
+            ["RELEASE_TAG"] = "main",
+            ["DISPATCH_VERSION"] = storeVersion
+        });
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("not a strict v-prefixed SemVer tag", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResolveStepRejectsAnInvalidCallerSourceRef()
+    {
+        PowerShellResult result = await RunSourceStepAsync(new Dictionary<string, string>
+        {
+            ["EVENT_NAME"] = "workflow_call",
+            ["CALL_UPLOAD_ARTIFACT"] = "release-store-upload",
+            ["CALL_VERSION"] = storeVersion,
+            ["CALL_SOURCE_REF"] = "refs/heads/dev"
+        });
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(
+            "source_ref must be a 40-hex commit SHA or a strict v-prefixed SemVer tag",
+            result.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ResolveStepAcceptsAFullCommitSourceRef()
+    {
+        const string sourceRef = "0123456789abcdef0123456789abcdef01234567";
+        PowerShellResult result = await RunSourceStepAsync(new Dictionary<string, string>
+        {
+            ["EVENT_NAME"] = "workflow_call",
+            ["CALL_UPLOAD_ARTIFACT"] = "release-store-upload",
+            ["CALL_VERSION"] = storeVersion,
+            ["CALL_SOURCE_REF"] = sourceRef
+        });
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains($"source_ref={sourceRef}", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ResolveStepRejectsNonReleaseArtifactsForRunIdMode()
+    {
+        string source = ResolveSourceRun(Wack());
+
+        Assert.Contains(
+            "if ($mode -eq 'run' -and $env:ARTIFACT_NAME -cne 'release-store-upload')",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "build-and-test.yml store-msixbundle is a different build (#296)",
+            source,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "cannot be validated by this workflow",
+            source,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryJobAndEvidenceUploadStayFailClosed()
+    {
+        string workflow = Wack();
+        foreach (string job in Jobs(workflow))
+        {
+            string permissions = Regex.Match(
+                job,
+                @"(?m)^    permissions:\r?\n(?<body>(?:^      [^\r\n]+(?:\r?\n|$))+)")
+                .Groups["body"].Value;
+            Assert.NotEmpty(permissions);
+            Assert.DoesNotContain("write", permissions, StringComparison.OrdinalIgnoreCase);
+            Assert.Matches(@"(?m)^      actions: read$", permissions);
+            Assert.Matches(@"(?m)^      contents: read$", permissions);
+        }
+
+        foreach (string run in RunBlocks(workflow))
+            Assert.DoesNotMatch(@"\$\{\{\s*(inputs|steps)\.", run);
+
+        string evidence = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Preserve WACK evidence.*?(?=^  [A-Za-z0-9_-]+:\s*$|\z)")
+            .Value;
+        Assert.NotEmpty(evidence);
+        Assert.Contains("if: always()", evidence, StringComparison.Ordinal);
+        Assert.Contains("retention-days: 14", evidence, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -251,6 +363,88 @@ public sealed class WackWorkflowContractTests
     }
 
     private static string Wack() => WorkflowText.Load("wack.yml");
+
+    private static string ResolveSourceRun(string workflow)
+        => RunBlocks(Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Resolve WACK source.*?(?=^      - name:)")
+            .Value).Single();
+
+    private static IEnumerable<string> Jobs(string workflow)
+    {
+        string jobs = Regex.Match(
+                workflow,
+                @"(?ms)^jobs:\r?\n(?<body>.*)\z")
+            .Groups["body"].Value;
+        return Regex.Matches(
+                jobs,
+                @"(?ms)^  (?<name>[A-Za-z0-9_-]+):\s*\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)")
+            .Cast<Match>()
+            .Select(match => match.Value);
+    }
+
+    private static async Task<PowerShellResult> RunSourceStepAsync(
+        IReadOnlyDictionary<string, string> values)
+    {
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "podwin-wack-workflow-tests",
+            Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string output = Path.Combine(directory, "output.txt");
+        try
+        {
+            var start = new ProcessStartInfo("pwsh")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+            foreach (string argument in new[]
+                     {
+                         "-NoLogo", "-NoProfile", "-NonInteractive",
+                         "-Command", ResolveSourceRun(Wack())
+                     })
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            foreach (string name in new[]
+                     {
+                         "CALL_UPLOAD_ARTIFACT", "CALL_VERSION", "CALL_SOURCE_REF",
+                         "RELEASE_TAG", "RUN_ID", "ARTIFACT_NAME", "DISPATCH_VERSION",
+                         "EVENT_NAME", "GITHUB_REPOSITORY"
+                     })
+            {
+                start.Environment[name] = string.Empty;
+            }
+
+            start.Environment["GITHUB_REPOSITORY"] = "swigerb/PodWin";
+            start.Environment["GITHUB_OUTPUT"] = output;
+            foreach ((string name, string value) in values)
+                start.Environment[name] = value;
+
+            using Process process = Process.Start(start) ??
+                throw new InvalidOperationException("pwsh did not start.");
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderr = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            string generated = File.Exists(output)
+                ? await File.ReadAllTextAsync(output)
+                : string.Empty;
+            return new PowerShellResult(
+                process.ExitCode,
+                (await stdout) + generated + (await stderr));
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed record PowerShellResult(int ExitCode, string Output);
 
     private static void AssertInputDrivenModes(string workflow)
     {

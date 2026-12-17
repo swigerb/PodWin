@@ -19,15 +19,15 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Published or draft release tag whose Store release assets are tested
+        description: Published release tag whose Store release assets are tested
         required: false
         type: string
       run_id:
-        description: Workflow run ID whose release-store artifacts are tested
+        description: release.yml run ID whose release-store artifacts are tested
         required: false
         type: string
       artifact_name:
-        description: Upload artifact name when run_id is supplied
+        description: Must be release-store-upload when run_id is supplied
         required: false
         default: release-store-upload
         type: string
@@ -40,6 +40,8 @@ on:
     paths:
       - '.github/workflows/wack.yml'
       - 'tools/Test-StoreUpload.ps1'
+      - 'tools/Test-WackEvidence.ps1'
+      - 'tools/Test-StorePayload.ps1'
       - 'tools/Invoke-WackValidation.ps1'
 
 permissions:
@@ -113,14 +115,18 @@ jobs:
             }
             $tag = $latest.tagName
           }
+          if ($mode -eq 'release' -and
+              $tag -notmatch '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "Release tag '$tag' is not a strict v-prefixed SemVer tag."
+          }
           if ($mode -eq 'release' -and -not $version) {
-            if ($tag -notmatch '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
-              throw "Release tag '$tag' is not a strict v-prefixed SemVer tag."
-            }
             $version = $Matches['version'] + '.0'
           }
           if ($mode -eq 'run' -and $env:RUN_ID -notmatch '^\d+$') {
             throw 'run_id must be numeric.'
+          }
+          if ($mode -eq 'run' -and $env:ARTIFACT_NAME -cne 'release-store-upload') {
+            throw 'run_id mode requires artifact_name to be exactly release-store-upload; the build-and-test.yml store-msixbundle is a different build (#296) and cannot be validated by this workflow.'
           }
           if ($mode -eq 'run') {
             $run = gh run view $env:RUN_ID --repo $env:GITHUB_REPOSITORY --json headSha |
@@ -136,8 +142,10 @@ jobs:
           if ($mode -eq 'artifact' -and -not $env:CALL_UPLOAD_ARTIFACT) {
             throw 'workflow_call requires upload_artifact.'
           }
-          if ($mode -eq 'run' -and -not $env:ARTIFACT_NAME) {
-            throw 'run_id mode requires artifact_name.'
+          if ($sourceRef -and
+              $sourceRef -notmatch '^[0-9a-fA-F]{40}$' -and
+              $sourceRef -notmatch '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "source_ref must be a 40-hex commit SHA or a strict v-prefixed SemVer tag: '$sourceRef'."
           }
           if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
             throw 'A Store version in Major.Minor.Build.Revision form is required.'
@@ -291,10 +299,13 @@ jobs:
             -LiteralPath 'artifacts\wack-packages\upload-verification.json' `
             -Destination 'artifacts\wack-evidence\upload-verification.json'
       - name: Run WACK against the extracted x64 and ARM64 packages
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
         run: |
           & .\tools\Invoke-WackValidation.ps1 `
             -PackageDirectory artifacts\wack-packages `
-            -EvidenceDirectory artifacts\wack-evidence
+            -EvidenceDirectory artifacts\wack-evidence `
+            -ExpectedVersion $env:VERSION
       - name: Write WACK job summary
         if: always()
         run: |
