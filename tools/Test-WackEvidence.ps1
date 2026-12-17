@@ -35,6 +35,9 @@ $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
 if ($summary.result -cne 'PASS' -or @($summary.packages).Count -ne 2) {
     throw 'WACK did not pass both Store package architectures.'
 }
+if (@($summary.cleanupErrors).Count -ne 0) {
+    throw 'WACK summary contains cleanup errors.'
+}
 
 $uploadHash = (Get-FileHash -LiteralPath $UploadPath -Algorithm SHA256).Hash.ToLowerInvariant()
 if ([string]$summary.upload.sha256 -cne $uploadHash) {
@@ -53,6 +56,21 @@ $validationRows = foreach ($architecture in 'x64', 'arm64') {
     $packageResult = @($summary.packages | Where-Object architecture -ceq $architecture)
     if ($packageResult.Count -ne 1 -or $packageResult[0].result -cne 'PASS') {
         throw "WACK did not pass exactly one $architecture package."
+    }
+    if ([string]$packageResult[0].overallResult -cne 'PASS') {
+        throw "WACK package overallResult did not pass for $architecture."
+    }
+    if (@($packageResult[0].failedTestNames).Count -ne 0) {
+        throw "WACK package has failed test names for $architecture."
+    }
+    $expectedReportName = "$architecture-wack.xml"
+    $reportName = [IO.Path]::GetFileName([string]$packageResult[0].report)
+    if ($reportName -cne $expectedReportName) {
+        throw "WACK summary report does not name $expectedReportName."
+    }
+    $reportPath = Join-Path $EvidenceDirectory $reportName
+    if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+        throw "Missing WACK report in evidence directory: $expectedReportName."
     }
     $releaseMatches = @($storePackages | Where-Object Name -CLike "*_$architecture.msix")
     if ($releaseMatches.Count -ne 1) {

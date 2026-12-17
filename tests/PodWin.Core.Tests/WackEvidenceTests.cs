@@ -24,6 +24,65 @@ public sealed class WackEvidenceTests
         Assert.Contains($"`{fixture.Arm64Hash}`", notes);
         Assert.Contains("WACK run: https://github.example/actions/runs/1", notes);
         Assert.Contains("does not replace physical x64 or ARM64 validation", notes);
+        string expected = string.Join(
+            "\n",
+            [
+                "Base release notes",
+                "",
+                "## Store package validation",
+                "",
+                $"PodWin.msixupload SHA-256: `{fixture.UploadHash}`",
+                "",
+                "| Architecture | WACK result | Package SHA-256 | Checks reported |",
+                "| --- | --- | --- | --- |",
+                $"| x64 | PASS | `{fixture.X64Hash}` | 2 |",
+                $"| arm64 | PASS | `{fixture.Arm64Hash}` | 2 |",
+                "",
+                "ARM64 WACK execution: WACK arm64 package on x64 host.",
+                "WACK run: https://github.example/actions/runs/1",
+                "",
+                "Passing WACK is not Microsoft Store certification assurance and does not replace physical x64 or ARM64 validation.",
+                ""
+            ]);
+        Assert.Equal(expected, notes.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public async Task PackageOverallFailureFailsClosedEvenWhenResultPasses()
+    {
+        using var fixture = new Fixture();
+        fixture.WriteSummary(packageOverallResult: "FAIL");
+
+        await AssertFailsAsync(fixture, "overallResult did not pass");
+    }
+
+    [Fact]
+    public async Task NonEmptyFailedTestNamesFailClosed()
+    {
+        using var fixture = new Fixture();
+        fixture.WriteSummary(failedTestNames: ["Application launch"]);
+
+        await AssertFailsAsync(fixture, "failed test names");
+    }
+
+    [Fact]
+    public async Task NonEmptyCleanupErrorsFailClosed()
+    {
+        using var fixture = new Fixture();
+        fixture.WriteSummary(cleanupErrors: ["Package cleanup failed"]);
+
+        await AssertFailsAsync(fixture, "cleanup errors");
+    }
+
+    [Theory]
+    [InlineData("x64")]
+    [InlineData("arm64")]
+    public async Task MissingReportFailsClosed(string architecture)
+    {
+        using var fixture = new Fixture();
+        File.Delete(fixture.ReportPath(architecture));
+
+        await AssertFailsAsync(fixture, $"{architecture}-wack.xml");
     }
 
     [Fact]
@@ -148,6 +207,8 @@ public sealed class WackEvidenceTests
             File.WriteAllText(PackagePath("x64"), "x64 package");
             File.WriteAllText(PackagePath("arm64"), "arm64 package");
             File.WriteAllText(InputNotesFile, "Base release notes\n");
+            File.WriteAllText(ReportPath("x64"), "<REPORT />");
+            File.WriteAllText(ReportPath("arm64"), "<REPORT />");
             WriteSummary();
         }
 
@@ -168,7 +229,10 @@ public sealed class WackEvidenceTests
         public void WriteSummary(
             string summaryResult = "PASS",
             string packageResult = "PASS",
-            int packageCount = 2)
+            int packageCount = 2,
+            string packageOverallResult = "PASS",
+            string[]? failedTestNames = null,
+            string[]? cleanupErrors = null)
         {
             var packages = new JsonArray();
             foreach (string architecture in architectures.Take(packageCount))
@@ -177,6 +241,9 @@ public sealed class WackEvidenceTests
                 {
                     ["architecture"] = architecture,
                     ["result"] = packageResult,
+                    ["overallResult"] = packageOverallResult,
+                    ["failedTestNames"] = JsonArray(failedTestNames ?? []),
+                    ["report"] = $@"D:\agent\wack-evidence\{architecture}-wack.xml",
                     ["sha256"] = Hash(PackagePath(architecture)),
                     ["checksRan"] = new JsonArray("one", "two"),
                     ["execution"] = $"WACK {architecture} package on x64 host."
@@ -187,10 +254,17 @@ public sealed class WackEvidenceTests
             {
                 ["result"] = summaryResult,
                 ["upload"] = new JsonObject { ["sha256"] = Hash(UploadPath) },
-                ["packages"] = packages
+                ["packages"] = packages,
+                ["cleanupErrors"] = JsonArray(cleanupErrors ?? [])
             };
             File.WriteAllText(SummaryPath, summary.ToJsonString());
         }
+
+        public string ReportPath(string architecture)
+            => Path.Combine(EvidenceDirectory, $"{architecture}-wack.xml");
+
+        private static JsonArray JsonArray(IEnumerable<string> values)
+            => new(values.Select(value => JsonValue.Create(value)).ToArray());
 
         private static string Hash(string path)
             => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
