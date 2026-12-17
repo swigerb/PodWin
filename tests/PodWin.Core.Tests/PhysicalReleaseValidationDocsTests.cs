@@ -26,6 +26,9 @@ public sealed class PhysicalReleaseValidationDocsTests
         var procedure = SourceTree.Read(procedurePath);
         var x64 = ReadTrack(procedure, "x64", "Track ARM64");
         var arm64 = ReadTrack(procedure, "ARM64", "Earlier qualification evidence");
+        Assert.DoesNotMatch(
+            new Regex(@"\p{P} {2,}Stop rule:", RegexOptions.CultureInvariant),
+            procedure);
 
         Assert.StartsWith("Track x64", x64, StringComparison.Ordinal);
         Assert.Contains("Use a physical x64 Windows PC.", x64, StringComparison.Ordinal);
@@ -44,6 +47,7 @@ public sealed class PhysicalReleaseValidationDocsTests
         {
             Assert.Contains("Expected result:", text, StringComparison.Ordinal);
             Assert.Contains("Stop rule:", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("  Stop rule:", text, StringComparison.Ordinal);
             Assert.True(text.Length > 180,
                 $"Step {number} must give a literal executor observable actions and outcomes.");
         }
@@ -115,6 +119,7 @@ public sealed class PhysicalReleaseValidationDocsTests
             new("SessionLaunchCreateButton.Content", 7, 6),
             new("SessionSetupDialog.Title", 7, 6),
             new("SessionSetupDialog.PrimaryButtonText", 7, 6),
+            new("SessionSetupMemory.Header", 7, 6),
             new("SessionLaunchCreateConnectTitle", 7, 6),
             new("SessionLaunchCreateConnectConfirm", 7, 6),
             new("SessionFlyoutRetainedSession", 7, 6),
@@ -176,6 +181,7 @@ public sealed class PhysicalReleaseValidationDocsTests
             new("ResourceUsageConsentTitle", 18, 16),
             new("ResourceUsageConsentConfirm", 18, 16),
             new("ContainerReadResourceUsage.Content", 18, 16),
+            new("VolumesReadInventoryAction", 21, 18),
             new("NetworksRead.Content", 20, 17),
             new("NetworksConfirmRead", 20, 17),
             new("SessionEventsAction.Content", 19, 16),
@@ -276,7 +282,9 @@ public sealed class PhysicalReleaseValidationDocsTests
                 StringComparison.OrdinalIgnoreCase);
             Assert.Contains("choose **Read networks**", step, StringComparison.Ordinal);
             Assert.Contains("approve its consent", step, StringComparison.OrdinalIgnoreCase);
-            Assert.Contains("owner-provided and is not verified", step,
+            Assert.Contains("owner-provided and is not documented by Microsoft Learn", step,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("not verified by the repository or Microsoft Learn", step,
                 StringComparison.OrdinalIgnoreCase);
             Assert.Contains("do not improvise a replacement", step,
                 StringComparison.OrdinalIgnoreCase);
@@ -302,7 +310,50 @@ public sealed class PhysicalReleaseValidationDocsTests
                 @"Settings > About[^.\r\n]*(?:shows|records|reports|verifies)(?!\s+no\b)[^.\r\n]*architecture",
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
             procedure);
-        Assert.Contains("Settings > About shows no architecture", procedure,
+        Assert.Contains("Settings > About shows no running-process architecture", procedure,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ExecutabilityNotesPinControlLocationsAndActionWording()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        foreach (var step in new[] { x64[20], arm64[17] })
+        {
+            var read = step.IndexOf("On Networks, choose **Read networks** and approve its consent",
+                StringComparison.Ordinal);
+            var menu = step.IndexOf("open the row actions menu of a built-in network",
+                StringComparison.Ordinal);
+            var unavailable = step.IndexOf(
+                "``Delete is unavailable because built-in networks cannot be deleted.``",
+                StringComparison.Ordinal);
+            Assert.True(read >= 0 && menu > read && unavailable > menu,
+                "The built-in network notice must follow the network read and name its row-menu location.");
+        }
+
+        foreach (var (steps, number) in new[] { (x64, 21), (arm64, 18) })
+        {
+            Assert.Contains("On Volumes, choose **Read volume inventory**",
+                steps[number], StringComparison.Ordinal);
+        }
+
+        foreach (var (steps, number) in new[] { (x64, 19), (arm64, 16) })
+        {
+            Assert.Contains("In the main window header, choose **Watch session events**",
+                steps[number], StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotMatch(
+            new Regex(
+                @"\bopen \*\*Run image\*\*|\bOpen [^\r\n]* in \*\*Run image\*\*",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+            procedure);
+        Assert.Contains("choose **Run…**. In the **Run image** dialog", x64[11],
+            StringComparison.Ordinal);
+        Assert.Contains("choose **Run…**. In the **Run image** dialog", arm64[10],
             StringComparison.Ordinal);
     }
 

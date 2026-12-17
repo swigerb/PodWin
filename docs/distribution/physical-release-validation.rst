@@ -18,8 +18,8 @@ the MightyB.PodWin Microsoft Store listing. It proves the certified Store
 package and Store identity.
 
 Record the Store channel in Settings > About. Settings > About shows no
-architecture; record architecture separately with ``Get-AppxPackage``, Task
-Manager, or Environment diagnostics.
+running-process architecture; record architecture separately with
+``Get-AppxPackage``, Task Manager, or Environment diagnostics.
 
 Strict safety rules
 -------------------
@@ -247,7 +247,8 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If no retained PodWin session exists,
    choose **Create session** (Alt+M). In **Set up your PodWin session**, enter
-   ``podwin-qual-x64``, 2 CPUs, and 2048 MiB in Session name, CPUs, and MiB.
+   ``podwin-qual-x64``, 2 CPUs, and 2048 MiB in **Session name**, **CPUs**,
+   and **Memory (MiB)**.
    Choose **Continue**, read **Create & connect '{0}'?**, and choose
    **Create & connect** only after the watcher approves.
 
@@ -278,7 +279,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    different reference, confirmation, or unknown pull outcome, do not open Run.
 
 10. Validate the Run form. Open ``alpine:latest``, choose **Run…**, whose
-    accessible action is **Run image as a container**. In **Run image**,
+    accessible action is **Run image as a container**. In the **Run image** dialog,
     establish a valid baseline: set **Container name** to
     ``podwin-qual-form``, set **Arguments** to:
 
@@ -320,8 +321,9 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     appears, choose Cancel and do not launch a container. After all cases are
     recorded, choose Cancel.
 
-11. Configure podwin-qual-run1. On ``alpine:latest``, open **Run image** and set
-    **Container name** to ``podwin-qual-run1``. Set **Arguments** to exactly:
+11. Configure podwin-qual-run1. On ``alpine:latest``, choose **Run…**. In the
+    **Run image** dialog, set **Container name** to ``podwin-qual-run1``. Set
+    **Arguments** to exactly:
 
     .. code-block:: text
 
@@ -356,10 +358,11 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     Stop rule: if environment values become visible or the inspect or log
     target is unknown, close the view and record ``Fail``.
 
-15. Configure and run podwin-qual-run2. Open ``nginx:alpine`` in **Run image**
-    and set **Container name** to ``podwin-qual-run2``. Turn **Publish one port
-    to this PC only** On, set **Host port** to 18080 and **Container port** to
-    80, choose **Review**, and verify **Published port** shows
+15. Configure and run podwin-qual-run2. On ``nginx:alpine``, choose **Run…**.
+    In the **Run image** dialog, set **Container name** to
+    ``podwin-qual-run2``. Turn **Publish one port to this PC only** On, set
+    **Host port** to 18080 and **Container port** to 80, choose **Review**, and
+    verify **Published port** shows
     **127.0.0.1:{0} → {1}/tcp** with actual values 18080 and 80. Choose **Run**
     once after approval. Then run:
 
@@ -396,12 +399,12 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     it does not imply live or per-run monitoring. Stop rule: on an unknown
     session title or stream-like behavior, close the view and record ``Fail``.
 
-19. Watch optional session events. Choose **Watch session events**, then read
-    and approve **Start watching**. Record only future events while the view is
-    open, then close it. Expected result: the exact owned session is watched
-    and the result is clearly bounded to this open view. Stop rule: on a
-    different session, historical events, or an unexplained disconnect, close
-    it and record ``Fail``.
+19. Watch optional session events. In the main window header, choose
+    **Watch session events**, then read and approve **Start watching**. Record
+    only future events while the view is open, then close it. Expected result:
+    the exact owned session is watched and the result is clearly bounded to
+    this open view. Stop rule: on a different session, historical events, or an
+    unexplained disconnect, close it and record ``Fail``.
 
 20. Optionally create and delete one network fixture. After watcher approval
     before running it, run the only allowed CLI mutation:
@@ -410,22 +413,22 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
 
        wslc --session podwin-qual-x64 network create podwin-qual-net1
 
-    This command is owner-provided and is not verified by the repository or
-    Microsoft Learn. A failure is recorded as ``Fail`` or ``Not run``; do not
-    improvise a replacement.
-    In PodWin, verify the built-in network Delete action shows
+    This command is owner-provided and is not documented by Microsoft Learn. A
+    failure is recorded as ``Fail`` or ``Not run``; do not improvise a
+    replacement. On Networks, choose **Read networks** and approve its consent.
+    After the read, open the row actions menu of a built-in network and verify
+    its disabled Delete notice shows
     ``Delete is unavailable because built-in networks cannot be deleted.``.
-    On Networks, choose **Read networks** and approve its consent. For
-    ``podwin-qual-net1``, choose Delete, verify
+    For ``podwin-qual-net1``, choose Delete, verify
     **Delete network {0}?**, Cancel once, then read and approve
     **Delete network**. Expected result: Cancel changes nothing and the approved
     deletion removes only ``podwin-qual-net1`` after inventory refresh.
     Stop rule: on any other network name or an unexpected delete result, stop.
 
-21. Read volumes. Give the read consent and record read-only inventory.
-    Expected result: inventory is displayed without a volume mutation.
-    Stop rule: if the action names a delete, create, or other mutation, do not
-    continue and record ``Fail``.
+21. Read volumes. On Volumes, choose **Read volume inventory**, give the read
+    consent, and record read-only inventory. Expected result: inventory is
+    displayed without a volume mutation. Stop rule: if the action names a
+    delete, create, or other mutation, do not continue and record ``Fail``.
 
 22. Spot-check themes and text scaling. Record Light, Dark, and one
     high-contrast theme. With watcher approval, set text scaling to 200 percent,
@@ -528,8 +531,9 @@ Use a physical ARM64 Windows PC. Create
    flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If none exists, choose **Create session**
    (Alt+M). In **Set up your PodWin session**, enter ``podwin-qual-arm64``,
-   2 CPUs, and 2048 MiB, choose **Continue**, read **Create & connect '{0}'?**,
-   and choose **Create & connect** after approval.
+   2 CPUs, and 2048 MiB in **Session name**, **CPUs**, and **Memory (MiB)**.
+   Choose **Continue**, read **Create & connect '{0}'?**, and choose
+   **Create & connect** after approval.
 
    If a retained PodWin session exists, choose **Reconnect** (Alt+F), read
    **Reconnect & connect to '{0}'?**, and verify its displayed name before
@@ -557,7 +561,7 @@ Use a physical ARM64 Windows PC. Create
    reference, confirmation, or unknown result, do not continue.
 
 9. Validate the Run form. Open ``alpine:latest``, choose **Run…**, whose
-   accessible action is **Run image as a container**. In **Run image**, set
+   accessible action is **Run image as a container**. In the **Run image** dialog, set
    **Container name** to ``podwin-qual-form`` and **Arguments** to:
 
    .. code-block:: text
@@ -593,11 +597,12 @@ Use a physical ARM64 Windows PC. Create
      **Enter a host port from 1 to 65535.** and disabled **Review**.
 
    Expected result: each clamp or exact error is observed and no invalid form
-   reaches **Review**.    Stop rule: on a different behavior, choose Cancel and do not launch a
-   container. After all cases are recorded, choose Cancel.
+   reaches **Review**. Stop rule: on a different behavior, choose Cancel and do
+   not launch a container. After all cases are recorded, choose Cancel.
 
-10. Configure podwin-qual-run1. On ``alpine:latest``, open **Run image**, set
-    **Container name** to ``podwin-qual-run1``, and set **Arguments** to:
+10. Configure podwin-qual-run1. On ``alpine:latest``, choose **Run…**. In the
+    **Run image** dialog, set **Container name** to ``podwin-qual-run1``, and
+    set **Arguments** to:
 
     .. code-block:: text
 
@@ -624,11 +629,12 @@ Use a physical ARM64 Windows PC. Create
     and stop following. Stop rule: if environment values become visible, the
     result or container is unknown, or no live ticks appear, record ``Fail``.
 
-13. Configure and run podwin-qual-run2. Open ``nginx:alpine`` in **Run image**.
-    Set **Container name** to ``podwin-qual-run2``, turn **Publish one port to
-    this PC only** On, set **Host port** to 18080 and **Container port** to 80,
-    choose **Review**, and verify **127.0.0.1:{0} → {1}/tcp** resolves to 18080
-    and 80. Choose **Run** once after approval. Then run:
+13. Configure and run podwin-qual-run2. On ``nginx:alpine``, choose **Run…**.
+    In the **Run image** dialog, set **Container name** to
+    ``podwin-qual-run2``, turn **Publish one port to this PC only** On, set
+    **Host port** to 18080 and **Container port** to 80, choose **Review**, and
+    verify **127.0.0.1:{0} → {1}/tcp** resolves to 18080 and 80. Choose
+    **Run** once after approval. Then run:
 
     .. code-block:: powershell
 
@@ -655,11 +661,11 @@ Use a physical ARM64 Windows PC. Create
 16. Read optional Stats and Events. On Containers, choose
     **Read resource usage**, verify
     **Read resource usage for '{0}' (ID {1})?**, and choose **Read snapshot**.
-    Then optionally choose **Watch session events**, approve **Start watching**,
-    record future events only, and close it. Expected result: one session-wide
-    snapshot and, if selected, one bounded live watch for the exact session.
-    Stop rule: on an unknown session or stream/disconnect behavior, close it
-    and record ``Fail``.
+    In the main window header, choose **Watch session events**, approve
+    **Start watching**, record future events only, and close it. Expected
+    result: one session-wide snapshot and, if selected, one bounded live watch
+    for the exact session. Stop rule: on an unknown session or stream/disconnect
+    behavior, close it and record ``Fail``.
 
 17. Optionally create and delete one network fixture. After watcher approval
     before running it, run:
@@ -668,24 +674,25 @@ Use a physical ARM64 Windows PC. Create
 
        wslc --session podwin-qual-arm64 network create podwin-qual-net1
 
-    This command is owner-provided and is not verified by the repository or
-    Microsoft Learn. A failure is recorded as ``Fail`` or ``Not run``; do not
-    improvise a replacement.
-    Verify built-in network Delete reports
+    This command is owner-provided and is not documented by Microsoft Learn. A
+    failure is recorded as ``Fail`` or ``Not run``; do not improvise a
+    replacement. On Networks, choose **Read networks** and approve its consent.
+    After the read, open the row actions menu of a built-in network and verify
+    its disabled Delete notice shows
     ``Delete is unavailable because built-in networks cannot be deleted.``.
-    On Networks, choose **Read networks** and approve its consent. For
-    ``podwin-qual-net1``, choose Delete, verify
+    For ``podwin-qual-net1``, choose Delete, verify
     **Delete network {0}?**, Cancel once, then approve **Delete network**.
     Expected result: Cancel changes nothing and the approved deletion removes
     only ``podwin-qual-net1``. Stop rule: on any other name or result, stop.
 
-18. Read volumes, themes, scaling, and keyboard focus. Record read-only volume
-    inventory. Spot-check Light, Dark, and one high-contrast theme. With watcher
-    approval, use 200 percent text scaling and keyboard-only navigation, verify
-    visible focus, and restore scaling. Expected result: inventory is
-    read-only; controls remain readable and reachable; scaling is restored.
-    Stop rule: on a mutation prompt, missing focus, or restoration failure,
-    stop and do not infer ``Pass``.
+18. Read volumes, themes, scaling, and keyboard focus. On Volumes, choose
+    **Read volume inventory**, give the read consent, and record read-only
+    inventory. Spot-check Light, Dark, and one high-contrast theme. With
+    watcher approval, use 200 percent text scaling and keyboard-only
+    navigation, verify visible focus, and restore scaling. Expected result:
+    inventory is read-only; controls remain readable and reachable; scaling is
+    restored. Stop rule: on a mutation prompt, missing focus, or restoration
+    failure, stop and do not infer ``Pass``.
 
 19. Leave Agent Sandboxes and MCP off. Expected result: neither Agent Sandboxes
     nor the MCP server is enabled. Stop rule: without separate owner
