@@ -1,6 +1,8 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Diagnostics;
+using System.ComponentModel;
 
 namespace PodWin.Core.Tests;
 
@@ -14,6 +16,9 @@ public sealed class VersionPinContractTests
     private static readonly string[] excludedDirectories =
         [".git", ".squad", "artifacts", "evidence", "bin", "obj"];
 
+    private static readonly string[] gitEnvironmentVariables =
+        ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"];
+
     private static readonly HashSet<string> textExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".cs", ".md", ".ps1", ".json", ".xaml", ".rst", ".yml", ".yaml", ".csproj", ".py", ".txt",
@@ -26,26 +31,35 @@ public sealed class VersionPinContractTests
     // lines it must match, so a removed or added allowlisted line is itself a failure.
     private sealed record Allowed(string File, string LinePattern, int Count, string Reason);
 
-    private static readonly Allowed[] allowlist =
-    [
-        new("docs/distribution/store-listing.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
-            "previous-release heading and notes"),
-        new("store-submission/de-DE.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
-            "previous-release heading and notes"),
-        new("store-submission/en-US.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
-            "previous-release heading and notes"),
-        new("store-submission/es-ES.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
-            "previous-release heading and notes"),
-        new("store-submission/fr-FR.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1 )", 2,
-            "previous-release heading and notes"),
-        new("store-submission/ja-JP.md", @"^(## Previous release notes \(1\.4\.1\)|PodWin 1\.4\.1)", 2,
-            "previous-release heading and notes"),
-        new("tools/Test-InstallLifecycleEvidenceGate.ps1",
-            @"(\$packageState\.Version = '1\.4\.1\.0'|New-PeFixture \$exeV2 '1\.4\.1\.0')", 2,
-            "upgrade-from fixtures that model the previous release"),
-        new("tests/PodWin.Core.Tests/VersionPinContractTests.cs", @"^\s*private const string previous = ", 1,
-            "the previous-version constant of this test"),
-    ];
+    private static Allowed[] BuildAllowlist(string previousVersion)
+    {
+        var escaped = Regex.Escape(previousVersion);
+        var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
+        var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
+        var fixturePattern =
+            $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
+
+        return
+        [
+            new("docs/distribution/store-listing.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/de-DE.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/en-US.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/es-ES.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/fr-FR.md", releasePattern, 2,
+                "previous-release heading and notes"),
+            new("store-submission/ja-JP.md", jaReleasePattern, 2,
+                "previous-release heading and notes"),
+            new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
+                "upgrade-from fixtures that model the previous release"),
+            new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
+                @"^\s*private const string previous = ", 1,
+                "the previous-version constant of this test"),
+        ];
+    }
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
@@ -61,6 +75,7 @@ public sealed class VersionPinContractTests
     public void NoStalePreviousVersionOutsideAllowlist()
     {
         var root = SourceTree.Root();
+        var allowlist = BuildAllowlist(previous);
         var props = File.ReadAllText(Path.Combine(root, "Directory.Build.props"));
         var version = Regex.Match(props, @"<Version>([^<]+)</Version>");
         Assert.True(version.Success, "Directory.Build.props has no <Version>.");
@@ -71,7 +86,7 @@ public sealed class VersionPinContractTests
         var allowCounts = new int[allowlist.Length];
         var unclassified = new List<string>();
 
-        foreach (var path in TextFiles(root))
+        foreach (var path in EnumerateTextFiles(root))
         {
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
             string[] lines;
@@ -114,13 +129,96 @@ public sealed class VersionPinContractTests
     public void WhatsNewTextIsPinnedPerLocale()
     {
         var root = SourceTree.Root();
+        var mismatches = new List<string>();
         foreach (var (file, heading, expected) in whatsNewHashes)
         {
             var text = File.ReadAllText(Path.Combine(root, file)).Replace("\r\n", "\n");
             var actual = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(WhatsNew(text, heading, file))));
-            Assert.True(expected == actual,
-                $"{file} What's new changed (SHA-256 {actual}). Update the pin deliberately if intended.");
+            if (expected != actual)
+                mismatches.Add($"{file}: actual SHA-256 {actual}");
         }
+
+        Assert.True(mismatches.Count == 0,
+            $"What's new text mismatches:\n{string.Join("\n", mismatches)}");
+    }
+
+    [Fact]
+    public void EnumerateTextFilesIncludesGitFilesAndExcludesIgnoredFiles()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "podwin-version-pin-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            RunGit(root, "init");
+            RunGit(root, "config", "user.name", "Brian Swiger");
+            RunGit(root, "config", "user.email", "1630580+swigerb@users.noreply.github.com");
+            File.WriteAllText(Path.Combine(root, ".gitignore"), "ignored.txt\n");
+            File.WriteAllText(Path.Combine(root, "tracked.txt"), "tracked\n");
+            File.WriteAllText(Path.Combine(root, "untracked.txt"), "untracked\n");
+            File.WriteAllText(Path.Combine(root, "ignored.txt"), "ignored\n");
+            File.WriteAllText(Path.Combine(root, "deleted.txt"), "deleted\n");
+            Directory.CreateDirectory(Path.Combine(root, "docs", "evidence"));
+            Directory.CreateDirectory(Path.Combine(root, "src", "x", "obj"));
+            Directory.CreateDirectory(Path.Combine(root, "a", "bin"));
+            Directory.CreateDirectory(Path.Combine(root, "artifacts"));
+            File.WriteAllText(Path.Combine(root, "docs", "evidence", "tracked.txt"), "excluded tracked\n");
+            File.WriteAllText(Path.Combine(root, "src", "x", "obj", "nested.txt"), "excluded untracked\n");
+            File.WriteAllText(Path.Combine(root, "a", "bin", "nested.txt"), "excluded untracked\n");
+            File.WriteAllText(Path.Combine(root, "artifacts", "top.txt"), "excluded untracked\n");
+            File.WriteAllText(Path.Combine(root, "sibling.txt"), "included\n");
+            RunGit(root, "add", ".gitignore", "tracked.txt", "deleted.txt",
+                "docs/evidence/tracked.txt");
+            File.Delete(Path.Combine(root, "deleted.txt"));
+
+            var files = EnumerateTextFiles(root)
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            Assert.Contains("tracked.txt", files);
+            Assert.Contains("untracked.txt", files);
+            Assert.Contains("sibling.txt", files);
+            Assert.DoesNotContain("ignored.txt", files);
+            Assert.DoesNotContain("deleted.txt", files);
+            Assert.DoesNotContain("docs/evidence/tracked.txt", files);
+            Assert.DoesNotContain("src/x/obj/nested.txt", files);
+            Assert.DoesNotContain("a/bin/nested.txt", files);
+            Assert.DoesNotContain("artifacts/top.txt", files);
+        }
+        finally
+        {
+            DeleteTemporaryDirectory(root);
+        }
+    }
+
+    [Fact]
+    public void EnumerateTextFilesFallsBackToFolderWalkOutsideRepository()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "podwin-version-pin-fallback-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "fallback.txt"), "fallback\n");
+            var files = EnumerateTextFiles(root)
+                .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
+                .ToArray();
+
+            Assert.Contains("fallback.txt", files);
+        }
+        finally
+        {
+            DeleteTemporaryDirectory(root);
+        }
+    }
+
+    [Fact]
+    public void AllowlistPatternsFollowPreviousConstant()
+    {
+        var allowlist = BuildAllowlist("9.8.7");
+
+        Assert.Contains(@"9\.8\.7", allowlist[0].LinePattern);
+        Assert.Contains(@"9\.8\.7", allowlist[5].LinePattern);
+        Assert.Contains(@"9\.8\.7\.0", allowlist[6].LinePattern);
+        Assert.DoesNotContain(@"1\.4\.1", string.Join("\n", allowlist.Select(entry => entry.LinePattern)));
     }
 
     private static string WhatsNew(string text, string heading, string file)
@@ -133,6 +231,171 @@ public sealed class VersionPinContractTests
         var end = text.IndexOf("\n```", start, StringComparison.Ordinal);
         Assert.True(end >= start, $"{file}: missing text block terminator after {heading}");
         return text.Substring(start, end - start);
+    }
+
+    private static void RunGit(string root, params string[] arguments)
+    {
+        var start = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        RemoveInheritedGitEnvironment(start);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+
+        using var process = Process.Start(start);
+        Assert.NotNull(process);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        try
+        {
+            process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException)
+        {
+            if (!process.HasExited)
+            {
+                try { process.Kill(entireProcessTree: true); }
+                catch (InvalidOperationException) { }
+            }
+            try { process.WaitForExit(1_000); }
+            catch (InvalidOperationException) { }
+            Assert.Fail($"git {string.Join(" ", arguments)} timed out after 10 seconds.");
+        }
+        var error = stderr.GetAwaiter().GetResult();
+        _ = stdout.GetAwaiter().GetResult();
+        Assert.True(process.ExitCode == 0, $"git {string.Join(" ", arguments)} failed:\n{error}");
+    }
+
+    private static void RemoveInheritedGitEnvironment(ProcessStartInfo start)
+    {
+        foreach (var variable in gitEnvironmentVariables)
+            start.Environment.Remove(variable);
+    }
+
+    private static void DeleteTemporaryDirectory(string root)
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        try
+        {
+            foreach (var file in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+            foreach (var directory in Directory.GetDirectories(root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(directory, FileAttributes.Normal);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return;
+        }
+
+        for (var attempt = 0; attempt < 100; attempt++)
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+                return;
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(50);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Thread.Sleep(50);
+            }
+        }
+
+        Assert.True(!Directory.Exists(root), $"temporary directory was not deleted: {root}");
+    }
+
+    internal static IReadOnlyList<string> EnumerateTextFiles(string root)
+    {
+        try
+        {
+            var start = new ProcessStartInfo("git")
+            {
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+            };
+            RemoveInheritedGitEnvironment(start);
+            start.ArgumentList.Add("ls-files");
+            start.ArgumentList.Add("-z");
+            start.ArgumentList.Add("--cached");
+            start.ArgumentList.Add("--others");
+            start.ArgumentList.Add("--exclude-standard");
+
+            using var process = Process.Start(start);
+            if (process is null)
+                return TextFiles(root).ToArray();
+
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            try
+            {
+                process.WaitForExitAsync(timeout.Token).GetAwaiter().GetResult();
+            }
+            catch (OperationCanceledException)
+            {
+                if (!process.HasExited)
+                {
+                    try { process.Kill(entireProcessTree: true); }
+                    catch (InvalidOperationException) { }
+                }
+                return TextFiles(root).ToArray();
+            }
+
+            var output = stdout.GetAwaiter().GetResult();
+            _ = stderr.GetAwaiter().GetResult();
+            if (process.ExitCode != 0)
+                return TextFiles(root).ToArray();
+
+            var fullRoot = Path.GetFullPath(root);
+            var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var entry in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var normalized = entry.Replace('/', '\\');
+                var fullPath = Path.GetFullPath(Path.Combine(fullRoot, normalized));
+                if (!fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                    && !String.Equals(fullPath, fullRoot, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!File.Exists(fullPath))
+                    continue;
+
+                var relative = Path.GetRelativePath(fullRoot, fullPath).Replace('\\', '/');
+                var relativeSegments = relative.Split('/');
+                var directorySegments = relativeSegments.Take(relativeSegments.Length - 1);
+                if (directorySegments.Any(segment =>
+                    excludedDirectories.Contains(segment, StringComparer.OrdinalIgnoreCase)))
+                    continue;
+
+                var extension = Path.GetExtension(fullPath);
+                if (extension.Length == 0 && Path.GetFileName(fullPath).StartsWith('.'))
+                    extension = Path.GetFileName(fullPath);
+                if (textExtensions.Contains(extension))
+                    files.Add(fullPath);
+            }
+
+            return files.ToArray();
+        }
+        catch (Win32Exception)
+        {
+            return TextFiles(root).ToArray();
+        }
+        catch (InvalidOperationException)
+        {
+            return TextFiles(root).ToArray();
+        }
     }
 
     private static IEnumerable<string> TextFiles(string root)
