@@ -2,6 +2,7 @@
 param(
     [string]$PackageDirectory,
     [string]$EvidenceDirectory,
+    [string]$ExpectedVersion,
     [switch]$AllowOutsideCi
 )
 
@@ -10,7 +11,10 @@ Set-StrictMode -Version Latest
 
 function ConvertFrom-WackReport {
     [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Path)
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$ExpectedVersion
+    )
 
     try {
         [xml]$report = Get-Content -LiteralPath $Path -Raw
@@ -53,12 +57,25 @@ function ConvertFrom-WackReport {
     }
     $overallResult = $overallResult.Trim()
     $partialRun = Get-ReportValue -Node $reportElement -Name 'PARTIAL_RUN'
-    if (-not [string]::IsNullOrWhiteSpace($partialRun) -and $partialRun.Trim() -ine 'FALSE') {
+    if ([string]::IsNullOrWhiteSpace($partialRun)) {
+        throw 'WACK report XML is malformed: PARTIAL_RUN is missing.'
+    }
+    if ($partialRun.Trim() -ine 'FALSE') {
         throw "WACK report is a partial run: PARTIAL_RUN='$partialRun'."
     }
     $appName = Get-ReportValue -Node $reportElement -Name 'APP_NAME'
-    if (-not [string]::IsNullOrWhiteSpace($appName) -and $appName.Trim() -cne 'MightyB.PodWin') {
+    if ([string]::IsNullOrWhiteSpace($appName)) {
+        throw 'WACK report XML is malformed: APP_NAME is missing.'
+    }
+    if ($appName.Trim() -cne 'MightyB.PodWin') {
         throw "WACK report is for unexpected APP_NAME '$appName'."
+    }
+    $appVersion = Get-ReportValue -Node $reportElement -Name 'APP_VERSION'
+    if ([string]::IsNullOrWhiteSpace($appVersion)) {
+        throw 'WACK report XML is malformed: APP_VERSION is missing.'
+    }
+    if ($appVersion.Trim() -cne $ExpectedVersion) {
+        throw "WACK report is for unexpected APP_VERSION '$appVersion'; expected '$ExpectedVersion'."
     }
 
     $informationalNames = @('General metadata correctness', 'Blocked executables')
@@ -82,8 +99,10 @@ function ConvertFrom-WackReport {
             throw "WACK report XML is malformed: TEST '$id' is missing NAME/DESCRIPTION or RESULT."
         }
         $isOptional = $optional -ieq 'TRUE'
-        if ($testResult -ieq 'FAIL') {
-            if ($isOptional -and $informationalNames -ccontains $name) {
+        if ($testResult -cne 'PASS') {
+            if ($testResult -ceq 'FAIL' -and
+                $isOptional -and
+                $informationalNames -ccontains $name) {
                 $informationalTestNames += $name
             }
             else {
@@ -140,6 +159,9 @@ function Invoke-WackValidationMain {
     if ($AllowOutsideCi -and -not (Test-IsElevated)) {
         throw '-AllowOutsideCi requires an elevated shell.'
     }
+    if ([string]::IsNullOrWhiteSpace($ExpectedVersion) -and -not $AllowOutsideCi) {
+        throw 'ExpectedVersion is required in CI.'
+    }
     if ([string]::IsNullOrWhiteSpace($PackageDirectory) -or
         [string]::IsNullOrWhiteSpace($EvidenceDirectory)) {
         throw 'PackageDirectory and EvidenceDirectory are required.'
@@ -163,6 +185,12 @@ function Invoke-WackValidationMain {
     $verification = Get-Content -LiteralPath $verificationPath -Raw | ConvertFrom-Json
     if ($verification.verdict -cne 'PASS') {
         throw 'Store upload verification did not pass.'
+    }
+    if ([string]::IsNullOrWhiteSpace($ExpectedVersion)) {
+        $ExpectedVersion = [string]$verification.version
+    }
+    if ($ExpectedVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+        throw 'ExpectedVersion must be a four-part Store version.'
     }
 
     $summaryPath = Join-Path $EvidenceDirectory 'wack-summary.json'
@@ -247,7 +275,9 @@ function Invoke-WackValidationMain {
                 Get-Content -LiteralPath $appcertLogPath -Tail 40 | Write-Output
                 throw "WACK exited $appcertExit despite producing the $architecture report."
             }
-            $parsed = ConvertFrom-WackReport -Path $reportPath
+            $parsed = ConvertFrom-WackReport `
+                -Path $reportPath `
+                -ExpectedVersion $ExpectedVersion
             $execution = if ($architecture -eq 'x64') {
                 'WACK x64 package on x64 host; only tests present in the XML are claimed.'
             }

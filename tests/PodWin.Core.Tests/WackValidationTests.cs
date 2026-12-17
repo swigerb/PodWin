@@ -6,6 +6,8 @@ namespace PodWin.Core.Tests;
 
 public sealed class WackValidationTests
 {
+    private const string expectedStoreVersion = "1." + "5.0.0";
+
     [Fact]
     public async Task ReportParserPassesACleanReport()
     {
@@ -36,8 +38,9 @@ public sealed class WackValidationTests
     [Fact]
     public async Task ReportParserMatchesElementAndAttributeNamesCaseInsensitively()
     {
-        string xml = """
-            <rEpOrT overall_result="PASS" partial_run="FALSE" app_name="MightyB.PodWin">
+        string xml = $"""
+            <rEpOrT overall_result="PASS" partial_run="FALSE" app_name="MightyB.PodWin"
+                    app_version="{expectedStoreVersion}">
               <requirements><requirement>
                 <tEsT index="17" name="Mixed-case launch" description="Fallback"
                       optional="FALSE" executiontime="00:00:01">
@@ -99,6 +102,18 @@ public sealed class WackValidationTests
         Assert.Equal("FAIL", result.Verdict);
         Assert.Equal(["General metadata correctness"], result.FailedTestNames);
         Assert.Empty(result.InformationalTestNames);
+    }
+
+    [Theory]
+    [InlineData("WARNING")]
+    [InlineData("NOT RUN")]
+    public async Task ReportParserFailsEveryNonPassResult(string testResult)
+    {
+        ParseResult result = await ParseAsync(Report(
+            new TestResult("40", "Unexpected result", testResult, false)));
+
+        Assert.Equal("FAIL", result.Verdict);
+        Assert.Equal(["Unexpected result"], result.FailedTestNames);
     }
 
     [Fact]
@@ -168,11 +183,48 @@ public sealed class WackValidationTests
         Assert.Contains(expected, result.Output, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("PARTIAL_RUN", "PARTIAL_RUN is missing")]
+    [InlineData("APP_NAME", "APP_NAME is missing")]
+    [InlineData("APP_VERSION", "APP_VERSION is missing")]
+    public async Task ReportParserRejectsMissingIdentityAttribute(
+        string attribute,
+        string expected)
+    {
+        XDocument report = XDocument.Parse(Report(
+            new TestResult("31", "App manifest", "PASS", false)));
+        report.Root!.Attribute(attribute)!.Remove();
+
+        PowerShellResult result = await RunParserAsync(
+            report.ToString(SaveOptions.DisableFormatting));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(expected, result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReportParserRejectsWrongAppVersion()
+    {
+        XDocument report = XDocument.Parse(Report(
+            new TestResult("31", "App manifest", "PASS", false)));
+        report.Root!.SetAttributeValue("APP_VERSION", "9.9.9.9");
+
+        PowerShellResult result = await RunParserAsync(
+            report.ToString(SaveOptions.DisableFormatting));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(
+            "unexpected APP_VERSION '9.9.9.9'",
+            result.Output,
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task ReportParserRejectsZeroTests()
     {
         PowerShellResult result = await RunParserAsync(
-            "<REPORT OVERALL_RESULT=\"PASS\" APP_NAME=\"MightyB.PodWin\" />");
+            $"<REPORT OVERALL_RESULT=\"PASS\" APP_NAME=\"MightyB.PodWin\" " +
+            $"APP_VERSION=\"{expectedStoreVersion}\" PARTIAL_RUN=\"FALSE\" />");
 
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("no TEST entries", result.Output, StringComparison.Ordinal);
@@ -335,12 +387,33 @@ public sealed class WackValidationTests
 
     private static void AssertReportGuards(string script)
     {
+        Assert.Contains("[string]$ExpectedVersion", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "[string]::IsNullOrWhiteSpace($partialRun)",
+            script,
+            StringComparison.Ordinal);
         Assert.Contains(
             "$partialRun.Trim() -ine 'FALSE'",
             script,
             StringComparison.Ordinal);
         Assert.Contains(
+            "[string]::IsNullOrWhiteSpace($appName)",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
             "$appName.Trim() -cne 'MightyB.PodWin'",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "[string]::IsNullOrWhiteSpace($appVersion)",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$appVersion.Trim() -cne $ExpectedVersion",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($testResult -cne 'PASS')",
             script,
             StringComparison.Ordinal);
     }
@@ -360,6 +433,7 @@ public sealed class WackValidationTests
             new XAttribute("TOOLSET_ARCHITECTURE", "x64"),
             new XAttribute("APP_TYPE", "Centennial"),
             new XAttribute("APP_NAME", appName),
+            new XAttribute("APP_VERSION", expectedStoreVersion),
             new XAttribute("PARTIAL_RUN", partialRun ? "TRUE" : "FALSE"),
             new XElement("REQUIREMENTS",
                 new XElement("REQUIREMENT",
@@ -411,7 +485,8 @@ public sealed class WackValidationTests
                 $". '{script.Replace("'", "''", StringComparison.Ordinal)}'; " +
                 "$parsed = ConvertFrom-WackReport -Path '" +
                 report.Replace("'", "''", StringComparison.Ordinal) +
-                "'; $parsed | ConvertTo-Json -Compress -Depth 8";
+                    $"' -ExpectedVersion '{expectedStoreVersion}'; " +
+                    "$parsed | ConvertTo-Json -Compress -Depth 8";
             var start = new ProcessStartInfo("pwsh")
             {
                 UseShellExecute = false,
