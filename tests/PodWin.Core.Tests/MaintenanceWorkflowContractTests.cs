@@ -56,6 +56,7 @@ public sealed class MaintenanceWorkflowContractTests
     [Theory]
     [InlineData("missing")]
     [InlineData("condition")]
+    [InlineData("continue-on-error")]
     [InlineData("pin")]
     [InlineData("paths")]
     [InlineData("scenario-record")]
@@ -72,6 +73,13 @@ public sealed class MaintenanceWorkflowContractTests
             "condition" => workflow.Replace(
                 "      - name: Upload NativeSmoke diagnostics\n        if: always()\n",
                 "      - name: Upload NativeSmoke diagnostics\n",
+                StringComparison.Ordinal),
+            "continue-on-error" => workflow.Replace(
+                upload,
+                upload.Replace(
+                    "        continue-on-error: ${{ github.event.repository.private }}\n",
+                    string.Empty,
+                    StringComparison.Ordinal),
                 StringComparison.Ordinal),
             "pin" => workflow.Replace(
                 upload,
@@ -452,6 +460,7 @@ public sealed class MaintenanceWorkflowContractTests
             """
                   - name: Upload NativeSmoke diagnostics
                     if: always()
+                    continue-on-error: ${{ github.event.repository.private }}
                     uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                     with:
                       name: native-smoke-diagnostics-${{ matrix.architecture }}
