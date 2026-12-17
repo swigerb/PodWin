@@ -337,7 +337,7 @@ function Get-WaitTimeoutElements($Root) {
     }
     catch {
         if (Test-UiElementUnavailable $_.Exception) {
-            [void] $reasons.Add('time limit')
+            [void] $reasons.Add('element unavailable')
         }
         else {
             throw
@@ -362,14 +362,28 @@ function Get-WaitTimeoutElements($Root) {
             break
         }
         if (-not [object]::Equals($rootElement, $Root)) { & $enqueue $rootElement }
-        $child = Get-UiFirstChildElement $rootElement
+        try {
+            $child = Get-UiFirstChildElement $rootElement
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            [void] $reasons.Add('element unavailable')
+            continue
+        }
         while ($null -ne $child -and $state.Discovered -lt $nodeLimit) {
             if ([DateTime]::UtcNow -ge $deadline) {
                 [void] $reasons.Add('time limit')
                 break
             }
             & $enqueue $child
-            $child = Get-UiNextSiblingElement $child
+            try {
+                $child = Get-UiNextSiblingElement $child
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                [void] $reasons.Add('element unavailable')
+                $child = $null
+            }
         }
         if ($null -ne $child -and $state.Discovered -ge $nodeLimit) {
             [void] $reasons.Add('node limit')
@@ -401,16 +415,31 @@ function Get-WaitTimeoutElements($Root) {
         }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            [void] $reasons.Add('element unavailable')
             continue
         }
-        $child = Get-UiFirstChildElement $element
+        try {
+            $child = Get-UiFirstChildElement $element
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            [void] $reasons.Add('element unavailable')
+            continue
+        }
         while ($null -ne $child -and $state.Discovered -lt $nodeLimit) {
             if ([DateTime]::UtcNow -ge $deadline) {
                 [void] $reasons.Add('time limit')
                 break
             }
             & $enqueue $child
-            $child = Get-UiNextSiblingElement $child
+            try {
+                $child = Get-UiNextSiblingElement $child
+            }
+            catch {
+                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+                [void] $reasons.Add('element unavailable')
+                $child = $null
+            }
         }
         if ($null -ne $child -and $state.Discovered -ge $nodeLimit) {
             [void] $reasons.Add('node limit')

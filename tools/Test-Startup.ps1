@@ -478,7 +478,14 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
         SessionFlyoutPresent = $null
     }
     if (Get-Command Get-WaitTimeoutElements -ErrorAction SilentlyContinue) {
-        $timeoutObservation = Get-WaitTimeoutElements $observedWindow
+        try {
+            $timeoutObservation = Get-WaitTimeoutElements $observedWindow
+        }
+        catch [System.Management.Automation.PipelineStoppedException] { throw }
+        catch {
+            $timeoutObservation.Truncated = $true
+            $timeoutObservation.TruncationReason = 'observation unavailable'
+        }
     }
     $script:lastWaitTimeoutDetails = [ordered]@{
         TimestampUtc = [DateTime]::UtcNow.ToString(

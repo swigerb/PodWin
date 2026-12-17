@@ -657,6 +657,119 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task WaitTimeoutObservationKeepsSiblingsWhenAnElementVanishes()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+                "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+                "Test-UiElementUnavailable"], """
+            function New-Node([string] $Id) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = 73
+                        NativeWindowHandle = [IntPtr]::Zero
+                        AutomationId = $Id
+                        ClassName = 'TextBlock'
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Text' }
+                        Name = $Id
+                    }
+                    FirstChild = $null
+                    NextSibling = $null
+                }
+            }
+            $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
+            $window = New-Node 'Window'
+            $stale = New-Node 'Stale'
+            $later = New-Node 'Later'
+            $stale.NextSibling = $later
+            $window.FirstChild = $stale
+            $desktop = [pscustomobject]@{ FirstChild = $window; NextSibling = $null }
+            function Get-UiRootElement { $desktop }
+            function Get-UiFirstChildElement($Element) {
+                if ($Element.PSObject.Properties['Current'] -and
+                    $Element.Current.AutomationId -eq 'Stale') {
+                    throw [System.Windows.Automation.ElementNotAvailableException]::new('stale node')
+                }
+                $Element.FirstChild
+            }
+            function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
+            $observation = Get-WaitTimeoutElements $window
+            [pscustomobject]@{
+                Elements = @($observation.ObservedElements)
+                Truncated = $observation.Truncated
+                Reason = $observation.TruncationReason
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var elements = document.RootElement.GetProperty("Elements")
+            .EnumerateArray()
+            .Select(element => element.GetString()!)
+            .ToArray();
+        Assert.Contains(elements, element =>
+            element.StartsWith("Id=Stale;", StringComparison.Ordinal));
+        Assert.Contains(elements, element =>
+            element.StartsWith("Id=Later;", StringComparison.Ordinal));
+        Assert.True(
+            document.RootElement.GetProperty("Truncated").GetBoolean(),
+            run.Output);
+        Assert.Contains(
+            "element unavailable",
+            document.RootElement.GetProperty("Reason").GetString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WaitTimeoutObservationFailureDoesNotReplaceTheTimeout()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-observation-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "observation-failure.json");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Wait-ForUi", "Write-LocalFailureRecord"], $$"""
+                $phase = 'synthetic observation failure'
+                $resolvedScenario = 'Startup'
+                $TimeoutSeconds = 0
+                $process = $null
+                $window = [pscustomobject]@{}
+                $FailureRecordPath = '{{recordPath}}'
+                function Get-WaitTimeoutElements($Root) {
+                    throw [System.InvalidOperationException]::new('synthetic walker failure')
+                }
+                try { Wait-ForUi { $false } 'synthetic wait' }
+                catch {
+                    if ($_.Exception.Message -cne 'Native UI assertion timed out.') {
+                        throw "Wrong failure: $($_.Exception.Message)"
+                    }
+                    $failure = $_
+                }
+                Write-LocalFailureRecord $failure
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            Assert.Contains(
+                "Timed out waiting for synthetic wait during synthetic observation failure.",
+                run.Error,
+                StringComparison.Ordinal);
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
+            var wait = document.RootElement.GetProperty("LastWaitTimeout");
+            Assert.Equal("synthetic wait", wait.GetProperty("Description").GetString());
+            Assert.Empty(wait.GetProperty("ObservedElements").EnumerateArray());
+            Assert.True(wait.GetProperty("ObservedElementsTruncated").GetBoolean());
+            Assert.Equal(
+                "observation unavailable",
+                wait.GetProperty("ObservedElementsTruncationReason").GetString());
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task LocalFailureRecordIncludesRedactedFailureTimeForegroundState()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-foreground-{Guid.NewGuid():N}");
