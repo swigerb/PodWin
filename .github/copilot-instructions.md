@@ -101,11 +101,24 @@ Use American English in code, UI text, documentation, commits, and PRs.
 
 ## Distribution contracts
 
-- Direct build: unpackaged, self-contained .NET and Windows App SDK, folder
-  publish, Velopack. `Program.Main` must run Velopack before any UI.
-  `EnableMsixTooling` must remain enabled so `PodWin.pri` is published.
+- The Microsoft Store (`MightyB.PodWin`, Store ID 9P48Q1CXZ8KH) is the only
+  supported public distribution channel. The unsigned Velopack GitHub release is
+  an optional extra, never a supported channel, and the community WinGet
+  manifests are retired.
+- Direct build: unpackaged, unsigned, self-contained .NET and Windows App SDK,
+  folder publish, Velopack. In the Direct configuration `Program.Main` must run
+  Velopack before any UI. `EnableMsixTooling` must remain enabled so
+  `PodWin.pri` is published.
 - Store build: separate MSIX configuration from the same source. It must exclude
   Velopack and use Store-managed updates only.
+- WACK is mandatory for every Microsoft Store distribution. The Windows App
+  Certification Kit must pass on the exact final x64 and ARM64 packages inside
+  the release `PodWin.msixupload`, and `release.yml` cannot create the draft
+  release unless its same-run `wack` job passes. The release asset
+  `PodWin.msixupload` is the only file uploaded to Partner Center; the
+  `store-msixbundle` artifact of `build-and-test.yml` is a different build.
+  After each Store release the owner runs the physical x64 and ARM64 validation
+  in `docs/distribution/physical-release-validation.rst`.
 - Never commit certificates, signing keys, tokens, Partner Center identities, or
   generated packages. Signing and publishing use protected CI configuration.
 

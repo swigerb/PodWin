@@ -240,6 +240,112 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void VolumeHarnessChecksDarkAccessibleNameBeforeMidpointVirtualization()
+    {
+        var source = File.ReadAllText(Path.Combine(
+                HarnessSource.ExpandedOutputPath()))
+            .ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-VolumesJourney {");
+        var darkStart = journey.IndexOf(
+            "try {\n        Set-DialogAppearance 'Dark'", StringComparison.Ordinal);
+        var darkEnd = journey.IndexOf("\n    }\n    catch {", darkStart, StringComparison.Ordinal);
+        Assert.True(darkStart >= 0 && darkEnd > darkStart);
+        var darkBlock = journey[darkStart..darkEnd];
+
+        Assert.True(DarkVolumeAccessibleNamePrecedesMidpoint(darkBlock));
+
+        const string accessibleName =
+            "Assert-RowAccessibleName $darkList 'smoke-volume' $expectedRowName 'VolumeListItem'";
+        const string midpoint =
+            "Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'";
+        var accessibleStart = darkBlock.IndexOf(accessibleName, StringComparison.Ordinal);
+        var midpointStart = darkBlock.IndexOf(midpoint, accessibleStart, StringComparison.Ordinal);
+        var accessibleEnd = darkBlock.LastIndexOf(
+            '\n', midpointStart - 1, midpointStart - accessibleStart);
+        var midpointEnd = darkBlock.IndexOf('\n', midpointStart);
+        Assert.True(accessibleStart >= 0 && midpointStart > accessibleStart &&
+            accessibleEnd > accessibleStart && midpointEnd > midpointStart);
+        var mutation = darkBlock[..accessibleStart] +
+            darkBlock[midpointStart..midpointEnd] +
+            darkBlock[accessibleEnd..midpointStart] +
+            darkBlock[accessibleStart..accessibleEnd] +
+            darkBlock[midpointEnd..];
+        Assert.NotEqual(darkBlock, mutation);
+        Assert.False(DarkVolumeAccessibleNamePrecedesMidpoint(mutation));
+
+        var deleteStart = journey.IndexOf(
+            "$script:phase = 'dark volume delete confirmation'", StringComparison.Ordinal);
+        var deleteEnd = journey.IndexOf(
+            "$script:phase = 'volume details and default redaction'",
+            deleteStart, StringComparison.Ordinal);
+        Assert.True(deleteStart >= 0 && deleteEnd > deleteStart);
+        var deleteBlock = journey[deleteStart..deleteEnd];
+        var reset = deleteBlock.IndexOf(
+            "$deleteScroll.SetScrollPercent(", StringComparison.Ordinal);
+        var top = deleteBlock.IndexOf(
+            "[System.Windows.Automation.ScrollPattern]::NoScroll, 0)", reset, StringComparison.Ordinal);
+        var smoke = deleteBlock.IndexOf(
+            "Wait-ForUi {\n        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume'",
+            top, StringComparison.Ordinal);
+        Assert.True(reset >= 0 && top > reset && smoke > top);
+    }
+
+    [Fact]
+    public void VolumeRowsKeepTheirFormattedAccessibleNameWhenRealized()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "VolumesPage.xaml.cs"));
+
+        Assert.True(VolumeRowsUseFormattedAccessibleName(source));
+        Assert.False(VolumeRowsUseFormattedAccessibleName(source.Replace(
+            "VolumesViewModel.RowAccessibleName(item, pages.Strings)",
+            "item.ToString()",
+            StringComparison.Ordinal)));
+        Assert.False(VolumeRowsUseFormattedAccessibleName(source.Replace(
+            "!args.InRecycleQueue && args.Item is VolumeListItem item",
+            "args.Item is VolumeListItem item",
+            StringComparison.Ordinal)));
+    }
+
+    private static bool DarkVolumeAccessibleNamePrecedesMidpoint(string darkBlock)
+    {
+        const string accessibleName =
+            "Assert-RowAccessibleName $darkList 'smoke-volume' $expectedRowName 'VolumeListItem'";
+        const string midpoint =
+            "Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'";
+        var scrollIndex = darkBlock.IndexOf(
+            "$darkScroll.SetScrollPercent(", StringComparison.Ordinal);
+        var topIndex = darkBlock.IndexOf(
+            "[System.Windows.Automation.ScrollPattern]::NoScroll, 0)",
+            scrollIndex, StringComparison.Ordinal);
+        var accessibleIndex = darkBlock.IndexOf(accessibleName, StringComparison.Ordinal);
+        var midpointIndex = darkBlock.IndexOf(midpoint, StringComparison.Ordinal);
+        return scrollIndex >= 0 && topIndex > scrollIndex &&
+            accessibleIndex > topIndex && midpointIndex > accessibleIndex;
+    }
+
+    private static bool VolumeRowsUseFormattedAccessibleName(string source)
+    {
+        var handlerStart = source.IndexOf(
+            "private void VolumeList_ContainerContentChanging(", StringComparison.Ordinal);
+        if (handlerStart < 0)
+            return false;
+        var handlerEnd = source.IndexOf(
+            "\n    private void EmptyStateConnect_Click(", handlerStart, StringComparison.Ordinal);
+        if (handlerEnd <= handlerStart)
+            return false;
+        var handler = source[handlerStart..handlerEnd];
+        return handler.Contains(
+                "!args.InRecycleQueue && args.Item is VolumeListItem item", StringComparison.Ordinal) &&
+            handler.Contains("AutomationProperties.SetName(args.ItemContainer,", StringComparison.Ordinal) &&
+            handler.Contains(
+                "VolumesViewModel.RowAccessibleName(item, pages.Strings)", StringComparison.Ordinal) &&
+            handler.Contains("""
+                        : "");
+                """, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void HarnessH2cPinsDarkAlignmentAndPseudoLocaleLogsEvidence()
     {
         var source = File.ReadAllText(Path.Combine(

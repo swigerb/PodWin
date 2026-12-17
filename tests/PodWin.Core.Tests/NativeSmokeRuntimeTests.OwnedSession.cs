@@ -15,6 +15,40 @@ namespace PodWin.Core.Tests;
 
 public sealed partial class NativeSmokeRuntimeTests
 {
+    [Fact]
+    public void OwnedSessionHarnessMatchesTheCreateOnlyRetainedStateContract()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        Assert.Equal(
+            RetainedSessionProbeResult.None,
+            fake.ProbeRetainedSession(NativeSmokeRuntime.OwnedRequest));
+
+        var journey = FunctionBody(
+            HarnessSource.ReadSource().ReplaceLineEndings("\n"),
+            "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains(
+            "Assert-SessionFlyoutActions -Present 'CreateOwnedSessionButton', 'DiscoverButton' " +
+            "-Absent 'ReconnectOwnedSessionButton'",
+            journey.ReplaceLineEndings(" ").Replace("` ", ""),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Invoke-Button 'ReconnectOwnedSessionButton'", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "owned session status before create consent", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Wait-OwnedStatusText $status 'Waiting for your confirmation. Nothing has started.'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "SessionLaunchAwaitingConsent is covered by the flow's unit test",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "$declined = Read-OwnedStatus $declinedMessage 'create declined status'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Assert-StatusText $declined $viewport 'create declined status'",
+            journey, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()

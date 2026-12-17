@@ -344,9 +344,9 @@ function Assert-VolumesJourney {
             [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         Assert-VisibleBounds $darkList $window.Current.BoundingRectangle 'Dark Volumes inventory'
         Assert-VisibleBounds $darkRow $darkList.Current.BoundingRectangle 'Dark Volumes selected row'
-        Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'
         Assert-RowAccessibleName $darkList 'smoke-volume' $expectedRowName 'VolumeListItem' `
             'Dark Volumes row'
+        Assert-PinnedInventory 'Volumes Dark' 'VolumeInventoryHeader' 'VolumeInventory'
         Save-DetailsScreenshot 'volumes-inventory-dark'
     }
     catch {
@@ -389,7 +389,11 @@ function Assert-VolumesJourney {
     (Wait-ForUi { By-Id 'NavigateVolumes' } 'Volumes navigation for Delete confirmation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $list = Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory before Delete confirmation'
-    $smokeVolume = Find-RowByText $list 'smoke-volume'
+    $deleteScroll = $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+    $deleteScroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $smokeVolume = Wait-ForUi {
+        Find-RowByText (By-Id 'VolumeInventory') 'smoke-volume'
+    } 'smoke volume row before Delete confirmation'
     $smokeVolume.GetCurrentPattern(
         [System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Invoke-Button 'VolumesRowDetails_' -Prefix

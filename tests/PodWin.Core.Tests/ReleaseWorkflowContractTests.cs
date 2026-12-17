@@ -66,6 +66,57 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
+    public void ReleaseDraftRequiresSameRunWackEvidence()
+    {
+        var text = Release();
+        var validateStart = text.IndexOf("\n  validate:", StringComparison.Ordinal);
+        var uploadStart = text.IndexOf("\n  store-upload:", validateStart, StringComparison.Ordinal);
+        var wackStart = text.IndexOf("\n  wack:", uploadStart, StringComparison.Ordinal);
+        var draftStart = text.IndexOf("\n  draft:", wackStart, StringComparison.Ordinal);
+        Assert.True(uploadStart > validateStart && wackStart > uploadStart && draftStart > wackStart);
+
+        var wack = text[wackStart..draftStart];
+        Assert.Contains("needs: [validate, store-upload]", wack, StringComparison.Ordinal);
+        Assert.Contains(
+            "uses: ./.github/workflows/wack.yml",
+            wack,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "upload_artifact: release-store-upload",
+            wack,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "version: ${{ needs.validate.outputs.version }}",
+            wack,
+            StringComparison.Ordinal);
+
+        var draft = text[draftStart..];
+        Assert.Matches(@"(?m)^    needs: \[[^\]]*\bwack\b[^\]]*\]$", draft);
+        Assert.Contains("needs.wack.result == 'success'", draft, StringComparison.Ordinal);
+        Assert.Contains("name: wack-evidence", draft, StringComparison.Ordinal);
+        Assert.Contains(
+            @".\tools\Test-WackEvidence.ps1",
+            draft,
+            StringComparison.Ordinal);
+        Assert.Contains("-EvidenceDirectory artifacts\\wack-evidence", draft);
+        Assert.Contains("-StorePackageDirectory $root", draft);
+        Assert.Contains("GITHUB_RUN_URL", draft, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleaseDraftRejectsRemovingWackFromNeeds()
+    {
+        var text = Release();
+        var mutated = Regex.Replace(
+            text,
+            @"(?m)^(    needs: \[[^\]]*)wack,\s*([^\]]*\])$",
+            "$1$2");
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertReleaseDraftNeedsWack(mutated));
+    }
+
+    [Fact]
     public void ReleaseReportsStoreIdentityMismatchesAndAttestsPublicArtifacts()
     {
         var text = Release();
@@ -491,6 +542,18 @@ public sealed class ReleaseWorkflowContractTests
         var publish = text.IndexOf("dotnet publish src\\PodWin.App\\PodWin.App.csproj -c Release", StringComparison.Ordinal);
         var pack = text.IndexOf("dotnet tool run vpk -- pack", StringComparison.Ordinal);
         Assert.True(publish > 0 && gate > publish && gate < pack, "The smoke boundary gate must run after publish and before vpk pack.");
+    }
+
+    private static void AssertReleaseDraftNeedsWack(string text)
+    {
+        var draft = Regex.Match(text, @"(?ms)^  draft:\r?\n.*\z").Value;
+        Assert.NotEmpty(draft);
+        var needs = Regex.Match(
+            draft,
+            @"(?m)^    needs: \[(?<jobs>[^\]]+)\]$");
+        Assert.True(needs.Success);
+        Assert.Contains("wack", needs.Groups["jobs"].Value.Split(',').Select(value => value.Trim()));
+        Assert.Contains("needs.wack.result == 'success'", draft, StringComparison.Ordinal);
     }
 
     private sealed class GuardedDraftFixture : IDisposable

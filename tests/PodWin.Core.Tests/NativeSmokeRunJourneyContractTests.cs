@@ -119,37 +119,70 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
-    public void ScriptAndRunDocsUseStoreOnlyWording()
+    public void ScriptAndRunDocsAvoidRetiredDistributionWording()
     {
         string wording = string.Join('\n', Script(), GuideSection(), ConfigurationSection());
 
-        Assert.DoesNotMatch(@"(?i)velopack|\bdirect\b|installer|standalone|sideload|unpackaged|\.msix\b", wording);
+        Assert.DoesNotMatch(@"(?i)velopack|installer|standalone|sideload|unpackaged|\.msix\b", wording);
     }
 
     [Fact]
-    public void RunDocsStateTheHonestStoreStatusAndBoundaries()
+    public void RunDocsStateProductionAvailabilityAndV1Boundaries()
     {
         string guide = Flat(GuideSection());
         string configuration = Flat(ConfigurationSection());
+        string configurationDoc = Flat(ReadRepoFile("docs", "run-configuration.rst"));
 
         foreach (string text in new[] { guide, configuration })
         {
-            Assert.Contains("not available in Microsoft Store builds", text);
             Assert.Contains("never downloads", text);
             Assert.Contains("never deletes or retries", text);
             Assert.Contains("127.0.0.1", text);
+            Assert.DoesNotContain("not available in Microsoft Store builds", text);
+            Assert.DoesNotContain("not been qualified", text);
         }
+        Assert.Contains("available in production builds", guide);
+        Assert.Contains("ordinary container actions are available", guide);
+        Assert.Contains("production flow", configurationDoc);
         Assert.Contains("exact-target review", guide);
-        Assert.Contains("one per line", guide);
-        Assert.Contains("no shell", guide);
+        Assert.Contains("V1 supports", guide);
+        Assert.Contains("does not expose", guide);
         Assert.Contains("outcome unknown", guide);
-        Assert.Contains("not been qualified on a real WSLc runtime", guide);
+        Assert.Contains("CapabilityUnavailable", configurationDoc);
+        Assert.Contains("specific consent", configurationDoc);
+        Assert.Contains("exact-session revalidation", configurationDoc);
         Assert.DoesNotMatch(@"(?i)\.\. (figure|image)::|screenshot", guide + configuration);
-        Assert.DoesNotMatch(@"(?i)\b(now|already|currently) available|will be available|coming soon|\bsoon\b|\bin 20\d\d\b|\bnext (release|version)\b",
+        Assert.DoesNotMatch(@"(?i)will be available|coming soon|\bsoon\b|\bin 20\d\d\b|\bnext (release|version)\b",
             guide + configuration);
-        Assert.Equal(
-            Regex.Count(guide + configuration, @"\bavailable\b"),
-            Regex.Count(guide + configuration, @"\bnot available\b"));
+    }
+
+    [Fact]
+    public void RunDocsPinArgumentGrammar()
+    {
+        string guide = Flat(GuideSection());
+        string configuration = Flat(ConfigurationSection());
+        string configurationDoc = Flat(ReadRepoFile("docs", "run-configuration.rst"));
+
+        Assert.Contains("Arguments are one per line, with no shell.", guide);
+        Assert.Contains("Never join argv into shell text.", configurationDoc);
+        Assert.Contains("V1 accepts a container name, one argv element per line", configuration);
+    }
+
+    [Fact]
+    public void RunDocsPinClientAdmissionAndRuntimeCapabilityFloors()
+    {
+        string configuration = Flat(ReadRepoFile("docs", "run-configuration.rst"));
+
+        Assert.Contains(
+            "Ordinary Run admission composes ``BuildPreview``, preserves all of its errors, and requires an observed " +
+            "WSLc client 3.0.3 or later. The production flow turns that validated plan into an SDK-owned operation " +
+            "only after specific consent and exact-session revalidation. The runtime capability gate requires a " +
+            "recognized x64 or Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, " +
+            "exact SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds 26100 and " +
+            "26200, that gate requires installed runtime 3.0.5 or later. Newer client and Windows versions do not " +
+            "block this policy check. A capability refusal produces ``CapabilityUnavailable`` before any native " +
+            "create call.",
+            configuration);
     }
 
     [Fact]
@@ -321,14 +354,11 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
-    public void RunDocsDoNotClaimStoreAvailabilityBeyondTheNotAvailableYetStatement()
+    public void RunDocsDoNotClaimRealHostOrAccessibilityQualification()
     {
         foreach (string text in new[] { Flat(GuideSection()), Flat(ConfigurationSection()) })
         {
-            Assert.Equal(
-                Regex.Count(text, "Microsoft Store"),
-                Regex.Count(text, "not available in Microsoft Store builds yet"));
-            Assert.DoesNotMatch(@"(?i)\b(works|ships|shipped|released|live|today)\b", text);
+            Assert.DoesNotMatch(@"(?i)\b(real.host|real WSLc|Narrator|qualified physically|works on ARM64)\b", text);
         }
     }
 
@@ -342,7 +372,7 @@ public sealed class NativeSmokeRunJourneyContractTests
         Assert.DoesNotContain("full ID", guide);
         Assert.DoesNotContain("describes the behavior being qualified", guide);
         Assert.DoesNotContain("not from other computers", guide);
-        Assert.Contains("asks for the port to be bound to ``127.0.0.1`` only", guide);
+        Assert.Contains("one optional TCP port bound to ``127.0.0.1``", guide);
         Assert.DoesNotMatch(@"(?i)\bguarantee", guide + configuration);
     }
 

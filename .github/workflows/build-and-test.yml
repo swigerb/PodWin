@@ -197,6 +197,7 @@ jobs:
         # Hosted runners are slower than local (Maximize 73.3s vs 63.3s).
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
           $intruderWatcher = Start-Job -ScriptBlock {
             param($ScriptPath)
             & $ScriptPath -WatchSeconds 1200
@@ -222,6 +223,7 @@ jobs:
               '-UnknownArchitecture'
               '-ContainerRun'
             )
+            $scenarioResults = @()
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
               $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
@@ -229,26 +231,54 @@ jobs:
               } else { @() }
               $arguments = @(
                 '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario
+                '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe', $scenario,
+                '-FailureRecordPath',
+                "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json"
               ) + $extra
               & powershell.exe @arguments
-              if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+              $scenarioResults += [pscustomobject]@{
+                Scenario = $scenario
+                ExitCode = $LASTEXITCODE
+              }
             }
             & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
             $arguments = @(
               '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
               '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
-              '-LargeInventory', '-MinimumSize'
+              '-LargeInventory', '-MinimumSize', '-FailureRecordPath',
+              'artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'
             )
             & powershell.exe @arguments
-            if ($LASTEXITCODE -ne 0) {
-              throw "LargeInventory MinimumSize failed with exit code $LASTEXITCODE."
+            $scenarioResults += [pscustomobject]@{
+              Scenario = '-LargeInventory -MinimumSize'
+              ExitCode = $LASTEXITCODE
+            }
+            foreach ($result in $scenarioResults) {
+              $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+              Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
+            }
+            $failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })
+            if ($failedScenarios.Count -gt 0) {
+              $failures = $failedScenarios |
+                ForEach-Object { "$($_.Scenario) (exit $($_.ExitCode))" }
+              throw "NativeSmoke scenarios failed: $($failures -join ', ')."
             }
           }
           finally {
             Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
             Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
           }
+      - name: Upload NativeSmoke diagnostics
+        if: always()
+        continue-on-error: ${{ github.event.repository.private }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-smoke-diagnostics-${{ matrix.architecture }}
+          path: |
+            artifacts\ci\native-smoke-failures
+            artifacts\ci\native-smoke-evidence
+          if-no-files-found: ignore
+          retention-days: 14
 
   store:
     name: Store payload validation (${{ matrix.architecture }})

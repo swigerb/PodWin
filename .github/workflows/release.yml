@@ -344,6 +344,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  wack:
+    name: Certify the same-run Store upload with WACK
+    needs: [validate, store-upload]
+    uses: ./.github/workflows/wack.yml
+    permissions:
+      actions: read
+      contents: read
+    with:
+      upload_artifact: release-store-upload
+      version: ${{ needs.validate.outputs.version }}
+
   provenance:
     name: Attest release artifacts
     needs: [direct, store, store-upload]
@@ -389,8 +400,8 @@ jobs:
 
   draft:
     name: Attach guarded draft release
-    needs: [direct, sign-update-manifests, store, store-upload, provenance]
-    if: always() && needs.direct.result == 'success' && needs.sign-update-manifests.result == 'success' && needs.store.result == 'success' && needs.store-upload.result == 'success' && (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') && !cancelled()
+    needs: [direct, sign-update-manifests, store, store-upload, wack, provenance]
+    if: always() && needs.direct.result == 'success' && needs.sign-update-manifests.result == 'success' && needs.store.result == 'success' && needs.store-upload.result == 'success' && needs.wack.result == 'success' && (needs.provenance.result == 'success' || needs.provenance.result == 'skipped') && !cancelled()
     runs-on: windows-2025
     timeout-minutes: 20
     permissions:
@@ -415,6 +426,10 @@ jobs:
           path: artifacts\deliverables
           merge-multiple: true
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: wack-evidence
+          path: artifacts\wack-evidence
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: needs.provenance.result == 'success'
         with:
           name: direct-provenance
@@ -423,6 +438,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROVENANCE: ${{ needs.provenance.result }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           $ErrorActionPreference = 'Stop'
           if ($env:PROVENANCE -eq 'skipped') {
@@ -480,6 +496,16 @@ jobs:
             }
           }
           finally { $archive.Dispose() }
+
+          $notesWithValidation = 'artifacts\release-notes-with-wack.md'
+          & .\tools\Test-WackEvidence.ps1 `
+            -EvidenceDirectory artifacts\wack-evidence `
+            -UploadPath $upload `
+            -StorePackageDirectory $root `
+            -RunUrl $env:GITHUB_RUN_URL `
+            -InputNotesFile (Join-Path $root 'release-notes-win-x64.md') `
+            -OutputNotesFile $notesWithValidation
+
           $storeSums = $storePackages + (Get-Item -LiteralPath $upload) | Sort-Object Name |
             ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)" }
           $storeSums | Set-Content (Join-Path $root 'SHA256SUMS-store.txt') -Encoding ascii
@@ -488,4 +514,4 @@ jobs:
             -Repository $env:GITHUB_REPOSITORY `
             -Tag $env:GITHUB_REF_NAME `
             -AssetDirectory $root `
-            -NotesFile (Join-Path $root 'release-notes-win-x64.md')
+            -NotesFile (Resolve-Path -LiteralPath $notesWithValidation).Path

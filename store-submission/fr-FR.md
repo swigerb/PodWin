@@ -23,6 +23,8 @@ Parcourez, filtrez et triez les conteneurs, inspectez les détails des conteneur
 
 Parcourez l'inventaire local des images OCI et leurs détails. Extrayez une image dans la session détenue par PodWin uniquement après consentement explicite.
 
+Depuis la page Images, démarrez un conteneur à partir d'une image locale. Run ouvre un formulaire puis demande de vérifier et confirmer avant tout démarrage.
+
 RÉSEAUX ET VOLUMES
 Listez et inspectez les réseaux en lecture seule dans une session détenue par PodWin en cours d'exécution. Parcourez les inventaires et détails des volumes en lecture seule, avec des valeurs expurgées par défaut. PodWin ne peut pas créer, supprimer ou récupérer des volumes.
 
@@ -49,7 +51,7 @@ Conserver les disques et enregistrements de propriété des sessions détenues e
 Filtrer, trier et inspecter les conteneurs et leurs détails
 Afficher les journaux de conteneurs limités avec Follow, y compris WSLc 3.0.5
 Ouvrir les ports loopback publiés dans le navigateur par défaut
-Parcourir les inventaires et détails locaux des images OCI, puis les extraire avec consentement
+Parcourir les inventaires et détails locaux des images OCI, les extraire avec consentement ou démarrer une image locale après vérification et confirmation
 Lister et inspecter les réseaux en lecture seule dans une session détenue par PodWin en cours d'exécution
 Parcourir les inventaires et détails des volumes en lecture seule avec des valeurs expurgées par défaut
 Conserver l'inventaire des volumes en lecture seule et intact
@@ -68,7 +70,7 @@ Utiliser des parcours clairs centrés sur WSLc pour les sessions, inventaires et
 ## What's new
 
 ```text
-PodWin 1.5.0 prend en charge les PC Arm64 natifs et affiche un avis lorsque Windows est plus récent que les builds examinés par PodWin. Si la VM de la session WSLc est indisponible, PodWin affiche avant toute nouvelle tentative un avis fixe qui ne tente pas de deviner la cause. Les événements de session ont des noms localisés plus courts pour les lecteurs d’écran. La carte de résultat des Images peut être fermée et disparaît après une actualisation. Les textes de consentement, de liste autorisée et d’essai sont traduits en allemand, espagnol, français et japonais. Ils ont été vérifiés automatiquement par rétrotraduction hors connexion et relus par un agent, pas par des locuteurs natifs. PodWin refuse aussi une session détenue non qualifiée et l’essai affiche des motifs de refus honnêtes. Reconnecter, Créer et Supprimer la racine vide n’apparaissent que dans l’état conservé applicable. Après suppression, le pied affiche les nombres actualisés de conteneurs et d’images; le menu du cycle de vie résume les motifs uniquement si aucune action n’est disponible. Les consentements de suppression ou nettoyage d’images indiquent l’usage de chaque image en phrase, par exemple Non utilisée (0 conteneur), au lieu d’un nombre. L’échec de création d’une sandbox d’agent est annoncé sur Agent Sandboxes par un message fixe.
+PodWin 1.5.0 prend en charge les PC Arm64 natifs et affiche un avis lorsque Windows est plus récent que les builds examinés par PodWin. Si la VM de la session WSLc est indisponible, PodWin affiche avant toute nouvelle tentative un avis fixe qui ne tente pas de deviner la cause. Les événements de session ont des noms localisés plus courts pour les lecteurs d’écran. La carte de résultat des Images peut être fermée et disparaît après une actualisation. Les textes de consentement, de liste autorisée et d’essai sont traduits en allemand, espagnol, français et japonais. Ils ont été vérifiés automatiquement par rétrotraduction hors connexion et relus par un agent, pas par des locuteurs natifs. PodWin refuse aussi une session détenue non qualifiée et l’essai affiche des motifs de refus honnêtes. Reconnecter, Créer et Supprimer la racine vide n’apparaissent que dans l’état conservé applicable. Après suppression, le pied affiche les nombres actualisés de conteneurs et d’images; le menu du cycle de vie résume les motifs uniquement si aucune action n’est disponible. Les consentements de suppression ou nettoyage d’images indiquent l’usage de chaque image en phrase, par exemple Non utilisée (0 conteneur), au lieu d’un nombre. L’échec de création d’une sandbox d’agent est annoncé sur Agent Sandboxes par un message fixe. Depuis la page Images, Run peut démarrer un conteneur à partir d’une image locale. Run ouvre un formulaire et demande de vérifier et confirmer avant le démarrage.
 ```
 
 ## Previous release notes (1.4.1)

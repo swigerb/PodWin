@@ -10,6 +10,104 @@ public sealed class MaintenanceWorkflowContractTests
         => AssertCoreEvidenceContract(ReadBuildWorkflow());
 
     [Fact]
+    public void NativeSmokeRetainsPerScenarioFailureRecordsAndEvidence()
+        => AssertNativeSmokeDiagnosticsContract(ReadBuildWorkflow());
+
+    [Fact]
+    public void NativeSmokeRunsEveryScenarioBeforeReportingAggregateFailure()
+        => AssertNativeSmokeRunToCompletionContract(ReadBuildWorkflow());
+
+    [Theory]
+    [InlineData("missing-failed-lane-summary")]
+    [InlineData("conditional-lane-result")]
+    [InlineData("green-step")]
+    public void NativeSmokeRunToCompletionContractRejectsWorkflowRegressions(string mutation)
+    {
+        var workflow = ReadBuildWorkflow();
+        var mutated = mutation switch
+        {
+            "missing-failed-lane-summary" => workflow.Replace(
+                "foreach ($result in $scenarioResults)",
+                "foreach ($result in @($scenarioResults | Where-Object { $_.ExitCode -eq 0 }))",
+                StringComparison.Ordinal),
+            "conditional-lane-result" => workflow.Replace(
+                "$scenarioResults += [pscustomobject]@{\n" +
+                "                Scenario = $scenario\n" +
+                "                ExitCode = $LASTEXITCODE\n" +
+                "              }",
+                "if ($LASTEXITCODE -eq 0) {\n" +
+                "                $scenarioResults += [pscustomobject]@{\n" +
+                "                  Scenario = $scenario\n" +
+                "                  ExitCode = $LASTEXITCODE\n" +
+                "                }\n" +
+                "              }",
+                StringComparison.Ordinal),
+            "green-step" => workflow.Replace(
+                "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
+                "Write-Output 'native smoke failures ignored'",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeRunToCompletionContract(mutated));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("condition")]
+    [InlineData("continue-on-error")]
+    [InlineData("pin")]
+    [InlineData("paths")]
+    [InlineData("scenario-record")]
+    [InlineData("minimum-size-record")]
+    public void NativeSmokeDiagnosticsContractRejectsWorkflowRegressions(string mutation)
+    {
+        var workflow = ReadBuildWorkflow();
+        var smoke = NativeSmokeJob(workflow);
+        var upload = Assert.Single(ExtractSteps(smoke), step =>
+            step.StartsWith("      - name: Upload NativeSmoke diagnostics\n", StringComparison.Ordinal));
+        var mutated = mutation switch
+        {
+            "missing" => workflow.Replace(upload, string.Empty, StringComparison.Ordinal),
+            "condition" => workflow.Replace(
+                "      - name: Upload NativeSmoke diagnostics\n        if: always()\n",
+                "      - name: Upload NativeSmoke diagnostics\n",
+                StringComparison.Ordinal),
+            "continue-on-error" => workflow.Replace(
+                upload,
+                upload.Replace(
+                    "        continue-on-error: ${{ github.event.repository.private }}\n",
+                    string.Empty,
+                    StringComparison.Ordinal),
+                StringComparison.Ordinal),
+            "pin" => workflow.Replace(
+                upload,
+                upload.Replace(
+                    "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4",
+                    "actions/upload-artifact@v4",
+                    StringComparison.Ordinal),
+                StringComparison.Ordinal),
+            "paths" => workflow.Replace(
+                "            artifacts\\ci\\native-smoke-failures\n            artifacts\\ci\\native-smoke-evidence",
+                "            artifacts\\ci\\native-smoke-failures",
+                StringComparison.Ordinal),
+            "scenario-record" => workflow.Replace(
+                "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
+                "\"artifacts\\ci\\native-smoke-failures\\shared.json\"",
+                StringComparison.Ordinal),
+            "minimum-size-record" => workflow.Replace(
+                "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
+                "'artifacts\\ci\\native-smoke-failures\\shared.json'",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeDiagnosticsContract(mutated));
+    }
+
+    [Fact]
     public void OrdinaryBuildRunsUiSmokePayloadGateAfterIsolatedPublishes()
         => AssertUiSmokePayloadGateContract(ReadBuildWorkflow());
 
@@ -91,7 +189,7 @@ public sealed class MaintenanceWorkflowContractTests
                 $"            '{scenario}'\n", string.Empty, StringComparison.Ordinal)));
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertCoreEvidenceContract(workflow.Replace(
-                "throw \"$scenario failed with exit code $LASTEXITCODE.\"",
+                "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
                 "Write-Output 'missing native smoke failure check'", StringComparison.Ordinal)));
     }
 
@@ -351,6 +449,77 @@ public sealed class MaintenanceWorkflowContractTests
             .Select(match => NormalizeCommand(match.Value)).ToArray();
     }
 
+    private static void AssertNativeSmokeDiagnosticsContract(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        var steps = ExtractSteps(smoke);
+        var upload = Assert.Single(steps, step =>
+            step.StartsWith("      - name: Upload NativeSmoke diagnostics\n", StringComparison.Ordinal));
+        Assert.Equal(steps[^1], upload);
+        Assert.Equal(
+            """
+                  - name: Upload NativeSmoke diagnostics
+                    if: always()
+                    continue-on-error: ${{ github.event.repository.private }}
+                    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                    with:
+                      name: native-smoke-diagnostics-${{ matrix.architecture }}
+                      path: |
+                        artifacts\ci\native-smoke-failures
+                        artifacts\ci\native-smoke-evidence
+                      if-no-files-found: ignore
+                      retention-days: 14
+            """.Replace("\r\n", "\n").TrimEnd(), upload.TrimEnd());
+        Assert.Contains(
+            "New-Item -ItemType Directory -Path 'artifacts\\ci\\native-smoke-failures' -Force | Out-Null",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
+            smoke, StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(smoke, @"-FailureRecordPath", RegexOptions.CultureInvariant));
+    }
+
+    private static void AssertNativeSmokeRunToCompletionContract(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        Assert.Contains("$scenarioResults = @()", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ($LASTEXITCODE -ne 0) { throw \"$scenario failed", smoke,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(smoke, @"\$scenarioResults \+= \[pscustomobject\]@\{",
+                RegexOptions.CultureInvariant));
+        Assert.Matches(
+            @"(?m)^\s*& powershell\.exe @arguments\r?\n\s*\$scenarioResults \+= \[pscustomobject\]@\{\r?\n\s*Scenario = \$scenario\r?\n\s*ExitCode = \$LASTEXITCODE\r?\n\s*\}",
+            smoke);
+        Assert.Contains("foreach ($result in $scenarioResults)", smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "Write-Output \"NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)\"",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "$failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
+            smoke, StringComparison.Ordinal);
+        Assert.True(
+            smoke.IndexOf("Receive-Job -Job $intruderWatcher", StringComparison.Ordinal) >
+            smoke.IndexOf("throw \"NativeSmoke scenarios failed:", StringComparison.Ordinal),
+            "The aggregate failure must remain inside the intruder-watcher cleanup scope.");
+    }
+
+    private static string NativeSmokeJob(string workflow) =>
+        Regex.Match(workflow, @"(?m)^  native-smoke:\n[\s\S]*?(?=^  store:)").Value;
+
+    private static string[] ExtractSteps(string job) =>
+        Regex.Matches(job, @"(?m)^      - [\s\S]*?(?=^      - |\z)")
+            .Select(match => match.Value).ToArray();
+
     private static string NormalizeCommand(string command)
     {
         command = Regex.Replace(command.Trim(), @"\s+", " ");
@@ -414,7 +583,7 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.True(displayIndex > 0 && displayIndex < smokeIndex,
             "NativeSmoke must configure and verify the required hosted display before any UIA scenario.");
         Assert.Contains("& powershell.exe @arguments", smoke, StringComparison.Ordinal);
-        Assert.Contains("throw \"$scenario failed with exit code $LASTEXITCODE.\"", smoke, StringComparison.Ordinal);
+        AssertNativeSmokeRunToCompletionContract(workflow);
         foreach (var scenario in new[]
                  {
                      "-Maximize",

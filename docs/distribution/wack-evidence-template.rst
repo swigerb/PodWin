@@ -10,9 +10,9 @@ test machines or VMs under the coordinator. Agents must not submit the package,
 sign in to Partner Center, or handle Store credentials.
 
 Passing WACK is not certification assurance. Store certification runs further
-checks and can still fail. Copy the table into #78 and fill it in there; keep
-this file unchanged. Do not attach raw reports that contain identifying paths
-or account names.
+checks and can still fail. Copy the table into the release tracking issue and
+fill it in there; for 1.5.0 use #309. Keep this file unchanged. Do not attach
+raw reports that contain identifying paths or account names.
 
 Results
 -------
@@ -61,6 +61,6 @@ Results
 Related
 -------
 
-* `Store submission runbook <store-submission-runbook.rst>`_ (#80)
+* `Store submission runbook <store-submission-runbook.rst>`_
 * App certification process:
   https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/app-certification-process

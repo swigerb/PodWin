@@ -12,7 +12,9 @@ gate is the owner's Partner Center sign-in.
 
 The first submission is made manually in Partner Center. The Store submission
 API, and therefore ``store-publish.yml``, can only update a product that is
-already live.
+already live. ``store-publish.yml`` is not part of the release process until
+#296 aligns it with the release asset and its WACK evidence. The owner must
+not use ``store-publish.yml`` for a release.
 
 Reserved identity
 -----------------
@@ -59,10 +61,15 @@ The Store manifest requires Windows 11 24H2 (build 26100). ``build-and-test.yml`
 x64 and ARM64 packages, gates each one, bundles them, and wraps the bundle in
 ``PodWin.msixupload``. Native ARM64 install and launch evidence is recorded in
 #75. WSLc runtime operations run on ARM64; hands-on verification covers one ARM64
-device only (build 28000, WSLc 3.1.0). On a push to ``main``, only the
-``PodWin.msixupload`` file is published as the
-``store-msixbundle`` artifact; the bundle is not retained separately. Microsoft
-signs the package after certification.
+device only (build 28000, WSLc 3.1.0). Clean builds of the same source do not
+have to be byte-identical (#296), so WACK evidence belongs only to the package
+hashes from the run that produced it.
+
+The Store upload for a release is the ``PodWin.msixupload`` release asset made
+by the ``store-upload`` job of ``release.yml`` from that same run's x64 and
+ARM64 package artifacts. The ``store-msixbundle`` artifact of
+``build-and-test.yml`` is a different build and is not the release upload.
+Microsoft signs the package after certification.
 
 To reproduce the package locally:
 
@@ -78,17 +85,39 @@ Then copy one ``.msix`` per architecture into an empty folder, run
 ``makeappx bundle /bv <version> /d <folder> /p PodWin-unsigned.msixbundle``,
 and run ``tools\New-StoreUpload.ps1``.
 
-Local WACK
-----------
+Automated WACK gate and manual fallback
+----------------------------------------
 
-Run WACK only on a disposable test machine or VM with Developer Mode enabled.
-The tracked validation used an Azure Windows 11 26H2 VM. Test the unsigned Store
-x64 and ARM64 ``.msix`` packages from the CI Store job or an equivalent local
-Store build, not the Direct build. The WACK kit cannot install on Arm64, so run
-static tests for the ARM64 package on the x64 VM. Rerun WACK before submission
-on the exact final packages, after the package version, ``TargetDeviceFamily``
-MinVersion, and bundle inputs are fixed. A report for an earlier package does
-not qualify that final package.
+WACK is a mandatory ``release.yml`` gate. The reusable ``wack.yml`` workflow
+verifies the exact ``PodWin.msixupload`` produced by ``store-upload``, extracts
+the two packages, compares their SHA-256 values with that run's release
+package artifacts, and runs the Windows App Certification Kit on hosted
+Windows runners before ``draft`` can run. The x64 package runs the kit's
+selected workflow on x64. The kit cannot run natively on ARM64, so the ARM64
+package's static tests run on the x64 host. The evidence states exactly which
+tests ran; it does not claim native ARM64 installation or launch. A candidate's
+WACK evidence is never evidence for a later build.
+The uploaded evidence retains ``upload-verification.json``,
+``wack-summary.json``, XML reports, and logs, but not the extracted MSIX
+copies. The draft job compares the recorded hashes against the separate
+release package assets before it writes the release body.
+
+The owner can dispatch ``wack.yml`` for a published release tag. A draft
+release is not visible to the workflow's read-only token. For a draft, use the
+ID of the ``release.yml`` run while it retains its ``release-store-upload`` and
+``release-store-package-*`` artifacts. Run-ID mode accepts only the
+``release-store-upload`` artifact. A push to ``dev`` that changes ``wack.yml``
+or the WACK tools validates the latest published release's upload with the new
+workflow and tools. These routes preserve the evidence while the release tag
+remains the provenance for the package source tree.
+
+Manual fallback is limited to a disposable Windows 11 test machine or VM with
+Developer Mode enabled. Use an upload produced by the exact candidate run and
+extract its packages with ``tools\Test-StoreUpload.ps1``; never substitute a
+Direct package or a different CI build. The WACK kit cannot install on Arm64,
+so run the static tests for the ARM64 package on the x64 machine. Rerun WACK
+after the package version, ``TargetDeviceFamily`` MinVersion, or bundle inputs
+change. A report for an earlier hash does not qualify the final package.
 
 Create a short-lived, non-exportable code-signing certificate whose subject
 matches the manifest ``Identity Publisher``, trust it in
@@ -132,10 +161,11 @@ All required tests must pass. The **App resources** test must pass, and packaged
 PNG assets must be smaller than 204,800 bytes; ``StoreManifestAssetContractTests``
 enforces the source-asset limit.
 
-The final pre-submission WACK run must use the signed-package procedure above.
-The tracked Azure VM evidence in #78 records passing WACK runs for signed copies
-of both the final x64 and ARM64 packages. Record in the evidence whether the
-final run deployed the application.
+The final pre-submission WACK run must use the signed-package procedure above
+or the automated hosted-runner procedure. Record the release run URL, exact
+upload and package SHA-256 values, and whether each final run deployed the
+application. The release tracking issue holds the 1.5.0 evidence; for 1.5.0
+that issue is #309.
 
 For the current Windows App SDK dependency set, the tracked report marks two
 tests as ``OPTIONAL="TRUE"``. The overall result is PASS, and all 14 report
@@ -167,20 +197,47 @@ Record results with the `WACK evidence template
 <wack-evidence-template.rst>`_. Never submit the locally signed copy. Remove the
 test package and the certificate from both machine stores, or discard the VM.
 
+msixupload verification
+-----------------------
+
+Run ``tools\Test-StoreUpload.ps1`` before a manual submission and retain its
+``upload-verification.json``:
+
+1. Supply the release's ``PodWin.msixupload``, the four-part Store version, and
+   an empty output directory.
+2. Supply ``-ReleaseAssetsDirectory`` with the release's x64 and ARM64
+   ``.msix`` assets. The verifier must show a byte-identical SHA-256 match for
+   both inner packages.
+3. Supply the release's ``SHA256SUMS-store.txt``. The upload hash in the JSON
+   must match the checksum line.
+4. Confirm the verdict is ``PASS``, the bundle is unsigned, the package
+   identity and publisher are the reserved values, and exactly one x64 and one
+   ARM64 application package were extracted.
+5. Use the exact upload SHA-256, not the hash of a separately rebuilt package,
+   in the release and Partner Center evidence.
+
+For historical packages, pass the package source commit as ``-SourceRoot``.
+The verifier uses that tree's ``tools\Test-StorePayload.ps1`` and user guide,
+while the verification script itself may come from the current workflow.
+
 Owner checklist: first submission
 ---------------------------------
 
 - [ ] Confirm the Store packaging contract (#76) holds for the commit.
 - [ ] Record passing WACK evidence for both final x64 and ARM64 MSIX packages
-  (#78), and confirm the ARM64 install and launch evidence (#75) in the
+  in the release tracking issue, and confirm the ARM64 install and launch evidence (#75) in the
   `ARM64 results template <arm64-results-template.rst>`_. Record any further
   ARM64 hardware results there; do not claim ARM64 verification beyond the one
   device and operations already recorded.
 - [ ] Review the `Store listing <store-listing.md>`_ text (#79).
-- [ ] Download ``PodWin.msixupload`` from the ``build-and-test.yml`` run for the
-  reviewed ``main`` commit; record its SHA-256.
+- [ ] Download ``PodWin.msixupload`` from the release assets of the reviewed
+  tag; run the verification checklist above and record its SHA-256. Do not use
+  the ``build-and-test.yml`` ``store-msixbundle`` artifact as the release
+  upload.
 - [ ] In Partner Center, complete pricing (free), properties, age rating, and
   the listing; upload the package; justify ``runFullTrust``.
+- [ ] Complete the separate physical x64 and ARM64 checks in
+  `physical release validation <physical-release-validation.rst>`_.
 - [ ] Record explicit approval in #80, then submit for certification.
 - [ ] Record the outcome in #80 without credentials.
 
@@ -190,9 +247,18 @@ Automated updates
 Until the prerequisites exist, the owner uploads each update manually in
 Partner Center.
 
-After the first submission is live, ``store-publish.yml`` creates later
-update drafts with the Microsoft Store Developer CLI (``msstore``). One-time
-setup:
+``store-publish.yml`` publishes the ``store-msixbundle`` artifact of a
+``build-and-test.yml`` run on ``main``. This is a different build from the
+release asset (#296), and the workflow has no WACK gate. ``wack.yml`` cannot
+validate that build because its run-ID mode expects the ``release-store-upload``
+and ``release-store-package-*`` artifacts of a ``release.yml`` run. The
+``build-and-test.yml`` ``store-package-*`` inputs also expire after one day.
+The Store upload for a release is the manual upload in Partner Center of the
+``PodWin.msixupload`` release asset. Aligning ``store-publish.yml`` with that
+asset and its WACK evidence is tracked in #296.
+
+When used outside the release process, ``store-publish.yml`` creates a draft
+with the Microsoft Store Developer CLI (``msstore``). One-time setup:
 
 1. Confirm the prerequisites. A private repository needs GitHub Pro or higher
    for environments (GitHub Free ignores them), and required reviewers need
@@ -237,27 +303,32 @@ Change every pin together. For every update:
   replaced, then move the previous-release notes and fixtures it allowlists to
   that version;
 * refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
-* rerun WACK on both final package architectures, then dispatch
-  ``store-publish.yml`` or stage the manual upload.
+* rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of
+  the release asset.
 
 Revision must remain ``0``.
 
-After changing those versions, merge to ``main``, wait for ``build-and-test.yml`` to
-succeed, then dispatch ``store-publish.yml`` from ``main`` with that run's ID
-and the Store ID. The workflow verifies the run, extracts the single bundle
-from ``PodWin.msixupload``, re-gates the bundle identity, version, and x64/ARM64
-application contract, and uploads it as a draft. The pinned Microsoft Store
-Developer CLI
+After changing those versions, merge to ``main`` and build the release through
+``release.yml``. The selected ``build-and-test.yml`` ``store-msixbundle``
+artifact remains a different build, not the release asset, and is not a
+qualified release route.
+
+Outside the release process, ``store-publish.yml`` accepts a ``main`` branch
+build run's ID and the Store ID. It verifies the run, extracts the single
+bundle from that run's ``store-msixbundle`` artifact, re-gates the bundle
+identity, version, and x64/ARM64 application contract, and uploads it as a
+draft. The pinned Microsoft Store Developer CLI
 (``msstore``) version ``v0.4.4`` is checked on the owner's first publishing
 run and is updated only through a reviewed change.
 
 .. warning::
 
-   Run ``store-publish.yml`` before staging any Partner Center listing or
-   release-note edits. When a published submission exists, ``msstore publish``
-   discards the pending draft and creates a new one from the last published
-   submission, so staged edits are lost. The required
-   **confirm_no_staged_draft_edits** input guards against that loss.
+   If ``store-publish.yml`` is used outside the release process, run it before
+   staging any Partner Center listing or release-note edits. When a published
+   submission exists, ``msstore publish`` discards the pending draft and
+   creates a new one from the last published submission, so staged edits are
+   lost. The required **confirm_no_staged_draft_edits** input guards against
+   that loss.
 
 The workflow only creates a draft, and the owner reviews and submits it in
 Partner Center.

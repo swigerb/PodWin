@@ -540,12 +540,51 @@ public sealed partial class NativeSmokeRuntimeTests
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
         Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
             alignment, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
+        Assert.DoesNotContain("By-Id 'ContainersControlsViewport'",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Id 'ContainerToolbar'", alignment, StringComparison.Ordinal);
+        Assert.Contains("$resourceUsage = Wait-ForUi { By-Id 'ContainerReadResourceUsage' }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("@{ Id = 'ContainerReadResourceUsage'; Element = $resourceUsage }",
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"$Theme $($control.Id) inside the Containers page viewport\" -UseRoundingTolerance",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "\"$Theme $($control.Id) inside the minimum-size window\" -UseRoundingTolerance",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$runningRect.Top -lt $filterRect.Bottom - $tolerance",
+            alignment, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-LargeInventory {");
+        var minimumBlock = journey.IndexOf("if ($MinimumSize) {", StringComparison.Ordinal);
+        var navigation = journey.IndexOf(
+            "Select-Navigation 'NavigateContainers' 'Containers navigation after toolbar alignment'",
+            minimumBlock, StringComparison.Ordinal);
+        var pageReady = journey.IndexOf(
+            "$title.Current.ItemStatus.Contains(';Theme=Light;')",
+            navigation, StringComparison.Ordinal);
+        var reacquire = journey.IndexOf(
+            "$list = Assert-InventoryViewport 'ContainerInventory'", minimumBlock,
+            StringComparison.Ordinal);
+        var filterPhase = journey.IndexOf(
+            "$script:phase = 'large inventory filter timing'", minimumBlock,
+            StringComparison.Ordinal);
+        Assert.True(
+            minimumBlock >= 0 && navigation > minimumBlock && pageReady > navigation &&
+            reacquire > pageReady && filterPhase > reacquire,
+            "The final Containers navigation must wait for the Light page and then re-acquire inventory before filtering.");
+        var page = XDocument.Load(RepoFile("src", "PodWin.App", "ContainersPage.xaml"));
+        var controlsViewport = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "ContainersControlsViewport");
+        Assert.Contains(controlsViewport.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "ContainerReadResourceUsage");
         var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
         Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);

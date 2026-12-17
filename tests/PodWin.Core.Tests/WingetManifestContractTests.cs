@@ -2,75 +2,63 @@ namespace PodWin.Core.Tests;
 
 public sealed class WingetManifestContractTests
 {
-    [Fact]
-    public void GeneratorPinsCurrentSchemaAndActualVelopackRegistration()
-    {
-        var script = SourceTree.Read(@"tools\New-WingetManifest.ps1");
-        const string root = @"winget\manifests\m\MightyB\PodWin\1.1.0";
-        var installer = SourceTree.Read($@"{root}\MightyB.PodWin.installer.yaml");
-        var locale = SourceTree.Read($@"{root}\MightyB.PodWin.locale.en-US.yaml");
-        var version = SourceTree.Read($@"{root}\MightyB.PodWin.yaml");
+    private static readonly string[] retiredMarkers =
+    [
+        "winget-pkgs",
+        "wingetcreate",
+        "PODWIN_WINGET_AUTOPUBLISH",
+        "WINGET_TOKEN",
+        "WINGET_FORK_USER",
+        "winget validate --manifest",
+        "Manifest validation failed.",
+        "Manifest Error:",
+        "Manifest Warning: Unknown field.",
+        "MSStoreProductIdentifier",
+        "InstallerType: msstore"
+    ];
 
-        Assert.Contains("Get-FileHash", script);
-        Assert.Contains("winget validate --manifest $OutputDirectory", script);
-        Assert.Contains(@"winget\manifests\m\MightyB\PodWin\$Version", script);
-        Assert.Contains("ManifestVersion: 1.28.0", version);
-        Assert.Contains("winget-manifest.version.1.28.0.schema.json", version);
-        Assert.Contains("PackageIdentifier: MightyB.PodWin", version);
-        Assert.Contains("ManifestVersion: 1.28.0", installer);
-        Assert.Contains("winget-manifest.installer.1.28.0.schema.json", installer);
-        Assert.Contains("InstallerType: exe", installer);
-        Assert.Contains("Scope: user", installer);
-        Assert.Equal(2, Count(installer, "  InstallerSha256: "));
-        Assert.Equal(2, Count(installer, "\n  ProductCode: PodWin"));
-        Assert.Equal(2, Count(installer, "    ProductCode: PodWin"));
-        Assert.Equal(2, Count(installer, "\n  - DisplayName: PodWin"));
-        Assert.Equal(2, Count(installer, "    DisplayVersion: 1.1.0"));
-        Assert.Contains("Publisher: Brian Swiger", installer);
-        Assert.Contains("Silent: --silent", installer);
-        Assert.Contains("SilentWithProgress: --silent", installer);
-        Assert.Contains("Publisher: MightyB", locale);
-        Assert.Contains("winget-manifest.defaultLocale.1.28.0.schema.json", locale);
-        Assert.Contains("PublisherUrl: https://mightybs.com", locale);
-        Assert.Contains("PublisherSupportUrl: https://podwin.app", locale);
-        Assert.Contains("PrivacyUrl: https://podwin.app/privacy", locale);
-        Assert.Contains("License: Apache-2.0", locale);
-        Assert.Contains(
-            "LicenseUrl: https://github.com/swigerb/podwin/blob/main/LICENSE", locale);
-        Assert.Contains("PackageUrl: https://podwin.app", locale);
-        Assert.Contains("PackageName: PodWin", locale);
-        Assert.Contains("Tags: [wsl, wslc, containers, winui3, fluent, mcp, ai-sandbox]", locale);
+    [Fact]
+    public void CommunityWingetAssetsAreRetired()
+    {
+        var root = SourceTree.Root();
+
+        Assert.False(File.Exists(Path.Combine(root, ".github", "workflows", "publish-winget.yml")));
+        Assert.False(Directory.Exists(Path.Combine(root, "winget")));
+        Assert.False(File.Exists(Path.Combine(root, "tools", "New-WingetManifest.ps1")));
     }
 
     [Fact]
-    public void PublishedWinGetWorkflowWaitsForTheFirstManualSubmission()
+    public void DocsAndWorkflowsDoNotClaimCommunityWingetDistribution()
     {
-        var workflow = SourceTree.Read(@".github\workflows\publish-winget.yml");
-        Assert.Contains("types: [published]", workflow);
-        Assert.Contains("vars.PODWIN_WINGET_AUTOPUBLISH == 'true'", workflow);
-        Assert.Contains("needs.owner_switch.outputs.enabled == 'true'", workflow);
-        Assert.Contains(
-            "uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54",
-            workflow);
-        Assert.Contains("secrets.WINGET_TOKEN", workflow);
-        Assert.Contains(
-            "fork-user: ${{ vars.WINGET_FORK_USER || github.repository_owner }}", workflow);
-        Assert.Contains(
-            "[string]::IsNullOrWhiteSpace($env:WINGET_TOKEN)", workflow);
-        Assert.Contains("identifier: MightyB.PodWin", workflow);
+        var root = SourceTree.Root();
+        var files = Directory
+            .EnumerateFiles(Path.Combine(root, "docs"), "*", SearchOption.AllDirectories)
+            .Where(file => Path.GetExtension(file) is ".md" or ".rst")
+            .Prepend(Path.Combine(root, "README.rst"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, ".github", "workflows"), "*.yml"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, "store-submission"), "*.md"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, "tools"), "*.ps1"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, ".github"), "*.md"));
 
-        var runbook = SourceTree.Read(@"docs\distribution\direct-release-runbook.rst");
-        Assert.Contains("wingetcreate new", runbook);
-        Assert.Contains("already has one accepted MightyB.PodWin version", runbook);
-        Assert.Contains("PODWIN_WINGET_AUTOPUBLISH", runbook);
-        Assert.Contains("WINGET_TOKEN", runbook);
-        Assert.Contains("WINGET_FORK_USER", runbook);
-        Assert.Contains("publish job skips cleanly", runbook);
+        foreach (var file in files)
+        {
+            var text = File.ReadAllText(file);
+            foreach (var marker in retiredMarkers)
+                Assert.DoesNotContain(marker, text, StringComparison.OrdinalIgnoreCase);
+        }
+
         Assert.Contains(
-            "Manifest Warning: Unknown field. [MSStoreProductIdentifier]", runbook);
+            "winget install --id 9P48Q1CXZ8KH --source msstore",
+            SourceTree.Read("README.rst"),
+            StringComparison.Ordinal);
         Assert.Contains(
-            "Manifest Error: Field value is not supported. [InstallerType] Value: msstore",
-            runbook);
+            "winget install --id 9P48Q1CXZ8KH --source msstore",
+            SourceTree.Read(@"docs\distribution\direct-release-runbook.rst"),
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,26 +69,22 @@ public sealed class WingetManifestContractTests
             "https://apps.microsoft.com/detail/9P48Q1CXZ8KH", readme);
         Assert.Contains(
             "ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", readme);
-        Assert.Contains("winget install MightyB.PodWin", readme);
-        Assert.Contains("winget install PodWin", readme);
         Assert.Contains(
             "winget install --id 9P48Q1CXZ8KH --source msstore", readme);
+        Assert.Contains("optional unsigned Velopack", readme,
+            StringComparison.Ordinal);
+        Assert.Contains("Windows SmartScreen may warn", readme,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("winget-pkgs pull request", readme,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("winget install MightyB.PodWin", readme,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("winget install PodWin", readme,
+            StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
             "MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).",
             readme);
         Assert.DoesNotContain("no public release", readme, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("not published yet", readme, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static int Count(string value, string needle)
-    {
-        var count = 0;
-        var index = 0;
-        while ((index = value.IndexOf(needle, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += needle.Length;
-        }
-        return count;
     }
 }

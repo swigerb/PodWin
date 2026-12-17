@@ -119,7 +119,7 @@ Requires the native TextScale to match this value within 0.01 (for example 2.0 f
 .PARAMETER ExpectDisplayScale
 Requires the native window's RasterizationScale (from the PageTitle ItemStatus smoke line) to match this value within 0.01. It applies to every scenario except -CrashPreview (which ignores it), and it fails right after launch, before the scenario checks, when the scale differs. Owners record title bar and caption evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example: tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>.
 .PARAMETER FailureRecordPath
-Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain, script stack trace and phase). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
+Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain with stack traces, script stack trace, phase, the last handled or unhandled wait timeout with observations and completed payload stderr). The record includes the foreground window class and process name (possibly from another application), but no window title. Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
 .PARAMETER PrerequisiteRetry
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the
@@ -444,6 +444,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $process = $null
 $window = $null
 $stderr = $null
+$lastWaitTimeoutDetails = $null
 $secondProcess = $null
 $failed = $false
 $phase = 'compiled runtime preflight'
@@ -460,11 +461,41 @@ function Assert-Running {
 
 function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
     $waitDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $waitStarted = [DateTime]::UtcNow
     while ([DateTime]::UtcNow -lt $waitDeadline) {
         Assert-Running
         $probeResult = & $Condition
         if ($probeResult) { return $probeResult }
         Start-Sleep -Milliseconds 200
+    }
+    $windowVariable = Get-Variable window -Scope Script -ErrorAction SilentlyContinue
+    $observedWindow = if ($windowVariable) { $windowVariable.Value } else { $null }
+    $timeoutObservation = [ordered]@{
+        ObservedElements = @()
+        Truncated = $false
+        TruncationReason = ''
+        PopupPresent = $null
+        SessionFlyoutPresent = $null
+    }
+    if (Get-Command Get-WaitTimeoutElements -ErrorAction SilentlyContinue) {
+        try {
+            $timeoutObservation = Get-WaitTimeoutElements $observedWindow
+        }
+        catch [System.Management.Automation.PipelineStoppedException] { throw }
+        catch {
+            $timeoutObservation.Truncated = $true
+            $timeoutObservation.TruncationReason = 'observation unavailable'
+        }
+    }
+    $script:lastWaitTimeoutDetails = [ordered]@{
+        TimestampUtc = [DateTime]::UtcNow.ToString(
+            'o', [System.Globalization.CultureInfo]::InvariantCulture)
+        Description = $Description
+        ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
+        WindowAvailable = $null -ne $observedWindow
+        ObservedElements = @($timeoutObservation.ObservedElements)
+        ObservedElementsTruncated = [bool] $timeoutObservation.Truncated
+        ObservedElementsTruncationReason = [string] $timeoutObservation.TruncationReason
     }
     [Console]::Error.WriteLine("Timed out waiting for $Description during $phase.")
     throw 'Native UI assertion timed out.'
@@ -510,11 +541,39 @@ function Get-UiParentElement($Element) {
     [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)
 }
 
+function Get-UiFirstChildElement($Element) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetFirstChild($Element)
+}
+
+function Get-UiNextSiblingElement($Element) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetNextSibling($Element)
+}
+
 if ('PodWinSmoke.ElementOwner' -as [type]) { } else {
     Add-Type -Namespace PodWinSmoke -Name ElementOwner -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint processId);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int GetClassName(
+    System.IntPtr hWnd,
+    System.Text.StringBuilder className,
+    int maximumLength);
 '@
+}
+
+function Get-UiForegroundWindowHandle {
+    [PodWinSmoke.ElementOwner]::GetForegroundWindow()
+}
+
+function Get-UiWindowClassName([System.IntPtr] $WindowHandle) {
+    if ($WindowHandle -eq [System.IntPtr]::Zero) { return '' }
+    $className = [System.Text.StringBuilder]::new(256)
+    $length = [PodWinSmoke.ElementOwner]::GetClassName(
+        $WindowHandle, $className, $className.Capacity)
+    if ($length -le 0) { return '' }
+    $className.ToString()
 }
 
 # Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
@@ -544,7 +603,7 @@ $SessionFlyoutControlIds = @(
 
 # Reconnect and Create decline with the same text, which also stays in the shell notice, so a window-wide
 # name match can pass on the earlier action. Read only OwnedSessionStatusText (UIA AutomationId from x:Name).
-# The modal hides the page from tree searches, so the awaiting read uses the element found before the dialog.
+# Resolve it after reopening the flyout because modal dialogs hide the page from tree searches.
 . (Join-Path $PSScriptRoot 'Test-Startup.OwnedNetworks.ps1')
 
 function Start-CloseWithDialogWatchdog {

@@ -35,24 +35,27 @@ session selection before the subcommand. Never join argv into shell text.
 The reviewed client, installed runtime, SDK, OS, architecture, and channel gates
 are independent. A successful preview does not qualify SDK field parity.
 
-Ordinary Run admission is in-memory policy data, not an execution path, and
-ordinary Run is not available or qualified. Admission composes ``BuildPreview``
-and preserves all of its errors. It carries the SdkOwner gates: x64, Direct or Store channel,
-builds 26100/26200/26300, exact SDK 3.0.3, runtime 3.0.5 or later on
-26100/26200, runtime 3.0.3 or later on 26300, and WSLc client 3.0.3 or later.
-Newer client versions do not block this policy check; ordinary inventory and
-inspect use the WSLc client 3.0.3 or later floor.
+Ordinary Run admission composes ``BuildPreview``, preserves all of its errors, and
+requires an observed WSLc client 3.0.3 or later. The production flow turns that
+validated plan into an SDK-owned operation only after specific consent and
+exact-session revalidation. The runtime capability gate requires a recognized x64 or
+Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, exact
+SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds
+26100 and 26200, that gate requires installed runtime 3.0.5 or later. Newer client and
+Windows versions do not block this policy check. A capability refusal produces
+``CapabilityUnavailable`` before any native create call.
 
 Ordinary Run review
 -------------------
 
 The Run review creates and starts one container from an image that is already in the
-selected session. It is not available in Microsoft Store builds yet, because the
-ordinary Run adapter has not been qualified on a real WSLc runtime. PodWin never
-downloads images for Run, and never deletes or retries after a failure; a container
-that was created but could not start is left in place and its ID is shown. One TCP
-port can be published, and PodWin asks for it to be bound to ``127.0.0.1`` only. Arguments are one per line and are never
-joined into shell text. When the operation is lost, the outcome is reported as unknown.
+selected session. PodWin never downloads images for Run, and never deletes or retries
+after a failure; a container that was created but could not start is left in place and
+its ID is shown. V1 accepts a container name, one argv element per line, and at most one
+TCP port bound to ``127.0.0.1``. The adapter uses bridged networking, discards command
+output, does not enable stdin or TTY, and supplies no volumes, mounts, named volumes,
+GPU access, privileges, or environment variables. When the operation is lost, the
+outcome is reported as unknown.
 
 Mounts
 ------

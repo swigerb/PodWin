@@ -23,6 +23,8 @@ Examina, filtra y ordena contenedores, inspecciona sus detalles y consulta regis
 
 Examina el inventario local de imágenes y los detalles de estas. Extrae una imagen a la sesión propiedad de PodWin únicamente después de recibir consentimiento explícito.
 
+Desde la página Images, inicia un contenedor desde una imagen local. Run abre un formulario y te pide revisar y confirmar antes de iniciar nada.
+
 REDES Y VOLÚMENES
 Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución. Examina el inventario y los detalles de volúmenes de solo lectura, con los valores redactados de forma predeterminada. PodWin no puede crear, quitar ni reclamar volúmenes.
 
@@ -49,7 +51,7 @@ Conserva discos y registros de propiedad de sesiones propias y sandboxes tras la
 Filtra, ordena e inspecciona contenedores y sus detalles
 Consulta registros limitados con Follow, incluido WSLc 3.0.5
 Abre puertos loopback publicados en el navegador predeterminado
-Examina inventarios y detalles locales de imágenes OCI y luego extrae con consentimiento
+Examina inventarios y detalles locales de imágenes OCI, extrae con consentimiento o inicia una imagen local con revisión y confirmación
 Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución
 Examina inventarios y detalles de volúmenes con datos sensibles redactados
 Mantiene intacto el inventario de volúmenes en solo lectura
@@ -68,7 +70,7 @@ Usa flujos claros centrados en sesiones, inventarios y contenedores de WSLc
 ## What's new
 
 ```text
-PodWin 1.5.0 admite PC con Arm64 nativo y muestra un aviso, sin bloquear, cuando Windows es posterior a las compilaciones revisadas por PodWin. Cuando la VM de la sesión WSLc no está disponible, PodWin muestra un aviso fijo que no intenta adivinar la causa antes de volver a intentarlo. Las filas de eventos de sesión tienen nombres localizados más breves para lectores de pantalla. La tarjeta de resultado de extracción de imágenes puede cerrarse y desaparece después de actualizar el inventario. El texto de consentimiento, listas permitidas y prueba está traducido al alemán, español, francés y japonés. Estas traducciones fueron verificadas por máquina mediante traducción inversa sin conexión y revisadas por un agente, no por hablantes nativos. PodWin también rechaza la creación de una sesión propia no cualificada y la prueba muestra motivos de rechazo honestos. Reconectar, Crear y Eliminar raíz vacía solo aparecen cuando corresponden al estado conservado de la sesión. Tras eliminar un contenedor, el pie muestra los recuentos actualizados de contenedores e imágenes, y el menú del ciclo de vida resume los motivos de desactivación solo cuando ninguna acción está disponible. Los consentimientos para quitar y limpiar imágenes describen el uso de contenedores de cada imagen en una frase, por ejemplo, Sin uso (0 contenedores), en lugar de un simple recuento. Un fallo al crear una sandbox de agente se anuncia en la página Sandboxes de agente con un mensaje fijo.
+PodWin 1.5.0 admite Arm64 nativo y avisa, sin bloquear, si Windows supera las compilaciones revisadas por PodWin. Si la VM de la sesión WSLc no está disponible, muestra un aviso fijo sin adivinar la causa. Las filas de eventos tienen nombres localizados más breves. La tarjeta de imágenes puede cerrarse y desaparece al actualizar el inventario. El texto de consentimiento, listas permitidas y prueba está traducido al alemán, español, francés y japonés. Estas traducciones fueron verificadas por máquina mediante traducción inversa sin conexión y revisadas por un agente, no por hablantes nativos. PodWin rechaza sesiones propias no cualificadas y muestra motivos honestos. Reconectar, Crear y Eliminar raíz vacía solo aparecen según el estado conservado. Tras eliminar un contenedor, el pie muestra recuentos actualizados y el menú resume motivos solo si ninguna acción está disponible. La eliminación y limpieza de imágenes muestra el uso como frase, por ejemplo Sin uso (0 contenedores). Los fallos de creación de sandboxes se anuncian con un mensaje fijo. Desde la página Images, Run puede iniciar un contenedor desde una imagen local. Run abre un formulario y pide revisar y confirmar antes de iniciar.
 ```
 
 ## Previous release notes (1.4.1)

@@ -221,8 +221,8 @@ verified. Leave boxes unchecked until performed.
 
 Direct channel:
 
-* [ ] Once code signing (#73) is available, install the signed Direct package;
-  record the package/version, signature state, and result.
+* [ ] Install the optional unsigned Direct package; record the package/version,
+  Windows SmartScreen behavior, and result. Do not bypass SmartScreen.
 * [ ] Confirm first launch and diagnostics/settings locations. When WSLc is
   absent, first launch shows the "WSLc was not found" notice; there is no
   onboarding flow. Confirm no WSLc session is created or changed by install

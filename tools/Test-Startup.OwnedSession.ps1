@@ -287,31 +287,8 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { Test-VisibleBounds $create $viewport } 'visible CreateOwnedSessionButton'
     Assert-VisibleBounds $create $viewport 'CreateOwnedSessionButton'
 
-    Open-SessionFlyout
-    Invoke-Button 'ReconnectOwnedSessionButton'
-    $null = Wait-ForUi { Visible-Name "Reconnect & connect to 'PodWin'?" } 'reconnect and connect consent title'
-    $null = Wait-ForUi {
-        $text = By-Id 'ConsentExplanation'
-        if ($text -and (Read-ElementText $text).IndexOf('1. reopen', [StringComparison]::Ordinal) -ge 0 -and
-            (Read-ElementText $text).IndexOf('2. verify', [StringComparison]::Ordinal) -ge 0 -and
-            (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
-    } 'reconnect consent enumerates all authorized steps'
-    $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'
-    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Reconnect consent Close button'
-    Assert-ConsentTone 'Reconnect consent'
-    Assert-ConsentLayout 'Reconnect consent' 'PodWin'
-    Assert-DialogGeometry 'Reconnect consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
-        -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-    $reconnectMemory = Wait-ForUi { By-Id 'ConsentFieldValue2' } 'reconnect consent memory value'
-    $reconnectMemoryText = $reconnectMemory.Current.Name
-    if ($reconnectMemoryText -ne '2048 MiB') { throw "Reconnect consent memory value was '$reconnectMemoryText', expected '2048 MiB'." }
-    Invoke-Button 'CloseButton'
+    Assert-SessionFlyoutActions -Present 'CreateOwnedSessionButton', 'DiscoverButton' -Absent 'ReconnectOwnedSessionButton' 'fresh owned-session flyout'
     $declinedMessage = 'Confirmation declined. PodWin did not start, read, or stop anything.'
-    Open-SessionFlyout
-    $status = Wait-ForUi { By-Id 'OwnedSessionStatusText' } 'owned session status after the reconnect decline'
-    $declined = Wait-OwnedStatusText $status $declinedMessage 'reconnect declined status'
-    Assert-StatusText $declined $viewport 'reconnect declined status'
-    Assert-Calls 0 $startupTrace
 
     Open-SessionFlyout
     Invoke-Button 'CreateOwnedSessionButton'
@@ -324,9 +301,10 @@ function Assert-OwnedSessionJourney {
             (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
     } 'create consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
+    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'
     Assert-ConsentTone 'Create consent'
-    $null = Wait-OwnedStatusText $status 'Waiting for your confirmation. Nothing has started.' `
-        'create awaiting-consent status replacing the reconnect decline'
+    # The modal hides the flyout, and a fresh owned session has no pre-consent status element.
+    # SessionLaunchAwaitingConsent is covered by the flow's unit test without a timing-dependent UIA reference.
     Assert-ConsentLayout 'Create consent' 'PodWin'
     $createMemory = Wait-ForUi { By-Id 'ConsentFieldValue2' } 'create consent memory value'
     $createMemoryText = $createMemory.Current.Name

@@ -30,16 +30,16 @@ Approved direction
 ------------------
 
 * **Option A: signed whole-package metadata with a pinned trust root.**
-  Authenticode is defense in depth after manifest signing; it is not
-  sufficient as complete-package authorization. The package authorization is
-  a signed whole-package manifest.
+  Authenticode signing of Direct executables is out of scope. The signed
+  whole-package manifest is the package authorization and authenticity control
+  for Direct updates.
 * Deltas are disabled initially.
 * No public feed before authentication. The feed is public only in this
   authenticated form: one signed manifest per channel and the package it names.
 * D5a and D5b are decided below.
 
 D5a: trust authority and custody
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * The primary signing key exists only in the protected ``direct-release``
   GitHub environment secret ``PODWIN_UPDATE_SIGNING_KEY``. Required reviewer
@@ -91,8 +91,10 @@ replace PodWin or intercept its execution.
 PodWin 1.1.0 Direct builds use the former ``GithubSource`` and therefore
 cannot find the new authenticated update because the unverified Velopack feed
 is no longer published. Existing 1.1.0 Direct installations require a manual
-reinstall of a release that contains this verifier. Authenticode remains
-defense in depth for executable identity and SmartScreen reputation.
+reinstall of a release that contains this verifier. Direct executables are
+unsigned, so Windows SmartScreen may warn. The Microsoft Store signs the Store
+package after certification, and the signed update manifest is the authenticity
+control for Direct updates.
 
 References
 ----------

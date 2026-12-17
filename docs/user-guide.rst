@@ -19,8 +19,10 @@ test runtime, not real WSLc output. Each image has a dark-theme variant
 Getting started
 ---------------
 
-* **Platform:** Direct installs require Windows 11 22H2 (build 22621) or later on x64.
-  The Microsoft Store bundle contains native x64 and Arm64 packages and requires
+* **Platform:** Optional unsigned Velopack Direct Setup and Portable assets are
+  published for x64 and Arm64 and require Windows 11 22H2 (build 22621) or later.
+  No hands-on verification of the Arm64 Direct package is recorded. The
+  Microsoft Store bundle contains native x64 and Arm64 packages and requires
   Windows 11 24H2 (build 26100) or later on both architectures.
   PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
 * **WSLc setup:** The separately installed Microsoft WSLc client is required. Follow the
@@ -38,7 +40,7 @@ Getting started
 
 * **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
 * **Discovery failures:** Each failure has a title and a next step. Checklist rows for fixable prerequisites normally link to Microsoft documentation.
-* **Unrecognized architecture:** The architecture-specific row, shown only when PodWin cannot recognize the processor architecture, has no help link and hides **Check again**. In that case runtime pages replace session and MCP setup actions with an unavailable state; **Learn about supported PCs** opens the offline **Limits** section.
+* **Unrecognized architecture:** The shell-level unavailable notice, shown only when PodWin cannot recognize the processor architecture, replaces the prerequisite checklist and has no Microsoft setup link. It hides **Check again** and keeps the reason informational. Runtime pages replace session and MCP setup actions with an unavailable state; **Learn about supported PCs** opens the offline **Limits** section.
 * **Retry:** For the other prerequisite failures, **Retry discovery** (Alt+D) repeats the read-only checks. It does not install, repair, update, or elevate dependencies, create a session, or start a VM.
 * **While discovery is blocked:** While that checklist is shown, inventory pages wait for the listed prerequisites instead of offering **Connect WSLc session**.
 * **Recovery:** If discovery fails, see `Troubleshooting <troubleshooting.rst>`_.
@@ -84,6 +86,7 @@ PodWin never deletes the owned session's retained ownership record or disk.
      process to remove only that registration, then repeat the read-only list.
   3. After ``PodWin`` is absent, remove only the
      ``%LOCALAPPDATA%\PodWin.Sessions.Direct`` folder.
+
   For a stopped Agent Sandbox, use **Remove retained data** on **Agent
   Sandboxes** first. The exact-folder procedure in that section is the
   manual fallback for data PodWin cannot verify.
@@ -433,18 +436,19 @@ Cleaning it up needs its own separate consent.
 Run an image as a container
 ---------------------------
 
-**Run is not available in Microsoft Store builds yet.** It has not been qualified on a
-real WSLc runtime, so the Run action stays unavailable until then.
-No date is promised.
+**Run is available in production builds when ordinary container actions are available
+for the current runtime.** PodWin still hides or refuses the action when the connected
+owned session, selected image, or runtime capability check is not ready.
 
 Run creates and starts one container from an image that is already in the connected
 session, after an exact-target review. The review names the image and its ID, the session,
 the container name, the arguments, the network, and the published port. PodWin never
 downloads images for Run, and never deletes or retries when something fails.
 
-Arguments are one per line, with no shell. You can publish one TCP port, and PodWin
-asks for the port to be bound to ``127.0.0.1`` only. Every result is reported honestly:
-running, exited quickly, not created, created but
+Arguments are one per line, with no shell. V1 supports the container name, optional
+command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not expose
+mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
+Every result is reported honestly: running, exited quickly, not created, created but
 not started (the container ID is shown and the container is left in place), or outcome
 unknown when PodWin lost contact with the operation. Check **Containers** before you
 try again.
@@ -913,7 +917,7 @@ downloading. Each cancel button stops its step, as does closing the window. A fa
 progress bar, as the completion signal.
 
 Folder and development builds hide **Check for updates** and report that updates require an
-installed Direct build. Signing and native update verification remain release gates.
+installed Direct build. Store package signing and signed update manifest verification remain release controls.
 
 Limits
 ------

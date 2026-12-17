@@ -79,12 +79,18 @@ Before submitting a Store update
   **Evidence:** Listing revision, submission timestamp, and owner approval.
 
 - [ ] **Record final WACK evidence.**
-  **Do:** Rerun the Windows App Certification Kit on the exact final signed
-  x64 and ARM64 Store packages. The ARM64 package's static tests run on an
-  x64 VM because the kit cannot install on ARM64.
-  **Where:** Disposable test VM or machine and the WACK evidence template.
-  **Evidence:** Both reports, package SHA-256 values, deployment result,
-  overall PASS status, and any informational finding.
+  **Do:** Confirm the mandatory ``wack.yml`` gate passed for the exact
+  ``PodWin.msixupload`` from the release run. The x64 package runs on x64;
+  the ARM64 package's static tests run on that x64 host because the kit cannot
+  install on ARM64.
+  **Where:** The release's ``wack-evidence`` artifact and the WACK evidence
+  template; a manual disposable-VM fallback is documented in the Store runbook.
+  **Evidence:** Both raw reports, the upload and package SHA-256 values,
+  overall PASS status, the checks that ran, and any informational finding.
+  The evidence artifact retains verification JSON, summaries, XML reports, and
+  logs; it does not retain the extracted MSIX copies.
+  Passing this gate does not replace separate physical x64 and ARM64
+  validation in ``physical-release-validation.rst``.
 
 Automated results
 -----------------
@@ -222,7 +228,7 @@ Direct channel prerequisites
   **Evidence:** Sanitized approval-policy and environment configuration.
 
 - [ ] **Choose Direct hosting and publisher identity.**
-  **Do:** Choose the hosting provider and domain, select the Direct or WinGet
+  **Do:** Confirm GitHub Releases as the hosting provider, select the Direct
   publisher display name, and establish the anonymous update-artifact endpoint.
   **Where:** Hosting configuration and distribution accounts.
   **Evidence:** Live endpoint or decision record and approved publisher identity.
@@ -235,20 +241,20 @@ Direct channel prerequisites
   **Evidence:** Approved D5a and D5b decisions and the no-delta configuration.
 
 - [ ] **Rehearse the Direct release pipeline.**
-  **Do:** After artifact storage is restored, push a prerelease tag, review the
-  draft release, signed manifests, package hashes, provenance, and logs for
+  **Do:** Push a prerelease tag, review the draft release, unsigned package
+  assets, signed update manifests, package hashes, provenance, and logs for
   secrets, and record the result.
   **Where:** GitHub release workflow and owner account.
   **Evidence:** Tag, workflow run, sanitized asset list, signed-manifest
   verification, SHA-256 sums, and release result.
 
 - [ ] **Run Direct lifecycle checks only if Direct ships.**
-  **Do:** On clean hardware, verify signed Direct install, update, uninstall,
-  and Restart and apply behavior. Direct run-key startup behavior is also
-  owner-only.
+  **Do:** On clean hardware, verify unsigned Direct install, update, uninstall,
+  and Restart and apply behavior. Record Windows SmartScreen behavior and do not
+  bypass it. Direct run-key startup behavior is also owner-only.
   **Where:** Clean Direct qualification profile or VM.
-  **Evidence:** Exact signed package, OS build, lifecycle result, and any
-  retained-data result.
+  **Evidence:** Exact unsigned Direct package or asset, OS build, lifecycle
+  result, SmartScreen observations, and any retained-data result.
 
 Sign-off
 --------

@@ -323,6 +323,7 @@ public class NativeSandboxWiringTests
         Assert.Contains("Task.Run(", text);
         Assert.Contains("CancellationToken.None", text);
         Assert.Contains("OrdinaryRunRelease.Production", text);
+        Assert.Equal(OrdinaryRunQualification.Qualified, OrdinaryRunRelease.Production);
         Assert.Contains("new SdkOrdinaryRunNativeSession(", text);
         Assert.DoesNotContain(
             "new SdkOrdinaryRunNativeSession(\n" +

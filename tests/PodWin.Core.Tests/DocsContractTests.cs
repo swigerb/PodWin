@@ -9,14 +9,16 @@ namespace PodWin.Core.Tests;
 public sealed class DocsContractTests
 {
     [Fact]
-    public void TroubleshootingPinsTheArm64PrerequisiteBehavior()
+    public void TroubleshootingPinsTheUnrecognizedArchitectureBehavior()
     {
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
         var title = LocalizationTests.English.GetString(
-            "DiscoveryPrerequisiteUnsupportedArchitectureTitle");
+            "DiscoveryRuntimeUnavailableTitle");
 
         Assert.Contains($"**{title}**", troubleshooting);
-        Assert.Contains("architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) has no help link", troubleshooting);
+        Assert.Contains(
+            "shell-level architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) replaces the prerequisite checklist",
+            troubleshooting);
         Assert.Contains("hides **Check again**", troubleshooting);
         Assert.DoesNotContain("runs natively on this Arm64 PC", troubleshooting);
     }
@@ -287,6 +289,11 @@ public sealed class DocsContractTests
         Assert.Contains("%LOCALAPPDATA%\\PodWin.Settings.Direct\\settings.json", Flat(raw));
         Assert.Contains("implemented in code but not qualified by a real uninstall", Flat(raw));
         Assert.DoesNotContain("[x]", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("optional unsigned Direct package", Flat(raw));
+        Assert.Contains("Windows SmartScreen behavior", Flat(raw));
+        Assert.DoesNotContain("Once code signing", raw);
+        Assert.DoesNotContain("install the signed Direct package", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("signature state", raw, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -1470,6 +1477,9 @@ public sealed class DocsContractTests
         AssertMutationRejected("PENDING marker", raw,
             ReplaceBlock(raw, shortDescription,
                 shortDescription + "\nPENDING"));
+        AssertMutationRejected("mixed-case WinGet in certification notes", raw,
+            ReplaceBlock(raw, certification,
+                certification + "\nWinGet is not a supported channel."));
         AssertMutationRejected("newer WSLc blocked", raw,
             ReplaceBlock(raw, certification,
                 certification.Replace("PodWin does not block newer WSLc versions.",
@@ -1639,6 +1649,7 @@ public sealed class DocsContractTests
         AssertReportedCount(raw, "### What's new", whatsNew.Length);
         AssertNoRetiredChannelNames(description, "Description");
         AssertNoRetiredChannelNames(whatsNew, "What's new");
+        AssertNoRetiredChannelNames(certification, "Notes for certification");
         AssertReportedCount(raw, "### Website", website.Length);
         AssertReportedCount(raw, "### Support contact / email", support.Length);
         AssertReportedCount(raw, "### Privacy policy URL", privacy.Length);
@@ -1682,6 +1693,28 @@ public sealed class DocsContractTests
             summary, StringComparison.Ordinal);
         Assert.Contains($"| Certification notes | {certification.Length} |",
             summary, StringComparison.Ordinal);
+        var summaryLabels = summary.Split('\n')
+            .Where(line => line.StartsWith("| ", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(line =>
+            {
+                var columns = line.Split('|');
+                return columns.Length >= 3 ? columns[1].Trim() : string.Empty;
+            })
+            .Where(label => !string.IsNullOrEmpty(label)
+                && !label.All(character => character == '-' || char.IsWhiteSpace(character)))
+            .ToArray();
+        Assert.NotEmpty(summaryLabels);
+        Assert.Equal(
+            summaryLabels.Length,
+            summaryLabels.Distinct(StringComparer.Ordinal).Count());
+        foreach (var duplicateLabel in summaryLabels
+                     .GroupBy(label => label, StringComparer.Ordinal)
+                     .Where(group => group.Count() != 1)
+                     .Select(group => group.Key))
+        {
+            Assert.Fail($"Character count summary label occurs more than once: {duplicateLabel}");
+        }
 
         foreach (var pasteBlock in new[]
                  {
@@ -1705,6 +1738,8 @@ public sealed class DocsContractTests
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
         var keywords = FirstTextBlock(raw, "### Keywords");
+        var whatsNew = FirstTextBlock(raw, "### What's new");
+        var certification = FirstTextBlock(raw, "### Notes for certification");
         Assert.Equal(
             ["WSLc", "WSL containers", "container browser", "MCP server",
                 "AI agent sandbox", "container logs", "OCI containers"],
@@ -1789,6 +1824,22 @@ public sealed class DocsContractTests
         Assert.Contains("Ctrl+6", description, StringComparison.Ordinal);
         Assert.Contains("Ctrl+,", description, StringComparison.Ordinal);
         Assert.Contains("WSLc 3.0.5", description, StringComparison.Ordinal);
+        Assert.Contains(
+            "From the Images page, start a container from a local image.",
+            description,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "start a local image with review and confirmation",
+            features,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Run shows a form and asks you to review and confirm before starting",
+            whatsNew,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
+            certification,
+            StringComparison.Ordinal);
         var toolCountWord = CountWord(SandboxToolSchemas.CreateTools().Count);
         Assert.Contains($"exposes {toolCountWord} tools", description, StringComparison.Ordinal);
         Assert.Contains($"Expose {toolCountWord} MCP tools", features, StringComparison.Ordinal);
@@ -1919,7 +1970,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -1937,6 +1988,12 @@ public sealed class DocsContractTests
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("On a qualified host, use session discovery.",
             notes, StringComparison.Ordinal);
+        Assert.Contains("No account or login is required", notes, StringComparison.Ordinal);
+        Assert.Contains("image inventory and pull consent", notes, StringComparison.Ordinal);
+        Assert.Contains(
+            "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
+            notes,
+            StringComparison.Ordinal);
         Assert.Contains(
             "Most user-initiated operations that change state ask for confirmation. Kill Switch is the " +
             "deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion.",
@@ -2110,6 +2167,12 @@ public sealed class DocsContractTests
                 Flat(text),
                 StringComparison.Ordinal);
         }
+        else
+        {
+            Assert.Contains("release tracking issue", text, StringComparison.Ordinal);
+            Assert.Contains("for 1.5.0 use #309", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("#78", text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -2213,6 +2276,47 @@ public sealed class DocsContractTests
         Assert.Contains("D5b", checklist, StringComparison.Ordinal);
         Assert.Contains("Direct deltas are disabled", checklist, StringComparison.Ordinal);
         Assert.Contains("Not required for a Store-only release", checklist, StringComparison.Ordinal);
+        Assert.Contains("unsigned package assets", checklist, StringComparison.Ordinal);
+        Assert.Contains("signed update manifests", checklist, StringComparison.Ordinal);
+        Assert.Contains("signed-manifest verification", checklist, StringComparison.Ordinal);
+        Assert.Contains("unsigned Direct", checklist, StringComparison.Ordinal);
+        Assert.Contains("Windows SmartScreen", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned-manifest verification", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned-package SmartScreen observations", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("After artifact storage is restored", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("verify signed Direct", checklist, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Exact signed package", checklist, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SigningClaimsStayStoreOnly()
+    {
+        var development = Flat(Read("docs", "development.rst"));
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+        var authenticity = Flat(Read("docs", "distribution", "update-authenticity.rst"));
+        var userGuide = Flat(Read("docs", "user-guide.rst"));
+
+        Assert.Contains("Release gates: a public repository, anonymous endpoint availability, signed update manifests, and real clean-machine update verification", development, StringComparison.Ordinal);
+        Assert.Contains("PodWin applies no Authenticode code signing", development, StringComparison.Ordinal);
+        Assert.Contains("Direct builds are unsigned and Microsoft signs the Store package after certification", development, StringComparison.Ordinal);
+        Assert.Contains("The update manifests carry their own signature", development, StringComparison.Ordinal);
+        Assert.DoesNotContain("Code signing remains a gate", development, StringComparison.Ordinal);
+        Assert.DoesNotContain("signed release assets", development, StringComparison.Ordinal);
+        Assert.DoesNotContain("private repository", development, StringComparison.Ordinal);
+
+        Assert.Contains("Store package signing and signed update manifest verification remain release controls", troubleshooting, StringComparison.Ordinal);
+        Assert.DoesNotContain("Code signing and native update verification remain release gates", troubleshooting, StringComparison.Ordinal);
+
+        Assert.Contains("Authenticode signing of Direct executables is out of scope", authenticity, StringComparison.Ordinal);
+        Assert.Contains("The signed whole-package manifest is the package authorization and authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
+        Assert.Contains("Direct executables are unsigned", authenticity, StringComparison.Ordinal);
+        Assert.Contains("The Microsoft Store signs the Store package after certification", authenticity, StringComparison.Ordinal);
+        Assert.Contains("the signed update manifest is the authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
+        Assert.DoesNotContain("Authenticode remains defense in depth", authenticity, StringComparison.Ordinal);
+
+        Assert.Contains("Store package signing and signed update manifest verification remain release controls", userGuide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Signing and native update verification remain release gates", userGuide, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2222,19 +2326,27 @@ public sealed class DocsContractTests
         Assert.Contains("Every Store submission is owner-only. No agent submits,", runbook);
         Assert.Contains("The first submission is made manually in Partner Center.", runbook);
         Assert.Contains(
-            "Rerun WACK before submission on the exact final packages, after the package version, ``TargetDeviceFamily`` MinVersion, and bundle inputs are fixed.",
+            "WACK is a mandatory ``release.yml`` gate.",
             runbook);
-        Assert.Contains("Test the unsigned Store x64 and ARM64 ``.msix`` packages", runbook);
-        Assert.Contains("static tests for the ARM64 package on the x64 VM", runbook);
-        Assert.Contains("tracked Azure VM evidence in #78", runbook);
-        Assert.Contains("signed copies of both the final x64 and ARM64 packages", runbook);
+        Assert.Contains(
+            "compares their SHA-256 values with that run's release package artifacts",
+            runbook);
+        Assert.Contains("ARM64 package's static tests run on the x64 host", runbook);
+        Assert.Contains("The release tracking issue holds the 1.5.0 evidence", runbook);
+        Assert.DoesNotContain("tracked Azure VM evidence in #78", runbook);
+        Assert.Contains("exact ``PodWin.msixupload`` produced by ``store-upload``", runbook);
+        Assert.Contains("The Store upload for a release is the ``PodWin.msixupload`` release asset", runbook);
+        Assert.Contains("``store-msixbundle`` artifact of ``build-and-test.yml`` is a different build", runbook);
         Assert.DoesNotContain("failed to sign", runbook, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Record passing WACK evidence for both final x64 and ARM64 MSIX packages", runbook);
         Assert.Contains("Passing WACK is not certification assurance.", runbook);
-        Assert.Contains("only the ``PodWin.msixupload`` file is published", runbook);
+        Assert.Contains("msixupload verification", runbook);
+        Assert.Contains("Run ``tools\\Test-StoreUpload.ps1``", runbook);
+        Assert.Contains("physical-release-validation.rst", runbook);
+        Assert.Contains("For historical packages, pass the package source commit as ``-SourceRoot``.", runbook);
         Assert.Contains("version ``v0.4.4`` is checked on the owner's first publishing run", runbook);
         Assert.Contains("updated only through a reviewed change", runbook);
-        Assert.Contains("Run ``store-publish.yml`` before staging any Partner Center listing or release-note edits.", runbook);
+        Assert.Contains("If ``store-publish.yml`` is used outside the release process, run it before staging any Partner Center listing or release-note edits.", runbook);
         Assert.Contains("``msstore publish`` discards the pending draft", runbook);
         Assert.Contains(
             "Store credentials are not stored in GitHub unless the owner completes the optional update setup, and even then the workflow can only create drafts.",
@@ -2249,7 +2361,27 @@ public sealed class DocsContractTests
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
-        Assert.Contains("rerun WACK on both final package architectures", runbook);
+        Assert.Contains(
+            "``store-publish.yml`` is not part of the release process until #296 aligns it with the release asset and its WACK evidence",
+            runbook);
+        Assert.Contains(
+            "The owner must not use ``store-publish.yml`` for a release",
+            runbook);
+        Assert.Contains(
+            "``wack.yml`` cannot validate that build because its run-ID mode expects the ``release-store-upload`` and ``release-store-package-*`` artifacts",
+            runbook);
+        Assert.Contains(
+            "The Store upload for a release is the manual upload in Partner Center of the ``PodWin.msixupload`` release asset",
+            runbook);
+        Assert.Contains(
+            "rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of the release asset",
+            runbook);
+        Assert.DoesNotContain(
+            "dispatch ``store-publish.yml`` or stage the manual upload",
+            runbook);
+        Assert.DoesNotContain(
+            "Before using that route, dispatch ``wack.yml`` for the same",
+            runbook);
         Assert.Contains("$identity.Version -cne '1.5.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
@@ -2414,6 +2546,81 @@ public sealed class DocsContractTests
 
         static string NormalizeWhitespace(string line) =>
             Regex.Replace(line.Trim(), @"\s+", " ");
+    }
+
+    [Fact]
+    public void StorePublishAssertionsStayInOwnerOnlyRunbookContract()
+    {
+        var source = Read("tests", "PodWin.Core.Tests", "DocsContractTests.cs");
+        var ownerStart = source.IndexOf(
+            "public void StoreRunbookIsOwnerOnly()",
+            StringComparison.Ordinal);
+        var wackStart = source.IndexOf(
+            "public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()",
+            ownerStart,
+            StringComparison.Ordinal);
+
+        Assert.True(ownerStart >= 0 && wackStart > ownerStart);
+        Assert.Contains(
+            "var publish = Read(\".github\", \"workflows\", \"store-publish.yml\");",
+            source[ownerStart..wackStart],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()
+    {
+        var release = Flat(Read("docs", "distribution", "release-runbook.rst"));
+        var store = Flat(Read("docs", "distribution", "store-submission-runbook.rst"));
+        var development = Flat(Read("docs", "development.rst"));
+        var qualification = Flat(Read("docs", "distribution", "rc-qualification.rst"));
+
+        Assert.Contains("mandatory ``wack`` job must have passed", release);
+        Assert.Contains("WACK run URL", release);
+        Assert.Contains("``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build", release);
+        Assert.Contains("does not retain the extracted MSIX copies", qualification);
+        Assert.Contains("WACK is an automated release gate", development);
+        Assert.Contains("ARM64 package receives the kit's static tests", development);
+        Assert.Contains("``docs\\distribution\\physical-release-validation.rst``", development);
+        Assert.Contains("mandatory ``wack.yml`` gate", qualification);
+        Assert.Contains("Passing this gate does not replace separate physical x64 and ARM64", qualification);
+        Assert.Contains(
+            "Re-run all jobs for a failed release run, or delete the draft first",
+            release);
+        Assert.Contains(
+            "Re-running only the failed ``wack`` job can collide with the existing ``wack-evidence`` artifact name",
+            release);
+        Assert.Contains(
+            "``Publish-GuardedDraft.ps1`` sets the draft body only when it creates the draft",
+            release);
+        Assert.Contains(
+            "The draft job trusts the same-run ``wack-summary.json`` written by ``tools\\Invoke-WackValidation.ps1``",
+            release);
+        Assert.Contains(
+            "re-verifies the package and upload SHA-256 values against the release assets",
+            release);
+        Assert.Contains(
+            "the summary's per-package ``overallResult``, ``failedTestNames``, ``cleanupErrors``, and the presence of both XML reports",
+            release);
+        Assert.Contains(
+            "It does not re-parse the XML reports",
+            release);
+        Assert.Contains(
+            "The owner can dispatch ``wack.yml`` for a published release tag",
+            store);
+        Assert.Contains(
+            "A draft release is not visible to the workflow's read-only token",
+            store);
+        Assert.Contains(
+            "For a draft, use the ID of the ``release.yml`` run while it retains its ``release-store-upload`` and ``release-store-package-*`` artifacts",
+            store);
+        Assert.Contains(
+            "Run-ID mode accepts only the ``release-store-upload`` artifact",
+            store);
+        Assert.Contains(
+            "A push to ``dev`` that changes ``wack.yml`` or the WACK tools validates the latest published release's upload",
+            store);
+        Assert.DoesNotContain("published or draft release tag", store);
     }
 
     [Theory]
@@ -2624,10 +2831,12 @@ public sealed class DocsContractTests
 
     private static void AssertNoRetiredChannelNames(string text, string field)
     {
-        Assert.DoesNotMatch(@"(?<![A-Za-z])Direct(?![A-Za-z])", text);
-        Assert.False(text.Contains("Velopack", StringComparison.Ordinal),
+        Assert.False(
+            Regex.IsMatch(text, @"(?<![A-Za-z])Direct(?![A-Za-z])", RegexOptions.IgnoreCase),
+            $"{field} names Direct.");
+        Assert.False(text.Contains("Velopack", StringComparison.OrdinalIgnoreCase),
             $"{field} names Velopack.");
-        Assert.False(text.Contains("winget", StringComparison.Ordinal),
+        Assert.False(text.Contains("winget", StringComparison.OrdinalIgnoreCase),
             $"{field} names winget.");
     }
 
@@ -2642,7 +2851,7 @@ public sealed class DocsContractTests
     {
         var index = Read("docs", "README.rst");
         var documents = new DirectoryInfo(Path.Combine(Root(), "docs", "distribution")).GetFiles();
-        Assert.Equal(10, documents.Length);
+        Assert.Equal(11, documents.Length);
         foreach (var document in documents)
             Assert.Contains($"<distribution/{document.Name}>`_", index);
 
@@ -2694,7 +2903,12 @@ public sealed class DocsContractTests
         Assert.Contains("docs/user-guide.rst", readme);
         Assert.Contains("docs/development.rst", readme);
         Assert.Contains("Each sandbox has a cumulative output budget counted in bytes of returned", readme);
-        Assert.Contains("* Signed Direct releases.", readme);
+        Assert.Contains("* Network allowlisting beyond deny-all, token metering, and owned VHDX disk", readme);
+        Assert.Contains("  reclamation for agent sandboxes.", readme);
+        Assert.Contains("* Completed accessibility qualification.", readme);
+        Assert.DoesNotContain("Direct lifecycle qualification", readme);
+        Assert.DoesNotContain("ARM64 Direct lifecycle", readme);
+        Assert.DoesNotContain("* Signed Direct releases.", readme);
         Assert.DoesNotContain("Signed releases and a Microsoft Store listing.", readme);
         Assert.DoesNotContain("Arm64 runtime support", readme);
         Assert.DoesNotContain("Native ARM64 support", readme);

@@ -204,20 +204,20 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void ProductionChannelsKeepLocalContainerRunDisabled()
+    public void ProductionChannelsExposeLocalContainerRun()
     {
-        Assert.False(PodWinChannelCapabilities.Direct.SupportsContainerRun);
-        Assert.False(PodWinChannelCapabilities.Direct.ShowsContainerRun);
-        Assert.False(PodWinChannelCapabilities.Store.SupportsContainerRun);
-        Assert.False(PodWinChannelCapabilities.Store.ShowsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Direct.SupportsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Direct.ShowsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Store.SupportsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Store.ShowsContainerRun);
         var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
         var flag = services[services.IndexOf("private static bool SupportsContainerRun", StringComparison.Ordinal)..];
-        flag = flag[..flag.IndexOf("#endif", StringComparison.Ordinal)];
-        Assert.Matches(@"=>\s*#if PODWIN_UI_SMOKE\s+true;\s*#else\s+false;\s*", flag);
+        flag = flag[..flag.IndexOf("internal static string WslcExecutable", StringComparison.Ordinal)];
+        Assert.Matches(@"=>\s*true;\s*", flag);
         Assert.Contains("DistributionChannel, SupportsImageTag, SupportsContainerRun", services, StringComparison.Ordinal);
         Assert.Contains("OrdinaryRunRelease.Production",
             SourceTree.Read(@"src\PodWin.App\SdkSessionOwnerFactory.cs"), StringComparison.Ordinal);
-        Assert.Equal(OrdinaryRunQualification.NotQualified, OrdinaryRunRelease.Production);
+        Assert.Equal(OrdinaryRunQualification.Qualified, OrdinaryRunRelease.Production);
     }
 
     [Fact]

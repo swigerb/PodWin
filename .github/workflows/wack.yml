@@ -1,0 +1,416 @@
+name: WACK
+
+on:
+  workflow_call:
+    inputs:
+      upload_artifact:
+        description: Artifact in the calling run that contains PodWin.msixupload
+        required: true
+        type: string
+      version:
+        description: SemVer or four-part Store version
+        required: true
+        type: string
+      source_ref:
+        description: Optional commit or tag containing the historical package scripts
+        required: false
+        default: ''
+        type: string
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published release tag whose Store release assets are tested
+        required: false
+        type: string
+      run_id:
+        description: release.yml run ID whose release-store artifacts are tested
+        required: false
+        type: string
+      artifact_name:
+        description: Must be release-store-upload when run_id is supplied
+        required: false
+        default: release-store-upload
+        type: string
+      version:
+        description: Store package version when run_id is supplied (Major.Minor.Build.Revision)
+        required: false
+        type: string
+  push:
+    branches: [dev]
+    paths:
+      - '.github/workflows/wack.yml'
+      - 'tools/Test-StoreUpload.ps1'
+      - 'tools/Test-WackEvidence.ps1'
+      - 'tools/Test-StorePayload.ps1'
+      - 'tools/Invoke-WackValidation.ps1'
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: wack-${{ github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  wack:
+    name: Validate final Store upload with WACK
+    runs-on: windows-2025
+    timeout-minutes: 75
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Resolve WACK source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          CALL_UPLOAD_ARTIFACT: ${{ inputs.upload_artifact }}
+          CALL_VERSION: ${{ inputs.version }}
+          CALL_SOURCE_REF: ${{ inputs.source_ref }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RUN_ID: ${{ inputs.run_id }}
+          ARTIFACT_NAME: ${{ inputs.artifact_name }}
+          DISPATCH_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $mode = if ($env:CALL_UPLOAD_ARTIFACT) {
+            'artifact'
+          }
+          elseif ($env:EVENT_NAME -eq 'workflow_dispatch') {
+            if ($env:RELEASE_TAG -and $env:RUN_ID) {
+              throw 'Specify either release_tag or run_id, not both.'
+            }
+            if ($env:RELEASE_TAG) { 'release' } elseif ($env:RUN_ID) { 'run' }
+            else { throw 'workflow_dispatch requires release_tag or run_id.' }
+          }
+          elseif ($env:EVENT_NAME -eq 'push') {
+            'release'
+          }
+          else {
+            throw "Unsupported event: $env:EVENT_NAME"
+          }
+          $version = $env:DISPATCH_VERSION
+          $tag = $env:RELEASE_TAG
+          $sourceRef = $env:CALL_SOURCE_REF
+          if ($mode -eq 'artifact') {
+            $version = $env:CALL_VERSION
+            if ($version -match '^(?<base>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+              $version = $Matches['base'] + '.0'
+            }
+          }
+          if ($mode -eq 'release' -and -not $tag) {
+            $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName,isDraft |
+              ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or $latest.isDraft) {
+              throw 'Could not resolve the latest published GitHub release.'
+            }
+            $tag = $latest.tagName
+          }
+          if ($mode -eq 'release' -and
+              $tag -notmatch '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "Release tag '$tag' is not a strict v-prefixed SemVer tag."
+          }
+          if ($mode -eq 'release' -and -not $version) {
+            $version = $Matches['version'] + '.0'
+          }
+          if ($mode -eq 'run' -and $env:RUN_ID -notmatch '^\d+$') {
+            throw 'run_id must be numeric.'
+          }
+          if ($mode -eq 'run' -and $env:ARTIFACT_NAME -cne 'release-store-upload') {
+            throw 'run_id mode requires artifact_name to be exactly release-store-upload; the build-and-test.yml store-msixbundle is a different build (#296) and cannot be validated by this workflow.'
+          }
+          if ($mode -eq 'run') {
+            $run = gh run view $env:RUN_ID --repo $env:GITHUB_REPOSITORY --json headSha |
+              ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or -not $run.headSha) {
+              throw "Could not resolve the source commit for workflow run $env:RUN_ID."
+            }
+            $sourceRef = $run.headSha
+          }
+          if ($mode -eq 'release') {
+            $sourceRef = $tag
+          }
+          if ($mode -eq 'artifact' -and -not $env:CALL_UPLOAD_ARTIFACT) {
+            throw 'workflow_call requires upload_artifact.'
+          }
+          if ($sourceRef -and
+              $sourceRef -notmatch '^[0-9a-fA-F]{40}$' -and
+              $sourceRef -notmatch '^v(?<version>\d+\.\d+\.\d+)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw "source_ref must be a 40-hex commit SHA or a strict v-prefixed SemVer tag: '$sourceRef'."
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+            throw 'A Store version in Major.Minor.Build.Revision form is required.'
+          }
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "source_ref=$sourceRef" >> $env:GITHUB_OUTPUT
+      - name: Checkout the historical package source
+        if: steps.source.outputs.mode == 'release' || steps.source.outputs.mode == 'run' || steps.source.outputs.source_ref != ''
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ steps.source.outputs.source_ref }}
+          path: source
+          persist-credentials: false
+      - name: Download upload from the calling run
+        if: steps.source.outputs.mode == 'artifact'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ inputs.upload_artifact }}
+          path: artifacts\wack-source\upload
+      - name: Download x64 release package from the calling run
+        if: steps.source.outputs.mode == 'artifact'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-x64
+          path: artifacts\wack-source\release-assets
+      - name: Download ARM64 release package from the calling run
+        if: steps.source.outputs.mode == 'artifact'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-arm64
+          path: artifacts\wack-source\release-assets
+      - name: Download upload from the selected run
+        if: steps.source.outputs.mode == 'run'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts\wack-source\upload
+      - name: Download x64 release package from the selected run
+        if: steps.source.outputs.mode == 'run'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts\wack-source\release-assets
+      - name: Download ARM64 release package from the selected run
+        if: steps.source.outputs.mode == 'run'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: release-store-package-arm64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: artifacts\wack-source\release-assets
+      - name: Download release assets
+        if: steps.source.outputs.mode == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item artifacts\wack-source\release-assets -ItemType Directory -Force | Out-Null
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY `
+            --pattern 'PodWin.msixupload' `
+            --pattern 'SHA256SUMS-store.txt' `
+            --pattern '*.msix' `
+            --dir artifacts\wack-source\release-assets
+          if ($LASTEXITCODE -ne 0) { throw 'Release Store asset download failed.' }
+      - name: Locate the upload and release checksums
+        id: upload
+        env:
+          SOURCE_MODE: ${{ steps.source.outputs.mode }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Resolve-Path artifacts\wack-source
+          $uploads = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter PodWin.msixupload)
+          if ($uploads.Count -ne 1) {
+            throw "Expected exactly one PodWin.msixupload; found $($uploads.Count)."
+          }
+          $checksums = @(Get-ChildItem -LiteralPath $root -Recurse -File -Filter SHA256SUMS-store.txt)
+          if ($checksums.Count -gt 1) {
+            throw "Expected at most one SHA256SUMS-store.txt; found $($checksums.Count)."
+          }
+          $releaseAssets = Join-Path $root 'release-assets'
+          $packages = @(Get-ChildItem -LiteralPath $releaseAssets -Recurse -File -Filter '*.msix')
+          if ($packages.Count -lt 2) {
+            throw "Expected the x64 and ARM64 release package assets; found $($packages.Count)."
+          }
+          "upload=$($uploads[0].FullName)" >> $env:GITHUB_OUTPUT
+          "release_assets=$releaseAssets" >> $env:GITHUB_OUTPUT
+          if ($checksums.Count -eq 1) {
+            "checksums=$($checksums[0].FullName)" >> $env:GITHUB_OUTPUT
+          }
+      - name: Ensure the Windows App Certification Kit is available
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appcert = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path -LiteralPath $appcert -PathType Leaf)) {
+            $installer = Join-Path $env:RUNNER_TEMP 'winsdksetup.exe'
+            Invoke-WebRequest `
+              -Uri 'https://go.microsoft.com/fwlink/?linkid=2382321' `
+              -OutFile $installer
+            $signature = Get-AuthenticodeSignature -FilePath $installer
+            if ($signature.Status -ne 'Valid' -or
+                $signature.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') {
+              throw 'The Windows SDK installer Authenticode signature is not a valid Microsoft signature.'
+            }
+            $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+              '/features', 'OptionId.WindowsSoftwareLogoToolkit',
+              '/quiet', '/norestart', '/ceip', 'off'
+            )
+            if ($process.ExitCode -notin 0, 3010) {
+              throw "Windows App Certification Kit installation failed with exit $($process.ExitCode)."
+            }
+          }
+          if (-not (Test-Path -LiteralPath $appcert -PathType Leaf)) {
+            throw 'The Windows App Certification Kit is still unavailable after the verified SDK install.'
+          }
+          $version = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
+          Write-Output "Using appcert.exe $version at $appcert."
+      - name: Verify the Store upload
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          UPLOAD: ${{ steps.upload.outputs.upload }}
+          RELEASE_ASSETS: ${{ steps.upload.outputs.release_assets }}
+          CHECKSUMS: ${{ steps.upload.outputs.checksums }}
+          SOURCE_MODE: ${{ steps.source.outputs.mode }}
+          SOURCE_REF: ${{ steps.source.outputs.source_ref }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $sourceRoot = if ($env:SOURCE_MODE -eq 'artifact' -and -not $env:SOURCE_REF) {
+            (Resolve-Path .).Path
+          }
+          else {
+            (Resolve-Path source).Path
+          }
+          $arguments = @{
+            Upload = $env:UPLOAD
+            Version = $env:VERSION
+            OutputDirectory = 'artifacts\wack-packages'
+            ReleaseAssetsDirectory = $env:RELEASE_ASSETS
+            SourceRoot = $sourceRoot
+          }
+          if ($env:CHECKSUMS) { $arguments.ChecksumsFile = $env:CHECKSUMS }
+          & .\tools\Test-StoreUpload.ps1 @arguments
+          New-Item -ItemType Directory -Path 'artifacts\wack-evidence' -Force | Out-Null
+          Copy-Item `
+            -LiteralPath 'artifacts\wack-packages\upload-verification.json' `
+            -Destination 'artifacts\wack-evidence\upload-verification.json'
+      - name: Run WACK against the extracted x64 and ARM64 packages
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          & .\tools\Invoke-WackValidation.ps1 `
+            -PackageDirectory artifacts\wack-packages `
+            -EvidenceDirectory artifacts\wack-evidence `
+            -ExpectedVersion $env:VERSION
+      - name: Write WACK job summary
+        if: always()
+        run: |
+          $summaryPath = 'artifacts\wack-evidence\wack-summary.json'
+          if (-not (Test-Path -LiteralPath $summaryPath -PathType Leaf)) {
+            "## WACK" >> $env:GITHUB_STEP_SUMMARY
+            "| Result | Detail |" >> $env:GITHUB_STEP_SUMMARY
+            "| --- | --- |" >> $env:GITHUB_STEP_SUMMARY
+            "| INCOMPLETE | No WACK summary was produced. Inspect the failed step; kit absence is reported before any report is parsed. |" >> $env:GITHUB_STEP_SUMMARY
+            exit 0
+          }
+          $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+          "## WACK" >> $env:GITHUB_STEP_SUMMARY
+          "| Architecture | Result | Package SHA-256 | Checks reported |" >> $env:GITHUB_STEP_SUMMARY
+          "| --- | --- | --- | --- |" >> $env:GITHUB_STEP_SUMMARY
+          foreach ($package in $summary.packages) {
+            $checks = @($package.checksRan).Count
+            "| $($package.architecture) | $($package.result) | ``$($package.sha256)`` | $checks |" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "Upload SHA-256: ``$($summary.upload.sha256)``" >> $env:GITHUB_STEP_SUMMARY
+      - name: Preserve WACK evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: wack-evidence
+          path: artifacts\wack-evidence\*
+          if-no-files-found: warn
+          retention-days: 14
+
+  arm64-probe:
+    name: Probe WACK availability on hosted ARM64
+    if: inputs.upload_artifact == '' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    runs-on: windows-11-vs2026-arm
+    continue-on-error: true
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Report ARM64 runner kit and SDK state
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $appcertCandidates = @(
+            "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe",
+            "${env:ProgramFiles}\Windows Kits\10\App Certification Kit\appcert.exe"
+          )
+          $appcert = $appcertCandidates | Where-Object {
+            Test-Path -LiteralPath $_ -PathType Leaf
+          } | Select-Object -First 1
+          $os = Get-CimInstance Win32_OperatingSystem
+          $sdkVersions = @(
+            Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" `
+              -Directory -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending |
+              Select-Object -ExpandProperty Name
+          )
+          Write-Output "OS=$($os.Caption); Build=$($os.BuildNumber); Architecture=$($os.OSArchitecture)"
+          Write-Output "SDKVersions=$($sdkVersions -join ',')"
+          $installerAttempted = $false
+          $installerExitCode = 'not-run'
+          if (-not $appcert) {
+            $installerAttempted = $true
+            try {
+              $installer = Join-Path $env:RUNNER_TEMP 'winsdksetup-arm64.exe'
+              Invoke-WebRequest `
+                -Uri 'https://go.microsoft.com/fwlink/?linkid=2382321' `
+                -OutFile $installer
+              $signature = Get-AuthenticodeSignature -FilePath $installer
+              if ($signature.Status -ne 'Valid' -or
+                  $signature.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') {
+                throw 'The Windows SDK installer Authenticode signature is not a valid Microsoft signature.'
+              }
+              $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+                '/features', 'OptionId.WindowsSoftwareLogoToolkit',
+                '/quiet', '/norestart', '/ceip', 'off'
+              )
+              $installerExitCode = $process.ExitCode
+              if ($installerExitCode -notin 0, 3010) {
+                throw "Windows App Certification Kit installation failed with exit $installerExitCode"
+              }
+              $appcert = $appcertCandidates | Where-Object {
+                Test-Path -LiteralPath $_ -PathType Leaf
+              } | Select-Object -First 1
+              if (-not $appcert) {
+                throw 'The Windows App Certification Kit is still unavailable after installation.'
+              }
+            }
+            catch {
+              Write-Output "AppCert=failed; Runs=false; Version=unknown; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
+              exit 0
+            }
+          }
+          $usageExitCode = 'not-run'
+          try {
+            & $appcert /? *> $null
+            $usageExitCode = $LASTEXITCODE
+            $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
+            $state = if ($installerAttempted) { 'installed' } else { 'present' }
+            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; UsageExitCode=$usageExitCode; Reason=none"
+          }
+          catch {
+            $kitVersion = 'unknown'
+            if ($appcert -and (Test-Path -LiteralPath $appcert -PathType Leaf)) {
+              $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
+            }
+            $state = if ($installerAttempted) { 'installed' } else { 'present' }
+            Write-Output "AppCert=$state; Runs=false; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; UsageExitCode=$usageExitCode; Reason=$($_.Exception.Message)"
+          }
