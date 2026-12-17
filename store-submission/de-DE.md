@@ -23,6 +23,8 @@ Durchsuche, filtere und sortiere Container, prüfe Containerdetails und zeige be
 
 Durchsuche das lokale OCI-Imageinventar und die Imagedetails. Übertrage ein OCI-Image nur nach ausdrücklicher Zustimmung in die eigene PodWin-Sitzung.
 
+Starte auf der Seite „Images“ einen Container aus einem lokalen Image. Run öffnet ein Formular und fordert dich auf, die Eingaben zu prüfen und zu bestätigen, bevor etwas startet.
+
 NETZWERKE UND VOLUMES
 Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung. Durchsuche schreibgeschützte Volumeinventare und -details; Werte werden standardmäßig geschwärzt. PodWin kann keine Volumes erstellen, entfernen oder zurückfordern.
 
@@ -49,7 +51,7 @@ Bewahre Datenträger und Eigentumsdatensätze eigener Sitzungen und Sandboxes na
 Filtere, sortiere und prüfe Container und Containerdetails
 Zeige begrenzte Containerprotokolle mit Follow an, einschließlich WSLc 3.0.5
 Öffne veröffentlichte Loopback-Ports im Standardbrowser
-Durchsuche lokale OCI-Imageinventare und Details und übertrage anschließend mit Zustimmung
+Durchsuche lokale OCI-Imageinventare und Details, übertrage mit Zustimmung oder starte ein lokales Image nach Prüfung und Bestätigung
 Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung
 Durchsuche schreibgeschützte Volumeinventare und -details mit standardmäßig geschwärzten Werten
 Halte das Volumeinventar schreibgeschützt und unverändert
@@ -68,7 +70,7 @@ Verwende klare, auf WSLc ausgerichtete Abläufe für Sitzungen, Inventare und Co
 ## What's new
 
 ```text
-PodWin 1.5.0 unterstützt native Arm64-PCs und zeigt einen Hinweis, wenn Windows neuer ist als die von PodWin geprüften Builds. Bei einer nicht verfügbaren VM der WSLc-Sitzung zeigt PodWin vor dem Wiederholen einen festen Hinweis, der keine Ursache vermutet. Sitzungsereignisse haben kürzere lokalisierte Namen für Bildschirmleseprogramme. Die Ergebniskarte für Images kann geschlossen werden und verschwindet nach einer Inventuraktualisierung. Zustimmung, Zulassungsliste und Testtext sind auf Deutsch, Spanisch, Französisch und Japanisch übersetzt. Diese Übersetzungen wurden offline maschinell rückübersetzt und von einem Agenten geprüft, nicht von Muttersprachlern. PodWin lehnt eine nicht qualifizierte eigene Sitzung ab und der Test nennt ehrliche Ablehnungsgründe. Wiederverbinden, Erstellen und Entfernen eines leeren Stamms erscheinen nur bei passendem beibehaltenem Sitzungszustand. Nach dem Löschen eines Containers zeigt die Fußzeile aktualisierte Container- und Image-Anzahlen; das Lebenszyklusmenü nennt deaktivierte Gründe nur, wenn alle Aktionen nicht verfügbar sind. Lösch- und Bereinigungszustimmungen nennen die Containerverwendung jedes Images als Satz, zum Beispiel Nicht verwendet (0 Container), statt als bloße Anzahl. Ein fehlgeschlagener Versuch zur Agent-Sandbox-Erstellung wird auf Agent-Sandboxes mit einer festen Meldung angekündigt.
+PodWin 1.5.0 unterstützt native Arm64-PCs und zeigt einen Hinweis, wenn Windows neuer ist als die von PodWin geprüften Builds. Bei einer nicht verfügbaren WSLc-VM zeigt PodWin vor dem Wiederholen einen festen Hinweis. Sitzungsereignisse haben kurze lokalisierte Namen. Die Ergebniskarte für Images kann geschlossen werden und verschwindet nach einer Inventuraktualisierung. Zustimmung, Zulassungsliste und Testtext sind auf Deutsch, Spanisch, Französisch und Japanisch übersetzt. Diese Übersetzungen wurden offline maschinell rückübersetzt und von einem Agenten geprüft, nicht von Muttersprachlern. PodWin lehnt eine nicht qualifizierte eigene Sitzung ab und der Test nennt ehrliche Ablehnungsgründe. Wiederverbinden, Erstellen und Entfernen eines leeren Stamms erscheinen nur bei passendem beibehaltenem Sitzungszustand. Nach dem Löschen eines Containers zeigt die Fußzeile aktualisierte Container- und Image-Anzahlen; das Lebenszyklusmenü nennt deaktivierte Gründe nur, wenn alle Aktionen nicht verfügbar sind. Lösch- und Bereinigungszustimmungen nennen die Containerverwendung jedes Images als Satz, zum Beispiel Nicht verwendet (0 Container), statt als bloße Anzahl. Ein fehlgeschlagener Versuch zur Agent-Sandbox-Erstellung wird auf Agent-Sandboxes mit einer festen Meldung angekündigt. Auf der Seite Images kann Run jetzt Container aus einem lokalen Image starten. Run öffnet ein Formular und fordert dich auf, die Eingaben zu prüfen und zu bestätigen, bevor etwas startet.
 ```
 
 ## Previous release notes (1.4.1)

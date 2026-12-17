@@ -23,6 +23,8 @@ Browse, filter, and sort containers, inspect container details, and view bounded
 
 Browse the local image inventory and image details. Pull an image into the PodWin-owned session only after explicit consent.
 
+From the Images page, start a container from a local image. Run opens a form, then asks you to review and confirm before anything starts.
+
 NETWORKS AND VOLUMES
 List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
 
@@ -49,7 +51,7 @@ Retain owned-session and sandbox disks and ownership records after termination o
 Filter, sort and inspect containers and container details
 View bounded container logs with Follow, including WSLc 3.0.5
 Open published loopback ports in the default browser
-Browse local OCI image inventories and details, then pull with consent
+Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation
 List and inspect networks read-only in a running PodWin-owned session
 Browse volume inventory and details, and delete unused volumes with consent
 Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
@@ -68,7 +70,7 @@ Use clear, WSLc-focused session, inventory and container workflows
 ## What's new
 
 ```text
-PodWin 1.5.0 supports native Arm64 PCs and shows a notice, without blocking, when Windows is newer than the builds PodWin reviewed. When the WSLc session VM is unavailable, PodWin shows a fixed hint that does not guess the cause before retry. Session event rows have shorter localized names for screen readers. The Images pull outcome card can be dismissed and clears after an inventory refresh. Consent, allowlist and trial text is translated in German, Spanish, French and Japanese. These translations are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed. PodWin also refuses an unqualified owned-session create and the trial reports honest refusal reasons. Reconnect, Create and Remove empty root appear only when they apply to the retained session state. After deleting a container, the footer shows refreshed container and image counts, and the lifecycle menu summarizes disabled reasons only when every action is unavailable. Image removal and prune consent show each image container usage as a sentence, such as Not in use (0 containers), instead of a bare count. A failed agent sandbox creation is announced on the Agent Sandboxes page with a fixed message.
+PodWin 1.5.0 supports native Arm64 PCs and shows a notice, without blocking, when Windows is newer than the builds PodWin reviewed. When the WSLc session VM is unavailable, PodWin shows a fixed hint that does not guess the cause before retry. Session event rows have shorter localized names for screen readers. The Images pull outcome card can be dismissed and clears after an inventory refresh. Consent, allowlist and trial text is translated in German, Spanish, French and Japanese. These translations are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed. PodWin also refuses an unqualified owned-session create and the trial reports honest refusal reasons. Reconnect, Create and Remove empty root appear only when they apply to the retained session state. After deleting a container, the footer shows refreshed container and image counts, and the lifecycle menu summarizes disabled reasons only when every action is unavailable. Image removal and prune consent show each image container usage as a sentence, such as Not in use (0 containers), instead of a bare count. A failed agent sandbox creation is announced on the Agent Sandboxes page with a fixed message. Run can start a container from a local image. Run shows a form and asks you to review and confirm before starting.
 ```
 
 ## Previous release notes (1.4.1)

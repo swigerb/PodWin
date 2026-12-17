@@ -1477,6 +1477,9 @@ public sealed class DocsContractTests
         AssertMutationRejected("PENDING marker", raw,
             ReplaceBlock(raw, shortDescription,
                 shortDescription + "\nPENDING"));
+        AssertMutationRejected("mixed-case WinGet in certification notes", raw,
+            ReplaceBlock(raw, certification,
+                certification + "\nWinGet is not a supported channel."));
         AssertMutationRejected("newer WSLc blocked", raw,
             ReplaceBlock(raw, certification,
                 certification.Replace("PodWin does not block newer WSLc versions.",
@@ -1646,6 +1649,7 @@ public sealed class DocsContractTests
         AssertReportedCount(raw, "### What's new", whatsNew.Length);
         AssertNoRetiredChannelNames(description, "Description");
         AssertNoRetiredChannelNames(whatsNew, "What's new");
+        AssertNoRetiredChannelNames(certification, "Notes for certification");
         AssertReportedCount(raw, "### Website", website.Length);
         AssertReportedCount(raw, "### Support contact / email", support.Length);
         AssertReportedCount(raw, "### Privacy policy URL", privacy.Length);
@@ -1689,6 +1693,18 @@ public sealed class DocsContractTests
             summary, StringComparison.Ordinal);
         Assert.Contains($"| Certification notes | {certification.Length} |",
             summary, StringComparison.Ordinal);
+        foreach (var label in new[]
+                 {
+                     "Privacy policy URL",
+                     "Restricted capability justification (runFullTrust)",
+                     "Certification notes"
+                 })
+        {
+            var rowCount = Regex.Count(
+                summary,
+                $@"(?m)^\| {Regex.Escape(label)} \|");
+            Assert.Equal(1, rowCount);
+        }
 
         foreach (var pasteBlock in new[]
                  {
@@ -1712,6 +1728,8 @@ public sealed class DocsContractTests
         var description = FirstTextBlock(raw, "### Description");
         var features = FirstTextBlock(raw, "### Product features");
         var keywords = FirstTextBlock(raw, "### Keywords");
+        var whatsNew = FirstTextBlock(raw, "### What's new");
+        var certification = FirstTextBlock(raw, "### Notes for certification");
         Assert.Equal(
             ["WSLc", "WSL containers", "container browser", "MCP server",
                 "AI agent sandbox", "container logs", "OCI containers"],
@@ -1796,6 +1814,22 @@ public sealed class DocsContractTests
         Assert.Contains("Ctrl+6", description, StringComparison.Ordinal);
         Assert.Contains("Ctrl+,", description, StringComparison.Ordinal);
         Assert.Contains("WSLc 3.0.5", description, StringComparison.Ordinal);
+        Assert.Contains(
+            "From the Images page, start a container from a local image.",
+            description,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "start a local image with review and confirmation",
+            features,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Run shows a form and asks you to review and confirm before starting",
+            whatsNew,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
+            certification,
+            StringComparison.Ordinal);
         var toolCountWord = CountWord(SandboxToolSchemas.CreateTools().Count);
         Assert.Contains($"exposes {toolCountWord} tools", description, StringComparison.Ordinal);
         Assert.Contains($"Expose {toolCountWord} MCP tools", features, StringComparison.Ordinal);
@@ -1926,7 +1960,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "PodWin 1.0 for Microsoft Store uses a bundle with native x64 and Arm64 packages. Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
@@ -1944,6 +1978,12 @@ public sealed class DocsContractTests
             StringComparison.OrdinalIgnoreCase);
         Assert.Contains("On a qualified host, use session discovery.",
             notes, StringComparison.Ordinal);
+        Assert.Contains("No account or login is required", notes, StringComparison.Ordinal);
+        Assert.Contains("image inventory and pull consent", notes, StringComparison.Ordinal);
+        Assert.Contains(
+            "From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation.",
+            notes,
+            StringComparison.Ordinal);
         Assert.Contains(
             "Most user-initiated operations that change state ask for confirmation. Kill Switch is the " +
             "deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion.",
@@ -2658,10 +2698,12 @@ public sealed class DocsContractTests
 
     private static void AssertNoRetiredChannelNames(string text, string field)
     {
-        Assert.DoesNotMatch(@"(?<![A-Za-z])Direct(?![A-Za-z])", text);
-        Assert.False(text.Contains("Velopack", StringComparison.Ordinal),
+        Assert.False(
+            Regex.IsMatch(text, @"(?<![A-Za-z])Direct(?![A-Za-z])", RegexOptions.IgnoreCase),
+            $"{field} names Direct.");
+        Assert.False(text.Contains("Velopack", StringComparison.OrdinalIgnoreCase),
             $"{field} names Velopack.");
-        Assert.False(text.Contains("winget", StringComparison.Ordinal),
+        Assert.False(text.Contains("winget", StringComparison.OrdinalIgnoreCase),
             $"{field} names winget.");
     }
 
