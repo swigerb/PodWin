@@ -157,6 +157,35 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
+    public void RunDocsPinArgumentGrammar()
+    {
+        string guide = Flat(GuideSection());
+        string configuration = Flat(ConfigurationSection());
+        string configurationDoc = Flat(ReadRepoFile("docs", "run-configuration.rst"));
+
+        Assert.Contains("Arguments are one per line, with no shell.", guide);
+        Assert.Contains("Never join argv into shell text.", configurationDoc);
+        Assert.Contains("V1 accepts a container name, one argv element per line", configuration);
+    }
+
+    [Fact]
+    public void RunDocsPinClientAdmissionAndRuntimeCapabilityFloors()
+    {
+        string configuration = Flat(ReadRepoFile("docs", "run-configuration.rst"));
+
+        Assert.Contains(
+            "Ordinary Run admission composes ``BuildPreview``, preserves all of its errors, and requires an observed " +
+            "WSLc client 3.0.3 or later. The production flow turns that validated plan into an SDK-owned operation " +
+            "only after specific consent and exact-session revalidation. The runtime capability gate requires a " +
+            "recognized x64 or Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, " +
+            "exact SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds 26100 and " +
+            "26200, that gate requires installed runtime 3.0.5 or later. Newer client and Windows versions do not " +
+            "block this policy check. A capability refusal produces ``CapabilityUnavailable`` before any native " +
+            "create call.",
+            configuration);
+    }
+
+    [Fact]
     public void EveryScenarioIsPairedWithTheS6aFixtureOutcomeIdAndLink()
     {
         var table = FixtureTable();

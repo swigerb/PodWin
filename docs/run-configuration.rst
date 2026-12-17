@@ -35,15 +35,15 @@ session selection before the subcommand. Never join argv into shell text.
 The reviewed client, installed runtime, SDK, OS, architecture, and channel gates
 are independent. A successful preview does not qualify SDK field parity.
 
-Ordinary Run admission composes ``BuildPreview`` and preserves all of its errors.
-The production flow turns that validated plan into an SDK-owned operation only after
-specific consent and exact-session revalidation. The runtime capability gate requires
-a recognized x64 or Arm64 architecture, a Direct or Store channel, Windows 11 build
-26100 or later, exact SDK 3.0.3, and an observed WSLc client and installed runtime at
-version 3.0.3 or later. On Windows builds 26100 and 26200, SDK execution also requires
-installed runtime 3.0.5 or later. Newer client and Windows versions do not block this
-policy check. A capability refusal produces ``CapabilityUnavailable`` before any native
-create call.
+Ordinary Run admission composes ``BuildPreview``, preserves all of its errors, and
+requires an observed WSLc client 3.0.3 or later. The production flow turns that
+validated plan into an SDK-owned operation only after specific consent and
+exact-session revalidation. The runtime capability gate requires a recognized x64 or
+Arm64 architecture, a Direct or Store channel, Windows 11 build 26100 or later, exact
+SDK 3.0.3, and an installed WSLc runtime at version 3.0.3 or later. On Windows builds
+26100 and 26200, that gate requires installed runtime 3.0.5 or later. Newer client and
+Windows versions do not block this policy check. A capability refusal produces
+``CapabilityUnavailable`` before any native create call.
 
 Ordinary Run review
 -------------------
