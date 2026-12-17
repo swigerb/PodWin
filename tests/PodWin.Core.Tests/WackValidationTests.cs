@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 
@@ -20,19 +19,39 @@ public sealed class WackValidationTests
     }
 
     [Fact]
-    public async Task ReportParserAcceptsAttributeAndChildFieldForms()
+    public async Task ReportParserAcceptsRealHostedReportShape()
+    {
+        ParseResult result = await ParseAsync(Report(
+            new TestResult("31", "App manifest", "PASS", false),
+            new TestResult("58", "General metadata correctness", "FAIL", true),
+            new TestResult("88", "Blocked executables", "FAIL", true)));
+
+        Assert.Equal("PASS", result.Verdict);
+        Assert.Empty(result.FailedTestNames);
+        Assert.Equal(
+            ["General metadata correctness", "Blocked executables"],
+            result.InformationalTestNames);
+    }
+
+    [Fact]
+    public async Task ReportParserMatchesElementAndAttributeNamesCaseInsensitively()
     {
         string xml = """
-            <REPORT OVERALL_RESULT="PASS">
-              <TEST Index="17" Description="Attribute launch" Result="PASS"
-                    OPTIONAL="FALSE" EXECUTIONTIME="00:00:01" />
-            </REPORT>
+            <rEpOrT overall_result="PASS" partial_run="FALSE" app_name="MightyB.PodWin">
+              <requirements><requirement>
+                <tEsT index="17" name="Mixed-case launch" description="Fallback"
+                      optional="FALSE" executiontime="00:00:01">
+                  <rEsUlT><![CDATA[PASS]]></rEsUlT>
+                </tEsT>
+              </requirement></requirements>
+            </rEpOrT>
             """;
 
         ParseResult result = await ParseAsync(xml);
 
         Assert.Equal("PASS", result.Verdict);
         Assert.Equal("PASS", result.OverallResult);
+        Assert.Empty(result.FailedTestNames);
     }
 
     [Fact]
@@ -69,6 +88,94 @@ public sealed class WackValidationTests
             ["General metadata correctness preview"],
             result.FailedTestNames);
         Assert.Empty(result.InformationalTestNames);
+    }
+
+    [Fact]
+    public async Task ReportParserDoesNotWaiveNonOptionalKnownFinding()
+    {
+        ParseResult result = await ParseAsync(Report(
+            new TestResult("58", "General metadata correctness", "FAIL", false)));
+
+        Assert.Equal("FAIL", result.Verdict);
+        Assert.Equal(["General metadata correctness"], result.FailedTestNames);
+        Assert.Empty(result.InformationalTestNames);
+    }
+
+    [Fact]
+    public async Task ReportParserUsesNameBeforeLongDescription()
+    {
+        ParseResult result = await ParseAsync(Report(
+            new TestResult("88", "Blocked executables", "FAIL", true)));
+
+        Assert.Equal("PASS", result.Verdict);
+        Assert.Equal(["Blocked executables"], result.InformationalTestNames);
+    }
+
+    [Fact]
+    public async Task ReportParserRejectsMissingResult()
+    {
+        XDocument report = XDocument.Parse(Report(
+            new TestResult("31", "App manifest", "PASS", false)));
+        report.Descendants("RESULT").Single().Remove();
+
+        PowerShellResult result = await RunParserAsync(
+            report.ToString(SaveOptions.DisableFormatting));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("missing NAME/DESCRIPTION or RESULT", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReportParserRejectsMissingNameAndDescription()
+    {
+        XDocument report = XDocument.Parse(Report(
+            new TestResult("31", "App manifest", "PASS", false)));
+        XElement test = report.Descendants("TEST").Single();
+        test.Attribute("NAME")!.Remove();
+        test.Attribute("DESCRIPTION")!.Remove();
+
+        PowerShellResult result = await RunParserAsync(
+            report.ToString(SaveOptions.DisableFormatting));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("missing NAME/DESCRIPTION or RESULT", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReportParserFailsOverallFailure()
+    {
+        ParseResult result = await ParseAsync(RealReport(
+            "FAIL", false, "MightyB.PodWin",
+            new TestResult("31", "App manifest", "PASS", false)));
+
+        Assert.Equal("FAIL", result.OverallResult);
+        Assert.Equal("FAIL", result.Verdict);
+    }
+
+    [Theory]
+    [InlineData(true, "MightyB.PodWin", "partial run")]
+    [InlineData(false, "Other.Identity", "unexpected APP_NAME")]
+    public async Task ReportParserRejectsStaleOrForeignReport(
+        bool partialRun,
+        string appName,
+        string expected)
+    {
+        PowerShellResult result = await RunParserAsync(RealReport(
+            "PASS", partialRun, appName,
+            new TestResult("31", "App manifest", "PASS", false)));
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(expected, result.Output, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ReportParserRejectsZeroTests()
+    {
+        PowerShellResult result = await RunParserAsync(
+            "<REPORT OVERALL_RESULT=\"PASS\" APP_NAME=\"MightyB.PodWin\" />");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("no TEST entries", result.Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -161,6 +268,33 @@ public sealed class WackValidationTests
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertSafetyGuards(mutated));
     }
 
+    [Fact]
+    public void ScriptRejectsCaseInsensitiveWaiverAndDroppedReportGuards()
+    {
+        string script = SourceTree.Read(@"tools\Invoke-WackValidation.ps1")
+            .ReplaceLineEndings("\n");
+        string waivedCaseMutation = script.Replace(
+            "$informationalNames -ccontains $name",
+            "$informationalNames -contains $name",
+            StringComparison.Ordinal);
+        string reportGuardMutation = script
+            .Replace(
+                "$partialRun.Trim() -ine 'FALSE'",
+                "$partialRun.Trim() -ieq 'FALSE'",
+                StringComparison.Ordinal)
+            .Replace(
+                "$appName.Trim() -cne 'MightyB.PodWin'",
+                "$appName.Trim() -ceq 'MightyB.PodWin'",
+                StringComparison.Ordinal);
+
+        Assert.NotEqual(script, waivedCaseMutation);
+        Assert.NotEqual(script, reportGuardMutation);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertSafetyGuards(waivedCaseMutation));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertReportGuards(reportGuardMutation));
+    }
+
     private static void AssertSafetyGuards(string script)
     {
         Assert.Contains(
@@ -176,10 +310,15 @@ public sealed class WackValidationTests
             script,
             StringComparison.Ordinal);
         Assert.DoesNotContain("'Other finding'", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "$informationalNames -ccontains $name",
+            script,
+            StringComparison.Ordinal);
         Assert.Contains("    finally {\n", script, StringComparison.Ordinal);
         Assert.Contains("Remove-AppxPackage", script, StringComparison.Ordinal);
         Assert.Contains("'Cert:\\LocalMachine\\My'", script, StringComparison.Ordinal);
         Assert.Contains("'Cert:\\LocalMachine\\TrustedPeople'", script, StringComparison.Ordinal);
+        AssertReportGuards(script);
     }
 
     private static void AssertAbsoluteWackPaths(string script)
@@ -194,21 +333,48 @@ public sealed class WackValidationTests
             StringComparison.Ordinal);
     }
 
+    private static void AssertReportGuards(string script)
+    {
+        Assert.Contains(
+            "$partialRun.Trim() -ine 'FALSE'",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$appName.Trim() -cne 'MightyB.PodWin'",
+            script,
+            StringComparison.Ordinal);
+    }
+
     private static string Report(params TestResult[] tests)
+        => RealReport("PASS", false, "MightyB.PodWin", tests);
+
+    private static string RealReport(
+        string overallResult,
+        bool partialRun,
+        string appName,
+        params TestResult[] tests)
     {
         var report = new XElement("REPORT",
-            new XElement("TOOLSET_ARCHITECTURE", "x64"),
-            new XElement("OS", "Windows"),
-            new XElement("VERSION", "26100.0"),
-            new XElement("OVERALL_RESULT", "PASS"),
-            new XElement("TESTS",
-                tests.Select(test =>
-                    new XElement("TEST",
-                        new XAttribute("Index", test.Id),
-                        new XElement("Description", test.Name),
-                        new XElement("OPTIONAL", test.Optional ? "TRUE" : "FALSE"),
-                        new XElement("Result", test.Result),
-                        new XElement("EXECUTIONTIME", "00:00:01")))));
+            new XAttribute("OVERALL_RESULT", overallResult),
+            new XAttribute("VERSION", "10.0.26100.9457"),
+            new XAttribute("TOOLSET_ARCHITECTURE", "x64"),
+            new XAttribute("APP_TYPE", "Centennial"),
+            new XAttribute("APP_NAME", appName),
+            new XAttribute("PARTIAL_RUN", partialRun ? "TRUE" : "FALSE"),
+            new XElement("REQUIREMENTS",
+                new XElement("REQUIREMENT",
+                    new XAttribute("NUMBER", "12"),
+                    new XAttribute("TITLE", "Package compliance test"),
+                    tests.Select(test =>
+                        new XElement("TEST",
+                            new XAttribute("INDEX", test.Id),
+                            new XAttribute("NAME", test.Name),
+                            new XAttribute("DESCRIPTION", "Long hosted-kit description."),
+                            new XAttribute("EXECUTIONTIME", "00h:00m:01s.00ms"),
+                            new XAttribute("OPTIONAL", test.Optional ? "TRUE" : "FALSE"),
+                            new XElement("MESSAGES",
+                                new XElement("MESSAGE", test.Result == "FAIL" ? "Finding." : "Passed.")),
+                            new XElement("RESULT", new XCData(test.Result)))))));
         return report.ToString(SaveOptions.DisableFormatting);
     }
 
@@ -237,7 +403,6 @@ public sealed class WackValidationTests
             Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         string report = Path.Combine(directory, "report.xml");
-        string encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(xml));
         string script = Path.Combine(SourceTree.Root(), "tools", "Invoke-WackValidation.ps1");
         try
         {

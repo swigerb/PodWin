@@ -235,12 +235,8 @@ jobs:
                 $signature.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') {
               throw 'The Windows SDK installer Authenticode signature is not a valid Microsoft signature.'
             }
-            $features = & $installer /list 2>&1
-            if (($features -join "`n") -notmatch 'OptionId\.WindowsAppCertificationKit') {
-              throw 'The verified Windows SDK installer did not list OptionId.WindowsAppCertificationKit.'
-            }
             $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
-              '/features', 'OptionId.WindowsAppCertificationKit',
+              '/features', 'OptionId.WindowsSoftwareLogoToolkit',
               '/quiet', '/norestart', '/ceip', 'off'
             )
             if ($process.ExitCode -notin 0, 3010) {
@@ -249,6 +245,10 @@ jobs:
           }
           if (-not (Test-Path -LiteralPath $appcert -PathType Leaf)) {
             throw 'The Windows App Certification Kit is still unavailable after the verified SDK install.'
+          }
+          & $appcert /? *> $null
+          if ($LASTEXITCODE -ne 0) {
+            throw "appcert.exe /? exited $LASTEXITCODE"
           }
           $version = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
           Write-Output "Using appcert.exe $version at $appcert."
@@ -270,16 +270,20 @@ jobs:
           $arguments = @{
             Upload = $env:UPLOAD
             Version = $env:VERSION
-            OutputDirectory = 'artifacts\wack-evidence\packages'
+            OutputDirectory = 'artifacts\wack-packages'
             ReleaseAssetsDirectory = $env:RELEASE_ASSETS
             SourceRoot = $sourceRoot
           }
           if ($env:CHECKSUMS) { $arguments.ChecksumsFile = $env:CHECKSUMS }
           & .\tools\Test-StoreUpload.ps1 @arguments
+          New-Item -ItemType Directory -Path 'artifacts\wack-evidence' -Force | Out-Null
+          Copy-Item `
+            -LiteralPath 'artifacts\wack-packages\upload-verification.json' `
+            -Destination 'artifacts\wack-evidence\upload-verification.json'
       - name: Run WACK against the extracted x64 and ARM64 packages
         run: |
           & .\tools\Invoke-WackValidation.ps1 `
-            -PackageDirectory artifacts\wack-evidence\packages `
+            -PackageDirectory artifacts\wack-packages `
             -EvidenceDirectory artifacts\wack-evidence
       - name: Write WACK job summary
         if: always()
@@ -353,12 +357,8 @@ jobs:
                   $signature.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') {
                 throw 'The Windows SDK installer Authenticode signature is not a valid Microsoft signature.'
               }
-              $features = & $installer /list 2>&1
-              if (($features -join "`n") -notmatch 'OptionId\.WindowsAppCertificationKit') {
-                throw 'The verified Windows SDK installer did not list OptionId.WindowsAppCertificationKit.'
-              }
               $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
-                '/features', 'OptionId.WindowsAppCertificationKit',
+                '/features', 'OptionId.WindowsSoftwareLogoToolkit',
                 '/quiet', '/norestart', '/ceip', 'off'
               )
               $installerExitCode = $process.ExitCode
@@ -373,7 +373,7 @@ jobs:
               }
             }
             catch {
-              Write-Output "AppCert=failed; Runs=false; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
+              Write-Output "AppCert=failed; Runs=false; Version=unknown; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
               exit 0
             }
           }
@@ -384,9 +384,13 @@ jobs:
             }
             $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
             $state = if ($installerAttempted) { 'installed' } else { 'present' }
-            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode"
+            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; Reason=none"
           }
           catch {
+            $kitVersion = 'unknown'
+            if ($appcert -and (Test-Path -LiteralPath $appcert -PathType Leaf)) {
+              $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
+            }
             $state = if ($installerAttempted) { 'installed' } else { 'present' }
-            Write-Output "AppCert=$state; Runs=false; Path=$appcert; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
+            Write-Output "AppCert=$state; Runs=false; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
           }

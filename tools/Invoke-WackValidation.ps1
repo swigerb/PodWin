@@ -23,8 +23,10 @@ function ConvertFrom-WackReport {
     }
 
     $reportElement = $report.DocumentElement
-    if ($reportElement.LocalName -ne 'REPORT') {
-        $reportElement = $reportElement.SelectSingleNode("//*[local-name()='REPORT']")
+    if ($reportElement.LocalName -ine 'REPORT') {
+        $reportElement = $reportElement.SelectNodes('.//*') |
+            Where-Object { $_.LocalName -ieq 'REPORT' } |
+            Select-Object -First 1
     }
     if (-not $reportElement) {
         throw 'WACK report XML is malformed: REPORT is missing.'
@@ -32,10 +34,16 @@ function ConvertFrom-WackReport {
 
     function Get-ReportValue {
         param([Parameter(Mandatory)][xml.XmlNode]$Node, [Parameter(Mandatory)][string]$Name)
-        $attribute = $Node.Attributes[$Name]
-        if ($attribute) { return [string]$attribute.Value }
-        $child = $Node.SelectSingleNode("./*[local-name()='$Name']")
-        if ($child) { return [string]$child.InnerText }
+        foreach ($attribute in @($Node.Attributes)) {
+            if ($attribute.LocalName -ieq $Name) {
+                return [string]$attribute.Value
+            }
+        }
+        foreach ($child in @($Node.ChildNodes)) {
+            if ($child.NodeType -eq [System.Xml.XmlNodeType]::Element -and $child.LocalName -ieq $Name) {
+                return [string]$child.InnerText
+            }
+        }
         return ''
     }
 
@@ -43,23 +51,39 @@ function ConvertFrom-WackReport {
     if ([string]::IsNullOrWhiteSpace($overallResult)) {
         throw 'WACK report XML is malformed: OVERALL_RESULT is missing.'
     }
+    $overallResult = $overallResult.Trim()
+    $partialRun = Get-ReportValue -Node $reportElement -Name 'PARTIAL_RUN'
+    if (-not [string]::IsNullOrWhiteSpace($partialRun) -and $partialRun.Trim() -ine 'FALSE') {
+        throw "WACK report is a partial run: PARTIAL_RUN='$partialRun'."
+    }
+    $appName = Get-ReportValue -Node $reportElement -Name 'APP_NAME'
+    if (-not [string]::IsNullOrWhiteSpace($appName) -and $appName.Trim() -cne 'MightyB.PodWin') {
+        throw "WACK report is for unexpected APP_NAME '$appName'."
+    }
 
     $informationalNames = @('General metadata correctness', 'Blocked executables')
     $failedTestNames = @()
     $informationalTestNames = @()
     $tests = @()
-    foreach ($test in @($reportElement.SelectNodes(".//*[local-name()='TEST']"))) {
-        $id = Get-ReportValue -Node $test -Name 'Index'
-        $name = Get-ReportValue -Node $test -Name 'Description'
-        $testResult = Get-ReportValue -Node $test -Name 'Result'
+    $testElements = @(
+        $reportElement.SelectNodes('.//*') |
+            Where-Object { $_.LocalName -ieq 'TEST' }
+    )
+    foreach ($test in $testElements) {
+        $id = (Get-ReportValue -Node $test -Name 'INDEX').Trim()
+        $name = (Get-ReportValue -Node $test -Name 'NAME').Trim()
+        if ([string]::IsNullOrWhiteSpace($name)) {
+            $name = (Get-ReportValue -Node $test -Name 'DESCRIPTION').Trim()
+        }
+        $testResult = (Get-ReportValue -Node $test -Name 'RESULT').Trim()
         $optional = Get-ReportValue -Node $test -Name 'OPTIONAL'
         $executionTime = Get-ReportValue -Node $test -Name 'EXECUTIONTIME'
         if ([string]::IsNullOrWhiteSpace($name) -or [string]::IsNullOrWhiteSpace($testResult)) {
-            throw "WACK report XML is malformed: TEST '$id' is missing Description or Result."
+            throw "WACK report XML is malformed: TEST '$id' is missing NAME/DESCRIPTION or RESULT."
         }
         $isOptional = $optional -ieq 'TRUE'
         if ($testResult -ieq 'FAIL') {
-            if ($isOptional -and $informationalNames -contains $name) {
+            if ($isOptional -and $informationalNames -ccontains $name) {
                 $informationalTestNames += $name
             }
             else {

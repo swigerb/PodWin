@@ -46,13 +46,28 @@ public sealed class WackWorkflowContractTests
         Assert.Contains(".\\tools\\Test-StoreUpload.ps1", workflow, StringComparison.Ordinal);
         Assert.Contains(".\\tools\\Invoke-WackValidation.ps1", workflow, StringComparison.Ordinal);
         Assert.Contains("Get-AuthenticodeSignature", workflow, StringComparison.Ordinal);
-        Assert.Contains("OptionId.WindowsAppCertificationKit", workflow, StringComparison.Ordinal);
+        Assert.Contains("OptionId.WindowsSoftwareLogoToolkit", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("$installer /list", workflow, StringComparison.Ordinal);
+        Assert.DoesNotContain("OptionId.WindowsAppCertificationKit", workflow, StringComparison.Ordinal);
         Assert.Contains("wack-summary.json", workflow, StringComparison.Ordinal);
         Assert.Contains("$env:GITHUB_STEP_SUMMARY", workflow, StringComparison.Ordinal);
         Assert.Contains("sha256sums-store.txt", workflow, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("path: source", workflow, StringComparison.Ordinal);
         Assert.Contains("source_ref=", workflow, StringComparison.Ordinal);
         Assert.Contains("SourceRoot = $sourceRoot", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "OutputDirectory = 'artifacts\\wack-packages'",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Copy-Item `\n" +
+            "            -LiteralPath 'artifacts\\wack-packages\\upload-verification.json'",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "artifacts\\wack-evidence\\packages",
+            workflow,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -152,7 +167,9 @@ public sealed class WackWorkflowContractTests
         Assert.NotEmpty(job);
         Assert.Contains("continue-on-error: true", job, StringComparison.Ordinal);
         Assert.Contains("Get-AuthenticodeSignature", job, StringComparison.Ordinal);
-        Assert.Contains("OptionId.WindowsAppCertificationKit", job, StringComparison.Ordinal);
+        Assert.Contains("OptionId.WindowsSoftwareLogoToolkit", job, StringComparison.Ordinal);
+        Assert.DoesNotContain("$installer /list", job, StringComparison.Ordinal);
+        Assert.DoesNotContain("OptionId.WindowsAppCertificationKit", job, StringComparison.Ordinal);
         Assert.Contains("Start-Process -FilePath $installer -Wait -PassThru", job, StringComparison.Ordinal);
         Assert.Contains(
             "$state = if ($installerAttempted) { 'installed' } else { 'present' }",
