@@ -15,6 +15,26 @@ namespace PodWin.Core.Tests;
 
 public sealed partial class NativeSmokeRuntimeTests
 {
+    [Fact]
+    public void OwnedSessionHarnessMatchesTheCreateOnlyRetainedStateContract()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        Assert.Equal(
+            RetainedSessionProbeResult.None,
+            fake.ProbeRetainedSession(NativeSmokeRuntime.OwnedRequest));
+
+        var journey = FunctionBody(
+            HarnessSource.ReadSource().ReplaceLineEndings("\n"),
+            "function Assert-OwnedSessionJourney {");
+
+        Assert.Contains(
+            "Assert-SessionFlyoutActions -Present 'CreateOwnedSessionButton', 'DiscoverButton' " +
+            "-Absent 'ReconnectOwnedSessionButton'",
+            journey.ReplaceLineEndings(" ").Replace("` ", ""),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Invoke-Button 'ReconnectOwnedSessionButton'", journey, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void NativeSmokeHarnessPinsOwnedElementFallbackAndCapabilityBuildList()
