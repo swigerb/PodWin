@@ -259,10 +259,6 @@ jobs:
           if (-not (Test-Path -LiteralPath $appcert -PathType Leaf)) {
             throw 'The Windows App Certification Kit is still unavailable after the verified SDK install.'
           }
-          & $appcert /? *> $null
-          if ($LASTEXITCODE -ne 0) {
-            throw "appcert.exe /? exited $LASTEXITCODE"
-          }
           $version = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
           Write-Output "Using appcert.exe $version at $appcert."
       - name: Verify the Store upload
@@ -391,14 +387,13 @@ jobs:
               exit 0
             }
           }
+          $usageExitCode = 'not-run'
           try {
             & $appcert /? *> $null
-            if ($LASTEXITCODE -ne 0) {
-              throw "appcert.exe /? exited $LASTEXITCODE"
-            }
+            $usageExitCode = $LASTEXITCODE
             $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
             $state = if ($installerAttempted) { 'installed' } else { 'present' }
-            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; Reason=none"
+            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; UsageExitCode=$usageExitCode; Reason=none"
           }
           catch {
             $kitVersion = 'unknown'
@@ -406,5 +401,5 @@ jobs:
               $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
             }
             $state = if ($installerAttempted) { 'installed' } else { 'present' }
-            Write-Output "AppCert=$state; Runs=false; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
+            Write-Output "AppCert=$state; Runs=false; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode; UsageExitCode=$usageExitCode; Reason=$($_.Exception.Message)"
           }

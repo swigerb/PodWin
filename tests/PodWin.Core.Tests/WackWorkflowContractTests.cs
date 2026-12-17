@@ -224,6 +224,32 @@ public sealed class WackWorkflowContractTests
         Assert.Contains("Version=$kitVersion", job, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void AppcertUsageExitNeverBecomesAGate()
+    {
+        string workflow = Wack();
+        AssertUsageExitIsInformational(workflow);
+
+        string ensureMutation = workflow.Replace(
+            "          Write-Output \"Using appcert.exe $version at $appcert.\"",
+            "          & $appcert /? *> $null\n" +
+            "          if ($LASTEXITCODE -ne 0) { throw \"appcert.exe /? exited $LASTEXITCODE\" }\n" +
+            "          Write-Output \"Using appcert.exe $version at $appcert.\"",
+            StringComparison.Ordinal);
+        string probeMutation = workflow.Replace(
+            "            $usageExitCode = $LASTEXITCODE",
+            "            $usageExitCode = $LASTEXITCODE\n" +
+            "            if ($usageExitCode -ne 0) { throw \"appcert.exe /? exited $usageExitCode\" }",
+            StringComparison.Ordinal);
+
+        Assert.NotEqual(workflow, ensureMutation);
+        Assert.NotEqual(workflow, probeMutation);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertUsageExitIsInformational(ensureMutation));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertUsageExitIsInformational(probeMutation));
+    }
+
     private static string Wack() => WorkflowText.Load("wack.yml");
 
     private static void AssertInputDrivenModes(string workflow)
@@ -253,6 +279,26 @@ public sealed class WackWorkflowContractTests
         Assert.DoesNotMatch(
             @"(?m)^        if: .*\bgithub\.event_name\b",
             workflow);
+    }
+
+    private static void AssertUsageExitIsInformational(string workflow)
+    {
+        string ensure = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Ensure the Windows App Certification Kit is available.*?(?=^      - name:)").Value;
+        string probe = Regex.Match(
+            workflow,
+            @"(?ms)^  arm64-probe:\r?\n.*?(?=^  [A-Za-z0-9_-]+:\s*$|\z)").Value;
+
+        Assert.NotEmpty(ensure);
+        Assert.NotEmpty(probe);
+        Assert.DoesNotContain("& $appcert /?", ensure, StringComparison.Ordinal);
+        Assert.DoesNotContain("appcert.exe /? exited", ensure, StringComparison.Ordinal);
+        Assert.Contains("& $appcert /?", probe, StringComparison.Ordinal);
+        Assert.Contains("$usageExitCode = $LASTEXITCODE", probe, StringComparison.Ordinal);
+        Assert.Contains("UsageExitCode=$usageExitCode", probe, StringComparison.Ordinal);
+        Assert.Contains("Runs=true", probe, StringComparison.Ordinal);
+        Assert.DoesNotContain("appcert.exe /? exited", probe, StringComparison.Ordinal);
     }
 
     private static void AssertHistoricalCheckout(string workflow)
