@@ -13,6 +13,10 @@ public sealed class MaintenanceWorkflowContractTests
     public void NativeSmokeRetainsPerScenarioFailureRecordsAndEvidence()
         => AssertNativeSmokeDiagnosticsContract(ReadBuildWorkflow());
 
+    [Fact]
+    public void NativeSmokeRunsEveryScenarioBeforeReportingAggregateFailure()
+        => AssertNativeSmokeRunToCompletionContract(ReadBuildWorkflow());
+
     [Theory]
     [InlineData("missing")]
     [InlineData("condition")]
@@ -141,7 +145,7 @@ public sealed class MaintenanceWorkflowContractTests
                 $"            '{scenario}'\n", string.Empty, StringComparison.Ordinal)));
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertCoreEvidenceContract(workflow.Replace(
-                "throw \"$scenario failed with exit code $LASTEXITCODE.\"",
+                "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
                 "Write-Output 'missing native smoke failure check'", StringComparison.Ordinal)));
     }
 
@@ -435,6 +439,32 @@ public sealed class MaintenanceWorkflowContractTests
             Regex.Count(smoke, @"-FailureRecordPath", RegexOptions.CultureInvariant));
     }
 
+    private static void AssertNativeSmokeRunToCompletionContract(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        Assert.Contains("$scenarioResults = @()", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("if ($LASTEXITCODE -ne 0) { throw \"$scenario failed", smoke,
+            StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(smoke, @"\$scenarioResults \+= \[pscustomobject\]@\{",
+                RegexOptions.CultureInvariant));
+        Assert.Contains("foreach ($result in $scenarioResults)", smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "Write-Output \"NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)\"",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "$failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
+            smoke, StringComparison.Ordinal);
+        Assert.True(
+            smoke.IndexOf("Receive-Job -Job $intruderWatcher", StringComparison.Ordinal) >
+            smoke.IndexOf("throw \"NativeSmoke scenarios failed:", StringComparison.Ordinal),
+            "The aggregate failure must remain inside the intruder-watcher cleanup scope.");
+    }
+
     private static string NativeSmokeJob(string workflow) =>
         Regex.Match(workflow, @"(?m)^  native-smoke:\n[\s\S]*?(?=^  store:)").Value;
 
@@ -505,7 +535,7 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.True(displayIndex > 0 && displayIndex < smokeIndex,
             "NativeSmoke must configure and verify the required hosted display before any UIA scenario.");
         Assert.Contains("& powershell.exe @arguments", smoke, StringComparison.Ordinal);
-        Assert.Contains("throw \"$scenario failed with exit code $LASTEXITCODE.\"", smoke, StringComparison.Ordinal);
+        AssertNativeSmokeRunToCompletionContract(workflow);
         foreach (var scenario in new[]
                  {
                      "-Maximize",

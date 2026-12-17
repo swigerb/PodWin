@@ -223,6 +223,7 @@ jobs:
               '-UnknownArchitecture'
               '-ContainerRun'
             )
+            $scenarioResults = @()
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
               $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
@@ -235,7 +236,10 @@ jobs:
                 "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json"
               ) + $extra
               & powershell.exe @arguments
-              if ($LASTEXITCODE -ne 0) { throw "$scenario failed with exit code $LASTEXITCODE." }
+              $scenarioResults += [pscustomobject]@{
+                Scenario = $scenario
+                ExitCode = $LASTEXITCODE
+              }
             }
             & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
             $arguments = @(
@@ -245,8 +249,19 @@ jobs:
               'artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'
             )
             & powershell.exe @arguments
-            if ($LASTEXITCODE -ne 0) {
-              throw "LargeInventory MinimumSize failed with exit code $LASTEXITCODE."
+            $scenarioResults += [pscustomobject]@{
+              Scenario = '-LargeInventory -MinimumSize'
+              ExitCode = $LASTEXITCODE
+            }
+            foreach ($result in $scenarioResults) {
+              $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+              Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
+            }
+            $failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })
+            if ($failedScenarios.Count -gt 0) {
+              $failures = $failedScenarios |
+                ForEach-Object { "$($_.Scenario) (exit $($_.ExitCode))" }
+              throw "NativeSmoke scenarios failed: $($failures -join ', ')."
             }
           }
           finally {
