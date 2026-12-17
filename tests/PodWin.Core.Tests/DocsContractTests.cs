@@ -1194,10 +1194,26 @@ public sealed class DocsContractTests
         {
             new
             {
+                File = "en-US.md",
+                DeletePhrase = "unused volumes",
+                FeatureDelete = "Browse volume inventory and details, and delete unused volumes with consent",
+                FeatureLimits = "Keep volume creation",
+                FeatureLimitsFull = "Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable",
+                CannotSentence = "PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.",
+                RequirementSentence = "Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.",
+                StaleDescription = "PodWin cannot create volumes, remove or reclaim volumes",
+                StaleFeature = "Keep the volume inventory read-only",
+                StaleVolumePhrase = "read-only volume inventory"
+            },
+            new
+            {
                 File = "de-DE.md",
                 DeletePhrase = "ungenutzte Volumes",
                 FeatureDelete = "Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes mit Zustimmung",
                 FeatureLimits = "Biete keine Volume-Erstellung",
+                FeatureLimitsFull = "Biete keine Volume-Erstellung, kein Entfernen verwendeter Volumes, kein erzwungenes Entfernen, keine Bereinigung und keine Rückgewinnung an",
+                CannotSentence = "PodWin kann keine Volumes erstellen, verwendete Volumes entfernen, Volumes erzwungen entfernen, Volumes bereinigen oder VHDX- bzw. Datenträgerspeicherplatz zurückfordern.",
+                RequirementSentence = "Volume Delete verwendet die CLI-Route und erfordert Windows 11 24H2 (Build 26100) oder höher sowie den WSLc-Client 3.0.3 oder höher.",
                 StaleDescription = "PodWin kann keine Volumes erstellen, entfernen oder zurückfordern.",
                 StaleFeature = "Halte das Volumeinventar schreibgeschützt und unverändert",
                 StaleVolumePhrase = "schreibgeschützte Volume"
@@ -1208,6 +1224,9 @@ public sealed class DocsContractTests
                 DeletePhrase = "volúmenes no utilizados",
                 FeatureDelete = "Examina inventarios y detalles de volúmenes y elimina volúmenes no utilizados con consentimiento",
                 FeatureLimits = "No permite crear volúmenes",
+                FeatureLimitsFull = "No permite crear volúmenes, quitar volúmenes en uso, forzar su eliminación, limpiar ni reclamar espacio",
+                CannotSentence = "PodWin no puede crear volúmenes, quitar volúmenes en uso, forzar la eliminación de volúmenes, limpiar volúmenes ni reclamar espacio en VHDX o del disco.",
+                RequirementSentence = "Volume Delete utiliza la ruta de la CLI y requiere Windows 11 24H2 (compilación 26100) o posterior, y el cliente WSLc 3.0.3 o posterior.",
                 StaleDescription = "PodWin no puede crear, quitar ni reclamar volúmenes",
                 StaleFeature = "Mantiene intacto el inventario de volúmenes en solo lectura",
                 StaleVolumePhrase = "volúmenes de solo lectura"
@@ -1218,6 +1237,9 @@ public sealed class DocsContractTests
                 DeletePhrase = "volumes inutilisés",
                 FeatureDelete = "Parcourir les inventaires et détails des volumes et supprimer les volumes inutilisés avec consentement",
                 FeatureLimits = "Ne pas proposer la création de volumes",
+                FeatureLimitsFull = "Ne pas proposer la création de volumes, la suppression de volumes en cours d'utilisation, la suppression forcée, le nettoyage ni la récupération d'espace",
+                CannotSentence = "PodWin ne peut pas créer de volumes, supprimer des volumes en cours d'utilisation, supprimer de force des volumes, nettoyer les volumes ni récupérer l'espace VHDX ou disque.",
+                RequirementSentence = "Volume Delete utilise la route CLI et nécessite Windows 11 24H2 (build 26100) ou ultérieur, ainsi que le client WSLc 3.0.3 ou ultérieur.",
                 StaleDescription = "PodWin ne peut pas créer, supprimer ou récupérer des volumes",
                 StaleFeature = "Conserver l'inventaire des volumes en lecture seule et intact",
                 StaleVolumePhrase = "volumes en lecture seule"
@@ -1228,6 +1250,9 @@ public sealed class DocsContractTests
                 DeletePhrase = "未使用のボリューム",
                 FeatureDelete = "ボリュームのインベントリと詳細を参照し、同意を得て未使用のボリュームを削除",
                 FeatureLimits = "ボリュームの作成",
+                FeatureLimitsFull = "ボリュームの作成、使用中のボリュームの削除、強制削除、クリーンアップ、領域の回収は提供しない",
+                CannotSentence = "PodWinはボリュームの作成、使用中のボリュームの削除、ボリュームの強制削除、ボリュームのクリーンアップ、VHDXまたはディスク領域の回収を行えません。",
+                RequirementSentence = "Volume DeleteはCLIルートを使用し、Windows 11 24H2（ビルド26100）以降およびWSLcクライアント3.0.3以降が必要です。",
                 StaleDescription = "PodWinはボリュームを作成、削除、再利用できません",
                 StaleFeature = "ボリュームインベントリを読み取り専用かつ完全な状態で維持",
                 StaleVolumePhrase = "ボリュームのインベントリと詳細は読み取り専用"
@@ -1244,6 +1269,13 @@ public sealed class DocsContractTests
             Assert.Contains(locale.FeatureDelete, features);
             Assert.Contains(features, feature =>
                 feature.Contains(locale.FeatureLimits, StringComparison.Ordinal));
+            Assert.True(features.Any(feature =>
+                feature.Equals(locale.FeatureLimitsFull, StringComparison.Ordinal)),
+                $"{locale.File}: Product-features limits bullet");
+            Assert.True(description.Contains(locale.CannotSentence, StringComparison.Ordinal),
+                $"{locale.File}: full cannot sentence");
+            Assert.True(description.Contains(locale.RequirementSentence, StringComparison.Ordinal),
+                $"{locale.File}: requirement wording");
             var volumeDescriptionLine = description
                 .Split('\n')
                 .Single(line => line.Contains(locale.DeletePhrase, StringComparison.Ordinal));
