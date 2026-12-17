@@ -540,28 +540,35 @@ public sealed partial class NativeSmokeRuntimeTests
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
         Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
             alignment, StringComparison.Ordinal);
-        Assert.Contains("$toolbar = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+        Assert.DoesNotContain("By-Id 'ContainersControlsViewport'",
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain("By-Id 'ContainerToolbar'", alignment, StringComparison.Ordinal);
         Assert.Contains("$resourceUsage = Wait-ForUi { By-Id 'ContainerReadResourceUsage' }",
             alignment, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
-            alignment, StringComparison.Ordinal);
-        Assert.Contains(
-            "\"$Theme container toolbar viewport at page scroll offset 0\" -UseRoundingTolerance",
-            alignment, StringComparison.Ordinal);
         Assert.Contains("@{ Id = 'ContainerReadResourceUsage'; Element = $resourceUsage }",
             alignment, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $control.Element $toolbar.Current.BoundingRectangle",
+        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
         Assert.Contains(
-            "\"$Theme $($control.Id) inside the Containers toolbar viewport\" -UseRoundingTolerance",
+            "\"$Theme $($control.Id) inside the Containers page viewport\" -UseRoundingTolerance",
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "\"$Theme $($control.Id) inside the minimum-size window\" -UseRoundingTolerance",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "$runningRect.Top -lt $filterRect.Bottom - $tolerance",
+            alignment, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-LargeInventory {");
+        var minimumBlock = journey.IndexOf("if ($MinimumSize) {", StringComparison.Ordinal);
+        var reacquire = journey.IndexOf(
+            "$list = Assert-InventoryViewport 'ContainerInventory'", minimumBlock,
+            StringComparison.Ordinal);
+        var filterPhase = journey.IndexOf(
+            "$script:phase = 'large inventory filter timing'", minimumBlock,
+            StringComparison.Ordinal);
+        Assert.True(minimumBlock >= 0 && reacquire > minimumBlock && filterPhase > reacquire);
         var page = XDocument.Load(RepoFile("src", "PodWin.App", "ContainersPage.xaml"));
         var controlsViewport = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") ==

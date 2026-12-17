@@ -676,6 +676,7 @@ function Assert-LargeInventory {
         Set-DialogAppearance 'Light'
         (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $list = Assert-InventoryViewport 'ContainerInventory'
     }
 
     $script:phase = 'large inventory filter timing'
