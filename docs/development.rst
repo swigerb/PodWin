@@ -593,7 +593,7 @@ The updater model and shutdown-preparation tests use only fakes and linked
 Direct-only sources, without loading Velopack or WinUI, accessing a real feed,
 installing an update, or mutating WSLc. Native screenshots, keyboard/Narrator,
 light/dark/high-contrast, text scaling, and real installed-update behavior remain
-unverified. Code signing remains a gate.
+unverified. Code signing remains limited to Store package certification.
 
 Installed Direct builds also show **Settings > Updates and startup > Start at sign-in**, using the
 existing serialized Run-key registration backend and stable Velopack launcher.

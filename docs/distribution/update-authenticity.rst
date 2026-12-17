@@ -91,8 +91,10 @@ replace PodWin or intercept its execution.
 PodWin 1.1.0 Direct builds use the former ``GithubSource`` and therefore
 cannot find the new authenticated update because the unverified Velopack feed
 is no longer published. Existing 1.1.0 Direct installations require a manual
-reinstall of a release that contains this verifier. Authenticode remains
-defense in depth for executable identity and SmartScreen reputation.
+reinstall of a release that contains this verifier. Direct executables are
+unsigned, so Windows SmartScreen may warn. The Microsoft Store signs the Store
+package after certification, and the signed update manifest is the authenticity
+control for Direct updates.
 
 References
 ----------

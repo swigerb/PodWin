@@ -494,7 +494,7 @@ ready. **Update in progress** means discovery and inventory actions are refused
 until the update action finishes or is canceled.
 
 Do not bypass Windows security warnings or install PodWin from unofficial
-sources. Code signing and native update verification remain release gates.
+sources. Store package signing and signed update manifest verification remain release controls.
 
 Startup errors and recovery
 ---------------------------
