@@ -18,6 +18,42 @@ public sealed class MaintenanceWorkflowContractTests
         => AssertNativeSmokeRunToCompletionContract(ReadBuildWorkflow());
 
     [Theory]
+    [InlineData("missing-failed-lane-summary")]
+    [InlineData("conditional-lane-result")]
+    [InlineData("green-step")]
+    public void NativeSmokeRunToCompletionContractRejectsWorkflowRegressions(string mutation)
+    {
+        var workflow = ReadBuildWorkflow();
+        var mutated = mutation switch
+        {
+            "missing-failed-lane-summary" => workflow.Replace(
+                "foreach ($result in $scenarioResults)",
+                "foreach ($result in @($scenarioResults | Where-Object { $_.ExitCode -eq 0 }))",
+                StringComparison.Ordinal),
+            "conditional-lane-result" => workflow.Replace(
+                "$scenarioResults += [pscustomobject]@{\n" +
+                "                Scenario = $scenario\n" +
+                "                ExitCode = $LASTEXITCODE\n" +
+                "              }",
+                "if ($LASTEXITCODE -eq 0) {\n" +
+                "                $scenarioResults += [pscustomobject]@{\n" +
+                "                  Scenario = $scenario\n" +
+                "                  ExitCode = $LASTEXITCODE\n" +
+                "                }\n" +
+                "              }",
+                StringComparison.Ordinal),
+            "green-step" => workflow.Replace(
+                "throw \"NativeSmoke scenarios failed: $($failures -join ', ').\"",
+                "Write-Output 'native smoke failures ignored'",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeRunToCompletionContract(mutated));
+    }
+
+    [Theory]
     [InlineData("missing")]
     [InlineData("condition")]
     [InlineData("pin")]
@@ -449,6 +485,9 @@ public sealed class MaintenanceWorkflowContractTests
             2,
             Regex.Count(smoke, @"\$scenarioResults \+= \[pscustomobject\]@\{",
                 RegexOptions.CultureInvariant));
+        Assert.Matches(
+            @"(?m)^\s*& powershell\.exe @arguments\r?\n\s*\$scenarioResults \+= \[pscustomobject\]@\{\r?\n\s*Scenario = \$scenario\r?\n\s*ExitCode = \$LASTEXITCODE\r?\n\s*\}",
+            smoke);
         Assert.Contains("foreach ($result in $scenarioResults)", smoke, StringComparison.Ordinal);
         Assert.Contains(
             "Write-Output \"NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)\"",
