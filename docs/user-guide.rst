@@ -435,18 +435,19 @@ Cleaning it up needs its own separate consent.
 Run an image as a container
 ---------------------------
 
-**Run is not available in Microsoft Store builds yet.** It has not been qualified on a
-real WSLc runtime, so the Run action stays unavailable until then.
-No date is promised.
+**Run is available in production builds when ordinary container actions are available
+for the current runtime.** PodWin still hides or refuses the action when the connected
+owned session, selected image, or runtime capability check is not ready.
 
 Run creates and starts one container from an image that is already in the connected
 session, after an exact-target review. The review names the image and its ID, the session,
 the container name, the arguments, the network, and the published port. PodWin never
 downloads images for Run, and never deletes or retries when something fails.
 
-Arguments are one per line, with no shell. You can publish one TCP port, and PodWin
-asks for the port to be bound to ``127.0.0.1`` only. Every result is reported honestly:
-running, exited quickly, not created, created but
+Arguments are one per line, with no shell. V1 supports the container name, optional
+command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not expose
+mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
+Every result is reported honestly: running, exited quickly, not created, created but
 not started (the container ID is shown and the container is left in place), or outcome
 unknown when PodWin lost contact with the operation. Check **Containers** before you
 try again.

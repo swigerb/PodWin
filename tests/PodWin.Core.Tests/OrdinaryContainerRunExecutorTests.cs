@@ -12,7 +12,7 @@ public sealed class OrdinaryContainerRunExecutorTests
             ImmutableArray.Create("sh", "-c", "echo literal"), new("127.0.0.1", 8080, 80));
 
     [Fact]
-    public async Task ReleaseLockRefusesProductionBeforeNativeFactory()
+    public async Task NotQualifiedRefusesBeforeNativeFactory()
     {
         var factories = 0;
         var result = await OrdinaryContainerRunExecutor.RunAsync(
@@ -21,8 +21,13 @@ public sealed class OrdinaryContainerRunExecutorTests
             new AdvancingTimeProvider(), default);
 
         Assert.Equal(OrdinaryContainerRunOutcome.NotQualified, result.Outcome);
-        Assert.Equal(OrdinaryRunQualification.NotQualified, OrdinaryRunRelease.Production);
         Assert.Equal(0, factories);
+    }
+
+    [Fact]
+    public void ProductionQualificationIsEnabled()
+    {
+        Assert.Equal(OrdinaryRunQualification.Qualified, OrdinaryRunRelease.Production);
     }
 
     [Theory]

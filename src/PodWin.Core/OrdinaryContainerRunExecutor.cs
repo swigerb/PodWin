@@ -45,7 +45,7 @@ public enum OrdinaryRunQualification
 
 public static class OrdinaryRunRelease
 {
-    public static OrdinaryRunQualification Production => OrdinaryRunQualification.NotQualified;
+    public static OrdinaryRunQualification Production => OrdinaryRunQualification.Qualified;
 }
 
 public interface IOrdinaryRunNativeSession

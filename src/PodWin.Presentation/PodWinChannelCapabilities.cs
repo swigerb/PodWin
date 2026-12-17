@@ -20,8 +20,10 @@ public sealed class PodWinChannelCapabilities
         SupportsContainerRun = supportsContainerRun;
     }
 
-    public static PodWinChannelCapabilities Direct { get; } = new(RuntimeChannel.Direct);
-    public static PodWinChannelCapabilities Store { get; } = new(RuntimeChannel.Store);
+    public static PodWinChannelCapabilities Direct { get; } =
+        new(RuntimeChannel.Direct, supportsContainerRun: true);
+    public static PodWinChannelCapabilities Store { get; } =
+        new(RuntimeChannel.Store, supportsContainerRun: true);
 
     public RuntimeChannel Channel { get; }
     public string LegacyOwnedSessionName => Channel == RuntimeChannel.Direct ? "PodWin" : "PodWinStore";

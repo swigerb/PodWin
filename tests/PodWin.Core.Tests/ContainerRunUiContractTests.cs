@@ -4,7 +4,7 @@ using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
-// Structural pins for the Run form dialog and its smoke-only host wiring.
+// Structural pins for the Run form dialog and its production host wiring.
 public sealed class ContainerRunUiContractTests
 {
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
@@ -389,6 +389,7 @@ public sealed class ContainerRunUiContractTests
         Assert.Contains("SessionState.Running", ready, StringComparison.Ordinal);
         Assert.Contains("owner.Target == model.Target", ready, StringComparison.Ordinal);
         Assert.Contains("model.Target == connectedSession", ready, StringComparison.Ordinal);
+        Assert.DoesNotContain("#if PODWIN_UI_SMOKE", ready, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -405,6 +406,8 @@ public sealed class ContainerRunUiContractTests
             StringComparison.Ordinal);
         Assert.Contains("channelCapabilities.SupportsContainerRun",
             Method(main, "private ContainerRunViewModel CreateContainerRunViewModel("), StringComparison.Ordinal);
+        Assert.True(PodWinChannelCapabilities.Direct.SupportsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Store.SupportsContainerRun);
     }
 
     [Fact]

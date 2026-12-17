@@ -199,7 +199,7 @@ public sealed class ContainerRunViewModelTests
     }
 
     [Fact]
-    public void ChannelCapabilityIsAdditiveAndSourceCompatible()
+    public void ChannelCapabilityIsAdditiveAndProductionPresetsExposeRun()
     {
         var existing = new PodWinChannelCapabilities(RuntimeChannel.Direct, true);
         var run = new PodWinChannelCapabilities(RuntimeChannel.Direct, false, true);
@@ -208,6 +208,10 @@ public sealed class ContainerRunViewModelTests
         Assert.False(existing.SupportsContainerRun);
         Assert.True(run.SupportsContainerRun);
         Assert.True(run.ShowsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Direct.SupportsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Direct.ShowsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Store.SupportsContainerRun);
+        Assert.True(PodWinChannelCapabilities.Store.ShowsContainerRun);
     }
 
     private static ContainerRunViewModel Create(bool available = true) =>
