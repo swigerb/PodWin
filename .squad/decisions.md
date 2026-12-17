@@ -901,6 +901,39 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Release state.** `v1.5.0` (`8cdeb94d`) has a verified draft release (id 485736772, 18 assets). Publishing it, and marking it latest (which makes it the Direct update target), is owner-only.
 - **Tag identity.** Release tags use `Brian Swiger <support@podwin.app>` (or another `@podwin.app` address) as the tagger, never a personal address.
 
+### 2026-12-16: #288 slice A landed: Direct docs state only what the repository has verified
+
+**By:** Squad coordinator (independent exact-head review: Ripley approved with non-blocking notes, 0 blockers)
+**Status:** Accepted. Slice A of the #288 re-scope; slice B is open.
+
+- **What changed.** Author Brett, one docs commit integrated into dev as `6aadec87` (patch-id `8cd88c0512f447e93c912a26ba8554226eba36b8`, equal to the reviewed head). `README.rst`, `docs/user-guide.rst` and `docs/distribution/direct-release-runbook.rst` now describe the optional unsigned Velopack Setup and Portable assets for x64 and Arm64 on GitHub Releases, say that Windows SmartScreen may warn and that the Store is the supported channel, and no longer promise `winget install MightyB.PodWin` or tell maintainers to run `tools\New-WingetManifest.ps1`. `WingetManifestContractTests` pins the new wording and the retirement of the community WinGet path.
+- **Coordinator finding.** The first draft (`ad90a4fe`) claimed hands-on Direct x64 verification that the repository does not record and used internal "Slice B" wording in the runbook; Brett amended both before review.
+- **Review trail.** Ripley reviewed the exact head and approved with non-blocking notes: identity, trailer and patch-id correct, no email address in the diff, repository evidence for every new statement, full Core 8,303/8,303, three prose mutations each made the new assertions fail, and docutils reported no new RST warnings.
+- **Open (non-blocking).** Restore the dropped msstore-error assertions in the pins, consider an optional Portable sentence, and fix the stale "WinGet submission action" line at the top of the runbook. Slice B (retire `publish-winget.yml` and its nine-workflow link pin, `winget/manifests/**`, `tools/New-WingetManifest.ps1` and `WingetManifestContractTests`) waits for the owner's confirmation on #288.
+- **Evidence boundary.** Prose and source-contract tests only. No Direct installer was run, and no Direct Arm64 hands-on verification is recorded.
+
+### 2026-12-16: #223 first fixes landed: owned-session harness and consent Close focus
+
+**By:** Squad coordinator (independent exact-head reviews: Ripley and Lambert approved with non-blocking notes, 0 blockers; the first full dispatch then showed one fix incomplete)
+**Status:** Accepted with a known gap
+
+- **What changed.** Author Ash, three commits integrated into dev as `a8bf30e4` (harness: `-OwnedSession` no longer expects the Reconnect consent on a fresh fixture; patch-id `e65a256ce7ebba7ca8250f4576d5d0f520bc18be`), `6661f973` (product: `ContentDialogPresenter` retries the initial Close focus after layout; patch-id `858aeadd7ac384fba336eff318cba2536f279247`) and `94e52fe5` (source pin for the create-consent focus; patch-id `2177ac270ab99de7d2949334eb35a17b27f52eca`).
+- **Review trail.** Ripley: full Core 8,305/8,305, Debug and NativeSmoke `-warnaserror` builds clean, six pin mutations caught. Lambert: 59 focused tests, the Close default and user-input detachment intact. Both said the ARM64 root cause is unproven (foreground contention fits equally) and that the removed Reconnect native assertions are acceptable only if tracked. #304 re-asserts that consent natively in a retained-reusable scenario; #305 bounds the retry, adds behavioral pins and discriminating ARM64 diagnostics.
+- **Dispatch result.** Run 49972327975 on dev `533975e2`: `-AgentOperationConsent` passed on x64 and ARM64, which neither proves nor needs the presenter change. `-OwnedSession` still failed on both: the journey kept an earlier wait for `OwnedSessionStatusText`, an element the presenter collapses while the session is idle. Ripley's review assumed that wait was resolved; it was not.
+- **Open.** Finish `-OwnedSession`; #304; #305. ARM64 `-Maximize` and the earlier ARM64 consent and inventory timeouts remain unexplained.
+- **Evidence boundary.** Hosted native smoke uses the fake runtime only; no real WSLc, Narrator or physical ARM64 evidence.
+
+### 2026-12-16: #293 S2 landed: native smoke runs every scenario and keeps diagnostics
+
+**By:** Squad coordinator (independent exact-head review: Ripley approved all seven commits with non-blocking notes, 0 blockers)
+**Status:** Accepted
+
+- **What changed.** Author Dallas, seven commits integrated into dev as `6b81497d` (retain diagnostics), `c3cec6dc` (complete all scenarios), `e1e6f609` (pin the workflow), `94de29d2` (complete failure records), `7c0d33bf` (constrain timeout diagnostics), `f49aaec4` (label the wait-timeout details as the most recent timeout; patch-id `15df3b901d307f348064becdff3c20bd13919b8e`) and `533975e2` (do not fail the job when the upload is impossible on a private repository, consistent with the other uploads; patch-id `51e3f41d82c611d6bf3c682ee7adb8883f87af76`). Each native-smoke architecture now runs every scenario even after a failure, prints one `NativeSmokeSummary; Scenario=...; Result=...` line per scenario, fails once at the end, and uploads `native-smoke-diagnostics-<arch>` (redacted failure records and evidence PNGs, 14 days).
+- **Coordinator finding.** A handled `Wait-ForUi` timeout (for example in `tools\Test-Startup.SessionFlyoutFit.ps1`) could be reported as the cause of a later failure; `f49aaec4` stamps the details with the time of the most recent timeout.
+- **Review trail.** Ripley: nine mutations caught, full Core 8,317/8,317 at the fifth commit, focused 111/111 at the head. Non-blocking notes: the UI Automation walk is unbounded, `Condition` duplicates `Description`, the 18-minute step budget is at risk only if nearly all scenarios fail, and the evidence PNGs need a privacy recheck if the job ever moves to a self-hosted runner.
+- **Dispatch result.** Run 49972327975 proved the change: 19 scenarios and 19 summary lines per architecture, with both artifacts uploaded. It exposed four deterministic failures on both architectures (`-OwnedSession`, `-Volumes`, `-UnknownArchitecture`, `-LargeInventory -MinimumSize`) plus an ARM64-only `-Maximize` failure, and showed `-AgentOperationConsent` and `-ContainerRun` passing on both. The observed-element list is the first 32 elements in document order, mostly shell chrome, so a follow-up makes it page-aware and bounded.
+- **Evidence boundary.** Hosted fake-runtime smoke only; no real WSLc, Narrator or physical ARM64 run.
+
 ## Governance
 
 - All meaningful changes require team consensus
