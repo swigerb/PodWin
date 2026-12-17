@@ -2696,6 +2696,15 @@ public sealed class DocsContractTests
         Assert.Contains(
             "A push to ``dev`` that changes ``wack.yml`` or the WACK tools validates the latest published release's upload",
             store);
+        Assert.Contains(
+            "Do not push changes to ``wack.yml``, ``tools\\Test-StoreUpload.ps1``, ``tools\\Test-WackEvidence.ps1``, ``tools\\Test-StorePayload.ps1`` or ``tools\\Invoke-WackValidation.ps1`` on ``dev`` while the release is deleted, unpublished or still a draft",
+            store);
+        Assert.Contains(
+            "With no published release, the push-mode run fails closed",
+            store);
+        Assert.Contains(
+            "With an older published release, the push-mode run tests that release's upload",
+            store);
         Assert.DoesNotContain("published or draft release tag", store);
     }
 
