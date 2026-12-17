@@ -93,6 +93,23 @@ public sealed class WackValidationTests
         Assert.Empty(result.InformationalTestNames);
     }
 
+    [Theory]
+    [InlineData("General metadata correctness", "WARNING")]
+    [InlineData("General metadata correctness", "NOT RUN")]
+    [InlineData("Blocked executables", "WARNING")]
+    [InlineData("Blocked executables", "NOT RUN")]
+    public async Task ReportParserDoesNotWaiveNonFailResultForOptionalKnownFinding(
+        string name,
+        string testResult)
+    {
+        ParseResult result = await ParseAsync(Report(
+            new TestResult("39", name, testResult, true)));
+
+        Assert.Equal("FAIL", result.Verdict);
+        Assert.Equal([name], result.FailedTestNames);
+        Assert.Empty(result.InformationalTestNames);
+    }
+
     [Fact]
     public async Task ReportParserDoesNotWaiveNonOptionalKnownFinding()
     {
@@ -247,6 +264,20 @@ public sealed class WackValidationTests
             .ReplaceLineEndings("\n");
 
         AssertSafetyGuards(script);
+    }
+
+    [Fact]
+    public void ScriptRequiresExpectedVersionInCi()
+    {
+        string script = SourceTree.Read(@"tools\Invoke-WackValidation.ps1")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "if ([string]::IsNullOrWhiteSpace($ExpectedVersion) -and -not $AllowOutsideCi) {\n" +
+            "        throw 'ExpectedVersion is required in CI.'\n" +
+            "    }",
+            script,
+            StringComparison.Ordinal);
     }
 
     [Fact]

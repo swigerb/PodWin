@@ -85,6 +85,21 @@ public sealed class WackEvidenceTests
         await AssertFailsAsync(fixture, $"{architecture}-wack.xml");
     }
 
+    [Theory]
+    [InlineData("x64", "arm64")]
+    [InlineData("arm64", "x64")]
+    public async Task ReportNameMustMatchPackageArchitecture(
+        string architecture,
+        string otherArchitecture)
+    {
+        using var fixture = new Fixture();
+        fixture.SetReportName(
+            architecture,
+            $"{otherArchitecture}-wack.xml");
+
+        await AssertFailsAsync(fixture, $"does not name {architecture}-wack.xml");
+    }
+
     [Fact]
     public async Task TamperedUploadHashFailsClosed()
     {
@@ -262,6 +277,18 @@ public sealed class WackEvidenceTests
 
         public string ReportPath(string architecture)
             => Path.Combine(EvidenceDirectory, $"{architecture}-wack.xml");
+
+        public void SetReportName(string architecture, string reportName)
+        {
+            JsonObject summary = JsonNode.Parse(File.ReadAllText(SummaryPath))!.AsObject();
+            JsonObject package = summary["packages"]!
+                .AsArray()
+                .OfType<JsonObject>()
+                .Single(value =>
+                    value["architecture"]!.GetValue<string>() == architecture);
+            package["report"] = $@"D:\agent\wack-evidence\{reportName}";
+            File.WriteAllText(SummaryPath, summary.ToJsonString());
+        }
 
         private static JsonArray JsonArray(IEnumerable<string> values)
             => new(values.Select(value => JsonValue.Create(value)).ToArray());

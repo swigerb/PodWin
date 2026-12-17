@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       version:
-        description: Store package version (Major.Minor.Build.Revision)
+        description: SemVer or four-part Store version
         required: true
         type: string
       source_ref:

@@ -20,6 +20,10 @@ public sealed class WackWorkflowContractTests
         Assert.Contains("run_id:", workflow, StringComparison.Ordinal);
         Assert.Contains("artifact_name:", workflow, StringComparison.Ordinal);
         Assert.Contains(
+            "description: SemVer or four-part Store version",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
             "description: Published release tag whose Store release assets are tested",
             workflow,
             StringComparison.Ordinal);
@@ -133,6 +137,26 @@ public sealed class WackWorkflowContractTests
         Assert.NotEmpty(evidence);
         Assert.Contains("if: always()", evidence, StringComparison.Ordinal);
         Assert.Contains("retention-days: 14", evidence, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WackStepPassesTheResolvedExpectedVersion()
+    {
+        string workflow = Wack();
+        string step = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Run WACK against the extracted x64 and ARM64 packages.*?(?=^      - name:)")
+            .Value;
+
+        Assert.NotEmpty(step);
+        Assert.Contains(
+            "VERSION: ${{ steps.source.outputs.version }}",
+            step,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "-ExpectedVersion $env:VERSION",
+            step,
+            StringComparison.Ordinal);
     }
 
     [Fact]
