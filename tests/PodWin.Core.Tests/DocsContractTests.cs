@@ -2696,7 +2696,8 @@ public sealed class DocsContractTests
         Assert.Contains("docs/user-guide.rst", readme);
         Assert.Contains("docs/development.rst", readme);
         Assert.Contains("Each sandbox has a cumulative output budget counted in bytes of returned", readme);
-        Assert.Contains("* Signed Direct releases.", readme);
+        Assert.Contains("* ARM64 Direct lifecycle qualification.", readme);
+        Assert.DoesNotContain("* Signed Direct releases.", readme);
         Assert.DoesNotContain("Signed releases and a Microsoft Store listing.", readme);
         Assert.DoesNotContain("Arm64 runtime support", readme);
         Assert.DoesNotContain("Native ARM64 support", readme);

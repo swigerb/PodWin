@@ -94,6 +94,7 @@ workflow refuses to modify a published release.
 Not covered
 -----------
 
-Authenticode signing (#73), WinGet (#94), and Store (#80) remain separate.
+Authenticode signing (#73) is out of scope. Microsoft Store certification (#80)
+remains separate.
 Update authenticity is covered by ``update-authenticity.rst`` and is required
 before a Direct release is published.

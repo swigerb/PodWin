@@ -16,7 +16,7 @@ public sealed class WorkflowHardeningContractTests
     [Fact]
     public void AllNineWorkflowsAreLinked() =>
         Assert.Equal(
-            ["artifact-retention.yml", "build-and-test.yml", "publish-winget.yml", "release.yml",
+            ["artifact-retention.yml", "build-and-test.yml", "release.yml",
              "squad-heartbeat.yml", "squad-issue-assign.yml", "squad-triage.yml",
              "store-publish.yml", "sync-squad-labels.yml", "wack.yml"],
             WorkflowText.Files);

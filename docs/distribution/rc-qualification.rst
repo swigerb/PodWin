@@ -222,7 +222,7 @@ Direct channel prerequisites
   **Evidence:** Sanitized approval-policy and environment configuration.
 
 - [ ] **Choose Direct hosting and publisher identity.**
-  **Do:** Choose the hosting provider and domain, select the Direct or WinGet
+  **Do:** Confirm GitHub Releases as the hosting provider, select the Direct
   publisher display name, and establish the anonymous update-artifact endpoint.
   **Where:** Hosting configuration and distribution accounts.
   **Evidence:** Live endpoint or decision record and approved publisher identity.

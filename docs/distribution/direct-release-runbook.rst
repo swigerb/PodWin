@@ -1,9 +1,10 @@
-Authenticated Direct release
-============================
+Unsigned Velopack GitHub release
+================================
 
-This runbook prepares a public authenticated Direct (Velopack) release. Every release,
-tag, visibility, signing, Store submission, and WinGet submission action is
-owner-only. No agent performs those actions.
+This runbook prepares optional unsigned Velopack Setup and Portable assets for
+x64 and ARM64 on GitHub Releases. Every release, tag, visibility, and Store
+submission action is owner-only. No agent performs those actions. The
+Microsoft Store remains the supported public channel.
 
 Choose the public host
 ----------------------
@@ -15,36 +16,24 @@ then publish the GitHub release and assets at:
 
 ``https://github.com/swigerb/PodWin/releases/download/v<version>/<asset>``
 
-Option B remains supported but was not selected. It would keep
-``swigerb/PodWin`` private and use a public binaries-only repository such as
-``swigerb/podwin-releases``. That would require rebuilding with:
+For ``release.yml``, ``PODWIN_UPDATE_REPOSITORY_URL`` defaults to
+``https://github.com/swigerb/PodWin``. Do not override it for a release without
+a separate owner decision and reviewed build evidence. Repository URLs require
+the exact ``https://github.com/<owner>/<repo>`` form. Builds reject other
+schemes, hosts, query strings, trailing slashes, and nested paths. Store
+packages exclude Velopack and do not use this property.
 
-.. code-block:: powershell
+Update-manifest signing and SmartScreen
+---------------------------------------
 
-   "-p:PodWinUpdateRepositoryUrl=https://github.com/swigerb/podwin-releases"
-
-For ``release.yml``, set the optional repository variable
-``PODWIN_UPDATE_REPOSITORY_URL`` before a tag build. Its default is
-``https://github.com/swigerb/PodWin``. Option B assets cannot be attached to the
-private PodWin release feed. The owner must transfer the verified binaries and
-signed update manifests to the public binaries-only release instead.
-
-Both choices require the exact ``https://github.com/<owner>/<repo>`` form.
-Builds reject other schemes, hosts, query strings, trailing slashes, and nested
-paths. Store packages exclude Velopack and do not use this property.
-
-Signing and SmartScreen
------------------------
-
-Manifest signing is mandatory. ``sign-update-manifests`` uses the protected
+Update-manifest signing is mandatory. ``sign-update-manifests`` uses the protected
 ``direct-release`` environment and signs one whole-package manifest per
 architecture with the pinned P-256 trust authority. Only public keys are stored
 in this repository.
 
-Authenticode is separate and remains defense in depth. Before publishing, decide
-whether the final ``PodWin.exe``, ``Update.exe``, and both ``Setup.exe`` files
-will be signed. An unsigned executable can show a Windows SmartScreen prompt.
-Signing is not an immediate SmartScreen-reputation guarantee. Do not bypass
+The executables and Setup and Portable assets are not Authenticode-signed. An
+unsigned executable can show a Windows SmartScreen warning. Update-manifest
+signing is not an immediate SmartScreen-reputation guarantee. Do not bypass
 SmartScreen or distribute a bypass instruction.
 
 Publish a tagged release by hand
@@ -66,8 +55,8 @@ below are the Velopack 1.2.161 output names for ``win-x64`` and ``win-arm64``:
 * ``release-notes-win-x64.md``
 * ``release-notes-win-arm64.md``
 
-For option A, run these owner-only commands from PowerShell after the source
-commit is on ``main``:
+Run these owner-only commands from PowerShell after the source commit is on
+``main``:
 
 .. code-block:: powershell
 
@@ -82,7 +71,7 @@ commit is on ``main``:
        '```'
    ) | Set-Content "$root\release-notes-final.md" -Encoding utf8
 
-   gh release create "v$version" --repo swigerb/PodWin --verify-tag `
+   gh release create "v$version" --repo swigerb/PodWin --verify-tag --draft `
        --title "PodWin $version" --notes-file "$root\release-notes-final.md"
 
    $assets = @(
@@ -104,18 +93,16 @@ commit is on ``main``:
    }
 
 The ``--verify-tag`` guard requires the owner-created version tag to exist.
-Verify all asset names in the GitHub UI and confirm that the pasted
-``SHA256SUMS`` block contains the two ``Setup.exe`` and two full-package hashes.
-For option B, replace the repository in the commands and paste the same checksums
-in that repository's release. The binaries must come from a build that embeds
-that same public repository URL.
+Review the draft, verify all asset names in the GitHub UI, and confirm that the
+pasted ``SHA256SUMS`` block contains the two ``Setup.exe`` and two full-package
+hashes before publishing the release.
 
 Tag-driven alternative
 ----------------------
 
-After the Actions artifact quota is restored, the owner can use
-``.github\workflows\release.yml``. Create and push the version tag on the reviewed
-``main`` commit. The workflow derives the version from the tag, passes the optional
+The owner can also use ``.github\workflows\release.yml``. Create and push the
+version tag on the reviewed ``main`` commit. The workflow derives the version
+from the tag, passes the optional
 ``PODWIN_UPDATE_REPOSITORY_URL`` variable, builds both RIDs, runs vpk 1.2.161,
 checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, signs and re-verifies both
 channel manifests, and creates one draft release. It never publishes.
@@ -159,34 +146,13 @@ release, the expected result is no newer version. Confirm that the app reaches
 the ``podwin-update.<rid>.json`` endpoint and does not report an unavailable
 feed. After publishing a strictly newer version, confirm that PodWin verifies
 and offers that version before the restart consent. PodWin 1.1.0 cannot use
-these authenticated updates because the old, unsigned feed is no longer
+these signed-manifest updates because the old, unsigned feed is no longer
 published; those clients require a manual reinstall.
 
-WinGet
-------
+Microsoft Store installation
+----------------------------
 
-Microsoft Store type is not valid in the community manifest schema. The requested
-``InstallerType: msstore`` and ``MSStoreProductIdentifier: 9P48Q1CXZ8KH``
-attempt was run with ``winget validate --manifest``. The exact result was:
-
-.. code-block:: text
-
-   Manifest validation failed.
-   Manifest Error: Schema Error. [Schema validation failed.
-   Error context: <root>[InstallerType] Description: Failed to match against any enum values.
-   Error context: <root> Description: Failed to validate against schema associated with property name 'InstallerType'.
-   Error context: <root>[Installers][0][InstallerType] Description: Failed to match against any enum values.
-   Error context: <root>[Installers][0] Description: Failed to validate against schema associated with property name 'InstallerType'.
-   Error context: <root>[Installers][0] Description: Missing required property 'InstallerSha256'.
-   Error context: <root>[Installers][0] Description: Missing required property 'InstallerUrl'.
-   Error context: <root>[Installers] Description: Failed to validate item #0 in array.
-   Error context: <root> Description: Failed to validate against schema associated with property name 'Installers'.
-   ] File: MightyB.PodWin.installer.yaml
-   Manifest Warning: Unknown field. [MSStoreProductIdentifier]
-   Manifest Error: Field value is not supported. [InstallerType] Value: msstore
-
-WinGet can already install the Microsoft Store build through WinGet's built-in
-``msstore`` source, without a community manifest:
+Install the supported Microsoft Store build through the Store source:
 
 .. code-block:: powershell
 
@@ -194,12 +160,9 @@ WinGet can already install the Microsoft Store build through WinGet's built-in
 
 ``winget search PodWin --source msstore`` lists ``PodWin 9P48Q1CXZ8KH``, and
 ``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
-This route serves the current Store-certified version. Community
-``winget-pkgs`` distribution for the Direct (Velopack) build is retired.
-Use the public GitHub Release Velopack ``Setup.exe`` files for x64 and ARM64
-without a community manifest. The checked-in ``1.1.0`` and ``1.2.1`` manifests
-and the community-submission tooling are retained in the repository until
-a follow-up change tracked in #288 removes them.
+This route serves the current Store-certified version. The optional unsigned
+Velopack ``Setup.exe`` and Portable assets for x64 and ARM64 are available
+separately on GitHub Releases; Windows SmartScreen may warn.
 
 Microsoft Store 1.5.0
 ---------------------
@@ -211,5 +174,5 @@ ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
 ``store-submission-runbook.rst``. In Partner Center, create the 1.5.0 submission,
 replace the package, review the listing and release notes, and submit manually.
-Microsoft signs the Store package after certification; this is not the Direct
-signing decision.
+Microsoft signs the Store package after certification, separately from Direct
+update-manifest signing.
