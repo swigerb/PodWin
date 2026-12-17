@@ -26,7 +26,7 @@ Examina el inventario local de imágenes y los detalles de estas. Extrae una ima
 Desde la página Images, inicia un contenedor desde una imagen local. Run abre un formulario y te pide revisar y confirmar antes de iniciar nada.
 
 REDES Y VOLÚMENES
-Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución. Examina el inventario y los detalles de volúmenes de solo lectura, con los valores redactados de forma predeterminada. PodWin no puede crear, quitar ni reclamar volúmenes.
+Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución. Examina el inventario y los detalles de los volúmenes y elimina los volúmenes no utilizados con consentimiento; los valores aparecen redactados de forma predeterminada. Volume Delete utiliza la ruta de la CLI y requiere Windows 11 24H2 (compilación 26100) o posterior, y el cliente WSLc 3.0.3 o posterior. PodWin no puede crear volúmenes, quitar volúmenes en uso, forzar la eliminación de volúmenes, limpiar volúmenes ni reclamar espacio en VHDX o del disco.
 
 AGENT SANDBOXES
 Un servidor MCP local integrado expone cuatro herramientas para agentes locales de programación con inteligencia artificial. Agent Sandboxes utiliza contenedores privados de sesiones WSLc con la red desactivada. El servidor MCP está desactivado de forma predeterminada. Selecciona Enable MCP for this launch; PodWin pregunta "Enable agent MCP for this launch?" y requiere "Enable for this launch"; la habilitación solo se aplica a esa ejecución. Cada solicitud de creación, ejecución o destrucción requiere una confirmación nueva. PodWin nunca considera que una solicitud de agente sea consentimiento del usuario y no realiza sondeos en segundo plano. Se rechaza un sidecar que se ejecute con una cuenta o elevación de Windows diferente y devuelve "PodWin refused this MCP sidecar." Kill Switch detiene una sandbox exacta con un solo clic y sin cuadro de diálogo de confirmación. El aislamiento no ha sido cualificado de forma independiente; no se declara un aislamiento seguro ni bytes reclamados.
@@ -53,8 +53,8 @@ Consulta registros limitados con Follow, incluido WSLc 3.0.5
 Abre puertos loopback publicados en el navegador predeterminado
 Examina inventarios y detalles locales de imágenes OCI, extrae con consentimiento o inicia una imagen local con revisión y confirmación
 Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución
-Examina inventarios y detalles de volúmenes con datos sensibles redactados
-Mantiene intacto el inventario de volúmenes en solo lectura
+Examina inventarios y detalles de volúmenes y elimina volúmenes no utilizados con consentimiento
+No permite crear volúmenes, quitar volúmenes en uso, forzar su eliminación, limpiar ni reclamar espacio
 Expone cuatro herramientas MCP para Agent Sandboxes privados sin acceso a red
 Mantiene el servidor MCP desactivado y exige consentimiento
 Exige confirmación nueva para crear, ejecutar y destruir con MCP; las solicitudes de agentes nunca otorgan permiso

@@ -1188,6 +1188,82 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void LocalizedStoreVolumeTextMatchesDeleteContract()
+    {
+        var locales = new[]
+        {
+            new
+            {
+                File = "de-DE.md",
+                DeletePhrase = "ungenutzte Volumes",
+                FeatureDelete = "Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes mit Zustimmung",
+                FeatureLimits = "Biete keine Volume-Erstellung",
+                StaleDescription = "PodWin kann keine Volumes erstellen, entfernen oder zurückfordern.",
+                StaleFeature = "Halte das Volumeinventar schreibgeschützt und unverändert",
+                StaleVolumePhrase = "schreibgeschützte Volume"
+            },
+            new
+            {
+                File = "es-ES.md",
+                DeletePhrase = "volúmenes no utilizados",
+                FeatureDelete = "Examina inventarios y detalles de volúmenes y elimina volúmenes no utilizados con consentimiento",
+                FeatureLimits = "No permite crear volúmenes",
+                StaleDescription = "PodWin no puede crear, quitar ni reclamar volúmenes",
+                StaleFeature = "Mantiene intacto el inventario de volúmenes en solo lectura",
+                StaleVolumePhrase = "volúmenes de solo lectura"
+            },
+            new
+            {
+                File = "fr-FR.md",
+                DeletePhrase = "volumes inutilisés",
+                FeatureDelete = "Parcourir les inventaires et détails des volumes et supprimer les volumes inutilisés avec consentement",
+                FeatureLimits = "Ne pas proposer la création de volumes",
+                StaleDescription = "PodWin ne peut pas créer, supprimer ou récupérer des volumes",
+                StaleFeature = "Conserver l'inventaire des volumes en lecture seule et intact",
+                StaleVolumePhrase = "volumes en lecture seule"
+            },
+            new
+            {
+                File = "ja-JP.md",
+                DeletePhrase = "未使用のボリューム",
+                FeatureDelete = "ボリュームのインベントリと詳細を参照し、同意を得て未使用のボリュームを削除",
+                FeatureLimits = "ボリュームの作成",
+                StaleDescription = "PodWinはボリュームを作成、削除、再利用できません",
+                StaleFeature = "ボリュームインベントリを読み取り専用かつ完全な状態で維持",
+                StaleVolumePhrase = "ボリュームのインベントリと詳細は読み取り専用"
+            }
+        };
+
+        foreach (var locale in locales)
+        {
+            var raw = Read("store-submission", locale.File);
+            var description = FirstTextBlock(raw, "## Description");
+            var features = TextLines(FirstTextBlock(raw, "## Feature bullets"));
+
+            Assert.Contains(locale.DeletePhrase, description);
+            Assert.Contains(locale.FeatureDelete, features);
+            Assert.Contains(features, feature =>
+                feature.Contains(locale.FeatureLimits, StringComparison.Ordinal));
+            var volumeDescriptionLine = description
+                .Split('\n')
+                .Single(line => line.Contains(locale.DeletePhrase, StringComparison.Ordinal));
+            Assert.Contains("Volume Delete", volumeDescriptionLine);
+            Assert.Contains("24H2", volumeDescriptionLine);
+            Assert.Contains("26100", volumeDescriptionLine);
+            Assert.Contains("3.0.3", volumeDescriptionLine);
+            Assert.DoesNotContain(locale.StaleDescription, description);
+            Assert.DoesNotContain(locale.StaleFeature, features);
+            Assert.DoesNotContain(locale.StaleVolumePhrase, description);
+
+            Assert.True(description.Length <= 10_000,
+                $"{locale.File} Description has {description.Length} characters.");
+            foreach (var feature in features)
+                Assert.True(feature.Length <= 200,
+                    $"{locale.File} feature exceeds 200 characters: {feature}");
+        }
+    }
+
+    [Fact]
     public void TroubleshootingSeparatesOffAndOnByPolicyForStoreStartup()
     {
         const string onByPolicy =

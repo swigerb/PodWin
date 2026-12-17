@@ -26,7 +26,7 @@ Durchsuche das lokale OCI-Imageinventar und die Imagedetails. Übertrage ein OCI
 Starte auf der Seite „Images“ einen Container aus einem lokalen Image. Run öffnet ein Formular und fordert dich auf, die Eingaben zu prüfen und zu bestätigen, bevor etwas startet.
 
 NETZWERKE UND VOLUMES
-Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung. Durchsuche schreibgeschützte Volumeinventare und -details; Werte werden standardmäßig geschwärzt. PodWin kann keine Volumes erstellen, entfernen oder zurückfordern.
+Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung. Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes; Werte werden standardmäßig geschwärzt. Volume Delete verwendet die CLI-Route und erfordert Windows 11 24H2 (Build 26100) oder höher sowie den WSLc-Client 3.0.3 oder höher. PodWin kann keine Volumes erstellen, verwendete Volumes entfernen, Volumes erzwungen entfernen, Volumes bereinigen oder VHDX- bzw. Datenträgerspeicherplatz zurückfordern.
 
 AGENT SANDBOXES
 Ein integrierter lokaler MCP-Server stellt vier Tools für lokale KI-Coding-Agents bereit. Agent Sandboxes verwenden private WSLc-Sitzungscontainer mit deaktivierter Netzwerkfunktion. Der MCP-Listener ist standardmäßig ausgeschaltet. Wähle Enable MCP for this launch; PodWin fragt dann "Enable agent MCP for this launch?" und verlangt "Enable for this launch"; die Aktivierung gilt nur für diesen Start. Jede Erstellungs-, Ausführungs- und Löschanfrage erfordert eine neue Zustimmung. PodWin behandelt eine Agentenanforderung niemals als Benutzereinwilligung und führt kein Hintergrund-Polling durch. Ein Sidecar unter einem anderen Windows-Konto oder mit anderer Berechtigungsstufe wird mit "PodWin refused this MCP sidecar." abgewiesen. Kill Switch beendet eine genaue Sandbox mit einem Klick und ohne Bestätigungsdialog. Die Isolation wurde nicht unabhängig qualifiziert; weder sichere Isolation noch zurückgewonnene Bytes werden behauptet.
@@ -53,8 +53,8 @@ Zeige begrenzte Containerprotokolle mit Follow an, einschließlich WSLc 3.0.5
 Öffne veröffentlichte Loopback-Ports im Standardbrowser
 Durchsuche lokale OCI-Imageinventare und Details, übertrage mit Zustimmung oder starte ein lokales Image nach Prüfung und Bestätigung
 Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung
-Durchsuche schreibgeschützte Volumeinventare und -details mit standardmäßig geschwärzten Werten
-Halte das Volumeinventar schreibgeschützt und unverändert
+Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes mit Zustimmung
+Biete keine Volume-Erstellung, kein Entfernen verwendeter Volumes, kein erzwungenes Entfernen, keine Bereinigung und keine Rückgewinnung an
 Stelle vier MCP-Tools für private Agent Sandboxes mit deaktiviertem Netzwerk bereit
 Halte den MCP-Listener standardmäßig ausgeschaltet und verlange Zustimmung
 Verlange neue Bestätigung für MCP create, execute und destroy; Agentenanforderungen erteilen nie Berechtigung
