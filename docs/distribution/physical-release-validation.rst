@@ -15,17 +15,17 @@ There are two phases:
   package from the GitHub release in Windows Developer Mode. The package is
   named ``PodWin.App_<version>_x64.msix`` or
   ``PodWin.App_<version>_arm64.msix`` and its release SHA-256 is listed in
-  ``SHA256SUMS-store.txt``. This proves the exact Store-build package,
+  ``SHA256SUMS-store.txt``. This   proves the exact Store-build package,
   installation, launch, capability reporting, and a real WSLc journey. It does
   not prove Microsoft Store certification or signing.
 * **Phase B - post-certification:** install the Microsoft-signed Store package
-  with ``winget install --id 9P48Q1CXZ8KH --source msstore``. This proves the
+  from the Microsoft Store listing for MightyB.PodWin. This proves the
   certified Store package and Store identity. It does not prove the unsigned
   package or replace WACK, Partner Center, or owner-only submission evidence.
 
-Both phases use the Store build. About must show the Store channel and the
-running architecture. Direct Velopack ``Setup.exe`` assets are out of scope
-unless the owner separately asks for them.
+Both phases use the Store build. Record the Store channel in Settings > About
+and record architecture separately with ``Get-AppxPackage`` or Environment
+diagnostics.
 
 Draft GitHub releases are not visible to Scout. The owner or coordinator gives
 Scout the exact package files and SHA-256 values in a per-release file.
@@ -49,10 +49,16 @@ Read this whole document first. A human is watching and must approve each consen
    except those the human watcher explicitly approves in this procedure.
 4. Use one install source at a time. The Store copy and a registered unsigned
    MSIX share package identity ``MightyB.PodWin``. Remove one before installing
-   the other.
+   the other. Before removal, confirm the existing package name, architecture,
+   version, and source or install location. Do not infer that a setting is
+   missing or that a copy is safe to remove merely from app settings; check
+   the package registration directly.
 5. Stop and ask the human watcher about anything unexpected, including an
    unknown outcome, a retained item without a matching fixture name, or an
    operation that continues outside PodWin's consent dialog.
+   The stop rule is: if the retained session name shown in the Reconnect
+   confirmation is not ``podwin-qual-<arch>``, STOP and ask the watcher; do not
+   reconnect and do not terminate.
 6. No secrets, tokens, environment values, container logs, inspect payloads, account names, or private identifiers belong in the report or screenshots.
 7. Stop at an IT-policy block. Record ``Fail`` or ``Not run`` and do not retry.
 8. Never turn ``Skip`` into ``Pass``. Never retry silently.
@@ -101,7 +107,8 @@ If makeappx.exe is not found, record the Phase A install as Not run. The
 human watcher decides whether to install the Windows SDK; Scout installs
 nothing on its own.
 
-If a Microsoft Store copy is registered, remove it first:
+If a Microsoft Store copy is registered, the human watcher must approve removal
+and it must be removed first:
 
 .. code-block:: powershell
 
@@ -124,11 +131,9 @@ Install the package as the current user:
 Phase B: Microsoft-signed Store package
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-After Microsoft certification, install from the Store with:
-
-.. code-block:: powershell
-
-   winget install --id 9P48Q1CXZ8KH --source msstore
+After Microsoft certification, open the MightyB.PodWin listing in the Microsoft
+Store and install Store ID ``9P48Q1CXZ8KH``. Do not install from an unsigned
+package or another channel during this phase.
 
 If the Store listing is not live, mark every Phase B step Not run. Detect the
 installed copy before changing sources:
@@ -138,9 +143,11 @@ installed copy before changing sources:
    Get-AppxPackage MightyB.PodWin |
      Select Name,Architecture,Version,InstallLocation
 
-An existing copy has no separate app settings for this check. Confirm the
-package identity and source, then remove the existing copy before installing
-the other copy.
+An existing copy has no separate app settings for this check. Before changing
+copies, use ``Get-AppxPackage MightyB.PodWin`` to confirm the registered
+package identity, architecture, version, and install location. Verify its
+source only from evidence available on that PC. The human watcher must approve
+removal of the existing copy before it is removed outside PodWin.
 
 Machine baseline
 ----------------
@@ -153,16 +160,13 @@ Use these commands on both tracks:
    Get-CimInstance Win32_OperatingSystem |
      Select Caption,OSArchitecture,BuildNumber
    wsl --version
-   wslc version
+   wslc --version
    wslc system session list
    Get-AppxPackage MightyB.PodWin |
      Select Name,Architecture,Version,InstallLocation
 
 Record Windows edition and build, architecture, CPU, WSL version, WSLc version,
 package source, identity, and version.
-
-Track x64
----------
 
 Use a physical x64 Windows PC. Create
 ``scout-x64-<version>-report.md``.
@@ -174,30 +178,65 @@ Use a physical x64 Windows PC. Create
    ``SHA256SUMS-store.txt`` value before installation. In Phase B, record the
    Store package identity and installed version. Stop on hash mismatch.
 3. **Install and first launch.** Install only the selected source and launch
-   PodWin. Open Settings > About. Pass only if version, architecture, and Store
-   channel agree with the release.
+   PodWin. Open Settings > About and record the version and channel. Settings >
+   About shows no architecture; obtain architecture read-only from
+   ``Get-AppxPackage MightyB.PodWin`` (the package ``Architecture`` field),
+   Task Manager / Details, or Environment diagnostics / Copy diagnostics.
+   Pass only if the version and Store channel agree with the release and the
+   architecture evidence agrees with x64.
 4. **Read readiness.** Open Environment or Containers and record WSL and WSLc
    readiness. A newer-than-tested notice does not itself block readiness.
 5. **Discover sessions.** Choose **Discover** (Alt+D). Read existing sessions
    only. Do not mutate a session that predated this test.
-6. **Create or reconnect.** Choose **Create session** (Alt+M). The Setup dialog
-   has a **Session name** field. Use ``podwin-qual-x64`` and 2 CPUs and
-   2048 MiB. The confirmation is titled ``Create & connect '{0}'?`` and names
-   the exact session and effects. Choose **Create session**. Read and approve
-   the consent. On a later launch, choose **Discover** (Alt+D), choose
-   **Check state** (Alt+H), confirm **Check state**, then rediscover and pick
-   the session in the **Existing WSLc session** picker (Alt+W), and choose
-   **Connect** (Alt+T).
+6. **Create or reconnect.** Use **Create session** only when no retained
+   PodWin session exists on this PC and no Phase A retained session is carried
+   into Phase B. Choose **Create session** (Alt+M). The dialog titled
+   **Set up your PodWin session** has **Session name**, CPUs, and MiB fields.
+   Use ``podwin-qual-x64``, 2 CPUs, and 2048 MiB. Choose **Continue**, then read
+   the ``Create & connect '{0}'?`` confirmation and choose **Create & connect**.
+   Read and approve the consent.
+
+   If one retained PodWin session already exists, use **Reconnect** (Alt+F),
+   not the external-session **Discover**, **Check state**, picker, and
+   **Connect** route. Read ``Reconnect & connect to '{0}'?`` and verify that
+   the displayed retained session name is ``podwin-qual-x64``. Choose
+   **Reconnect & connect** only after that name matches. If the retained
+   The retained session name differs, STOP and ask the watcher: do not reconnect
+   and do not terminate the unknown session.
+
+   If PodWin reports **Retained PodWin session data cannot be reused**, STOP.
+   PodWin never deletes retained data. Ask the watcher before any removal or
+   reinstall outside PodWin. Do not proceed to container mutations.
 7. **Pull alpine.** On Images, choose **Pull image…**, review with
    **Review pull…**, read the pull consent, and choose **Pull image**. Pass
    when ``alpine:latest`` appears.
 8. **Pull nginx for the second container.** Pull ``nginx:alpine`` through the
    same Pull image flow. Pass only when it appears.
-9. **Check Run validation and Run wizard.** Open Images, choose the **Run…** row action
-   named **Run image as a container**. In the **Run image** dialog, test and
-   record exact text for an empty name, a name containing a space, an empty
-   argument line, host port 0, host port 70000, and only one of Host port or
-   Container port. Never choose **Run** on an invalid form.
+9. **Check Run validation and Run image.** Open Images, choose the **Run…** row
+   action named **Run image as a container**. In the **Run image** dialog, turn
+   **Publish one port to this PC only** On before testing port fields.
+
+   For each sub-case below, record the exact observed text and leave the form
+   invalid. Pass only when **Review remains disabled** while the form is invalid:
+
+   * Empty **Container name**: pass if the name error appears and Review remains
+     disabled.
+   * **Container name** containing a space: pass if the name error appears and
+     Review remains disabled.
+   * An empty argument line: pass if the argument error appears and Review
+     remains disabled.
+   * Host port 0: pass if the NumberBox clamps to 1 and Review remains disabled
+     if the resulting port set is invalid.
+   * Host port 70000: pass if the NumberBox clamps to 65535 and Review remains
+     disabled if the resulting port set is invalid.
+   * Container port 0: pass if the NumberBox clamps to 1 and Review remains
+     disabled if the resulting port set is invalid.
+   * Container port 70000: pass if the NumberBox clamps to 65535 and Review
+     remains disabled if the resulting port set is invalid.
+   * Only one of **Host port** or **Container port**: pass if the missing-port
+     error appears and Review remains disabled.
+
+   Never choose **Review** or **Run** on an invalid form.
 10. **Run podwin-qual-run1 and start a container.** In **Run image**, set **Container name** to
     ``podwin-qual-run1``. Set **Arguments** to exactly these three lines:
 
@@ -222,8 +261,8 @@ Use a physical x64 Windows PC. Create
 13. **Inspect and open its logs.** Open Inspect and verify real inspect data without
     displaying environment values. Open Logs, choose Follow, see live ticks,
     then stop following.
-14. **Run podwin-qual-run2.** Pull nginx is already complete. Open its Run
-    dialog, set name ``podwin-qual-run2``, turn **Publish one port to this PC
+14. **Run podwin-qual-run2.** Use the ``nginx:alpine`` image from step 8. Open
+    its Run dialog, set name ``podwin-qual-run2``, turn **Publish one port to this PC
     only** On, set Host port 18080 and Container port 80, review and approve.
     Run read-only:
 
@@ -241,8 +280,10 @@ Use a physical x64 Windows PC. Create
     ``Delete container podwin-qual-run1?`` and verify nothing changed. Then
     stop and delete ``podwin-qual-run1`` and ``podwin-qual-run2`` with specific
     approval for each.
-17. **Optional Stats.** Open the run's resource snapshot with its own consent.
-    It is a one-snapshot check, not a streaming result.
+17. **Optional Stats.** Choose **Read resource usage**. The consent is
+    ``Read resource usage for '<session>' (ID <id>)?`` and the primary button
+    is **Read snapshot**. This is a session-wide one-snapshot check, not a
+    resource snapshot owned only by one run.
 18. **Optional Events.** If offered, open Watch session events, choose
     **Start watching** with consent, record future events, and close it.
 19. **Optional network delete.** Before this check, use the only CLI mutation:
@@ -262,9 +303,10 @@ Use a physical x64 Windows PC. Create
     only navigation with visible focus, then restore the setting.
 22. **Agent Sandboxes and MCP.** Leave the Agent Sandboxes page and MCP server
     OFF unless the owner gives separate written authorization.
-23. **Cleanup.** Remove remaining containers and remove ``nginx:alpine`` and
-    ``alpine:latest`` with PodWin and consent. Reconnect or terminate only
-    ``podwin-qual-x64``.
+23. **Cleanup.** Remove ``nginx:alpine`` and ``alpine:latest`` with PodWin and
+    consent. Reconnect only if the retained session name is
+    ``podwin-qual-x64``; otherwise terminate only ``podwin-qual-x64`` with
+    specific consent. Never reconnect or terminate an unknown retained session.
 24. **Uninstall.** In Phase A remove the unpacked package with
     ``Remove-AppxPackage`` and delete only the unpacked fixture folder.
     In Phase B uninstall from Settings > Apps or with ``Remove-AppxPackage``.
@@ -272,35 +314,60 @@ Use a physical x64 Windows PC. Create
     under ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` by design. Do not
     delete it.
 
+Track x64
+---------
+
 Track ARM64
 -----------
 
 Use a physical ARM64 Windows PC. Create
 ``scout-arm64-<version>-report.md``.
 
-1. **Machine and native process baseline.** Record all machine values and use
-   the OS architecture command to confirm ARM64.
-2. **Native process check.** Open Task Manager Details, show the
-   ``Architecture`` column, find ``PodWin.exe``, and verify it says ``ARM64``.
-   This confirms the running process is native ARM64 and is not emulated. ``x64`` or ``x86`` with
-   emulation is a Fail for this native-process check.
-3. **Package hash.** In Phase A compare ``Get-FileHash`` with the ARM64 release
+1. **Machine baseline.** Record all machine values and use the OS architecture
+   command to confirm ARM64. Every existing session is a baseline item, not a
+   cleanup target.
+2. **Package hash.** In Phase A compare ``Get-FileHash`` with the ARM64 release
    SHA-256 before installation. In Phase B verify Store package identity,
-   architecture and version.
-4. **Install and About.** Install one source only, launch, and verify Store
-   channel and ARM64 architecture in Settings > About.
-5. **Readiness and discovery.** Record WSL and WSLc readiness, then choose
+   architecture and version. Stop on hash mismatch or identity mismatch.
+3. **Install and launch.** Install one source only, launch PodWin, open
+   Settings > About, and record the version and Store channel. Then open Task
+   Manager Details, show the ``Architecture`` column, find ``PodWin.exe``, and
+   verify it says ``ARM64``. This confirms the running process is native ARM64
+   and is not emulated. ``x64`` or ``x86`` with emulation is a Fail. Settings >
+   About shows no architecture; use Task Manager, ``Get-AppxPackage
+   MightyB.PodWin`` (the package ``Architecture`` field), or Environment
+   diagnostics / Copy diagnostics for architecture evidence.
+4. **Readiness and discovery.** Record WSL and WSLc readiness, then choose
    Discover and inventory sessions without mutating existing ones.
-6. **Create or reconnect.** Follow the exact x64 sequence, with session name
-   ``podwin-qual-arm64``. Use the **Session name** field and approve the
-   ``Create & connect '{0}'?`` consent.
-7. **Pull alpine.** Use **Pull image…**, **Review pull…**, and **Pull image**
+5. **Create or reconnect.** Use **Create session** only if no retained PodWin
+   session exists on this PC and no Phase A retained session is carried into
+   Phase B. Choose **Create session** (Alt+M), use the **Set up your PodWin
+   session** dialog, enter ``podwin-qual-arm64``, choose **Continue**, read
+   ``Create & connect '{0}'?``, and choose **Create & connect**.
+
+   If one retained PodWin session exists, choose **Reconnect** (Alt+F), read
+   ``Reconnect & connect to '{0}'?``, and verify the displayed retained session
+   name is ``podwin-qual-arm64``. Choose **Reconnect & connect** only after a
+   match. The retained session name shown in the confirmation is not
+   ``podwin-qual-arm64``: STOP and ask the watcher; do not reconnect and do not
+   terminate the unknown session.
+
+   If PodWin reports **Retained PodWin session data cannot be reused**, STOP.
+   PodWin never deletes it. Ask the watcher before any removal or reinstall
+   outside PodWin.
+6. **Pull alpine.** Use **Pull image…**, **Review pull…**, and **Pull image**
    consent, and verify ``alpine:latest``.
-8. **Pull nginx.** Pull ``nginx:alpine`` and verify it appears.
-9. **Check Run validation.** Open **Run…** / **Run image as a container** and
-   record exact text for empty name, name with a space, empty argument line,
-   host port 0, host port 70000, and only one port field. Never press Run.
-10. **Run podwin-qual-run1.** Set **Arguments** to exactly these three lines:
+7. **Pull nginx.** Pull ``nginx:alpine`` and verify it appears.
+8. **Check Run validation.** Open **Run…** / **Run image as a container**.
+   Turn **Publish one port to this PC only** On, then test empty **Container
+   name**, a name containing a space, an empty argument line, host port 0,
+   host port 70000, container port 0, container port 70000, and only one port
+   field. For host port 0 and container port 0, pass only if the box clamps to
+   1. For host port 70000 and container port 70000, pass only if the box clamps
+   to 65535. For every invalid sub-case, pass only if the form reports the
+   applicable error and **Review remains disabled**. Never press Review or Run
+   on an invalid form.
+9. **Run podwin-qual-run1.** Set **Arguments** to exactly these three lines:
 
     .. code-block:: text
 
@@ -309,29 +376,34 @@ Use a physical ARM64 Windows PC. Create
        i=0; while true; do echo tick $i; i=$((i+1)); sleep 2; done
 
     Arguments are one per line with no shell.
-11. **Review and run.** Read **Run image** fields and the ``Run {0}?`` consent,
+10. **Review and run.** Read **Run image** fields and the ``Run {0}?`` consent,
     then choose **Run** once.
-12. **Verify running and logs.** Confirm **Container is running**, open Inspect,
+11. **Verify running and logs.** Confirm **Container is running**, open Inspect,
     and open Logs, Follow live ticks, then stop following.
-13. **Run podwin-qual-run2.** Name ``podwin-qual-run2``, publish
+12. **Run podwin-qual-run2.** Use ``nginx:alpine``. Name ``podwin-qual-run2``,
+    turn **Publish one port to this PC only** On, publish
     127.0.0.1:18080 to container port 80, and verify nginx with
     ``curl.exe http://127.0.0.1:18080/``.
-14. **Restart, Stop and Start.** Use the exact consent titles and restore
+13. **Restart, Stop and Start.** Use the exact consent titles and restore
     ``podwin-qual-run1`` to Running.
-15. **Cancel Delete and delete fixtures.** Cancel one Delete consent and verify
+14. **Cancel Delete and delete fixtures.** Cancel one Delete consent and verify
     no state changed. Stop and delete both run containers with consent.
-16. **Optional Stats and Events.** Give separate consent for each and record
-    only the observed outcome.
-17. **Optional network delete.** Use the same single CLI network fixture
+15. **Optional Stats and Events.** For Stats, choose **Read resource usage**
+    with consent ``Read resource usage for '<session>' (ID <id>)?`` and primary
+    **Read snapshot**. For Events, give separate consent and record only the
+    observed outcome.
+16. **Optional network delete.** Use the same single CLI network fixture
     command and PodWin's read and delete consents.
-18. **Read volumes and themes.** Perform read-only volume inventory and
+17. **Read volumes and themes.** Perform read-only volume inventory and
     Light, Dark and high-contrast spot checks.
-19. **Text scaling and keyboard.** At 200 percent text scale, use keyboard-only
+18. **Text scaling and keyboard.** At 200 percent text scale, use keyboard-only
     navigation and verify visible focus, then restore the human-approved setting.
-20. **Agent Sandboxes and MCP.** Leave both OFF.
-21. **Cleanup and uninstall.** Remove both containers and both images, terminate
-    only ``podwin-qual-arm64``, and uninstall using the same phase-specific
-    method. Do not delete the retained Store session disk or ownership record.
+19. **Agent Sandboxes and MCP.** Leave both OFF.
+20. **Cleanup and uninstall.** Remove both images, reconnect only if the
+    retained session name is ``podwin-qual-arm64``; otherwise terminate only
+    ``podwin-qual-arm64`` with consent. Uninstall using the same phase-specific
+    method. Do not reconnect or terminate an unknown retained session or delete
+    the retained Store session disk or ownership record.
 
 Earlier qualification evidence is not carried over. This procedure verifies
 the exact package and real WSLc behavior for this release.
@@ -419,6 +491,13 @@ The coordinator substitutes:
 * Store install command ``winget install --id 9P48Q1CXZ8KH --source msstore``.
 * Phase A and Phase B availability.
 * Expected Windows, WSL, and WSLc versions.
+
+When a quoted title contains ``{0}``, ``{host}``, or ``{container}``, the
+on-screen title or row shows the actual session name, host port, or container
+port; do not report the placeholder literally. PowerShell examples containing
+``<unpacked-directory>`` or ``<session>`` are templates: substitute the actual
+watcher-approved unpacked directory or exact PodWin-owned session name before
+running the command.
 
 Scout prompt: x64
 ~~~~~~~~~~~~~~~~~
