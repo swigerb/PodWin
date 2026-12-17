@@ -41,7 +41,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
     private static async Task<(int ExitCode, string Output, string Error)> RunExtractedHarnessFunctionsAsync(
         string[] functionNames, string body, bool injectHang = false, TimeSpan? completionBound = null,
-        string? hostExecutable = null)
+        string? hostExecutable = null, string? harnessPath = null)
     {
         var names = string.Join(", ", functionNames.Select(name => $"'{name.Replace("'", "''")}'"));
         var script = $$"""
@@ -81,7 +81,7 @@ public sealed partial class NativeSmokeRuntimeTests
             RedirectStandardError = true
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
-        start.Environment["PODWIN_HARNESS"] = Path.Combine(
+        start.Environment["PODWIN_HARNESS"] = harnessPath ?? Path.Combine(
             HarnessSource.ExpandedOutputPath());
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-extracted-harness-{Guid.NewGuid():N}.started");

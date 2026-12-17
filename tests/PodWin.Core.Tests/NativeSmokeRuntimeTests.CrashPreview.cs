@@ -580,6 +580,30 @@ public sealed partial class NativeSmokeRuntimeTests
                 line.StartsWith("Id=VolumesToolbar;", StringComparison.Ordinal)) <
             Array.FindIndex(lines, line =>
                 line.StartsWith("Id=ShellNavigation;", StringComparison.Ordinal)));
+
+        var source = await File.ReadAllTextAsync(HarnessSource.ExpandedOutputPath());
+        var mutation = source.Replace(
+            "Sort-Object Priority, Sequence",
+            "Sort-Object @{ Expression = { -$_.Priority } }, Sequence",
+            StringComparison.Ordinal);
+        Assert.NotEqual(source, mutation);
+        var mutationPath = Path.Combine(
+            Path.GetTempPath(), $"PodWin-timeout-mutation-{Guid.NewGuid():N}.ps1");
+        await File.WriteAllTextAsync(mutationPath, mutation);
+        try
+        {
+            var mutated = await RunExtractedHarnessFunctionsAsync(
+                names, setup, harnessPath: mutationPath);
+            Assert.True(mutated.ExitCode == 0, $"{mutated.Output}\n{mutated.Error}");
+            var mutatedLines = mutated.Output
+                .Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+            Assert.False(
+                mutatedLines[0].StartsWith("Id=SessionFlyout;", StringComparison.Ordinal));
+        }
+        finally
+        {
+            File.Delete(mutationPath);
+        }
     }
 
     [Fact]
