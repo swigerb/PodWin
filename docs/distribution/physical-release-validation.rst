@@ -399,12 +399,15 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     it does not imply live or per-run monitoring. Stop rule: on an unknown
     session title or stream-like behavior, close the view and record ``Fail``.
 
-19. Watch optional session events. In the main window header, choose
-    **Watch session events**, then read and approve **Start watching**. Record
-    only future events while the view is open, then close it. Expected result:
-    the exact owned session is watched and the result is clearly bounded to
-    this open view. Stop rule: on a different session, historical events, or an
-    unexplained disconnect, close it and record ``Fail``.
+19. Watch optional session events. Open the session status button in the title
+    bar (Alt+Q), then choose **Watch session events**, read and approve
+    **Start watching**. Record only future events while the view is open, then
+    close it. Expected result: the exact owned session is watched and the
+    result is clearly bounded to this open view. Stop rule: if
+    **Watch session events** is not shown or stays disabled while PodWin shows
+    the owned connected session, record ``Fail`` with the exact on-screen
+    state and stop; do not improvise. On a different session, historical
+    events, or an unexplained disconnect, close it and record ``Fail``.
 
 20. Optionally create and delete one network fixture. After watcher approval
     before running it, run the only allowed CLI mutation:
@@ -661,11 +664,14 @@ Use a physical ARM64 Windows PC. Create
 16. Read optional Stats and Events. On Containers, choose
     **Read resource usage**, verify
     **Read resource usage for '{0}' (ID {1})?**, and choose **Read snapshot**.
-    In the main window header, choose **Watch session events**, approve
-    **Start watching**, record future events only, and close it. Expected
-    result: one session-wide snapshot and, if selected, one bounded live watch
-    for the exact session. Stop rule: on an unknown session or stream/disconnect
-    behavior, close it and record ``Fail``.
+    Open the session status button in the title bar (Alt+Q), then optionally
+    choose **Watch session events**, approve **Start watching**, record future
+    events only, and close it. Expected result: one session-wide snapshot and,
+    if selected, one bounded live watch for the exact session. Stop rule: if
+    **Watch session events** is not shown or stays disabled while PodWin shows
+    the owned connected session, record ``Fail`` with the exact on-screen
+    state and stop; do not improvise. On an unknown session or
+    stream/disconnect behavior, close it and record ``Fail``.
 
 17. Optionally create and delete one network fixture. After watcher approval
     before running it, run:

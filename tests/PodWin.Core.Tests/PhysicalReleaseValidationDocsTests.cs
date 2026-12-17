@@ -340,10 +340,20 @@ public sealed class PhysicalReleaseValidationDocsTests
                 steps[number], StringComparison.Ordinal);
         }
 
-        foreach (var (steps, number) in new[] { (x64, 19), (arm64, 16) })
+        Assert.Contains(
+            "Open the session status button in the title bar (Alt+Q), then choose **Watch session events**",
+            x64[19], StringComparison.Ordinal);
+        Assert.Contains(
+            "Open the session status button in the title bar (Alt+Q), then optionally choose **Watch session events**",
+            arm64[16], StringComparison.Ordinal);
+        foreach (var step in new[] { x64[19], arm64[16] })
         {
-            Assert.Contains("In the main window header, choose **Watch session events**",
-                steps[number], StringComparison.Ordinal);
+            Assert.Contains(
+                "if **Watch session events** is not shown or stays disabled while PodWin shows the owned connected session, " +
+                "record ``Fail`` with the exact on-screen state and stop; do not improvise",
+                step, StringComparison.Ordinal);
+            Assert.DoesNotContain("In the main window header, choose **Watch session events**",
+                step, StringComparison.Ordinal);
         }
 
         Assert.DoesNotMatch(
