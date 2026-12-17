@@ -71,13 +71,43 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             Type = & $redact ([string] $level.GetType().FullName)
             HResult = $level.HResult
             Message = & $fit ([string] $level.Message)
+            StackTrace = & $fit ([string] $level.StackTrace)
         }
     }
     $invocation = $ErrorRecord.InvocationInfo
     $payloadExitCode = $null
+    $payloadStandardError = $null
     if ($null -ne $process) {
         try { if ($process.HasExited) { $payloadExitCode = $process.ExitCode } }
         catch { $payloadExitCode = $null }
+    }
+    if ($null -ne $payloadExitCode) {
+        $stderrVariable = Get-Variable stderr -Scope Script -ErrorAction SilentlyContinue
+        if ($stderrVariable -and $stderrVariable.Value -and $stderrVariable.Value.IsCompleted) {
+            try { $payloadStandardError = & $fit ([string] $stderrVariable.Value.GetAwaiter().GetResult()) }
+            catch { $payloadStandardError = $null }
+        }
+    }
+    $waitTimeout = $null
+    $waitTimeoutVariable = Get-Variable waitTimeoutDetails -Scope Script -ErrorAction SilentlyContinue
+    if ($waitTimeoutVariable -and $waitTimeoutVariable.Value) {
+        $details = $waitTimeoutVariable.Value
+        $observedElements = @(
+            foreach ($observed in @($details.ObservedElements)) {
+                [ordered]@{
+                    AutomationId = & $fit ([string] $observed.AutomationId)
+                    ControlType = & $fit ([string] $observed.ControlType)
+                    Name = & $fit ([string] $observed.Name)
+                    ItemStatus = & $fit ([string] $observed.ItemStatus)
+                }
+            })
+        $waitTimeout = [ordered]@{
+            Description = & $fit ([string] $details.Description)
+            Condition = & $fit ([string] $details.Condition)
+            ElapsedMilliseconds = [int] $details.ElapsedMilliseconds
+            WindowAvailable = [bool] $details.WindowAvailable
+            ObservedElements = $observedElements
+        }
     }
     $record = [ordered]@{
         Schema = 'podwin.native-smoke.failure/1'
@@ -91,6 +121,8 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         ScriptStackTrace = & $fit ([string] $ErrorRecord.ScriptStackTrace)
         ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
         PayloadExitCode = $payloadExitCode
+        PayloadStandardError = $payloadStandardError
+        WaitTimeout = $waitTimeout
         Truncated = $state.Truncated
     }
     $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))
@@ -212,6 +244,31 @@ function Continue-DefaultSessionSetup([string] $Description) {
     $null = Wait-ForUi { By-Id 'SessionSetupCpu' } "$Description CPU control"
     $null = Wait-ForUi { By-Id 'SessionSetupMemory' } "$Description memory control"
     Invoke-Button 'PrimaryButton'
+}
+
+function Get-WaitTimeoutElements($Root) {
+    if ($null -eq $Root) { return @() }
+    $elements = @()
+    try {
+        $elements = @($Root.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition))
+    }
+    catch { return @() }
+    $observed = @()
+    foreach ($element in @($elements | Select-Object -First 32)) {
+        try {
+            $current = $element.Current
+            $observed += [ordered]@{
+                AutomationId = [string] $current.AutomationId
+                ControlType = [string] $current.ControlType.ProgrammaticName
+                Name = [string] $current.Name
+                ItemStatus = [string] $current.ItemStatus
+            }
+        }
+        catch { }
+    }
+    $observed
 }
 
 function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {

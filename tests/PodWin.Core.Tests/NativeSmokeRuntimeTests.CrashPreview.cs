@@ -421,6 +421,100 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     }
 
+    [Fact]
+    public async Task LocalFailureRecordIncludesTheStackTraceForEveryException()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            Add-Type -TypeDefinition 'public sealed class SyntheticStackException : System.Exception { private readonly string trace; public SyntheticStackException(string message, string trace, System.Exception inner) : base(message, inner) { this.trace = trace; } public override string StackTrace { get { return trace; } } }'
+            $inner = [SyntheticStackException]::new('inner', 'inner stack text', $null)
+            try { throw [SyntheticStackException]::new('outer', 'outer stack text', $inner) }
+            catch { $failure = $_ }
+            """);
+
+        using var document = JsonDocument.Parse(raw);
+        var chain = document.RootElement.GetProperty("Exceptions").EnumerateArray().ToArray();
+        Assert.Equal(2, chain.Length);
+        Assert.Equal("outer stack text", chain[0].GetProperty("StackTrace").GetString());
+        Assert.Equal("inner stack text", chain[1].GetProperty("StackTrace").GetString());
+    }
+
+    [Fact]
+    public async Task WaitTimeoutRecordIncludesConditionAndObservedElementText()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-wait-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "wait-timeout.json");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Wait-ForUi", "Get-WaitTimeoutElements", "Write-LocalFailureRecord"], $$"""
+                $phase = 'synthetic wait'
+                $resolvedScenario = 'Startup'
+                $TimeoutSeconds = 0
+                $env:COMPUTERNAME = 'PODBOX9'
+                $process = [pscustomobject]@{ HasExited = $false }
+                $script:syntheticElement = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        AutomationId = 'SyntheticControl'
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Text' }
+                        Name = 'visible synthetic text from PODBOX9'
+                        ItemStatus = 'synthetic status'
+                    }
+                }
+                $window = [pscustomobject]@{}
+                $window | Add-Member ScriptMethod FindAll {
+                    param($Scope, $Condition)
+                    @($script:syntheticElement)
+                }
+                $FailureRecordPath = '{{recordPath}}'
+                try { Wait-ForUi { $false } 'synthetic wait condition' } catch { $failure = $_ }
+                Write-LocalFailureRecord $failure
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
+            var wait = document.RootElement.GetProperty("WaitTimeout");
+            Assert.Equal("synthetic wait condition", wait.GetProperty("Description").GetString());
+            Assert.Contains("$false", wait.GetProperty("Condition").GetString(), StringComparison.Ordinal);
+            Assert.True(wait.GetProperty("ElapsedMilliseconds").GetInt32() >= 0);
+            Assert.True(wait.GetProperty("WindowAvailable").GetBoolean());
+            var element = Assert.Single(wait.GetProperty("ObservedElements").EnumerateArray());
+            Assert.Equal("SyntheticControl", element.GetProperty("AutomationId").GetString());
+            Assert.Equal("ControlType.Text", element.GetProperty("ControlType").GetString());
+            Assert.Equal(
+                "visible synthetic text from <COMPUTERNAME>",
+                element.GetProperty("Name").GetString());
+            Assert.Equal("synthetic status", element.GetProperty("ItemStatus").GetString());
+            Assert.DoesNotContain("PODBOX9", await File.ReadAllTextAsync(recordPath),
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordCapturesCompletedPayloadStderrWithRedaction()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $env:COMPUTERNAME = 'PODBOX9'
+            $completion = [System.Threading.Tasks.TaskCompletionSource[string]]::new()
+            $completion.SetResult('payload exception from PODBOX9')
+            $stderr = $completion.Task
+            $process = [pscustomobject]@{ HasExited = $true; ExitCode = 23 }
+            $failure = New-SyntheticFailure 'payload exited'
+            """);
+
+        using var document = JsonDocument.Parse(raw);
+        var root = document.RootElement;
+        Assert.Equal(23, root.GetProperty("PayloadExitCode").GetInt32());
+        Assert.Equal(
+            "payload exception from <COMPUTERNAME>",
+            root.GetProperty("PayloadStandardError").GetString());
+        Assert.DoesNotContain("PODBOX9", raw, StringComparison.Ordinal);
+    }
+
     private static string FirstRecordedMessage(string raw)
     {
         using var document = JsonDocument.Parse(raw);

@@ -119,7 +119,7 @@ Requires the native TextScale to match this value within 0.01 (for example 2.0 f
 .PARAMETER ExpectDisplayScale
 Requires the native window's RasterizationScale (from the PageTitle ItemStatus smoke line) to match this value within 0.01. It applies to every scenario except -CrashPreview (which ignores it), and it fails right after launch, before the scenario checks, when the scale differs. Owners record title bar and caption evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example: tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>.
 .PARAMETER FailureRecordPath
-Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain, script stack trace and phase). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
+Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain with stack traces, script stack trace, phase, wait-timeout observations and completed payload stderr). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
 .PARAMETER PrerequisiteRetry
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the
@@ -444,6 +444,7 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $process = $null
 $window = $null
 $stderr = $null
+$waitTimeoutDetails = $null
 $secondProcess = $null
 $failed = $false
 $phase = 'compiled runtime preflight'
@@ -460,11 +461,25 @@ function Assert-Running {
 
 function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
     $waitDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $waitStarted = [DateTime]::UtcNow
     while ([DateTime]::UtcNow -lt $waitDeadline) {
         Assert-Running
         $probeResult = & $Condition
         if ($probeResult) { return $probeResult }
         Start-Sleep -Milliseconds 200
+    }
+    $windowVariable = Get-Variable window -Scope Script -ErrorAction SilentlyContinue
+    $observedWindow = if ($windowVariable) { $windowVariable.Value } else { $null }
+    $observedElements = @()
+    if (Get-Command Get-WaitTimeoutElements -ErrorAction SilentlyContinue) {
+        $observedElements = @(Get-WaitTimeoutElements $observedWindow)
+    }
+    $script:waitTimeoutDetails = [ordered]@{
+        Description = $Description
+        Condition = [string] $Condition
+        ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
+        WindowAvailable = $null -ne $observedWindow
+        ObservedElements = $observedElements
     }
     [Console]::Error.WriteLine("Timed out waiting for $Description during $phase.")
     throw 'Native UI assertion timed out.'
