@@ -2378,24 +2378,6 @@ public sealed class DocsContractTests
         Assert.Contains("$identity.Version -cne '1.5.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
         Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
-    }
-
-    [Fact]
-    public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()
-    {
-        var release = Flat(Read("docs", "distribution", "release-runbook.rst"));
-        var development = Flat(Read("docs", "development.rst"));
-        var qualification = Flat(Read("docs", "distribution", "rc-qualification.rst"));
-
-        Assert.Contains("mandatory ``wack`` job must have passed", release);
-        Assert.Contains("WACK run URL", release);
-        Assert.Contains("``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build", release);
-        Assert.Contains("does not retain the extracted MSIX copies", qualification);
-        Assert.Contains("WACK is an automated release gate", development);
-        Assert.Contains("ARM64 package receives the kit's static tests", development);
-        Assert.Contains("``docs\\distribution\\physical-release-validation.rst``", development);
-        Assert.Contains("mandatory ``wack.yml`` gate", qualification);
-        Assert.Contains("Passing this gate does not replace separate physical x64 and ARM64", qualification);
         foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))
         {
             if (workflow.Name != "store-publish.yml")
@@ -2544,6 +2526,43 @@ public sealed class DocsContractTests
 
         static string NormalizeWhitespace(string line) =>
             Regex.Replace(line.Trim(), @"\s+", " ");
+    }
+
+    [Fact]
+    public void StorePublishAssertionsStayInOwnerOnlyRunbookContract()
+    {
+        var source = Read("tests", "PodWin.Core.Tests", "DocsContractTests.cs");
+        var ownerStart = source.IndexOf(
+            "public void StoreRunbookIsOwnerOnly()",
+            StringComparison.Ordinal);
+        var wackStart = source.IndexOf(
+            "public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()",
+            ownerStart,
+            StringComparison.Ordinal);
+
+        Assert.True(ownerStart >= 0 && wackStart > ownerStart);
+        Assert.Contains(
+            "var publish = Read(\".github\", \"workflows\", \"store-publish.yml\");",
+            source[ownerStart..wackStart],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()
+    {
+        var release = Flat(Read("docs", "distribution", "release-runbook.rst"));
+        var development = Flat(Read("docs", "development.rst"));
+        var qualification = Flat(Read("docs", "distribution", "rc-qualification.rst"));
+
+        Assert.Contains("mandatory ``wack`` job must have passed", release);
+        Assert.Contains("WACK run URL", release);
+        Assert.Contains("``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build", release);
+        Assert.Contains("does not retain the extracted MSIX copies", qualification);
+        Assert.Contains("WACK is an automated release gate", development);
+        Assert.Contains("ARM64 package receives the kit's static tests", development);
+        Assert.Contains("``docs\\distribution\\physical-release-validation.rst``", development);
+        Assert.Contains("mandatory ``wack.yml`` gate", qualification);
+        Assert.Contains("Passing this gate does not replace separate physical x64 and ARM64", qualification);
     }
 
     [Theory]

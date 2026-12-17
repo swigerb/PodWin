@@ -43,7 +43,7 @@ public sealed class WackEvidenceTests
         using var fixture = new Fixture();
         await File.AppendAllTextAsync(fixture.PackagePath(architecture), "tampered");
 
-        await AssertFailsAsync(fixture, $"package: $architecture".Replace("$architecture", architecture));
+        await AssertFailsAsync(fixture, $"package: {architecture}");
     }
 
     [Theory]
@@ -85,7 +85,7 @@ public sealed class WackEvidenceTests
         using var fixture = new Fixture();
         File.Delete(fixture.PackagePath(architecture));
 
-        await AssertFailsAsync(fixture, $"Expected x64 and ARM64 Store packages");
+        await AssertFailsAsync(fixture, "Expected x64 and ARM64 Store packages");
     }
 
     private static async Task AssertFailsAsync(Fixture fixture, string expected)
