@@ -540,12 +540,26 @@ public sealed partial class NativeSmokeRuntimeTests
         var alignment = FunctionBody(source, "function Assert-ContainerToolbarAlignment([string] $Theme) {");
         Assert.Contains("$viewport = Wait-ForUi { By-Id 'ContainersPageViewport' }",
             alignment, StringComparison.Ordinal);
+        Assert.Contains("$toolbar = Wait-ForUi { By-Id 'ContainersControlsViewport' }",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain("By-Id 'ContainerToolbar'", alignment, StringComparison.Ordinal);
+        Assert.Contains("$resourceUsage = Wait-ForUi { By-Id 'ContainerReadResourceUsage' }",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
-        Assert.Contains("Assert-VisibleBounds $control.Element $viewport.Current.BoundingRectangle",
+        Assert.Contains("@{ Id = 'ContainerReadResourceUsage'; Element = $resourceUsage }",
+            alignment, StringComparison.Ordinal);
+        Assert.Contains("Assert-VisibleBounds $control.Element $toolbar.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
+        var page = XDocument.Load(RepoFile("src", "PodWin.App", "ContainersPage.xaml"));
+        var controlsViewport = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "ContainersControlsViewport");
+        Assert.Contains(controlsViewport.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") ==
+            "ContainerReadResourceUsage");
         var minimum = FunctionBody(source, "function Assert-MinimumSizeContainerToolbar {");
         Assert.Contains("Assert-Calls 2 $connectedTrace", minimum, StringComparison.Ordinal);
         Assert.Contains("Assert-ContainerToolbarAlignment 'Light'", minimum, StringComparison.Ordinal);
