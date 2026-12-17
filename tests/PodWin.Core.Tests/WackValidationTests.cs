@@ -20,6 +20,22 @@ public sealed class WackValidationTests
     }
 
     [Fact]
+    public async Task ReportParserAcceptsAttributeAndChildFieldForms()
+    {
+        string xml = """
+            <REPORT OVERALL_RESULT="PASS">
+              <TEST Index="17" Description="Attribute launch" Result="PASS"
+                    OPTIONAL="FALSE" EXECUTIONTIME="00:00:01" />
+            </REPORT>
+            """;
+
+        ParseResult result = await ParseAsync(xml);
+
+        Assert.Equal("PASS", result.Verdict);
+        Assert.Equal("PASS", result.OverallResult);
+    }
+
+    [Fact]
     public async Task ReportParserFailsARequiredTest()
     {
         ParseResult result = await ParseAsync(Report(

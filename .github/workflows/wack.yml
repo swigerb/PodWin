@@ -64,6 +64,7 @@ jobs:
       - name: Resolve WACK source
         id: source
         env:
+          GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           CALL_UPLOAD_ARTIFACT: ${{ inputs.upload_artifact }}
           CALL_VERSION: ${{ inputs.version }}
@@ -87,11 +88,12 @@ jobs:
           }
           $version = $env:DISPATCH_VERSION
           $tag = $env:RELEASE_TAG
+          $sourceRef = ''
           if ($env:EVENT_NAME -eq 'workflow_call') {
             $version = $env:CALL_VERSION
           }
           if ($mode -eq 'release' -and -not $tag) {
-            $latest = gh release view --json tagName,isDraft |
+            $latest = gh release view --repo $env:GITHUB_REPOSITORY --json tagName,isDraft |
               ConvertFrom-Json
             if ($LASTEXITCODE -ne 0 -or $latest.isDraft) {
               throw 'Could not resolve the latest published GitHub release.'
@@ -107,6 +109,17 @@ jobs:
           if ($mode -eq 'run' -and $env:RUN_ID -notmatch '^\d+$') {
             throw 'run_id must be numeric.'
           }
+          if ($mode -eq 'run') {
+            $run = gh run view $env:RUN_ID --repo $env:GITHUB_REPOSITORY --json headSha |
+              ConvertFrom-Json
+            if ($LASTEXITCODE -ne 0 -or -not $run.headSha) {
+              throw "Could not resolve the source commit for workflow run $env:RUN_ID."
+            }
+            $sourceRef = $run.headSha
+          }
+          if ($mode -eq 'release') {
+            $sourceRef = $tag
+          }
           if ($mode -eq 'artifact' -and -not $env:CALL_UPLOAD_ARTIFACT) {
             throw 'workflow_call requires upload_artifact.'
           }
@@ -119,6 +132,14 @@ jobs:
           "mode=$mode" >> $env:GITHUB_OUTPUT
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag=$tag" >> $env:GITHUB_OUTPUT
+          "source_ref=$sourceRef" >> $env:GITHUB_OUTPUT
+      - name: Checkout the historical package source
+        if: steps.source.outputs.mode == 'release' || steps.source.outputs.mode == 'run'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ steps.source.outputs.source_ref }}
+          path: source
+          persist-credentials: false
       - name: Download upload from the calling run
         if: github.event_name == 'workflow_call'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -237,13 +258,21 @@ jobs:
           UPLOAD: ${{ steps.upload.outputs.upload }}
           RELEASE_ASSETS: ${{ steps.upload.outputs.release_assets }}
           CHECKSUMS: ${{ steps.upload.outputs.checksums }}
+          SOURCE_MODE: ${{ steps.source.outputs.mode }}
         run: |
           $ErrorActionPreference = 'Stop'
+          $sourceRoot = if ($env:SOURCE_MODE -eq 'artifact') {
+            (Resolve-Path .).Path
+          }
+          else {
+            (Resolve-Path source).Path
+          }
           $arguments = @{
             Upload = $env:UPLOAD
             Version = $env:VERSION
             OutputDirectory = 'artifacts\wack-evidence\packages'
             ReleaseAssetsDirectory = $env:RELEASE_ASSETS
+            SourceRoot = $sourceRoot
           }
           if ($env:CHECKSUMS) { $arguments.ChecksumsFile = $env:CHECKSUMS }
           & .\tools\Test-StoreUpload.ps1 @arguments

@@ -30,8 +30,16 @@ function ConvertFrom-WackReport {
         throw 'WACK report XML is malformed: REPORT is missing.'
     }
 
-    $overallResult = [string]$reportElement.SelectSingleNode(
-        "./*[local-name()='OVERALL_RESULT']").InnerText
+    function Get-ReportValue {
+        param([Parameter(Mandatory)][xml.XmlNode]$Node, [Parameter(Mandatory)][string]$Name)
+        $attribute = $Node.Attributes[$Name]
+        if ($attribute) { return [string]$attribute.Value }
+        $child = $Node.SelectSingleNode("./*[local-name()='$Name']")
+        if ($child) { return [string]$child.InnerText }
+        return ''
+    }
+
+    $overallResult = Get-ReportValue -Node $reportElement -Name 'OVERALL_RESULT'
     if ([string]::IsNullOrWhiteSpace($overallResult)) {
         throw 'WACK report XML is malformed: OVERALL_RESULT is missing.'
     }
@@ -41,11 +49,11 @@ function ConvertFrom-WackReport {
     $informationalTestNames = @()
     $tests = @()
     foreach ($test in @($reportElement.SelectNodes(".//*[local-name()='TEST']"))) {
-        $id = [string]$test.GetAttribute('Index')
-        $name = [string]$test.SelectSingleNode("./*[local-name()='Description']").InnerText
-        $testResult = [string]$test.SelectSingleNode("./*[local-name()='Result']").InnerText
-        $optional = [string]$test.SelectSingleNode("./*[local-name()='OPTIONAL']").InnerText
-        $executionTime = [string]$test.SelectSingleNode("./*[local-name()='EXECUTIONTIME']").InnerText
+        $id = Get-ReportValue -Node $test -Name 'Index'
+        $name = Get-ReportValue -Node $test -Name 'Description'
+        $testResult = Get-ReportValue -Node $test -Name 'Result'
+        $optional = Get-ReportValue -Node $test -Name 'OPTIONAL'
+        $executionTime = Get-ReportValue -Node $test -Name 'EXECUTIONTIME'
         if ([string]::IsNullOrWhiteSpace($name) -or [string]::IsNullOrWhiteSpace($testResult)) {
             throw "WACK report XML is malformed: TEST '$id' is missing Description or Result."
         }

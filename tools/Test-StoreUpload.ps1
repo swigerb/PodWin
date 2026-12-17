@@ -3,6 +3,7 @@ param(
     [Parameter(Mandatory)][string]$Upload,
     [Parameter(Mandatory)][string]$Version,
     [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$SourceRoot,
     [string]$ReleaseAssetsDirectory,
     [string]$ChecksumsFile
 )
@@ -27,6 +28,17 @@ if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') {
 }
 
 $verificationPath = Join-Path $OutputDirectory 'upload-verification.json'
+if (-not $SourceRoot) {
+    $SourceRoot = Join-Path $PSScriptRoot '..'
+}
+$payloadValidator = Join-Path $SourceRoot 'tools\Test-StorePayload.ps1'
+$sourceUserGuide = Join-Path $SourceRoot 'docs\user-guide.rst'
+if (-not (Test-Path -LiteralPath $payloadValidator -PathType Leaf)) {
+    throw "Store payload validator was not found at '$payloadValidator'."
+}
+if (-not (Test-Path -LiteralPath $sourceUserGuide -PathType Leaf)) {
+    throw "Store source user guide was not found at '$sourceUserGuide'."
+}
 $result = [ordered]@{
     schemaVersion = 1
     version = $Version
@@ -146,7 +158,7 @@ try {
                 payloadValidation = 'PASS'
                 releaseAsset = $null
             }
-            & (Join-Path $PSScriptRoot 'Test-StorePayload.ps1') -Package $extracted -Architecture $architecture
+            & $payloadValidator -Package $extracted -Architecture $architecture
 
             if ($ReleaseAssetsDirectory) {
                 $assetMatches = @(

@@ -50,6 +50,46 @@ public sealed class WackWorkflowContractTests
         Assert.Contains("wack-summary.json", workflow, StringComparison.Ordinal);
         Assert.Contains("$env:GITHUB_STEP_SUMMARY", workflow, StringComparison.Ordinal);
         Assert.Contains("sha256sums-store.txt", workflow, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path: source", workflow, StringComparison.Ordinal);
+        Assert.Contains("source_ref=", workflow, StringComparison.Ordinal);
+        Assert.Contains("SourceRoot = $sourceRoot", workflow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HistoricalSourcesAndGithubQueriesAreExplicit()
+    {
+        string workflow = Wack();
+        Assert.Contains("GH_TOKEN: ${{ github.token }}", workflow, StringComparison.Ordinal);
+        Assert.Contains(
+            "gh release view --repo $env:GITHUB_REPOSITORY",
+            workflow,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "gh run view $env:RUN_ID --repo $env:GITHUB_REPOSITORY --json headSha",
+            workflow,
+            StringComparison.Ordinal);
+        string historicalCheckout = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Checkout the historical package source.*?(?=^      - name:)").Value;
+        Assert.NotEmpty(historicalCheckout);
+        Assert.Contains("steps.source.outputs.mode == 'release'", historicalCheckout);
+        Assert.Contains("steps.source.outputs.mode == 'run'", historicalCheckout);
+        Assert.Contains("ref: ${{ steps.source.outputs.source_ref }}", historicalCheckout);
+        Assert.Contains("path: source", historicalCheckout);
+        Assert.Contains("persist-credentials: false", historicalCheckout);
+    }
+
+    [Fact]
+    public void HistoricalSourceCheckoutCannotBeRemoved()
+    {
+        string workflow = Wack();
+        string checkout = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Checkout the historical package source.*?(?=^      - name:)").Value;
+        string mutated = workflow.Replace(checkout, string.Empty, StringComparison.Ordinal);
+        Assert.NotEqual(workflow, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertHistoricalCheckout(mutated));
     }
 
     [Fact]
@@ -102,6 +142,16 @@ public sealed class WackWorkflowContractTests
     }
 
     private static string Wack() => WorkflowText.Load("wack.yml");
+
+    private static void AssertHistoricalCheckout(string workflow)
+    {
+        string checkout = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Checkout the historical package source.*?(?=^      - name:)").Value;
+        Assert.NotEmpty(checkout);
+        Assert.Contains("path: source", checkout, StringComparison.Ordinal);
+        Assert.Contains("ref: ${{ steps.source.outputs.source_ref }}", checkout, StringComparison.Ordinal);
+    }
 
     private static IEnumerable<string> RunBlocks(string workflow)
     {

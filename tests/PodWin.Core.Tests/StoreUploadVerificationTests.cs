@@ -75,14 +75,31 @@ public sealed class StoreUploadVerificationTests
     }
 
     [Fact]
+    public async Task VerifierFailsWhenThePayloadGateIsMissingFromTheSelectedSource()
+    {
+        using var fixture = UploadFixture.Create("missing-payload-validator");
+
+        PowerShellResult result = await fixture.RunAsync();
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(
+            "Store payload validator was not found",
+            result.Output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void VerifierCallsTheExistingPayloadGateAndRejectsRemovingTheReleaseHashComparison()
     {
         string script = SourceTree.Read(@"tools\Test-StoreUpload.ps1")
             .ReplaceLineEndings("\n");
         Assert.Contains(
-            "& (Join-Path $PSScriptRoot 'Test-StorePayload.ps1') -Package $extracted -Architecture $architecture",
+            "& $payloadValidator -Package $extracted -Architecture $architecture",
             script,
             StringComparison.Ordinal);
+        Assert.Contains("$payloadValidator = Join-Path $SourceRoot 'tools\\Test-StorePayload.ps1'", script);
+        Assert.Contains("$sourceUserGuide = Join-Path $SourceRoot 'docs\\user-guide.rst'", script);
+        Assert.Contains("Store source user guide was not found", script);
         Assert.Contains(
             "if ($actualReleaseHash -cne $packageResult.sha256)",
             script,
@@ -100,7 +117,7 @@ public sealed class StoreUploadVerificationTests
     private static void AssertVerifierGuards(string script)
     {
         Assert.Contains(
-            "& (Join-Path $PSScriptRoot 'Test-StorePayload.ps1') -Package $extracted -Architecture $architecture",
+            "& $payloadValidator -Package $extracted -Architecture $architecture",
             script);
         Assert.Contains(
             "if ($actualReleaseHash -cne $packageResult.sha256)",
@@ -146,18 +163,23 @@ public sealed class StoreUploadVerificationTests
             Directory.CreateDirectory(Path.Combine(directory, "tools"));
             string script = Path.Combine(SourceTree.Root(), "tools", "Test-StoreUpload.ps1");
             File.Copy(script, Path.Combine(directory, "tools", "Test-StoreUpload.ps1"));
-            File.WriteAllText(
-                Path.Combine(directory, "tools", "Test-StorePayload.ps1"),
-                """
-                param(
-                    [Parameter(Mandatory)][string]$Package,
-                    [Parameter(Mandatory)][string]$Architecture
-                )
-                if (-not (Test-Path -LiteralPath $Package -PathType Leaf)) {
-                    throw 'Synthetic package was not extracted.'
-                }
-                Add-Content -LiteralPath $env:PAYLOAD_CALLS -Value "$Architecture|$Package"
-                """);
+            if (mutation != "missing-payload-validator")
+            {
+                File.WriteAllText(
+                    Path.Combine(directory, "tools", "Test-StorePayload.ps1"),
+                    """
+                    param(
+                        [Parameter(Mandatory)][string]$Package,
+                        [Parameter(Mandatory)][string]$Architecture
+                    )
+                    if (-not (Test-Path -LiteralPath $Package -PathType Leaf)) {
+                        throw 'Synthetic package was not extracted.'
+                    }
+                    Add-Content -LiteralPath $env:PAYLOAD_CALLS -Value "$Architecture|$Package"
+                    """);
+            }
+            Directory.CreateDirectory(Path.Combine(directory, "docs"));
+            File.WriteAllText(Path.Combine(directory, "docs", "user-guide.rst"), "Synthetic guide");
 
             var fixture = new UploadFixture(directory, mutation);
             Directory.CreateDirectory(fixture.ReleaseAssetsDirectory);
