@@ -476,7 +476,7 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
     }
     $script:waitTimeoutDetails = [ordered]@{
         Description = $Description
-        Condition = [string] $Condition
+        Condition = $Description
         ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
         WindowAvailable = $null -ne $observedWindow
         ObservedElements = $observedElements

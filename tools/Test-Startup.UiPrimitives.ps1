@@ -94,12 +94,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         $details = $waitTimeoutVariable.Value
         $observedElements = @(
             foreach ($observed in @($details.ObservedElements)) {
-                [ordered]@{
-                    AutomationId = & $fit ([string] $observed.AutomationId)
-                    ControlType = & $fit ([string] $observed.ControlType)
-                    Name = & $fit ([string] $observed.Name)
-                    ItemStatus = & $fit ([string] $observed.ItemStatus)
-                }
+                & $fit ([string] $observed)
             })
         $waitTimeout = [ordered]@{
             Description = & $fit ([string] $details.Description)
@@ -257,16 +252,8 @@ function Get-WaitTimeoutElements($Root) {
     catch { return @() }
     $observed = @()
     foreach ($element in @($elements | Select-Object -First 32)) {
-        try {
-            $current = $element.Current
-            $observed += [ordered]@{
-                AutomationId = [string] $current.AutomationId
-                ControlType = [string] $current.ControlType.ProgrammaticName
-                Name = [string] $current.Name
-                ItemStatus = [string] $current.ItemStatus
-            }
-        }
-        catch { }
+        if (-not (Test-PodWinOwnedElement $element)) { continue }
+        $observed += Format-FocusedElementFailureDetails $element -IncludeControlType
     }
     $observed
 }

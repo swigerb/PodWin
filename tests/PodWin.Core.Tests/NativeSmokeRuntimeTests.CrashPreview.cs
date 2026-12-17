@@ -447,15 +447,19 @@ public sealed partial class NativeSmokeRuntimeTests
         try
         {
             var run = await RunExtractedHarnessFunctionsAsync(
-                ["Wait-ForUi", "Get-WaitTimeoutElements", "Write-LocalFailureRecord"], $$"""
+                ["Wait-ForUi", "Get-WaitTimeoutElements", "Test-PodWinOwnedElement",
+                    "Format-FocusedElementFailureDetails", "Write-LocalFailureRecord"], $$"""
                 $phase = 'synthetic wait'
                 $resolvedScenario = 'Startup'
                 $TimeoutSeconds = 0
                 $env:COMPUTERNAME = 'PODBOX9'
-                $process = [pscustomobject]@{ HasExited = $false }
+                $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
                 $script:syntheticElement = [pscustomobject]@{
                     Current = [pscustomobject]@{
+                        ProcessId = 73
+                        NativeWindowHandle = [IntPtr]::Zero
                         AutomationId = 'SyntheticControl'
+                        ClassName = 'SyntheticControlClass'
                         ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Text' }
                         Name = 'visible synthetic text from PODBOX9'
                         ItemStatus = 'synthetic status'
@@ -475,16 +479,15 @@ public sealed partial class NativeSmokeRuntimeTests
             using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
             var wait = document.RootElement.GetProperty("WaitTimeout");
             Assert.Equal("synthetic wait condition", wait.GetProperty("Description").GetString());
-            Assert.Contains("$false", wait.GetProperty("Condition").GetString(), StringComparison.Ordinal);
+            Assert.Equal("synthetic wait condition", wait.GetProperty("Condition").GetString());
             Assert.True(wait.GetProperty("ElapsedMilliseconds").GetInt32() >= 0);
             Assert.True(wait.GetProperty("WindowAvailable").GetBoolean());
-            var element = Assert.Single(wait.GetProperty("ObservedElements").EnumerateArray());
-            Assert.Equal("SyntheticControl", element.GetProperty("AutomationId").GetString());
-            Assert.Equal("ControlType.Text", element.GetProperty("ControlType").GetString());
+            var element = Assert.Single(wait.GetProperty("ObservedElements").EnumerateArray())
+                .GetString();
             Assert.Equal(
-                "visible synthetic text from <COMPUTERNAME>",
-                element.GetProperty("Name").GetString());
-            Assert.Equal("synthetic status", element.GetProperty("ItemStatus").GetString());
+                "Id=SyntheticControl; Class=SyntheticControlClass; ControlType=ControlType.Text; " +
+                "Name=visible synthetic text from <COMPUTERNAME>",
+                element);
             Assert.DoesNotContain("PODBOX9", await File.ReadAllTextAsync(recordPath),
                 StringComparison.Ordinal);
         }
