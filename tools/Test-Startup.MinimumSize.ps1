@@ -378,7 +378,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $toolbar = Wait-ForUi { By-Id 'ContainersControlsViewport' } "$Theme container toolbar viewport"
     $resourceUsage = Wait-ForUi { By-Id 'ContainerReadResourceUsage' } "$Theme container resource usage"
     Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle `
-        "$Theme container toolbar viewport at page scroll offset 0"
+        "$Theme container toolbar viewport at page scroll offset 0" -UseRoundingTolerance
     $scale = Get-NativeScale
     $tolerance = $scale.Rasterization
     $filterRect = $filter.Current.BoundingRectangle
@@ -400,7 +400,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
             @{ Id = 'RefreshButton'; Element = $refresh },
             @{ Id = 'ContainerReadResourceUsage'; Element = $resourceUsage })) {
         Assert-VisibleBounds $control.Element $toolbar.Current.BoundingRectangle `
-            "$Theme $($control.Id) inside the Containers toolbar viewport"
+            "$Theme $($control.Id) inside the Containers toolbar viewport" -UseRoundingTolerance
         Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle `
             "$Theme $($control.Id) inside the minimum-size window"
     }

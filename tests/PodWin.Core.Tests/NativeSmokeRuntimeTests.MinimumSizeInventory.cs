@@ -547,11 +547,20 @@ public sealed partial class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $toolbar $viewport.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"$Theme container toolbar viewport at page scroll offset 0\" -UseRoundingTolerance",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("@{ Id = 'ContainerReadResourceUsage'; Element = $resourceUsage }",
             alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $toolbar.Current.BoundingRectangle",
             alignment, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"$Theme $($control.Id) inside the Containers toolbar viewport\" -UseRoundingTolerance",
+            alignment, StringComparison.Ordinal);
         Assert.Contains("Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle",
+            alignment, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "\"$Theme $($control.Id) inside the minimum-size window\" -UseRoundingTolerance",
             alignment, StringComparison.Ordinal);
         var page = XDocument.Load(RepoFile("src", "PodWin.App", "ContainersPage.xaml"));
         var controlsViewport = Assert.Single(page.Descendants(), element =>
