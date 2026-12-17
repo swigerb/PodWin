@@ -60,17 +60,13 @@ public sealed class WingetManifestContractTests
         Assert.Contains("identifier: MightyB.PodWin", workflow);
 
         var runbook = SourceTree.Read(@"docs\distribution\direct-release-runbook.rst");
-        Assert.Contains("wingetcreate new", runbook);
-        Assert.Contains("already has one accepted MightyB.PodWin version", runbook);
-        Assert.Contains("PODWIN_WINGET_AUTOPUBLISH", runbook);
-        Assert.Contains("WINGET_TOKEN", runbook);
-        Assert.Contains("WINGET_FORK_USER", runbook);
-        Assert.Contains("publish job skips cleanly", runbook);
-        Assert.Contains(
-            "Manifest Warning: Unknown field. [MSStoreProductIdentifier]", runbook);
-        Assert.Contains(
-            "Manifest Error: Field value is not supported. [InstallerType] Value: msstore",
-            runbook);
+        Assert.Contains("Community", runbook);
+        Assert.Contains("``winget-pkgs`` distribution", runbook);
+        Assert.Contains("is retired", runbook);
+        Assert.Contains("winget install --id 9P48Q1CXZ8KH --source msstore", runbook);
+        Assert.DoesNotContain("wingetcreate new", runbook);
+        Assert.DoesNotContain("PODWIN_WINGET_AUTOPUBLISH", runbook);
+        Assert.DoesNotContain("WINGET_TOKEN", runbook);
     }
 
     [Fact]
@@ -81,10 +77,18 @@ public sealed class WingetManifestContractTests
             "https://apps.microsoft.com/detail/9P48Q1CXZ8KH", readme);
         Assert.Contains(
             "ms-windows-store://pdp/?productid=9P48Q1CXZ8KH", readme);
-        Assert.Contains("winget install MightyB.PodWin", readme);
-        Assert.Contains("winget install PodWin", readme);
         Assert.Contains(
             "winget install --id 9P48Q1CXZ8KH --source msstore", readme);
+        Assert.Contains("optional unsigned Velopack", readme,
+            StringComparison.Ordinal);
+        Assert.Contains("Windows SmartScreen may warn", readme,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("winget-pkgs pull request", readme,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("winget install MightyB.PodWin", readme,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("winget install PodWin", readme,
+            StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
             "MightyB is the Microsoft Store publisher handle for Brian Swiger (mightybs.com).",
             readme);

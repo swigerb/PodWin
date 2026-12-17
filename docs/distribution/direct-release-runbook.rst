@@ -194,72 +194,12 @@ WinGet can already install the Microsoft Store build through WinGet's built-in
 
 ``winget search PodWin --source msstore`` lists ``PodWin 9P48Q1CXZ8KH``, and
 ``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
-This route serves the current Store-certified version. The community manifest
-(``MightyB.PodWin``) is still needed for the Direct (Velopack) build.
-
-Use the owner-approved fallback: the public GitHub Release Velopack
-``Setup.exe`` files for x64 and ARM64. The checked-in ``1.1.0`` manifests
-record the pre-reset private release; that release does not exist in the
-public repository, so do not submit them. The first public submission is
-1.2.1. After the v1.2.1 release is public, generate the three schema 1.28
-manifests in ``winget\manifests\m\MightyB\PodWin\1.2.1\`` from the exact
-installers downloaded from that release:
-
-.. code-block:: powershell
-
-   $base = 'https://github.com/swigerb/PodWin/releases/download/v1.2.1'
-   $manifest = "$PWD\winget\manifests\m\MightyB\PodWin\1.2.1"
-   & .\tools\New-WingetManifest.ps1 -Version 1.2.1 `
-       -X64InstallerUrl "$base/PodWin-win-x64-Setup.exe" `
-       -Arm64InstallerUrl "$base/PodWin-win-arm64-Setup.exe" `
-       -X64InstallerPath 'C:\PodWinSmoke\release-1.2.1\PodWin-win-x64-Setup.exe' `
-       -Arm64InstallerPath 'C:\PodWinSmoke\release-1.2.1\PodWin-win-arm64-Setup.exe'
-   winget validate --manifest $manifest
-   winget install --manifest $manifest --silent
-   winget uninstall --id MightyB.PodWin --silent
-
-The script defaults to the repository path shown above. Test on a clean user
-profile before submission. The manifest registers the Velopack
-``ProductCode`` and uninstall key as ``PodWin``; Windows reports display name
-``PodWin``, display version ``1.2.1``, and publisher ``Brian Swiger``.
-
-The first submission must be manual. ``publish-winget.yml`` uses
-``winget-releaser``, which runs ``komac update`` and refuses to run until the
-package already has one accepted MightyB.PodWin version. The owner therefore
-creates the first submission with ``wingetcreate new`` (using the two public
-installer URLs), reviews its generated three files, and either submits them:
-
-.. code-block:: powershell
-
-   wingetcreate new "$base/PodWin-win-x64-Setup.exe,$base/PodWin-win-arm64-Setup.exe" `
-       --out $manifest
-   winget validate --manifest $manifest
-   wingetcreate submit --prtitle 'New package: MightyB.PodWin 1.2.1' $manifest
-
-Or copy the three manifest files to
-``manifests\m\MightyB\PodWin\1.2.1\`` in a fork of
-``microsoft/winget-pkgs``, run its documented validation, and open a pull
-request. Wait for the community validation to pass. After this first version
-exists, the owner can allow ``publish-winget.yml`` to submit later released
-versions by setting the repository variable ``PODWIN_WINGET_AUTOPUBLISH`` to
-the exact value ``true`` and adding the ``WINGET_TOKEN`` secret. The workflow's
-owner-switch job writes only an enabled/disabled output; when either gate is
-missing, the publish job skips cleanly without exposing the token. Leave the
-variable unset or change it to any other value to disable automatic submission.
-Agents do not set the variable, add the secret, or submit. The workflow forks
-``microsoft/winget-pkgs`` under the repository owner, ``swigerb``, by default.
-The owner's account (``swigerb``) is a member of organizations that enforce
-SAML SSO. GitHub requires an SSO session for members to open pull requests in
-``microsoft/winget-pkgs``, and the enterprise limits classic tokens to 8 days.
-Community submissions therefore come from a dedicated MightyB machine account,
-not from ``swigerb``. GitHub's Terms of Service allow one machine account per
-person, in addition to a personal account, for use only with automated tasks.
-A second personal account is not allowed. The machine account joins no
-organizations and has 2FA enabled. Its classic token has the ``public_repo``
-scope. Set the repository variable ``WINGET_FORK_USER`` to the machine account's
-login and the ``WINGET_TOKEN`` secret to that account's token. The first manual
-submission (``wingetcreate submit``) also uses the machine account's token, not
-the owner's.
+This route serves the current Store-certified version. Community
+``winget-pkgs`` distribution for the Direct (Velopack) build is retired.
+Use the public GitHub Release Velopack ``Setup.exe`` files for x64 and ARM64
+without a community manifest. The checked-in ``1.1.0`` and ``1.2.1`` manifests
+and the community-submission tooling are retained in the repository until
+a follow-up change tracked in #288 removes them.
 
 Microsoft Store 1.5.0
 ---------------------

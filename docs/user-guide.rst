@@ -19,8 +19,10 @@ test runtime, not real WSLc output. Each image has a dark-theme variant
 Getting started
 ---------------
 
-* **Platform:** Direct installs require Windows 11 22H2 (build 22621) or later on x64.
-  The Microsoft Store bundle contains native x64 and Arm64 packages and requires
+* **Platform:** Optional unsigned Velopack Direct Setup and Portable assets are
+  published for x64 and Arm64 and require Windows 11 22H2 (build 22621) or later.
+  No hands-on verification of the Arm64 Direct package is recorded. The
+  Microsoft Store bundle contains native x64 and Arm64 packages and requires
   Windows 11 24H2 (build 26100) or later on both architectures.
   PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
 * **WSLc setup:** The separately installed Microsoft WSLc client is required. Follow the

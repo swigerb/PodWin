@@ -60,7 +60,11 @@ Get started
 
 1. Check the requirements:
 
-   * **Direct:** Windows 11 22H2 (build 22621) or later, on x64. The Microsoft
+   * **Direct:** optional unsigned Velopack Setup and Portable assets are
+     published for x64 and Arm64. They require Windows 11 22H2 (build 22621) or
+     later. No hands-on verification of the Arm64 Direct package is recorded.
+     See the `installer lifecycle <docs/distribution/installer-lifecycle.rst>`_
+     for what the repository has and has not verified for Direct. The Microsoft
      Store bundle contains native x64 and Arm64 packages and requires Windows 11
      24H2 (build 26100) or later on both architectures.
    * The Microsoft WSLc runtime, installed separately
@@ -77,22 +81,19 @@ Get started
 
 2. Choose an install channel:
 
-   * **Direct:** after the first winget-pkgs pull request is merged, install
-     with ``winget install MightyB.PodWin``. ``winget install PodWin`` is also
-     supported as the package-name command. A portable build can be kept as a
-     folder and launched with ``PodWin.exe``; release ``Setup.exe`` installers
-     are available for x64 and ARM64.
+   * **Direct:** download optional unsigned Velopack Setup or Portable assets
+     from `GitHub Releases
+     <https://github.com/swigerb/PodWin/releases>`_. Setup and Portable assets
+     are published for x64 and Arm64. They are not Authenticode-signed, so
+     Windows SmartScreen may warn. Direct updates occur only after you choose
+     **Check for updates** in Settings and consent. The Store build is the
+     supported channel.
    * **Store:** install PodWin from `Microsoft Store
      <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_. It requires Windows 11
      24H2 (build 26100) or later. The Store bundle contains native x64 and Arm64
      packages. PodWin runs natively on both.
      The Store command that works today is
      ``winget install --id 9P48Q1CXZ8KH --source msstore``.
-     Release maintainers generate the Direct channel's three-file manifest at
-     ``winget\manifests\m\MightyB\PodWin\<version>\`` with
-     ``tools\New-WingetManifest.ps1``. Pass the version, public x64 and ARM64
-     ``Setup.exe`` URLs, and both local installer paths; the script hashes the
-     installers and runs ``winget validate``.
 
 3. Open PodWin. It checks prerequisites and discovers sessions.
 4. Choose a session and select **Connect**. PodWin asks first, because reading
