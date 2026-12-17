@@ -37,7 +37,7 @@ public sealed class PhysicalReleaseValidationDocsTests
 
         var x64Steps = ReadSteps(x64);
         var arm64Steps = ReadSteps(arm64);
-        Assert.Equal(Enumerable.Range(1, 25), x64Steps.Keys);
+        Assert.Equal(Enumerable.Range(1, 26), x64Steps.Keys);
         Assert.Equal(Enumerable.Range(1, 21), arm64Steps.Keys);
 
         foreach (var (number, text) in x64Steps.Concat(arm64Steps))
@@ -63,8 +63,19 @@ public sealed class PhysicalReleaseValidationDocsTests
         Assert.Contains("PodWin did not create for this test", procedure, StringComparison.Ordinal);
         Assert.Contains("No secrets, tokens, environment values, container logs, inspect payloads",
             procedure, StringComparison.Ordinal);
+        Assert.Contains(
+            "The only software installation allowed is the named PodWin package of the selected phase, installed by the watcher or by Scout with the watcher's explicit approval of the exact command.",
+            procedure, StringComparison.Ordinal);
+        Assert.Contains("Install no other software.", procedure, StringComparison.Ordinal);
+        Assert.Contains(
+            "The only CLI mutation allowed is the named network fixture command in the optional extended check.",
+            procedure, StringComparison.Ordinal);
         Assert.Contains("If Developer Mode is off", procedure, StringComparison.Ordinal);
         Assert.Contains("If makeappx.exe is not found", procedure, StringComparison.Ordinal);
+        Assert.Contains("keep the environment values hidden", procedure,
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("if environment values become visible", procedure,
+            StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -86,7 +97,7 @@ public sealed class PhysicalReleaseValidationDocsTests
         foreach (var token in tokens)
         {
             Assert.True(values.Contains(token),
-                $"Strong token '{token}' is neither an exact en-US resource value nor an allowed non-UI token. " +
+                $"Strong token '{token}' is not an exact en-US resource value. " +
                 "The procedure intentionally uses decoded resource values exactly; it does not normalize accelerators or ellipses.");
         }
     }
@@ -101,73 +112,82 @@ public sealed class PhysicalReleaseValidationDocsTests
 
         AssertBindings(root, x64, arm64,
         [
-            new("SessionLaunchCreateButton.Content", 6, 6),
-            new("SessionSetupDialog.Title", 6, 6),
-            new("SessionSetupDialog.PrimaryButtonText", 6, 6),
-            new("SessionLaunchCreateConnectTitle", 6, 6),
-            new("SessionLaunchCreateConnectConfirm", 6, 6),
-            new("SessionFlyoutRetainedSession", 6, 6),
-            new("SessionLaunchReconnectButton.Content", 6, 6),
-            new("SessionLaunchReconnectConnectTitle", 6, 6),
-            new("SessionLaunchReconnectConnectConfirm", 6, 6),
-            new("SessionStorageEmptyPrivateRoot", 6, 6),
-            new("SessionStatusRetainedUnusable", 6, 6),
-            new("ImagesPullOpenIdleLabel", 7, 7),
-            new("ImagePullDialog.PrimaryButtonText", 7, 7),
-            new("ImagePullConfirmButton", 7, 7),
-            new("ImageRunAction.Text", 9, 9),
-            new("ImageRunAction.AutomationProperties.Name", 9, 9),
-            new("ContainerRunDialog.Title", 9, 9),
-            new("ContainerRunDialog.PrimaryButtonText", 9, 9),
-            new("ContainerRunName.Header", 9, 9),
-            new("ContainerRunArguments.Header", 9, 9),
-            new("ContainerRunArgumentsHelp.Text", 9, 9),
-            new("ContainerRunPublish.Header", 9, 9),
-            new("ContainerRunPublish.OnContent", 9, 9),
-            new("ContainerRunHostPort.Header", 9, 9),
-            new("ContainerRunContainerPort.Header", 9, 9),
-            new("ContainerRunErrorNameRequired", 9, 9),
-            new("ContainerRunErrorNameInvalid", 9, 9),
-            new("ContainerRunErrorCommandArgumentEmpty", 9, 9),
-            new("ContainerRunErrorPortMappingRequired", 9, 9),
-            new("ContainerRunPublish.OffContent", 10, 10),
-            new("ConsentFieldSession", 11, 11),
-            new("ContainerRunConsentTitle", 11, 11),
-            new("ContainerRunFieldImage", 11, 11),
-            new("ContainerRunFieldImageId", 11, 11),
-            new("ContainerRunFieldName", 11, 11),
-            new("ContainerRunFieldCommand", 11, 11),
-            new("ContainerRunFieldNetwork", 11, 11),
-            new("ContainerRunFieldPort", 11, 11),
-            new("ContainerRunNetworkBridged", 11, 11),
-            new("ContainerRunConsentPrimary", 11, 11),
-            new("ContainerRunPortExplicit", 14, 13),
-            new("ContainerRunPortNone", 11, 11),
-            new("ContainerRunOutcomeRunningTitle", 12, 12),
-            new("ContainerRunOutcomeRunningMessage", 12, 12),
-            new("ContainerLogsFollowLabel.Text", 13, 12),
-            new("ContainerLogsFollowPrompt.Content", 13, 12),
-            new("ContainersRestartTitle", 15, 14),
-            new("ContainersRestartConfirm", 15, 14),
-            new("ContainersStopTitle", 15, 14),
-            new("ContainersStopConfirm", 15, 14),
-            new("ContainersStartTitle", 15, 14),
-            new("ContainersStartConfirm", 15, 14),
-            new("ContainersDeleteTitle", 16, 15),
-            new("ContainersDeleteConfirm", 16, 15),
-            new("ResourceUsageConsentTitle", 17, 16),
-            new("ResourceUsageConsentConfirm", 17, 16),
-            new("ContainerReadResourceUsage.Content", 17, 16),
-            new("SessionEventsAction.Content", 18, 16),
-            new("SessionEventsDialog.PrimaryButtonText", 18, 16),
-            new("NetworksDeleteTitle", 19, 17),
-            new("NetworksDeleteConfirm", 19, 17),
-            new("ImageRemoveAction.Text", 23, 20),
-            new("ImagesRemoveTitle", 23, 20),
-            new("ImagesRemoveConfirm", 23, 20),
-            new("SessionLaunchTerminateButton.Content", 23, 20),
-            new("SessionLaunchTerminateTitle", 23, 20),
-            new("SessionLaunchTerminateConfirm", 23, 20),
+            new("SessionLaunchCreateButton.Content", 7, 6),
+            new("SessionSetupDialog.Title", 7, 6),
+            new("SessionSetupDialog.PrimaryButtonText", 7, 6),
+            new("SessionLaunchCreateConnectTitle", 7, 6),
+            new("SessionLaunchCreateConnectConfirm", 7, 6),
+            new("SessionFlyoutRetainedSession", 7, 6),
+            new("SessionLaunchReconnectButton.Content", 7, 6),
+            new("SessionLaunchReconnectConnectTitle", 7, 6),
+            new("SessionLaunchReconnectConnectConfirm", 7, 6),
+            new("SessionStorageEmptyPrivateRoot", 7, 6),
+            new("SessionStatusRetainedUnusable", 7, 6),
+            new("ImagesPullOpenIdleLabel", 8, 7),
+            new("ImagePullReference.Header", 8, 7),
+            new("ImagePullDialog.PrimaryButtonText", 8, 7),
+            new("ImagePullConfirmationTitle", 8, 7),
+            new("ImagePullConfirmButton", 8, 7),
+            new("ImagePullReference.Header", 9, 8),
+            new("ImagePullDialog.PrimaryButtonText", 9, 8),
+            new("ImagePullConfirmationTitle", 9, 8),
+            new("ImagePullConfirmButton", 9, 8),
+            new("ImageRunAction.Text", 10, 9),
+            new("ImageRunAction.AutomationProperties.Name", 10, 9),
+            new("ContainerRunDialog.Title", 10, 9),
+            new("ContainerRunDialog.PrimaryButtonText", 10, 9),
+            new("ContainerRunName.Header", 10, 9),
+            new("ContainerRunArguments.Header", 10, 9),
+            new("ContainerRunArgumentsHelp.Text", 10, 9),
+            new("ContainerRunPublish.Header", 10, 9),
+            new("ContainerRunPublish.OnContent", 10, 9),
+            new("ContainerRunHostPort.Header", 10, 9),
+            new("ContainerRunContainerPort.Header", 10, 9),
+            new("ContainerRunErrorNameRequired", 10, 9),
+            new("ContainerRunErrorNameInvalid", 10, 9),
+            new("ContainerRunErrorCommandArgumentEmpty", 10, 9),
+            new("ContainerRunErrorPortHostPortOutOfRange", 10, 9),
+            new("ContainerRunErrorPortContainerPortOutOfRange", 10, 9),
+            new("ContainerRunPublish.OffContent", 11, 10),
+            new("ConsentFieldSession", 12, 11),
+            new("ContainerRunConsentTitle", 12, 11),
+            new("ContainerRunFieldImage", 12, 11),
+            new("ContainerRunFieldImageId", 12, 11),
+            new("ContainerRunFieldName", 12, 11),
+            new("ContainerRunFieldCommand", 12, 11),
+            new("ContainerRunFieldNetwork", 12, 11),
+            new("ContainerRunFieldPort", 12, 11),
+            new("ContainerRunNetworkBridged", 12, 11),
+            new("ContainerRunConsentPrimary", 12, 11),
+            new("ContainerRunPortExplicit", 15, 13),
+            new("ContainerRunPortNone", 12, 11),
+            new("ContainerRunOutcomeRunningTitle", 13, 12),
+            new("ContainerRunOutcomeRunningMessage", 13, 12),
+            new("ContainerLogsFollowLabel.Text", 14, 12),
+            new("ContainerLogsFollowPrompt.Content", 14, 12),
+            new("ContainersRestartTitle", 16, 14),
+            new("ContainersRestartConfirm", 16, 14),
+            new("ContainersStopTitle", 16, 14),
+            new("ContainersStopConfirm", 16, 14),
+            new("ContainersStartTitle", 16, 14),
+            new("ContainersStartConfirm", 16, 14),
+            new("ContainersDeleteTitle", 17, 15),
+            new("ContainersDeleteConfirm", 17, 15),
+            new("ResourceUsageConsentTitle", 18, 16),
+            new("ResourceUsageConsentConfirm", 18, 16),
+            new("ContainerReadResourceUsage.Content", 18, 16),
+            new("NetworksRead.Content", 20, 17),
+            new("NetworksConfirmRead", 20, 17),
+            new("SessionEventsAction.Content", 19, 16),
+            new("SessionEventsDialog.PrimaryButtonText", 19, 16),
+            new("NetworksDeleteTitle", 20, 17),
+            new("NetworksDeleteConfirm", 20, 17),
+            new("ImageRemoveAction.Text", 24, 20),
+            new("ImagesRemoveTitle", 24, 20),
+            new("ImagesRemoveConfirmOne", 24, 20),
+            new("SessionLaunchTerminateButton.Content", 24, 20),
+            new("SessionLaunchTerminateTitle", 24, 20),
+            new("SessionLaunchTerminateConfirm", 24, 20),
         ]);
     }
 
@@ -178,13 +198,13 @@ public sealed class PhysicalReleaseValidationDocsTests
         var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
         var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
 
-        foreach (var (steps, architecture) in new[]
+        foreach (var (steps, architecture, number) in new[]
         {
-            (x64, "x64"),
-            (arm64, "arm64"),
+            (x64, "x64", 7),
+            (arm64, "arm64", 6),
         })
         {
-            var step = steps[6];
+            var step = steps[number];
             Assert.Matches(
                 $@"If the retained session name shown in the confirmation is not\s+``podwin-qual-{architecture}``,\s*STOP:\s*do not reconnect and do not terminate;\s*ask the watcher\.",
                 step);
@@ -202,7 +222,7 @@ public sealed class PhysicalReleaseValidationDocsTests
     public void RunValidationPinsToggleOrderErrorsAndDecidablePortCases()
     {
         var procedure = SourceTree.Read(procedurePath);
-        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[9];
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[10];
         var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"))[9];
 
         foreach (var step in new[] { x64, arm64 })
@@ -212,22 +232,54 @@ public sealed class PhysicalReleaseValidationDocsTests
             var firstPortCase = step.IndexOf("Host port 0", StringComparison.Ordinal);
             Assert.True(on >= 0 && firstPortCase > on,
                 "Port publishing must be turned on before the first port-value test.");
-            Assert.Contains("Host port 0 while Container port is 80", step,
+            Assert.DoesNotContain("**Enter both a host port and a container port.**", step,
                 StringComparison.Ordinal);
-            Assert.Contains("Host port 70000 while Container port is 80", step,
-                StringComparison.Ordinal);
-            Assert.Contains("Container port 0 while Host port is 18080", step,
-                StringComparison.Ordinal);
-            Assert.Contains("Container port 70000 while Host port is 18080", step,
-                StringComparison.Ordinal);
-            Assert.Contains("Host port is 18080 and Container port is empty", step,
-                StringComparison.Ordinal);
-            Assert.Contains("Container port is 80 and Host port is empty", step,
-                StringComparison.Ordinal);
-            Assert.Contains("**Enter both a host port and a container port.**", step,
-                StringComparison.Ordinal);
-            Assert.Contains("clamps to 1", step, StringComparison.Ordinal);
-            Assert.Contains("clamps to 65535", step, StringComparison.Ordinal);
+            Assert.Matches(
+                @"Host port 0 while Container port is 80: .*?clamps to 1 and \*\*Review\*\* remains enabled because both ports are then valid\.",
+                step);
+            Assert.Matches(
+                @"Host port 70000 while Container port is 80: .*?clamps to 65535 and \*\*Review\*\* remains enabled because both ports are then valid\.",
+                step);
+            Assert.Matches(
+                @"Container port 0 while Host port is 18080: .*?clamps to 1 and \*\*Review\*\* remains enabled because both ports are then valid\.",
+                step);
+            Assert.Matches(
+                @"Container port 70000 while Host port is 18080: .*?clamps to 65535 and \*\*Review\*\* remains enabled because both ports are then valid\.",
+                step);
+            Assert.Matches(
+                @"Host port is 18080 and Container port is empty: expect \*\*Enter a container port from 1 to 65535\.\*\* and disabled \*\*Review\*\*\.",
+                step);
+            Assert.Matches(
+                @"Container port is 80 and Host port is empty: expect \*\*Enter a host port from 1 to 65535\.\*\* and disabled \*\*Review\*\*\.",
+                step);
+            Assert.Equal(2, Regex.Count(step, @"clamps to 1\b", RegexOptions.CultureInvariant));
+            Assert.Equal(2, Regex.Count(step, @"clamps to 65535\b", RegexOptions.CultureInvariant));
+            Assert.DoesNotContain("never clamps", step, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void NetworkMutationCommandsNameTheExactFixtureSessionAndRequireReadConsent()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[20];
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"))[17];
+
+        Assert.Contains("wslc --session podwin-qual-x64 network create podwin-qual-net1",
+            x64, StringComparison.Ordinal);
+        Assert.Contains("wslc --session podwin-qual-arm64 network create podwin-qual-net1",
+            arm64, StringComparison.Ordinal);
+
+        foreach (var step in new[] { x64, arm64 })
+        {
+            Assert.Contains("watcher approval before running it", step,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("choose **Read networks**", step, StringComparison.Ordinal);
+            Assert.Contains("approve its consent", step, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("owner-provided and is not verified", step,
+                StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("do not improvise a replacement", step,
+                StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -255,10 +307,25 @@ public sealed class PhysicalReleaseValidationDocsTests
     }
 
     [Fact]
+    public void BothTracksMeasureProcessArchitectureAfterInstallAndLaunch()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[4];
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"))[4];
+
+        foreach (var (step, architecture) in new[] { (x64, "x64"), (arm64, "ARM64") })
+        {
+            Assert.Contains("After PodWin is running from step 3", step, StringComparison.Ordinal);
+            Assert.Contains("Task Manager > Details", step, StringComparison.Ordinal);
+            Assert.Contains($"Architecture says ``{architecture}``", step, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void CleanupTerminatesOnlyTheNamedFixtureAndRetainsItsDisks()
     {
         var procedure = SourceTree.Read(procedurePath);
-        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[23];
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"))[24];
         var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"))[20];
 
         foreach (var (step, architecture) in new[] { (x64, "x64"), (arm64, "arm64") })
@@ -275,6 +342,28 @@ public sealed class PhysicalReleaseValidationDocsTests
             Assert.Contains("**Terminate {0} (ID {1})?**", step, StringComparison.Ordinal);
             Assert.Contains("**Terminate session**", step, StringComparison.Ordinal);
             Assert.Contains("Disks are retained", step, StringComparison.Ordinal);
+            Assert.DoesNotContain("select only", step, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("**Remove images**", step, StringComparison.Ordinal);
+            Assert.Contains("remove each image separately", step,
+                StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void PullFlowsTypeIntoTheReferenceFieldAndVerifyTheExactConfirmation()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        foreach (var (steps, alpineNumber, nginxNumber) in new[]
+        {
+            (x64, 8, 9),
+            (arm64, 7, 8),
+        })
+        {
+            AssertPullStep(steps[alpineNumber], "alpine:latest");
+            AssertPullStep(steps[nginxNumber], "nginx:alpine");
         }
     }
 
@@ -290,6 +379,10 @@ public sealed class PhysicalReleaseValidationDocsTests
 
         foreach (var track in tracks)
         {
+            Assert.Single(Regex.Matches(
+                track,
+                @"(?m)^[A-Za-z][^\r\n]*\r?\n(?:-+|~+)\r?$",
+                RegexOptions.CultureInvariant));
             Assert.DoesNotMatch(
                 new Regex(
                     @"\b(?:same as|as above)\b",
@@ -299,6 +392,7 @@ public sealed class PhysicalReleaseValidationDocsTests
             Assert.DoesNotContain("same phase-specific method", track,
                 StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("same single CLI", track, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Repeat x64 step", track, StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -313,6 +407,27 @@ public sealed class PhysicalReleaseValidationDocsTests
             @"(?m)^" + block + "\r?$",
             RegexOptions.CultureInvariant));
         Assert.DoesNotContain("sh -c \"i=0;", procedure, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ColdReadDetailsStayExecutableAndHonest()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        Assert.Contains("if present", x64[1], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("between lines 1 and 2", x64[10], StringComparison.Ordinal);
+        Assert.Contains("choose Cancel", x64[10], StringComparison.Ordinal);
+        Assert.Contains("between lines 1 and 2", arm64[9], StringComparison.Ordinal);
+        Assert.Contains("choose Cancel", arm64[9], StringComparison.Ordinal);
+        Assert.Contains("On Containers, choose **Read resource usage**", arm64[16],
+            StringComparison.Ordinal);
+        Assert.Contains("case-insensitive", procedure, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Honest limits section", procedure, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("watcher confirms Developer Mode in Settings", procedure,
+            StringComparison.Ordinal);
+        Assert.Contains("Scout never changes it", procedure, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -387,6 +502,16 @@ public sealed class PhysicalReleaseValidationDocsTests
             Assert.Contains(expected, x64[binding.X64Step], StringComparison.Ordinal);
             Assert.Contains(expected, arm64[binding.Arm64Step], StringComparison.Ordinal);
         }
+    }
+
+    private static void AssertPullStep(string step, string reference)
+    {
+        Assert.Contains($"type ``{reference}`` into **Image reference**", step,
+            StringComparison.Ordinal);
+        Assert.Contains("choose **Review pull…**", step, StringComparison.Ordinal);
+        Assert.Contains($"verify **Pull this image?** names ``{reference}``", step,
+            StringComparison.Ordinal);
+        Assert.Contains("choose **Pull image**", step, StringComparison.Ordinal);
     }
 
     private static string WslShutdownRule() =>

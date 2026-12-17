@@ -36,8 +36,11 @@ Read this whole document first. A human is watching and must approve each consen
    that does not start with ``podwin-qual-`` or that PodWin did not create
    for this test. The only CLI mutation allowed is the named network fixture
    command in the optional extended check.
-4. Install no software. Do not change a Windows setting except an approved
-   setting specifically named in a track.
+4. The only software installation allowed is the named PodWin package of the
+   selected phase, installed by the watcher or by Scout with the watcher's
+   explicit approval of the exact command. Install no other software. Do not
+   change a Windows setting except an approved setting specifically named in
+   a track.
 5. Use one install source at a time. The registered unsigned package and Store
    package share identity ``MightyB.PodWin``. Before removal, confirm name,
    architecture, version, and install location. Do not infer that a setting is
@@ -73,16 +76,31 @@ Phase A: unsigned Store package
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Before installing, download only the package named in the per-release inputs.
-Compare the downloaded file with the release ``SHA256SUMS-store.txt`` value:
+Compare the downloaded file with the release ``SHA256SUMS-store.txt`` value.
+Use a case-insensitive comparison because Get-FileHash prints uppercase hex
+and the release file can use lowercase hex:
 
 .. code-block:: powershell
 
    $msix = '<downloaded-msix-path>'
    (Get-FileHash -LiteralPath $msix -Algorithm SHA256).Hash
 
-If the hash differs, stop and record ``Fail``. If Developer Mode is off, Scout
-stops and asks the human watcher; Scout never changes it. If makeappx.exe is
-not found, record the Phase A install as ``Not run``. Scout installs nothing.
+If the hash differs, stop and record ``Fail``. For Phase A, the
+watcher confirms Developer Mode in Settings. Scout never changes it. If Developer Mode
+is off, Scout stops and records ``Not run``. Microsoft Learn documents the
+settings location at
+https://learn.microsoft.com/windows/advanced-settings/developer-mode.
+
+Phase A uses Microsoft Learn's loose-file registration method only: MakeAppx
+unpacks the selected package and Add-AppxPackage registers the resulting
+manifest. These methods are documented at
+https://learn.microsoft.com/windows/msix/package/create-app-package-with-makeappx-tool
+and
+https://learn.microsoft.com/windows/apps/develop/testing/loose-file-registration.
+The watcher either installs the named PodWin package or explicitly approves
+the exact command before Scout runs it. If makeappx.exe is not found, record
+the Phase A install as ``Not run``. No alternative tool or installation method
+may be improvised.
 
 If a registered copy exists, the watcher must approve and perform removal
 after identity is checked:
@@ -92,14 +110,26 @@ after identity is checked:
    Get-AppxPackage MightyB.PodWin
    Get-AppxPackage MightyB.PodWin | Remove-AppxPackage
 
-Install as the current user:
+Install only the named PodWin package for Phase A as the current user:
 
 .. code-block:: powershell
 
+   $toolArchitecture = if (
+     [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq
+       [System.Runtime.InteropServices.Architecture]::Arm64
+   ) { 'arm64' } else { 'x64' }
    $mk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
      -Recurse -Filter makeappx.exe |
-     Where-Object FullName -like '*\x64\*' |
+     Where-Object FullName -like "*\$toolArchitecture\*" |
      Select-Object -Last 1 -ExpandProperty FullName
+   if (-not $mk -and $toolArchitecture -eq 'arm64') {
+     $mk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" `
+       -Recurse -Filter makeappx.exe |
+       Where-Object FullName -like '*\x64\*' |
+       Select-Object -Last 1 -ExpandProperty FullName
+     # This fallback intentionally runs x64 Windows SDK tooling under ARM64
+     # emulation. It never changes the ARM64 package under test.
+   }
    & $mk unpack /p $msix /d <unpacked-directory> /o
    Add-AppxPackage -Register <unpacked-directory>\AppxManifest.xml
    Get-AppxPackage MightyB.PodWin |
@@ -143,8 +173,9 @@ Before Scout begins, the coordinator substitutes:
 
 When a quoted title contains ``{0}``, ``{1}``, ``{host}``, or ``{container}``,
 the on-screen dialog shows actual values. In PowerShell examples, replace
-``<downloaded-msix-path>``, ``<unpacked-directory>``, and ``<session>`` with
-watcher-approved values before running.
+``<downloaded-msix-path>`` and ``<unpacked-directory>`` with watcher-approved
+values before running. The WSLc session names are literal fixture names in
+each track.
 
 Track x64
 ---------
@@ -160,16 +191,22 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
       Get-CimInstance Win32_OperatingSystem |
         Select Caption,OSArchitecture,BuildNumber
       wsl --version
-      wslc --version
+      wslc version
       wslc system session list
       Get-AppxPackage MightyB.PodWin |
         Select Name,Architecture,Version,InstallLocation
 
+   Microsoft Learn verifies ``wsl --version`` and ``wslc version`` but does
+   not document ``wslc system session list``. The latter is an owner-provided,
+   read-only command. Record its failure as ``Fail`` or ``Not run``; do not
+   replace it with a guessed command.
+
    Record the required baseline fields. Every existing session is a baseline
    item, not a cleanup target. Expected result: the commands complete and the
-   OS and package architecture evidence says x64. Stop rule: if a command is
-   blocked, truncated, or shows an unexpected session, mark ``Not run`` or
-   ``Fail`` and ask the watcher; do not mutate anything.
+   OS architecture evidence says x64; the package architecture, if present,
+   also says x64. Stop rule: if a command is blocked, truncated, or shows an
+   unexpected session, mark ``Not run`` or ``Fail`` and ask the watcher; do
+   not mutate anything.
 
 2. Package identity and hash. For Phase A, compare the downloaded package hash
    with the x64 value in ``SHA256SUMS-store.txt``. For Phase B, record package
@@ -187,18 +224,26 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    identity, source, version, channel, or architecture is wrong, record ``Fail``;
    do not continue to a session mutation.
 
-4. Read readiness. Open Environment or Containers and record WSL and WSLc
+4. Verify the running native process. After PodWin is running from step 3,
+   open Task Manager > Details, enable the Architecture column, and find
+   ``PodWin.exe``. Expected result: Architecture says ``x64``; this confirms
+   a native x64 process and not emulation. Any other value is a ``Fail``.
+   Stop rule: if the process is not found or architecture is unknown, stop
+   and ask the watcher; do not infer the process architecture from the
+   package alone.
+
+5. Read readiness. Open Environment or Containers and record WSL and WSLc
    readiness. A newer-than-tested notice is recorded but is not itself a
    readiness failure. Expected result: PodWin reports the read-only readiness
    state and names no missing prerequisite. Stop rule: if readiness is unknown,
    malformed, blocked, or missing, mark ``Not run`` and ask the watcher.
 
-5. Discover sessions. Choose **Discover** (Alt+D). Read the returned inventory
+6. Discover sessions. Choose **Discover** (Alt+D). Read the returned inventory
    and compare it with the baseline. Expected result: existing sessions are
    visible and no baseline session changed. Stop rule: if a session is missing,
    changed, or unknown, stop before Create, Reconnect, or any container action.
 
-6. Create or reconnect the PodWin-owned session. Detect retained data by the
+7. Create or reconnect the PodWin-owned session. Detect retained data by the
    flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If no retained PodWin session exists,
    choose **Create session** (Alt+M). In **Set up your PodWin session**, enter
@@ -219,61 +264,63 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    Stop rule: on a different name, an unknown outcome, or either retained-data
    message, stop before any image or container mutation.
 
-7. Pull alpine. On Images, choose **Pull image…**, select ``alpine:latest``,
-   choose **Review pull…**, read the pull confirmation, and choose **Pull
-   image** after approval. Expected result: ``alpine:latest`` appears in
-   Images. Stop rule: if the selected image differs, consent is not the
-   reviewed selection, or the pull outcome is unknown, record it and do not
-   continue.
+8. Pull alpine. On Images, choose **Pull image…**, type ``alpine:latest`` into
+   **Image reference**, choose **Review pull…**, verify **Pull this image?**
+   names ``alpine:latest``, then choose **Pull image** after approval. Expected
+   result: ``alpine:latest`` appears in Images. Stop rule: if the typed image
+   differs, the confirmation shows a different reference, or the pull outcome
+   is unknown, record it and do not continue.
 
-8. Pull nginx. On Images, choose **Pull image…**, select ``nginx:alpine``,
-   choose **Review pull…**, read the confirmation, and choose **Pull image**
-   after approval. Expected result: ``nginx:alpine`` appears in Images.
-   Stop rule: on a different image or unknown pull outcome, do not open Run.
+9. Pull nginx. On Images, choose **Pull image…**, type ``nginx:alpine`` into
+   **Image reference**, choose **Review pull…**, verify **Pull this image?**
+   names ``nginx:alpine``, then choose **Pull image** after approval.
+   Expected result: ``nginx:alpine`` appears in Images. Stop rule: on a
+   different reference, confirmation, or unknown pull outcome, do not open Run.
 
-9. Validate the Run form. Open ``alpine:latest``, choose **Run…**, whose
-   accessible action is **Run image as a container**. In **Run image**,
-   establish a valid baseline: set **Container name** to
-   ``podwin-qual-form``, set **Arguments** to:
+10. Validate the Run form. Open ``alpine:latest``, choose **Run…**, whose
+    accessible action is **Run image as a container**. In **Run image**,
+    establish a valid baseline: set **Container name** to
+    ``podwin-qual-form``, set **Arguments** to:
 
-   .. code-block:: text
+    .. code-block:: text
 
-      sh
-      -c
-      i=0; while true; do echo tick $i; i=$((i+1)); sleep 2; done
+       sh
+       -c
+       i=0; while true; do echo tick $i; i=$((i+1)); sleep 2; done
 
-   The help text is **One argument per line. No shell.** Turn
-   **Publish one port to this PC only** **On**. Set **Host port** to 18080 and
-   **Container port** to 80. Verify **Review** is enabled for this baseline,
-   then test only one invalid value at a time:
+    The help text is **One argument per line. No shell.** Turn
+    **Publish one port to this PC only** **On**. Set **Host port** to 18080 and
+    **Container port** to 80. Verify **Review** is enabled for this baseline,
+    then test only one invalid value at a time:
 
-   * Empty **Container name** with the valid Arguments and port baseline:
-     expect **Enter a container name.** and disabled **Review**.
-   * **Container name** ``not valid`` with the other fields valid:
-     expect **Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).**
-     and disabled **Review**.
-   * Insert an empty line in the three-line Arguments while Name and both ports
-     are valid: expect **An argument can't be an empty line.** and disabled
-     **Review**.
-   * Host port 0 while Container port is 80: the NumberBox clamps to 1 and
-     **Review** remains enabled because both ports are then valid.
-   * Host port 70000 while Container port is 80: the NumberBox clamps to 65535
-     and **Review** remains enabled because both ports are then valid.
-   * Container port 0 while Host port is 18080: the NumberBox clamps to 1 and
-     **Review** remains enabled because both ports are then valid.
-   * Container port 70000 while Host port is 18080: the NumberBox clamps to
-     65535 and **Review** remains enabled because both ports are then valid.
-   * Host port is 18080 and Container port is empty: expect **Enter both a host port and a container port.**
-     and disabled **Review**.
-   * Container port is 80 and Host port is empty: expect **Enter both a host port and a container port.**
-     and disabled **Review**.
+    * Empty **Container name** with the valid Arguments and port baseline:
+      expect **Enter a container name.** and disabled **Review**.
+    * **Container name** ``not valid`` with the other fields valid:
+      expect **Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).**
+      and disabled **Review**.
+    * Insert an empty line between lines 1 and 2 of the three-line Arguments
+      while Name and both ports are valid: expect
+      **An argument can't be an empty line.** and disabled **Review**.
+    * Host port 0 while Container port is 80: the NumberBox clamps to 1 and
+      **Review** remains enabled because both ports are then valid.
+    * Host port 70000 while Container port is 80: the NumberBox clamps to 65535
+      and **Review** remains enabled because both ports are then valid.
+    * Container port 0 while Host port is 18080: the NumberBox clamps to 1 and
+      **Review** remains enabled because both ports are then valid.
+    * Container port 70000 while Host port is 18080: the NumberBox clamps to
+      65535 and **Review** remains enabled because both ports are then valid.
+    * Host port is 18080 and Container port is empty: expect
+      **Enter a container port from 1 to 65535.** and disabled **Review**.
+    * Container port is 80 and Host port is empty: expect
+      **Enter a host port from 1 to 65535.** and disabled **Review**.
 
-   Expected result: each observed error or clamp matches exactly; **Review**
-   remains disabled for each still-invalid form and is never chosen. Stop rule:
-   if any value is accepted without the stated behavior or a different error
-   appears, choose Cancel and do not launch a container.
+    Expected result: each observed error or clamp matches exactly; **Review**
+    remains disabled for each still-invalid form and is never chosen. Stop rule:
+    if any value is accepted without the stated behavior or a different error
+    appears, choose Cancel and do not launch a container. After all cases are
+    recorded, choose Cancel.
 
-10. Configure podwin-qual-run1. On ``alpine:latest``, open **Run image** and set
+11. Configure podwin-qual-run1. On ``alpine:latest``, open **Run image** and set
     **Container name** to ``podwin-qual-run1``. Set **Arguments** to exactly:
 
     .. code-block:: text
@@ -286,7 +333,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     dialog displays the exact three arguments and **Review** is enabled.
     Stop rule: if the form has an error or a different image, choose Cancel.
 
-11. Review and approve the first run. Choose **Review**. Confirm the title
+12. Review and approve the first run. Choose **Review**. Confirm the title
     **Run {0}?**. Verify rows **Session**, **Image**, **Image ID**, **Name**,
     **Arguments**, **Network** = **Bridged**, and **Published port** =
     **No published ports**. Confirm the chosen image and name. Choose **Run**
@@ -295,21 +342,21 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     published port, then closes for the result. Stop rule: if any consent row
     differs, choose Cancel and do not run.
 
-12. Verify the running result. Expected result: **Container is running**
+13. Verify the running result. Expected result: **Container is running**
     appears with **The container was created and started.** and Containers
     shows ``podwin-qual-run1`` as Running with a Container ID. Stop rule: if
     the result is unknown, failed, duplicated, or names another container,
     stop and inspect no environment values.
 
-13. Inspect and log the first container. Open Inspect and verify PodWin shows
-    redacted inspect data without environment values. Open Logs, choose
+14. Inspect and log the first container. Open Inspect, keep the environment
+    values hidden, and verify PodWin shows redacted inspect data. Open Logs, choose
     **Follow**, then read and approve **Start following logs**. Observe live
     ``tick`` lines, then stop following. Expected result: the selected
     container name and ticks are visible while Follow is active.
-    Stop rule: on inspect content, environment values, or an unknown log target,
-    close the view and record ``Fail``.
+    Stop rule: if environment values become visible or the inspect or log
+    target is unknown, close the view and record ``Fail``.
 
-14. Configure and run podwin-qual-run2. Open ``nginx:alpine`` in **Run image**
+15. Configure and run podwin-qual-run2. Open ``nginx:alpine`` in **Run image**
     and set **Container name** to ``podwin-qual-run2``. Turn **Publish one port
     to this PC only** On, set **Host port** to 18080 and **Container port** to
     80, choose **Review**, and verify **Published port** shows
@@ -324,7 +371,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     ``podwin-qual-run2`` Running. Stop rule: on a different consent, no page,
     or any non-fixture container, choose Cancel and stop.
 
-15. Exercise Restart, Stop, and Start. On ``podwin-qual-run1``, read and
+16. Exercise Restart, Stop, and Start. On ``podwin-qual-run1``, read and
     approve **Restart container {0}?**, with the name substituted. Choose
     **Restart container** after the title is correct, then verify Running.
     Read and approve **Stop container {0}?**, choose **Stop container**, then
@@ -333,7 +380,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     each lifecycle action. Stop rule: if the title names another container or
     the state becomes unknown, stop without another mutation.
 
-16. Cancel Delete, then delete fixtures. Choose Delete for
+17. Cancel Delete, then delete fixtures. Choose Delete for
     ``podwin-qual-run1`` and verify **Delete container {0}?**. Choose Cancel
     once and verify the container remains. Then stop and delete
     ``podwin-qual-run1`` and ``podwin-qual-run2``, verifying each exact title
@@ -342,53 +389,59 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     Stop rule: on a different name or unexpected pre-delete inventory, stop
     and leave it.
 
-17. Read an optional resource snapshot. Choose **Read resource usage**, read
+18. Read an optional resource snapshot. On Containers, choose
+    **Read resource usage**, read
     **Read resource usage for '{0}' (ID {1})?**, then choose **Read snapshot**
     after approval. Expected result: one session-wide snapshot is displayed;
     it does not imply live or per-run monitoring. Stop rule: on an unknown
     session title or stream-like behavior, close the view and record ``Fail``.
 
-18. Watch optional session events. Choose **Watch session events**, then read
+19. Watch optional session events. Choose **Watch session events**, then read
     and approve **Start watching**. Record only future events while the view is
     open, then close it. Expected result: the exact owned session is watched
     and the result is clearly bounded to this open view. Stop rule: on a
     different session, historical events, or an unexplained disconnect, close
     it and record ``Fail``.
 
-19. Optionally delete one network fixture. Run the only allowed CLI mutation:
+20. Optionally create and delete one network fixture. After watcher approval
+    before running it, run the only allowed CLI mutation:
 
     .. code-block:: powershell
 
-       wslc --session <session> network create podwin-qual-net1
+       wslc --session podwin-qual-x64 network create podwin-qual-net1
 
+    This command is owner-provided and is not verified by the repository or
+    Microsoft Learn. A failure is recorded as ``Fail`` or ``Not run``; do not
+    improvise a replacement.
     In PodWin, verify the built-in network Delete action shows
     ``Delete is unavailable because built-in networks cannot be deleted.``.
-    For ``podwin-qual-net1``, give the read consent, choose Delete, verify
+    On Networks, choose **Read networks** and approve its consent. For
+    ``podwin-qual-net1``, choose Delete, verify
     **Delete network {0}?**, Cancel once, then read and approve
     **Delete network**. Expected result: Cancel changes nothing and the approved
     deletion removes only ``podwin-qual-net1`` after inventory refresh.
     Stop rule: on any other network name or an unexpected delete result, stop.
 
-20. Read volumes. Give the read consent and record read-only inventory.
+21. Read volumes. Give the read consent and record read-only inventory.
     Expected result: inventory is displayed without a volume mutation.
     Stop rule: if the action names a delete, create, or other mutation, do not
     continue and record ``Fail``.
 
-21. Spot-check themes and text scaling. Record Light, Dark, and one
+22. Spot-check themes and text scaling. Record Light, Dark, and one
     high-contrast theme. With watcher approval, set text scaling to 200 percent,
     use keyboard-only navigation to verify visible focus, then restore scaling.
     Expected result: controls remain readable and reachable in each mode, and
     scaling is restored. Stop rule: if the watcher does not approve a setting
     or restoration fails, stop; do not infer ``Pass``.
 
-22. Leave Agent Sandboxes and MCP off. Expected result: Agent Sandboxes and the
+23. Leave Agent Sandboxes and MCP off. Expected result: Agent Sandboxes and the
     MCP server remain off throughout this track. Stop rule: if separate owner
     authorization is absent, never enable either feature.
 
-23. Clean up the owned session and images. After both containers are gone,
-    select only ``nginx:alpine`` and ``alpine:latest``, choose **Remove…**,
-    verify **Remove {0}?** names the exact image, and choose **Remove images**
-    without the force option.
+24. Clean up the owned session and images. After both containers are gone,
+    remove each image separately. Open the row menu for ``nginx:alpine``,
+    choose **Remove…**, verify **Remove {0}?** names that image, and choose
+    **Remove image** without the force option. Repeat for ``alpine:latest``.
     Terminate only ``podwin-qual-x64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-x64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any
@@ -398,7 +451,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     ``podwin-qual-x64`` stops; Disks are retained. Stop rule: if name, ID,
     title, or confirmation differs, choose Cancel and ask the watcher.
 
-24. Uninstall the selected package. In Phase A, remove the unpacked package
+25. Uninstall the selected package. In Phase A, remove the unpacked package
     with watcher approval and delete only the unpacked fixture directory. In
     Phase B, uninstall MightyB.PodWin from Settings > Apps or with the
     watcher-approved ``Remove-AppxPackage`` command. Expected result:
@@ -406,7 +459,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     Stop rule: on a different package, owner, or install location, stop; never
     remove it.
 
-25. Record retained data, but do not delete it. Confirm the owned-session disk
+26. Record retained data, but do not delete it. Confirm the owned-session disk
     and ownership record remain under
     ``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` by design. Expected result:
     the path is recorded as retained, not deleted. Stop rule: if another path
@@ -427,10 +480,15 @@ Use a physical ARM64 Windows PC. Create
       Get-CimInstance Win32_OperatingSystem |
         Select Caption,OSArchitecture,BuildNumber
       wsl --version
-      wslc --version
+      wslc version
       wslc system session list
       Get-AppxPackage MightyB.PodWin |
         Select Name,Architecture,Version,InstallLocation
+
+   Microsoft Learn verifies ``wsl --version`` and ``wslc version`` but does
+   not document ``wslc system session list``. The latter is an owner-provided,
+   read-only command. Record its failure as ``Fail`` or ``Not run``; do not
+   replace it with a guessed command.
 
    Record the required baseline fields. Every existing session is a baseline
    item, not a cleanup target. Expected result: the commands complete and the
@@ -486,15 +544,17 @@ Use a physical ARM64 Windows PC. Create
    on a different name, unknown result, or retained-data message, stop before
    any image or container mutation.
 
-7. Pull alpine. Choose **Pull image…**, select ``alpine:latest``, choose
-   **Review pull…**, read the confirmation, and choose **Pull image** after
-   approval. Expected result: ``alpine:latest`` appears in Images. Stop rule:
-   on a different selection or unknown pull outcome, do not open Run.
+7. Pull alpine. Choose **Pull image…**, type ``alpine:latest`` into
+   **Image reference**, choose **Review pull…**, verify **Pull this image?**
+   names ``alpine:latest``, then choose **Pull image** after approval.
+   Expected result: ``alpine:latest`` appears in Images. Stop rule: on a
+   different reference, confirmation, or unknown pull outcome, do not open Run.
 
-8. Pull nginx. Choose **Pull image…**, select ``nginx:alpine``, choose
-   **Review pull…**, read the confirmation, and choose **Pull image** after
-   approval. Expected result: ``nginx:alpine`` appears. Stop rule: on a
-   different image or unknown result, do not continue.
+8. Pull nginx. Choose **Pull image…**, type ``nginx:alpine`` into
+   **Image reference**, choose **Review pull…**, verify **Pull this image?**
+   names ``nginx:alpine``, then choose **Pull image** after approval.
+   Expected result: ``nginx:alpine`` appears. Stop rule: on a different
+   reference, confirmation, or unknown result, do not continue.
 
 9. Validate the Run form. Open ``alpine:latest``, choose **Run…**, whose
    accessible action is **Run image as a container**. In **Run image**, set
@@ -516,8 +576,9 @@ Use a physical ARM64 Windows PC. Create
    * **Container name** ``not valid`` while other fields are valid: expect
      **Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).**
      and disabled **Review**.
-   * An empty line in the three-line Arguments while Name and ports are valid:
-     expect **An argument can't be an empty line.** and disabled **Review**.
+   * Insert an empty line between lines 1 and 2 of the three-line Arguments
+     while Name and ports are valid: expect
+     **An argument can't be an empty line.** and disabled **Review**.
    * Host port 0 while Container port is 80: expect the box clamps to 1 and
      **Review** remains enabled because both ports are then valid.
    * Host port 70000 while Container port is 80: expect the box clamps to 65535
@@ -527,13 +588,13 @@ Use a physical ARM64 Windows PC. Create
    * Container port 70000 while Host port is 18080: expect the box clamps to
      65535 and **Review** remains enabled because both ports are then valid.
    * Host port is 18080 and Container port is empty: expect
-     **Enter both a host port and a container port.** and disabled **Review**.
+     **Enter a container port from 1 to 65535.** and disabled **Review**.
    * Container port is 80 and Host port is empty: expect
-     **Enter both a host port and a container port.** and disabled **Review**.
+     **Enter a host port from 1 to 65535.** and disabled **Review**.
 
    Expected result: each clamp or exact error is observed and no invalid form
-   reaches **Review**. Stop rule: on a different behavior, choose Cancel and
-   do not launch a container.
+   reaches **Review**.    Stop rule: on a different behavior, choose Cancel and do not launch a
+   container. After all cases are recorded, choose Cancel.
 
 10. Configure podwin-qual-run1. On ``alpine:latest``, open **Run image**, set
     **Container name** to ``podwin-qual-run1``, and set **Arguments** to:
@@ -558,10 +619,10 @@ Use a physical ARM64 Windows PC. Create
 
 12. Verify running, inspect, and logs. Expected result: **Container is running**
     appears with **The container was created and started.** and a Container
-    ID. Open Inspect without displaying environment values. Open Logs, choose
+    ID. Open Inspect and keep the environment values hidden. Open Logs, choose
     **Follow**, approve **Start following logs**, then follow ``tick`` lines
-    and stop following. Stop rule: on an unknown result,
-    another container, environment values, or no live ticks, record ``Fail``.
+    and stop following. Stop rule: if environment values become visible, the
+    result or container is unknown, or no live ticks appear, record ``Fail``.
 
 13. Configure and run podwin-qual-run2. Open ``nginx:alpine`` in **Run image**.
     Set **Container name** to ``podwin-qual-run2``, turn **Publish one port to
@@ -591,7 +652,8 @@ Use a physical ARM64 Windows PC. Create
     fixtures. Stop rule: on any other name or inventory, leave all containers
     unchanged.
 
-16. Read optional Stats and Events. Choose **Read resource usage**, verify
+16. Read optional Stats and Events. On Containers, choose
+    **Read resource usage**, verify
     **Read resource usage for '{0}' (ID {1})?**, and choose **Read snapshot**.
     Then optionally choose **Watch session events**, approve **Start watching**,
     record future events only, and close it. Expected result: one session-wide
@@ -599,15 +661,20 @@ Use a physical ARM64 Windows PC. Create
     Stop rule: on an unknown session or stream/disconnect behavior, close it
     and record ``Fail``.
 
-17. Optionally create and delete one network fixture. Run:
+17. Optionally create and delete one network fixture. After watcher approval
+    before running it, run:
 
     .. code-block:: powershell
 
-       wslc --session <session> network create podwin-qual-net1
+       wslc --session podwin-qual-arm64 network create podwin-qual-net1
 
+    This command is owner-provided and is not verified by the repository or
+    Microsoft Learn. A failure is recorded as ``Fail`` or ``Not run``; do not
+    improvise a replacement.
     Verify built-in network Delete reports
     ``Delete is unavailable because built-in networks cannot be deleted.``.
-    For ``podwin-qual-net1``, give the read consent, choose Delete, verify
+    On Networks, choose **Read networks** and approve its consent. For
+    ``podwin-qual-net1``, choose Delete, verify
     **Delete network {0}?**, Cancel once, then approve **Delete network**.
     Expected result: Cancel changes nothing and the approved deletion removes
     only ``podwin-qual-net1``. Stop rule: on any other name or result, stop.
@@ -624,9 +691,10 @@ Use a physical ARM64 Windows PC. Create
     nor the MCP server is enabled. Stop rule: without separate owner
     authorization, never enable either feature.
 
-20. Clean up images and terminate the owned session. Select only
-    ``nginx:alpine`` and ``alpine:latest``, choose **Remove…**, verify **Remove
-    {0}?** names the exact image, and choose **Remove images** without force.
+20. Clean up images and terminate the owned session. Remove each image
+    separately. Open the row menu for ``nginx:alpine``, choose **Remove…**,
+    verify **Remove {0}?** names that image, and choose **Remove image**
+    without force. Repeat for ``alpine:latest``.
     Terminate only ``podwin-qual-arm64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-arm64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any other
