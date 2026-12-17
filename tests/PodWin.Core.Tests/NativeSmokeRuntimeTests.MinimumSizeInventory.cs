@@ -562,13 +562,22 @@ public sealed partial class NativeSmokeRuntimeTests
             alignment, StringComparison.Ordinal);
         var journey = FunctionBody(source, "function Assert-LargeInventory {");
         var minimumBlock = journey.IndexOf("if ($MinimumSize) {", StringComparison.Ordinal);
+        var navigation = journey.IndexOf(
+            "Select-Navigation 'NavigateContainers' 'Containers navigation after toolbar alignment'",
+            minimumBlock, StringComparison.Ordinal);
+        var pageReady = journey.IndexOf(
+            "$title.Current.ItemStatus.Contains(';Theme=Light;')",
+            navigation, StringComparison.Ordinal);
         var reacquire = journey.IndexOf(
             "$list = Assert-InventoryViewport 'ContainerInventory'", minimumBlock,
             StringComparison.Ordinal);
         var filterPhase = journey.IndexOf(
             "$script:phase = 'large inventory filter timing'", minimumBlock,
             StringComparison.Ordinal);
-        Assert.True(minimumBlock >= 0 && reacquire > minimumBlock && filterPhase > reacquire);
+        Assert.True(
+            minimumBlock >= 0 && navigation > minimumBlock && pageReady > navigation &&
+            reacquire > pageReady && filterPhase > reacquire,
+            "The final Containers navigation must wait for the Light page and then re-acquire inventory before filtering.");
         var page = XDocument.Load(RepoFile("src", "PodWin.App", "ContainersPage.xaml"));
         var controlsViewport = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") ==

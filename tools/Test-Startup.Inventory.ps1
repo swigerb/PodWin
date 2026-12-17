@@ -674,8 +674,12 @@ function Assert-LargeInventory {
             }
         }
         Set-DialogAppearance 'Light'
-        (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation after toolbar alignment').
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        Select-Navigation 'NavigateContainers' 'Containers navigation after toolbar alignment'
+        $null = Wait-ForUi {
+            $title = By-Id 'PageTitle'
+            $title -and $title.Current.Name -eq 'Containers' -and
+                $title.Current.ItemStatus.Contains(';Theme=Light;')
+        } 'Light Containers page after toolbar alignment'
         $list = Assert-InventoryViewport 'ContainerInventory'
     }
 
