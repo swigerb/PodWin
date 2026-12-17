@@ -721,12 +721,15 @@ is a different signing and update contract. MSIX is the proposed PodWin
 Store route. WSLc dependencies must be disclosed, installation changes
 must require consent, and Store acceptance cannot be guaranteed.
 
-Owner-run Windows App Certification Kit validation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Automated and owner-run Windows App Certification Kit validation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-This is the documented procedure for owner-run WACK validation, not evidence of a
-WACK run. Native validation acceptance requires actual owner-run reports that have
-been reviewed. Passing WACK never guarantees Microsoft
+WACK is an automated release gate on GitHub-hosted Windows runners. The
+``release.yml`` ``wack`` job validates the exact ``PodWin.msixupload`` from the
+same release run, and the guarded draft cannot run until both package reports
+pass. The x64 package runs the selected kit workflow on x64. The ARM64 package
+receives the kit's static tests on the x64 host; that is not native ARM64
+install, launch, or WSLc evidence. Passing WACK never guarantees Microsoft
 Store certification: security, content, policy, and submission review are
 separate parts of Microsoft's `MSIX app certification process
 <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process>`_.
@@ -734,21 +737,22 @@ Command syntax and report review follow Microsoft's `Windows App Certification K
 <https://learn.microsoft.com/en-us/windows/uwp/debug-test-perf/windows-app-certification-kit>`_
 guidance.
 
-Before any execution, the owner must verify all prerequisites:
+This manual fallback applies only to a release that cannot use the automated
+gate. Before any execution, the owner must verify all prerequisites:
 
-* Native Windows 11 24H2 (build 26100) or later for the Store package, with a separate
-  native run for each of x64 and ARM64 using a matching package. Cross-compilation or
-  x64 emulation on ARM64 is not native ARM64 validation.
+* A disposable Windows 11 24H2 (build 26100) or later x64 machine. Run the
+  package's static ARM64 checks there; WACK is not a substitute for separate
+  physical ARM64 validation.
 * Windows SDK WACK already installed, with an existing ``appcert.exe``.
   Microsoft's default directory is
   ``C:\Program Files (x86)\Windows Kits\10\App Certification Kit``;
   verify the actual installed location and version on each machine.
 * An active interactive user session and owner-approved administrator elevation;
   do not run in Session 0 or assume CI has a suitable session.
-* An owner-provided, signed test package with the intended package identity,
-  architecture, and dependencies. Required certificate trust, deployment
-  permissions, and any machine preparation must already be arranged by the owner.
-  The unsigned CI MSIX/MSIX bundle is not a suitable signed test package.
+* The exact unsigned Store package extracted from the final
+  ``PodWin.msixupload`` by ``tools\Test-StoreUpload.ps1``, its hash-matched
+  release asset, a short-lived local signing copy, and the required certificate
+  trust. A different build is not a substitute.
 
 Stop and record the blocker if WACK, the signed package, certificate trust,
 dependencies, or any other prerequisite is missing or cannot be verified.
@@ -782,14 +786,18 @@ test coverage with its reason. Preserve XML/HTML evidence for each architecture
 and rerun separately rather than overwriting a previous run.
 
 Record the run date, approval scope, machine identifier, Windows edition/build,
-native OS and package architectures, source commit SHA, package SHA-256,
-package identity/version/publisher, Windows SDK and WACK versions, exact commands,
-exit results, report locations, completed tests, and all findings/blockers.
+host and package architectures, source commit SHA, upload and package SHA-256
+values, package identity/version/publisher, Windows SDK and WACK versions,
+exact commands, exit results, report locations, completed tests, and all
+findings/blockers. The ARM64 row must say that static tests ran on x64 and must
+not claim native ARM64 deployment.
 Keep generated packages and reports outside source control; attach sanitized
 evidence to the WACK tracking issue without certificates, keys, credentials, or runtime payloads.
-Fix findings in follow-up PRs, then repeat approved native validation against
-the new signed package and record its new hash/source SHA. Fake tests or CI
-payload checks cannot fulfill this native-only acceptance gate.
+Fix findings in follow-up PRs, then repeat approved validation against the new
+signed package and record its new hash/source SHA. Automated WACK does not
+replace the separate physical x64 and ARM64 acceptance steps in
+``docs\distribution\physical-release-validation.rst``. Fake payload checks
+alone cannot fulfill either gate.
 
 Owner-run Store sideload validation
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

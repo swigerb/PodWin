@@ -2167,6 +2167,12 @@ public sealed class DocsContractTests
                 Flat(text),
                 StringComparison.Ordinal);
         }
+        else
+        {
+            Assert.Contains("release tracking issue", text, StringComparison.Ordinal);
+            Assert.Contains("for 1.5.0 use #309", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("#78", text, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -2306,16 +2312,24 @@ public sealed class DocsContractTests
         Assert.Contains("Every Store submission is owner-only. No agent submits,", runbook);
         Assert.Contains("The first submission is made manually in Partner Center.", runbook);
         Assert.Contains(
-            "Rerun WACK before submission on the exact final packages, after the package version, ``TargetDeviceFamily`` MinVersion, and bundle inputs are fixed.",
+            "WACK is a mandatory ``release.yml`` gate.",
             runbook);
-        Assert.Contains("Test the unsigned Store x64 and ARM64 ``.msix`` packages", runbook);
-        Assert.Contains("static tests for the ARM64 package on the x64 VM", runbook);
-        Assert.Contains("tracked Azure VM evidence in #78", runbook);
-        Assert.Contains("signed copies of both the final x64 and ARM64 packages", runbook);
+        Assert.Contains(
+            "compares their SHA-256 values with that run's release package artifacts",
+            runbook);
+        Assert.Contains("ARM64 package's static tests run on the x64 host", runbook);
+        Assert.Contains("The release tracking issue holds the 1.5.0 evidence", runbook);
+        Assert.DoesNotContain("tracked Azure VM evidence in #78", runbook);
+        Assert.Contains("exact ``PodWin.msixupload`` produced by ``store-upload``", runbook);
+        Assert.Contains("The Store upload for a release is the ``PodWin.msixupload`` release asset", runbook);
+        Assert.Contains("``store-msixbundle`` artifact of ``build-and-test.yml`` is a different build", runbook);
         Assert.DoesNotContain("failed to sign", runbook, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Record passing WACK evidence for both final x64 and ARM64 MSIX packages", runbook);
         Assert.Contains("Passing WACK is not certification assurance.", runbook);
-        Assert.Contains("only the ``PodWin.msixupload`` file is published", runbook);
+        Assert.Contains("msixupload verification", runbook);
+        Assert.Contains("Run ``tools\\Test-StoreUpload.ps1``", runbook);
+        Assert.Contains("physical-release-validation.rst", runbook);
+        Assert.Contains("For historical packages, pass the package source commit as ``-SourceRoot``.", runbook);
         Assert.Contains("version ``v0.4.4`` is checked on the owner's first publishing run", runbook);
         Assert.Contains("updated only through a reviewed change", runbook);
         Assert.Contains("Run ``store-publish.yml`` before staging any Partner Center listing or release-note edits.", runbook);
@@ -2333,7 +2347,7 @@ public sealed class DocsContractTests
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
-        Assert.Contains("rerun WACK on both final package architectures", runbook);
+        Assert.Contains("Before using that route, dispatch ``wack.yml`` for the same", runbook);
         Assert.Contains("$identity.Version -cne '1.5.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
@@ -2350,6 +2364,24 @@ public sealed class DocsContractTests
         Assert.Contains("$identity.Version -cne '1.5.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
         Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
+    }
+
+    [Fact]
+    public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()
+    {
+        var release = Flat(Read("docs", "distribution", "release-runbook.rst"));
+        var development = Flat(Read("docs", "development.rst"));
+        var qualification = Flat(Read("docs", "distribution", "rc-qualification.rst"));
+
+        Assert.Contains("mandatory ``wack`` job must have passed", release);
+        Assert.Contains("WACK run URL", release);
+        Assert.Contains("``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build", release);
+        Assert.Contains("does not retain the extracted MSIX copies", qualification);
+        Assert.Contains("WACK is an automated release gate", development);
+        Assert.Contains("ARM64 package receives the kit's static tests", development);
+        Assert.Contains("``docs\\distribution\\physical-release-validation.rst``", development);
+        Assert.Contains("mandatory ``wack.yml`` gate", qualification);
+        Assert.Contains("Passing this gate does not replace separate physical x64 and ARM64", qualification);
         foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))
         {
             if (workflow.Name != "store-publish.yml")

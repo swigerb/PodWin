@@ -79,12 +79,18 @@ Before submitting a Store update
   **Evidence:** Listing revision, submission timestamp, and owner approval.
 
 - [ ] **Record final WACK evidence.**
-  **Do:** Rerun the Windows App Certification Kit on the exact final signed
-  x64 and ARM64 Store packages. The ARM64 package's static tests run on an
-  x64 VM because the kit cannot install on ARM64.
-  **Where:** Disposable test VM or machine and the WACK evidence template.
-  **Evidence:** Both reports, package SHA-256 values, deployment result,
-  overall PASS status, and any informational finding.
+  **Do:** Confirm the mandatory ``wack.yml`` gate passed for the exact
+  ``PodWin.msixupload`` from the release run. The x64 package runs on x64;
+  the ARM64 package's static tests run on that x64 host because the kit cannot
+  install on ARM64.
+  **Where:** The release's ``wack-evidence`` artifact and the WACK evidence
+  template; a manual disposable-VM fallback is documented in the Store runbook.
+  **Evidence:** Both raw reports, the upload and package SHA-256 values,
+  overall PASS status, the checks that ran, and any informational finding.
+  The evidence artifact retains verification JSON, summaries, XML reports, and
+  logs; it does not retain the extracted MSIX copies.
+  Passing this gate does not replace separate physical x64 and ARM64
+  validation in ``physical-release-validation.rst``.
 
 Automated results
 -----------------

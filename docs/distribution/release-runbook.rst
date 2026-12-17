@@ -75,6 +75,14 @@ job ran, also confirm ``provenance.sigstore.json`` and
 before uploading; verify the checksums again yourself. Confirm the release is
 a draft and that the pre-release flag matches the tag.
 
+The release also carries the ``PodWin.msixupload`` made from this run's exact
+x64 and ARM64 Store packages, plus ``SHA256SUMS-store.txt``. The mandatory
+``wack`` job must have passed before the draft job runs. In the release body,
+confirm the upload SHA-256, both architecture verdicts and package hashes, the
+static-on-x64 ARM64 execution statement, and the WACK run URL. The
+``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build
+and is not evidence for this upload.
+
 Secret and log review
 ---------------------
 
@@ -95,6 +103,8 @@ Not covered
 -----------
 
 Authenticode signing (#73) is out of scope. Microsoft Store certification (#80)
-remains separate.
+remains separate. Microsoft Store physical x64 and ARM64 qualification remains a
+post-release owner gate and is documented in
+``physical-release-validation.rst``.
 Update authenticity is covered by ``update-authenticity.rst`` and is required
 before a Direct release is published.
