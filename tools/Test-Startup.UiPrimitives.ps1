@@ -361,7 +361,10 @@ function Get-WaitTimeoutElements($Root) {
             [void] $reasons.Add('time limit')
             break
         }
-        if (-not [object]::Equals($rootElement, $Root)) { & $enqueue $rootElement }
+        if (-not [object]::Equals($rootElement, $Root)) {
+            & $enqueue $rootElement
+            continue
+        }
         try {
             $child = Get-UiFirstChildElement $rootElement
         }
@@ -481,9 +484,13 @@ function Get-FailureForegroundDetails {
         }
         $windowVariable = Get-Variable window -Scope Script -ErrorAction SilentlyContinue
         if ($windowVariable -and $windowVariable.Value) {
-            $presence = Get-WaitTimeoutElements $windowVariable.Value
-            $popupPresent = [bool] $presence.PopupPresent
-            $sessionFlyoutPresent = [bool] $presence.SessionFlyoutPresent
+            try {
+                $presence = Get-WaitTimeoutElements $windowVariable.Value
+                $popupPresent = [bool] $presence.PopupPresent
+                $sessionFlyoutPresent = [bool] $presence.SessionFlyoutPresent
+            }
+            catch [System.Management.Automation.PipelineStoppedException] { throw }
+            catch { }
         }
     }
     catch {

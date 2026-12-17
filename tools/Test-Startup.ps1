@@ -119,7 +119,7 @@ Requires the native TextScale to match this value within 0.01 (for example 2.0 f
 .PARAMETER ExpectDisplayScale
 Requires the native window's RasterizationScale (from the PageTitle ItemStatus smoke line) to match this value within 0.01. It applies to every scenario except -CrashPreview (which ignores it), and it fails right after launch, before the scenario checks, when the scale differs. Owners record title bar and caption evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example: tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>.
 .PARAMETER FailureRecordPath
-Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain with stack traces, script stack trace, phase, the last handled or unhandled wait timeout with observations and completed payload stderr). Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
+Names the new UTF-8 JSON file that receives a local, redacted record of a failed run (exception chain with stack traces, script stack trace, phase, the last handled or unhandled wait timeout with observations and completed payload stderr). The record includes the foreground window class and process name (possibly from another application), but no window title. Console output is unchanged apart from one constant FailureRecord line. When omitted, the record goes under %LOCALAPPDATA%\PodWin.NativeSmoke\failures. An existing file is never overwritten.
 .PARAMETER PrerequisiteRetry
 Opts into prerequisite failure/recovery in an already compiled NativeSmoke
 payload. The argument cannot enable the fixture in a production build; the

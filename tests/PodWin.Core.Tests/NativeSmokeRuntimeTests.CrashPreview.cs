@@ -721,6 +721,99 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task WaitTimeoutObservationEnumeratesOwnedTopLevelChildrenOnce()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+                "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+                "Test-UiElementUnavailable"], """
+            function New-Node([string] $Id, [int] $ProcessId = 73) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = $ProcessId
+                        NativeWindowHandle = [IntPtr]::Zero
+                        AutomationId = $Id
+                        ClassName = 'Custom'
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Custom' }
+                        Name = $Id
+                    }
+                    FirstChild = $null
+                    NextSibling = $null
+                }
+            }
+            $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
+            $window = New-Node 'Window'
+            $popup = New-Node 'SessionFlyout'
+            $child = New-Node 'ConnectButton'
+            $grandchild = New-Node 'ButtonText'
+            $child.FirstChild = $grandchild
+            $popup.FirstChild = $child
+            $desktop = [pscustomobject]@{ FirstChild = $popup; NextSibling = $null }
+            $popup.NextSibling = $window
+            function Get-UiRootElement { $desktop }
+            function Get-UiFirstChildElement($Element) { $Element.FirstChild }
+            function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
+            (Get-WaitTimeoutElements $window).ObservedElements
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var lines = run.Output
+            .Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+        Assert.Single(lines, line =>
+            line.StartsWith("Id=SessionFlyout;", StringComparison.Ordinal));
+        Assert.Single(lines, line =>
+            line.StartsWith("Id=ConnectButton;", StringComparison.Ordinal));
+        Assert.Single(lines, line =>
+            line.StartsWith("Id=ButtonText;", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task WaitTimeoutObservationExcludesNonPodWinOwnedElements()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+                "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+                "Test-UiElementUnavailable"], """
+            function New-Node([string] $Id, [int] $ProcessId, [string] $Name) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = $ProcessId
+                        NativeWindowHandle = [IntPtr]::Zero
+                        AutomationId = $Id
+                        ClassName = 'Custom'
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Custom' }
+                        Name = $Name
+                    }
+                    FirstChild = $null
+                    NextSibling = $null
+                }
+            }
+            $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
+            $window = New-Node 'Window' 73 'PodWin'
+            $popup = New-Node 'Popup' 73 'PodWin popup'
+            $other = New-Node 'OtherWindow' 999 'Other recognizable title'
+            $popup.FirstChild = $other
+            $desktop = [pscustomobject]@{ FirstChild = $window; NextSibling = $null }
+            $window.NextSibling = $popup
+            function Get-UiRootElement { $desktop }
+            function Get-UiFirstChildElement($Element) { $Element.FirstChild }
+            function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
+            function Get-Process {
+                param($Id, $ErrorAction)
+                [pscustomobject]@{
+                    ProcessName = 'OtherProcess'
+                    MainWindowTitle = 'Other recognizable title'
+                }
+            }
+            (Get-WaitTimeoutElements $window).ObservedElements
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        Assert.DoesNotContain("Other recognizable title", run.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("OtherWindow", run.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task WaitTimeoutObservationFailureDoesNotReplaceTheTimeout()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-observation-{Guid.NewGuid():N}");
@@ -818,6 +911,86 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.True(foreground.GetProperty("SessionFlyoutPresent").GetBoolean());
             Assert.False(foreground.TryGetProperty("Title", out _));
             Assert.DoesNotContain("PODBOX9", raw, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordHasNoTitlePropertyAtAnyDepth()
+    {
+        var raw = await RunFailureRecordWriterAsync("""
+            $process = $null
+            $failure = New-SyntheticFailure 'synthetic title check'
+            """);
+
+        using var document = JsonDocument.Parse(raw);
+        static void AssertNoTitleProperty(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var property in element.EnumerateObject())
+                {
+                    Assert.DoesNotContain("title", property.Name, StringComparison.OrdinalIgnoreCase);
+                    AssertNoTitleProperty(property.Value);
+                }
+            }
+            else if (element.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var child in element.EnumerateArray())
+                    AssertNoTitleProperty(child);
+            }
+        }
+
+        AssertNoTitleProperty(document.RootElement);
+    }
+
+    [Fact]
+    public async Task ForegroundPresenceFailureKeepsAlreadyComputedIdentity()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-foreground-partial-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "foreground-partial.json");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Get-FailureForegroundDetails", "Write-LocalFailureRecord"], $$"""
+                foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME',
+                    'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
+                    [Environment]::SetEnvironmentVariable($name, $null)
+                }
+                $phase = 'synthetic foreground partial'
+                $resolvedScenario = 'Startup'
+                $process = [pscustomobject]@{
+                    HasExited = $false
+                    MainWindowHandle = [IntPtr] 100
+                    Id = 73
+                }
+                $window = [pscustomobject]@{}
+                function Get-UiForegroundWindowHandle { [IntPtr] 200 }
+                function Get-UiWindowClassName($Handle) { 'SyntheticForegroundClass' }
+                function Get-UiWindowProcessId($Handle) { 900 }
+                function Get-Process { param($Id, $ErrorAction) [pscustomobject]@{ ProcessName = 'pwsh' } }
+                function Get-WaitTimeoutElements($Root) {
+                    throw [System.InvalidOperationException]::new('synthetic presence failure')
+                }
+                $FailureRecordPath = '{{recordPath}}'
+                try { throw 'synthetic foreground partial failure' } catch { $failure = $_ }
+                Write-LocalFailureRecord $failure
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
+            var foreground = document.RootElement.GetProperty("Foreground");
+            Assert.Equal(
+                "SyntheticForegroundClass",
+                foreground.GetProperty("WindowClass").GetString());
+            Assert.Equal("pwsh", foreground.GetProperty("ProcessName").GetString());
+            Assert.False(foreground.GetProperty("IsPodWinMainWindow").GetBoolean());
+            Assert.Equal(JsonValueKind.Null, foreground.GetProperty("PopupPresent").ValueKind);
+            Assert.Equal(JsonValueKind.Null, foreground.GetProperty("SessionFlyoutPresent").ValueKind);
         }
         finally
         {
