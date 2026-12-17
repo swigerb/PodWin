@@ -2793,7 +2793,7 @@ public sealed class DocsContractTests
     {
         var index = Read("docs", "README.rst");
         var documents = new DirectoryInfo(Path.Combine(Root(), "docs", "distribution")).GetFiles();
-        Assert.Equal(10, documents.Length);
+        Assert.Equal(11, documents.Length);
         foreach (var document in documents)
             Assert.Contains($"<distribution/{document.Name}>`_", index);
 
