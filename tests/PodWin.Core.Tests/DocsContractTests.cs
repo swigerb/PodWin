@@ -9,14 +9,16 @@ namespace PodWin.Core.Tests;
 public sealed class DocsContractTests
 {
     [Fact]
-    public void TroubleshootingPinsTheArm64PrerequisiteBehavior()
+    public void TroubleshootingPinsTheUnrecognizedArchitectureBehavior()
     {
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
         var title = LocalizationTests.English.GetString(
-            "DiscoveryPrerequisiteUnsupportedArchitectureTitle");
+            "DiscoveryRuntimeUnavailableTitle");
 
         Assert.Contains($"**{title}**", troubleshooting);
-        Assert.Contains("architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) has no help link", troubleshooting);
+        Assert.Contains(
+            "shell-level architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) replaces the prerequisite checklist",
+            troubleshooting);
         Assert.Contains("hides **Check again**", troubleshooting);
         Assert.DoesNotContain("runs natively on this Arm64 PC", troubleshooting);
     }

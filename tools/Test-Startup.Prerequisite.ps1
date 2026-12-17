@@ -334,6 +334,9 @@ function Assert-RuntimeUnavailableGuide([string] $LinkId) {
 function Assert-UnknownArchitectureJourney {
     Initialize-KeyboardInput
     $null = Wait-InViewport { By-Id 'RuntimeUnavailableActions' } 'the support card actions'
+    if (By-Id 'PrerequisiteChecklist') {
+        throw 'An unrecognized architecture exposed the prerequisite checklist instead of the shell-level notice.'
+    }
     if (By-Id 'FirstRunSetupCard') {
         throw 'An unrecognized architecture exposed the four-step first-run setup card.'
     }
@@ -344,8 +347,11 @@ function Assert-UnknownArchitectureJourney {
     }
     if (-not $PseudoLocale) {
         $null = Wait-InViewport {
-            Visible-Name 'Container features are unavailable on this processor architecture'
+            Visible-Name 'Container features aren''t available on this PC'
         } 'the informational unrecognized-architecture notice'
+        $null = Wait-InViewport {
+            Visible-Name 'PodWin could not recognize this PC''s processor architecture, so WSLc runtime features are unavailable.'
+        } 'the unrecognized-architecture unavailable reason'
     }
     if (By-Id 'PrerequisiteCheckAgain') {
         throw 'An unrecognized architecture exposed the non-retryable Check again action.'

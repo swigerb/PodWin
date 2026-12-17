@@ -9,8 +9,9 @@ Discovery and prerequisites
 ---------------------------
 
 Most prerequisite notices link to failure-specific Microsoft documentation.
-The architecture-specific notice (shown only when PodWin cannot recognize the processor architecture) has no help link and hides
-**Check again**. Empty-session notices do not link to the user guide or
+The shell-level architecture-specific notice (shown only when PodWin cannot
+recognize the processor architecture) replaces the prerequisite checklist, has
+no Microsoft setup link, and hides **Check again**. Empty-session notices do not link to the user guide or
 troubleshooting pages. Use the available guidance before changing your
 separately installed runtime.
 PodWin checks
@@ -24,8 +25,8 @@ inventory.
 
 Match the displayed discovery notice:
 
-Prerequisite failures use specific titles: **Container features are unavailable
-on this processor architecture**, **Runtime configuration is not qualified**,
+Prerequisite failures use specific titles: **Container features aren't available
+on this PC**, **Runtime configuration is not qualified**,
 **WSLc was not found**, **Windows WSL was not found**, **WSL version could not
 be read**, **WSL is below the required version**, **Virtual Machine Platform is
 missing**, **Microsoft WSL package is missing**, **WSLc SDK needs attention**,
@@ -48,7 +49,7 @@ unavailable. On other hosts, review official setup guidance
 with your administrator, then retry; PodWin does not install components,
 elevate or start a session as part of these checks.
 
-* **Container features are unavailable on this processor architecture:** PodWin
+* **Container features aren't available on this PC:** PodWin
   could not recognize this PC's processor architecture, so container features that use the WSLc
   runtime are unavailable. PodWin has not changed
   anything on this PC. You can still review PodWin settings and local

@@ -40,7 +40,7 @@ Getting started
 
 * **Discovery starts:** Open PodWin to start discovery. Before it runs, **Discovery only** explains that no session has been opened and no inventory has been read. **Checking WSLc** replaces it while discovery runs, including retries.
 * **Discovery failures:** Each failure has a title and a next step. Checklist rows for fixable prerequisites normally link to Microsoft documentation.
-* **Unrecognized architecture:** The architecture-specific row, shown only when PodWin cannot recognize the processor architecture, has no help link and hides **Check again**. In that case runtime pages replace session and MCP setup actions with an unavailable state; **Learn about supported PCs** opens the offline **Limits** section.
+* **Unrecognized architecture:** The shell-level unavailable notice, shown only when PodWin cannot recognize the processor architecture, replaces the prerequisite checklist and has no Microsoft setup link. It hides **Check again** and keeps the reason informational. Runtime pages replace session and MCP setup actions with an unavailable state; **Learn about supported PCs** opens the offline **Limits** section.
 * **Retry:** For the other prerequisite failures, **Retry discovery** (Alt+D) repeats the read-only checks. It does not install, repair, update, or elevate dependencies, create a session, or start a VM.
 * **While discovery is blocked:** While that checklist is shown, inventory pages wait for the listed prerequisites instead of offering **Connect WSLc session**.
 * **Recovery:** If discovery fails, see `Troubleshooting <troubleshooting.rst>`_.

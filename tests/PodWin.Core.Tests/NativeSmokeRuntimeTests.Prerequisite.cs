@@ -174,6 +174,18 @@ public sealed partial class NativeSmokeRuntimeTests
         var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-UnknownArchitectureJourney {");
         Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", journey,
             StringComparison.Ordinal);
+        Assert.Contains(
+            "Visible-Name 'Container features aren''t available on this PC'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "Visible-Name 'PodWin could not recognize this PC''s processor architecture, so WSLc runtime features are unavailable.'",
+            journey, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Visible-Name 'Container features are unavailable on this processor architecture'",
+            journey, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (By-Id 'PrerequisiteChecklist')",
+            journey, StringComparison.Ordinal);
         Assert.DoesNotContain("$element = Wait-InViewport {", journey,
             StringComparison.Ordinal);
         foreach (var action in new[]
@@ -187,6 +199,19 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("AgentMcpConnectSession", journey, StringComparison.Ordinal);
         Assert.Contains("Limits", source, StringComparison.Ordinal);
         Assert.Contains("prerequisite:UnsupportedArchitecture", source, StringComparison.Ordinal);
+        foreach (var step in new[]
+        {
+            "foreach ($theme in @('Light', 'Dark'))",
+            "Select-Navigation $page[0]",
+            "Wait-VisiblePageContent $pageName $page[1]",
+            "Assert-ButtonAbsentOrDisabled $page[2]",
+            "Assert-RuntimeUnavailableGuide $page[3]",
+            "Select-Navigation 'NavigateEnvironment'",
+            "Assert-RuntimeUnavailableGuide 'Arm64LearnAboutSupport'",
+            "if ($values.Count -ge 4)",
+            "Assert-Calls 0 $startupTrace"
+        })
+            Assert.Contains(step, journey, StringComparison.Ordinal);
     }
 
     [Fact]
