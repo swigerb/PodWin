@@ -315,7 +315,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
     runs-on: windows-11-vs2026-arm
     continue-on-error: true
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
@@ -339,17 +339,54 @@ jobs:
           )
           Write-Output "OS=$($os.Caption); Build=$($os.BuildNumber); Architecture=$($os.OSArchitecture)"
           Write-Output "SDKVersions=$($sdkVersions -join ',')"
+          $installerAttempted = $false
+          $installerExitCode = 'not-run'
           if (-not $appcert) {
-            Write-Output 'AppCert=absent; Runs=false; this probe is informational.'
-            exit 0
+            $installerAttempted = $true
+            try {
+              $installer = Join-Path $env:RUNNER_TEMP 'winsdksetup-arm64.exe'
+              Invoke-WebRequest `
+                -Uri 'https://go.microsoft.com/fwlink/?linkid=2382321' `
+                -OutFile $installer
+              $signature = Get-AuthenticodeSignature -FilePath $installer
+              if ($signature.Status -ne 'Valid' -or
+                  $signature.SignerCertificate.Subject -notlike 'CN=Microsoft Corporation,*') {
+                throw 'The Windows SDK installer Authenticode signature is not a valid Microsoft signature.'
+              }
+              $features = & $installer /list 2>&1
+              if (($features -join "`n") -notmatch 'OptionId\.WindowsAppCertificationKit') {
+                throw 'The verified Windows SDK installer did not list OptionId.WindowsAppCertificationKit.'
+              }
+              $process = Start-Process -FilePath $installer -Wait -PassThru -ArgumentList @(
+                '/features', 'OptionId.WindowsAppCertificationKit',
+                '/quiet', '/norestart', '/ceip', 'off'
+              )
+              $installerExitCode = $process.ExitCode
+              if ($installerExitCode -notin 0, 3010) {
+                throw "Windows App Certification Kit installation failed with exit $installerExitCode"
+              }
+              $appcert = $appcertCandidates | Where-Object {
+                Test-Path -LiteralPath $_ -PathType Leaf
+              } | Select-Object -First 1
+              if (-not $appcert) {
+                throw 'The Windows App Certification Kit is still unavailable after installation.'
+              }
+            }
+            catch {
+              Write-Output "AppCert=failed; Runs=false; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
+              exit 0
+            }
           }
           try {
             & $appcert /? *> $null
             if ($LASTEXITCODE -ne 0) {
               throw "appcert.exe /? exited $LASTEXITCODE"
             }
-            Write-Output "AppCert=present; Runs=true; Path=$appcert"
+            $kitVersion = (Get-Item -LiteralPath $appcert).VersionInfo.ProductVersion
+            $state = if ($installerAttempted) { 'installed' } else { 'present' }
+            Write-Output "AppCert=$state; Runs=true; Path=$appcert; Version=$kitVersion; InstallerExitCode=$installerExitCode"
           }
           catch {
-            Write-Output "AppCert=present; Runs=false; Path=$appcert; Reason=$($_.Exception.Message)"
+            $state = if ($installerAttempted) { 'installed' } else { 'present' }
+            Write-Output "AppCert=$state; Runs=false; Path=$appcert; InstallerExitCode=$installerExitCode; Reason=$($_.Exception.Message)"
           }

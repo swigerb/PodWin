@@ -91,6 +91,49 @@ public sealed class WackValidationTests
     }
 
     [Fact]
+    public void ScriptRequiresAbsoluteWackPathsAndPreservesAppcertOutput()
+    {
+        string script = SourceTree.Read(@"tools\Invoke-WackValidation.ps1")
+            .ReplaceLineEndings("\n");
+
+        Assert.Contains(
+            "$PackageDirectory = (Resolve-Path -LiteralPath $PackageDirectory).Path",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$EvidenceDirectory = (Resolve-Path -LiteralPath $EvidenceDirectory).Path",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$appcertLogPath = Join-Path $EvidenceDirectory \"$architecture-appcert.log\"",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Tee-Object -FilePath $appcertLogPath",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Get-Content -LiteralPath $appcertLogPath -Tail 40",
+            script,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ScriptRejectsLosingAbsoluteWackPaths()
+    {
+        string script = SourceTree.Read(@"tools\Invoke-WackValidation.ps1")
+            .ReplaceLineEndings("\n");
+        string mutated = script.Replace(
+            "$EvidenceDirectory = (Resolve-Path -LiteralPath $EvidenceDirectory).Path",
+            string.Empty,
+            StringComparison.Ordinal);
+
+        Assert.NotEqual(script, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertAbsoluteWackPaths(mutated));
+    }
+
+    [Fact]
     public void ScriptRejectsDroppingTheFinallyCleanup()
     {
         string script = SourceTree.Read(@"tools\Invoke-WackValidation.ps1")
@@ -137,6 +180,18 @@ public sealed class WackValidationTests
         Assert.Contains("Remove-AppxPackage", script, StringComparison.Ordinal);
         Assert.Contains("'Cert:\\LocalMachine\\My'", script, StringComparison.Ordinal);
         Assert.Contains("'Cert:\\LocalMachine\\TrustedPeople'", script, StringComparison.Ordinal);
+    }
+
+    private static void AssertAbsoluteWackPaths(string script)
+    {
+        Assert.Contains(
+            "$PackageDirectory = (Resolve-Path -LiteralPath $PackageDirectory).Path",
+            script,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "$EvidenceDirectory = (Resolve-Path -LiteralPath $EvidenceDirectory).Path",
+            script,
+            StringComparison.Ordinal);
     }
 
     private static string Report(params TestResult[] tests)

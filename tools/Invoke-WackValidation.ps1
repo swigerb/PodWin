@@ -120,6 +120,12 @@ function Invoke-WackValidationMain {
         [string]::IsNullOrWhiteSpace($EvidenceDirectory)) {
         throw 'PackageDirectory and EvidenceDirectory are required.'
     }
+    if (-not (Test-Path -LiteralPath $PackageDirectory -PathType Container)) {
+        throw "PackageDirectory was not found at '$PackageDirectory'."
+    }
+    $PackageDirectory = (Resolve-Path -LiteralPath $PackageDirectory).Path
+    New-Item -ItemType Directory -Path $EvidenceDirectory -Force | Out-Null
+    $EvidenceDirectory = (Resolve-Path -LiteralPath $EvidenceDirectory).Path
 
     $existing = @(Get-AppxPackage -AllUsers -Name 'MightyB.PodWin')
     if ($existing.Count -ne 0) {
@@ -135,7 +141,6 @@ function Invoke-WackValidationMain {
         throw 'Store upload verification did not pass.'
     }
 
-    New-Item -ItemType Directory -Path $EvidenceDirectory -Force | Out-Null
     $summaryPath = Join-Path $EvidenceDirectory 'wack-summary.json'
     $signedDirectory = Join-Path ([IO.Path]::GetTempPath()) "podwin-wack-$([guid]::NewGuid().ToString('N'))"
     $certificate = $null
@@ -196,17 +201,27 @@ function Invoke-WackValidationMain {
             }
 
             $signed = Join-Path $signedDirectory "$architecture-signed.msix"
+            $signed = [IO.Path]::GetFullPath($signed)
             Copy-Item -LiteralPath $unsigned -Destination $signed
             & $signtool.FullName sign /fd SHA256 /s My /sm /sha1 $certificate.Thumbprint $signed
             if ($LASTEXITCODE -ne 0) { throw "Signing the $architecture WACK copy failed." }
 
             $reportPath = Join-Path $EvidenceDirectory "$architecture-wack.xml"
+            $appcertLogPath = Join-Path $EvidenceDirectory "$architecture-appcert.log"
             & $appcert.FullName reset
             if ($LASTEXITCODE -ne 0) { throw "WACK reset failed before the $architecture run." }
-            & $appcert.FullName test -appxpackagepath $signed -reportoutputpath $reportPath
+            & $appcert.FullName test -appxpackagepath $signed -reportoutputpath $reportPath 2>&1 |
+                Tee-Object -FilePath $appcertLogPath
             $appcertExit = $LASTEXITCODE
             if (-not (Test-Path -LiteralPath $reportPath -PathType Leaf)) {
+                if (Test-Path -LiteralPath $appcertLogPath -PathType Leaf) {
+                    Get-Content -LiteralPath $appcertLogPath -Tail 40 | Write-Output
+                }
                 throw "WACK exited $appcertExit without producing the $architecture report."
+            }
+            if ($appcertExit -ne 0) {
+                Get-Content -LiteralPath $appcertLogPath -Tail 40 | Write-Output
+                throw "WACK exited $appcertExit despite producing the $architecture report."
             }
             $parsed = ConvertFrom-WackReport -Path $reportPath
             $execution = if ($architecture -eq 'x64') {

@@ -141,6 +141,28 @@ public sealed class WackWorkflowContractTests
         Assert.DoesNotContain("Invoke-WackValidation.ps1", job, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Arm64ProbeUsesTheVerifiedSdkFallbackWithoutBecomingAGate()
+    {
+        string workflow = Wack();
+        string job = Regex.Match(
+            workflow,
+            @"(?ms)^  arm64-probe:\r?\n(?<body>.*?)(?=^  [A-Za-z0-9_-]+:\s*$|\z)").Value;
+
+        Assert.NotEmpty(job);
+        Assert.Contains("continue-on-error: true", job, StringComparison.Ordinal);
+        Assert.Contains("Get-AuthenticodeSignature", job, StringComparison.Ordinal);
+        Assert.Contains("OptionId.WindowsAppCertificationKit", job, StringComparison.Ordinal);
+        Assert.Contains("Start-Process -FilePath $installer -Wait -PassThru", job, StringComparison.Ordinal);
+        Assert.Contains(
+            "$state = if ($installerAttempted) { 'installed' } else { 'present' }",
+            job,
+            StringComparison.Ordinal);
+        Assert.Contains("AppCert=failed", job, StringComparison.Ordinal);
+        Assert.Contains("InstallerExitCode=", job, StringComparison.Ordinal);
+        Assert.Contains("Version=$kitVersion", job, StringComparison.Ordinal);
+    }
+
     private static string Wack() => WorkflowText.Load("wack.yml");
 
     private static void AssertHistoricalCheckout(string workflow)
