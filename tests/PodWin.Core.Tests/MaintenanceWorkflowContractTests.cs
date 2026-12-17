@@ -10,6 +10,56 @@ public sealed class MaintenanceWorkflowContractTests
         => AssertCoreEvidenceContract(ReadBuildWorkflow());
 
     [Fact]
+    public void NativeSmokeRetainsPerScenarioFailureRecordsAndEvidence()
+        => AssertNativeSmokeDiagnosticsContract(ReadBuildWorkflow());
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("condition")]
+    [InlineData("pin")]
+    [InlineData("paths")]
+    [InlineData("scenario-record")]
+    [InlineData("minimum-size-record")]
+    public void NativeSmokeDiagnosticsContractRejectsWorkflowRegressions(string mutation)
+    {
+        var workflow = ReadBuildWorkflow();
+        var smoke = NativeSmokeJob(workflow);
+        var upload = Assert.Single(ExtractSteps(smoke), step =>
+            step.StartsWith("      - name: Upload NativeSmoke diagnostics\n", StringComparison.Ordinal));
+        var mutated = mutation switch
+        {
+            "missing" => workflow.Replace(upload, string.Empty, StringComparison.Ordinal),
+            "condition" => workflow.Replace(
+                "      - name: Upload NativeSmoke diagnostics\n        if: always()\n",
+                "      - name: Upload NativeSmoke diagnostics\n",
+                StringComparison.Ordinal),
+            "pin" => workflow.Replace(
+                upload,
+                upload.Replace(
+                    "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4",
+                    "actions/upload-artifact@v4",
+                    StringComparison.Ordinal),
+                StringComparison.Ordinal),
+            "paths" => workflow.Replace(
+                "            artifacts\\ci\\native-smoke-failures\n            artifacts\\ci\\native-smoke-evidence",
+                "            artifacts\\ci\\native-smoke-failures",
+                StringComparison.Ordinal),
+            "scenario-record" => workflow.Replace(
+                "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
+                "\"artifacts\\ci\\native-smoke-failures\\shared.json\"",
+                StringComparison.Ordinal),
+            "minimum-size-record" => workflow.Replace(
+                "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
+                "'artifacts\\ci\\native-smoke-failures\\shared.json'",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeDiagnosticsContract(mutated));
+    }
+
+    [Fact]
     public void OrdinaryBuildRunsUiSmokePayloadGateAfterIsolatedPublishes()
         => AssertUiSmokePayloadGateContract(ReadBuildWorkflow());
 
@@ -350,6 +400,47 @@ public sealed class MaintenanceWorkflowContractTests
                 RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
             .Select(match => NormalizeCommand(match.Value)).ToArray();
     }
+
+    private static void AssertNativeSmokeDiagnosticsContract(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        var steps = ExtractSteps(smoke);
+        var upload = Assert.Single(steps, step =>
+            step.StartsWith("      - name: Upload NativeSmoke diagnostics\n", StringComparison.Ordinal));
+        Assert.Equal(steps[^1], upload);
+        Assert.Equal(
+            """
+                  - name: Upload NativeSmoke diagnostics
+                    if: always()
+                    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                    with:
+                      name: native-smoke-diagnostics-${{ matrix.architecture }}
+                      path: |
+                        artifacts\ci\native-smoke-failures
+                        artifacts\ci\native-smoke-evidence
+                      if-no-files-found: ignore
+                      retention-days: 14
+            """.Replace("\r\n", "\n").TrimEnd(), upload.TrimEnd());
+        Assert.Contains(
+            "New-Item -ItemType Directory -Path 'artifacts\\ci\\native-smoke-failures' -Force | Out-Null",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains(
+            "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
+            smoke, StringComparison.Ordinal);
+        Assert.Equal(
+            2,
+            Regex.Count(smoke, @"-FailureRecordPath", RegexOptions.CultureInvariant));
+    }
+
+    private static string NativeSmokeJob(string workflow) =>
+        Regex.Match(workflow, @"(?m)^  native-smoke:\n[\s\S]*?(?=^  store:)").Value;
+
+    private static string[] ExtractSteps(string job) =>
+        Regex.Matches(job, @"(?m)^      - [\s\S]*?(?=^      - |\z)")
+            .Select(match => match.Value).ToArray();
 
     private static string NormalizeCommand(string command)
     {
