@@ -6,6 +6,24 @@ namespace PodWin.Core.Tests;
 public sealed class ConsentDialogContractTests
 {
     [Fact]
+    public void InitialCloseFocusRetriesAfterTheButtonMaterializes()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var attempt = ExtractMethodBody(source, "private void Attempt()");
+        var detach = ExtractMethodBody(source, "private void Detach()");
+
+        Assert.Contains("dialog.LayoutUpdated += Dialog_LayoutUpdated;", source);
+        Assert.Contains("Dialog_LayoutUpdated", source);
+        Assert.Contains("if (FindCloseButton(current) is not { } closeButton)", attempt);
+        Assert.Contains("return;", attempt);
+        Assert.True(
+            attempt.IndexOf("if (FindCloseButton(current) is not { } closeButton)",
+                StringComparison.Ordinal) <
+            attempt.IndexOf("focusAssertions++;", StringComparison.Ordinal));
+        Assert.Contains("current.LayoutUpdated -= Dialog_LayoutUpdated;", detach);
+    }
+
+    [Fact]
     public void PresenterReassertsLateInitialFocusWithoutStealingUserInput()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");

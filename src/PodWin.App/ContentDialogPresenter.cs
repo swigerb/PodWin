@@ -197,6 +197,7 @@ internal static class ContentDialogPresenter
             dialog.Closed += Dialog_Closed;
             dialog.GotFocus += Dialog_GotFocus;
             dialog.LosingFocus += Dialog_LosingFocus;
+            dialog.LayoutUpdated += Dialog_LayoutUpdated;
             dialog.AddHandler(UIElement.PreviewKeyDownEvent,
                 previewKeyDownHandler, handledEventsToo: true);
             dialog.AddHandler(UIElement.PointerPressedEvent,
@@ -233,6 +234,8 @@ internal static class ContentDialogPresenter
         private void Dialog_GotFocus(object sender, RoutedEventArgs args) => QueueAttempt();
 
         private void Dialog_LosingFocus(object sender, LosingFocusEventArgs args) => QueueAttempt();
+
+        private void Dialog_LayoutUpdated(object? sender, object args) => QueueAttempt();
 
         private void Dialog_PreviewKeyDown(object sender, KeyRoutedEventArgs args) =>
             MarkUserInteraction();
@@ -276,9 +279,11 @@ internal static class ContentDialogPresenter
                 return;
             }
 
+            if (FindCloseButton(current) is not { } closeButton)
+                return;
+
             focusAssertions++;
-            if (FindCloseButton(current) is { } closeButton &&
-                closeButton.Focus(FocusState.Programmatic))
+            if (closeButton.Focus(FocusState.Programmatic))
                 closeWasFocusedOnce = true;
             if (focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
                 Detach();
@@ -294,6 +299,7 @@ internal static class ContentDialogPresenter
             current.Closed -= Dialog_Closed;
             current.GotFocus -= Dialog_GotFocus;
             current.LosingFocus -= Dialog_LosingFocus;
+            current.LayoutUpdated -= Dialog_LayoutUpdated;
             current.RemoveHandler(UIElement.PreviewKeyDownEvent,
                 previewKeyDownHandler);
             current.RemoveHandler(UIElement.PointerPressedEvent,
