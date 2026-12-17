@@ -30,16 +30,16 @@ Approved direction
 ------------------
 
 * **Option A: signed whole-package metadata with a pinned trust root.**
-  Authenticode is defense in depth after manifest signing; it is not
-  sufficient as complete-package authorization. The package authorization is
-  a signed whole-package manifest.
+  Authenticode signing of Direct executables is out of scope. The signed
+  whole-package manifest is the package authorization and authenticity control
+  for Direct updates.
 * Deltas are disabled initially.
 * No public feed before authentication. The feed is public only in this
   authenticated form: one signed manifest per channel and the package it names.
 * D5a and D5b are decided below.
 
 D5a: trust authority and custody
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 * The primary signing key exists only in the protected ``direct-release``
   GitHub environment secret ``PODWIN_UPDATE_SIGNING_KEY``. Required reviewer

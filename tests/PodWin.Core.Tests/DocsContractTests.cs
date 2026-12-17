@@ -2281,6 +2281,9 @@ public sealed class DocsContractTests
         Assert.Contains("signed-manifest verification", checklist, StringComparison.Ordinal);
         Assert.Contains("unsigned Direct", checklist, StringComparison.Ordinal);
         Assert.Contains("Windows SmartScreen", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned-manifest verification", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned-package SmartScreen observations", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("After artifact storage is restored", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("verify signed Direct", checklist, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Exact signed package", checklist, StringComparison.Ordinal);
@@ -2292,17 +2295,28 @@ public sealed class DocsContractTests
         var development = Flat(Read("docs", "development.rst"));
         var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
         var authenticity = Flat(Read("docs", "distribution", "update-authenticity.rst"));
+        var userGuide = Flat(Read("docs", "user-guide.rst"));
 
-        Assert.Contains("Code signing remains limited to Store package certification", development, StringComparison.Ordinal);
+        Assert.Contains("Release gates: a public repository, anonymous endpoint availability, signed update manifests, and real clean-machine update verification", development, StringComparison.Ordinal);
+        Assert.Contains("PodWin applies no Authenticode code signing", development, StringComparison.Ordinal);
+        Assert.Contains("Direct builds are unsigned and Microsoft signs the Store package after certification", development, StringComparison.Ordinal);
+        Assert.Contains("The update manifests carry their own signature", development, StringComparison.Ordinal);
         Assert.DoesNotContain("Code signing remains a gate", development, StringComparison.Ordinal);
+        Assert.DoesNotContain("signed release assets", development, StringComparison.Ordinal);
+        Assert.DoesNotContain("private repository", development, StringComparison.Ordinal);
 
         Assert.Contains("Store package signing and signed update manifest verification remain release controls", troubleshooting, StringComparison.Ordinal);
         Assert.DoesNotContain("Code signing and native update verification remain release gates", troubleshooting, StringComparison.Ordinal);
 
+        Assert.Contains("Authenticode signing of Direct executables is out of scope", authenticity, StringComparison.Ordinal);
+        Assert.Contains("The signed whole-package manifest is the package authorization and authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
         Assert.Contains("Direct executables are unsigned", authenticity, StringComparison.Ordinal);
         Assert.Contains("The Microsoft Store signs the Store package after certification", authenticity, StringComparison.Ordinal);
         Assert.Contains("the signed update manifest is the authenticity control for Direct updates", authenticity, StringComparison.Ordinal);
         Assert.DoesNotContain("Authenticode remains defense in depth", authenticity, StringComparison.Ordinal);
+
+        Assert.Contains("Store package signing and signed update manifest verification remain release controls", userGuide, StringComparison.Ordinal);
+        Assert.DoesNotContain("Signing and native update verification remain release gates", userGuide, StringComparison.Ordinal);
     }
 
     [Fact]

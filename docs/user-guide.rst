@@ -86,6 +86,7 @@ PodWin never deletes the owned session's retained ownership record or disk.
      process to remove only that registration, then repeat the read-only list.
   3. After ``PodWin`` is absent, remove only the
      ``%LOCALAPPDATA%\PodWin.Sessions.Direct`` folder.
+
   For a stopped Agent Sandbox, use **Remove retained data** on **Agent
   Sandboxes** first. The exact-folder procedure in that section is the
   manual fallback for data PodWin cannot verify.
@@ -916,7 +917,7 @@ downloading. Each cancel button stops its step, as does closing the window. A fa
 progress bar, as the completion signal.
 
 Folder and development builds hide **Check for updates** and report that updates require an
-installed Direct build. Signing and native update verification remain release gates.
+installed Direct build. Store package signing and signed update manifest verification remain release controls.
 
 Limits
 ------

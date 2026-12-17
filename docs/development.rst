@@ -585,15 +585,17 @@ consent and requires an authoritative stopped result, then releases it through
 ``SessionShutdownCoordinator`` before scheduling the updater and exiting. No
 session-name/PID scan, external-session termination, disk deletion, or global WSL
 shutdown is used. Failure or cancellation prevents apply/exit; unknown owner state
-fails closed. Release gates: the private repository, anonymous endpoint
-availability, signed release assets, and real clean-machine update verification.
+fails closed. Release gates: a public repository, anonymous endpoint
+availability, signed update manifests, and real clean-machine update verification.
 A failed/inaccessible feed is not displayed as "no update."
 
 The updater model and shutdown-preparation tests use only fakes and linked
 Direct-only sources, without loading Velopack or WinUI, accessing a real feed,
 installing an update, or mutating WSLc. Native screenshots, keyboard/Narrator,
 light/dark/high-contrast, text scaling, and real installed-update behavior remain
-unverified. Code signing remains limited to Store package certification.
+unverified. PodWin applies no Authenticode code signing. Direct builds are
+unsigned and Microsoft signs the Store package after certification. The update
+manifests carry their own signature.
 
 Installed Direct builds also show **Settings > Updates and startup > Start at sign-in**, using the
 existing serialized Run-key registration backend and stable Velopack launcher.

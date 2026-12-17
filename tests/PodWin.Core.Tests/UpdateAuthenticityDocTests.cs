@@ -10,7 +10,11 @@ public sealed class UpdateAuthenticityDocTests
         Assert.Contains("VelopackUpdateBackend", text);
         Assert.Contains("Option A: signed whole-package metadata with a pinned trust root", text);
         Assert.Contains("signed whole-package manifest", text);
-        Assert.Contains("Authenticode is defense in depth", text);
+        Assert.Contains("Authenticode signing of Direct executables is out of scope", text);
+        Assert.Contains("The signed", text);
+        Assert.Contains("package authorization and authenticity control", text);
+        Assert.Contains("for Direct updates", text);
+        Assert.DoesNotContain("Authenticode is defense in depth", text);
         Assert.Contains("Deltas are disabled initially", text);
         Assert.Contains("MaximumDeltasBeforeFallback = -1", text);
         Assert.Contains("``--delta None``", text);
