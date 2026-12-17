@@ -302,6 +302,7 @@ function Assert-OwnedSessionJourney {
             (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
     } 'create consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
+    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'
     Assert-ConsentTone 'Create consent'
     $null = Wait-OwnedStatusText $status 'Waiting for your confirmation. Nothing has started.' `
         'create awaiting-consent status'

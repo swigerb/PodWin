@@ -894,7 +894,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var retained = FunctionBody(source, "function Assert-RetainedStorageJourney {");
 
         Assert.Contains(
-            "Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Reconnect consent Close button'",
+            "Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'",
             owned, StringComparison.Ordinal);
         Assert.Contains("Assert-ConsentTone 'Terminate consent' -Caution", owned,
             StringComparison.Ordinal);
