@@ -174,11 +174,21 @@ public sealed partial class NativeSmokeRuntimeTests
         var journey = FunctionBody(source.ReplaceLineEndings("\n"), "function Assert-UnknownArchitectureJourney {");
         Assert.Contains("Wait-VisiblePageContent $pageName $page[1]", journey,
             StringComparison.Ordinal);
+        foreach (var resourceKey in new[]
+        {
+            "DiscoveryRuntimeUnavailableTitle",
+            "DiscoveryPrerequisiteChecklistSummaryOne",
+            "DiscoveryPrerequisiteUnsupportedArchitectureTitle",
+            "DiscoveryPrerequisiteUnsupportedArchitectureMessage",
+            "EnvironmentRuntimeUnavailableValue",
+            "EnvironmentDiscoveryFailedValue"
+        })
+            Assert.Contains($"Get-ResourceValue '{resourceKey}'", journey, StringComparison.Ordinal);
+        Assert.Contains("Get-ExpectedUiText (Get-ResourceValue", journey, StringComparison.Ordinal);
+        Assert.Contains("Visible-Name $noticeTitle", journey, StringComparison.Ordinal);
+        Assert.Contains("Visible-Name $noticeMessage", journey, StringComparison.Ordinal);
         Assert.Contains(
-            "Visible-Name 'Container features aren''t available on this PC'",
-            journey, StringComparison.Ordinal);
-        Assert.Contains(
-            "Visible-Name 'PodWin could not recognize this PC''s processor architecture, so WSLc runtime features are unavailable.'",
+            "if ((Visible-Name $checklistTitle) -or (Visible-Name $checklistMessage))",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "Visible-Name 'Container features are unavailable on this processor architecture'",

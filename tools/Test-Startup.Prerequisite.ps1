@@ -345,13 +345,18 @@ function Assert-UnknownArchitectureJourney {
             throw "An unrecognized architecture exposed the first-run action $setupAction."
         }
     }
-    if (-not $PseudoLocale) {
-        $null = Wait-InViewport {
-            Visible-Name 'Container features aren''t available on this PC'
-        } 'the informational unrecognized-architecture notice'
-        $null = Wait-InViewport {
-            Visible-Name 'PodWin could not recognize this PC''s processor architecture, so WSLc runtime features are unavailable.'
-        } 'the unrecognized-architecture unavailable reason'
+    $noticeTitle = Get-ExpectedUiText (Get-ResourceValue 'DiscoveryRuntimeUnavailableTitle')
+    $noticeMessage = Get-ExpectedUiText (Get-ResourceValue 'DiscoveryPrerequisiteChecklistSummaryOne')
+    $checklistTitle = Get-ExpectedUiText (
+        Get-ResourceValue 'DiscoveryPrerequisiteUnsupportedArchitectureTitle')
+    $checklistMessage = Get-ExpectedUiText (
+        Get-ResourceValue 'DiscoveryPrerequisiteUnsupportedArchitectureMessage')
+    $null = Wait-InViewport { Visible-Name $noticeTitle } `
+        'the informational unrecognized-architecture notice'
+    $null = Wait-InViewport { Visible-Name $noticeMessage } `
+        'the informational unrecognized-architecture notice summary'
+    if ((Visible-Name $checklistTitle) -or (Visible-Name $checklistMessage)) {
+        throw 'An unrecognized architecture exposed hidden prerequisite checklist copy.'
     }
     if (By-Id 'PrerequisiteCheckAgain') {
         throw 'An unrecognized architecture exposed the non-retryable Check again action.'
@@ -395,26 +400,28 @@ function Assert-UnknownArchitectureJourney {
     Select-Navigation 'NavigateEnvironment' 'Environment destination'
     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } 'Environment page ready'
     Assert-RuntimeUnavailableGuide 'Arm64LearnAboutSupport'
-    if (-not $PseudoLocale) {
-        $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
-            [System.Windows.Automation.AutomationElement]::NameProperty,
-            'Unavailable (unrecognized architecture)')
-        $unavailableValues = @(Wait-ForUi {
-            try {
-                $values = @($window.FindAll(
-                    [System.Windows.Automation.TreeScope]::Descendants, $nameCondition))
-                if ($values.Count -ge 4) { $values }
-            }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        } 'Environment unavailable values')
-        if (Visible-Name 'Unavailable on Arm64 PCs in this version') {
-            throw 'Environment still displayed the verbose Arm64 value.'
+    $unavailableValue = Get-ExpectedUiText (
+        Get-ResourceValue 'EnvironmentRuntimeUnavailableValue')
+    $nameCondition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty,
+        $unavailableValue)
+    $unavailableValues = @(Wait-ForUi {
+        try {
+            $values = @($window.FindAll(
+                [System.Windows.Automation.TreeScope]::Descendants, $nameCondition))
+            if ($values.Count -ge 4) { $values }
         }
-        if (Visible-Name 'Unknown; runtime discovery failed or was canceled.') {
-            throw 'Environment still displayed a discovery-failed warning for an unrecognized architecture.'
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
         }
+    } 'Environment unavailable values')
+    if (Visible-Name 'Unavailable on Arm64 PCs in this version') {
+        throw 'Environment still displayed the verbose Arm64 value.'
+    }
+    $discoveryFailedValue = Get-ExpectedUiText (
+        Get-ResourceValue 'EnvironmentDiscoveryFailedValue')
+    if (Visible-Name $discoveryFailedValue) {
+        throw 'Environment still displayed a discovery-failed warning for an unrecognized architecture.'
     }
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: An unrecognized architecture exposed one shell-level unavailable card, no setup card or Connect/MCP Enable actions, and the offline Limits link on every destination; $startupTrace"
