@@ -890,6 +890,17 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Release-note honesty.** The Store listing keeps ordinary container Run locked, sandbox egress off, and Arm64 evidence to the checked qualification text; it makes no ordinary-x64 Run, 200% text, high-contrast, Narrator, WACK or Store-certification claim. The 1.5.0 isolation text says isolation is not independently qualified and no secure-isolation or reclaimed-byte claim is made. Non-English locales are machine-verified and agent-reviewed, not native-speaker reviewed.
 - **Evidence boundary.** Text and pin changes only; the coordinator's integrated-tree full Core suite and both App builds are recorded in the promotion PR. Release, tag, publication, Store submission and Partner Center steps remain owner-only.
 
+### 2026-12-16: Keep unsigned Velopack GitHub releases beside the Store-only support lock (re-scopes #288)
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted. Amends items 1 and 4 of "2026-12-15: Lock PodWin to Microsoft Store-only distribution". It does not reopen #4, #9 or #15.
+
+- **Owner direction.** "Lastly, I would like a Velopack release to appear on GitHub which is fine unsigned as a "release" on GitHub along with the source zip." (2026-12-16, after the 1.5.0 draft release was verified.)
+- **Effect.** The Microsoft Store remains the sole supported public channel, and the Store listing and What's new text stay free of Direct, Velopack and WinGet wording. Each `v*.*.*` tag still produces a guarded draft GitHub release (`release.yml`) with the unsigned Velopack Setup and Portable assets for x64 and ARM64, the update packages, the signed update manifests, SHA-256 lists, the Store `.msixupload` and provenance. GitHub adds the source archives when the owner publishes it. Keep the Velopack startup in `Program.Main`, `DirectUpdates`, `DirectStartup`, `tools\Package-Direct.ps1`, `tools\Sign-UpdateManifest.ps1` and the pinned `vpk` tool. Authenticode and Azure Artifact Signing stay out of scope, so executables stay unsigned and Windows SmartScreen may warn.
+- **#288 re-scope.** The Wave 2 cleanup keeps its community WinGet retirement (`publish-winget.yml`, checked-in community manifests, and README and docs claims) and its correction of untruthful Direct claims, for example the README saying Direct is x64-only and promising `winget install MightyB.PodWin`. It no longer retires the Direct installer, Velopack, or the Direct workflow and tooling. Suggested title: "Keep Store-only support; publish optional unsigned Velopack releases on GitHub; retire community WinGet assets".
+- **Release state.** `v1.5.0` (`8cdeb94d`) has a verified draft release (id 485736772, 18 assets). Publishing it, and marking it latest (which makes it the Direct update target), is owner-only.
+- **Tag identity.** Release tags use `Brian Swiger <support@podwin.app>` (or another `@podwin.app` address) as the tagger, never a personal address.
+
 ## Governance
 
 - All meaningful changes require team consensus
