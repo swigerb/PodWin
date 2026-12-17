@@ -37,7 +37,7 @@ signing is not an immediate SmartScreen-reputation guarantee. Do not bypass
 SmartScreen or distribute a bypass instruction.
 
 Publish a tagged release by hand
----------------------
+--------------------------------
 
 Use artifacts produced from the exact commit to be published. The filenames
 below are the Velopack 1.2.161 output names for ``win-x64`` and ``win-arm64``:

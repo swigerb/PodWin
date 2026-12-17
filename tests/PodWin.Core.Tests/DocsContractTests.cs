@@ -289,6 +289,11 @@ public sealed class DocsContractTests
         Assert.Contains("%LOCALAPPDATA%\\PodWin.Settings.Direct\\settings.json", Flat(raw));
         Assert.Contains("implemented in code but not qualified by a real uninstall", Flat(raw));
         Assert.DoesNotContain("[x]", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("optional unsigned Direct package", Flat(raw));
+        Assert.Contains("Windows SmartScreen behavior", Flat(raw));
+        Assert.DoesNotContain("Once code signing", raw);
+        Assert.DoesNotContain("install the signed Direct package", raw, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("signature state", raw, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -2215,6 +2220,12 @@ public sealed class DocsContractTests
         Assert.Contains("D5b", checklist, StringComparison.Ordinal);
         Assert.Contains("Direct deltas are disabled", checklist, StringComparison.Ordinal);
         Assert.Contains("Not required for a Store-only release", checklist, StringComparison.Ordinal);
+        Assert.Contains("unsigned package assets", checklist, StringComparison.Ordinal);
+        Assert.Contains("unsigned Direct", checklist, StringComparison.Ordinal);
+        Assert.Contains("Windows SmartScreen", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("After artifact storage is restored", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("verify signed Direct", checklist, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Exact signed package", checklist, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -2696,7 +2707,11 @@ public sealed class DocsContractTests
         Assert.Contains("docs/user-guide.rst", readme);
         Assert.Contains("docs/development.rst", readme);
         Assert.Contains("Each sandbox has a cumulative output budget counted in bytes of returned", readme);
-        Assert.Contains("* ARM64 Direct lifecycle qualification.", readme);
+        Assert.Contains("* Network allowlisting beyond deny-all, token metering, and owned VHDX disk", readme);
+        Assert.Contains("  reclamation for agent sandboxes.", readme);
+        Assert.Contains("* Completed accessibility qualification.", readme);
+        Assert.DoesNotContain("Direct lifecycle qualification", readme);
+        Assert.DoesNotContain("ARM64 Direct lifecycle", readme);
         Assert.DoesNotContain("* Signed Direct releases.", readme);
         Assert.DoesNotContain("Signed releases and a Microsoft Store listing.", readme);
         Assert.DoesNotContain("Arm64 runtime support", readme);

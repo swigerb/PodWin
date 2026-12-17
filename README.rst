@@ -142,7 +142,6 @@ Planned features, not yet available:
 
 * Network allowlisting beyond deny-all, token metering, and owned VHDX disk
   reclamation for agent sandboxes.
-* ARM64 Direct lifecycle qualification.
 * Completed accessibility qualification.
 
 Docker API compatibility, Kubernetes, pods, extensions, and cloud services are

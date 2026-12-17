@@ -235,20 +235,20 @@ Direct channel prerequisites
   **Evidence:** Approved D5a and D5b decisions and the no-delta configuration.
 
 - [ ] **Rehearse the Direct release pipeline.**
-  **Do:** After artifact storage is restored, push a prerelease tag, review the
-  draft release, signed manifests, package hashes, provenance, and logs for
+  **Do:** Push a prerelease tag, review the
+  draft release, unsigned package assets, package hashes, provenance, and logs for
   secrets, and record the result.
   **Where:** GitHub release workflow and owner account.
-  **Evidence:** Tag, workflow run, sanitized asset list, signed-manifest
-  verification, SHA-256 sums, and release result.
+  **Evidence:** Tag, workflow run, sanitized asset list, unsigned-package
+  SmartScreen observations, SHA-256 sums, and release result.
 
 - [ ] **Run Direct lifecycle checks only if Direct ships.**
-  **Do:** On clean hardware, verify signed Direct install, update, uninstall,
-  and Restart and apply behavior. Direct run-key startup behavior is also
-  owner-only.
+  **Do:** On clean hardware, verify unsigned Direct install, update, uninstall,
+  and Restart and apply behavior. Record Windows SmartScreen behavior and do not
+  bypass it. Direct run-key startup behavior is also owner-only.
   **Where:** Clean Direct qualification profile or VM.
-  **Evidence:** Exact signed package, OS build, lifecycle result, and any
-  retained-data result.
+  **Evidence:** Exact unsigned Direct package or asset, OS build, lifecycle
+  result, SmartScreen observations, and any retained-data result.
 
 Sign-off
 --------

@@ -36,7 +36,13 @@ public sealed class WingetManifestContractTests
             .Where(file => Path.GetExtension(file) is ".md" or ".rst")
             .Prepend(Path.Combine(root, "README.rst"))
             .Concat(Directory.EnumerateFiles(
-                Path.Combine(root, ".github", "workflows"), "*.yml"));
+                Path.Combine(root, ".github", "workflows"), "*.yml"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, "store-submission"), "*.md"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, "tools"), "*.ps1"))
+            .Concat(Directory.EnumerateFiles(
+                Path.Combine(root, ".github"), "*.md"));
 
         foreach (var file in files)
         {
