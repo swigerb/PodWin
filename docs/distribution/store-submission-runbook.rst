@@ -12,7 +12,9 @@ gate is the owner's Partner Center sign-in.
 
 The first submission is made manually in Partner Center. The Store submission
 API, and therefore ``store-publish.yml``, can only update a product that is
-already live.
+already live. ``store-publish.yml`` is not part of the release process until
+#296 aligns it with the release asset and its WACK evidence. The owner must
+not use ``store-publish.yml`` for a release.
 
 Reserved identity
 -----------------
@@ -100,11 +102,14 @@ The uploaded evidence retains ``upload-verification.json``,
 copies. The draft job compares the recorded hashes against the separate
 release package assets before it writes the release body.
 
-The owner can dispatch ``wack.yml`` for a published or draft release tag, or for
-a run ID and artifact name. A push to ``dev`` validates the latest published
-release's upload with the new workflow and tools. These routes preserve the
-evidence while the release tag remains the provenance for the package source
-tree.
+The owner can dispatch ``wack.yml`` for a published release tag. A draft
+release is not visible to the workflow's read-only token. For a draft, use the
+ID of the ``release.yml`` run while it retains its ``release-store-upload`` and
+``release-store-package-*`` artifacts. Run-ID mode accepts only the
+``release-store-upload`` artifact. A push to ``dev`` that changes ``wack.yml``
+or the WACK tools validates the latest published release's upload with the new
+workflow and tools. These routes preserve the evidence while the release tag
+remains the provenance for the package source tree.
 
 Manual fallback is limited to a disposable Windows 11 test machine or VM with
 Developer Mode enabled. Use an upload produced by the exact candidate run and
@@ -242,9 +247,18 @@ Automated updates
 Until the prerequisites exist, the owner uploads each update manually in
 Partner Center.
 
-After the first submission is live, ``store-publish.yml`` creates later
-update drafts with the Microsoft Store Developer CLI (``msstore``). One-time
-setup:
+``store-publish.yml`` publishes the ``store-msixbundle`` artifact of a
+``build-and-test.yml`` run on ``main``. This is a different build from the
+release asset (#296), and the workflow has no WACK gate. ``wack.yml`` cannot
+validate that build because its run-ID mode expects the ``release-store-upload``
+and ``release-store-package-*`` artifacts of a ``release.yml`` run. The
+``build-and-test.yml`` ``store-package-*`` inputs also expire after one day.
+The Store upload for a release is the manual upload in Partner Center of the
+``PodWin.msixupload`` release asset. Aligning ``store-publish.yml`` with that
+asset and its WACK evidence is tracked in #296.
+
+When used outside the release process, ``store-publish.yml`` creates a draft
+with the Microsoft Store Developer CLI (``msstore``). One-time setup:
 
 1. Confirm the prerequisites. A private repository needs GitHub Pro or higher
    for environments (GitHub Free ignores them), and required reviewers need
@@ -289,21 +303,19 @@ Change every pin together. For every update:
   replaced, then move the previous-release notes and fixtures it allowlists to
   that version;
 * refresh every entry in the ``whatsNewHashes`` SHA-256 table in ``tests\PodWin.Core.Tests\VersionPinContractTests.cs``;
-* rerun WACK on both final package architectures, then dispatch
-  ``store-publish.yml`` or stage the manual upload.
+* rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of
+  the release asset.
 
 Revision must remain ``0``.
 
 After changing those versions, merge to ``main`` and build the release through
-``release.yml``. For ``store-publish.yml``, the selected
-``build-and-test.yml`` ``store-msixbundle`` artifact is a separate build, not
-the release asset. Before using that route, dispatch ``wack.yml`` for the same
-run ID and artifact name and verify its evidence. A WACK result for the release
-asset does not qualify this different artifact.
+``release.yml``. The selected ``build-and-test.yml`` ``store-msixbundle``
+artifact remains a different build, not the release asset, and is not a
+qualified release route.
 
-When the same-run WACK evidence exists, dispatch ``store-publish.yml`` from
-``main`` with that build run's ID and the Store ID. The workflow verifies the
-run, extracts the single bundle from ``PodWin.msixupload``, re-gates the bundle
+Outside the release process, ``store-publish.yml`` accepts a ``main`` branch
+build run's ID and the Store ID. It verifies the run, extracts the single
+bundle from that run's ``store-msixbundle`` artifact, re-gates the bundle
 identity, version, and x64/ARM64 application contract, and uploads it as a
 draft. The pinned Microsoft Store Developer CLI
 (``msstore``) version ``v0.4.4`` is checked on the owner's first publishing
@@ -311,11 +323,12 @@ run and is updated only through a reviewed change.
 
 .. warning::
 
-   Run ``store-publish.yml`` before staging any Partner Center listing or
-   release-note edits. When a published submission exists, ``msstore publish``
-   discards the pending draft and creates a new one from the last published
-   submission, so staged edits are lost. The required
-   **confirm_no_staged_draft_edits** input guards against that loss.
+   If ``store-publish.yml`` is used outside the release process, run it before
+   staging any Partner Center listing or release-note edits. When a published
+   submission exists, ``msstore publish`` discards the pending draft and
+   creates a new one from the last published submission, so staged edits are
+   lost. The required **confirm_no_staged_draft_edits** input guards against
+   that loss.
 
 The workflow only creates a draft, and the owner reviews and submits it in
 Partner Center.

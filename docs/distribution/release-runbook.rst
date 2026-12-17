@@ -83,6 +83,19 @@ static-on-x64 ARM64 execution statement, and the WACK run URL. The
 ``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build
 and is not evidence for this upload.
 
+The draft job trusts the same-run ``wack-summary.json`` written by
+``tools\Invoke-WackValidation.ps1`` in the same run and repository by the
+reviewed script. It re-verifies the package and upload SHA-256 values against
+the release assets and checks the summary's per-package ``overallResult``,
+``failedTestNames``, ``cleanupErrors``, and the presence of both XML reports.
+It does not re-parse the XML reports.
+
+Re-run all jobs for a failed release run, or delete the draft first.
+Re-running only the failed ``wack`` job can collide with the existing
+``wack-evidence`` artifact name because upload-artifact v4 does not overwrite
+an artifact. ``Publish-GuardedDraft.ps1`` sets the draft body only when it
+creates the draft, so rerunning against an existing draft keeps the old notes.
+
 Secret and log review
 ---------------------
 

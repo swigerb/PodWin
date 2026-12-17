@@ -2346,7 +2346,7 @@ public sealed class DocsContractTests
         Assert.Contains("For historical packages, pass the package source commit as ``-SourceRoot``.", runbook);
         Assert.Contains("version ``v0.4.4`` is checked on the owner's first publishing run", runbook);
         Assert.Contains("updated only through a reviewed change", runbook);
-        Assert.Contains("Run ``store-publish.yml`` before staging any Partner Center listing or release-note edits.", runbook);
+        Assert.Contains("If ``store-publish.yml`` is used outside the release process, run it before staging any Partner Center listing or release-note edits.", runbook);
         Assert.Contains("``msstore publish`` discards the pending draft", runbook);
         Assert.Contains(
             "Store credentials are not stored in GitHub unless the owner completes the optional update setup, and even then the workflow can only create drafts.",
@@ -2361,7 +2361,27 @@ public sealed class DocsContractTests
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
-        Assert.Contains("Before using that route, dispatch ``wack.yml`` for the same", runbook);
+        Assert.Contains(
+            "``store-publish.yml`` is not part of the release process until #296 aligns it with the release asset and its WACK evidence",
+            runbook);
+        Assert.Contains(
+            "The owner must not use ``store-publish.yml`` for a release",
+            runbook);
+        Assert.Contains(
+            "``wack.yml`` cannot validate that build because its run-ID mode expects the ``release-store-upload`` and ``release-store-package-*`` artifacts",
+            runbook);
+        Assert.Contains(
+            "The Store upload for a release is the manual upload in Partner Center of the ``PodWin.msixupload`` release asset",
+            runbook);
+        Assert.Contains(
+            "rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of the release asset",
+            runbook);
+        Assert.DoesNotContain(
+            "dispatch ``store-publish.yml`` or stage the manual upload",
+            runbook);
+        Assert.DoesNotContain(
+            "Before using that route, dispatch ``wack.yml`` for the same",
+            runbook);
         Assert.Contains("$identity.Version -cne '1.5.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
@@ -2551,6 +2571,7 @@ public sealed class DocsContractTests
     public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()
     {
         var release = Flat(Read("docs", "distribution", "release-runbook.rst"));
+        var store = Flat(Read("docs", "distribution", "store-submission-runbook.rst"));
         var development = Flat(Read("docs", "development.rst"));
         var qualification = Flat(Read("docs", "distribution", "rc-qualification.rst"));
 
@@ -2563,6 +2584,43 @@ public sealed class DocsContractTests
         Assert.Contains("``docs\\distribution\\physical-release-validation.rst``", development);
         Assert.Contains("mandatory ``wack.yml`` gate", qualification);
         Assert.Contains("Passing this gate does not replace separate physical x64 and ARM64", qualification);
+        Assert.Contains(
+            "Re-run all jobs for a failed release run, or delete the draft first",
+            release);
+        Assert.Contains(
+            "Re-running only the failed ``wack`` job can collide with the existing ``wack-evidence`` artifact name",
+            release);
+        Assert.Contains(
+            "``Publish-GuardedDraft.ps1`` sets the draft body only when it creates the draft",
+            release);
+        Assert.Contains(
+            "The draft job trusts the same-run ``wack-summary.json`` written by ``tools\\Invoke-WackValidation.ps1``",
+            release);
+        Assert.Contains(
+            "re-verifies the package and upload SHA-256 values against the release assets",
+            release);
+        Assert.Contains(
+            "the summary's per-package ``overallResult``, ``failedTestNames``, ``cleanupErrors``, and the presence of both XML reports",
+            release);
+        Assert.Contains(
+            "It does not re-parse the XML reports",
+            release);
+        Assert.Contains(
+            "The owner can dispatch ``wack.yml`` for a published release tag",
+            store);
+        Assert.Contains(
+            "A draft release is not visible to the workflow's read-only token",
+            store);
+        Assert.Contains(
+            "For a draft, use the ID of the ``release.yml`` run while it retains its ``release-store-upload`` and ``release-store-package-*`` artifacts",
+            store);
+        Assert.Contains(
+            "Run-ID mode accepts only the ``release-store-upload`` artifact",
+            store);
+        Assert.Contains(
+            "A push to ``dev`` that changes ``wack.yml`` or the WACK tools validates the latest published release's upload",
+            store);
+        Assert.DoesNotContain("published or draft release tag", store);
     }
 
     [Theory]
