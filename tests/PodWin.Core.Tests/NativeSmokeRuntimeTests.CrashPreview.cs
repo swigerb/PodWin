@@ -447,8 +447,9 @@ public sealed partial class NativeSmokeRuntimeTests
         try
         {
             var run = await RunExtractedHarnessFunctionsAsync(
-                ["Wait-ForUi", "Get-WaitTimeoutElements", "Test-PodWinOwnedElement",
-                    "Format-FocusedElementFailureDetails", "Write-LocalFailureRecord"], $$"""
+                ["Wait-ForUi", "Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+                    "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+                    "Test-UiElementUnavailable", "Write-LocalFailureRecord"], $$"""
                 $phase = 'synthetic wait'
                 $resolvedScenario = 'Startup'
                 $TimeoutSeconds = 0
@@ -465,11 +466,15 @@ public sealed partial class NativeSmokeRuntimeTests
                         ItemStatus = 'synthetic status'
                     }
                 }
+                $script:syntheticElement | Add-Member NoteProperty FirstChild $null
+                $script:syntheticElement | Add-Member NoteProperty NextSibling $null
                 $window = [pscustomobject]@{}
-                $window | Add-Member ScriptMethod FindAll {
-                    param($Scope, $Condition)
-                    @($script:syntheticElement)
-                }
+                $window | Add-Member NoteProperty FirstChild $script:syntheticElement
+                $window | Add-Member NoteProperty NextSibling $null
+                $desktop = [pscustomobject]@{ FirstChild = $window; NextSibling = $null }
+                function Get-UiRootElement { $desktop }
+                function Get-UiFirstChildElement($Element) { $Element.FirstChild }
+                function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
                 $FailureRecordPath = '{{recordPath}}'
                 try { Wait-ForUi { $false } 'synthetic wait condition' }
                 catch {
@@ -494,9 +499,10 @@ public sealed partial class NativeSmokeRuntimeTests
                 System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.RoundtripKind, out _));
             Assert.Equal("synthetic wait condition", wait.GetProperty("Description").GetString());
-            Assert.Equal("synthetic wait condition", wait.GetProperty("Condition").GetString());
+            Assert.False(wait.TryGetProperty("Condition", out _));
             Assert.True(wait.GetProperty("ElapsedMilliseconds").GetInt32() >= 0);
             Assert.True(wait.GetProperty("WindowAvailable").GetBoolean());
+            Assert.False(wait.GetProperty("ObservedElementsTruncated").GetBoolean());
             var element = Assert.Single(wait.GetProperty("ObservedElements").EnumerateArray())
                 .GetString();
             Assert.Equal(
@@ -505,6 +511,176 @@ public sealed partial class NativeSmokeRuntimeTests
                 element);
             Assert.DoesNotContain("PODBOX9", await File.ReadAllTextAsync(recordPath),
                 StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task WaitTimeoutObservationPrioritizesPageContentAndPopupWithinTheNodeBound()
+    {
+        var setup = """
+            function New-Node([string] $Id, [string] $Class, [string] $Name = '') {
+                $node = [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = 73
+                        NativeWindowHandle = [IntPtr]::Zero
+                        AutomationId = $Id
+                        ClassName = $Class
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Custom' }
+                        Name = $Name
+                    }
+                    FirstChild = $null
+                    NextSibling = $null
+                }
+                $node
+            }
+            function Link-Children($Parent, [object[]] $Children) {
+                $Parent.FirstChild = if ($Children.Count) { $Children[0] } else { $null }
+                for ($index = 0; $index -lt $Children.Count - 1; $index++) {
+                    $Children[$index].NextSibling = $Children[$index + 1]
+                }
+            }
+            $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
+            $shell = New-Node 'ShellNavigation' 'NavigationView' 'Main navigation'
+            $shellChildren = 40
+            $shellNodes = for ($index = 0; $index -lt $shellChildren; $index++) {
+                New-Node "Navigate$index" 'NavigationViewItem' "Navigation $index"
+            }
+            Link-Children $shell $shellNodes
+            $page = New-Node 'VolumesToolbar' 'CommandBar' 'Volumes toolbar'
+            $window = New-Node '' 'Window' 'PodWin'
+            Link-Children $window @($shell, $page)
+            $flyout = New-Node 'SessionFlyout' 'Popup' 'Session flyout'
+            $desktop = New-Node '' 'Desktop' 'Desktop'
+            Link-Children $desktop @($window, $flyout)
+            function Get-UiRootElement { $desktop }
+            function Get-UiFirstChildElement($Element) { $Element.FirstChild }
+            function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
+            $observation = Get-WaitTimeoutElements $window
+            $observation.ObservedElements
+            """;
+        var names = new[]
+        {
+            "Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+            "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+            "Test-UiElementUnavailable"
+        };
+        var run = await RunExtractedHarnessFunctionsAsync(names, setup);
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        var lines = run.Output
+            .Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+        Assert.StartsWith("Id=SessionFlyout;", lines[0], StringComparison.Ordinal);
+        Assert.Contains(lines, line =>
+            line.StartsWith("Id=VolumesToolbar;", StringComparison.Ordinal));
+        Assert.True(
+            Array.FindIndex(lines, line =>
+                line.StartsWith("Id=VolumesToolbar;", StringComparison.Ordinal)) <
+            Array.FindIndex(lines, line =>
+                line.StartsWith("Id=ShellNavigation;", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task WaitTimeoutObservationReportsTheNodeCapWithoutExceedingIt()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-WaitTimeoutElements", "Get-WaitTimeoutElementPriority",
+                "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails",
+                "Test-UiElementUnavailable"], """
+            function New-Node([string] $Id) {
+                [pscustomobject]@{
+                    Current = [pscustomobject]@{
+                        ProcessId = 73
+                        NativeWindowHandle = [IntPtr]::Zero
+                        AutomationId = $Id
+                        ClassName = 'TextBlock'
+                        ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Text' }
+                        Name = $Id
+                    }
+                    FirstChild = $null
+                    NextSibling = $null
+                }
+            }
+            $process = [pscustomobject]@{ HasExited = $false; Id = 73 }
+            $window = New-Node 'Window'
+            $items = for ($index = 0; $index -lt 160; $index++) { New-Node "Item$index" }
+            $window.FirstChild = $items[0]
+            for ($index = 0; $index -lt $items.Count - 1; $index++) {
+                $items[$index].NextSibling = $items[$index + 1]
+            }
+            $desktop = [pscustomobject]@{ FirstChild = $window; NextSibling = $null }
+            function Get-UiRootElement { $desktop }
+            function Get-UiFirstChildElement($Element) { $Element.FirstChild }
+            function Get-UiNextSiblingElement($Element) { $Element.NextSibling }
+            $observation = Get-WaitTimeoutElements $window
+            [pscustomobject]@{
+                Count = @($observation.ObservedElements).Count
+                Truncated = $observation.Truncated
+                Reason = $observation.TruncationReason
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal(96, document.RootElement.GetProperty("Count").GetInt32());
+        Assert.True(document.RootElement.GetProperty("Truncated").GetBoolean());
+        Assert.Contains(
+            "node limit",
+            document.RootElement.GetProperty("Reason").GetString(),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LocalFailureRecordIncludesRedactedFailureTimeForegroundState()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-293-foreground-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "foreground.json");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Get-FailureForegroundDetails", "Write-LocalFailureRecord"], $$"""
+                foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME',
+                    'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
+                    [Environment]::SetEnvironmentVariable($name, $null)
+                }
+                $env:COMPUTERNAME = 'PODBOX9'
+                $phase = 'synthetic foreground'
+                $resolvedScenario = 'Startup'
+                $process = [pscustomobject]@{
+                    HasExited = $false
+                    MainWindowHandle = [IntPtr] 100
+                    Id = 73
+                }
+                $window = [pscustomobject]@{}
+                function Get-UiForegroundWindowHandle { [IntPtr] 200 }
+                function Get-UiWindowClassName($Handle) { 'PODBOX9' }
+                function Get-UiWindowProcessId($Handle) { 900 }
+                function Get-Process { param($Id, $ErrorAction) [pscustomobject]@{ ProcessName = 'pwsh' } }
+                function Get-WaitTimeoutElements($Root) {
+                    [pscustomobject]@{
+                        PopupPresent = $false
+                        SessionFlyoutPresent = $true
+                    }
+                }
+                $FailureRecordPath = '{{recordPath}}'
+                try { throw 'synthetic foreground failure' } catch { $failure = $_ }
+                Write-LocalFailureRecord $failure
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            var raw = await File.ReadAllTextAsync(recordPath);
+            using var document = JsonDocument.Parse(raw);
+            var foreground = document.RootElement.GetProperty("Foreground");
+            Assert.Equal("<COMPUTERNAME>", foreground.GetProperty("WindowClass").GetString());
+            Assert.Equal("pwsh", foreground.GetProperty("ProcessName").GetString());
+            Assert.False(foreground.GetProperty("IsPodWinMainWindow").GetBoolean());
+            Assert.False(foreground.GetProperty("PopupPresent").GetBoolean());
+            Assert.True(foreground.GetProperty("SessionFlyoutPresent").GetBoolean());
+            Assert.False(foreground.TryGetProperty("Title", out _));
+            Assert.DoesNotContain("PODBOX9", raw, StringComparison.Ordinal);
         }
         finally
         {

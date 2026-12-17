@@ -99,11 +99,41 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         $lastWaitTimeout = [ordered]@{
             TimestampUtc = & $fit ([string] $details.TimestampUtc)
             Description = & $fit ([string] $details.Description)
-            Condition = & $fit ([string] $details.Condition)
             ElapsedMilliseconds = [int] $details.ElapsedMilliseconds
             WindowAvailable = [bool] $details.WindowAvailable
             ObservedElements = $observedElements
+            ObservedElementsTruncated = [bool] $details.ObservedElementsTruncated
+            ObservedElementsTruncationReason = & $fit ([string] $details.ObservedElementsTruncationReason)
         }
+    }
+    $foregroundState = [ordered]@{
+        WindowClass = '<unavailable>'
+        ProcessName = '<unavailable>'
+        IsPodWinMainWindow = $null
+        PopupPresent = $null
+        SessionFlyoutPresent = $null
+    }
+    if (Get-Command Get-FailureForegroundDetails -CommandType Function -ErrorAction SilentlyContinue) {
+        try {
+            $foregroundDetails = Get-FailureForegroundDetails
+            if ($foregroundDetails) {
+                $foregroundState.WindowClass = $foregroundDetails.WindowClass
+                $foregroundState.ProcessName = $foregroundDetails.ProcessName
+                $foregroundState.IsPodWinMainWindow = $foregroundDetails.IsPodWinMainWindow
+                $foregroundState.PopupPresent = $foregroundDetails.PopupPresent
+                $foregroundState.SessionFlyoutPresent = $foregroundDetails.SessionFlyoutPresent
+            }
+        }
+        catch {
+            [Console]::Error.WriteLine('Foreground diagnostics unavailable.')
+        }
+    }
+    $foreground = [ordered]@{
+        WindowClass = & $fit ([string] $foregroundState.WindowClass)
+        ProcessName = & $fit ([string] $foregroundState.ProcessName)
+        IsPodWinMainWindow = $foregroundState.IsPodWinMainWindow
+        PopupPresent = $foregroundState.PopupPresent
+        SessionFlyoutPresent = $foregroundState.SessionFlyoutPresent
     }
     $record = [ordered]@{
         Schema = 'podwin.native-smoke.failure/1'
@@ -119,6 +149,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
         LastWaitTimeout = $lastWaitTimeout
+        Foreground = $foreground
         Truncated = $state.Truncated
     }
     $bytes = (New-Object System.Text.UTF8Encoding $false).GetBytes(($record | ConvertTo-Json -Depth 4))
@@ -242,21 +273,200 @@ function Continue-DefaultSessionSetup([string] $Description) {
     Invoke-Button 'PrimaryButton'
 }
 
-function Get-WaitTimeoutElements($Root) {
-    if ($null -eq $Root) { return @() }
-    $elements = @()
+function Get-WaitTimeoutElementPriority($Element) {
     try {
-        $elements = @($Root.FindAll(
-            [System.Windows.Automation.TreeScope]::Descendants,
-            [System.Windows.Automation.Condition]::TrueCondition))
+        $id = [string] $Element.Current.AutomationId
+        $class = [string] $Element.Current.ClassName
+        $name = [string] $Element.Current.Name
+        if ($id -eq 'SessionFlyout' -or
+            $class -in 'Popup', 'ContentDialog' -or
+            $class -like '*Dialog*' -or $class -like '*Popup*') { return 0 }
+        if ($id -in @(
+                'ShellTitleBar', 'ShellNavigation', 'PaneRoot', 'MenuItemsScrollViewer',
+                'MenuItemsHost', 'FooterItemsScrollViewer', 'FooterMenuItemsHost') -or
+            $id -like 'PART_*' -or $id -like 'Navigate*' -or
+            $id -in 'Minimize', 'Maximize', 'Restore', 'Close' -or
+            $class -in @(
+                'InputNonClientPointerSource', 'ReunionWindowingCaptionControls',
+                'Microsoft.UI.Content.DesktopChildSiteBridge', 'InputSiteWindowClass')) {
+            return 2
+        }
+        if ($name -in 'Non Client Input Sink Window', 'AppWindow Custom Title Bar') {
+            return 2
+        }
     }
-    catch { return @() }
+    catch { }
+    return 1
+}
+
+function Get-WaitTimeoutElements($Root) {
+    $result = [ordered]@{
+        ObservedElements = @()
+        Truncated = $false
+        TruncationReason = ''
+        PopupPresent = $null
+        SessionFlyoutPresent = $null
+    }
+    if ($null -eq $Root) { return [pscustomobject] $result }
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(5)
+    $nodeLimit = 96
+    $reasons = [System.Collections.Generic.HashSet[string]]::new(
+        [System.StringComparer]::Ordinal)
+    $additionalRoots = @()
+    try {
+        $desktop = Get-UiRootElement
+        $topLevelCount = 0
+        $topLevel = Get-UiFirstChildElement $desktop
+        while ($null -ne $topLevel) {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                [void] $reasons.Add('time limit')
+                break
+            }
+            if ($topLevelCount -ge 64) {
+                [void] $reasons.Add('top-level limit')
+                break
+            }
+            $topLevelCount++
+            if (-not [object]::Equals($topLevel, $Root) -and
+                (Test-PodWinOwnedElement $topLevel)) {
+                $additionalRoots += $topLevel
+            }
+            $topLevel = Get-UiNextSiblingElement $topLevel
+        }
+    }
+    catch {
+        if (Test-UiElementUnavailable $_.Exception) {
+            [void] $reasons.Add('time limit')
+        }
+        else {
+            throw
+        }
+    }
+
+    $roots = @($additionalRoots) + @($Root)
+    $queue = [System.Collections.Generic.Queue[object]]::new()
+    $state = @{ Discovered = 0 }
+    $enqueue = {
+        param($Element)
+        if ($state.Discovered -ge $nodeLimit) {
+            [void] $reasons.Add('node limit')
+            return
+        }
+        $queue.Enqueue($Element)
+        $state.Discovered++
+    }
+    foreach ($rootElement in $roots) {
+        if ([DateTime]::UtcNow -ge $deadline) {
+            [void] $reasons.Add('time limit')
+            break
+        }
+        if (-not [object]::Equals($rootElement, $Root)) { & $enqueue $rootElement }
+        $child = Get-UiFirstChildElement $rootElement
+        while ($null -ne $child -and $state.Discovered -lt $nodeLimit) {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                [void] $reasons.Add('time limit')
+                break
+            }
+            & $enqueue $child
+            $child = Get-UiNextSiblingElement $child
+        }
+        if ($null -ne $child -and $state.Discovered -ge $nodeLimit) {
+            [void] $reasons.Add('node limit')
+        }
+    }
+
     $observed = @()
-    foreach ($element in @($elements | Select-Object -First 32)) {
+    $sequence = 0
+    $popupPresent = $false
+    $sessionFlyoutPresent = $false
+    while ($queue.Count -gt 0) {
+        if ([DateTime]::UtcNow -ge $deadline) {
+            [void] $reasons.Add('time limit')
+            break
+        }
+        $element = $queue.Dequeue()
         if (-not (Test-PodWinOwnedElement $element)) { continue }
-        $observed += Format-FocusedElementFailureDetails $element -IncludeControlType
+        try {
+            $id = [string] $element.Current.AutomationId
+            $class = [string] $element.Current.ClassName
+            if ($id -eq 'SessionFlyout') { $sessionFlyoutPresent = $true }
+            if ($class -eq 'Popup' -or $id -eq 'SessionFlyout') { $popupPresent = $true }
+            $observed += [pscustomobject]@{
+                Priority = Get-WaitTimeoutElementPriority $element
+                Sequence = $sequence
+                Details = Format-FocusedElementFailureDetails $element -IncludeControlType
+            }
+            $sequence++
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+            continue
+        }
+        $child = Get-UiFirstChildElement $element
+        while ($null -ne $child -and $state.Discovered -lt $nodeLimit) {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                [void] $reasons.Add('time limit')
+                break
+            }
+            & $enqueue $child
+            $child = Get-UiNextSiblingElement $child
+        }
+        if ($null -ne $child -and $state.Discovered -ge $nodeLimit) {
+            [void] $reasons.Add('node limit')
+        }
     }
-    $observed
+
+    $result.ObservedElements = @(
+        $observed |
+            Sort-Object Priority, Sequence |
+            ForEach-Object Details)
+    $result.Truncated = $reasons.Count -gt 0
+    $result.TruncationReason = @($reasons | Sort-Object) -join ', '
+    $result.PopupPresent = $popupPresent
+    $result.SessionFlyoutPresent = $sessionFlyoutPresent
+    [pscustomobject] $result
+}
+
+function Get-FailureForegroundDetails {
+    $windowHandle = [System.IntPtr]::Zero
+    $className = '<unavailable>'
+    $processName = '<unavailable>'
+    $isPodWinMainWindow = $null
+    $popupPresent = $null
+    $sessionFlyoutPresent = $null
+    try {
+        $windowHandle = Get-UiForegroundWindowHandle
+        $className = [string] (Get-UiWindowClassName $windowHandle)
+        if ([string]::IsNullOrWhiteSpace($className)) { $className = '<unavailable>' }
+        $foregroundProcessId = Get-UiWindowProcessId $windowHandle
+        if ($foregroundProcessId -ne 0) {
+            $foregroundProcess = Get-Process -Id $foregroundProcessId -ErrorAction SilentlyContinue
+            if ($foregroundProcess -and $foregroundProcess.ProcessName) {
+                $processName = [string] $foregroundProcess.ProcessName
+            }
+        }
+        if ($windowHandle -ne [System.IntPtr]::Zero -and
+            $null -ne $process -and -not $process.HasExited) {
+            $isPodWinMainWindow = $windowHandle -eq $process.MainWindowHandle
+        }
+        $windowVariable = Get-Variable window -Scope Script -ErrorAction SilentlyContinue
+        if ($windowVariable -and $windowVariable.Value) {
+            $presence = Get-WaitTimeoutElements $windowVariable.Value
+            $popupPresent = [bool] $presence.PopupPresent
+            $sessionFlyoutPresent = [bool] $presence.SessionFlyoutPresent
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+    [pscustomobject][ordered]@{
+        WindowClass = $className
+        ProcessName = $processName
+        IsPodWinMainWindow = $isPodWinMainWindow
+        PopupPresent = $popupPresent
+        SessionFlyoutPresent = $sessionFlyoutPresent
+    }
 }
 
 function Get-UiDiagnosticItemStatus([string] $Id = 'PageTitle') {

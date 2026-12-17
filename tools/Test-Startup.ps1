@@ -470,18 +470,25 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
     }
     $windowVariable = Get-Variable window -Scope Script -ErrorAction SilentlyContinue
     $observedWindow = if ($windowVariable) { $windowVariable.Value } else { $null }
-    $observedElements = @()
+    $timeoutObservation = [ordered]@{
+        ObservedElements = @()
+        Truncated = $false
+        TruncationReason = ''
+        PopupPresent = $null
+        SessionFlyoutPresent = $null
+    }
     if (Get-Command Get-WaitTimeoutElements -ErrorAction SilentlyContinue) {
-        $observedElements = @(Get-WaitTimeoutElements $observedWindow)
+        $timeoutObservation = Get-WaitTimeoutElements $observedWindow
     }
     $script:lastWaitTimeoutDetails = [ordered]@{
         TimestampUtc = [DateTime]::UtcNow.ToString(
             'o', [System.Globalization.CultureInfo]::InvariantCulture)
         Description = $Description
-        Condition = $Description
         ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
         WindowAvailable = $null -ne $observedWindow
-        ObservedElements = $observedElements
+        ObservedElements = @($timeoutObservation.ObservedElements)
+        ObservedElementsTruncated = [bool] $timeoutObservation.Truncated
+        ObservedElementsTruncationReason = [string] $timeoutObservation.TruncationReason
     }
     [Console]::Error.WriteLine("Timed out waiting for $Description during $phase.")
     throw 'Native UI assertion timed out.'
@@ -527,11 +534,39 @@ function Get-UiParentElement($Element) {
     [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)
 }
 
+function Get-UiFirstChildElement($Element) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetFirstChild($Element)
+}
+
+function Get-UiNextSiblingElement($Element) {
+    [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetNextSibling($Element)
+}
+
 if ('PodWinSmoke.ElementOwner' -as [type]) { } else {
     Add-Type -Namespace PodWinSmoke -Name ElementOwner -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")]
 public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint processId);
+[System.Runtime.InteropServices.DllImport("user32.dll")]
+public static extern System.IntPtr GetForegroundWindow();
+[System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+public static extern int GetClassName(
+    System.IntPtr hWnd,
+    System.Text.StringBuilder className,
+    int maximumLength);
 '@
+}
+
+function Get-UiForegroundWindowHandle {
+    [PodWinSmoke.ElementOwner]::GetForegroundWindow()
+}
+
+function Get-UiWindowClassName([System.IntPtr] $WindowHandle) {
+    if ($WindowHandle -eq [System.IntPtr]::Zero) { return '' }
+    $className = [System.Text.StringBuilder]::new(256)
+    $length = [PodWinSmoke.ElementOwner]::GetClassName(
+        $WindowHandle, $className, $className.Capacity)
+    if ($length -le 0) { return '' }
+    $className.ToString()
 }
 
 # Mirrors RuntimeCapabilities.wslc305OnlySdkWindowsBuilds.
