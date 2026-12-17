@@ -94,7 +94,9 @@ public sealed class FakeOnlyContractTests
         var cs = SourceFiles(Path.Combine(root, "tests"));
         var scripts = Directory.GetFiles(Path.Combine(root, "tools"), "*.ps1");
         var workflows = Directory.GetFiles(Path.Combine(root, ".github", "workflows"), "*.yml");
-        Assert.True(cs.Length > 50 && scripts.Length > 5 && workflows.Length == 9, "The scanner found too few files to be meaningful.");
+        Assert.True(
+            cs.Length > 50 && scripts.Length > 5 && workflows.Length == WorkflowText.Files.Count,
+            "The scanner found too few files to be meaningful.");
 
         var violations = cs.SelectMany(path => FindCsViolations(Path.GetRelativePath(root, path), File.ReadAllText(path)))
             .Concat(scripts.Concat(workflows).SelectMany(path => FindScriptViolations(Path.GetRelativePath(root, path), File.ReadAllText(path))))
