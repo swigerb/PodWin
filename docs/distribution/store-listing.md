@@ -211,7 +211,7 @@ PodWin is a desktop (Win32) app that must run as full trust to launch the Micros
 ### Notes for certification
 
 ```text
-Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.
+The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.
 
 On a host without a qualified WSLc runtime, launch PodWin and verify that it shows prerequisite guidance and remains usable for Settings and the built-in User Guide without crashing. Use Check again. No runtime setup action is required from the tester.
 
@@ -228,7 +228,7 @@ Verify that Settings > Updates and startup > Start at sign-in can be turned on o
 Open the in-app User Guide from Settings > About PodWin. Test only the Store build and do not require real credentials or private data.
 ```
 
-**Character count:** 3987.
+**Character count:** 3984.
 
 ## Interface shortcut map
 
@@ -373,8 +373,8 @@ This document assigns no regional age rating.
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
-| Restricted capability justification (runFullTrust) | 533 | Plain text |
-| Certification notes | 3987 | Plain text; no verified numeric limit |
+| Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
+| Certification notes | 3984 | Plain text; no verified numeric limit |
 
 ## Accuracy review
 

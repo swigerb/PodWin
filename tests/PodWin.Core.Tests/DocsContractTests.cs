@@ -1693,17 +1693,27 @@ public sealed class DocsContractTests
             summary, StringComparison.Ordinal);
         Assert.Contains($"| Certification notes | {certification.Length} |",
             summary, StringComparison.Ordinal);
-        foreach (var label in new[]
-                 {
-                     "Privacy policy URL",
-                     "Restricted capability justification (runFullTrust)",
-                     "Certification notes"
-                 })
+        var summaryLabels = summary.Split('\n')
+            .Where(line => line.StartsWith("| ", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(line =>
+            {
+                var columns = line.Split('|');
+                return columns.Length >= 3 ? columns[1].Trim() : string.Empty;
+            })
+            .Where(label => !string.IsNullOrEmpty(label)
+                && !label.All(character => character == '-' || char.IsWhiteSpace(character)))
+            .ToArray();
+        Assert.NotEmpty(summaryLabels);
+        Assert.Equal(
+            summaryLabels.Length,
+            summaryLabels.Distinct(StringComparer.Ordinal).Count());
+        foreach (var duplicateLabel in summaryLabels
+                     .GroupBy(label => label, StringComparer.Ordinal)
+                     .Where(group => group.Count() != 1)
+                     .Select(group => group.Key))
         {
-            var rowCount = Regex.Count(
-                summary,
-                $@"(?m)^\| {Regex.Escape(label)} \|");
-            Assert.Equal(1, rowCount);
+            Assert.Fail($"Character count summary label occurs more than once: {duplicateLabel}");
         }
 
         foreach (var pasteBlock in new[]
@@ -1960,7 +1970,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "Both require Windows 11 24H2 (build 26100) or later. PodWin runs on x64 and Arm64; hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",
