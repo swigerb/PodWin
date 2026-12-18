@@ -11,10 +11,34 @@ namespace PodWin.Core.Tests;
 public sealed class VersionPinContractTests
 {
     // Update to the version being replaced whenever the release version is bumped.
-    private const string previous = "1.4.1";
+    private const string previous = "1.5.0";
+
+    [Fact]
+    public void CurrentVersionLocationsStayPinnedToDirectoryBuildProps()
+    {
+        var props = File.ReadAllText(Path.Combine(SourceTree.Root(), "Directory.Build.props"));
+        var match = Regex.Match(props, @"<Version>(?<version>\d+\.\d+\.\d+)</Version>",
+            RegexOptions.CultureInvariant);
+        Assert.True(match.Success, "Directory.Build.props must contain the product version.");
+        var version = match.Groups["version"].Value;
+
+        foreach (var path in new[]
+        {
+            @"README.rst",
+            @"docs\development.rst",
+            @"src\PodWin.App\app.manifest",
+            @"src\PodWin.McpServer\SandboxMcpServer.cs",
+            @"tools\Package-Direct.ps1",
+            @"tests\PodWin.Core.Tests\WackEvidenceTests.cs",
+        })
+        {
+            Assert.Contains(version, File.ReadAllText(Path.Combine(SourceTree.Root(), path)),
+                StringComparison.Ordinal);
+        }
+    }
 
     private static readonly string[] excludedDirectories =
-        [".git", ".squad", "artifacts", "evidence", "bin", "obj", "listing-imports"];
+        [".git", ".squad", "artifacts", "evidence", "bin", "obj"];
 
     private static readonly string[] gitEnvironmentVariables =
         ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"];
@@ -22,7 +46,7 @@ public sealed class VersionPinContractTests
     private static readonly HashSet<string> textExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".cs", ".md", ".ps1", ".json", ".xaml", ".rst", ".yml", ".yaml", ".csproj", ".py", ".txt",
-        ".resw", ".svg", ".pl", ".props", ".js", ".mjs", ".sh", ".manifest", ".appxmanifest",
+        ".resw", ".svg", ".pl", ".props", ".js", ".mjs", ".sh", ".manifest", ".appxmanifest", ".csv",
         ".slnx", ".template", ".example", ".jsonl", ".config", ".editorconfig", ".gitignore",
         ".gitattributes",
     };
@@ -41,23 +65,32 @@ public sealed class VersionPinContractTests
 
         return
         [
-            new("docs/distribution/store-listing.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/de-DE.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/en-US.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/es-ES.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/fr-FR.md", releasePattern, 2,
-                "previous-release heading and notes"),
-            new("store-submission/ja-JP.md", jaReleasePattern, 2,
-                "previous-release heading and notes"),
+            new("docs/distribution/store-listing.md", releasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
+            new("store-submission/de-DE.md", releasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
+            new("store-submission/en-US.md", releasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
+            new("store-submission/es-ES.md", releasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
+            new("store-submission/fr-FR.md", releasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
+            new("store-submission/ja-JP.md", jaReleasePattern, 1,
+                "current What's new text retained until the 1.6.0 copy update"),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
                 @"^\s*private const string previous = ", 1,
                 "the previous-version constant of this test"),
+            new($"release-notes/{previousVersion}.md", escaped, 2,
+                "published previous release notes"),
+            new($"store-submission/listing-imports/{previousVersion}/" +
+                $"PodWin-{previousVersion}-listing-en-us-import.csv",
+                escaped, 1, "the exact previous listing import"),
+            new("tests/PodWin.Core.Tests/ReleaseWorkflowContractTests.cs", escaped, 2,
+                "the historical curated-release-note fixture"),
+            new("tests/PodWin.Core.Tests/StoreListingImportTests.cs", escaped, 2,
+                "the historical listing-import fixture"),
         ];
     }
 

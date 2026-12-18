@@ -42,7 +42,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``1.5.0.0`` for product version ``1.5.0``). The Store requires
+       Revision of ``0`` (``1.6.0.0`` for product version ``1.6.0``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -172,8 +172,7 @@ enforces the source-asset limit.
 The final pre-submission WACK run must use the signed-package procedure above
 or the automated hosted-runner procedure. Record the release run URL, exact
 upload and package SHA-256 values, and whether each final run deployed the
-application. The release tracking issue holds the 1.5.0 evidence; for 1.5.0
-that issue is #309.
+application. The release tracking issue holds this release's evidence.
 
 For the current Windows App SDK dependency set, the tracked report marks two
 tests as ``OPTIONAL="TRUE"``. The overall result is PASS, and all 14 report
@@ -325,13 +324,13 @@ with the Microsoft Store Developer CLI (``msstore``). One-time setup:
    ``AZURE_AD_APPLICATION_CLIENT_ID``, and ``AZURE_AD_APPLICATION_SECRET``.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``1.5.0.0``. The
-``$identity.Version -cne '1.5.0.0'`` guard is in both scripts.
+the product identity version to ``1.6.0.0``. The
+``$identity.Version -cne '1.6.0.0'`` guard is in both scripts.
 
-The complete 1.5.0.0 pin set is:
+The complete 1.6.0.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>1.5.0``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.5.0.0"``
+* ``Directory.Build.props`` — ``<Version>1.6.0``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.6.0.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -346,7 +345,7 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``1.5.0.0`` script pins together;
+* replace both ``1.6.0.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
 * set the previous-version constant in

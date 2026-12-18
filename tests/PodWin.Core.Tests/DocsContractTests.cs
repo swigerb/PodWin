@@ -1944,7 +1944,7 @@ public sealed class DocsContractTests
             $"Keywords contain {keywordWordCount} words.");
 
         Assert.False(string.IsNullOrWhiteSpace(whatsNew),
-            "What's new must not be empty for the 1.5.0 update.");
+            "What's new must not be empty for the 1.6.0 update.");
         Assert.True(whatsNew.Length <= 1500,
             $"What's new exceeds 1,500 characters: {whatsNew.Length}.");
         Assert.Equal("https://podwin.app", website);
@@ -2516,8 +2516,9 @@ public sealed class DocsContractTests
         else
         {
             Assert.Contains("release tracking issue", text, StringComparison.Ordinal);
-            Assert.Contains("for 1.5.0 use #309", text, StringComparison.Ordinal);
+            Assert.Contains("fill it in there for the release", text, StringComparison.Ordinal);
             Assert.DoesNotContain("#78", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("#309", text, StringComparison.Ordinal);
         }
     }
 
@@ -2611,13 +2612,13 @@ public sealed class DocsContractTests
                     relative.Equals("tools/Test-InstallLifecycleEvidenceGate.ps1", StringComparison.OrdinalIgnoreCase) ||
                     relative.Equals("docs/distribution/store-submission-runbook.rst", StringComparison.OrdinalIgnoreCase))
                     continue;
-                if (File.ReadAllText(file).Contains("1.5.0.0", StringComparison.Ordinal))
+                if (File.ReadAllText(file).Contains("1.6.0.0", StringComparison.Ordinal))
                     pinFiles.Add(relative);
             }
         }
         pinFiles.Add("Directory.Build.props");
 
-        var pinListStart = runbook.IndexOf("The complete 1.5.0.0 pin set is:", StringComparison.Ordinal);
+        var pinListStart = runbook.IndexOf("The complete 1.6.0.0 pin set is:", StringComparison.Ordinal);
         Assert.True(pinListStart >= 0, "Missing the complete Store version pin list.");
         var pinListEnd = runbook.IndexOf("Change every pin together.", pinListStart, StringComparison.Ordinal);
         Assert.True(pinListEnd > pinListStart, "Missing the end of the Store version pin list.");
@@ -2790,7 +2791,7 @@ public sealed class DocsContractTests
             "compares their SHA-256 values with that run's release package artifacts",
             runbook);
         Assert.Contains("ARM64 package's static tests run on the x64 host", runbook);
-        Assert.Contains("The release tracking issue holds the 1.5.0 evidence", runbook);
+        Assert.Contains("The release tracking issue holds this release's evidence", runbook);
         Assert.DoesNotContain("tracked Azure VM evidence in #78", runbook);
         Assert.Contains("exact ``PodWin.msixupload`` produced by ``store-upload``", runbook);
         Assert.Contains("The Store upload for a release is the ``PodWin.msixupload`` release asset", runbook);
@@ -2813,7 +2814,7 @@ public sealed class DocsContractTests
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
-        Assert.Contains("The complete 1.5.0.0 pin set is:", runbook);
+        Assert.Contains("The complete 1.6.0.0 pin set is:", runbook);
         Assert.Contains("``tools\\Test-StoreStaging.ps1``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreManifestAssetContractTests.cs``", runbook);
         Assert.Contains("``tests\\PodWin.Core.Tests\\StoreBundleContractTests.cs``", runbook);
@@ -2840,20 +2841,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
             runbook);
-        Assert.Contains("$identity.Version -cne '1.5.0.0'", runbook);
+        Assert.Contains("$identity.Version -cne '1.6.0.0'", runbook);
         Assert.Contains("bump ``<Version>`` in ``Directory.Build.props``", runbook);
         Assert.Contains("``Identity/Version``", runbook);
         Assert.Contains("``src\\PodWin.App\\Package.appxmanifest``", runbook);
-        Assert.Contains("replace both ``1.5.0.0`` script pins together", runbook);
+        Assert.Contains("replace both ``1.6.0.0`` script pins together", runbook);
         Assert.Contains("Revision must remain ``0``.", runbook);
 
-        Assert.Contains("<Version>1.5.0</Version>",
+        Assert.Contains("<Version>1.6.0</Version>",
             Read("Directory.Build.props"), StringComparison.Ordinal);
-        Assert.Contains("Version=\"1.5.0.0\"",
+        Assert.Contains("Version=\"1.6.0.0\"",
             Read("src", "PodWin.App", "Package.appxmanifest"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.5.0.0'",
+        Assert.Contains("$identity.Version -cne '1.6.0.0'",
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("$identity.Version -cne '1.5.0.0'",
+        Assert.Contains("$identity.Version -cne '1.6.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
         Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
         foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))
