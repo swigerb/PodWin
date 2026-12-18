@@ -22,11 +22,12 @@ PodWin is a native WinUI 3 (.NET 11, C#) Windows 11 desktop application and loca
 - Model routing is persisted in `.squad/config.json`: the Lead/orchestrator
   (Ripley) and architectural review use Claude Opus 5.5 (`claude-opus-5.5`);
   developer and engineering agents (Dallas, Lambert, Parker, Brett, Ash) use
-  MAI Code 2 (`mai-code-2`) for production code; Scribe and documentation,
-  test-writing, release-note, and changelog tasks use MAI Code 2 Flash
-  (`mai-code-2-flash`), whichever agent runs them; other roles use the configured
-  `defaultModel`. The cloud PodWin Architect and Builder profiles keep their
-  own `model` settings.
+  Claude Sonnet 5.5 (`claude-sonnet-5.5`) for production code and tests (owner
+  directive 2026-12-18, to cut review rework); Scribe records and
+  documentation-only, release-note, and changelog tasks that change no code or
+  tests use MAI Code 2 Flash (`mai-code-2-flash`); other roles use the
+  configured `defaultModel`. The cloud PodWin Architect and Builder profiles
+  keep their own `model` settings.
   The owner re-enabled a local Qwen developer (Foundry Local `qwen3.8-27b`)
   for small, well-specified fixes to reduce token spend; it works only in a
   scratch clone, commits locally, never pushes, and its work gets the same

@@ -25,7 +25,7 @@
 ## Model
 
 - **Preferred:** claude-opus-5.5
-- **Rationale:** Lead and orchestrator. Architecture, triage, and architectural review of MAI Code 2 implementation are quality-sensitive. Owner directive (2026-11-21), also persisted as `agentModelOverrides.ripley` in `.squad/config.json`.
+- **Rationale:** Lead and orchestrator. Architecture, triage, and architectural review of developer implementation are quality-sensitive. Owner directive (2026-11-21), also persisted as `agentModelOverrides.ripley` in `.squad/config.json`.
 - **Fallback:** Premium chain; the coordinator handles fallback automatically.
 
 ## Boundaries and Collaboration

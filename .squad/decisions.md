@@ -981,6 +981,17 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Correction.** The owner steps said the submission would be recorded in #80; #80 is an unrelated closed issue. The record is on #309.
 - **Evidence boundary.** The submission time and action are as the owner reported; no agent used Partner Center. Physical x64 and ARM64 validation by Scout (`docs\distribution\physical-release-validation.rst`) and the certification result are still open.
 
+### 2026-12-18: Developer agents move to Claude Sonnet 5.5
+
+**By:** Brian Swiger (owner directive)
+**Status:** Accepted. Supersedes the developer row of the 2026-11-21 routing table.
+
+- **Owner directive (verbatim).** "If we have coding agents failing and re-work, we should change model and move to the latest Sonnet model from Anthropic or have the Opus 5.5 lead re-check their work. We need to be closing issues and not causing re-work efforts."
+- **Routing.** Dallas, Lambert, Parker, Brett and Ash use `claude-sonnet-5.5` (`agentModelOverrides`) for production code and tests. Ripley stays on `claude-opus-5.5` and still reviews every slice's exact head before integration. Scribe records and documentation-only, release-note and changelog spawns that change no code or tests stay on `mai-code-2-flash`.
+- **Why.** During 1.6.0, several MAI Code 2 slices needed two to five revisions after independent Opus review, mostly for test pins that let mutants survive (for example S-260-c, S-293-c and S-305-b).
+- **Opus re-check before review.** Before handing off, each writer has an Opus 5.5 sub-agent review the diff adversarially against the slice spec and every earlier review, and fixes what it finds. Each mutant runs at least three times, and a mutant killed only by a race counts as surviving. The independent Ripley review of the exact head stays the formal gate.
+- **Effect.** New and restarted writer sessions run on Sonnet 5.5 from 2026-12-18. Slices already under review keep their existing author and lockout rules.
+
 ## Governance
 
 - All meaningful changes require team consensus
