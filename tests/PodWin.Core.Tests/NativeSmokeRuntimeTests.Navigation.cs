@@ -221,10 +221,14 @@ public sealed partial class NativeSmokeRuntimeTests
             Add-Type -AssemblyName WindowsBase
             function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             $script:round = 0
+            $script:clock = 0
             $script:resetObserved = $false
             function By-Id([string] $Id) {
                 if ($Id -ceq 'SettingsAboutDetails') {
                     $script:round++
+                    if ($script:round -eq 1) {
+                        [Threading.Thread]::Sleep(1100)
+                    }
                 }
                 $top = 20
                 if ($Id -ceq 'SettingsAboutDetails' -and $script:round -eq 4) {
@@ -245,8 +249,12 @@ public sealed partial class NativeSmokeRuntimeTests
                     }
                 }
             }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += $Milliseconds
+            }
 
-            Wait-ForSettingsLayoutToSettle 'appearance layout'
+            Wait-ForSettingsLayoutToSettle 'appearance layout' 250 1000 `
+                -Clock { $script:clock }
             [pscustomobject]@{
                 Rounds = $script:round
                 ResetObserved = $script:resetObserved
