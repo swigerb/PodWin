@@ -1547,8 +1547,10 @@ public sealed partial class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(5, Regex.Count(
+        Assert.Equal(6, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        var humanTrial = FunctionBody(source, "function Open-HumanSandboxTrialConsent {");
+        Assert.Contains("Find-RowByText $imageList 'smoke'", humanTrial, StringComparison.Ordinal);
         var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
         Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
             StringComparison.Ordinal);

@@ -338,6 +338,12 @@ param(
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
     [switch] $AgentOperationConsent,
+    [switch] $HumanTrialFull,
+    [switch] $HumanTrialDecline,
+    [switch] $HumanTrialBusy,
+    [switch] $HumanTrialTimeout,
+    [switch] $HumanTrialStop,
+    [switch] $HumanTrialListenerOff,
     [switch] $OwnedStartFailure,
     [switch] $LateTermination,
     [switch] $RetainedReusablePlainClose,
@@ -410,6 +416,22 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
             if ($BoundParameters.ContainsKey($option)) {
                 throw ("Invalid native smoke scenario combination: -SandboxDestinations -{0}." -f $option)
             }
+        }
+    }
+    $boundHumanTrials = @(
+        $boundScenarios | Where-Object {
+            $_.StartsWith('HumanTrial', [StringComparison]::Ordinal)
+        })
+    if ($boundHumanTrials.Count -gt 0) {
+        foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -{0} -{1}." -f
+                    ($boundHumanTrials -join ' -'), $option)
+            }
+        }
+        if ($boundScenarios -contains 'SandboxDestinations') {
+            throw ("Invalid native smoke scenario combination: -{0} -SandboxDestinations." -f
+                ($boundHumanTrials -join ' -'))
         }
     }
     $combinedScenarios = @{
@@ -966,6 +988,7 @@ function Stop-CloseWithDialogWatchdog {
 . (Join-Path $PSScriptRoot 'Test-Startup.AgentSandboxes.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.SandboxDestinations.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.HumanTrial.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerActions.ps1')
 
@@ -1161,6 +1184,7 @@ try {
     $startInfo.WorkingDirectory = Split-Path -Parent $path
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
+    Set-HumanTrialLaunchArgument $startInfo $resolvedScenario
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
@@ -1443,6 +1467,12 @@ try {
     if ($AgentOperationConsent) {
         $phase = 'Agent sandbox operation consent journey'
         Assert-AgentOperationConsentJourney
+        return
+    }
+
+    if (Test-HumanTrialScenario $resolvedScenario) {
+        $phase = 'human sandbox trial journey'
+        Assert-HumanSandboxTrialJourney $resolvedScenario
         return
     }
 
