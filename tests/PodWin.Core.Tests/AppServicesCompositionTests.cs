@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using PodWin.App;
 using PodWin.Presentation;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 
 namespace PodWin.Core.Tests;
 
 // Resolves the production session graph (AppServices.AddSessionServices) with fake runtime edges only.
+[SupportedOSPlatform("windows")]
 public sealed class AppServicesCompositionTests
 {
     private static SessionCreationRequest Request => new("PodWin", 2, 2048);

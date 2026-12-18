@@ -86,6 +86,22 @@ public sealed class LocalDiagnosticsTests : IDisposable
         Assert.DoesNotContain("sandbox", line, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(DiagnosticEvent.AgentSandboxNetworkPolicyNarrowed, "AgentSandboxNetworkPolicyNarrowed")]
+    [InlineData(DiagnosticEvent.AgentSandboxNetworkPolicyRejected, "AgentSandboxNetworkPolicyRejected")]
+    public void AgentSandboxNetworkPolicyDiagnosticsContainOnlyTheFixedEvent(
+        DiagnosticEvent operation, string expected)
+    {
+        using var diagnostics = new LocalDiagnostics(directory);
+
+        Assert.True(diagnostics.Record(operation));
+
+        var line = Assert.Single(File.ReadAllLines(LogPath));
+        Assert.EndsWith($" {expected} HResult=none", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("example.com", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("allowed_hosts", line, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task DiscoveryFailureFlowsThroughProductionLoggerWithoutRuntimeOutput()
     {

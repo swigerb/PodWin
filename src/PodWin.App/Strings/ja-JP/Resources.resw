@@ -2465,6 +2465,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>作成すると、レジストリから新しい専用の WSLc セッションにこのイメージをプルし、ネットワークを無効にしたコンテナーを 1 つ起動します。{0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、このサンドボックスに対して上に表示された正確なホスト エントリだけが許可されます。</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。一覧の行にあるキル スイッチとは異なります。VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -4825,7 +4828,7 @@ ID: {1}
     <value>許可するホスト</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (要求済み。実行時はすべて拒否)</value>
+    <value>{0} (このサンドボックス専用のエージェント要求)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>なし (すべて拒否)</value>

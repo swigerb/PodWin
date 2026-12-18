@@ -60,6 +60,7 @@
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpController.cs" Link="AgentMcpController.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\NetworkPolicyEnforcer.cs" Link="NetworkPolicyEnforcer.cs" />
     <Compile Include="..\..\src\PodWin.App\SandboxServiceForwarding.cs" Link="SandboxServiceForwarding.cs" />
+    <Compile Include="..\..\src\PodWin.App\AppServices.Sandboxes.cs" Link="AppServices.Sandboxes.cs" />
     <Compile Include="..\..\src\PodWin.App\HumanSandboxTrialComposition.cs" Link="HumanSandboxTrialComposition.cs" />
     <Compile Include="..\..\src\PodWin.App\NativeSmokeSandboxServices.cs" Link="NativeSmokeSandboxServices.cs" />
     <ProjectReference Include="..\..\src\PodWin.Compose\PodWin.Compose.csproj" />

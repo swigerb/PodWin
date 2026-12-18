@@ -2430,6 +2430,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>„Erstellen“ ruft dieses Image aus seiner Registrierung in einer neuen privaten WSLc-Sitzung ab und startet einen Container mit deaktiviertem Netzwerk. {0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>Dies ist eine Agentenanforderung und keine Zustimmung des Benutzers. Bei Genehmigung erlaubt sie nur die oben für diese Sandbox genau aufgeführten Hosts.</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>Beim Zerstören wird der exakte eigene Container gelöscht; dies ist nicht die Not-Aus-Aktion in der Zeile. Der VHDX-Datenträger und der Besitzeintrag bleiben unter %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; erhalten, wobei &lt;id&gt; die oben angezeigte 32-stellige Sandbox-ID ohne Bindestriche ist. Durch „Zerstören“ wird dieser beibehaltene Speicher niemals gelöscht. Nach dem Beenden der Sandbox können Sie ihn auf der Seite „Agent-Sandboxes“ über „Beibehaltene Daten entfernen“ entfernen. Diese Aktion erfordert Ihre Bestätigung; Agenten können sie nicht anfordern. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -4798,7 +4801,7 @@ Ports: {5}</value>
     <value>Zulässige Hosts</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (angefordert; Lauf verweigert alles)</value>
+    <value>{0} (Agentenanforderung nur für diese Sandbox)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>Keine (Alles verweigern)</value>

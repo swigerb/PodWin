@@ -14,13 +14,15 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
     private readonly AgentSandboxSession session;
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
+    private readonly LocalDiagnostics diagnostics;
     public AgentMcpController(AgentMcpHost host, AgentSandboxSession session, IUiStrings strings,
-        PodWinChannelCapabilities channelCapabilities)
+        PodWinChannelCapabilities channelCapabilities, LocalDiagnostics diagnostics)
     {
         this.host = host;
         this.session = session;
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
+        this.diagnostics = diagnostics;
         host.Changed += HostChanged;
     }
 
@@ -51,10 +53,25 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
         host.EnableFromUserAction(() =>
         {
             var current = defaults();
-            return new SandboxServerDefaults(current.NetworkPolicy, current.Limits, current.CpuCount, current.MemorySizeInMB);
+            return new SandboxServerDefaults(
+                current.NetworkPolicy,
+                current.Limits,
+                current.CpuCount,
+                current.MemorySizeInMB,
+                RecordNetworkPolicyDiagnostic);
         });
         return Task.CompletedTask;
     }
+
+    private void RecordNetworkPolicyDiagnostic(SandboxMcpDiagnosticEvent operation) =>
+        diagnostics.Record(operation switch
+        {
+            SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed =>
+                DiagnosticEvent.AgentSandboxNetworkPolicyNarrowed,
+            SandboxMcpDiagnosticEvent.NetworkPolicyRejected =>
+                DiagnosticEvent.AgentSandboxNetworkPolicyRejected,
+            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+        });
 
     public Task DisableAsync(CancellationToken token)
     {

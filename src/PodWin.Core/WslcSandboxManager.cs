@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using PodWin.Core.Contracts;
 
@@ -166,8 +167,9 @@ public sealed class WslcSandboxManager(
                         {
                             lock (registryLock)
                             {
-                                if (!record.Disposed)
-                                    record.NetworkStatus = egressLease.Status;
+                                if (record.Disposed)
+                                    return;
+                                record.NetworkStatus = egressLease.Status;
                             }
                             PublishChanged();
                         };
@@ -695,6 +697,7 @@ public sealed class WslcSandboxManager(
     private async Task StopAsync(SandboxRecord record, CancellationToken token)
     {
         await record.ControlGate.WaitAsync(token).ConfigureAwait(false);
+        Exception? stopFailure = null;
         try
         {
             Task? signal = null;
@@ -726,11 +729,25 @@ public sealed class WslcSandboxManager(
                 record.State = MapState(observed) == SandboxState.Stopped ? SandboxState.Stopped : SandboxState.Stopping;
             PublishChanged();
         }
-        finally
+        catch (Exception exception)
         {
-            try { await record.Resources.ReleaseNetworkAsync().ConfigureAwait(false); }
-            finally { record.ControlGate.Release(); }
+            stopFailure = exception;
         }
+        Exception? networkFailure = null;
+        try { await record.Resources.ReleaseNetworkAsync().ConfigureAwait(false); }
+        catch (Exception exception) { networkFailure = exception; }
+        finally { record.ControlGate.Release(); }
+        ThrowCombined(stopFailure, networkFailure);
+    }
+
+    private static void ThrowCombined(Exception? primary, Exception? secondary)
+    {
+        if (primary is not null && secondary is not null)
+            throw new AggregateException(primary, secondary);
+        if (primary is not null)
+            ExceptionDispatchInfo.Capture(primary).Throw();
+        else if (secondary is not null)
+            ExceptionDispatchInfo.Capture(secondary).Throw();
     }
 
     // Called only under registryLock, while the execution source is still retained.
@@ -935,17 +952,28 @@ public sealed class WslcSandboxManager(
 
         public async Task ReleaseAsync()
         {
-            if (Lease is not null)
+            Exception? resourceFailure = null;
+            try
             {
-                await Lease.DisposeAsync().ConfigureAwait(false);
-                Lease = null;
+                if (Lease is not null)
+                {
+                    await Lease.DisposeAsync().ConfigureAwait(false);
+                    Lease = null;
+                }
+                if (Scope is not null)
+                {
+                    await Scope.DisposeAsync().ConfigureAwait(false);
+                    Scope = null;
+                }
             }
-            if (Scope is not null)
+            catch (Exception exception)
             {
-                await Scope.DisposeAsync().ConfigureAwait(false);
-                Scope = null;
+                resourceFailure = exception;
             }
-            await ReleaseNetworkAsync().ConfigureAwait(false);
+            Exception? networkFailure = null;
+            try { await ReleaseNetworkAsync().ConfigureAwait(false); }
+            catch (Exception exception) { networkFailure = exception; }
+            ThrowCombined(resourceFailure, networkFailure);
             while (Authorizations.Count > 0)
             {
                 await Authorizations[0].DisposeAsync().ConfigureAwait(false);

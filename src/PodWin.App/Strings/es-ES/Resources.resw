@@ -2466,6 +2466,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>Crear extrae esta imagen de su registro a una nueva sesión de WSLc privada e inicia un contenedor con la red deshabilitada. {0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>Esta es una solicitud del agente, no un consentimiento del usuario. Si se aprueba, solo permite las entradas de host exactas que se muestran arriba para este espacio aislado.</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata de la fila. Su disco VHDX y su registro de propiedad se conservan en %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -4826,7 +4829,7 @@ Puertos: {5}</value>
     <value>Hosts permitidos</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (solicitado; se ejecuta con denegación total)</value>
+    <value>{0} (solicitud del agente solo para este espacio aislado)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>Ninguno (denegación total)</value>

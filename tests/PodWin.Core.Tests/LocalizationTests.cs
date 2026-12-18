@@ -195,6 +195,31 @@ public sealed class LocalizationTests
     }
 
     [Fact]
+    public void AgentSandboxNetworkConsentKeysAreTranslatedInEveryLocale()
+    {
+        var expected = new Dictionary<string, string>
+        {
+            ["en-US"] = "This is an agent request, not user consent. If approved, it permits only the exact host entries shown above for this sandbox.",
+            ["de-DE"] = "Dies ist eine Agentenanforderung und keine Zustimmung des Benutzers. Bei Genehmigung erlaubt sie nur die oben für diese Sandbox genau aufgeführten Hosts.",
+            ["es-ES"] = "Esta es una solicitud del agente, no un consentimiento del usuario. Si se aprueba, solo permite las entradas de host exactas que se muestran arriba para este espacio aislado.",
+            ["fr-FR"] = "Il s'agit d'une demande d'agent, et non du consentement de l'utilisateur. Si elle est approuvée, elle autorise uniquement les entrées d'hôte exactes affichées ci-dessus pour ce bac à sable.",
+            ["ja-JP"] = "これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、このサンドボックスに対して上に表示された正確なホスト エントリだけが許可されます。",
+        };
+
+        foreach (var (locale, value) in expected)
+        {
+            var resources = XDocument.Load(Path.Combine(
+                RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+            var actual = resources.Root!.Elements("data")
+                .Single(element =>
+                    (string?)element.Attribute("name") == "AgentSandboxAuthorizeCreateNetworkNote")
+                .Element("value")!.Value;
+
+            Assert.Equal(value, actual);
+        }
+    }
+
+    [Fact]
     public void TranslationParityAllowsReorderedPlaceholders()
     {
         var errors = SyntheticParityErrors(

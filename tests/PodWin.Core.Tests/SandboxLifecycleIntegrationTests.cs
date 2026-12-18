@@ -373,6 +373,17 @@ public sealed class SandboxLifecycleIntegrationTests
         await AssertRefusedWithoutAllocationAsync(h, result, "CapabilityUnavailable", prompts: 0);
     }
 
+    [Fact]
+    public async Task McpNarrowedWildcardHostIsCapabilityUnavailableBeforeConsentWhileFeatureIsOff()
+    {
+        await using var h = new SandboxUiHarness(network: new NetworkPolicyEnforcer());
+        var result = await CreateThroughMcpAsync(
+            h,
+            ["*.example.com"],
+            """{"image":"nginx","allowed_hosts":["api.example.com"]}""");
+        await AssertRefusedWithoutAllocationAsync(h, result, "CapabilityUnavailable", prompts: 0);
+    }
+
     private static async Task<CallToolResult> CreateThroughMcpAsync(SandboxUiHarness h, string[] savedHosts, string arguments)
     {
         await h.View.SetMcpEnabledAsync(true, CancellationToken.None);

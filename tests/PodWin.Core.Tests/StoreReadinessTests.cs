@@ -452,7 +452,8 @@ public sealed class StoreReadinessTests
             PodWinChannelCapabilities.Store);
         var session = new AgentSandboxSession();
         using var controller = new AgentMcpController(
-            host, session, LocalizationTests.English, PodWinChannelCapabilities.Store);
+            host, session, LocalizationTests.English, PodWinChannelCapabilities.Store,
+            new LocalDiagnostics(null));
         var defaultsRead = false;
 
         await controller.EnableAsync(() =>

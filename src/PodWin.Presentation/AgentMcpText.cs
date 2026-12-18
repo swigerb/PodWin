@@ -32,6 +32,8 @@ public static class AgentMcpText
                 : "AgentSandboxAuthorizeDestroyNoteStore", capability),
             _ => capability
         };
+        if (operation is SandboxOperation.Create && !config.NetworkPolicy.AllowedHosts.IsDefaultOrEmpty)
+            note = $"{note} {strings.GetString("AgentSandboxAuthorizeCreateNetworkNote")}";
         var fields = ImmutableArray.CreateBuilder<ConsentField>();
         if (operation is SandboxOperation.Create or SandboxOperation.Execute or SandboxOperation.Destroy)
             fields.Add(new(strings.GetString("AgentSandboxFieldRequester"), strings.GetString("AgentSandboxValueRequester")));

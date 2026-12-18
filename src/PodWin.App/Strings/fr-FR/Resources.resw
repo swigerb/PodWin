@@ -2466,6 +2466,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>La création extrait cette image de son registre vers une nouvelle session WSLc privée et démarre un conteneur avec la mise en réseau désactivée. {0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>Il s'agit d'une demande d'agent, et non du consentement de l'utilisateur. Si elle est approuvée, elle autorise uniquement les entrées d'hôte exactes affichées ci-dessus pour ce bac à sable.</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>La destruction supprime le conteneur exact appartenant à PodWin ; ce n'est pas l'action Arrêt d'urgence de la ligne. Son disque VHDX et son enregistrement de propriété sont conservés dans %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, où &lt;id&gt; est l'ID du bac à sable de 32 caractères indiqué ci-dessus, sans tirets. La destruction ne supprime jamais ce stockage conservé. Une fois le bac à sable arrêté, vous pouvez le supprimer avec Supprimer les données conservées sur la page Bacs à sable d'agent, qui vous demande de confirmer ; les agents ne peuvent pas le demander. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -4826,7 +4829,7 @@ Ports : {5}</value>
     <value>Hôtes autorisés</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (demandé ; l'exécution refuse tout)</value>
+    <value>{0} (demande d'agent uniquement pour ce bac à sable)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>Aucun (refus total)</value>

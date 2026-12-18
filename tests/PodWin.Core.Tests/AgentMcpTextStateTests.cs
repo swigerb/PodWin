@@ -25,11 +25,11 @@ public sealed class AgentMcpTextStateTests
     }
 
     [Fact]
-    public void OneAllowedHostIsDescribedAsRequestedButNotEnforced()
+    public void OneAllowedHostIsDescribedAsAnAgentRequestForThisSandbox()
     {
         var value = AllowedHostsValue(["api.github.com"]);
 
-        Assert.Equal("api.github.com (requested; runs deny-all)", value);
+        Assert.Equal("api.github.com (agent request for this sandbox only)", value);
         AssertNoJsonPunctuation(value);
     }
 
@@ -39,9 +39,32 @@ public sealed class AgentMcpTextStateTests
         var value = AllowedHostsValue(["api.github.com", "packages.contoso.com"]);
 
         Assert.Equal(
-            "api.github.com (requested; runs deny-all); packages.contoso.com (requested; runs deny-all)",
+            "api.github.com (agent request for this sandbox only); packages.contoso.com (agent request for this sandbox only)",
             value);
         AssertNoJsonPunctuation(value);
+    }
+
+    [Fact]
+    public void NetworkRequestExplainsThatTheAgentRequestIsNotConsent()
+    {
+        var content = AgentMcpText.Operation(
+            LocalizationTests.English,
+            SandboxOperation.Create,
+            new SandboxConfig(
+                "alpine:3.20",
+                new NetworkPolicy(["api.github.com"]),
+                new SandboxLimits(),
+                1,
+                512),
+            Guid.Empty,
+            null,
+            [],
+            RuntimeChannel.Direct);
+
+        Assert.Contains("This is an agent request, not user consent.", content.Explanation);
+        Assert.Contains(
+            "approved, it permits only the exact host entries shown above for this sandbox",
+            content.Explanation);
     }
 
     [Fact]

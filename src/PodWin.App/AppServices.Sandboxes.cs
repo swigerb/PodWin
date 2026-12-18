@@ -65,7 +65,8 @@ internal static partial class AppServices
             provider.GetRequiredService<AgentMcpHost>(),
             provider.GetRequiredService<AgentSandboxSession>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetRequiredService<LocalDiagnostics>()));
         services.AddSingleton<IRetainedSandboxStore>(_ => new PrivateSessionStorage.RetainedSandboxStore(
             storagePaths.SandboxDirectory, storagePaths.SessionDirectory,
             storagePaths.PrivateStoreDirectory is { } privateStore

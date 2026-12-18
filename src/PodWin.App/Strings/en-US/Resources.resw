@@ -837,6 +837,7 @@
   <data name="AgentSandboxContainerNotCreated" xml:space="preserve"><value>not created</value></data>
   <data name="AgentSandboxTokenBudgetDisabled" xml:space="preserve"><value>disabled (usage unavailable)</value></data>
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve"><value>Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve"><value>This is an agent request, not user consent. If approved, it permits only the exact host entries shown above for this sandbox.</value></data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
   <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve"><value>Create sandbox</value></data>
@@ -1891,7 +1892,7 @@ Metadata:
   <data name="AgentSandboxFieldContainer" xml:space="preserve"><value>Container</value></data>
   <data name="AgentSandboxFieldImage" xml:space="preserve"><value>Image</value></data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve"><value>Allowed hosts</value></data>
-  <data name="AgentSandboxValueAllowedHost" xml:space="preserve"><value>{0} (requested; runs deny-all)</value></data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve"><value>{0} (agent request for this sandbox only)</value></data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve"><value>None (deny-all)</value></data>
   <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve"><value>; </value></data>
   <data name="AgentSandboxFieldResources" xml:space="preserve"><value>Resources</value></data>

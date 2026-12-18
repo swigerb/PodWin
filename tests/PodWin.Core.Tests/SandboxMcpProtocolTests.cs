@@ -147,6 +147,64 @@ public sealed class SandboxMcpProtocolTests
         Assert.Empty(harness.Manager.Config.NetworkPolicy.AllowedHosts);
     }
 
+    [Theory]
+    [InlineData("*.example.com", "api.example.com")]
+    [InlineData("*.example.com", "*.sub.example.com")]
+    public async Task AllowedHostsMayNarrowAUserWildcardPolicy(
+        string allowedByUser, string agentRequest)
+    {
+        var diagnostics = new List<SandboxMcpDiagnosticEvent>();
+        await using var harness = await McpHarness.StartAsync(() =>
+            new(
+                new NetworkPolicy([allowedByUser]),
+                new SandboxLimits(),
+                Diagnostic: diagnostics.Add));
+
+        await harness.CallAsync(
+            "create_sandbox",
+            $$"""{"image":"nginx","allowed_hosts":["{{agentRequest}}"]}""");
+
+        Assert.Equal(
+            [agentRequest],
+            harness.Manager.Config!.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Equal(
+            [SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed],
+            diagnostics);
+    }
+
+    [Theory]
+    [InlineData("*.example.com", "*.com")]
+    [InlineData("*.example.com", "example.net")]
+    [InlineData("api.example.com", "*.example.com")]
+    [InlineData("*.sub.example.com", "*.example.com")]
+    public async Task UncoveredAllowedHostsAreRejectedWithoutEchoingTheHost(
+        string allowedByUser, string agentRequest)
+    {
+        var diagnostics = new List<SandboxMcpDiagnosticEvent>();
+        await using var harness = await McpHarness.StartAsync(() =>
+            new(
+                new NetworkPolicy([allowedByUser]),
+                new SandboxLimits(),
+                Diagnostic: diagnostics.Add));
+
+        var failure = await Assert.ThrowsAsync<McpProtocolException>(() =>
+            harness.CallAsync(
+                "create_sandbox",
+                $$"""{"image":"nginx","allowed_hosts":["{{agentRequest}}"]}"""));
+
+        Assert.Equal(McpErrorCode.InvalidParams, failure.ErrorCode);
+        Assert.Contains("Invalid sandbox tool arguments.", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            agentRequest,
+            Encoding.UTF8.GetString(harness.ServerWire.Written),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(agentRequest, failure.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(0, harness.Manager.Dispatches);
+        Assert.Equal(
+            [SandboxMcpDiagnosticEvent.NetworkPolicyRejected],
+            diagnostics);
+    }
+
     [Fact]
     public async Task MaximumOutputSurvivesRealSdkSerialization()
     {

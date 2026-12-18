@@ -8,9 +8,16 @@ using PodWin.Core.Contracts;
 
 namespace PodWin.McpServer;
 
+public enum SandboxMcpDiagnosticEvent
+{
+    NetworkPolicyNarrowed,
+    NetworkPolicyRejected
+}
+
 // The App supplies a fresh immutable snapshot. No Presentation dependency or client-held consent.
 public sealed record SandboxServerDefaults(NetworkPolicy NetworkPolicy, SandboxLimits Limits,
-    uint CpuCount = 2, uint MemorySizeInMB = 2048);
+    uint CpuCount = 2, uint MemorySizeInMB = 2048,
+    Action<SandboxMcpDiagnosticEvent>? Diagnostic = null);
 
 public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerDefaults> defaultsProvider)
 {
@@ -141,12 +148,34 @@ public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerD
         if (args.TryGetProperty("allowed_hosts", out var hosts))
         {
             if (hosts.ValueKind != JsonValueKind.Array || hosts.GetArrayLength() > 64)
+            {
+                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
                 throw new ArgumentException("Invalid hosts.");
-            policy = new NetworkPolicy(hosts.EnumerateArray().Select(h =>
-                h.ValueKind == JsonValueKind.String && h.GetString() is { Length: > 0 and <= 254 } host
-                    ? host : throw new ArgumentException("Invalid host.")).ToArray());
-            if (policy.AllowedHosts.Except(defaults.NetworkPolicy.AllowedHosts, StringComparer.Ordinal).Any())
+            }
+            NetworkPolicy requested;
+            try
+            {
+                requested = new NetworkPolicy(hosts.EnumerateArray().Select(h =>
+                    h.ValueKind == JsonValueKind.String && h.GetString() is { Length: > 0 and <= 254 } host
+                        ? host : throw new ArgumentException("Invalid host.")).ToArray());
+            }
+            catch (ArgumentException)
+            {
+                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
+                throw;
+            }
+            if (requested.AllowedHosts.Any(host => !defaults.NetworkPolicy.Covers(host)))
+            {
+                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyRejected);
                 throw new ArgumentException("Cannot widen network policy.");
+            }
+            if (requested.AllowedHosts.Length != defaults.NetworkPolicy.AllowedHosts.Length ||
+                requested.AllowedHosts.Except(
+                    defaults.NetworkPolicy.AllowedHosts, StringComparer.Ordinal).Any())
+            {
+                defaults.Diagnostic?.Invoke(SandboxMcpDiagnosticEvent.NetworkPolicyNarrowed);
+            }
+            policy = requested;
         }
         return new(name, policy, new SandboxLimits(ttl, timeout, output, budget, outputBudget), checked((uint)cpu), checked((uint)memory));
     }
