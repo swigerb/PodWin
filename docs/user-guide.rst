@@ -406,7 +406,7 @@ Try an image in a sandbox
 
 **Try in sandbox** is an action in an image row's menu. It needs a pullable repository tag
 or repository digest; a row without one is refused when you choose it. A local image ID is
-not a pull reference. This is a trial that you start yourself. It is separate from MCP: it
+not a pull reference. It is separate from MCP: it
 works with the MCP listener off and needs no MCP setup. For agent-driven sandboxes, see
 Agent Sandboxes and opt-in MCP in this guide.
 
