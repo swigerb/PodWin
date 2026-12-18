@@ -174,6 +174,24 @@ internal sealed class TestProcessIdentity : IDisposable
         }
     }
 
+    public (bool HasExited, int? ExitCode) ReadState()
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        try
+        {
+            bool hasExited = process.HasExited;
+            return (hasExited, hasExited ? process.ExitCode : null);
+        }
+        catch (InvalidOperationException)
+        {
+            return (true, null);
+        }
+        catch (Win32Exception)
+        {
+            return (true, null);
+        }
+    }
+
     public void Dispose()
     {
         if (disposed)
