@@ -1,4 +1,12 @@
-﻿function Assert-DialogGeometryJourney {
+﻿function Get-UserGuideStripDirection($Sections) {
+    $rect = $Sections.Current.BoundingRectangle
+    if ($rect.Width -ge $rect.Height) {
+        return [uint16] 0x27
+    }
+    return [uint16] 0x28
+}
+
+function Assert-DialogGeometryJourney {
     Initialize-KeyboardInput
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
@@ -257,7 +265,9 @@
                 [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=ShiftTab; Expected=PodWin user guide")
                 throw 'Shift+Tab did not return from the guide text to its selected first section.'
             }
-            Send-Chord ([uint16[]] @()) ([uint16] 0x27)
+            $guideSections = Wait-ForUi { By-Id 'UserGuideSections' } 'the user guide section strip'
+            $stripKey = Get-UserGuideStripDirection $guideSections
+            Send-Chord ([uint16[]] @()) $stripKey
             $gettingStartedFocused = Wait-ForUiOptional {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
@@ -275,8 +285,8 @@
                 }
             } 5000
             if (-not $gettingStartedFocused) {
-                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=Right; Expected=Getting started")
-                throw 'Right did not select the Getting started section and show its text.'
+                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Key=$('{0:X2}' -f $stripKey); Expected=Getting started")
+                throw "Strip key $('{0:X2}' -f $stripKey) did not select the Getting started section and show its text."
             }
             $guideSecondText = Wait-ForUi {
                 try {

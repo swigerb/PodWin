@@ -1391,6 +1391,20 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void DialogGeometryHarnessChoosesUserGuideStripDirectionFromListGeometry()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var direction = FunctionBody(source, "function Get-UserGuideStripDirection");
+        Assert.Contains("$rect.Width -ge $rect.Height", direction, StringComparison.Ordinal);
+        Assert.Contains("return [uint16] 0x27", direction, StringComparison.Ordinal);
+        Assert.Contains("return [uint16] 0x28", direction, StringComparison.Ordinal);
+        var journey = FunctionBody(source, "function Assert-DialogGeometryJourney {");
+        Assert.Contains("$stripKey = Get-UserGuideStripDirection $guideSections", journey, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @()) $stripKey", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DialogGeometryHarnessPinsGuideFocusAndCancelsTheUnavailablePullWarning()
     {
         var source = File.ReadAllText(Path.Combine(
@@ -1435,9 +1449,9 @@ public sealed partial class NativeSmokeRuntimeTests
             journey, StringComparison.Ordinal);
         var tab = journey.IndexOf("Assert-FocusedId 'UserGuideText'", StringComparison.Ordinal);
         var shiftTab = journey.IndexOf("Send-Chord @([uint16] 0x10) ([uint16] 0x09)", tab, StringComparison.Ordinal);
-        var right = journey.IndexOf("Send-Chord ([uint16[]] @()) ([uint16] 0x27)", shiftTab, StringComparison.Ordinal);
-        Assert.True(tab >= 0 && shiftTab > tab && right > shiftTab,
-            "user guide keyboard assertions must run Tab, Shift+Tab, then Right");
+        var strip = journey.IndexOf("Send-Chord ([uint16[]] @()) $stripKey", shiftTab, StringComparison.Ordinal);
+        Assert.True(tab >= 0 && shiftTab > tab && strip > shiftTab,
+            "user guide keyboard assertions must run Tab, Shift+Tab, then the geometry-selected strip key");
         Assert.Contains("ImageDetailsOverviewValue_Id", journey, StringComparison.Ordinal);
         Assert.Contains("1 MB (1,048,576 bytes)", journey, StringComparison.Ordinal);
         var viewContainer = journey.IndexOf("By-IdPrefix 'ImageUsedByView_'", StringComparison.Ordinal);

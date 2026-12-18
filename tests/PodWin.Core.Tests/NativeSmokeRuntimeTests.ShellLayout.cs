@@ -85,7 +85,9 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("$window.Current.BoundingRectangle\n        if (Test-VisibleBounds", waitVisible,
             StringComparison.Ordinal);
 
-        Assert.Contains("Send-Chord ([uint16[]] @()) ([uint16] 0x27)",
+        Assert.Contains("$stripKey = Get-UserGuideStripDirection $guideSections",
+            source, StringComparison.Ordinal);
+        Assert.Contains("Send-Chord ([uint16[]] @()) $stripKey",
             source, StringComparison.Ordinal);
         Assert.DoesNotContain("Step=Down", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Down did not select the Getting started", source, StringComparison.Ordinal);
