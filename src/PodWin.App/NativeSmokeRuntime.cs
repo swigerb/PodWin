@@ -398,7 +398,12 @@ internal sealed class NativeSmokeRuntime(
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
-        if ((containerActions || containerStart) && arguments.Count(argument =>
+        if (containerActions && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument &&
+                argument != RightToLeftArgument) != 1)
+            throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
+        if (containerStart && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
         var imageRemove = arguments.Contains(ImageRemoveArgument, StringComparer.Ordinal);

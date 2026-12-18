@@ -94,7 +94,9 @@ function Assert-ContainerActions {
             throw "The container $action confirmation did not name the exact target and session."
         }
         if ($action -eq 'Delete') {
-            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'Yes') {
+            $expectedRunning = Get-ExpectedUiText (
+                Get-ResourceValue 'ContainersDeleteStateRunning')
+            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne $expectedRunning) {
                 throw 'The container Delete confirmation did not report the running state.'
             }
             foreach ($optionId in 'ContainerDeleteForce', 'ContainerDeleteVolumes') {
