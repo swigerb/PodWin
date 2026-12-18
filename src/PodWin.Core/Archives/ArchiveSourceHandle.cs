@@ -25,10 +25,12 @@ internal sealed class ArchiveSourceHandle : IDisposable
     {
         Handle = handle;
         Failure = failure;
+        PinnedSource = handle is null ? null : new(handle);
     }
 
     public SafeFileHandle? Handle { get; }
     public ArchiveStageFailure Failure { get; }
+    public PinnedArchiveSource? PinnedSource { get; }
 
     public static ArchiveSourceHandle Open(string path)
     {
@@ -146,4 +148,74 @@ internal sealed class ArchiveSourceHandle : IDisposable
     [DllImport("kernel32.dll", EntryPoint = "GetDriveTypeW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint GetDriveTypeW(string root);
+}
+
+/// <summary>
+/// Provides non-owning read access to a validated, already-open archive source.
+/// </summary>
+/// <remarks>
+/// This object borrows the underlying handle from <see cref="ArchiveSourceHandle"/>.
+/// The handle owner must keep it alive until staging completes and must dispose it.
+/// Disposing a stream returned by <see cref="OpenReadStream"/> does not close the
+/// underlying handle.
+/// </remarks>
+public sealed class PinnedArchiveSource
+{
+    private const uint duplicateSameAccess = 2;
+
+    private readonly SafeFileHandle handle;
+
+    internal PinnedArchiveSource(SafeFileHandle handle)
+    {
+        this.handle = handle;
+    }
+
+    /// <summary>
+    /// Opens a read-only borrowed stream over the pinned source.
+    /// </summary>
+    public Stream OpenReadStream()
+    {
+        ObjectDisposedException.ThrowIf(handle.IsClosed, this);
+
+        IntPtr process = GetCurrentProcess();
+        if (!DuplicateHandle(
+                process,
+                handle,
+                process,
+                out SafeFileHandle duplicate,
+                0,
+                false,
+                duplicateSameAccess))
+        {
+            throw new IOException(
+                "Could not create a read stream for the pinned archive source.",
+                Marshal.GetLastPInvokeError());
+        }
+
+        try
+        {
+            return new FileStream(duplicate, FileAccess.Read, 81_920, isAsync: false);
+        }
+        catch
+        {
+            duplicate.Dispose();
+            throw;
+        }
+    }
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr GetCurrentProcess();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DuplicateHandle(
+        IntPtr sourceProcess,
+        SafeFileHandle sourceHandle,
+        IntPtr targetProcess,
+        out SafeFileHandle targetHandle,
+        uint desiredAccess,
+        [MarshalAs(UnmanagedType.Bool)] bool inheritHandle,
+        uint options);
 }
