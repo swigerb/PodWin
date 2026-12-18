@@ -575,7 +575,6 @@ function Get-FailureForegroundDetails {
     $closeButtonBounds = '<unavailable>'
     $closeButtonIsEnabled = $null
     $closeButtonHasKeyboardFocus = $null
-    $focusedElement = '<unavailable>'
     try {
         $windowHandle = Get-UiForegroundWindowHandle
         $className = [string] (Get-UiWindowClassName $windowHandle)
