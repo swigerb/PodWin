@@ -223,7 +223,8 @@ public sealed class DesignResourceContractTests
             .Root!.Elements("data").Select(data => (string)data.Attribute("name")!).ToHashSet(StringComparer.Ordinal);
         var page = Read("SettingsPage.xaml");
         var cards = page.Descendants().Where(e => e.Name.LocalName == "Border" && Styled(e, "PodWinCardStyle")).ToArray();
-        var controls = page.Descendants().Where(e => e.Name.LocalName is "ComboBox" or "NumberBox" or "Button").ToArray();
+        var controls = page.Descendants().Where(e =>
+            e.Name.LocalName is "AutoSuggestBox" or "ComboBox" or "NumberBox" or "Button").ToArray();
         Assert.NotEmpty(controls);
         var wide = page.Descendants().Single(e => e.Name.LocalName == "VisualState"
             && (string?)e.Attribute(xaml + "Name") == "WideSettingsCards");
@@ -240,6 +241,11 @@ public sealed class DesignResourceContractTests
             Assert.Contains(texts, text => Styled(text, "PodWinCaptionStyle"));
             Assert.All(texts.Skip(1), text => Assert.True(Styled(text, "PodWinCaptionStyle")));
             var owned = controls.Where(control => control.Ancestors().Contains(card)).ToArray();
+            if ((string?)card.Attribute(xaml + "Name") == "SandboxDestinationsCard")
+            {
+                Assert.Equal(3, owned.Length);
+                continue;
+            }
             Assert.True(owned.Length <= 1);
             if (owned.Length == 0)
                 continue;
@@ -262,7 +268,9 @@ public sealed class DesignResourceContractTests
         }
         Assert.All(controls, control => Assert.Contains(control.Ancestors(), cards.Contains));
         Assert.Equal(15, setters.Count);
-        Assert.All(controls, control =>
+        var destinationCard = Assert.Single(cards,
+            card => (string?)card.Attribute(xaml + "Name") == "SandboxDestinationsCard");
+        Assert.All(controls.Where(control => !control.Ancestors().Contains(destinationCard)), control =>
         {
             var name = (string)control.Attribute(xaml + "Name")!;
             Assert.Contains($"{name}.(Grid.Row)", setters.Keys);

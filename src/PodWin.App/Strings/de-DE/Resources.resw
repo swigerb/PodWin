@@ -5596,6 +5596,42 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Startet PodWin neu</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Zulässige Ziele</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Legen Sie die Hostnamen fest, die neue Agent-Sandboxes über HTTPS erreichen dürfen. Programme in diesen Sandboxes bleiben offline, bis Sie ein Ziel zulassen.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>Es sind keine Ziele zulässig.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Hostname, z. B. pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Zulässiger Ziel-Hostname</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Zulässige Ziele für Agent-Sandboxes</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Ziel überprüfen und hinzufügen</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Zulässiges Ziel</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Fehler bei der Zieleingabe</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>Status der Zieleinstellungen</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} von {1} Zielen</value>
     <comment>{0} = count; {1} = maximum (64).</comment>

@@ -76,7 +76,7 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        Assert.Equal(106, keys.Length);
+        Assert.Equal(118, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");

@@ -1,0 +1,107 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PodWin.Core.Egress;
+
+namespace PodWin.Core.Tests;
+
+public sealed class SandboxDestinationsCardWiringTests
+{
+    private static readonly string[] cardKeys =
+    [
+        "SandboxDestinationsHeader.Text",
+        "SandboxDestinationsDescription.Text",
+        "SandboxDestinationsEmpty.Text",
+        "SandboxDestinationsInput.PlaceholderText",
+        "SandboxDestinationsInput.AutomationProperties.Name",
+        "SandboxDestinationsList.AutomationProperties.Name",
+        "SandboxDestinationsAdd.Content",
+        "SandboxDestinationsAdd.AutomationProperties.Name",
+        "SandboxDestinationEntry.Text",
+        "SandboxDestinationInputError.Text",
+        "SandboxDestinationStatus.Text",
+        "SandboxDestinationRemove.Content",
+    ];
+
+    [Fact]
+    public void FeatureGateKeepsDestinationViewModelOutOfBothCompositionsWhileDisabled()
+    {
+        Assert.False(SandboxEgressFeature.IsEnabled);
+        foreach (var path in new[]
+        {
+            @"src\PodWin.App\AppServices.cs",
+            @"src\PodWin.App\AppServices.Sandboxes.cs",
+        })
+        {
+            var source = SourceTree.Read(path).ReplaceLineEndings("\n");
+            Assert.Matches(new Regex(
+                @"if \(SandboxEgressFeature\.IsEnabled\)\s*\{\s*" +
+                @"services\.AddSingleton<SandboxDestinationsViewModel>\(\);",
+                RegexOptions.CultureInvariant), source);
+            Assert.Contains("services.AddSingleton<AgentSandboxesViewModel>();",
+                source, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void SettingsCardUsesBoundLocalizedAndAccessibleControls()
+    {
+        var page = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml"));
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var card = Assert.Single(page.Descendants(presentation + "Border"),
+            element => (string?)element.Attribute(xaml + "Name") == "SandboxDestinationsCard");
+
+        Assert.Equal("{x:Bind DestinationCardVisibility, Mode=OneWay}",
+            (string?)card.Attribute("Visibility"));
+        Assert.DoesNotContain(card.DescendantsAndSelf(),
+            element => ((string?)element.Attribute("Background") ??
+                        (string?)element.Attribute("Foreground") ??
+                        "").StartsWith('#'));
+        var input = Assert.Single(card.Descendants(presentation + "AutoSuggestBox"));
+        Assert.Equal("{x:Bind Destinations.Input, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}",
+            (string?)input.Attribute("Text"));
+        Assert.Equal("SandboxDestinationsInput", (string?)input.Attribute(xaml + "Uid"));
+        Assert.Equal("SettingsSandboxDestinationInput",
+            (string?)input.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind Destinations.Items, Mode=OneWay}",
+            (string?)Assert.Single(card.Descendants(presentation + "ItemsControl"),
+                element => (string?)element.Attribute(xaml + "Name") == "SandboxDestinationsList")
+                .Attribute("ItemsSource"));
+        var remove = Assert.Single(card.Descendants(presentation + "Button"),
+            element => (string?)element.Attribute("AutomationProperties.Name") ==
+                "{x:Bind RemoveName}");
+        Assert.Equal("{x:Bind RemoveCommand}", (string?)remove.Attribute("Command"));
+        Assert.Equal("{x:Bind presentation:SandboxDestinationItemViewModel.RemoveAutomationId(Entry)}",
+            (string?)remove.Attribute("AutomationProperties.AutomationId"));
+    }
+
+    [Fact]
+    public void PageOwnsExactlyOneDestinationConfirmationLifetime()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");
+        Assert.True(Regex.Count(source,
+            @"Destinations\.AttachConfirmation\(new SandboxDestinationConfirmation\(this\)\);",
+            RegexOptions.CultureInvariant) == 1);
+        Assert.True(Regex.Count(source,
+            @"Destinations\?\.AttachConfirmation\(null\);",
+            RegexOptions.CultureInvariant) == 1);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync(root, content, token)",
+            source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CardKeysMatchAcrossEveryLocalizedResourceFile()
+    {
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var path = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings",
+                locale, "Resources.resw");
+            var keys = XDocument.Load(path).Descendants("data")
+                .Select(element => (string?)element.Attribute("name"))
+                .Where(name => name is not null)
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.True(keys.IsSupersetOf(cardKeys), $"{locale} is missing a card key.");
+            Assert.Contains("SandboxDestinationRemoveName", keys);
+        }
+    }
+}

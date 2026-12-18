@@ -2178,6 +2178,42 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Restarts PodWin</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Allowed destinations</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Choose the host names that new agent sandboxes can reach over HTTPS. Programs in those sandboxes stay offline until you allow a destination.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>No destinations are allowed.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Host name, such as pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Destination host name to allow</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Allowed agent sandbox destinations</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Review and add destination</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Allowed destination</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Destination input error</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>Destination settings status</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} of {1} destinations</value>
     <comment>{0} = count; {1} = maximum (64).</comment>

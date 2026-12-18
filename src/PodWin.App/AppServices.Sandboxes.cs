@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.Core.Egress;
 using PodWin.Presentation;
 using PodWin.App.AgentSandboxes;
 
@@ -68,6 +69,10 @@ internal static partial class AppServices
         services.AddSingleton<IRetainedSandboxStorageReporter, RetainedSandboxStorageDiagnostics>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
+        if (SandboxEgressFeature.IsEnabled)
+        {
+            services.AddSingleton<SandboxDestinationsViewModel>();
+        }
         services.AddSingleton<AgentSandboxesViewModel>();
         services.AddSingleton(provider => new AppServiceLifetime(
             (IAsyncDisposable)provider, provider.GetRequiredService<SessionShutdownCoordinator>(), async token =>

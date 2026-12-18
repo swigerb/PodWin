@@ -16,6 +16,7 @@ public sealed class LabelInNameContractTests
     {
         ["AgentSandboxKill"] = ("{x:Bind KillName}", "AgentSandboxKillName"),
         ["RetainedSandboxRemove"] = ("{x:Bind RemoveName}", "RetainedSandboxRemoveName"),
+        ["SandboxDestinationRemove"] = ("{x:Bind RemoveName}", "SandboxDestinationRemoveName"),
         ["ContainerRowActions"] = ("{x:Bind local:ContainerRowText.ActionName(Name, Id)}", "ContainersRowActionName"),
         ["ContainerRowDetails"] = ("{x:Bind local:ContainerRowText.DetailsName(Name, Id)}", "ContainersRowDetailsName"),
         ["ContainerDetailsReveal"] =

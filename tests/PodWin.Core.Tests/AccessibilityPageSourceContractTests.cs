@@ -34,6 +34,15 @@ public sealed class AccessibilityPageSourceContractTests
             "SettingsAppearanceLight.AutomationProperties.Name", null, null, null),
         ("SettingsPage", null, "SettingsAppearanceDark", "SettingsAppearanceDark",
             "SettingsAppearanceDark.AutomationProperties.Name", null, null, null),
+        ("SettingsPage", "SandboxDestinationInput", "SettingsSandboxDestinationInput",
+            "SandboxDestinationsInput", "SandboxDestinationsInput.AutomationProperties.Name",
+            null, null, null),
+        ("SettingsPage", "SandboxDestinationsAdd", "SettingsSandboxDestinationAdd",
+            "SandboxDestinationsAdd", "SandboxDestinationsAdd.AutomationProperties.Name",
+            null, null, null),
+        ("SettingsPage", "SandboxDestinationRemove",
+            "{x:Bind presentation:SandboxDestinationItemViewModel.RemoveAutomationId(Entry)}",
+            "", "SandboxDestinationRemoveName", null, "RemoveName", null),
         ("SettingsPage", "SandboxCpuBox", "SettingsSandboxCpuBox", "AgentSandboxSettingsCpu",
             "AgentSandboxSettingsCpu.AutomationProperties.Name", null, null, null),
         ("SettingsPage", "SandboxMemoryBox", "SettingsSandboxMemoryBox", "AgentSandboxSettingsMemory",
@@ -287,7 +296,8 @@ public sealed class AccessibilityPageSourceContractTests
                 (string?)page.Root.Attribute(xaml + "Class") == expectedClasses[pageName], $"{file}: page class");
 
             var controls = page.Descendants().Where(element =>
-                element.Name.LocalName is "Button" or "HyperlinkButton" or "ComboBox" or "ComboBoxItem" or "NumberBox")
+                element.Name.LocalName is "Button" or "HyperlinkButton" or "AutoSuggestBox" or
+                    "ComboBox" or "ComboBoxItem" or "NumberBox")
                 .ToArray();
             var expected = expectedControls.Where(control => control.Page == pageName).ToArray();
             Require(controls.Length == expected.Length, $"{file}: interactive control inventory");
@@ -341,6 +351,14 @@ public sealed class AccessibilityPageSourceContractTests
                                 "{x:Bind ViewModel.DiscoveryAccessKey}",
                             $"{prefix} localized access key");
                 }
+                else if (controlContract.Name == "SandboxDestinationRemove")
+                {
+                    Require((string?)control.Attribute("AutomationProperties.Name") == "{x:Bind RemoveName}",
+                        $"{prefix} localized accessible name");
+                    Require(HasResource(localizedResources, controlContract.NameResource) &&
+                        HasResource(localizedResources, "SandboxDestinationRemove.Content"),
+                        $"{prefix} localized remove action resources");
+                }
                 else if (controlContract.Uid.Length > 0)
                 {
                     Require((string?)control.Attribute(xaml + "Uid") == controlContract.Uid,
@@ -353,6 +371,9 @@ public sealed class AccessibilityPageSourceContractTests
                     if (control.Name.LocalName == "ComboBox")
                         Require(CardLabelIsInName(control, controlContract.Uid, controlContract.NameResource, localizedResources),
                             $"{prefix} localized visible label");
+                    else if (control.Name.LocalName == "AutoSuggestBox")
+                        Require(HasResource(localizedResources, controlContract.Uid + ".PlaceholderText"),
+                            $"{prefix} localized input placeholder");
                     else if (control.Name.LocalName == "NumberBox")
                         Require(CardLabelIsInName(control, controlContract.Uid, controlContract.NameResource,
                             localizedResources), $"{prefix} localized visible label");
@@ -449,6 +470,7 @@ public sealed class AccessibilityPageSourceContractTests
                     id.StartsWith("Compose", StringComparison.Ordinal) || id.StartsWith("Environment", StringComparison.Ordinal) ||
                     id.Contains("SessionConnectAutomationId", StringComparison.Ordinal) ||
                     id.Contains("SessionDisconnectAutomationId", StringComparison.Ordinal) ||
+                    id.Contains("SandboxDestinationItemViewModel.", StringComparison.Ordinal) ||
                     id == "{x:Bind AutomationId}")) &&
             automationIds.Distinct(StringComparer.Ordinal).Count() == automationIds.Length,
             "In-scope pages: stable, unique page-prefixed automation IDs");

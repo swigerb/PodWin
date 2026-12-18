@@ -5628,6 +5628,42 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Redémarre PodWin</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Destinations autorisées</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Choisissez les noms d’hôte que les nouveaux bacs à sable d’agent peuvent atteindre via HTTPS. Les programmes de ces bacs à sable restent hors connexion jusqu’à ce que vous autorisiez une destination.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>Aucune destination n’est autorisée.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Nom d’hôte, par exemple pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Nom d’hôte de destination à autoriser</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Destinations autorisées des bacs à sable d’agent</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Ajouter</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Examiner et ajouter la destination</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Destination autorisée</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Erreur lors de la saisie de la destination</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>État des paramètres de destination</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} destinations sur {1}</value>
     <comment>{0} = count; {1} = maximum (64).</comment>

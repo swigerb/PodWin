@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Windows.ApplicationModel.Resources;
 using PodWin.Core;
+using PodWin.Core.Egress;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -150,6 +151,10 @@ internal static partial class AppServices
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
+        if (SandboxEgressFeature.IsEnabled)
+        {
+            services.AddSingleton<SandboxDestinationsViewModel>();
+        }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();

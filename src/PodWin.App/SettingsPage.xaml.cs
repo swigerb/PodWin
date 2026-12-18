@@ -24,7 +24,16 @@ public sealed partial class SettingsPage : Page
     private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
+    public static readonly DependencyProperty DestinationCardVisibilityProperty =
+        DependencyProperty.Register(nameof(DestinationCardVisibility), typeof(Visibility),
+            typeof(SettingsPage), new PropertyMetadata(Visibility.Collapsed));
     public SettingsViewModel ViewModel { get; private set; } = null!;
+    public SandboxDestinationsViewModel? Destinations { get; private set; }
+    public Visibility DestinationCardVisibility
+    {
+        get => (Visibility)GetValue(DestinationCardVisibilityProperty);
+        private set => SetValue(DestinationCardVisibilityProperty, value);
+    }
     public SettingsPage()
     {
         InitializeComponent();
@@ -36,6 +45,13 @@ public sealed partial class SettingsPage : Page
         ready = false;
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Settings;
+        Destinations = pages.AgentSandboxes.Destinations;
+        DestinationCardVisibility = Destinations is null ? Visibility.Collapsed : Visibility.Visible;
+        if (Destinations is not null)
+        {
+            Destinations.AttachConfirmation(new SandboxDestinationConfirmation(this));
+            Destinations.Refresh();
+        }
         if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)
             SettingsSandboxDetails.Visibility = Visibility.Collapsed;
         AboutContent.Content ??= new AboutSection(pages.Strings, pages.AppLifetimeToken);
@@ -55,6 +71,7 @@ public sealed partial class SettingsPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         ready = false;
+        Destinations?.AttachConfirmation(null);
         CancelAboutExpansionReveal();
     }
     private async void OpenLogsFolder_Click(object sender, RoutedEventArgs e) => await pages.OpenLogsFolderAsync();
@@ -80,6 +97,18 @@ public sealed partial class SettingsPage : Page
         if (!ready)
             return;
         await ViewModel.SetAgentSandboxOutputBudgetAsync(args.NewValue, CancellationToken.None);
+    }
+    private void SandboxDestinationInput_TextChanged(
+        AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput)
+            Destinations?.UpdateSuggestions();
+    }
+    private void SandboxDestinationInput_SuggestionChosen(
+        AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is string suggestion)
+            Destinations?.ChooseSuggestion(suggestion);
     }
     private void SettingsSection_Expanding(object sender, object args)
     {
@@ -371,4 +400,12 @@ public sealed partial class SettingsPage : Page
             });
         });
     }
+}
+
+internal sealed class SandboxDestinationConfirmation(FrameworkElement owner) : IDestinationConfirmation
+{
+    public Task<bool> ConfirmAsync(ConsentContent content, CancellationToken token) =>
+        owner.XamlRoot is { } root
+            ? ContentDialogPresenter.ConfirmAsync(root, content, token)
+            : Task.FromResult(false);
 }
