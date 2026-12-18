@@ -468,13 +468,50 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
-    public void TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
+    public async Task TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
     {
         string startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
-        var branch = Regex.Match(startup, @"elseif \((?<condition>[^{]*?)\)\s*\{\s*\$exitTitle = ");
+        var path = Path.Combine(Path.GetTempPath(), "podwin-exit-consent-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, $$"""
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile('{{HarnessSource.SourceEntry.Replace("'", "''")}}', [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $found = $false
+            foreach ($binary in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.BinaryExpressionAst] }, $true)) {
+                if ($binary.Operator -ne [System.Management.Automation.Language.TokenKind]::Or) { continue }
+                foreach ($side in @($binary.Left, $binary.Right)) {
+                    if ($side -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $side.VariablePath.UserPath -eq 'ContainerRun') { $found = $true }
+                }
+            }
+            if (-not $found) { throw 'ContainerRun is not a direct top-level -or operand of the exit-consent condition.' }
+            Write-Output 'CONTAINER-RUN-TOP-LEVEL-OR'
+            """, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                var output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Contains("CONTAINER-RUN-TOP-LEVEL-OR", output, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
-        Assert.True(branch.Success, "The owned-session exit consent branch was not found.");
-        Assert.Contains("$ContainerRun", branch.Groups["condition"].Value, StringComparison.Ordinal);
+    [Fact]
+    public void ContainerRunWaitTargetAndBadgeTextStayExact()
+    {
+        var script = Script();
+        Assert.Matches(
+            @"(?s)function Connect-ContainerRunOwnedSession \{.*?Wait-ForUi \{ Visible-Name \$createTitle \} 'Run journey create consent title'.*?\}",
+            script);
+        Assert.Matches(
+            @"(?s)Assert-RunningOwnedSessionFlyout 'Run journey owned session' 'Connected · PodWin session'",
+            script);
     }
 
     [Fact]
@@ -644,7 +681,9 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly Dictionary<string, string> expectedSetupBehavior = new(StringComparer.Ordinal)
     {
         ["setup-order"] = "Open-SessionFlyout|Invoke-Button:CreateOwnedSessionButton|Continue-DefaultSessionSetup|" +
-            "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages",
+            "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages|" +
+            "Wait=Run journey create consent title|Visible=[SessionLaunchCreateConnectTitle]PodWin|" +
+            "Badge=Run journey owned session|BadgeText=Connected · PodWin session",
         ["setup-throws"] = "THREW:setup boom;navigated=False",
         ["connect-assert-throws"] = "THREW:not running;navigated=False"
     };
@@ -654,6 +693,10 @@ public sealed class NativeSmokeRunJourneyContractTests
         Set-StrictMode -Version Latest
         $script:calls = @()
         $script:throwIn = ''
+        $script:waitDescriptions = @()
+        $script:visibleNames = @()
+        $script:badgeDescriptions = @()
+        $script:badgeTexts = @()
         function Step($name) {
             $script:calls += $name
             if ($script:throwIn -eq $name) { throw 'setup boom' }
@@ -663,13 +706,18 @@ public sealed class NativeSmokeRunJourneyContractTests
         function Continue-DefaultSessionSetup([string] $Description) { Step 'Continue-DefaultSessionSetup' }
         function Assert-RunningOwnedSessionFlyout([string] $Description, [string] $Text) {
             $script:calls += 'Assert-RunningOwnedSessionFlyout'
+            $script:badgeDescriptions += $Description
+            $script:badgeTexts += $Text
             if ($script:throwIn -eq 'Assert-RunningOwnedSessionFlyout') { throw 'not running' }
         }
         function Close-SessionFlyout { Step 'Close-SessionFlyout' }
         function Get-ResourceValue([string] $Key) { "[$Key]{0}" }
-        function Visible-Name($text) { $true }
+        function Visible-Name($text) { $script:visibleNames += $text; $true }
         function By-Id($id) { $true }
-        function Wait-ForUi([scriptblock] $Block, [string] $What) { & $Block }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            $script:waitDescriptions += $What
+            & $Block
+        }
         function Select-Navigation([string] $Id, [string] $What) {
             $script:calls += "Select-Navigation:$Id"
             throw 'STOP-AT-NAVIGATION'
@@ -682,7 +730,13 @@ public sealed class NativeSmokeRunJourneyContractTests
             $script:throwIn = $throwIn
             $result = 'COMPLETED'
             try { Assert-ContainerRun } catch { $result = "THREW:$($_.Exception.Message)" }
-            if ($result -eq 'THREW:STOP-AT-NAVIGATION') { $result = $script:calls -join '|' }
+            if ($result -eq 'THREW:STOP-AT-NAVIGATION') {
+                $result = ($script:calls -join '|') +
+                    '|Wait=' + ($script:waitDescriptions -join ',') +
+                    '|Visible=' + ($script:visibleNames -join ',') +
+                    '|Badge=' + ($script:badgeDescriptions -join ',') +
+                    '|BadgeText=' + ($script:badgeTexts -join ',')
+            }
             else { $result = "$result;navigated=$([bool] ($script:calls -like 'Select-Navigation*'))" }
             Write-Output "$name=$result"
         }
