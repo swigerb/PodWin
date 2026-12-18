@@ -290,7 +290,9 @@ function Assert-OwnedSessionJourney {
     Assert-SessionFlyoutActions -Present 'CreateOwnedSessionButton', 'DiscoverButton' -Absent 'ReconnectOwnedSessionButton' 'fresh owned-session flyout'
     $declinedMessage = 'Confirmation declined. PodWin did not start, read, or stop anything.'
 
+    $null = Restore-PodWinForegroundForUiCheck 'open Create consent session flyout'
     Open-SessionFlyout
+    $null = Restore-PodWinForegroundForUiCheck 'open Create consent dialog'
     Invoke-Button 'CreateOwnedSessionButton'
     Continue-DefaultSessionSetup 'Create consent (decline)'
     $null = Wait-ForUi { Visible-Name "Create & connect 'PodWin'?" } 'create and connect consent title'
@@ -301,7 +303,7 @@ function Assert-OwnedSessionJourney {
             (Read-ElementText $text).IndexOf('3. read', [StringComparison]::Ordinal) -ge 0) { $text }
     } 'create consent enumerates all authorized steps'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Create consent (decline)'
-    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'
+    Assert-ConsentFocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'
     Assert-ConsentTone 'Create consent'
     # The modal hides the flyout, and a fresh owned session has no pre-consent status element.
     # SessionLaunchAwaitingConsent is covered by the flow's unit test without a timing-dependent UIA reference.

@@ -922,14 +922,14 @@ public sealed partial class NativeSmokeRuntimeTests
         var retained = FunctionBody(source, "function Assert-RetainedStorageJourney {");
 
         Assert.Contains(
-            "Assert-FocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'",
+            "Assert-ConsentFocusedId 'CloseButton' 'initial keyboard focus on the Create consent Close button'",
             owned, StringComparison.Ordinal);
         Assert.Contains("Assert-ConsentTone 'Terminate consent' -Caution", owned,
             StringComparison.Ordinal);
         Assert.Contains("foreach ($theme in @('Light', 'Dark'))", preview, StringComparison.Ordinal);
         Assert.Contains("Assert-ConfirmationCloseIsNeutral 'Download update' $theme $accentButtonFills[$theme]",
             preview, StringComparison.Ordinal);
-        Assert.Contains("Assert-FocusedId 'CloseButton' \"$theme download consent initial focus on Close\"",
+        Assert.Contains("Assert-ConsentFocusedId 'CloseButton' \"$theme download consent initial focus on Close\"",
             preview, StringComparison.Ordinal);
         Assert.Contains("Send-Chord @() ([uint16] 0x0D)", preview, StringComparison.Ordinal);
         Assert.Contains("Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Light' $lightAccentFill",

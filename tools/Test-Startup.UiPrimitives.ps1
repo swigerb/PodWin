@@ -20,6 +20,25 @@ function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exc
         "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
 }
 
+function Restore-PodWinForegroundForUiCheck([string] $Description) {
+    $safeDescription = ([string] $Description) -replace '[\x00-\x1F\x7F;]', ' '
+    $restored = $false
+    $failure = ''
+    try {
+        $foregroundHelper = Get-Command Assert-ForegroundWindow -CommandType Function -ErrorAction SilentlyContinue
+        if (-not $foregroundHelper) { throw 'Assert-ForegroundWindow is unavailable.' }
+        Assert-ForegroundWindow
+        $restored = $true
+    }
+    catch {
+        $failure = ([string] $_.Exception.Message) -replace '[\x00-\x1F\x7F;]', ' '
+    }
+    $failureDetail = if ($failure) { "; Failure=$failure" } else { '' }
+    [Console]::Error.WriteLine(
+        "ForegroundRestore; Description=$safeDescription; Restored=$restored$failureDetail")
+    $restored
+}
+
 function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
     $redactions = @()
     foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
@@ -162,6 +181,10 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         IsPodWinMainWindow = $null
         PopupPresent = $null
         SessionFlyoutPresent = $null
+        CloseButtonPresent = $false
+        CloseButtonBounds = '<unavailable>'
+        CloseButtonIsEnabled = $null
+        CloseButtonHasKeyboardFocus = $null
     }
     if (Get-Command Get-FailureForegroundDetails -CommandType Function -ErrorAction SilentlyContinue) {
         try {
@@ -172,18 +195,47 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
                 $foregroundState.IsPodWinMainWindow = $foregroundDetails.IsPodWinMainWindow
                 $foregroundState.PopupPresent = $foregroundDetails.PopupPresent
                 $foregroundState.SessionFlyoutPresent = $foregroundDetails.SessionFlyoutPresent
+                $foregroundState.CloseButtonPresent = $foregroundDetails.CloseButtonPresent
+                $foregroundState.CloseButtonBounds = $foregroundDetails.CloseButtonBounds
+                $foregroundState.CloseButtonIsEnabled = $foregroundDetails.CloseButtonIsEnabled
+                $foregroundState.CloseButtonHasKeyboardFocus = $foregroundDetails.CloseButtonHasKeyboardFocus
             }
         }
         catch {
             [Console]::Error.WriteLine('Foreground diagnostics unavailable.')
         }
     }
+    $ownedFocusDetails = '<unavailable>'
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and (Test-PodWinOwnedElement $focused)) {
+            $formatter = Get-Command Format-FocusedElementFailureDetails -CommandType Function -ErrorAction SilentlyContinue
+            if ($formatter) {
+                $ownedFocusDetails = [string] (Format-FocusedElementFailureDetails $focused)
+            }
+        }
+    }
+    catch { }
     $foreground = [ordered]@{
         WindowClass = & $fit ([string] $foregroundState.WindowClass)
         ProcessName = & $fit ([string] $foregroundState.ProcessName)
         IsPodWinMainWindow = $foregroundState.IsPodWinMainWindow
         PopupPresent = $foregroundState.PopupPresent
         SessionFlyoutPresent = $foregroundState.SessionFlyoutPresent
+        CloseButtonPresent = [bool] $foregroundState.CloseButtonPresent
+        CloseButtonBounds = & $fit ([string] $foregroundState.CloseButtonBounds)
+        CloseButtonIsEnabled = $foregroundState.CloseButtonIsEnabled
+        CloseButtonHasKeyboardFocus = $foregroundState.CloseButtonHasKeyboardFocus
+        'FocusedElement' = & $fit ([string] $ownedFocusDetails)
+    }
+    $focusFailureText = ([string] $ErrorRecord.Exception.Message) + ' ' + ([string] $ErrorRecord.ScriptStackTrace)
+    if ($focusFailureText -match '(?i)\bfocus(?:ed)?\b') {
+        [Console]::Error.WriteLine(
+            "CloseFocusFailure; CloseButtonPresent=$($foreground.CloseButtonPresent); " +
+            "CloseButtonBounds=$($foreground.CloseButtonBounds); " +
+            "CloseButtonIsEnabled=$($foreground.CloseButtonIsEnabled); " +
+            "CloseButtonHasKeyboardFocus=$($foreground.CloseButtonHasKeyboardFocus); " +
+            "FocusedElement=$($foreground['FocusedElement'])")
     }
     $record = [ordered]@{
         Schema = 'podwin.native-smoke.failure/1'
@@ -519,6 +571,11 @@ function Get-FailureForegroundDetails {
     $isPodWinMainWindow = $null
     $popupPresent = $null
     $sessionFlyoutPresent = $null
+    $closeButtonPresent = $false
+    $closeButtonBounds = '<unavailable>'
+    $closeButtonIsEnabled = $null
+    $closeButtonHasKeyboardFocus = $null
+    $focusedElement = '<unavailable>'
     try {
         $windowHandle = Get-UiForegroundWindowHandle
         $className = [string] (Get-UiWindowClassName $windowHandle)
@@ -548,12 +605,28 @@ function Get-FailureForegroundDetails {
     catch {
         if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
     }
+    try {
+        if (Get-Command By-Id -CommandType Function -ErrorAction SilentlyContinue) {
+            $closeButton = By-Id 'CloseButton'
+            if ($closeButton) {
+                $closeButtonPresent = $true
+                $closeButtonBounds = [string] $closeButton.Current.BoundingRectangle
+                $closeButtonIsEnabled = [bool] $closeButton.Current.IsEnabled
+                $closeButtonHasKeyboardFocus = [bool] $closeButton.Current.HasKeyboardFocus
+            }
+        }
+    }
+    catch { }
     [pscustomobject][ordered]@{
         WindowClass = $className
         ProcessName = $processName
         IsPodWinMainWindow = $isPodWinMainWindow
         PopupPresent = $popupPresent
         SessionFlyoutPresent = $sessionFlyoutPresent
+        CloseButtonPresent = $closeButtonPresent
+        CloseButtonBounds = $closeButtonBounds
+        CloseButtonIsEnabled = $closeButtonIsEnabled
+        CloseButtonHasKeyboardFocus = $closeButtonHasKeyboardFocus
     }
 }
 

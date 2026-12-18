@@ -279,13 +279,14 @@ function Assert-ConsentPreviewJourney {
         }
 
         $script:phase = "$theme consent preview download decline"
+        $null = Restore-PodWinForegroundForUiCheck "$theme open download consent"
         Invoke-Button 'DownloadUpdate'
         $null = Wait-ForUi { Visible-Name $downloadTitle } 'the download confirmation title'
         Assert-ConsentFieldText $downloadChannel $downloadSourceEffect $downloadSummary $downloadExplanation
         Assert-ConsentBoundsSettled 'Download update' $theme
         Assert-DialogGeometry 'Download update' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentFieldLabel2', 'ConsentFieldValue2', 'ConsentExplanation') `
             -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
-        Assert-FocusedId 'CloseButton' "$theme download consent initial focus on Close"
+        Assert-ConsentFocusedId 'CloseButton' "$theme download consent initial focus on Close"
         Assert-ConsentTone 'Download update'
         Assert-ConfirmationCloseIsNeutral 'Download update' $theme $accentButtonFills[$theme]
         if ($theme -eq 'Light') {

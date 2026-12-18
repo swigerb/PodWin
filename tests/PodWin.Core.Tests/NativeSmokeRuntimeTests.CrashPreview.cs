@@ -919,6 +919,227 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ConsentUiWaitsRestoreForegroundBeforeEvaluatingUi()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Restore-PodWinForegroundForUiCheck", "Wait-ForUiOptional", "Assert-ConsentFocusedId"], """
+            $script:events = [Collections.Generic.List[string]]::new()
+            function Assert-Running { $script:events.Add('running') }
+            function Assert-ForegroundWindow { $script:events.Add('foreground') }
+            $genericResult = Wait-ForUiOptional {
+                $script:events.Add('generic-condition')
+                $true
+            } 100
+            $genericEvents = @($script:events)
+            $script:events.Clear()
+            function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix) {
+                $script:events.Add("consent-condition:$Id")
+            }
+            Assert-ConsentFocusedId 'CloseButton' 'synthetic consent focus'
+            [pscustomobject]@{
+                GenericResult = [bool] $genericResult
+                GenericEvents = $genericEvents
+                ConsentEvents = @($script:events)
+            } |
+                ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("GenericResult").GetBoolean());
+        Assert.Equal(
+            ["running", "generic-condition"],
+            document.RootElement.GetProperty("GenericEvents").EnumerateArray()
+                .Select(item => item.GetString()));
+        Assert.Equal(
+            ["foreground", "consent-condition:CloseButton"],
+            document.RootElement.GetProperty("ConsentEvents").EnumerateArray()
+                .Select(item => item.GetString()));
+        Assert.Contains("ForegroundRestore; Description=", run.Error, StringComparison.Ordinal);
+        Assert.Contains("Restored=True", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConsentForegroundRestoreLogsFailureWithoutThrowing()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Restore-PodWinForegroundForUiCheck"], """
+            function Assert-ForegroundWindow { throw 'synthetic foreground decline' }
+            Restore-PodWinForegroundForUiCheck 'synthetic consent focus'
+            """);
+
+        Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+        Assert.Equal("False", run.Output.Trim());
+        Assert.Contains(
+            "ForegroundRestore; Description=synthetic consent focus; Restored=False",
+            run.Error,
+            StringComparison.Ordinal);
+        Assert.Contains("synthetic foreground decline", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConsentHarnessAstPinsForegroundRestoreBeforeBothUiWaitPredicates()
+    {
+        foreach (var host in new[] {
+            Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
+            "pwsh.exe"
+        })
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Restore-PodWinForegroundForUiCheck"], """
+                $genericNames = @('Wait-ForUi', 'Wait-ForUiOptional')
+                foreach ($name in $genericNames) {
+                    $functionAst = $ast.Find(
+                        { param($node)
+                            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                            $node.Name -ceq $name }, $true)
+                    if (-not $functionAst) { throw "Missing function $name." }
+                    $restoreCalls = @($functionAst.FindAll(
+                        { param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst] -and
+                            $node.GetCommandName() -ceq 'Restore-PodWinForegroundForUiCheck' }, $true))
+                    if ($restoreCalls.Count -ne 0) {
+                        throw "$name has $($restoreCalls.Count) foreground restore calls."
+                    }
+                }
+                $secondInstance = $ast.Find(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq 'Assert-SecondInstance' }, $true)
+                if (-not $secondInstance) { throw 'Missing Assert-SecondInstance.' }
+                $secondInstanceRestores = @($secondInstance.FindAll(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -ceq 'Restore-PodWinForegroundForUiCheck' }, $true))
+                if ($secondInstanceRestores.Count -ne 0) {
+                    throw "Assert-SecondInstance has $($secondInstanceRestores.Count) foreground restore calls."
+                }
+                $consent = $ast.Find(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq 'Assert-ConsentFocusedId' }, $true)
+                if (-not $consent) { throw 'Missing Assert-ConsentFocusedId.' }
+                $statements = @($consent.Body.EndBlock.Statements)
+                $restoreCalls = @($consent.FindAll(
+                    { param($node)
+                        $node -is [System.Management.Automation.Language.CommandAst] -and
+                        $node.GetCommandName() -ceq 'Restore-PodWinForegroundForUiCheck' }, $true))
+                if ($restoreCalls.Count -ne 1 -or
+                    $statements.Count -lt 2 -or
+                    -not $statements[0].Extent.Text.Contains(
+                        'Restore-PodWinForegroundForUiCheck')) {
+                    throw 'Consent focus does not restore foreground before evaluating focus.'
+                }
+                $consentCallerNames = @(
+                    'Assert-AgentSandboxesJourney',
+                    'Assert-AgentOperationDialog',
+                    'Assert-ConsentPreviewJourney',
+                    'Assert-OwnedSessionJourney',
+                    'Assert-ImagePullJourney')
+                foreach ($name in $consentCallerNames) {
+                    $caller = $ast.Find(
+                        { param($node)
+                            $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                            $node.Name -ceq $name }, $true)
+                    if (-not $caller) { throw "Missing consent caller $name." }
+                    $consentCalls = @($caller.FindAll(
+                        { param($node)
+                            $node -is [System.Management.Automation.Language.CommandAst] -and
+                            $node.GetCommandName() -ceq 'Assert-ConsentFocusedId' }, $true))
+                    if ($consentCalls.Count -lt 1) {
+                        throw "$name has no scoped consent focus restore."
+                    }
+                }
+                'ok'
+                """,
+                hostExecutable: host);
+
+            Assert.True(run.ExitCode == 0, $"{host}: {run.Output}\n{run.Error}");
+            Assert.Equal("ok", run.Output.Trim());
+        }
+    }
+
+    [Fact]
+    public async Task CloseFocusFailureRecordLogsButtonAndFocusedElementDiagnostics()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"podwin-305-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var recordPath = Path.Combine(directory, "focus.json");
+        try
+        {
+            const string username = "PodWinFocusUser";
+            const string computerName = "PodWinFocusHost";
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Get-FailureForegroundDetails", "Write-LocalFailureRecord"], $$"""
+                [Environment]::SetEnvironmentVariable('USERNAME', '{{username}}')
+                [Environment]::SetEnvironmentVariable('COMPUTERNAME', '{{computerName}}')
+                foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP',
+                    'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
+                    [Environment]::SetEnvironmentVariable($name, $null)
+                }
+                function Test-PodWinOwnedElement($Element) { $true }
+                function Get-UiForegroundWindowHandle { [IntPtr] 100 }
+                function Get-UiWindowClassName($Handle) { 'Synthetic' }
+                function Get-UiWindowProcessId($Handle) { 0 }
+                function By-Id([string] $Id) {
+                    if ($Id -ceq 'CloseButton') {
+                        [pscustomobject]@{
+                            Current = [pscustomobject]@{
+                                BoundingRectangle = '10,20,30,40; User={{username}}; Host={{computerName}}'
+                                IsEnabled = $true
+                                HasKeyboardFocus = $false
+                            }
+                        }
+                    }
+                }
+                function Format-FocusedElementFailureDetails($Element) {
+                    'AutomationId=PrimaryButton; Name=Confirm {{username}} at {{computerName}}; ControlType=Button'
+                }
+                $phase = 'synthetic consent focus'
+                $resolvedScenario = 'Startup'
+                $process = [pscustomobject]@{
+                    HasExited = $false
+                    MainWindowHandle = [IntPtr] 100
+                    Id = 73
+                }
+                $window = [pscustomobject]@{}
+                $FailureRecordPath = '{{recordPath}}'
+                try { throw 'The focused UIA element did not match CloseButton.' }
+                catch { Write-LocalFailureRecord $_ }
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(recordPath));
+            var foreground = document.RootElement.GetProperty("Foreground");
+            Assert.True(foreground.GetProperty("CloseButtonPresent").GetBoolean());
+            Assert.True(foreground.GetProperty("CloseButtonIsEnabled").GetBoolean());
+            Assert.False(foreground.GetProperty("CloseButtonHasKeyboardFocus").GetBoolean());
+            Assert.Equal(
+                "AutomationId=PrimaryButton; Name=Confirm <USERNAME> at <COMPUTERNAME>; ControlType=Button",
+                foreground.GetProperty("FocusedElement").GetString());
+            Assert.Equal(
+                "10,20,30,40; User=<USERNAME>; Host=<COMPUTERNAME>",
+                foreground.GetProperty("CloseButtonBounds").GetString());
+            Assert.Contains(
+                "CloseFocusFailure; CloseButtonPresent=True; " +
+                "CloseButtonBounds=10,20,30,40; User=<USERNAME>; Host=<COMPUTERNAME>; " +
+                "CloseButtonIsEnabled=True; CloseButtonHasKeyboardFocus=False; " +
+                "FocusedElement=AutomationId=PrimaryButton; Name=Confirm <USERNAME> at <COMPUTERNAME>; ControlType=Button",
+                run.Error,
+                StringComparison.Ordinal);
+            var raw = await File.ReadAllTextAsync(recordPath);
+            Assert.DoesNotContain(username, raw, StringComparison.Ordinal);
+            Assert.DoesNotContain(computerName, raw, StringComparison.Ordinal);
+            Assert.DoesNotContain(username, run.Error, StringComparison.Ordinal);
+            Assert.DoesNotContain(computerName, run.Error, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task LocalFailureRecordHasNoTitlePropertyAtAnyDepth()
     {
         var raw = await RunFailureRecordWriterAsync("""

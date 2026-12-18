@@ -172,6 +172,61 @@ function Get-UnsafeText($Node, $FunctionsByName, $Summaries) {
     return $text
 }
 
+function Get-FocusAccessText($Node, $FunctionsByName, $Summaries) {
+    $text = $Node.Extent.Text
+    $calls = @(Get-ResolvedFunctionCalls $Node $FunctionsByName $Summaries)
+    $ranges = @()
+    foreach ($call in $calls) {
+        $ranges += [pscustomobject]@{
+            Start = $call.Extent.StartOffset - $Node.Extent.StartOffset
+            End = $call.Extent.EndOffset - $Node.Extent.StartOffset
+        }
+    }
+    foreach ($literal in @($Node.FindAll({
+        param($candidate)
+        $candidate -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+            $candidate.Value -match 'FocusedElement' -and
+            (($candidate.Extent.Text -match "^['""]" -and
+                ($candidate.Parent -is [System.Management.Automation.Language.HashtableAst] -or
+                 ($candidate.Parent -is [System.Management.Automation.Language.IndexExpressionAst] -and
+                  $candidate.Parent.Index -eq $candidate))) -or
+                $candidate.Value -eq 'Format-FocusedElementFailureDetails')
+    }, $true))) {
+        $start = $literal.Extent.StartOffset - $Node.Extent.StartOffset
+        $end = $literal.Extent.EndOffset - $Node.Extent.StartOffset
+        if (-not @($calls | Where-Object {
+            $_.Extent.StartOffset -le $literal.Extent.StartOffset -and
+                $_.Extent.EndOffset -ge $literal.Extent.EndOffset
+        }).Count) {
+            $ranges += [pscustomobject]@{ Start = $start; End = $end }
+        }
+    }
+    foreach ($expandable in @($Node.FindAll({
+        param($candidate)
+        $candidate -is
+            [System.Management.Automation.Language.ExpandableStringExpressionAst]
+    }, $true))) {
+        foreach ($match in @([regex]::Matches(
+            $expandable.Extent.Text, '\bFocusedElement\b'))) {
+            $absoluteStart = $expandable.Extent.StartOffset + $match.Index
+            $absoluteEnd = $absoluteStart + $match.Length
+            if (-not @($expandable.NestedExpressions | Where-Object {
+                $_.Extent.StartOffset -le $absoluteStart -and
+                    $_.Extent.EndOffset -ge $absoluteEnd
+            }).Count) {
+                $ranges += [pscustomobject]@{
+                    Start = $absoluteStart - $Node.Extent.StartOffset
+                    End = $absoluteEnd - $Node.Extent.StartOffset
+                }
+            }
+        }
+    }
+    foreach ($range in @($ranges | Sort-Object Start -Descending)) {
+        $text = $text.Remove($range.Start, $range.End - $range.Start)
+    }
+    return $text
+}
+
 function Get-ReferencedVariableNames($Node, $FunctionsByName, $Summaries) {
     $cached = $script:referencedVariableCache[$Node]
     if ($cached -and $cached.Version -eq $script:functionSummaryVersion) {
@@ -248,7 +303,7 @@ function Get-ExpressionState(
         @(Get-CachedDescendantCommands $Node).Count -eq 0) {
         return 'safe'
     }
-    $text = Get-UnsafeText $Node $FunctionsByName $Summaries
+    $text = Get-FocusAccessText $Node $FunctionsByName $Summaries
     $sourceStates = @()
     foreach ($name in @(Get-ReferencedVariableNames $Node $FunctionsByName $Summaries)) {
         if ($name -eq '_' -and (Get-ForEachObjectState $Node $ForEachStates)) {
@@ -260,7 +315,7 @@ function Get-ExpressionState(
     }
     foreach ($call in @(Get-CachedDescendantCommands $Node)) {
         $name = $call.GetCommandName()
-        if (-not $name) {
+        if (-not $name -or $name -eq 'Format-FocusedElementFailureDetails') {
             continue
         }
         foreach ($scope in @($FunctionsByName[$name])) {

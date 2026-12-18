@@ -329,13 +329,14 @@ function Assert-ImagePullJourney {
     Write-Host 'PASS: image pull signpost is fully inside the dialog card and does not overlap the reference box or dialog buttons.'
     Save-DetailsScreenshot 'image-pull-signpost'
     Assert-Calls 2 $connectTrace
+    $null = Restore-PodWinForegroundForUiCheck 'open image pull consent'
     Invoke-Button 'ImagePullStart'
     $pullConsentTitle = Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationTitle')
     $pullConsentMessage = (Get-ExpectedUiText (Get-ResourceValue 'ImagePullConfirmationMessage')) -f `
         $reference, 'PodWin'
     $null = Wait-ForUi { Visible-Name $pullConsentTitle } 'pull consent title'
     $null = Wait-ForUi { By-Name $pullConsentMessage } 'pull consent names the exact reference'
-    Assert-FocusedId 'CloseButton' 'initial keyboard focus on the image-pull Close button'
+    Assert-ConsentFocusedId 'CloseButton' 'initial keyboard focus on the image-pull Close button'
     Assert-ConsentTone 'Image pull consent'
     Assert-ConfirmationCloseIsNeutral 'Image pull consent' 'Light' $lightAccentFill
     Invoke-Button 'CloseButton'

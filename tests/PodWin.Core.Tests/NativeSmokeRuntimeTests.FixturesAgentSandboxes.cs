@@ -768,8 +768,9 @@ public sealed partial class NativeSmokeRuntimeTests
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
         Assert.Contains("Assert-AgentOperationDialog", journey, StringComparison.Ordinal);
-        Assert.Contains("HasKeyboardFocus", FunctionBody(harness, "function Assert-AgentOperationDialog("),
-            StringComparison.Ordinal);
+        var dialog = FunctionBody(harness, "function Assert-AgentOperationDialog(");
+        Assert.Equal(3, Regex.Count(dialog,
+            @"Assert-ConsentFocusedId\s+'CloseButton'"));
         Assert.Contains("$argv = '[\"/usr/bin/printf\",\"%s\",\"native-smoke-execute\"]'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Get-AgentOperationCount) -ne 0", journey, StringComparison.Ordinal);

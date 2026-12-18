@@ -122,6 +122,19 @@ public sealed partial class NativeSmokeRuntimeTests
             "Hashtable="
         },
         {
+            "raw focused-element name through a literal hashtable key",
+            """
+            function Probe-RawFocusedElementHashtable {
+                $fit = { param($Text) $Text }
+                $focusedRawHashtable = [System.Windows.Automation.AutomationElement]::FocusedElement
+                $state = @{ FocusedElement = & $fit $focusedRawHashtable.Current.Name }
+                Write-Host "RawFocusedElement=$($state['FocusedElement'])"
+            }
+            """,
+            "Probe-RawFocusedElementHashtable",
+            "RawFocusedElement="
+        },
+        {
             "loop-variable flow",
             """
             function Probe-LoopFlow {
@@ -511,6 +524,65 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     };
 
+    public static TheoryData<string, string, string, string> FocusedElementDiagnosticAuditSourceEvasions => new()
+    {
+        {
+            "single-quoted static member",
+            """
+            function Probe-SingleQuotedStaticMember {
+                Write-Host "SingleQuoted=$([System.Windows.Automation.AutomationElement]::'FocusedElement'.Current.Name)"
+            }
+            """,
+            "Probe-SingleQuotedStaticMember",
+            "SingleQuoted="
+        },
+        {
+            "double-quoted static member",
+            """
+            function Probe-DoubleQuotedStaticMember {
+                Write-Host "DoubleQuoted=$([System.Windows.Automation.AutomationElement]::"FocusedElement".Current.Name)"
+            }
+            """,
+            "Probe-DoubleQuotedStaticMember",
+            "DoubleQuoted="
+        },
+        {
+            "variable static member",
+            """
+            function Probe-VariableStaticMember {
+                $member = 'FocusedElement'
+                $focusedVariableMember = [System.Windows.Automation.AutomationElement]::$member
+                Write-Host "VariableMember=$($focusedVariableMember.Current.Name)"
+            }
+            """,
+            "Probe-VariableStaticMember",
+            "VariableMember="
+        },
+        {
+            "focused element read through fit scriptblock",
+            """
+            function Probe-FitScriptBlock {
+                $fit = { param($Text) [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name }
+                Write-Host "FitScriptBlock=$(& $fit 'x')"
+            }
+            """,
+            "Probe-FitScriptBlock",
+            "FitScriptBlock="
+        },
+        {
+            "reflection member lookup",
+            """
+            function Probe-ReflectionMemberLookup {
+                $focusedReflection = [System.Windows.Automation.AutomationElement].GetProperty(
+                    'FocusedElement').GetValue($null)
+                Write-Host "ReflectionMember=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ReflectionMemberLookup",
+            "ReflectionMember="
+        }
+    };
+
     public static TheoryData<string, string> FocusedElementDiagnosticAuditSafeForms => new()
     {
         {
@@ -606,6 +678,55 @@ public sealed partial class NativeSmokeRuntimeTests
             """
         }
     };
+
+    [Theory]
+    [MemberData(nameof(FocusedElementDiagnosticAuditSourceEvasions))]
+    public async Task FocusedElementDiagnosticAuditRejectsSourceEvasion(
+        string name, string source, string scope, string sink)
+    {
+        var run = await RunFocusedElementDiagnosticAuditAsync(source);
+
+        Assert.True(run.ExitCode == 0, $"{name}: focused-element audit failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(finding => finding.GetString()!).ToArray();
+        Assert.Contains(findings, finding =>
+            finding.Contains(scope, StringComparison.Ordinal) &&
+            finding.Contains(sink, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task FocusedElementDiagnosticAuditRejectsQuotedMemberInExpandedHarness()
+    {
+        var harnessPath = Path.Combine(
+            AppContext.BaseDirectory, $"PodWin-quoted-member-harness-{Guid.NewGuid():N}.ps1");
+        var harness = await File.ReadAllTextAsync(HarnessSource.ExpandedOutputPath());
+        var mutated = harness.Replace(
+            "'FocusedElement' = & $fit ([string] $ownedFocusDetails)",
+            "'FocusedElement' = [string] " +
+                "[System.Windows.Automation.AutomationElement]::'FocusedElement'.Current.Name",
+            StringComparison.Ordinal);
+        Assert.NotEqual(harness, mutated);
+        await File.WriteAllTextAsync(harnessPath, mutated);
+
+        try
+        {
+            var run = await RunFocusedElementDiagnosticAuditAsync(harnessPath: harnessPath);
+
+            Assert.True(run.ExitCode == 0,
+                $"Quoted-member harness audit failed: {run.Output}\n{run.Error}");
+            using var document = JsonDocument.Parse(run.Output.Trim());
+            var findings = document.RootElement.EnumerateArray()
+                .Select(finding => finding.GetString()!).ToArray();
+            Assert.Contains(findings, finding =>
+                finding.Contains("Write-LocalFailureRecord", StringComparison.Ordinal) &&
+                finding.Contains("FocusedElement", StringComparison.Ordinal));
+        }
+        finally
+        {
+            File.Delete(harnessPath);
+        }
+    }
 
     [Fact]
     public async Task FocusedElementDiagnosticAuditRejectsMutation()
