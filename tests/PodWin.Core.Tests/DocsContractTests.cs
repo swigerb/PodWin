@@ -2445,6 +2445,40 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void StaleSigningAndSdkGateWordingIsRejected()
+    {
+        AssertS311aFacts(
+            Read("docs", "README.rst"),
+            Read("docs", "user-guide.rst"),
+            Read("docs", "distribution", "signing-design.rst"));
+
+        AssertS311aMutationRejected(
+            "README relabel reverted",
+            Read("docs", "README.rst").Replace(
+                "code signing design (superseded)",
+                "code signing design",
+                StringComparison.Ordinal),
+            Read("docs", "user-guide.rst"),
+            Read("docs", "distribution", "signing-design.rst"));
+        AssertS311aMutationRejected(
+            "SDK-gate client floor restored",
+            Read("docs", "README.rst"),
+            Read("docs", "user-guide.rst").Replace(
+                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, and the installed-runtime floor",
+                "a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor",
+                StringComparison.Ordinal),
+            Read("docs", "distribution", "signing-design.rst"));
+        AssertS311aMutationRejected(
+            "Signing design superseded status removed",
+            Read("docs", "README.rst"),
+            Read("docs", "user-guide.rst"),
+            Read("docs", "distribution", "signing-design.rst").Replace(
+                "Status: Superseded, not planned.",
+                "Status: Proposed.",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void SigningDesignIsHonestAndReleaseKeepsOneOidcGrant()
     {
         var design = Flat(Read("docs", "distribution", "signing-design.rst"));
@@ -3078,6 +3112,43 @@ public sealed class DocsContractTests
                 @"[ \t]*(?=[;}]|$)")
             .Select(match => match.Groups["command"].Value.Trim())
             .ToArray();
+    }
+
+    private static void AssertS311aFacts(string readme, string guide, string design)
+    {
+        Assert.Contains(
+            "`signing-design.rst <distribution/signing-design.rst>`_: code signing design (superseded)",
+            Flat(readme),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Status: Superseded, not planned.",
+            Flat(design),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, the installed-runtime floor, and the WSLc client 3.0.3 or later floor.",
+            Flat(guide),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ordinary container actions use the SDK-owner route and keep every SDK gate:",
+            Flat(guide),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AssertS311aMutationRejected(
+        string name,
+        string readme,
+        string guide,
+        string design)
+    {
+        try
+        {
+            AssertS311aFacts(readme, guide, design);
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            return;
+        }
+        Assert.Fail($"{name} mutation was accepted.");
     }
 
     private static void AssertNetworkDeleteAndShortcutFacts(
