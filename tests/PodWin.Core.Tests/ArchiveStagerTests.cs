@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
@@ -282,7 +283,7 @@ public sealed class ArchiveStagerTests
                 maximumArchiveBytes: 1024);
             var result = await stager.StageAsync(
                 opened.PinnedSource!, CancellationToken.None);
-            var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
+            using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
             using var holder = new FileStream(
                 staged.Path,
                 FileMode.Open,
@@ -294,6 +295,13 @@ public sealed class ArchiveStagerTests
             Assert.Equal(ArchiveCleanupState.Failed, cleanup.State);
             Assert.Equal(cleanup, staged.CleanupResult);
             Assert.True(File.Exists(staged.Path));
+            Assert.Throws<IOException>(() => new FileStream(
+                Path.Combine(Path.GetDirectoryName(staged.Path)!, ArchiveStager.ActiveLockName),
+                FileMode.Open,
+                FileAccess.ReadWrite,
+                FileShare.None,
+                1,
+                FileOptions.None));
             holder.Dispose();
             Assert.Equal(ArchiveCleanupState.Succeeded, staged.Cleanup().State);
         }
@@ -327,6 +335,179 @@ public sealed class ArchiveStagerTests
 
             Assert.Equal(ArchiveStageFailure.None, result.Failure);
             Assert.False(Directory.Exists(stalePath));
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task NextStageUnlinksStaleJunctionWithoutDeletingItsTarget()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string root = Path.Combine(workspace, "staging");
+            string target = Path.Combine(workspace, "target");
+            Directory.CreateDirectory(root);
+            Directory.CreateDirectory(target);
+            string targetArchive = Path.Combine(target, ArchiveStager.StagedFileName);
+            await File.WriteAllTextAsync(targetArchive, "preserve");
+            string stalePath = Path.Combine(root, "stale-junction");
+            PrivateSessionStorageTests.CreateJunction(stalePath, target);
+            using var opened = OpenSource(workspace, [4, 5, 6]);
+            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+
+            var result = await stager.StageAsync(
+                opened.PinnedSource!, CancellationToken.None);
+            using var staged = result.StagedArchive;
+
+            Assert.Equal(ArchiveStageFailure.None, result.Failure);
+            Assert.False(Directory.Exists(stalePath));
+            Assert.Equal("preserve", await File.ReadAllTextAsync(targetArchive));
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task ExistingStagingRootJunctionIsRejectedWithoutUsingItsTarget()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string target = Path.Combine(workspace, "target");
+            string root = Path.Combine(workspace, "staging");
+            Directory.CreateDirectory(target);
+            PrivateSessionStorageTests.CreateJunction(root, target);
+            using var opened = OpenSource(workspace, [1, 2, 3]);
+            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
+
+            var result = await stager.StageAsync(
+                opened.PinnedSource!, CancellationToken.None);
+            using var staged = result.StagedArchive;
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task OperationFolderJunctionIsRejectedWithoutUsingItsTarget()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string target = Path.Combine(workspace, "target");
+            string operationPath = Path.Combine(workspace, "operation");
+            Directory.CreateDirectory(target);
+            PrivateSessionStorageTests.CreateJunction(operationPath, target);
+            using var opened = OpenSource(workspace, [1, 2, 3]);
+            var stager = new ArchiveStager(
+                Path.Combine(workspace, "staging"),
+                maximumArchiveBytes: 1024);
+
+            var result = await stager.StageIntoAsync(
+                opened.PinnedSource!, operationPath, CancellationToken.None);
+            using var staged = result.StagedArchive;
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task PrivateRootValidationFailureReturnsFailed()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            using var opened = OpenSource(workspace, [1, 2, 3]);
+            var stager = new ArchiveStager(
+                Path.Combine(workspace, "staging"),
+                maximumArchiveBytes: 1024,
+                progress: null,
+                source => source.OpenReadStream(),
+                validatePrivateRoot: (_, _, _) =>
+                    throw new IOException("Injected root validation failure."));
+
+            var result = await stager.StageAsync(
+                opened.PinnedSource!, CancellationToken.None);
+            using var staged = result.StagedArchive;
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Null(result.StagedArchive);
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task StagingRootRequiresAParentThatOtherIdentitiesCannotMutate()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            using var opened = OpenSource(workspace, [1, 2, 3]);
+            var directory = new DirectoryInfo(workspace);
+            var security = directory.GetAccessControl();
+            security.AddAccessRule(new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+                FileSystemRights.Modify,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            directory.SetAccessControl(security);
+            var stager = new ArchiveStager(
+                Path.Combine(workspace, "staging"),
+                maximumArchiveBytes: 1024);
+
+            var result = await stager.StageAsync(
+                opened.PinnedSource!, CancellationToken.None);
+            using var staged = result.StagedArchive;
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.False(Directory.Exists(Path.Combine(workspace, "staging")));
+        }
+        finally
+        {
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task NativeDirectoryCreationFailureReturnsTypedFailure()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            using var opened = OpenSource(workspace, [1, 2, 3]);
+            var stager = new ArchiveStager(
+                Path.Combine(workspace, "staging"),
+                maximumArchiveBytes: 1024,
+                progress: null,
+                source => source.OpenReadStream(),
+                createPrivateDirectory: (_, _) =>
+                    throw new Win32Exception(5, "private native message"));
+
+            var result = await stager.StageAsync(
+                opened.PinnedSource!, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Null(result.StagedArchive);
         }
         finally
         {
@@ -374,6 +555,19 @@ public sealed class ArchiveStagerTests
             Path.GetTempPath(),
             "PodWin-archive-stage-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A current-user identity is required.");
+        var directory = new DirectoryInfo(path);
+        var security = new DirectorySecurity();
+        security.SetOwner(user);
+        security.SetAccessRuleProtection(true, false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            user,
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        directory.SetAccessControl(security);
         return path;
     }
 

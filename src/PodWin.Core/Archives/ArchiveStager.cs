@@ -15,6 +15,8 @@ public sealed class ArchiveStager : IArchiveStager
     private readonly long maximumArchiveBytes;
     private readonly IProgress<ArchiveCopyProgress>? progress;
     private readonly Func<PinnedArchiveSource, Stream> openSource;
+    private readonly Action<string, DirectorySecurity> createPrivateDirectory;
+    private readonly Action<string, SecurityIdentifier, SecurityIdentifier> validatePrivateRoot;
     private static readonly SemaphoreSlim gate = new(1, 1);
 
     public ArchiveStager(
@@ -25,7 +27,9 @@ public sealed class ArchiveStager : IArchiveStager
             stagingRoot,
             maximumArchiveBytes,
             progress,
-            source => source.OpenReadStream())
+            source => source.OpenReadStream(),
+            null,
+            null)
     {
     }
 
@@ -33,7 +37,9 @@ public sealed class ArchiveStager : IArchiveStager
         string stagingRoot,
         long maximumArchiveBytes,
         IProgress<ArchiveCopyProgress>? progress,
-        Func<PinnedArchiveSource, Stream> openSource)
+        Func<PinnedArchiveSource, Stream> openSource,
+        Action<string, DirectorySecurity>? createPrivateDirectory = null,
+        Action<string, SecurityIdentifier, SecurityIdentifier>? validatePrivateRoot = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(stagingRoot);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumArchiveBytes);
@@ -42,6 +48,8 @@ public sealed class ArchiveStager : IArchiveStager
         this.maximumArchiveBytes = maximumArchiveBytes;
         this.progress = progress;
         this.openSource = openSource;
+        this.createPrivateDirectory = createPrivateDirectory ?? CreatePrivateDirectory;
+        this.validatePrivateRoot = validatePrivateRoot ?? ValidatePrivateRoot;
     }
 
     public async Task<ArchiveStageResult> StageAsync(
@@ -88,7 +96,10 @@ public sealed class ArchiveStager : IArchiveStager
             return new(ArchiveStageFailure.Canceled, CleanupResult: cleanup);
         }
         catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            exception is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or Win32Exception)
         {
             var cleanup = ownsOperation
                 ? CleanupOperation(operationPath)
@@ -213,6 +224,7 @@ public sealed class ArchiveStager : IArchiveStager
             exception is IOException
             or UnauthorizedAccessException
             or System.Security.SecurityException
+            or Win32Exception
             or ObjectDisposedException)
         {
             failure = ArchiveStageFailure.Failed;
@@ -222,12 +234,17 @@ public sealed class ArchiveStager : IArchiveStager
             if (!transferredOwnership)
             {
                 bool ownsActiveLock = activeLock is not null;
-                activeLock?.Dispose();
                 if (ownsOperation)
-                    cleanup = CleanupOperation(operationPath);
+                {
+                    cleanup = CleanupOperation(operationPath, activeLock, ownsStagedFile);
+                    activeLock = null;
+                }
                 else if (ownsActiveLock || ownsStagedFile)
+                {
                     cleanup = CleanupOwnedArtifacts(
-                        operationPath, ownsActiveLock, ownsStagedFile);
+                        operationPath, activeLock, ownsActiveLock, ownsStagedFile);
+                    activeLock = null;
+                }
             }
         }
 
@@ -253,6 +270,7 @@ public sealed class ArchiveStager : IArchiveStager
         var user = identity.User
             ?? throw new IOException("A current-user identity is required for archive staging.");
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        ValidatePrivateParent(user);
         var security = new DirectorySecurity();
         security.SetOwner(user);
         security.SetAccessRuleProtection(true, false);
@@ -270,14 +288,52 @@ public sealed class ArchiveStager : IArchiveStager
             AccessControlType.Allow));
 
         if (!Directory.Exists(root))
-            CreatePrivateDirectory(root, security);
+            createPrivateDirectory(root, security);
         else
             new DirectoryInfo(root).SetAccessControl(security);
 
-        ValidatePrivateRoot(user, system);
+        validatePrivateRoot(root, user, system);
     }
 
-    private void ValidatePrivateRoot(
+    private void ValidatePrivateParent(SecurityIdentifier user)
+    {
+        string parentPath = Directory.GetParent(root)?.FullName
+            ?? throw new IOException("Archive staging root requires an existing private parent.");
+        if (!Directory.Exists(parentPath) ||
+            (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new IOException("Archive staging root requires an ordinary private parent.");
+        }
+
+        var security = new DirectoryInfo(parentPath).GetAccessControl();
+        if (!user.Equals(security.GetOwner(typeof(SecurityIdentifier))))
+            throw new IOException("Archive staging parent is not owned by the current user.");
+
+        var administrators = new SecurityIdentifier(
+            WellKnownSidType.BuiltinAdministratorsSid, null);
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        const FileSystemRights mutationRights =
+            FileSystemRights.Write |
+            FileSystemRights.Delete |
+            FileSystemRights.DeleteSubdirectoriesAndFiles |
+            FileSystemRights.ChangePermissions |
+            FileSystemRights.TakeOwnership;
+        bool hasPrivateWriteAccess = security
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Any(rule =>
+                rule.IdentityReference is SecurityIdentifier identity &&
+                rule.AccessControlType == AccessControlType.Allow &&
+                (rule.FileSystemRights & mutationRights) != 0 &&
+                !identity.Equals(user) &&
+                !identity.Equals(system) &&
+                !identity.Equals(administrators));
+        if (hasPrivateWriteAccess)
+            throw new IOException("Archive staging parent permits mutation by another identity.");
+    }
+
+    private static void ValidatePrivateRoot(
+        string root,
         SecurityIdentifier user,
         SecurityIdentifier system)
     {
@@ -334,6 +390,15 @@ public sealed class ArchiveStager : IArchiveStager
                 FileStream? active = null;
                 try
                 {
+                    if ((File.GetAttributes(operationPath) &
+                         FileAttributes.ReparsePoint) != 0)
+                    {
+                        var reparseCleanup = RemoveStaleReparseOperation(operationPath);
+                        if (reparseCleanup.State == ArchiveCleanupState.Failed)
+                            return reparseCleanup;
+                        continue;
+                    }
+
                     var lockPath = Path.Combine(operationPath, ActiveLockName);
                     if (File.Exists(lockPath))
                     {
@@ -354,9 +419,14 @@ public sealed class ArchiveStager : IArchiveStager
                         }
                     }
 
+                    var stagedFileCleanup = DeleteStagedFile(operationPath);
                     active?.Dispose();
                     active = null;
-                    var cleanup = CleanupOperation(operationPath);
+                    if (stagedFileCleanup is not null)
+                        return stagedFileCleanup;
+                    var cleanup = CleanupOperation(
+                        operationPath,
+                        ownsStagedFile: false);
                     if (cleanup.State == ArchiveCleanupState.Failed)
                         return cleanup;
                 }
@@ -375,6 +445,20 @@ public sealed class ArchiveStager : IArchiveStager
         return new(ArchiveCleanupState.NotNeeded);
     }
 
+    private static ArchiveCleanupResult RemoveStaleReparseOperation(string operationPath)
+    {
+        try
+        {
+            Directory.Delete(operationPath, recursive: false);
+            return new(ArchiveCleanupState.Succeeded);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
     private static void EnsureOperationDirectory(string operationPath)
     {
         if (!Directory.Exists(operationPath))
@@ -383,11 +467,23 @@ public sealed class ArchiveStager : IArchiveStager
             throw new IOException("Archive staging operation folder cannot be a reparse point.");
     }
 
-    private static ArchiveCleanupResult CleanupOperation(string operationPath)
+    private static ArchiveCleanupResult CleanupOperation(
+        string operationPath,
+        FileStream? activeLock = null,
+        bool ownsStagedFile = true)
     {
         if (string.IsNullOrEmpty(operationPath) || !Directory.Exists(operationPath))
+        {
+            activeLock?.Dispose();
             return new(ArchiveCleanupState.Succeeded);
+        }
 
+        ArchiveCleanupResult? failure = null;
+        if (ownsStagedFile)
+            failure = DeleteStagedFile(operationPath);
+        activeLock?.Dispose();
+        if (failure is not null)
+            return failure;
         try
         {
             Directory.Delete(operationPath, recursive: true);
@@ -402,17 +498,22 @@ public sealed class ArchiveStager : IArchiveStager
 
     private static ArchiveCleanupResult CleanupOwnedArtifacts(
         string operationPath,
+        FileStream? activeLock,
         bool ownsActiveLock,
         bool ownsStagedFile)
     {
+        if (ownsStagedFile)
+        {
+            var failure = DeleteStagedFile(operationPath);
+            if (failure is not null)
+            {
+                activeLock?.Dispose();
+                return failure;
+            }
+        }
+        activeLock?.Dispose();
         try
         {
-            if (ownsStagedFile)
-            {
-                string stagedPath = Path.Combine(operationPath, StagedFileName);
-                if (File.Exists(stagedPath))
-                    File.Delete(stagedPath);
-            }
             if (ownsActiveLock)
             {
                 string activeLockPath = Path.Combine(operationPath, ActiveLockName);
@@ -420,6 +521,22 @@ public sealed class ArchiveStager : IArchiveStager
                     File.Delete(activeLockPath);
             }
             return new(ArchiveCleanupState.Succeeded);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
+    private static ArchiveCleanupResult? DeleteStagedFile(string operationPath)
+    {
+        try
+        {
+            string stagedPath = Path.Combine(operationPath, StagedFileName);
+            if (File.Exists(stagedPath))
+                File.Delete(stagedPath);
+            return null;
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
@@ -454,8 +571,18 @@ public sealed class ArchiveStager : IArchiveStager
             {
                 if (CleanupResult.State == ArchiveCleanupState.Succeeded)
                     return CleanupResult;
-                activeLock?.Dispose();
-                activeLock = null;
+                if (activeLock is not null)
+                {
+                    var failure = DeleteStagedFile(operationPath);
+                    if (failure is not null)
+                    {
+                        CleanupResult = failure;
+                        return CleanupResult;
+                    }
+
+                    activeLock.Dispose();
+                    activeLock = null;
+                }
                 CleanupResult = CleanupOperation(operationPath);
                 return CleanupResult;
             }
