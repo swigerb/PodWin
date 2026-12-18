@@ -2509,7 +2509,7 @@ public sealed class LocalizationTests
         var expected = new (string Key, string English)[]
         {
             ("UpdatesTitle.Text", "Direct channel updates"),
-            ("UpdatesDescription.Text", "Stable releases from github.com/swigerb/PodWin. Needs a Velopack installation; unpackaged development builds cannot update."),
+            ("UpdatesDescription.Text", "Checks optional unsigned Direct release assets on GitHub Releases; Microsoft Store is the only supported distribution channel. A Velopack installation is required, and unpackaged development builds cannot update."),
             ("UpdatesCheck.Content", "Check for updates"),
             ("UpdatesCheck.AutomationProperties.Name", "Check for updates on GitHub Releases"),
             ("UpdatesCheck.AccessKey", "U"),
@@ -2793,7 +2793,7 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, and remove volumes from the connected session."),
             ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
@@ -3151,6 +3151,36 @@ public sealed class LocalizationTests
         Assert.Equal(
             "PodWin does not load or run Compose files. It is not a Docker Engine client.",
             resources["AboutNotesComposeBody.Text"]);
+    }
+
+    [Theory]
+    [InlineData("en-US", "ordinary Run", "only supported distribution channel",
+        "optional unsigned Direct", "unused volumes")]
+    [InlineData("de-DE", "reguläres Ausführen", "einzige unterstützte Vertriebskanal",
+        "optionale unsignierte Direct", "nicht verwendete Volumes")]
+    [InlineData("es-ES", "ejecución normal", "único canal de distribución compatible",
+        "archivos opcionales de versiones Direct sin firmar", "volúmenes sin usar")]
+    [InlineData("fr-FR", "exécution normale de conteneurs", "seul canal de distribution pris en charge",
+        "ressources de versions Direct non signées et facultatives", "volumes inutilisés")]
+    [InlineData("ja-JP", "通常のコンテナー実行", "唯一サポートされている配布チャネル",
+        "オプションの未署名 Direct", "使用されていないボリューム")]
+    public void CurrentProductClaimsStayAccurateInEveryLocale(
+        string locale, string runPhrase, string supportedChannelPhrase,
+        string optionalDirectPhrase, string staleVolumePhrase)
+    {
+        var values = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+
+        Assert.Contains("ARM64", values["AboutNotesArchitectureBody.Text"],
+            StringComparison.Ordinal);
+        Assert.Contains(runPhrase, values["AboutNotesArchitectureBody.Text"],
+            StringComparison.Ordinal);
+        Assert.Contains(supportedChannelPhrase, values["AboutNotesUpdatesBody.Text"],
+            StringComparison.Ordinal);
+        Assert.Contains(optionalDirectPhrase, values["UpdatesDescription.Text"],
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(staleVolumePhrase, values["ShellDescriptionVolumes"],
+            StringComparison.Ordinal);
     }
 
     [Fact]

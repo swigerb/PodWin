@@ -1892,7 +1892,7 @@
     <value>Inspeccione las imágenes de la sesión conectada.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Examine el inventario y los detalles de los volúmenes, y elimine los volúmenes sin usar de la sesión conectada.</value>
+    <value>Examine el inventario y los detalles de los volúmenes, y quite volúmenes de la sesión conectada.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
     <value>Inspeccione las redes de una sesión propia.</value>
@@ -2792,7 +2792,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Requisitos del sistema</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct requiere Windows 11 22H2 o posterior. El paquete de Store requiere Windows 11 24H2 (compilación 26100) o posterior en equipos x64 o ARM64. PodWin se ejecuta en x64 y ARM64. La verificación práctica abarca x64 y un dispositivo ARM64 (compilación 28000 de Windows, WSLc 3.1.0; crear contenedor, extraer imagen, inspeccionar, registros, estadísticas, eventos, detener, eliminar, quitar imagen y Agent Sandbox). Las compilaciones más recientes de Windows se ejecutan con un aviso informativo. La prueba de sandbox con personas sigue limitada a x64.</value>
+    <value>Direct requiere Windows 11 22H2 o posterior. El paquete de Store requiere Windows 11 24H2 (compilación 26100) o posterior en equipos x64 o ARM64. PodWin se ejecuta en x64 y ARM64. La verificación práctica abarca x64 y un dispositivo ARM64 (compilación 28000 de Windows, WSLc 3.1.0; crear contenedor, extraer imagen, inspeccionar, registros, estadísticas, eventos, detener, eliminar, quitar imagen, Agent Sandbox y ejecución normal). Las compilaciones más recientes de Windows se ejecutan con un aviso informativo. La prueba de sandbox con personas sigue limitada a x64.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Activación del runtime</value>
@@ -2822,7 +2822,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Actualizaciones de Direct y fuente de versiones</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>Las versiones estables proceden de github.com/swigerb/PodWin y requieren una instalación de Velopack. El repositorio privado y la fuente sin publicar siguen siendo requisitos previos para la publicación.</value>
+    <value>Microsoft Store es el único canal de distribución compatible. Los archivos Setup y Portable de Direct sin firmar en GitHub Releases son opcionales. Los manifiestos comunitarios de WinGet están retirados. Las actualizaciones Direct requieren una instalación de Velopack.</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>Apariencia</value>
@@ -2891,7 +2891,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Actualizaciones del canal Direct</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>Versiones estables de github.com/swigerb/PodWin. Necesita una instalación de Velopack; las compilaciones de desarrollo sin empaquetar no se pueden actualizar.</value>
+    <value>Comprueba los archivos opcionales de versiones Direct sin firmar en GitHub Releases; Microsoft Store es el único canal de distribución compatible. Se requiere una instalación de Velopack, y las compilaciones de desarrollo sin empaquetar no se pueden actualizar.</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>Buscar actualizaciones</value>
