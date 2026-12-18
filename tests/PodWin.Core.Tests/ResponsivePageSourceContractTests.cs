@@ -519,6 +519,10 @@ public sealed class ResponsivePageSourceContractTests
         var narrowSetters = narrow.Descendants(ui + "Setter").ToDictionary(
             setter => (string?)setter.Attribute("Target") ?? string.Empty,
             setter => (string?)setter.Attribute("Value") ?? string.Empty);
+        var resources = XDocument.Parse(
+            SourceTree.Read(@"src\PodWin.App\Styles\DesignResources.xaml"));
+        Assert.DoesNotContain(resources.Descendants(xaml + "Double"),
+            resource => (string?)resource.Attribute(xaml + "Key") == "PodWinCommandControlHeight");
         Assert.Equal(
             new Dictionary<string, string>
             {
@@ -527,8 +531,8 @@ public sealed class ResponsivePageSourceContractTests
                 ["ContainerOnlyRunning.(Grid.Row)"] = "1",
                 ["ContainerOnlyRunning.(Grid.Column)"] = "0",
                 ["ContainerSort.(Grid.Row)"] = "1",
-                ["ContainerSort.(Grid.Column)"] = "1",
-                ["ContainerSort.(Grid.ColumnSpan)"] = "3",
+                ["ContainerSort.(Grid.Column)"] = "3",
+                ["ContainerSort.(Grid.ColumnSpan)"] = "1",
                 ["ContainerSort.HorizontalAlignment"] = "Right",
                 ["ContainerResourceUsageActions.(Grid.Row)"] = "2",
                 ["ContainerResourceUsageActions.(Grid.Column)"] = "0",
