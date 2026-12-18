@@ -3225,6 +3225,26 @@ public sealed class OwnedSessionTests
     }
 
     [Fact]
+    public async Task UnexpectedCapabilityProbeExceptionRefusesCreateBeforeStorageAndOwnerCreation()
+    {
+        var storage = new Storage();
+        var probeFailure = new InvalidOperationException("synthetic probe failure");
+        var factory = new Factory { CapabilityRefusal = probeFailure };
+        await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CreateAsync(Request, Request, CancellationToken.None));
+
+        Assert.Same(probeFailure, failure);
+        Assert.Equal(0, storage.Calls);
+        Assert.Equal(0, storage.OpenCalls);
+        Assert.Equal(1, factory.EnsureCalls);
+        Assert.Null(factory.Settings);
+        Assert.Empty(factory.Owner.Calls);
+        Assert.Null(service.Lifecycle);
+    }
+
+    [Fact]
     public async Task CapabilityRefusalIsReportedAsNotQualifiedNeverAsAnUnknownOutcome()
     {
         var storage = new Storage();
