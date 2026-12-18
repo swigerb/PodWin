@@ -23,6 +23,20 @@ the exact ``https://github.com/<owner>/<repo>`` form. Builds reject other
 schemes, hosts, query strings, trailing slashes, and nested paths. Store
 packages exclude Velopack and do not use this property.
 
+Curated release notes
+--------------------
+
+Keep the user-facing notes for each version in
+``release-notes\<version>.md``. This root directory is a release input, separate
+from the reStructuredText documentation under ``docs``. The tagged commit must
+contain that exact version file and it must not be empty. The release workflow
+fails clearly when either check fails.
+
+``release.yml`` copies the curated file without rewriting it to the Velopack
+release-notes input, so the per-RID notes artifacts and Direct package metadata
+match the checked-in text. The draft job reuses that text and appends the
+generated Store package validation evidence.
+
 Update-manifest signing and SmartScreen
 ---------------------------------------
 
@@ -108,8 +122,10 @@ checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, signs and re-verifies both
 channel manifests, and creates one draft release. It never publishes.
 
 Review the draft, its checksums, signed manifests, notes, provenance state, and
-both architectures. Then publish it manually in the GitHub UI. Do not rerun or
-upload over an already-published release.
+both architectures. The draft body starts with ``release-notes\<version>.md``
+and then contains the generated Store package validation block. Then publish it
+manually in the GitHub UI. Do not rerun or upload over an already-published
+release.
 
 Verify the download and updater
 -------------------------------

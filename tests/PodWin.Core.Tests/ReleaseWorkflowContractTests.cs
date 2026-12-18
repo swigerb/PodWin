@@ -53,6 +53,66 @@ public sealed class ReleaseWorkflowContractTests
     public void ReleaseWorkflowGatesTheSmokeFixture() => AssertSmokeGateBeforePack(Release());
 
     [Fact]
+    public void ReleaseWorkflowUsesVersionedCuratedNotesForVelopackAndDraft()
+    {
+        var text = Release();
+
+        AssertCuratedReleaseNotesContract(text);
+        Assert.Contains("--releaseNotes artifacts\\release-notes.md", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "-InputNotesFile (Join-Path $root 'release-notes-win-x64.md')",
+            text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("## Recent changes", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("release candidate", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("git --no-pager log", text, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("empty")]
+    [InlineData("copy")]
+    public void ReleaseNotesContractRejectsMissingCuratedNotesGuards(string mutation)
+    {
+        var text = Release();
+        var mutated = mutation switch
+        {
+            "missing" => text.Replace(
+                "if (-not (Test-Path -LiteralPath $curatedNotesPath -PathType Leaf))",
+                "if ($false)",
+                StringComparison.Ordinal),
+            "empty" => text.Replace(
+                "if ([string]::IsNullOrWhiteSpace($curatedNotes))",
+                "if ($false)",
+                StringComparison.Ordinal),
+            "copy" => text.Replace(
+                "Copy-Item -LiteralPath $curatedNotesPath -Destination artifacts\\release-notes.md",
+                "Write-Output 'generated notes'",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation)),
+        };
+
+        Assert.NotEqual(text, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCuratedReleaseNotesContract(mutated));
+    }
+
+    [Fact]
+    public void CuratedReleaseNotesHaveA150ExampleWithoutGeneratedValidation()
+    {
+        var notes = File.ReadAllText(
+                Path.Combine(SourceTree.Root(), "release-notes", "1.5.0.md"))
+            .ReplaceLineEndings("\n");
+
+        Assert.StartsWith("# PodWin 1.5.0\n", notes, StringComparison.Ordinal);
+        Assert.Contains("## What's new", notes, StringComparison.Ordinal);
+        Assert.Contains("## What was fixed", notes, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "## Store package validation",
+            notes,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ReleaseBuildsNativeDirectAndStoreOutputs()
     {
         var text = Release();
@@ -63,6 +123,32 @@ public sealed class ReleaseWorkflowContractTests
         Assert.Contains("runner: windows-11-vs2026-arm", text, StringComparison.Ordinal);
         Assert.Contains("PodWin.msixupload", text, StringComparison.Ordinal);
         Assert.Contains("SHA256SUMS-$env:RID.txt", text, StringComparison.Ordinal);
+    }
+
+    private static void AssertCuratedReleaseNotesContract(string text)
+    {
+        Assert.Contains(
+            "$curatedNotesPath = \"release-notes\\$env:VERSION.md\"",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if (-not (Test-Path -LiteralPath $curatedNotesPath -PathType Leaf))",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains("Missing curated release notes:", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "$curatedNotes = Get-Content -LiteralPath $curatedNotesPath -Raw",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "if ([string]::IsNullOrWhiteSpace($curatedNotes))",
+            text,
+            StringComparison.Ordinal);
+        Assert.Contains("Curated release notes are empty:", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "Copy-Item -LiteralPath $curatedNotesPath -Destination artifacts\\release-notes.md",
+            text,
+            StringComparison.Ordinal);
     }
 
     [Fact]
