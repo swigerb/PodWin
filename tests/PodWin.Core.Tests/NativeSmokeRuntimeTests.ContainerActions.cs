@@ -63,6 +63,34 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task ContainerActionsStatusUsesTheLocalizedResourcePattern()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+        ["Assert-ContainerActions"],
+        """
+        $function = (Get-Command Assert-ContainerActions).ScriptBlock.Ast
+        $calls = @($function.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -ceq 'Assert-SessionStatusName'
+        }, $true))
+        if ($calls.Count -ne 1) {
+            throw "Expected one container-actions status assertion; found $($calls.Count)."
+        }
+        $argument = $calls[0].CommandElements[1]
+        if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+            throw 'The container-actions status assertion must not use a literal.'
+        }
+        if (-not $argument.Extent.Text.Contains("Get-ResourceValue 'SessionStatusConnected'") -or
+            -not $argument.Extent.Text.Contains('Get-ExpectedUiText')) {
+            throw "Container-actions status is not resource-derived: $($argument.Extent.Text)"
+        }
+        """);
+
+        Assert.True(run.ExitCode == 0, $"Container-actions localized status failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
     public async Task ContainerStartScenarioCountsOneStartAndRefreshObservesRunning()
     {
         var fake = NativeSmokeRuntime.FromArguments(

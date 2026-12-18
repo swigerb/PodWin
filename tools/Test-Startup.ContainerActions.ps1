@@ -99,7 +99,7 @@ function Assert-ContainerActions {
     Invoke-Button 'PrimaryButton'
     $trace = $connectedTrace
     Assert-Calls 2 $trace
-    Assert-SessionStatusName 'Connected · UI smoke'
+    Assert-SessionStatusName ((Get-ExpectedUiText (Get-ResourceValue 'SessionStatusConnected')) -f 'UI smoke')
     $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
         'connection confirmation to finish closing'
     Start-Sleep -Milliseconds 250
