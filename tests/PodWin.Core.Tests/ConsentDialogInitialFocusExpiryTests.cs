@@ -5,9 +5,10 @@ namespace PodWin.Core.Tests;
 public sealed class ConsentDialogInitialFocusExpiryTests
 {
     [Fact]
-    public void MissingButtonDetachesAtTheAbsoluteExpiry()
+    public void MissingButtonWaitsBeyondTheOldExpiryAndFocusesWhenItAppears()
     {
-        var elapsed = TimeSpan.Zero;
+        var elapsed = ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry +
+            TimeSpan.FromTicks(1);
         var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
         tracker.Opened();
 
@@ -15,16 +16,26 @@ public sealed class ConsentDialogInitialFocusExpiryTests
             ConsentDialogInitialFocusAction.Wait,
             tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: false));
 
-        elapsed = ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry -
-            TimeSpan.FromTicks(1);
         Assert.Equal(
-            ConsentDialogInitialFocusAction.Wait,
-            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: false));
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
+    }
 
-        elapsed += TimeSpan.FromTicks(1);
+    [Fact]
+    public void FirstCloseFocusStartsANewExpiryWindow()
+    {
+        var elapsed = ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry +
+            TimeSpan.FromTicks(1);
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+
         Assert.Equal(
-            ConsentDialogInitialFocusAction.Detach,
-            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: false));
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
+
+        elapsed += ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry;
         Assert.Equal(
             ConsentDialogInitialFocusAction.Detach,
             tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
@@ -46,7 +57,7 @@ public sealed class ConsentDialogInitialFocusExpiryTests
     }
 
     [Fact]
-    public void ButtonAppearingAfterExpiryIsNeverFocused()
+    public void ButtonAppearingAfterTheOldExpiryIsFocused()
     {
         var elapsed = ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry +
             TimeSpan.FromTicks(1);
@@ -54,8 +65,9 @@ public sealed class ConsentDialogInitialFocusExpiryTests
         tracker.Opened();
 
         Assert.Equal(
-            ConsentDialogInitialFocusAction.Detach,
+            ConsentDialogInitialFocusAction.FocusClose,
             tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
     }
 
     [Fact]
@@ -71,10 +83,14 @@ public sealed class ConsentDialogInitialFocusExpiryTests
     }
 
     [Fact]
-    public void TimerExpiryDetachesWithoutAnotherClockedPass()
+    public void TimerExpiryAfterFirstCloseFocusDetaches()
     {
         var tracker = new ConsentDialogInitialFocusTracker(() => TimeSpan.Zero);
         tracker.Opened();
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
         tracker.Expire();
 
         Assert.Equal(
@@ -83,14 +99,112 @@ public sealed class ConsentDialogInitialFocusExpiryTests
     }
 
     [Fact]
-    public void StalledFirstAttemptStopsAtTheAbsoluteExpiry()
+    public void ReobservingCloseDoesNotRestartTheFirstFocusSettlingWindow()
+    {
+        var elapsed = TimeSpan.Zero;
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Close, closeButtonAvailable: true));
+
+        elapsed += TimeSpan.FromMilliseconds(700);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Close, closeButtonAvailable: true));
+
+        elapsed += TimeSpan.FromMilliseconds(100);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Detach,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+    }
+
+    [Fact]
+    public void TimerExpiryBeforeFirstCloseFocusDoesNotStopTheInitialFocus()
+    {
+        var tracker = new ConsentDialogInitialFocusTracker(() => TimeSpan.Zero);
+        tracker.Opened();
+        tracker.Expire();
+
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
+    }
+
+    [Fact]
+    public void ExpiryTimerArmsOnceAndOnlyAfterFirstCloseFocus()
+    {
+        var tracker = new ConsentDialogInitialFocusTracker(() => TimeSpan.Zero);
+        tracker.Opened();
+
+        Assert.False(tracker.TryStartExpiryTimer());
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.TryStartExpiryTimer());
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
+        Assert.True(tracker.TryStartExpiryTimer());
+        Assert.False(tracker.TryStartExpiryTimer());
+    }
+
+    [Fact]
+    public void StalledFirstAttemptRemainsEligibleAtTheOldAbsoluteExpiry()
     {
         var elapsed = ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow * 4;
 
-        Assert.False(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
+        Assert.True(ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
             opened: true, closing: false, closed: false, canceled: false,
             userInteracted: false, focusAssertions: 0,
             ConsentDialogFocus.Content, elapsed,
             closeWasFocusedOnce: false));
+    }
+
+    [Fact]
+    public void InitialFocusSafetyCapStopsAnUnfocusedDialogAfterThirtySeconds()
+    {
+        var elapsed = TimeSpan.FromSeconds(30) - TimeSpan.FromTicks(1);
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: false));
+
+        elapsed += TimeSpan.FromTicks(1);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Detach,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+    }
+
+    [Fact]
+    public void InitialFocusSafetyCapAllowsCloseToAppearAfterTenSeconds()
+    {
+        var elapsed = TimeSpan.FromSeconds(10);
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+    }
+
+    [Fact]
+    public void NarratorFooterFocusAfterCloseIsRespected()
+    {
+        var elapsed = ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry +
+            TimeSpan.FromTicks(1);
+        var tracker = new ConsentDialogInitialFocusTracker(() => elapsed);
+        tracker.Opened();
+
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.FocusClose,
+            tracker.Advance(ConsentDialogFocus.Content, closeButtonAvailable: true));
+        Assert.False(tracker.CompleteFocusAttempt(focused: true));
+
+        elapsed += TimeSpan.FromMilliseconds(100);
+        Assert.Equal(
+            ConsentDialogInitialFocusAction.Wait,
+            tracker.Advance(ConsentDialogFocus.Footer, closeButtonAvailable: true));
     }
 }

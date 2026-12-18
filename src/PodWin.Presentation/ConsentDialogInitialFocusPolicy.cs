@@ -16,6 +16,7 @@ public static class ConsentDialogInitialFocusPolicy
     public static readonly TimeSpan InitialFocusSettlingWindow = TimeSpan.FromMilliseconds(750);
     public static readonly TimeSpan AbsoluteFocusExpiry =
         TimeSpan.FromTicks(InitialFocusSettlingWindow.Ticks * 4);
+    public static readonly TimeSpan InitialFocusSafetyExpiry = TimeSpan.FromSeconds(30);
 
     public static bool ShouldMoveToClose(
         bool opened, bool closing, bool closed, bool canceled, bool userInteracted,
@@ -23,7 +24,9 @@ public static class ConsentDialogInitialFocusPolicy
         bool closeWasFocusedOnce) =>
         opened && !closing && !closed && !canceled && !userInteracted &&
         elapsedSinceOpened >= TimeSpan.Zero &&
-        elapsedSinceOpened < AbsoluteFocusExpiry &&
+        (closeWasFocusedOnce
+            ? elapsedSinceOpened < AbsoluteFocusExpiry
+            : elapsedSinceOpened < InitialFocusSafetyExpiry) &&
         (focusAssertions == 0 && !closeWasFocusedOnce ||
          elapsedSinceOpened <= InitialFocusSettlingWindow) &&
         focusAssertions < MaximumFocusAssertions &&
@@ -35,7 +38,9 @@ public static class ConsentDialogInitialFocusPolicy
         int focusAssertions, TimeSpan elapsedSinceOpened, bool closeWasFocusedOnce) =>
         closing || closed || canceled || userInteracted ||
         focusAssertions >= MaximumFocusAssertions ||
-        opened && (elapsedSinceOpened >= AbsoluteFocusExpiry ||
+        opened && ((closeWasFocusedOnce
+                       ? elapsedSinceOpened >= AbsoluteFocusExpiry
+                       : elapsedSinceOpened >= InitialFocusSafetyExpiry) ||
                    elapsedSinceOpened > InitialFocusSettlingWindow &&
                    (focusAssertions != 0 || closeWasFocusedOnce));
 }

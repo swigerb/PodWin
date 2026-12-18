@@ -15,8 +15,10 @@ public sealed class ConsentDialogInitialFocusTracker(Func<TimeSpan> elapsedSince
     private bool closed;
     private bool userInteracted;
     private bool closeWasFocusedOnce;
+    private bool expiryTimerStarted;
     private bool expired;
     private bool detached;
+    private TimeSpan? closeFocusedAt;
     private int focusAssertions;
     private int canceled;
 
@@ -30,7 +32,11 @@ public sealed class ConsentDialogInitialFocusTracker(Func<TimeSpan> elapsedSince
 
     public void Canceled() => Interlocked.Exchange(ref canceled, 1);
 
-    public void Expire() => expired = true;
+    public void Expire()
+    {
+        if (closeWasFocusedOnce)
+            expired = true;
+    }
 
     public ConsentDialogInitialFocusAction Advance(
         ConsentDialogFocus focus, bool closeButtonAvailable)
@@ -38,18 +44,22 @@ public sealed class ConsentDialogInitialFocusTracker(Func<TimeSpan> elapsedSince
         if (detached || expired)
             return ConsentDialogInitialFocusAction.Detach;
 
-        if (focus == ConsentDialogFocus.Close)
-            closeWasFocusedOnce = true;
-
         var elapsed = opened ? elapsedSinceOpened() : TimeSpan.Zero;
+        if (focus == ConsentDialogFocus.Close)
+            RecordCloseFocus(elapsed);
+        var policyElapsed = closeFocusedAt is { } closeElapsed
+            ? elapsed - closeElapsed
+            : elapsed;
+        if (policyElapsed < TimeSpan.Zero)
+            policyElapsed = TimeSpan.Zero;
         var wasCanceled = Volatile.Read(ref canceled) != 0;
         if (!ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
                 opened, closing, closed, wasCanceled, userInteracted,
-                focusAssertions, focus, elapsed, closeWasFocusedOnce))
+                focusAssertions, focus, policyElapsed, closeWasFocusedOnce))
         {
             if (!ConsentDialogInitialFocusPolicy.ShouldDetach(
                     opened, closing, closed, wasCanceled, userInteracted,
-                    focusAssertions, elapsed, closeWasFocusedOnce))
+                    focusAssertions, policyElapsed, closeWasFocusedOnce))
                 return ConsentDialogInitialFocusAction.Wait;
 
             detached = true;
@@ -66,12 +76,28 @@ public sealed class ConsentDialogInitialFocusTracker(Func<TimeSpan> elapsedSince
     public bool CompleteFocusAttempt(bool focused)
     {
         if (focused)
-            closeWasFocusedOnce = true;
+            RecordCloseFocus(opened ? elapsedSinceOpened() : TimeSpan.Zero);
 
         if (focusAssertions < ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
             return false;
 
         detached = true;
         return true;
+    }
+
+    public bool TryStartExpiryTimer()
+    {
+        if (!closeWasFocusedOnce || expiryTimerStarted)
+            return false;
+
+        expiryTimerStarted = true;
+        return true;
+    }
+
+    private void RecordCloseFocus(TimeSpan elapsed)
+    {
+        if (!closeWasFocusedOnce)
+            closeFocusedAt = elapsed;
+        closeWasFocusedOnce = true;
     }
 }

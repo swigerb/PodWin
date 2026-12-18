@@ -28,6 +28,32 @@ public sealed class ConsentDialogContractTests
     }
 
     [Fact]
+    public void InitialFocusExpiryStartsOnlyAfterCloseReceivesFocus()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var opened = ExtractMethodBody(source,
+            "private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)");
+        var attempt = ExtractMethodBody(source, "private void Attempt()");
+
+        Assert.DoesNotContain("expiryTimer.Start();", opened);
+        var complete = attempt.IndexOf(
+            "CompleteFocusAttempt(", StringComparison.Ordinal);
+        var timerAfterComplete = attempt.IndexOf(
+            "StartExpiryTimerIfNeeded();", complete, StringComparison.Ordinal);
+        Assert.True(complete >= 0 && timerAfterComplete > complete);
+    }
+
+    [Fact]
+    public void InitialFocusDetachStopsAndUnsubscribesExpiryTimer()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var detach = ExtractMethodBody(source, "private void Detach()");
+
+        Assert.Contains("expiryTimer.Stop();", detach);
+        Assert.Contains("expiryTimer.Tick -= ExpiryTimer_Tick;", detach);
+    }
+
+    [Fact]
     public void PresenterReassertsLateInitialFocusWithoutStealingUserInput()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
@@ -38,7 +64,7 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("Dialog_PreviewKeyDown", source);
         Assert.Contains("Dialog_PointerPressed", source);
         Assert.Contains("ConsentDialogInitialFocusTracker", source);
-        Assert.Contains("switch (focusTracker.Advance(", source);
+        Assert.Contains("var action = focusTracker.Advance(", source);
         Assert.Contains("case ConsentDialogInitialFocusAction.Detach:", source);
         var tracker = SourceTree.Read(
             @"src\PodWin.Presentation\ConsentDialogInitialFocusTracker.cs");

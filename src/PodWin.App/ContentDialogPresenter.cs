@@ -217,7 +217,6 @@ internal static class ContentDialogPresenter
         {
             openedAtTimestamp = Stopwatch.GetTimestamp();
             focusTracker.Opened();
-            expiryTimer.Start();
             QueueAttempt();
         }
 
@@ -269,7 +268,9 @@ internal static class ContentDialogPresenter
 
             var focus = ClassifyFocus(current);
             var closeButton = FindCloseButton(current);
-            switch (focusTracker.Advance(focus, closeButton is not null))
+            var action = focusTracker.Advance(focus, closeButton is not null);
+            StartExpiryTimerIfNeeded();
+            switch (action)
             {
                 case ConsentDialogInitialFocusAction.Detach:
                     Detach();
@@ -277,12 +278,22 @@ internal static class ContentDialogPresenter
                 case ConsentDialogInitialFocusAction.Wait:
                     return;
                 case ConsentDialogInitialFocusAction.FocusClose:
-                    if (closeButton is not null &&
-                        focusTracker.CompleteFocusAttempt(
-                            closeButton.Focus(FocusState.Programmatic)))
-                        Detach();
+                    if (closeButton is not null)
+                    {
+                        bool detach = focusTracker.CompleteFocusAttempt(
+                            closeButton.Focus(FocusState.Programmatic));
+                        StartExpiryTimerIfNeeded();
+                        if (detach)
+                            Detach();
+                    }
                     return;
             }
+        }
+
+        private void StartExpiryTimerIfNeeded()
+        {
+            if (focusTracker.TryStartExpiryTimer())
+                expiryTimer.Start();
         }
 
         private void Detach()
