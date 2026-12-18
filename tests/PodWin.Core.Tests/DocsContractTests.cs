@@ -1171,6 +1171,20 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void OneSixReleaseNotesNameTheCancelButtonForDialogFocus()
+    {
+        var notes = Read("release-notes", "1.6.0.md").Replace("\r\n", "\n");
+        Assert.Contains(
+            "Consent dialogs stop trying to move focus to Cancel three seconds after Cancel first receives focus",
+            notes, StringComparison.Ordinal);
+        Assert.Contains(
+            "now open with keyboard focus on Cancel, the safe default, instead of sometimes landing on the scrollable dialog text (#305, #317)",
+            notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("focus on Close", notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("focus to Close", notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LocalizedStoreSubmissionsMatchCanonicalStoreFacts()
     {
         var canonical = Read("docs", "distribution", "store-listing.md");
@@ -1201,6 +1215,24 @@ public sealed class DocsContractTests
                 $"{locale}.md What's new must not be empty.");
             Assert.True(whatsNew.Length <= 1500,
                 $"{locale}.md What's new exceeds 1,500 characters.");
+            // The dialogs' Close-role button is labeled with ShellDialogCancel (Cancel, Abbrechen, ...).
+            var (consentFocusFact, closeFocusFact, staleLabel) = locale switch
+            {
+                "en-US" => ("stop moving focus to Cancel three seconds after first focusing it",
+                    "now open with keyboard focus on Cancel", "Close"),
+                "de-DE" => ("nicht erneut auf Abbrechen, nachdem",
+                    "öffnen sich jetzt mit dem Tastaturfokus auf Abbrechen", "Schließen"),
+                "es-ES" => ("dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar",
+                    "ahora se abren con el foco del teclado en Cancelar", "Cerrar"),
+                "fr-FR" => ("cessent de déplacer le focus vers Annuler trois secondes après qu’Annuler a reçu",
+                    "s’ouvrent désormais avec le focus clavier sur Annuler", "Fermer"),
+                "ja-JP" => ("キャンセルボタンが初めてフォーカスを受けてから3秒後には、キャンセルボタンへフォーカスを移動しなくなります",
+                    "キャンセルボタンにキーボードフォーカスがある状態で開くようになりました", "閉じる"),
+                _ => throw new InvalidOperationException(locale)
+            };
+            Assert.Contains(consentFocusFact, whatsNew, StringComparison.Ordinal);
+            Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
+            Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
             foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "26200", "26300",
                          "3.0.3", "3.0.4", "3.0.5" })
             {
@@ -2037,7 +2069,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 725 | 1,500 characters |",
+            "| What's new | 864 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -2179,7 +2211,7 @@ public sealed class DocsContractTests
             features,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Consent dialogs stop moving focus to Close three seconds after first focusing it",
+            "Consent dialogs stop moving focus to Cancel three seconds after first focusing it",
             whatsNew,
             StringComparison.Ordinal);
         Assert.Contains(
