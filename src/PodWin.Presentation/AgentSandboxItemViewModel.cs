@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PodWin.Core;
 using PodWin.Core.Contracts;
 
 namespace PodWin.Presentation;
@@ -16,16 +17,17 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     private IReadOnlyList<string> captionFacts = [];
 
     public AgentSandboxItemViewModel(SandboxInstance instance, bool? isExecuting, SandboxConfig? config,
-        AgentSandboxesViewModel parent, long? outputBytesUsed = null)
+        AgentSandboxesViewModel parent, long? outputBytesUsed = null,
+        SandboxNetworkStatus? networkStatus = null)
     {
         this.parent = parent;
         Id = instance.Id;
         ContainerId = instance.ContainerId;
-        Update(instance, isExecuting, config, outputBytesUsed);
+        Update(instance, isExecuting, config, outputBytesUsed, networkStatus);
     }
 
     internal void Update(SandboxInstance instance, bool? isExecuting, SandboxConfig? config,
-        long? outputBytesUsed = null)
+        long? outputBytesUsed = null, SandboxNetworkStatus? networkStatus = null)
     {
         var strings = parent.Strings;
         expiresAt = instance.ExpiresAt;
@@ -59,6 +61,7 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
             Policy = FormatPolicy(strings, config.NetworkPolicy.AllowedHosts, truncateHosts: false);
             CaptionToolTip = Policy;
         }
+        NetworkStatus = networkStatus;
 
         var facts = new List<string>(4);
         if (isExecuting == true)
@@ -178,6 +181,8 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public partial string Tokens { get; private set; } = "";
     [ObservableProperty]
     public partial string Busy { get; private set; } = "";
+    [ObservableProperty]
+    public partial SandboxNetworkStatus? NetworkStatus { get; private set; }
     [ObservableProperty]
     public partial string Policy { get; private set; } = "";
     [ObservableProperty]

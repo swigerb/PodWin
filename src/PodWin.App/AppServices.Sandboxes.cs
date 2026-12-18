@@ -37,13 +37,12 @@ internal static partial class AppServices
         services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<ISandboxAuthorizer>(provider => provider.GetRequiredService<AgentSandboxConsent>());
-        services.AddSingleton<ISandboxNetworkEnforcer>(_ => new NetworkPolicyEnforcer(
-            static () => SandboxEgressFeature.IsEnabled,
+        services.AddSandboxNetworkPolicyEnforcer(
             static policy => new SandboxEgressLease(policy, new EgressServices(
                 new SystemEgressResolver(),
                 new SocketEgressConnector(),
                 new SystemLocalAddressSource(),
-                TimeProvider.System))));
+                TimeProvider.System)));
         services.AddSingleton<ISandboxTokenMeter, AbsentSandboxTokenMeter>();
         services.AddSingleton<ISandboxReclaimer, VhdxReclaimer>();
         services.AddSingleton<SandboxRuntimeServices>();

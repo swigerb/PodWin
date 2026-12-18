@@ -319,11 +319,12 @@ public sealed partial class AgentSandboxesViewModel(
                     var busy = activity?.IsExecuting(item.Id);
                     var config = activity?.GetConfiguration(item.Id);
                     var outputBytesUsed = activity?.GetOutputBytesUsed(item.Id);
+                    var networkStatus = activity?.GetNetworkStatus(item.Id);
                     var row = Items.SingleOrDefault(existing => existing.Id == item.Id);
                     if (row is null)
-                        Items.Add(new(item, busy, config, this, outputBytesUsed));
+                        Items.Add(new(item, busy, config, this, outputBytesUsed, networkStatus));
                     else
-                        row.Update(item, busy, config, outputBytesUsed);
+                        row.Update(item, busy, config, outputBytesUsed, networkStatus);
                 }
                 IsStale = false;
                 IsEmpty = Items.Count == 0;

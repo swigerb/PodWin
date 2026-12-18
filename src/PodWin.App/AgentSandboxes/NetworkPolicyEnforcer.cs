@@ -1,5 +1,7 @@
+using Microsoft.Extensions.DependencyInjection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.Core.Egress;
 
 namespace PodWin.App.AgentSandboxes;
 
@@ -47,5 +49,20 @@ internal sealed class NetworkPolicyEnforcer : ISandboxNetworkEnforcer
     private sealed class DenyAllLease : ISandboxNetworkEnforcementLease
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+}
+
+internal static class NetworkPolicyEnforcerComposition
+{
+    public static IServiceCollection AddSandboxNetworkPolicyEnforcer(
+        this IServiceCollection services,
+        Func<NetworkPolicy, ISandboxNetworkEnforcementLease> acquireLease)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(acquireLease);
+        return services.AddSingleton<ISandboxNetworkEnforcer>(
+            _ => new NetworkPolicyEnforcer(
+                static () => SandboxEgressFeature.IsEnabled,
+                acquireLease));
     }
 }

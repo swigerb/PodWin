@@ -1,13 +1,26 @@
 using System.Net;
-using PodWin.Core.Egress;
+using Microsoft.Extensions.DependencyInjection;
 using PodWin.App.AgentSandboxes;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.Core.Egress;
 
 namespace PodWin.Core.Tests;
 
 public sealed class NetworkPolicyEnforcerTests
 {
+    [Fact]
+    public async Task ParameterlessConstructorKeepsNonEmptyPolicyUnavailable()
+    {
+        var enforcer = new NetworkPolicyEnforcer();
+        var policy = new NetworkPolicy(["example.test"]);
+
+        Assert.True(enforcer.CanEnforce(new NetworkPolicy([])));
+        Assert.False(enforcer.CanEnforce(policy));
+        await Assert.ThrowsAsync<SandboxCapabilityUnavailableException>(
+            () => enforcer.EnforceAsync(policy, CancellationToken.None));
+    }
+
     [Fact]
     public void CanEnforceUsesOnlyTheInjectedAvailabilityPredicateForNonEmptyPolicies()
     {
@@ -87,14 +100,17 @@ public sealed class NetworkPolicyEnforcerTests
             "src", "PodWin.App", "AppServices.Sandboxes.cs");
         string composition = File.ReadAllText(path).ReplaceLineEndings("\n");
 
-        Assert.Contains(
-            "new NetworkPolicyEnforcer(\n" +
-            "            static () => SandboxEgressFeature.IsEnabled,",
-            composition,
-            StringComparison.Ordinal);
+        var services = new ServiceCollection();
+        services.AddSandboxNetworkPolicyEnforcer(_ => new RecordingLease());
+        using var provider = services.BuildServiceProvider();
+        var enforcer = provider.GetRequiredService<ISandboxNetworkEnforcer>();
+
+        Assert.False(enforcer.CanEnforce(new NetworkPolicy(["example.test"])));
+        Assert.Equal(1, composition.Split(
+            "services.AddSandboxNetworkPolicyEnforcer(",
+            StringSplitOptions.None).Length - 1);
         Assert.DoesNotContain(
-            "new NetworkPolicyEnforcer(\n" +
-            "            static () => true)",
+            "AddSingleton<ISandboxNetworkEnforcer",
             composition,
             StringComparison.Ordinal);
     }

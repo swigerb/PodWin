@@ -50,6 +50,12 @@ public sealed class WslcSandboxManager(
             return registry.TryGetValue(id, out var record) ? record.OutputBytesUsed : null;
     }
 
+    public SandboxNetworkStatus? GetNetworkStatus(Guid id)
+    {
+        lock (registryLock)
+            return registry.TryGetValue(id, out var record) ? record.NetworkStatus : null;
+    }
+
     public async Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
         => await CreateCoreAsync(
             config,
@@ -133,7 +139,17 @@ public sealed class WslcSandboxManager(
                     lock (registryLock)
                     {
                         ValidateCreate(expiresAt, cancellation.Token);
-                        creation = lease.Owner.CreateContainerAsync(config, cancellation.Token);
+                        if (resources.Network is SandboxEgressLease egress)
+                        {
+                            if (lease.Owner is not ISandboxEgressOwner egressOwner)
+                                throw new SandboxCapabilityUnavailableException(
+                                    "Network destinations are not supported by this owner.");
+                            creation = egressOwner.CreateContainerAsync(config, egress, cancellation.Token);
+                        }
+                        else
+                        {
+                            creation = lease.Owner.CreateContainerAsync(config, cancellation.Token);
+                        }
                     }
                     var containerId = await creation.ConfigureAwait(false);
                     ValidateCreate(expiresAt, cancellation.Token);
@@ -142,7 +158,22 @@ public sealed class WslcSandboxManager(
                     {
                         Id = id, Config = config, ContainerId = containerId, State = MapState(observed),
                         CreatedAt = admittedAt, ExpiresAt = expiresAt, TokensUsed = usage, Resources = resources,
+                        NetworkStatus = (resources.Network as SandboxEgressLease)?.Status,
                     };
+                    if (resources.Network is SandboxEgressLease egressLease)
+                    {
+                        Action changed = () =>
+                        {
+                            lock (registryLock)
+                            {
+                                if (!record.Disposed)
+                                    record.NetworkStatus = egressLease.Status;
+                            }
+                            PublishChanged();
+                        };
+                        resources.ObserveNetwork(changed);
+                        record.NetworkStatus = egressLease.Status;
+                    }
                     lock (registryLock)
                     {
                         ValidateCreate(expiresAt, cancellation.Token);
@@ -695,7 +726,11 @@ public sealed class WslcSandboxManager(
                 record.State = MapState(observed) == SandboxState.Stopped ? SandboxState.Stopped : SandboxState.Stopping;
             PublishChanged();
         }
-        finally { record.ControlGate.Release(); }
+        finally
+        {
+            try { await record.Resources.ReleaseNetworkAsync().ConfigureAwait(false); }
+            finally { record.ControlGate.Release(); }
+        }
     }
 
     // Called only under registryLock, while the execution source is still retained.
@@ -794,6 +829,7 @@ public sealed class WslcSandboxManager(
         public DateTimeOffset CreatedAt { get; init; }
         public DateTimeOffset ExpiresAt { get; init; }
         public long? TokensUsed { get; set; }
+        public SandboxNetworkStatus? NetworkStatus { get; set; }
         // Cumulative delivered output bytes; a count only, guarded by registryLock.
         public long OutputBytesUsed { get; set; }
         public required SandboxResources Resources { get; init; }
@@ -835,10 +871,67 @@ public sealed class WslcSandboxManager(
 
     private sealed class SandboxResources
     {
+        private readonly object networkLock = new();
         public OwnedSandboxOwnerLease? Lease { get; set; }
         public OwnedSessionService? Scope { get; set; }
         public ISandboxNetworkEnforcementLease? Network { get; set; }
+        public Action? NetworkChanged { get; set; }
         public List<ISandboxAuthorizationLease> Authorizations { get; } = [];
+        private Task? networkReleaseTask;
+
+        public void ObserveNetwork(Action changed)
+        {
+            if (Network is not SandboxEgressLease egress)
+                return;
+            NetworkChanged = changed;
+            egress.Changed += changed;
+        }
+
+        public Task ReleaseNetworkAsync()
+        {
+            lock (networkLock)
+            {
+                if (networkReleaseTask is not null)
+                    return networkReleaseTask;
+                if (Network is not { } network)
+                    return Task.CompletedTask;
+                var completion = new TaskCompletionSource(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                networkReleaseTask = completion.Task;
+                _ = ReleaseNetworkCoreAsync(network, completion);
+                return completion.Task;
+            }
+        }
+
+        private async Task ReleaseNetworkCoreAsync(
+            ISandboxNetworkEnforcementLease network,
+            TaskCompletionSource completion)
+        {
+            try
+            {
+                await network.DisposeAsync().ConfigureAwait(false);
+                lock (networkLock)
+                {
+                    if (network is SandboxEgressLease egress && NetworkChanged is { } changed)
+                    {
+                        egress.Changed -= changed;
+                        NetworkChanged = null;
+                    }
+                    if (ReferenceEquals(Network, network))
+                        Network = null;
+                }
+                completion.TrySetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
+            finally
+            {
+                lock (networkLock)
+                    networkReleaseTask = null;
+            }
+        }
 
         public async Task ReleaseAsync()
         {
@@ -852,11 +945,7 @@ public sealed class WslcSandboxManager(
                 await Scope.DisposeAsync().ConfigureAwait(false);
                 Scope = null;
             }
-            if (Network is not null)
-            {
-                await Network.DisposeAsync().ConfigureAwait(false);
-                Network = null;
-            }
+            await ReleaseNetworkAsync().ConfigureAwait(false);
             while (Authorizations.Count > 0)
             {
                 await Authorizations[0].DisposeAsync().ConfigureAwait(false);
