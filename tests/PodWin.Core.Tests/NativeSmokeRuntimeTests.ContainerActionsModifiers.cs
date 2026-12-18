@@ -31,8 +31,33 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void ContainerActionsStillRejectsAnotherScenario()
     {
-        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
-            [NativeSmokeRuntime.ContainerActionsArgument, NativeSmokeRuntime.EventsArgument]));
+        var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ContainerActionsArgument, NativeSmokeRuntime.LargeInventoryArgument]));
+
+        Assert.StartsWith(
+            "The container-actions native smoke scenario runs alone.",
+            error.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ContainerActionsRunsAlonePredicateExcludesOnlyPresentationModifiers()
+    {
+        var nativeRuntime = SourceTree.Read(
+            Path.Combine("src", "PodWin.App", "NativeSmokeRuntime.cs"));
+        var guardStart = nativeRuntime.IndexOf(
+            "if (containerActions && arguments.Count",
+            StringComparison.Ordinal);
+        var guardEnd = nativeRuntime.IndexOf(
+            "if (containerStart && arguments.Count",
+            guardStart,
+            StringComparison.Ordinal);
+
+        Assert.True(guardStart >= 0 && guardEnd > guardStart);
+        var guard = nativeRuntime[guardStart..guardEnd];
+        Assert.Contains("argument != PseudoLocaleArgument", guard, StringComparison.Ordinal);
+        Assert.Contains("argument != RightToLeftArgument", guard, StringComparison.Ordinal);
+        Assert.DoesNotContain("argument != ImageTagArgument", guard, StringComparison.Ordinal);
     }
 
     [Fact]
