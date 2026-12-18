@@ -392,6 +392,11 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
         throw 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
     }
+    foreach ($option in @('RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
+        }
+    }
     $combinedScenarios = @{
         'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
         'LargeInventory+MinimumSize' = 'LargeInventoryMinimumSize'

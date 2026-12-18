@@ -468,6 +468,106 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
+    public async Task ContainerRunValidationRejectsIncompatibleModifiersAndPreservesWorkflowCombinations()
+    {
+        string startupPath = HarnessSource.SourceEntry.Replace("'", "''");
+        string workflowPath = Path.Combine(SourceTree.Root(), ".github", "workflows",
+            "build-and-test.yml").Replace("'", "''");
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-validation-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, $$"""
+            $startupTokens = $null
+            $startupErrors = $null
+            $startupAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                '{{startupPath}}', [ref]$startupTokens, [ref]$startupErrors)
+            if ($startupErrors.Count -ne 0) { throw ($startupErrors | Out-String) }
+            $resolver = @($startupAst.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -eq 'Resolve-NativeSmokeScenario'
+            }, $true))
+            if ($resolver.Count -ne 1) { throw "Expected one Resolve-NativeSmokeScenario AST, found $($resolver.Count)." }
+            . ([scriptblock]::Create($resolver[0].Extent.Text))
+
+            function Invoke-Resolver([string[]] $Names) {
+                $bound = @{}
+                foreach ($name in $Names) { $bound[$name] = $true }
+                Resolve-NativeSmokeScenario $bound
+            }
+
+            function Assert-Rejected([string[]] $Names, [string] $Expected) {
+                try {
+                    $null = Invoke-Resolver $Names
+                }
+                catch {
+                    if ($_.Exception.Message -ne $Expected) {
+                        throw "Wrong validation for $($Names -join ','): $($_.Exception.Message)"
+                    }
+                    return
+                }
+                throw "Validation unexpectedly accepted: $($Names -join ',')"
+            }
+
+            Assert-Rejected -Names @('ContainerRun', 'RightToLeft') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -RightToLeft.'
+            Assert-Rejected -Names @('ContainerRun', 'Language') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -Language.'
+            Assert-Rejected -Names @('ContainerRun', 'UnknownArchitecture') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
+
+            $workflow = Get-Content -LiteralPath '{{workflowPath}}' -Raw
+            $scenarioList = [regex]::Match($workflow,
+                '(?ms)^\s*\$scenarios\s*=\s*@\((?<body>.*?)^\s*\)')
+            if (-not $scenarioList.Success) { throw 'Could not parse the workflow scenario list.' }
+            $scenarios = @([regex]::Matches(
+                $scenarioList.Groups['body'].Value, "'-(?<name>[A-Za-z0-9]+)'") |
+                ForEach-Object { $_.Groups['name'].Value })
+            if ($scenarios.Count -eq 0) { throw 'The workflow scenario list was empty.' }
+
+            $evidenceList = [regex]::Match($workflow,
+                '(?ms)\$scenario\s+-in\s+@\((?<body>.*?)\)')
+            if (-not $evidenceList.Success) { throw 'Could not parse the workflow evidence scenarios.' }
+            $evidenceScenarios = @([regex]::Matches(
+                $evidenceList.Groups['body'].Value, "'-(?<name>[A-Za-z0-9]+)'") |
+                ForEach-Object { $_.Groups['name'].Value })
+
+            $validCombinations = 0
+            foreach ($scenario in $scenarios) {
+                $names = @('Executable', 'FailureRecordPath', $scenario)
+                if ($evidenceScenarios -contains $scenario) { $names += 'EvidenceDirectory' }
+                $null = Invoke-Resolver $names
+                $validCombinations++
+            }
+
+            $staticCombinations = [regex]::Matches($workflow,
+                "(?ms)'-Executable',\s*'[^']+',\s*'-(?<first>[A-Za-z0-9]+)',\s*'-(?<second>[A-Za-z0-9]+)',\s*'-FailureRecordPath'")
+            if ($staticCombinations.Count -eq 0) {
+                throw 'Could not parse the workflow static multi-scenario combination.'
+            }
+            foreach ($combination in $staticCombinations) {
+                $null = Invoke-Resolver @(
+                    'Executable',
+                    $combination.Groups['first'].Value,
+                    $combination.Groups['second'].Value,
+                    'FailureRecordPath')
+                $validCombinations++
+            }
+            Write-Output "VALIDATION-CONTRACT=$validCombinations"
+            """, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Contains("VALIDATION-CONTRACT=", output, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public async Task TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
     {
         string startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
