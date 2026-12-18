@@ -15,11 +15,15 @@ internal sealed class ArchiveSourceHandle : IDisposable
     private const uint fileTypeDisk = 1;
     private const uint driveRemote = 4;
     private const int fileAttributeTagInfo = 9;
+    private const int fileRemoteProtocolInfo = 13;
+    private const int errorInvalidFunction = 1;
     private const int errorFileNotFound = 2;
     private const int errorPathNotFound = 3;
     private const int errorAccessDenied = 5;
     private const int errorSharingViolation = 32;
     private const int errorLockViolation = 33;
+    private const int errorNotSupported = 50;
+    private const int errorInvalidParameter = 87;
 
     private ArchiveSourceHandle(SafeFileHandle? handle, ArchiveStageFailure failure)
     {
@@ -32,8 +36,17 @@ internal sealed class ArchiveSourceHandle : IDisposable
     public ArchiveStageFailure Failure { get; }
     public PinnedArchiveSource? PinnedSource { get; }
 
-    public static ArchiveSourceHandle Open(string path)
+    public static ArchiveSourceHandle Open(string path) =>
+        Open(path, GetDriveTypeW, ProbeRemoteFile);
+
+    internal static ArchiveSourceHandle Open(
+        string path,
+        Func<string, uint> getDriveType,
+        Func<SafeFileHandle, RemoteFileProbe> probeRemoteFile)
     {
+        ArgumentNullException.ThrowIfNull(getDriveType);
+        ArgumentNullException.ThrowIfNull(probeRemoteFile);
+
         if (string.IsNullOrWhiteSpace(path))
             return new(null, ArchiveStageFailure.InvalidPath);
 
@@ -45,10 +58,10 @@ internal sealed class ArchiveSourceHandle : IDisposable
             return new(null, ArchiveStageFailure.InvalidPath);
         }
 
-        string? root = Path.GetPathRoot(fullPath);
+        string? root = NormalizeDriveRoot(fullPath);
         if (root is null)
             return new(null, ArchiveStageFailure.InvalidPath);
-        if (GetDriveTypeW(root) == driveRemote)
+        if (getDriveType(root) == driveRemote)
             return new(null, ArchiveStageFailure.NotDisk);
 
         var handle = CreateFileW(
@@ -71,10 +84,18 @@ internal sealed class ArchiveSourceHandle : IDisposable
             handle.Dispose();
             return new(null, ArchiveStageFailure.NotDisk);
         }
+        var remoteProbe = probeRemoteFile(handle);
+        if (remoteProbe != RemoteFileProbe.Local)
+        {
+            handle.Dispose();
+            return new(null, remoteProbe == RemoteFileProbe.Remote
+                ? ArchiveStageFailure.NotDisk
+                : ArchiveStageFailure.Failed);
+        }
         if (!GetFileInformationByHandleEx(
                 handle,
                 fileAttributeTagInfo,
-                out var information,
+                out FileAttributeTagInfo information,
                 Marshal.SizeOf<FileAttributeTagInfo>()))
         {
             handle.Dispose();
@@ -96,6 +117,31 @@ internal sealed class ArchiveSourceHandle : IDisposable
 
     public void Dispose() => Handle?.Dispose();
 
+    internal static string? NormalizeDriveRoot(string path)
+    {
+        string? root = Path.GetPathRoot(path);
+        return root is null || Path.EndsInDirectorySeparator(root)
+            ? root
+            : root + Path.DirectorySeparatorChar;
+    }
+
+    private static RemoteFileProbe ProbeRemoteFile(SafeFileHandle handle)
+    {
+        if (GetFileInformationByHandleEx(
+                handle,
+                fileRemoteProtocolInfo,
+                out FileRemoteProtocolInfo _,
+                Marshal.SizeOf<FileRemoteProtocolInfo>()))
+        {
+            return RemoteFileProbe.Remote;
+        }
+
+        return Marshal.GetLastWin32Error() is
+            errorInvalidFunction or errorNotSupported or errorInvalidParameter
+            ? RemoteFileProbe.Local
+            : RemoteFileProbe.Failed;
+    }
+
     private static ArchiveStageFailure ClassifyOpenFailure(int error) => error switch
     {
         errorFileNotFound or errorPathNotFound => ArchiveStageFailure.Missing,
@@ -112,6 +158,50 @@ internal sealed class ArchiveSourceHandle : IDisposable
         return path.StartsWith(@"\\", StringComparison.Ordinal)
             ? @"\\?\UNC\" + path[2..]
             : @"\\?\" + path;
+    }
+
+    internal enum RemoteFileProbe
+    {
+        Local,
+        Remote,
+        Failed
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileRemoteProtocolInfo
+    {
+        public ushort StructureVersion;
+        public ushort StructureSize;
+        public uint Protocol;
+        public ushort ProtocolMajorVersion;
+        public ushort ProtocolMinorVersion;
+        public ushort ProtocolRevision;
+        public ushort Reserved;
+        public uint Flags;
+        public uint ProtocolSpecific0;
+        public uint ProtocolSpecific1;
+        public uint ProtocolSpecific2;
+        public uint ProtocolSpecific3;
+        public uint ProtocolSpecific4;
+        public uint ProtocolSpecific5;
+        public uint ProtocolSpecific6;
+        public uint ProtocolSpecific7;
+        public uint ProtocolSpecific8;
+        public uint ProtocolSpecific9;
+        public uint ProtocolSpecific10;
+        public uint ProtocolSpecific11;
+        public uint ProtocolSpecific12;
+        public uint ProtocolSpecific13;
+        public uint ProtocolSpecific14;
+        public uint ProtocolSpecific15;
+        public uint ProtocolSpecific16;
+        public uint ProtocolSpecific17;
+        public uint ProtocolSpecific18;
+        public uint ProtocolSpecific19;
+        public uint ProtocolSpecific20;
+        public uint ProtocolSpecific21;
+        public uint ProtocolSpecific22;
+        public uint ProtocolSpecific23;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -143,6 +233,15 @@ internal sealed class ArchiveSourceHandle : IDisposable
         SafeFileHandle handle,
         int informationClass,
         out FileAttributeTagInfo information,
+        int bufferSize);
+
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandleEx(
+        SafeFileHandle handle,
+        int informationClass,
+        out FileRemoteProtocolInfo information,
         int bufferSize);
 
     [DllImport("kernel32.dll", EntryPoint = "GetDriveTypeW", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -189,7 +288,7 @@ public sealed class PinnedArchiveSource
         {
             throw new IOException(
                 "Could not create a read stream for the pinned archive source.",
-                Marshal.GetLastPInvokeError());
+                Marshal.GetHRForLastWin32Error());
         }
 
         try

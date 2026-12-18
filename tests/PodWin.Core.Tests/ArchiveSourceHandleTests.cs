@@ -129,6 +129,90 @@ public sealed class ArchiveSourceHandleTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [Theory]
+    [InlineData(@"\\server\share\folder\archive.tar", @"\\server\share\")]
+    [InlineData(@"\\?\UNC\server\share\folder\archive.tar", @"\\?\UNC\server\share\")]
+    [InlineData(@"C:\folder\archive.tar", @"C:\")]
+    public void NormalizesDriveRootForDriveTypeLookup(string path, string expected)
+    {
+        Assert.Equal(expected, ArchiveSourceHandle.NormalizeDriveRoot(path));
+    }
+
+    [Theory]
+    [InlineData(@"\\server\share\folder\archive.tar", @"\\server\share\")]
+    [InlineData(@"\\?\UNC\server\share\folder\archive.tar", @"\\?\UNC\server\share\")]
+    public void RejectsRemoteDriveTypeUsingNormalizedRoot(string path, string expectedRoot)
+    {
+        using var opened = ArchiveSourceHandle.Open(
+            path,
+            driveRoot =>
+            {
+                Assert.Equal(expectedRoot, driveRoot);
+                return Path.EndsInDirectorySeparator(driveRoot) ? 4u : 3u;
+            },
+            _ => ArchiveSourceHandle.RemoteFileProbe.Local);
+
+        Assert.Equal(ArchiveStageFailure.NotDisk, opened.Failure);
+        Assert.Null(opened.Handle);
+    }
+
+    [Fact]
+    public void RejectsRemoteFileFromOpenedHandle()
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "source.tar");
+        try
+        {
+            File.WriteAllText(path, "archive");
+            using var opened = ArchiveSourceHandle.Open(
+                path,
+                _ => 3,
+                _ => ArchiveSourceHandle.RemoteFileProbe.Remote);
+
+            Assert.Equal(ArchiveStageFailure.NotDisk, opened.Failure);
+            Assert.Null(opened.Handle);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectsAccessibleAdminShareArchive(bool extended)
+    {
+        string root = NewRoot();
+        string path = Path.Combine(root, "source.tar");
+        try
+        {
+            File.WriteAllText(path, "archive");
+            string driveRoot = Path.GetPathRoot(path)!;
+            string relative = Path.GetRelativePath(driveRoot, path);
+            string uncPath = $@"\\localhost\{driveRoot[0]}$\{relative}";
+            if (extended)
+                uncPath = @"\\?\UNC\" + uncPath[2..];
+
+            try
+            {
+                using var probe = File.Open(
+                    uncPath, FileMode.Open, FileAccess.Read,
+                    FileShare.ReadWrite | FileShare.Delete);
+            }
+            catch (Exception exception) when (
+                exception is IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                Console.WriteLine(
+                    $"SKIPPED admin share path unavailable: {exception.GetType().Name}");
+                return;
+            }
+
+            using var opened = ArchiveSourceHandle.Open(uncPath);
+
+            Assert.Equal(ArchiveStageFailure.NotDisk, opened.Failure);
+            Assert.Null(opened.Handle);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     private static string NewRoot()
     {
         var root = Path.Combine(
