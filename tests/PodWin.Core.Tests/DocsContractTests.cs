@@ -2368,7 +2368,6 @@ public sealed class DocsContractTests
             "Before submitting a Store update",
             "Native checks only the owner can run",
             "Repository and CI administration",
-            "Direct channel prerequisites",
         })
         {
             Assert.Contains(heading, checklist, StringComparison.Ordinal);
@@ -2391,15 +2390,6 @@ public sealed class DocsContractTests
         Assert.Contains("PR routing", checklist, StringComparison.Ordinal);
         Assert.Contains("microsoft-store", checklist, StringComparison.Ordinal);
         Assert.Contains("AZURE_AD_TENANT_ID", checklist, StringComparison.Ordinal);
-        Assert.Contains("D5a", checklist, StringComparison.Ordinal);
-        Assert.Contains("D5b", checklist, StringComparison.Ordinal);
-        Assert.Contains("Direct deltas are disabled", checklist, StringComparison.Ordinal);
-        Assert.Contains("Not required for a Store-only release", checklist, StringComparison.Ordinal);
-        Assert.Contains("unsigned package assets", checklist, StringComparison.Ordinal);
-        Assert.Contains("signed update manifests", checklist, StringComparison.Ordinal);
-        Assert.Contains("signed-manifest verification", checklist, StringComparison.Ordinal);
-        Assert.Contains("unsigned Direct", checklist, StringComparison.Ordinal);
-        Assert.Contains("Windows SmartScreen", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-manifest verification", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-package SmartScreen observations", checklist, StringComparison.Ordinal);

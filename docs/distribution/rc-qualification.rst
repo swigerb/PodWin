@@ -17,10 +17,6 @@ replace native owner evidence.
 * Fill in the environment matrix and record a result for every applicable
   owner-only item. Mark an item not applicable only when the release scope has
   been reviewed.
-* A Store-only release does not require the Direct channel prerequisites
-  below.
-* Direct deltas are disabled. Publish only the signed per-channel whole-package
-  manifests; do not publish the unauthenticated Velopack release feed.
 * Never paste secrets, environment values, inspect payloads, container logs,
   or account identifiers into evidence.
 * Copy the completed sign-off block into the release record. Do not commit
@@ -29,11 +25,11 @@ replace native owner evidence.
 Environment matrix
 ------------------
 
-==========  ======================  ==============  =============  ===========  ================  ============================
-Commit SHA  Channel (Direct/Store)  Architecture    Windows build  WSL version  WSLc/SDK version  Session type (owned/default)
-==========  ======================  ==============  =============  ===========  ================  ============================
-<SHA>       <Direct or Store>       <x64 or ARM64>  <build>        <version>    <version>         <owned or default>
-==========  ======================  ==============  =============  ===========  ================  ============================
+==========  =================  ==============  =============  ===========  ================  ============================
+Commit SHA  Channel (Store)  Architecture    Windows build  WSL version  WSLc/SDK version  Session type (owned/default)
+==========  =================  ==============  =============  ===========  ================  ============================
+<SHA>       <Store>           <x64 or ARM64>  <build>        <version>    <version>         <owned or default>
+==========  =================  ==============  =============  ===========  ================  ============================
 
 Before submitting a Store update
 --------------------------------
@@ -170,7 +166,7 @@ Native checks only the owner can run
 
 - [ ] **Record qualification only for the builds in scope.**
   **Do:** If the release widens Windows build support, run and review the
-  approved 24H2/26100 and 25H2/26200 x64 Direct and Store compatibility cells.
+  approved 24H2/26100 and 25H2/26200 x64 Store compatibility cells.
   For the 26100 Store package floor, mark earlier build cells not applicable.
   Record any separate read-cost or MCP output-budget measurement only when
   that behavior ships.
@@ -215,47 +211,6 @@ Repository and CI administration
   **Evidence:** Secret names configured, main-only branch policy confirmed,
   and the owner-reviewed first draft run. Never record secret values.
 
-Direct channel prerequisites
-----------------------------
-
-**Not required for a Store-only release.**
-
-- [ ] **Confirm the Direct signing approval mechanism.**
-  **Do:** Confirm that the protected ``direct-release`` environment still
-  requires reviewer ``@swigerb`` for ``v*`` tags and that the primary signing
-  secret is present without recording its value.
-  **Where:** GitHub environment and protection settings.
-  **Evidence:** Sanitized approval-policy and environment configuration.
-
-- [ ] **Choose Direct hosting and publisher identity.**
-  **Do:** Confirm GitHub Releases as the hosting provider, select the Direct
-  publisher display name, and establish the anonymous update-artifact endpoint.
-  **Where:** Hosting configuration and distribution accounts.
-  **Evidence:** Live endpoint or decision record and approved publisher identity.
-
-- [ ] **Verify Direct update trust decisions D5a and D5b.**
-  **Do:** Confirm the pinned primary and recovery public keys, 365-day default
-  validity, five-minute skew limit, 400-day cap, offline behavior, and
-  rotation-only revocation. Direct package deltas remain disabled.
-  **Where:** Update-authenticity decision record and signing custody design.
-  **Evidence:** Approved D5a and D5b decisions and the no-delta configuration.
-
-- [ ] **Rehearse the Direct release pipeline.**
-  **Do:** Push a prerelease tag, review the draft release, unsigned package
-  assets, signed update manifests, package hashes, provenance, and logs for
-  secrets, and record the result.
-  **Where:** GitHub release workflow and owner account.
-  **Evidence:** Tag, workflow run, sanitized asset list, signed-manifest
-  verification, SHA-256 sums, and release result.
-
-- [ ] **Run Direct lifecycle checks only if Direct ships.**
-  **Do:** On clean hardware, verify unsigned Direct install, update, uninstall,
-  and Restart and apply behavior. Record Windows SmartScreen behavior and do not
-  bypass it. Direct run-key startup behavior is also owner-only.
-  **Where:** Clean Direct qualification profile or VM.
-  **Evidence:** Exact unsigned Direct package or asset, OS build, lifecycle
-  result, SmartScreen observations, and any retained-data result.
-
 Sign-off
 --------
 
@@ -264,8 +219,8 @@ Paste the completed block into the release record::
    Date: <YYYY-MM-DD>
    Owner: <name>
    Commit: <SHA>
-   Scope: <Store-only or Direct>
-   Channel: <Direct/Store>
+   Scope: <Store-only>
+   Channel: <Store>
    Result: <qualified or not qualified>
    Open owner actions: <none or names>
    Open qualification gaps: <none or names>

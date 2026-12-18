@@ -16,7 +16,6 @@ public sealed class RcQualificationDocTests
             "Automated results",
             "Native checks only the owner can run",
             "Repository and CI administration",
-            "Direct channel prerequisites",
             "Sign-off",
             "Related issues",
         ];
@@ -36,6 +35,20 @@ public sealed class RcQualificationDocTests
         Assert.DoesNotMatch(@"\[[xX]\]", text);
         Assert.Equal(3, Regex.Count(text, @"(?m)^==========  ="));
         Assert.DoesNotMatch(@"(?m)^[ \t]+\r?$", text);
+    }
+
+    [Fact]
+    public void ChecklistIsStoreOnly()
+    {
+        var text = File.ReadAllText(Path.Combine(Root(), "docs", "distribution", "rc-qualification.rst"));
+
+        Assert.DoesNotMatch(@"\bDirect\b", text);
+        Assert.DoesNotMatch(@"\bVelopack\b", text);
+        Assert.DoesNotContain("winget", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Channel (Store)", text);
+        Assert.Contains("<Store>", text);
+        Assert.DoesNotContain("Direct and Store compatibility cells", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("x64 Direct and Store compatibility cells", text, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Root()
