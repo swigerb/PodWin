@@ -2793,7 +2793,7 @@ public sealed class LocalizationTests
             ("ShellUpdateRestartConfirm", "Restart and apply"),
             ("ShellDescriptionContainers", "Inspect containers and logs."),
             ("ShellDescriptionImages", "Inspect images in the connected session."),
-            ("ShellDescriptionVolumes", "Browse volume inventory and details, and remove volumes from the connected session."),
+            ("ShellDescriptionVolumes", "Browse volume inventory and details, and delete unused volumes in the connected session."),
             ("ShellDescriptionNetworks", "Inspect networks in an owned session."),
             ("ShellDescriptionCompose", "Review PodWin's Compose file support."),
             ("ShellDescriptionEnvironment", "Discovered runtime versions, sessions, and last-known inventory."),
@@ -3155,32 +3155,55 @@ public sealed class LocalizationTests
 
     [Theory]
     [InlineData("en-US", "ordinary Run", "only supported distribution channel",
-        "optional unsigned Direct", "unused volumes")]
+        "optional unsigned Direct", "unused volumes", "remove volumes")]
     [InlineData("de-DE", "reguläres Ausführen", "einzige unterstützte Vertriebskanal",
-        "optionale unsignierte Direct", "nicht verwendete Volumes")]
+        "optionale unsignierte Direct", "nicht verwendete Volumes",
+        "Volumes aus der verbundenen Sitzung entfernen")]
     [InlineData("es-ES", "ejecución normal", "único canal de distribución compatible",
-        "archivos opcionales de versiones Direct sin firmar", "volúmenes sin usar")]
+        "archivos opcionales de versiones Direct sin firmar", "volúmenes sin usar",
+        "quite volúmenes de la sesión conectada")]
     [InlineData("fr-FR", "exécution normale de conteneurs", "seul canal de distribution pris en charge",
-        "ressources de versions Direct non signées et facultatives", "volumes inutilisés")]
+        "ressources de versions Direct non signées et facultatives", "volumes inutilisés",
+        "supprimez des volumes de la session connectée")]
     [InlineData("ja-JP", "通常のコンテナー実行", "唯一サポートされている配布チャネル",
-        "オプションの未署名 Direct", "使用されていないボリューム")]
+        "オプションの未署名 Direct", "使用されていないボリューム",
+        "確認し、ボリュームを削除します")]
     public void CurrentProductClaimsStayAccurateInEveryLocale(
         string locale, string runPhrase, string supportedChannelPhrase,
-        string optionalDirectPhrase, string staleVolumePhrase)
+        string optionalDirectPhrase, string unusedVolumePhrase,
+        string unqualifiedVolumePhrase)
     {
         var values = ReadResources(Path.Combine(
             RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
 
         Assert.Contains("ARM64", values["AboutNotesArchitectureBody.Text"],
             StringComparison.Ordinal);
-        Assert.Contains(runPhrase, values["AboutNotesArchitectureBody.Text"],
+        Assert.DoesNotContain(runPhrase, values["AboutNotesArchitectureBody.Text"],
             StringComparison.Ordinal);
         Assert.Contains(supportedChannelPhrase, values["AboutNotesUpdatesBody.Text"],
             StringComparison.Ordinal);
         Assert.Contains(optionalDirectPhrase, values["UpdatesDescription.Text"],
             StringComparison.Ordinal);
-        Assert.DoesNotContain(staleVolumePhrase, values["ShellDescriptionVolumes"],
+        Assert.Contains(unusedVolumePhrase, values["ShellDescriptionVolumes"],
             StringComparison.Ordinal);
+        Assert.DoesNotContain(unqualifiedVolumePhrase, values["ShellDescriptionVolumes"],
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FrenchDestinationAddExplanationKeepsOnlyYouMeaning()
+    {
+        var english = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", "en-US", "Resources.resw"));
+        var french = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", "fr-FR", "Resources.resw"));
+
+        Assert.Contains("only you can", english["SandboxDestinationAddExplanation"],
+            StringComparison.Ordinal);
+        Assert.Contains("vous êtes la seule personne",
+            french["SandboxDestinationAddExplanation"], StringComparison.Ordinal);
+        Assert.DoesNotContain("depuis cette page",
+            french["SandboxDestinationAddExplanation"], StringComparison.Ordinal);
     }
 
     [Fact]

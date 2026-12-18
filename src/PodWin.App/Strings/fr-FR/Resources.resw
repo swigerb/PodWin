@@ -1892,7 +1892,7 @@
     <value>Inspectez les images dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Parcourez l'inventaire et les détails des volumes, puis supprimez des volumes de la session connectée.</value>
+    <value>Parcourez l'inventaire et les détails des volumes, et supprimez les volumes inutilisés dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
     <value>Inspectez les réseaux dans une session appartenant à PodWin.</value>
@@ -2792,7 +2792,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Configuration système requise</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct nécessite Windows 11 22H2 ou version ultérieure. Le package Store nécessite Windows 11 24H2 (build 26100) ou version ultérieure sur les PC x64 ou ARM64. PodWin s'exécute sur x64 et ARM64. La vérification pratique couvre x64 et un appareil ARM64 (Windows build 28000, WSLc 3.1.0 ; création de conteneur, extraction d'image, inspection, journaux, statistiques, événements, arrêt, suppression, suppression d'image, Agent Sandbox et exécution normale de conteneurs). Les builds Windows plus récents s'exécutent avec un avis informatif. L'essai de sandbox avec des personnes reste limité à x64.</value>
+    <value>Direct nécessite Windows 11 22H2 ou version ultérieure. Le package Store nécessite Windows 11 24H2 (build 26100) ou version ultérieure sur les PC x64 ou ARM64. PodWin s'exécute sur x64 et ARM64. La vérification pratique couvre x64 et un appareil ARM64 (Windows build 28000, WSLc 3.1.0 ; création de conteneur, extraction d'image, inspection, journaux, statistiques, événements, arrêt, suppression, suppression d'image et Agent Sandbox). Les builds Windows plus récents s'exécutent avec un avis informatif. L'essai de sandbox avec des personnes reste limité à x64.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Activation du runtime</value>
@@ -5717,7 +5717,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
     <value>Bacs à sable d'agent créés après votre autorisation</value>
   </data>
   <data name="SandboxDestinationAddExplanation" xml:space="preserve">
-    <value>Les programmes de ces bacs à sable pourront échanger des données avec cette destination par l'intermédiaire de PodWin. PodWin vérifie le nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les agents ne peuvent pas ajouter de destinations ; elles ne peuvent être ajoutées que depuis cette page.</value>
+    <value>Les programmes de ces bacs à sable pourront échanger des données avec cette destination par l'intermédiaire de PodWin. PodWin vérifie le nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les agents ne peuvent pas ajouter de destinations ; vous êtes la seule personne à pouvoir le faire.</value>
   </data>
   <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
     <value>Un caractère générique autorise également des noms d'hôte que vous n'avez pas vus, y compris des noms créés ultérieurement par quiconque contrôle {0}. PodWin ne vérifie pas si {0} est un suffixe partagé tel que co.uk. N'autorisez-le que si vous faites confiance à toutes les personnes qui peuvent publier sous ce domaine.</value>

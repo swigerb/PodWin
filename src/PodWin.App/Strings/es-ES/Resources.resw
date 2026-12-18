@@ -1892,7 +1892,7 @@
     <value>Inspeccione las imágenes de la sesión conectada.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Examine el inventario y los detalles de los volúmenes, y quite volúmenes de la sesión conectada.</value>
+    <value>Examine el inventario y los detalles de los volúmenes, y elimine los volúmenes sin usar de la sesión conectada.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
     <value>Inspeccione las redes de una sesión propia.</value>
@@ -2792,7 +2792,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Requisitos del sistema</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct requiere Windows 11 22H2 o posterior. El paquete de Store requiere Windows 11 24H2 (compilación 26100) o posterior en equipos x64 o ARM64. PodWin se ejecuta en x64 y ARM64. La verificación práctica abarca x64 y un dispositivo ARM64 (compilación 28000 de Windows, WSLc 3.1.0; crear contenedor, extraer imagen, inspeccionar, registros, estadísticas, eventos, detener, eliminar, quitar imagen, Agent Sandbox y ejecución normal). Las compilaciones más recientes de Windows se ejecutan con un aviso informativo. La prueba de sandbox con personas sigue limitada a x64.</value>
+    <value>Direct requiere Windows 11 22H2 o posterior. El paquete de Store requiere Windows 11 24H2 (compilación 26100) o posterior en equipos x64 o ARM64. PodWin se ejecuta en x64 y ARM64. La verificación práctica abarca x64 y un dispositivo ARM64 (compilación 28000 de Windows, WSLc 3.1.0; crear contenedor, extraer imagen, inspeccionar, registros, estadísticas, eventos, detener, eliminar, quitar imagen y Agent Sandbox). Las compilaciones más recientes de Windows se ejecutan con un aviso informativo. La prueba de sandbox con personas sigue limitada a x64.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Activación del runtime</value>

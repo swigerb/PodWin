@@ -658,7 +658,7 @@
   <data name="ShellUpdateRestartFailedClose" xml:space="preserve"><value>Close PodWin</value></data>
   <data name="ShellDescriptionContainers" xml:space="preserve"><value>Inspect containers and logs.</value></data>
   <data name="ShellDescriptionImages" xml:space="preserve"><value>Inspect images in the connected session.</value></data>
-  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, and remove volumes from the connected session.</value></data>
+  <data name="ShellDescriptionVolumes" xml:space="preserve"><value>Browse volume inventory and details, and delete unused volumes in the connected session.</value></data>
   <data name="ShellDescriptionNetworks" xml:space="preserve"><value>Inspect networks in an owned session.</value></data>
   <data name="ShellDescriptionCompose" xml:space="preserve"><value>Review PodWin's Compose file support.</value></data>
   <data name="ShellDescriptionEnvironment" xml:space="preserve"><value>Discovered runtime versions, sessions, and last-known inventory.</value></data>
@@ -1027,7 +1027,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>System requirements</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>Direct requires Windows 11 22H2 or later. The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs. PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device (Windows build 28000, WSLc 3.1.0; container create, pull, inspect, logs, stats, events, Stop, Delete, image removal, Agent Sandbox and ordinary Run). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.</value>
+    <value>Direct requires Windows 11 22H2 or later. The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs. PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device (Windows build 28000, WSLc 3.1.0; container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>Runtime activation</value>

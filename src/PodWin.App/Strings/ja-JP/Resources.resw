@@ -1891,7 +1891,7 @@
     <value>接続先のセッションにあるイメージを確認します。</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>接続先セッションのボリュームのインベントリと詳細を確認し、ボリュームを削除します。</value>
+    <value>接続先セッションのボリュームのインベントリと詳細を確認し、使用されていないボリュームを削除します。</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
     <value>アプリが所有するセッションのネットワークを確認します。</value>
@@ -2791,7 +2791,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>システム要件</value>
   </data>
   <data name="AboutNotesArchitectureBody.Text" xml:space="preserve">
-    <value>直接配布版には Windows 11 22H2 以降が必要です。Store 版のパッケージには、x64 または ARM64 PC 上の Windows 11 24H2 (ビルド 26100) 以降が必要です。PodWin は x64 と ARM64 で動作します。動作確認は x64 と ARM64 デバイス 1 台 (Windows ビルド 28000、WSLc 3.1.0。コンテナーの作成、イメージの取得、検査、ログ、統計、イベント、停止、削除、イメージの削除、Agent Sandbox、通常のコンテナー実行) を対象としています。新しい Windows ビルドでは、情報通知を表示して動作します。人による Sandbox 試験は x64 のみです。</value>
+    <value>直接配布版には Windows 11 22H2 以降が必要です。Store 版のパッケージには、x64 または ARM64 PC 上の Windows 11 24H2 (ビルド 26100) 以降が必要です。PodWin は x64 と ARM64 で動作します。動作確認は x64 と ARM64 デバイス 1 台 (Windows ビルド 28000、WSLc 3.1.0。コンテナーの作成、イメージの取得、検査、ログ、統計、イベント、停止、削除、イメージの削除、Agent Sandbox) を対象としています。新しい Windows ビルドでは、情報通知を表示して動作します。人による Sandbox 試験は x64 のみです。</value>
   </data>
   <data name="AboutNotesActivationHeader.Text" xml:space="preserve">
     <value>ランタイムの起動</value>
@@ -2821,7 +2821,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>直接配布版の更新とリリース フィード</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>Microsoft Store が唯一サポートされている配布チャネルです。GitHub Releases の未署名の Direct Setup および Portable 資産はオプションです。コミュニティ WinGet マニフェストは廃止されています。Direct の更新には Velopack インストールが必要です。</value>
+    <value>Microsoft Store が唯一サポートされている配布チャネルです。GitHub Releases の未署名の Direct Setup および Portable ファイルはオプションです。コミュニティ WinGet マニフェストは廃止されています。Direct の更新には Velopack インストールが必要です。</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>外観</value>
@@ -2890,7 +2890,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>直接配布版の更新</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>GitHub Releases のオプションの未署名 Direct リリース資産を確認しますが、Microsoft Store が唯一サポートされている配布チャネルです。Velopack インストールが必要で、パッケージ化されていない開発ビルドは更新できません。</value>
+    <value>GitHub Releases のオプションの未署名 Direct リリースファイルを確認しますが、Microsoft Store が唯一サポートされている配布チャネルです。Velopack インストールが必要で、パッケージ化されていない開発ビルドは更新できません。</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>更新プログラムの確認</value>
