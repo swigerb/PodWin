@@ -205,6 +205,49 @@ Record results with the `WACK evidence template
 <wack-evidence-template.rst>`_. Never submit the locally signed copy. Remove the
 test package and the certificate from both machine stores, or discard the VM.
 
+Listing import record
+---------------------
+
+Every Store submission records the exact CSV imported into Partner Center. The
+listing text remains in ``store-submission\<locale>.md``. The recorded import
+CSV is a historical artifact; do not edit it when a later version changes the
+listing.
+
+1. In Partner Center, open the submission's Store listings and choose
+   **Export listings**. Save the download outside the repository.
+2. Generate the import CSV from that export:
+
+   .. code-block:: powershell
+
+      $version = '1.6.0'
+      & .\tools\New-StoreListingImport.ps1 `
+          -ExportPath <downloaded-export.csv> `
+          -SubmissionDirectory .\store-submission `
+          -OutputPath "artifacts\PodWin-$version-listing-en-us-import.csv"
+
+   The generator keeps the export's rows, columns, encoding, row separators and
+   every untouched cell. It fills only Description, ReleaseNotes and Feature1
+   through Feature20 for language columns present in the export. The script
+   fails closed for an unexpected header, missing or duplicate required rows,
+   invalid carriage returns or values over Partner Center's limits.
+3. In Partner Center, choose **Import listings**, select **Import .csv**, and
+   import the generated file. Select **View errors** and correct any reported
+   issue before proceeding. Re-export after any listing change and generate a
+   new CSV; do not hand-edit a previously imported CSV.
+4. After the import succeeds, copy the exact imported file to
+   ``store-submission\listing-imports\<version>\``. Record its SHA-256 in the
+   submission evidence and in the commit description:
+
+   .. code-block:: powershell
+
+      Get-FileHash `
+          "store-submission\listing-imports\$version\PodWin-$version-listing-en-us-import.csv" `
+          -Algorithm SHA256
+
+To add a language, declare it in the package and add it in Partner Center
+first. Then export a fresh listing, which supplies the new language column, and
+generate the import from the matching ``store-submission\<locale>.md`` file.
+
 msixupload verification
 -----------------------
 

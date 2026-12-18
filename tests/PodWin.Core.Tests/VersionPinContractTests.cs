@@ -14,7 +14,7 @@ public sealed class VersionPinContractTests
     private const string previous = "1.4.1";
 
     private static readonly string[] excludedDirectories =
-        [".git", ".squad", "artifacts", "evidence", "bin", "obj"];
+        [".git", ".squad", "artifacts", "evidence", "bin", "obj", "listing-imports"];
 
     private static readonly string[] gitEnvironmentVariables =
         ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"];
