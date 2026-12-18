@@ -41,30 +41,36 @@ function Restore-PodWinForegroundForUiCheck([string] $Description) {
 
 function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
     $redactions = @()
+    # A profile name is redacted up to the next path separator, the next drive-letter path start (or an earlier match's placeholder) or the end of the line.
+    # It may hold spaces, quotes, commas, semicolons and any other text, so no quote or word ever ends it early.
+    $pathLeaf = '(?:(?!(?:[;,]\s*|\s+)?(?:[A-Za-z]:[\\/]|[\uE000\uE002]))[^\\/\r\n])+'
     foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
         $value = ([string] [Environment]::GetEnvironmentVariable($name)).Trim().TrimEnd('\')
         if ($name -eq 'LOGONSERVER') { $value = $value.TrimStart('\') }
         if ($value.Length -lt 3) { continue }
         # A separator run also matches the JSON-escaped and forward-slash forms; the anchors keep a value from matching inside a longer word.
-        # A profile-style path value must end at a separator, delimiter or end of text, so another profile folder that shares its prefix (alice.CORP, alice smith\x) falls to the Users collapse.
-        # Whitespace ends it only when the next word has no separator, so "C:\Users\alice failed" is redacted but "C:\Users\alice smith\x" is collapsed.
-        $tail = if ($name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP') { '(?=[\\/]|$|["'';,)\r\n]|\s(?![^\s\\/]*[\\/]))' } else { '(?!\w)' }
+        # A profile-style path value ends at a separator or the end of the line; after a delimiter (space, quote, semicolon, comma, parenthesis) it redacts the rest of the name (alice smith, alice;Smith, alice'Smith), because that may be another user's folder that shares its prefix.
+        $isPathValue = $name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP'
+        $tail = if ($isPathValue) { '(?:(?=[\\/]|$|[\r\n])|(?=[^\w\\/\r\n])' + $pathLeaf + ')' } else { '(?!\w)' }
         # A user name that equals the Users folder must not consume that folder in other users' paths.
         $lead = if ($value -ieq 'Users') { '(?<![:$][\\/]+)' } else { '' }
         $pattern = '(?<!\w)' + $lead + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + $tail
-        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
+        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern; BeforePaths = $isPathValue }
     }
     $userProfilePath = ([string] [Environment]::GetEnvironmentVariable('USERPROFILE')).Trim().TrimEnd('\', '/')
     $profileParent = if ($userProfilePath.Length -ge 3) {
         [System.IO.Path]::GetDirectoryName($userProfilePath)
     } else { '' }
+    $profileParentIsDriveRoot = $profileParent -match '^[A-Za-z]:[\\/]$'
+    $profileParentIsStandardUsers = $profileParent -match '^[A-Za-z]:[\\/]Users$'
     $customProfileUsers = $null
     if ($profileParent.Length -ge 3 -and
-        -not [System.IO.Path]::GetFileName($profileParent).Equals('Users', [StringComparison]::OrdinalIgnoreCase)) {
+        -not $profileParentIsDriveRoot -and
+        -not $profileParentIsStandardUsers) {
         $escapedParent = (([regex]::Split($profileParent, '[\\/]+') |
                 Where-Object { $_.Length -gt 0 } |
                 ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+')
-        $customProfileUsers = '(?<!\w)' + $escapedParent + '[\\/]+[^\\/\r\n;]+(?=[\\/]|;|\r|\n|$)'
+        $customProfileUsers = '(?<!\w)' + $escapedParent + '[\\/]+' + $pathLeaf
     }
     $pathRedactions = @(
         [pscustomobject]@{
@@ -72,39 +78,54 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
             Token = '<PROFILE_ROOT>\<redacted>'
         }
         [pscustomobject]@{
-            Pattern = '(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Pattern = '(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+' + $pathLeaf
             Token = '<USERS>\<redacted>'
         }
         [pscustomobject]@{
-            Pattern = '[\\/]{2}[?.][\\/]+UNC[\\/]+[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Pattern = '[\\/]{2}[?.][\\/]+UNC[\\/]+[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+' + $pathLeaf
             Token = '<UNC>\<redacted>'
         }
         [pscustomobject]@{
-            Pattern = '[\\/]{2}[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Pattern = '[\\/]{2}[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+' + $pathLeaf
             Token = '<UNC>\<redacted>'
         }
     )
+    $pathRedactions = @($pathRedactions | Where-Object { -not [string]::IsNullOrEmpty($_.Pattern) })
     $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
     # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
     $redact = {
         param([string] $Text)
         if ([string]::IsNullOrEmpty($Text)) { return $Text }
-        for ($index = 0; $index -lt $redactions.Count; $index++) {
-            $Text = [regex]::Replace(
-                $Text, $redactions[$index].Pattern,
-                "$([char] 0xE000)$index$([char] 0xE001)",
-                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
-                [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        # Private-use characters are the placeholder alphabet; input text must not be able to forge one.
+        $Text = [regex]::Replace($Text, '[\uE000-\uE003]', '?')
+        # Name-like values (user, computer, domain) run after the path patterns so they cannot split a profile root or leaf; path-like values run first.
+        $replaceValues = {
+            param([string] $Value, [bool] $BeforePaths)
+            for ($index = 0; $index -lt $redactions.Count; $index++) {
+                if ($redactions[$index].BeforePaths -ne $BeforePaths) { continue }
+                $Value = [regex]::Replace(
+                    $Value, $redactions[$index].Pattern,
+                    "$([char] 0xE000)$index$([char] 0xE001)",
+                    [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
+                    [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            }
+            return $Value
         }
-        foreach ($pathRedaction in $pathRedactions) {
-            if ([string]::IsNullOrEmpty($pathRedaction.Pattern)) { continue }
+        $Text = & $replaceValues $Text $true
+        for ($index = 0; $index -lt $pathRedactions.Count; $index++) {
             $Text = [regex]::Replace(
-                $Text, $pathRedaction.Pattern + '[\\/]+', $pathRedaction.Token + '\',
-                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
-            $Text = [regex]::Replace(
-                $Text, $pathRedaction.Pattern + '(?=;|\r|\n|$)', $pathRedaction.Token,
+                $Text, $pathRedactions[$index].Pattern,
+                "$([char] 0xE002)$index$([char] 0xE003)",
                 [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
         }
+        $Text = & $replaceValues $Text $false
+        # Separators are collapsed only after every path was matched, so a separator run can never hide the start of a following path.
+        $Text = [regex]::Replace(
+            $Text, "$([char] 0xE002)(\d+)$([char] 0xE003)([\\/]*)",
+            [System.Text.RegularExpressions.MatchEvaluator] {
+                param($match)
+                $pathRedactions[[int] $match.Groups[1].Value].Token + $(if ($match.Groups[2].Length -gt 0) { '\' } else { '' })
+            })
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
         }
@@ -113,6 +134,27 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $state = @{ Truncated = $false }
     $fit = {
         param([string] $Text)
+        # The input is bounded before redaction so a huge message cannot stall the failure path.
+        if ($Text.Length -gt 16384) {
+            $state.Truncated = $true
+            $Text = $Text.Substring(0, $(if ([char]::IsHighSurrogate($Text[16383])) { 16383 } else { 16384 }))
+            # A redaction value cut in half no longer matches its pattern, so a trailing partial value is dropped before redacting.
+            $trimmed = $true
+            while ($trimmed) {
+                $trimmed = $false
+                for ($length = [Math]::Min($Text.Length, 256); $length -ge 1 -and -not $trimmed; $length--) {
+                    $suffix = [regex]::Replace($Text.Substring($Text.Length - $length), '[\\/]+', '\')
+                    foreach ($candidate in $redactions) {
+                        $whole = [regex]::Replace($candidate.Value, '[\\/]+', '\')
+                        if ($whole.Length -gt $suffix.Length -and $whole.StartsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) {
+                            $Text = $Text.Substring(0, $Text.Length - $length)
+                            $trimmed = $true
+                            break
+                        }
+                    }
+                }
+            }
+        }
         $Text = & $redact $Text
         if ($Text.Length -le 8192) { return $Text }
         $state.Truncated = $true

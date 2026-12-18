@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -1312,11 +1312,11 @@ public sealed partial class NativeSmokeRuntimeTests
             $failure = New-SyntheticFailure 'see {{plain}}\k end; {{plain}}x; pre{{plain}}; {{plain}}'
             """);
 
-        var sibling = name == "USERPROFILE"
-            ? @"<PROFILE_ROOT>\<redacted>"
-            : plain + "x";
-        Assert.Equal(
-            $@"see <{name}>\k end; {sibling}; pre{plain}; <{name}>", FirstRecordedMessage(raw));
+        // A profile-style value's longer sibling is redacted through the next path start, so the "pre" text is consumed with it.
+        var expected = name == "USERPROFILE"
+            ? $@"see <{name}>\k end; <PROFILE_ROOT>\<redacted>{plain}; <{name}>"
+            : $@"see <{name}>\k end; {plain}x; pre{plain}; <{name}>";
+        Assert.Equal(expected, FirstRecordedMessage(raw));
     }
 
     [Fact]
@@ -1518,16 +1518,17 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Theory]
-    [InlineData(@"C:\Users\alice.CORP\x", @"<USERS>\<redacted>\x")]
-    [InlineData(@"C:\Users\alice-admin\x", @"<USERS>\<redacted>\x")]
-    [InlineData(@"C:\Users\alice smith\x", @"<USERS>\<redacted>\x")]
-    [InlineData("C:/Users/alice.CORP/x", @"<USERS>\<redacted>\x")]
-    [InlineData(@"C:\Users\alice.CORP", @"<USERS>\<redacted>")]
+    [InlineData(@"C:\Users\alice.CORP\x", @"<USERPROFILE>\x")]
+    [InlineData(@"C:\Users\alice-admin\x", @"<USERPROFILE>\x")]
+    [InlineData(@"C:\Users\alice smith\x", @"<USERPROFILE>\x")]
+    [InlineData("C:/Users/alice.CORP/x", @"<USERPROFILE>/x")]
+    [InlineData(@"C:\Users\alice.CORP", @"<USERPROFILE>")]
     [InlineData(@"C:\Users\alice\x", @"<USERPROFILE>\x")]
     [InlineData(@"C:\Users\alice", "<USERPROFILE>")]
-    [InlineData(@"'C:\Users\alice' missing", "'<USERPROFILE>' missing")]
-    [InlineData(@"C:\Users\alice failed", "<USERPROFILE> failed")]
-    [InlineData(@"(C:\Users\alice), then C:\Users\alice; C:\Users\alice,", "(<USERPROFILE>), then <USERPROFILE>; <USERPROFILE>,")]
+    [InlineData(@"'C:\Users\alice' missing", @"'<USERPROFILE>")]
+    [InlineData(@"C:\Users\alice failed", @"<USERPROFILE>")]
+    [InlineData(@"C:\Users\alice;Smith C:\Users\alice Smith\x", @"<USERPROFILE> <USERPROFILE>\x")]
+    [InlineData(@"(C:\Users\alice\k), then C:\Users\alice\k; C:\Users\alice\k,", @"(<USERPROFILE>\k), then <USERPROFILE>\k; <USERPROFILE>\k,")]
     public async Task LocalFailureRecordRedactsOtherProfileFoldersSharingThePrefix(string message, string expected)
     {
         var raw = await RunFailureRecordWriterAsync($$"""
