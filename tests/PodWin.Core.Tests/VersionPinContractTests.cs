@@ -170,10 +170,11 @@ public sealed class VersionPinContractTests
                 "docs/evidence/tracked.txt");
             File.Delete(Path.Combine(root, "deleted.txt"));
 
-            var files = EnumerateTextFiles(root)
+            var files = EnumerateTextFiles(root, out var usedFolderWalk)
                 .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+            Assert.False(usedFolderWalk, "A real repository must use git enumeration, not the folder walk.");
             Assert.Contains("tracked.txt", files);
             Assert.Contains("untracked.txt", files);
             Assert.Contains("sibling.txt", files);
@@ -193,16 +194,19 @@ public sealed class VersionPinContractTests
     [Fact]
     public void EnumerateTextFilesFallsBackToFolderWalkOutsideRepository()
     {
-        var root = Path.Combine(Path.GetTempPath(), "podwin-version-pin-fallback-" + Guid.NewGuid().ToString("N"));
+        var artifactRoot = Path.Combine(SourceTree.Root(), "artifacts");
+        Directory.CreateDirectory(artifactRoot);
+        var root = Path.Combine(artifactRoot, "podwin-version-pin-fallback-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
             File.WriteAllText(Path.Combine(root, "fallback.txt"), "fallback\n");
-            var files = EnumerateTextFiles(root)
+            var files = EnumerateTextFiles(root, out var usedFolderWalk, forceGitOutsideRepository: true)
                 .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
                 .ToArray();
 
             Assert.Contains("fallback.txt", files);
+            Assert.True(usedFolderWalk, "The temp directory must force the folder-walk fallback.");
         }
         finally
         {
@@ -316,6 +320,20 @@ public sealed class VersionPinContractTests
 
     internal static IReadOnlyList<string> EnumerateTextFiles(string root)
     {
+        return EnumerateTextFiles(root, out _);
+    }
+
+    internal static IReadOnlyList<string> EnumerateTextFiles(string root, out bool usedFolderWalk)
+    {
+        return EnumerateTextFiles(root, out usedFolderWalk, forceGitOutsideRepository: false);
+    }
+
+    internal static IReadOnlyList<string> EnumerateTextFiles(
+        string root,
+        out bool usedFolderWalk,
+        bool forceGitOutsideRepository)
+    {
+        usedFolderWalk = false;
         try
         {
             var start = new ProcessStartInfo("git")
@@ -328,6 +346,12 @@ public sealed class VersionPinContractTests
                 StandardOutputEncoding = Encoding.UTF8,
             };
             RemoveInheritedGitEnvironment(start);
+            if (forceGitOutsideRepository)
+            {
+                var parent = Path.GetDirectoryName(Path.GetFullPath(root));
+                if (!string.IsNullOrEmpty(parent))
+                    start.Environment["GIT_CEILING_DIRECTORIES"] = parent;
+            }
             start.ArgumentList.Add("ls-files");
             start.ArgumentList.Add("-z");
             start.ArgumentList.Add("--cached");
@@ -336,7 +360,10 @@ public sealed class VersionPinContractTests
 
             using var process = Process.Start(start);
             if (process is null)
+            {
+                usedFolderWalk = true;
                 return TextFiles(root).ToArray();
+            }
 
             var stdout = process.StandardOutput.ReadToEndAsync();
             var stderr = process.StandardError.ReadToEndAsync();
@@ -352,13 +379,17 @@ public sealed class VersionPinContractTests
                     try { process.Kill(entireProcessTree: true); }
                     catch (InvalidOperationException) { }
                 }
+                usedFolderWalk = true;
                 return TextFiles(root).ToArray();
             }
 
             var output = stdout.GetAwaiter().GetResult();
             _ = stderr.GetAwaiter().GetResult();
             if (process.ExitCode != 0)
+            {
+                usedFolderWalk = true;
                 return TextFiles(root).ToArray();
+            }
 
             var fullRoot = Path.GetFullPath(root);
             var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -390,10 +421,12 @@ public sealed class VersionPinContractTests
         }
         catch (Win32Exception)
         {
+            usedFolderWalk = true;
             return TextFiles(root).ToArray();
         }
         catch (InvalidOperationException)
         {
+            usedFolderWalk = true;
             return TextFiles(root).ToArray();
         }
     }
