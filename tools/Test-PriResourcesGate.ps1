@@ -81,6 +81,16 @@ try {
 
     [xml]$enXml = Get-Content -LiteralPath $resw -Raw -Encoding UTF8
     $firstKey = $enXml.SelectNodes('root/data')[0].GetAttribute('name')
+    [xml]$projectXml = Get-Content -LiteralPath $project -Raw
+    $approvedLocales = @(
+        ($projectXml.SelectNodes('/Project/PropertyGroup/PodWinApprovedLocales') |
+            ForEach-Object InnerText) -join ';' -split ';' |
+            ForEach-Object { $_.Trim() } |
+            Where-Object { $_ }
+    )
+    $firstNonDefaultLocale = $approvedLocales |
+        Where-Object { $_ -ine 'en-US' } |
+        Select-Object -First 1
 
     $changedEn = [xml]$enXml.Clone()
     $changedEnValue = $changedEn.SelectNodes('root/data')[0].SelectSingleNode('value')
@@ -96,9 +106,16 @@ try {
     $null = $removedEn.DocumentElement.RemoveChild($removedEnItem)
     $removedEnPath = Join-Path $scratch 'RemovedEnResources.resw'
     $removedEn.Save($removedEnPath)
+    $removedKeyPattern = if ($firstNonDefaultLocale) {
+        '^' + [regex]::Escape(
+            "Localized resource inventory differs for $firstNonDefaultLocale; missing keys: ; unexpected keys: $firstKey.") + '$'
+    }
+    else {
+        '^PRI has \d+ app resources; en-US Resources\.resw has \d+\.$'
+    }
     Assert-Rejected 'RemovedKey' {
         & $checker -Pri $Pri -Project $project -Resw $removedEnPath -MakePri $makePri
-    } '^PRI has \d+ app resources; en-US Resources\.resw has \d+\.$'
+    } $removedKeyPattern
 
     $approvedEs = New-SyntheticProject 'ApprovedEs' 'en-US;es-ES' $enXml $enXml
     $approvedEsOutput = & pwsh -NoProfile -File $checker -Pri $approvedEs.Pri -Project $approvedEs.Project -Resw $resw -MakePri $makePri 2>&1
@@ -149,11 +166,16 @@ try {
         & $checker -Package $folderOnly -Project $approvedEs.Project -Resw $resw -MakePri $makePri
     } "^Package manifest languages 'EN-US' differ from approved locales 'EN-US, ES-ES'\.$"
 
-    $manifestOnly = New-SyntheticPackage 'ManifestEntryWithoutFolder' $Pri @('en-US', 'es-ES')
-    $approvedOnly = New-SyntheticProject 'ManifestOnly' 'en-US' $enXml $enXml
+    $manifestOnlyLocales = @($approvedLocales) + 'xx-XX'
+    $manifestOnly = New-SyntheticPackage 'ManifestEntryWithoutFolder' $Pri $manifestOnlyLocales
+    $declaredManifestLocales = @($manifestOnlyLocales |
+        ForEach-Object { $_.ToUpperInvariant() } | Sort-Object)
+    $expectedApprovedLocales = @($approvedLocales |
+        ForEach-Object { $_.ToUpperInvariant() } | Sort-Object)
     Assert-Rejected 'ManifestEntryWithoutFolder' {
-        & $checker -Package $manifestOnly -Project $approvedOnly.Project -Resw $resw -MakePri $makePri
-    } "^Package manifest languages 'EN-US, ES-ES' differ from approved locales 'EN-US'\.$"
+        & $checker -Package $manifestOnly -Project $project -Resw $resw -MakePri $makePri
+    } ('^' + [regex]::Escape(
+        "Package manifest languages '$($declaredManifestLocales -join ', ')' differ from approved locales '$($expectedApprovedLocales -join ', ')'.") + '$')
 
     if ($LocalizedPri) {
         Assert-Rejected 'LocalizedPri' {
