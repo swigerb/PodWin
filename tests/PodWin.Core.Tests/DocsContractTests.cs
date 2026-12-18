@@ -2399,6 +2399,26 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void ScoutPhaseBRecordsStoreUpdateResetAndRetention()
+    {
+        var physical = Flat(Read("docs", "distribution", "physical-release-validation.rst"));
+        Assert.Contains(
+            "Update in place from the previously certified Store version",
+            physical);
+        Assert.Contains(
+            "Settings > Apps > PodWin > Reset",
+            physical);
+        Assert.Contains(
+            "confirm that the owned-session disk and settings survive",
+            physical);
+
+        var installer = Flat(Read("docs", "distribution", "installer-lifecycle.rst"));
+        Assert.Contains(
+            "The Store channel is the only supported channel; the Direct sections describe the optional unsigned build.",
+            installer);
+    }
+
+    [Fact]
     public void SigningClaimsStayStoreOnly()
     {
         var development = Flat(Read("docs", "development.rst"));

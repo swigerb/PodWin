@@ -457,7 +457,17 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     ``podwin-qual-x64`` stops; Disks are retained. Stop rule: if name, ID,
     title, or confirmation differs, choose Cancel and ask the watcher.
 
-25. Uninstall the selected package. In Phase A, remove the unpacked package
+25. Before uninstall, exercise the Store lifecycle. In Phase B, Update in place
+    from the previously certified Store version, if available, and confirm that
+    the owned-session disk and settings survive. Then open Settings > Apps >
+    PodWin > Reset, confirm settings reset, and confirm that the owned-session
+    disk remains retained. Never delete retained session data. In Phase A,
+    mark both checks Not run. Expected result: the Phase B update and Reset
+    preserve settings as specified and retain the owned-session disk. Stop rule:
+    if retained data is deleted or reset behavior is different, record Fail and
+    do not uninstall.
+
+    Uninstall the selected package. In Phase A, remove the unpacked package
     with watcher approval and delete only the unpacked fixture directory. In
     Phase B, uninstall MightyB.PodWin from Settings > Apps or with the
     watcher-approved ``Remove-AppxPackage`` command. Expected result:
@@ -717,7 +727,16 @@ Use a physical ARM64 Windows PC. Create
     rule: on a different name, ID, title, or confirmation, choose Cancel and
     ask the watcher.
 
-21. Uninstall and record retained data. In Phase A, remove the selected
+21. Uninstall and record retained data. Before uninstall, exercise the Store
+    lifecycle. In Phase B, Update in place
+    from the previously certified Store version, if available, and confirm that
+    the owned-session disk and settings survive. Then open Settings > Apps >
+    PodWin > Reset, confirm settings reset, and confirm that the owned-session
+    disk remains retained. Never delete retained session data. In Phase A,
+    mark both checks Not run. Expected result: the Phase B update and Reset
+    preserve settings as specified and retain the owned-session disk. Stop rule:
+    if retained data is deleted or reset behavior is different, record Fail and
+    do not uninstall. In Phase A, remove the selected
     unpacked package with watcher approval and delete only its unpacked
     fixture directory. In Phase B, uninstall MightyB.PodWin from Settings >
     Apps or with watcher-approved ``Remove-AppxPackage``. Record the owned

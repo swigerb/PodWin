@@ -315,6 +315,24 @@ public sealed class PhysicalReleaseValidationDocsTests
     }
 
     [Fact]
+    public void ScoutPhaseBRecordsStoreUpdateResetAndRetention()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        foreach (var (steps, number) in new[] { (x64, 25), (arm64, 21) })
+        {
+            Assert.Contains("Update in place", steps[number],
+                StringComparison.Ordinal);
+            Assert.Contains("Settings > Apps > PodWin > Reset", steps[number],
+                StringComparison.Ordinal);
+            Assert.Contains("Never delete retained session data.", steps[number],
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void ExecutabilityNotesPinControlLocationsAndActionWording()
     {
         var procedure = SourceTree.Read(procedurePath);
