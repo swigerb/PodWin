@@ -1186,21 +1186,25 @@ public sealed class AgentSandboxesViewModelTests
     [Fact]
     public async Task DeactivationUnsubscribesAndLateActivationWaitsForAReplacementSnapshot()
     {
-        var manager = new NotificationManager();
+        var manager = new NotificationManager { Empty = true };
         var dispatcher = new QueuedDispatcher();
         var session = new AgentSandboxSession();
         using var vm = Create(manager, dispatcher, session: session);
         vm.Activate();
         await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
-        await Task.Delay(10);
         vm.Deactivate();
 
         session.ReportCreateFailure();
         Assert.Empty(dispatcher.Actions);
         var block = new TaskCompletionSource<ImmutableArray<SandboxInstance>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        var refreshStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         manager.Block = block;
+        manager.ListStarted = () => refreshStarted.TrySetResult();
         vm.Activate();
+        await dispatcher.RunUntilAsync(() => refreshStarted.Task.IsCompleted);
+        session.ReportCreateFailure();
+        Assert.Single(dispatcher.Actions);
         dispatcher.RunOne();
         Assert.Empty(vm.LastAction);
 
@@ -1615,10 +1619,12 @@ public sealed class AgentSandboxesViewModelTests
         public int Reads { get; private set; }
         public int MaxConcurrent { get; private set; }
         public TaskCompletionSource<ImmutableArray<SandboxInstance>>? Block { get; set; }
+        public Action? ListStarted { get; set; }
         public void Notify() => changed?.Invoke(this, EventArgs.Empty);
         public async Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
         {
             Reads++;
+            ListStarted?.Invoke();
             MaxConcurrent = Math.Max(MaxConcurrent, ++concurrent);
             try
             {
