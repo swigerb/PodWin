@@ -533,6 +533,220 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task MinimumSizeToolbarEvidenceIsCapturedBeforeAlignmentThrows()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainerToolbarAlignment", "Assert-MinimumSizeContainerToolbar"],
+            """
+            class MinimumSizeFakePattern {
+                [void] Expand() {}
+                [void] Select() {}
+            }
+
+            class MinimumSizeFakeElement {
+                [object] $Current
+                [MinimumSizeFakePattern] $Pattern
+
+                MinimumSizeFakeElement([object] $Current, [MinimumSizeFakePattern] $Pattern) {
+                    $this.Current = $Current
+                    $this.Pattern = $Pattern
+                }
+
+                [MinimumSizeFakePattern] GetCurrentPattern([object] $Ignored) {
+                    return $this.Pattern
+                }
+            }
+
+            function New-MinimumSizeRect([double] $Left, [double] $Top,
+                [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{
+                    Left = $Left
+                    Top = $Top
+                    Right = $Right
+                    Bottom = $Bottom
+                    Height = $Bottom - $Top
+                }
+            }
+
+            function Reset-MinimumSizeTrace(
+                [switch] $ThrowOnDarkCapture,
+                [switch] $ThrowOnDarkContainment) {
+                $script:trace = [System.Collections.Generic.List[string]]::new()
+                $script:throwOnDarkCapture = $ThrowOnDarkCapture.IsPresent
+                $script:throwOnDarkContainment = $ThrowOnDarkContainment.IsPresent
+                $script:startupTrace = @()
+                $script:connectedTrace = @(1, 2)
+                $script:window = [MinimumSizeFakeElement]::new(
+                    [pscustomobject]@{
+                        IsEnabled = $true
+                        BoundingRectangle = New-MinimumSizeRect 0 0 400 300
+                    },
+                    [MinimumSizeFakePattern]::new())
+                $filter = New-MinimumSizeRect 0 0 100 20
+                $running = New-MinimumSizeRect 3 10 103 30
+                $sort = New-MinimumSizeRect 0 0 100 30
+                $refresh = New-MinimumSizeRect 2 0 98 24
+                $viewport = New-MinimumSizeRect 0 0 400 300
+                $element = {
+                    param($Rect)
+                    [MinimumSizeFakeElement]::new(
+                        [pscustomobject]@{
+                            IsEnabled = $true
+                            BoundingRectangle = $Rect
+                        },
+                        [MinimumSizeFakePattern]::new())
+                }
+                $script:elements = @{
+                    SessionPicker = & $element $viewport
+                    ContainerFilter = & $element $filter
+                    ContainerOnlyRunning = & $element $running
+                    ContainerSort = & $element $sort
+                    RefreshButton = & $element $refresh
+                    ContainersPageViewport = & $element $viewport
+                    ContainerReadResourceUsage = & $element $viewport
+                }
+                $script:session = & $element $viewport
+                $script:consent = & $element $viewport
+            }
+
+            function By-Id([string] $Id) {
+                $script:elements[$Id]
+            }
+
+            function By-Name([string] $Name) {
+                $script:session
+            }
+
+            function Visible-Name([string] $Name) {
+                $script:consent
+            }
+
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $value = & $Probe
+                if (-not $value) {
+                    throw "Recorder did not produce a value for $Description."
+                }
+                if ($Description -in @(
+                        'Dark connected Containers refresh',
+                        'Light connected Containers refresh')) {
+                    $script:trace.Add("wait:$Description")
+                }
+                $value
+            }
+
+            function Select-Navigation([string] $Id, [string] $Description) {
+                if ($Description -ne 'minimum-size Containers navigation') {
+                    $script:trace.Add("navigate:$Id`:$Description")
+                }
+            }
+
+            function Set-DialogAppearance([string] $Appearance) {
+                $script:trace.Add("set:$Appearance")
+            }
+
+            function Open-SessionFlyout {}
+            function Invoke-Button([string] $Id) {}
+            function Assert-Calls([int] $Expected, [object] $Calls) {}
+
+            function Get-NativeScale {
+                [pscustomobject]@{ Rasterization = 1.0 }
+            }
+
+            function Assert-VisibleBounds(
+                [object] $Element,
+                [object] $Bounds,
+                [string] $Description,
+                [switch] $UseRoundingTolerance) {
+                if ($script:throwOnDarkContainment -and $Description.StartsWith('Dark ')) {
+                    throw 'Dark containment failed.'
+                }
+            }
+
+            function Save-DetailsScreenshot([string] $Name) {
+                $script:trace.Add("capture:$Name")
+                if ($script:throwOnDarkCapture -and $Name.EndsWith('-dark')) {
+                    throw 'Dark capture failed.'
+                }
+            }
+
+            function Assert-H2cSelectedContainerHeaderAlignment([string] $Scenario) {
+                $script:trace.Add("h2c:$Scenario")
+            }
+
+            function Invoke-MinimumSizeToolbarScenario(
+                [switch] $ThrowOnDarkCapture,
+                [switch] $ThrowOnDarkContainment) {
+                Reset-MinimumSizeTrace -ThrowOnDarkCapture:$ThrowOnDarkCapture `
+                    -ThrowOnDarkContainment:$ThrowOnDarkContainment
+                $caught = $null
+                try {
+                    Assert-MinimumSizeContainerToolbar
+                }
+                catch {
+                    $caught = $_.Exception.Message
+                }
+                [pscustomobject]@{
+                    Error = $caught
+                    Trace = @($script:trace)
+                }
+            }
+
+            $normal = Invoke-MinimumSizeToolbarScenario
+            $expected = @(
+                'capture:containers-toolbar-minimum-light',
+                'set:Dark',
+                'navigate:NavigateContainers:Dark Containers',
+                'wait:Dark connected Containers refresh',
+                'capture:containers-toolbar-minimum-dark',
+                'set:Light',
+                'navigate:NavigateContainers:Light Containers',
+                'wait:Light connected Containers refresh')
+            if (($normal.Trace -join '|') -ne ($expected -join '|')) {
+                $detail = $normal | ConvertTo-Json -Compress -Depth 5
+                throw "Unexpected normal trace: $detail"
+            }
+            foreach ($token in @(
+                    'The narrow Containers toolbar failed:',
+                    'Light right=2 DIP left=3 DIP height=6 DIP',
+                    'Dark right=2 DIP left=3 DIP height=6 DIP')) {
+                if (-not $normal.Error.Contains($token)) {
+                    throw "Combined throw did not contain '$token': $($normal.Error)"
+                }
+            }
+
+            $captureFailure = Invoke-MinimumSizeToolbarScenario -ThrowOnDarkCapture
+            if ($captureFailure.Error -ne 'Dark capture failed.') {
+                throw "Unexpected Dark capture error: $($captureFailure.Error)"
+            }
+            $restoreTrace = @(
+                'capture:containers-toolbar-minimum-dark',
+                'set:Light',
+                'navigate:NavigateContainers:Light Containers',
+                'wait:Light connected Containers refresh')
+            $captureRestore = ($captureFailure.Trace | Select-Object -Last 4) -join '|'
+            if ($captureRestore -ne ($restoreTrace -join '|')) {
+                throw "Light was not restored in finally: $($captureFailure.Trace -join ' -> ')"
+            }
+
+            $containmentFailure = Invoke-MinimumSizeToolbarScenario -ThrowOnDarkContainment
+            if ($containmentFailure.Error -ne 'Dark containment failed.') {
+                throw "Unexpected containment error: $($containmentFailure.Error)"
+            }
+            if ($containmentFailure.Trace -notcontains 'capture:containers-toolbar-minimum-dark') {
+                throw "Dark evidence was not captured before containment failed."
+            }
+            $containmentRestore = ($containmentFailure.Trace | Select-Object -Last 3) -join '|'
+            $expectedContainmentRestore = ($restoreTrace | Select-Object -Skip 1) -join '|'
+            if ($containmentRestore -ne $expectedContainmentRestore) {
+                throw "Containment failure did not restore Light: $($containmentFailure.Trace -join ' -> ')"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Minimum-size toolbar behavior failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
     public void MinimumSizeHarnessProvesEveryConnectedToolbarControlFitsItsViewport()
     {
         var source = File.ReadAllText(Path.Combine(

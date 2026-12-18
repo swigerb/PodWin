@@ -421,12 +421,10 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $refreshRect = $refresh.Current.BoundingRectangle
     $rightDeltaDip = [Math]::Abs($sortRect.Right - $refreshRect.Right) / $scale.Rasterization
     $leftDeltaDip = [Math]::Abs($runningRect.Left - $filterRect.Left) / $scale.Rasterization
-    if ($runningRect.Top -lt $filterRect.Bottom - $tolerance -or
-        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1) {
-        [Console]::Error.WriteLine(
-            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip")
-        throw "The narrow Containers toolbar must align the second row within 1 DIP in $Theme."
-    }
+    $heightDeltaDip = [Math]::Abs($sortRect.Height - $refreshRect.Height) / $scale.Rasterization
+    Save-DetailsScreenshot "containers-toolbar-minimum-$($Theme.ToLowerInvariant())"
+    $failed = $runningRect.Top -lt $filterRect.Bottom - $tolerance -or
+        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1
     foreach ($control in @(
             @{ Id = 'ContainerFilter'; Element = $filter },
             @{ Id = 'ContainerOnlyRunning'; Element = $running },
@@ -438,8 +436,25 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
         Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle `
             "$Theme $($control.Id) inside the minimum-size window"
     }
-    Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP."
-    Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the page viewport at the minimum size."
+    Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP; Sort.Height - Refresh.Height=$([Math]::Round($heightDeltaDip, 2)) DIP."
+    if ($failed) {
+        [Console]::Error.WriteLine(
+            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip; HeightDeltaDip=$heightDeltaDip")
+    }
+    else {
+        Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the page viewport at the minimum size."
+    }
+    return [pscustomobject] @{
+        Theme = $Theme
+        Failed = [bool] $failed
+        RightDeltaDip = $rightDeltaDip
+        LeftDeltaDip = $leftDeltaDip
+        HeightDeltaDip = $heightDeltaDip
+        FilterRect = $filterRect
+        RunningRect = $runningRect
+        SortRect = $sortRect
+        RefreshRect = $refreshRect
+    }
 }
 
 function Assert-MinimumSizeContainerToolbar {
@@ -461,7 +476,27 @@ function Assert-MinimumSizeContainerToolbar {
         $refresh = By-Id 'RefreshButton'
         if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
     } 'minimum-size connected Containers refresh'
-    Assert-ContainerToolbarAlignment 'Light'
+    $lightResult = Assert-ContainerToolbarAlignment 'Light'
+    Set-DialogAppearance 'Dark'
+    try {
+        Select-Navigation 'NavigateContainers' 'Dark Containers'
+        $null = Wait-ForUi {
+            $refresh = By-Id 'RefreshButton'
+            if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+        } 'Dark connected Containers refresh'
+        $darkResult = Assert-ContainerToolbarAlignment 'Dark'
+    }
+    finally {
+        Set-DialogAppearance 'Light'
+        Select-Navigation 'NavigateContainers' 'Light Containers'
+        $null = Wait-ForUi {
+            $refresh = By-Id 'RefreshButton'
+            if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+        } 'Light connected Containers refresh'
+    }
+    if ($lightResult.Failed -or $darkResult.Failed) {
+        throw "The narrow Containers toolbar failed: Light right=$($lightResult.RightDeltaDip) DIP left=$($lightResult.LeftDeltaDip) DIP height=$($lightResult.HeightDeltaDip) DIP; Dark right=$($darkResult.RightDeltaDip) DIP left=$($darkResult.LeftDeltaDip) DIP height=$($darkResult.HeightDeltaDip) DIP."
+    }
     Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'
 }
 
