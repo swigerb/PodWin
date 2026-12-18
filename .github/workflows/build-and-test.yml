@@ -147,7 +147,7 @@ jobs:
     name: Native UI smoke (${{ matrix.architecture }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -259,12 +259,13 @@ jobs:
           }
       - name: Smoke native combined NativeSmoke scenarios
         if: ${{ !cancelled() }}
-        timeout-minutes: 20
-        # D3 timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
-        # The 45m native-smoke job timeout leaves at least 16m beyond the ARM64 smoke run.
-        # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s.
-        # Ten additional app launches add about 5.7m x64 / 6.4m ARM64 to that 19-scenario base,
-        # for a measured budget of about 16.3m / 18.6m; timeout-minutes 20 is within the job's 45m total.
+        timeout-minutes: 25
+        # D3 pre-HumanTrial timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
+        # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s. Ten combined launches added
+        # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Six fake HumanTrial launches are estimated
+        # at 4m / 4.5m from comparable UI-smoke launches, yielding 20.3m / 23.1m for this 25m step.
+        # Including about 9.1m of measured ARM64 setup, the projected ARM64 total is about 44m typical
+        # and about 52m at the 18m and 25m step limits; the 60m job timeout retains about 8m worst-case headroom.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -281,6 +282,12 @@ jobs:
             [pscustomobject]@{ Name = 'ContainerActions'; Arguments = @('-ContainerActions', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
             [pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
             [pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'HumanTrialFull'; Arguments = @('-HumanTrialFull') }
+            [pscustomobject]@{ Name = 'HumanTrialDecline'; Arguments = @('-HumanTrialDecline') }
+            [pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }
+            [pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }
+            [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
+            [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
           )
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {

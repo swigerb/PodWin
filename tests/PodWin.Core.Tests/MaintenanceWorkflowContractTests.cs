@@ -5,6 +5,8 @@ namespace PodWin.Core.Tests;
 
 public sealed class MaintenanceWorkflowContractTests
 {
+    private const int setupAllowanceMinutes = 12;
+
     [Fact]
     public void CoreEvidenceUploadsOnceAfterStrictNativeValidation()
         => AssertCoreEvidenceContract(ReadBuildWorkflow());
@@ -131,17 +133,28 @@ public sealed class MaintenanceWorkflowContractTests
             StringComparison.Ordinal);
         var perScenarioStep = smoke[perScenarioStart..perScenarioEnd];
         Assert.Contains("timeout-minutes: 18", perScenarioStep, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 20", smoke, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 25", smoke, StringComparison.Ordinal);
+        AssertNativeSmokeStepTimeouts(workflow);
         var stepMutant = workflow.Replace(
-            "timeout-minutes: 18",
-            "timeout-minutes: 30",
+            "        timeout-minutes: 18",
+            "        timeout-minutes: 24",
             StringComparison.Ordinal);
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeStepTimeouts(stepMutant));
-        var mutated = workflow.Replace("    timeout-minutes: 45\n", "    timeout-minutes: 30\n",
+        Assert.Contains(
+            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "must stay within the native-smoke job timeout.",
+            error.Message);
+        var jobMutant = workflow.Replace("    timeout-minutes: 60\n", "    timeout-minutes: 45\n",
                 StringComparison.Ordinal);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-            () => AssertNativeSmokeJobTimeout(mutated));
+            () => AssertNativeSmokeJobTimeout(jobMutant));
+        var jobBudgetError = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeStepTimeouts(jobMutant));
+        Assert.Contains(
+            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "must stay within the native-smoke job timeout.",
+            jobBudgetError.Message);
     }
 
     [Fact]
@@ -152,8 +165,21 @@ public sealed class MaintenanceWorkflowContractTests
             smoke,
             @"(?ms)^\s*\$scenarios = @\(\r?\n(?<body>.*?^\s*\))");
         Assert.True(list.Success);
-        Assert.Contains("-SandboxDestinations", list.Groups["body"].Value,
-            StringComparison.Ordinal);
+        var exactScenarios = new[]
+        {
+            "-Maximize", "-LargeInventory", "-AltF4Close", "-PrerequisiteRetry",
+            "-RetainedReusableCancelRaceClose", "-RetainedReusableClose",
+            "-RetainedStorage", "-UpdateRestart", "-UpdateRestartFailure",
+            "-AgentSandboxKill", "-AgentOperationConsent", "-OwnedSession",
+            "-OwnedStartFailure", "-ImagePull", "-Volumes", "-CloseWithDialog",
+            "-UnknownArchitecture", "-SandboxDestinations", "-ContainerRun"
+        };
+        var actualScenarios = Regex.Matches(
+                list.Groups["body"].Value,
+                @"(?m)^\s*'(?<scenario>-[A-Za-z0-9]+)'\s*$")
+            .Select(match => match.Groups["scenario"].Value)
+            .ToArray();
+        Assert.Equal(exactScenarios, actualScenarios);
 
         var scenarioStart = smoke.IndexOf(
             "              '-SandboxDestinations'",
@@ -180,6 +206,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("W7-image-remove-runs-prune")]
     [InlineData("M2-reorder-combined-table")]
     [InlineData("M3-add-eleventh-combined-entry")]
+    [InlineData("W8-human-trial-listener-off-removed")]
     [InlineData("M12-combined-continue-on-error")]
     public void NativeSmokeWorkflowCombinedScenarioMutantsAreRejected(string mutation)
     {
@@ -224,6 +251,10 @@ public sealed class MaintenanceWorkflowContractTests
                 "            [pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
                 "            [pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }\n" +
                 "            [pscustomobject]@{ Name = 'ExtraScenario'; Arguments = @('-ExtraScenario') }",
+                StringComparison.Ordinal),
+            "W8-human-trial-listener-off-removed" => workflow.Replace(
+                "            [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }\n",
+                string.Empty,
                 StringComparison.Ordinal),
             "M12-combined-continue-on-error" => workflow.Replace(
                 "      - name: Smoke native combined NativeSmoke scenarios\n        if: ${{ !cancelled() }}\n",
@@ -662,7 +693,7 @@ public sealed class MaintenanceWorkflowContractTests
         var header = combinedStep[..headerEnd];
         Assert.Contains("        if: ${{ !cancelled() }}", header, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error:", header, StringComparison.Ordinal);
-        Assert.Contains("timeout-minutes: 20", header, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 25", header, StringComparison.Ordinal);
         Assert.Contains("hosted x64 10m38s", combinedStep, StringComparison.Ordinal);
         Assert.Contains("hosted ARM64 12m10s", combinedStep, StringComparison.Ordinal);
 
@@ -677,7 +708,13 @@ public sealed class MaintenanceWorkflowContractTests
             "[pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker', '-Language', 'de-DE') }",
             "[pscustomobject]@{ Name = 'ContainerActions'; Arguments = @('-ContainerActions', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
             "[pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
-            "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }"
+            "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+            "[pscustomobject]@{ Name = 'HumanTrialFull'; Arguments = @('-HumanTrialFull') }",
+            "[pscustomobject]@{ Name = 'HumanTrialDecline'; Arguments = @('-HumanTrialDecline') }",
+            "[pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }",
+            "[pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }",
+            "[pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }",
+            "[pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }"
         };
         var table = Regex.Match(
             combinedStep,
@@ -711,26 +748,38 @@ public sealed class MaintenanceWorkflowContractTests
 
     private static void AssertNativeSmokeJobTimeout(string workflow)
     {
-        var smoke = NativeSmokeJob(workflow);
-        var jobHeader = smoke[..smoke.IndexOf("    strategy:", StringComparison.Ordinal)];
-        Assert.Contains("timeout-minutes: 45", jobHeader, StringComparison.Ordinal);
-        Assert.DoesNotContain("timeout-minutes: 30", jobHeader, StringComparison.Ordinal);
+        Assert.Equal(60, ReadNativeSmokeJobTimeout(workflow));
     }
 
     private static void AssertNativeSmokeStepTimeouts(string workflow)
     {
         var smoke = NativeSmokeJob(workflow);
-        var perScenario = Regex.Matches(smoke, @"timeout-minutes:\s*(\d+)").Select(
+        var jobTimeout = ReadNativeSmokeJobTimeout(workflow);
+        var stepTimeouts = Regex.Matches(
+                smoke,
+                @"(?m)^        timeout-minutes:[ \t]*(\d+)\r?$").Select(
             match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
             .ToArray();
-        var hasPerScenario18 = smoke.Contains("timeout-minutes: 18", StringComparison.Ordinal);
-        var hasCombined20 = smoke.Contains("timeout-minutes: 20", StringComparison.Ordinal);
-        Assert.True(hasPerScenario18 && hasCombined20,
-            "The native-smoke per-scenario and combined steps must remain 18 and 20 minutes.");
-        Assert.True(perScenario.Length >= 2,
+        Assert.True(stepTimeouts.Length == 2,
             "The native-smoke step timeout contract must remain observable.");
-        Assert.True(perScenario.Take(2).Sum() <= 45,
-            "The native-smoke per-scenario plus combined step sum must stay within the 45-minute job.");
+        Assert.True(stepTimeouts.Sum() + setupAllowanceMinutes <= jobTimeout,
+            "The native-smoke step timeout sum plus the 12-minute setup allowance " +
+            "must stay within the native-smoke job timeout.");
+    }
+
+    private static int ReadNativeSmokeJobTimeout(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        var timeout = Regex.Matches(
+                smoke[..smoke.IndexOf("    strategy:", StringComparison.Ordinal)],
+                @"(?m)^    timeout-minutes:[ \t]*(\d+)\r?$")
+            .Select(match => int.Parse(
+                match.Groups[1].Value,
+                System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        Assert.True(timeout.Length == 1,
+            "The native-smoke job timeout must remain observable.");
+        return timeout[0];
     }
 
     private static string NormalizeCommand(string command)
