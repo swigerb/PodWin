@@ -171,10 +171,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.5.0 supports native Arm64 PCs and shows a notice, without blocking, when Windows is newer than the builds PodWin reviewed. When the WSLc session VM is unavailable, PodWin shows a fixed hint that does not guess the cause before retry. Session event rows have shorter localized names for screen readers. The Images pull outcome card can be dismissed and clears after an inventory refresh. PodWin also refuses an unqualified owned-session create and the trial reports honest refusal reasons. Reconnect, Create and Remove empty root appear only when they apply to the retained session state. After deleting a container, the footer shows refreshed container and image counts, and the lifecycle menu summarizes disabled reasons only when every action is unavailable. Image removal and prune consent show each image container usage as a sentence, such as Not in use (0 containers), instead of a bare count. A failed agent sandbox creation is announced on the Agent Sandboxes page with a fixed message. Run can start a container from a local image. Run shows a form and asks you to review and confirm before starting.
+PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop retaking Close focus three seconds after opening. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```
 
-**Character count:** 1118. **Limit:** 1,500 characters.
+**Character count:** 649. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -369,7 +369,7 @@ This document assigns no regional age rating.
 | Description | 4513 | 10,000 |
 | Product features | 20 entries; 1,473 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1118 | 1,500 characters |
+| What's new | 649 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |

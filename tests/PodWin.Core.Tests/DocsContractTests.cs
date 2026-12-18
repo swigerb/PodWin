@@ -2037,7 +2037,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| What's new | 1118 | 1,500 characters |",
+            "| What's new | 649 | 1,500 characters |",
             summary,
             StringComparison.Ordinal);
         Assert.Contains("| Website | 18 | Exact field value |", summary,
@@ -2179,7 +2179,7 @@ public sealed class DocsContractTests
             features,
             StringComparison.Ordinal);
         Assert.Contains(
-            "Run shows a form and asks you to review and confirm before starting",
+            "Consent dialogs stop retaking Close focus three seconds after opening",
             whatsNew,
             StringComparison.Ordinal);
         Assert.Contains(

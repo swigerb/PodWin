@@ -58,25 +58,11 @@ public sealed class VersionPinContractTests
     private static Allowed[] BuildAllowlist(string previousVersion)
     {
         var escaped = Regex.Escape(previousVersion);
-        var releasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped} )";
-        var jaReleasePattern = $@"^(## Previous release notes \({escaped}\)|PodWin {escaped})";
         var fixturePattern =
             $@"(\$packageState\.Version = '{escaped}\.0'|New-PeFixture \$exeV2 '{escaped}\.0')";
 
         return
         [
-            new("docs/distribution/store-listing.md", releasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
-            new("store-submission/de-DE.md", releasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
-            new("store-submission/en-US.md", releasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
-            new("store-submission/es-ES.md", releasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
-            new("store-submission/fr-FR.md", releasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
-            new("store-submission/ja-JP.md", jaReleasePattern, 1,
-                "current What's new text retained until the 1.6.0 copy update"),
             new("tools/Test-InstallLifecycleEvidenceGate.ps1", fixturePattern, 2,
                 "upgrade-from fixtures that model the previous release"),
             new("tests/PodWin.Core.Tests/VersionPinContractTests.cs",
@@ -96,12 +82,12 @@ public sealed class VersionPinContractTests
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "A1A14E25AFF18C4A841E06A33E0BDE3A9B91947ADD612525646E1EBF02068E40"),
-        ("store-submission/en-US.md", "## What's new", "618A722A8D32AD479BCB8B17ADF4F7AB87D4F7E018AAB6117B7F83F13A6B690D"),
-        ("store-submission/es-ES.md", "## What's new", "9D60AA934549847E966D6848A128E18C928FFE254AB5A731906BD66E9742DA21"),
-        ("store-submission/fr-FR.md", "## What's new", "F1782094D37F499B3329A4F86B57708669AC68974A4681718605B92649C78C1D"),
-        ("store-submission/ja-JP.md", "## What's new", "DF556158586E24DACD77CA631CBC60131D58C28D86FABCE69CC289991437ADE9"),
-        ("docs/distribution/store-listing.md", "### What's new", "618A722A8D32AD479BCB8B17ADF4F7AB87D4F7E018AAB6117B7F83F13A6B690D"),
+        ("store-submission/de-DE.md", "## What's new", "24E6D6C4DD06762DCD53B466597CD3BBE5C6E4DD914E5A12A0C34B42DC2A9463"),
+        ("store-submission/en-US.md", "## What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
+        ("store-submission/es-ES.md", "## What's new", "D83E18602696E535E140DB0DCDC048EA34A87280C00398792DF3C1A8859A7ECA"),
+        ("store-submission/fr-FR.md", "## What's new", "726275B57B7225BD685C0AEBA1FCA738CFCD0F9669D2B8FF2193DE685BA9F90E"),
+        ("store-submission/ja-JP.md", "## What's new", "184565B48A477AB206F9F7D8DF5CA697C8E1444266F773E28E54322465FE3FD9"),
+        ("docs/distribution/store-listing.md", "### What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
     ];
 
     [Fact]
@@ -155,6 +141,29 @@ public sealed class VersionPinContractTests
             Assert.True(allowCounts[entry] == allowlist[entry].Count,
                 $"allowlist entry {allowlist[entry].File} /{allowlist[entry].LinePattern}/ matched " +
                 $"{allowCounts[entry]} line(s); expected {allowlist[entry].Count}.");
+        }
+    }
+
+    [Fact]
+    public void OneSixWhatsNewMatchesReleaseValueAndLocaleContract()
+    {
+        var root = SourceTree.Root();
+        var en = File.ReadAllText(Path.Combine(root, "store-submission", "en-US.md"))
+            .Replace("\r\n", "\n");
+        var listing = File.ReadAllText(Path.Combine(root, "docs", "distribution", "store-listing.md"))
+            .Replace("\r\n", "\n");
+        var enText = WhatsNew(en, "## What's new", "store-submission/en-US.md");
+        Assert.Equal(enText, WhatsNew(listing, "### What's new", "docs/distribution/store-listing.md"));
+        Assert.Contains("PodWin 1.6.0", enText, StringComparison.Ordinal);
+        Assert.Contains("Microsoft Store", enText, StringComparison.Ordinal);
+        Assert.Contains("English, German, Spanish, French and Japanese", enText, StringComparison.Ordinal);
+
+        foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var text = File.ReadAllText(Path.Combine(root, "store-submission", locale + ".md"))
+                .Replace("\r\n", "\n");
+            Assert.True(WhatsNew(text, "## What's new", locale + ".md").Length <= 1500,
+                $"{locale} What's new must be at most 1,500 characters.");
         }
     }
 
@@ -252,9 +261,12 @@ public sealed class VersionPinContractTests
     {
         var allowlist = BuildAllowlist("9.8.7");
 
-        Assert.Contains(@"9\.8\.7", allowlist[0].LinePattern);
-        Assert.Contains(@"9\.8\.7", allowlist[5].LinePattern);
-        Assert.Contains(@"9\.8\.7\.0", allowlist[6].LinePattern);
+        Assert.Contains(@"9\.8\.7", allowlist.Single(entry =>
+            entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
+        Assert.Contains(@"9\.8\.7", allowlist.Single(entry =>
+            entry.File.Contains("listing-imports", StringComparison.Ordinal)).LinePattern);
+        Assert.Contains(@"9\.8\.7\.0", allowlist.Single(entry =>
+            entry.File == "tools/Test-InstallLifecycleEvidenceGate.ps1").LinePattern);
         Assert.DoesNotContain(@"1\.4\.1", string.Join("\n", allowlist.Select(entry => entry.LinePattern)));
     }
 
