@@ -31,7 +31,7 @@ Contributing and releasing
 * `ci-cost.rst <ci-cost.rst>`_: continuous integration cost and runner usage.
 * `installer-lifecycle.rst <distribution/installer-lifecycle.rst>`_: installer install, update, and removal behavior.
 * `update-authenticity.rst <distribution/update-authenticity.rst>`_: update package authenticity checks.
-* `signing-design.rst <distribution/signing-design.rst>`_: code signing design.
+* `signing-design.rst <distribution/signing-design.rst>`_: code signing design (superseded).
 * `rc-qualification.rst <distribution/rc-qualification.rst>`_: release candidate qualification.
 * `release-runbook.rst <distribution/release-runbook.rst>`_: release steps and checks.
 * `physical-release-validation.rst <distribution/physical-release-validation.rst>`_: Microsoft Scout physical x64 and ARM64 release validation.

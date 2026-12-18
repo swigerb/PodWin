@@ -2287,6 +2287,17 @@ public sealed class DocsContractTests
     public void SigningDesignIsHonestAndReleaseKeepsOneOidcGrant()
     {
         var design = Flat(Read("docs", "distribution", "signing-design.rst"));
+        Assert.Contains("Status: Superseded, not planned.", design);
+        Assert.Contains(
+            "The 2026-12-15 Store-only decision makes Microsoft Store signing the only supported signing;",
+            design);
+        Assert.Contains(
+            "the optional GitHub Velopack release is unsigned;",
+            design);
+        Assert.Contains("Authenticode signing (#73) is out of scope.", design);
+        Assert.Contains(
+            "`signing-design.rst <distribution/signing-design.rst>`_: code signing design (superseded)",
+            Flat(Read("docs", "README.rst")));
         Assert.Contains("Nothing is configured.", design);
         Assert.Contains("--azureTrustedSignFile", design);
         Assert.Contains("--signTemplate", design);
