@@ -77,11 +77,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var waitVisible = FunctionBody(source, "function Wait-VisiblePageContent(");
         Assert.Contains("Scroll-ElementIntoView", waitVisible, StringComparison.Ordinal);
         Assert.Contains("Get-ViewportChain", waitVisible, StringComparison.Ordinal);
-        Assert.Contains("$discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)",
+        Assert.Contains("$discoveryDeadline = $now.AddSeconds($TimeoutSeconds)",
             waitVisible, StringComparison.Ordinal);
         Assert.Contains("$sentinelDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
         Assert.Contains("$cardDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
         Assert.Contains("[DateTime]::UtcNow -lt $cardDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("if ($Destination -eq 'Containers')", waitVisible, StringComparison.Ordinal);
         Assert.Contains("did not become stable and visible after scale-aware scroll", waitVisible,
             StringComparison.Ordinal);
         Assert.Contains("{ By-Id $Sentinel }", waitVisible, StringComparison.Ordinal);
@@ -282,6 +283,283 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(document.RootElement.GetProperty("ToolbarRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
         Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PageReadinessCarriesSentinelStabilityAcrossSlowRunnerAttempts()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 1.5
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            $script:viewportReads = 0
+            $script:sleepMilliseconds = [System.Collections.Generic.List[int]]::new()
+            function Assert-Running { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function By-Id([string] $Id) {
+                if ($Id -eq 'ContainersPageReady') {
+                    [pscustomobject]@{
+                        Current = [pscustomobject]@{
+                            AutomationId = $Id
+                            IsOffscreen = $false
+                            BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                        }
+                    }
+                }
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                $script:viewportReads++
+                $script:now = $script:now.AddMilliseconds(200)
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:sleepMilliseconds.Add($Milliseconds)
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            $result = Wait-VisiblePageContent `
+                'Containers' 'ContainersPageReady' 'slow runner sentinel' `
+                -Clock { $script:now }
+            [pscustomobject]@{
+                AutomationId = $result.Current.AutomationId
+                StableCount = $script:scaleAwareSentinelStableCount
+                ViewportReads = $script:viewportReads
+                SleepMilliseconds = @($script:sleepMilliseconds)
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Slow-runner page readiness failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim().Split('\n').Last());
+        Assert.Equal("ContainersPageReady",
+            document.RootElement.GetProperty("AutomationId").GetString());
+        Assert.True(document.RootElement.GetProperty("StableCount").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("ViewportReads").GetInt32() >= 2);
+        Assert.Contains(
+            document.RootElement.GetProperty("SleepMilliseconds").EnumerateArray()
+                .Select(value => value.GetInt32()),
+            sleep => sleep >= 200);
+    }
+
+    [Fact]
+    public async Task PageReadinessResetsStabilityWhenOuterSentinelDisappears()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            $script:t0 = $script:now
+            $script:viewportReads = 0
+            $script:absentSeen = $false
+            $TimeoutSeconds = 3
+            function Ms { ($script:now - $script:t0).TotalMilliseconds }
+            function Assert-Running { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function New-Sentinel([string] $Id) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id
+                    IsOffscreen = $false
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                } }
+            }
+            function By-Id([string] $Id) {
+                if ($Id -ne 'ContainersPageReady') { return $null }
+                $ms = Ms
+                if ($ms -ge 450 -and $ms -lt 750) {
+                    $script:absentSeen = $true
+                    return $null
+                }
+                New-Sentinel $Id
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                $script:viewportReads++
+                $script:now = $script:now.AddMilliseconds(200)
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $null = Wait-VisiblePageContent `
+                'Containers' 'ContainersPageReady' 'outer disappearance probe' `
+                -Clock { $script:now }
+            [pscustomobject]@{
+                Reads = $script:viewportReads
+                AbsentSeen = $script:absentSeen
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Error);
+        using var document = JsonDocument.Parse(run.Output.Trim().Split('\n').Last());
+        Assert.True(document.RootElement.GetProperty("AbsentSeen").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("Reads").GetInt32() >= 3,
+            "accepted a sample pair that straddled a sentinel disappearance: " + run.Output);
+    }
+
+    [Fact]
+    public async Task PageReadinessAlternatingSentinelBoundsNeverStabilize()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 1.5
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            $script:viewportReads = 0
+            function Assert-Running { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 2.0 } }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function By-Id([string] $Id) {
+                if ($Id -ne 'ContainersPageReady') { return $null }
+                $top = if ($script:viewportReads % 2 -eq 0) { 10 } else { 12 }
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id
+                    IsOffscreen = $false
+                    BoundingRectangle = [System.Windows.Rect]::new(10, $top, 80, 20)
+                } }
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                $script:viewportReads++
+                $script:now = $script:now.AddMilliseconds(200)
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $null = Wait-VisiblePageContent `
+                'Containers' 'ContainersPageReady' 'alternating bounds probe' `
+                -Clock { $script:now }
+            'UNEXPECTED-STABLE'
+            """);
+
+        Assert.NotEqual(0, run.ExitCode);
+        Assert.DoesNotContain("UNEXPECTED-STABLE", run.Output, StringComparison.Ordinal);
+        Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PageReadinessResetsStabilityWhenReacquireDisappears()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 3
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            $script:t0 = $script:now
+            $script:viewportReads = 0
+            function Ms { ($script:now - $script:t0).TotalMilliseconds }
+            function Assert-Running { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function By-Id([string] $Id) {
+                if ($Id -ne 'SettingsPageReady') { return $null }
+                $ms = Ms
+                if ($ms -ge 300 -and $ms -lt 500) { return $null }
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id
+                    IsOffscreen = $false
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                } }
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                $script:viewportReads++
+                $script:now = $script:now.AddMilliseconds(200)
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $null = Wait-VisiblePageContent `
+                'Settings' 'SettingsPageReady' 'reacquire disappearance probe' `
+                -Clock { $script:now }
+            [pscustomobject]@{ Reads = $script:viewportReads } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Error);
+        using var document = JsonDocument.Parse(run.Output.Trim().Split('\n').Last());
+        Assert.Equal(3, document.RootElement.GetProperty("Reads").GetInt32());
+    }
+
+    [Fact]
+    public async Task PageReadinessResetsStabilityWhenReacquiredSentinelIsOffscreen()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 3
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            $script:t0 = $script:now
+            $script:viewportReads = 0
+            function Ms { ($script:now - $script:t0).TotalMilliseconds }
+            function Assert-Running { }
+            function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function By-Id([string] $Id) {
+                if ($Id -ne 'SettingsPageReady') { return $null }
+                $ms = Ms
+                $offscreen = ($ms -ge 300 -and $ms -lt 500)
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id
+                    IsOffscreen = $offscreen
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                } }
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                $script:viewportReads++
+                $script:now = $script:now.AddMilliseconds(200)
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            $null = Wait-VisiblePageContent `
+                'Settings' 'SettingsPageReady' 'offscreen reacquire probe' `
+                -Clock { $script:now }
+            [pscustomobject]@{ Reads = $script:viewportReads } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Output + run.Error);
+        using var document = JsonDocument.Parse(run.Output.Trim().Split('\n').Last());
+        Assert.Equal(4, document.RootElement.GetProperty("Reads").GetInt32());
     }
 
     [Fact]
