@@ -96,6 +96,45 @@ public sealed class LocalDiagnosticsTests : IDisposable
         Assert.DoesNotContain("private", File.ReadAllText(LogPath));
     }
 
+    [Fact]
+    public void FalseRecordReplayNamesSharingViolationAndCurrentHolder()
+    {
+        using var diagnostics = new LocalDiagnostics(directory);
+        Assert.True(diagnostics.Record(DiagnosticEvent.ProcessCrash, 1));
+        File.AppendAllText(LogPath, new string('x', LocalDiagnostics.MaxFileBytes - (int)new FileInfo(LogPath).Length));
+        var previous = LogPath + ".1";
+        using var holder = new FileStream(previous, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertRecordSucceeded(diagnostics, DiagnosticEvent.ProcessCrash, -1));
+        var detail = failure.Message;
+
+        Assert.Contains("HResult=0x80070020", detail, StringComparison.Ordinal);
+        Assert.Contains($"ProcessId={Environment.ProcessId}", detail, StringComparison.Ordinal);
+        Assert.Contains($"RestartManagerOwners={Environment.ProcessId}:", detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FalseRecordReplayReportsTheDiagnosticsLog2Holder()
+    {
+        using var diagnostics = new LocalDiagnostics(directory);
+        Assert.True(diagnostics.Record(DiagnosticEvent.ProcessCrash, 1));
+        File.AppendAllText(LogPath, new string('x', LocalDiagnostics.MaxFileBytes - (int)new FileInfo(LogPath).Length));
+        Assert.True(diagnostics.Record(DiagnosticEvent.ProcessCrash, 2));
+        File.AppendAllText(LogPath, new string('x', LocalDiagnostics.MaxFileBytes - (int)new FileInfo(LogPath).Length));
+        using var holder = new FileStream(LogPath + ".2", FileMode.CreateNew,
+            FileAccess.ReadWrite, FileShare.None);
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertRecordSucceeded(diagnostics, DiagnosticEvent.ProcessCrash, -1));
+        var detail = failure.Message;
+
+        Assert.Contains("HResult=0x80070005", detail, StringComparison.Ordinal);
+        Assert.Contains($"ProcessId={Environment.ProcessId}", detail, StringComparison.Ordinal);
+        Assert.Contains($"RestartManagerOwners={Environment.ProcessId}:", detail, StringComparison.Ordinal);
+        Assert.False(File.Exists(LogPath + ".1.2"));
+    }
+
     [Theory]
     [InlineData(DiagnosticEvent.UiCrash)]
     [InlineData(DiagnosticEvent.ProcessCrash)]
@@ -110,7 +149,7 @@ public sealed class LocalDiagnosticsTests : IDisposable
         using var diagnostics = new LocalDiagnostics(directory);
         for (var generation = 0; generation < 5; generation++)
         {
-            Assert.True(diagnostics.Record(operation, generation));
+            AssertRecordSucceeded(diagnostics, operation, generation);
             Assert.EndsWith($"{operation} HResult={generation}\n", File.ReadAllText(LogPath));
             File.AppendAllText(LogPath, new string('x', LocalDiagnostics.MaxFileBytes - (int)new FileInfo(LogPath).Length));
         }
@@ -120,9 +159,48 @@ public sealed class LocalDiagnosticsTests : IDisposable
         Assert.Contains($" {operation} HResult=2\n", File.ReadAllText(LogPath + ".2"));
         using (var lease = new FileStream(Path.Combine(directory, ".writer.lock"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
             Assert.False(diagnostics.Record(operation, -1));
-        Assert.True(diagnostics.Record(operation, -2));
+        AssertRecordSucceeded(diagnostics, operation, -2);
         using var unavailable = new LocalDiagnostics(LogPath);
         Assert.False(unavailable.Record(DiagnosticEvent.ProcessCrash, -1));
+    }
+
+    private static void AssertRecordSucceeded(LocalDiagnostics diagnostics, DiagnosticEvent operation, int hresult)
+    {
+        if (diagnostics.Record(operation, hresult))
+            return;
+
+        Assert.Fail(ReplayRecordFailure(diagnostics.DirectoryPath));
+    }
+
+    private static string ReplayRecordFailure(string directory)
+    {
+        try
+        {
+            using (var lease = new FileStream(
+                       Path.Combine(directory, ".writer.lock"),
+                       FileMode.OpenOrCreate,
+                       FileAccess.ReadWrite,
+                       FileShare.None))
+            {
+            }
+
+            var previous = Path.Combine(directory, "diagnostics.log.1");
+            if (File.Exists(previous))
+                File.Move(previous, Path.Combine(directory, "diagnostics.log.2"), true);
+
+            var current = Path.Combine(directory, "diagnostics.log");
+            if (File.Exists(current))
+                File.Move(current, previous, true);
+
+            return "LocalDiagnostics.Record returned false, but replaying its steps succeeded.";
+        }
+        catch (Exception ex) when (ex is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException)
+        {
+            var failure = ex as IOException ?? new IOException(ex.Message, ex.HResult);
+            return FileContentionDiagnostics.Enrich(failure, directory);
+        }
     }
 
     private static void Write(ILogger logger, int id, object? code = null) =>
