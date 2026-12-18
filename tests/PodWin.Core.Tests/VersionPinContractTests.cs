@@ -35,6 +35,16 @@ public sealed class VersionPinContractTests
             Assert.Contains(version, File.ReadAllText(Path.Combine(SourceTree.Root(), path)),
                 StringComparison.Ordinal);
         }
+
+        var development = File.ReadAllText(Path.Combine(SourceTree.Root(), "docs", "development.rst"));
+        Assert.Contains(
+            $"the release gate; {version} ships en-US, de-DE, es-ES, fr-FR, and ja-JP",
+            development,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            $"The script defaults to product version ``{version}``",
+            development,
+            StringComparison.Ordinal);
     }
 
     private static readonly string[] excludedDirectories =
@@ -84,8 +94,8 @@ public sealed class VersionPinContractTests
     [
         ("store-submission/de-DE.md", "## What's new", "24E6D6C4DD06762DCD53B466597CD3BBE5C6E4DD914E5A12A0C34B42DC2A9463"),
         ("store-submission/en-US.md", "## What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
-        ("store-submission/es-ES.md", "## What's new", "D83E18602696E535E140DB0DCDC048EA34A87280C00398792DF3C1A8859A7ECA"),
-        ("store-submission/fr-FR.md", "## What's new", "726275B57B7225BD685C0AEBA1FCA738CFCD0F9669D2B8FF2193DE685BA9F90E"),
+        ("store-submission/es-ES.md", "## What's new", "555C0A8B8CF76B9675B6C00E9C935AE706321CF7E296B0F404F5176B912E3C70"),
+        ("store-submission/fr-FR.md", "## What's new", "0954B51C0465CB124123304F97CCB528ED9DA40A62A0D7BE50C56512870D6C2B"),
         ("store-submission/ja-JP.md", "## What's new", "184565B48A477AB206F9F7D8DF5CA697C8E1444266F773E28E54322465FE3FD9"),
         ("docs/distribution/store-listing.md", "### What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
     ];
@@ -165,6 +175,19 @@ public sealed class VersionPinContractTests
             Assert.True(WhatsNew(text, "## What's new", locale + ".md").Length <= 1500,
                 $"{locale} What's new must be at most 1,500 characters.");
         }
+
+        var es = File.ReadAllText(Path.Combine(root, "store-submission", "es-ES.md"))
+            .Replace("\r\n", "\n");
+        var esText = WhatsNew(es, "## What's new", "store-submission/es-ES.md");
+        Assert.Contains("elemento invisible de una lista de comprobación", esText,
+            StringComparison.Ordinal);
+
+        var fr = File.ReadAllText(Path.Combine(root, "store-submission", "fr-FR.md"))
+            .Replace("\r\n", "\n");
+        var frText = WhatsNew(fr, "## What's new", "store-submission/fr-FR.md");
+        Assert.Contains("Lorsqu'il ne reconnaît pas", frText, StringComparison.Ordinal);
+        Assert.Contains("élément invisible dans une liste de contrôle", frText,
+            StringComparison.Ordinal);
     }
 
     [Fact]

@@ -2792,6 +2792,7 @@ public sealed class DocsContractTests
             runbook);
         Assert.Contains("ARM64 package's static tests run on the x64 host", runbook);
         Assert.Contains("The release tracking issue holds this release's evidence", runbook);
+        Assert.DoesNotContain("#309", runbook, StringComparison.Ordinal);
         Assert.DoesNotContain("tracked Azure VM evidence in #78", runbook);
         Assert.Contains("exact ``PodWin.msixupload`` produced by ``store-upload``", runbook);
         Assert.Contains("The Store upload for a release is the ``PodWin.msixupload`` release asset", runbook);
