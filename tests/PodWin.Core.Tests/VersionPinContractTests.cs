@@ -92,12 +92,12 @@ public sealed class VersionPinContractTests
 
     private static readonly (string File, string Heading, string Sha256)[] whatsNewHashes =
     [
-        ("store-submission/de-DE.md", "## What's new", "24E6D6C4DD06762DCD53B466597CD3BBE5C6E4DD914E5A12A0C34B42DC2A9463"),
-        ("store-submission/en-US.md", "## What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
-        ("store-submission/es-ES.md", "## What's new", "555C0A8B8CF76B9675B6C00E9C935AE706321CF7E296B0F404F5176B912E3C70"),
-        ("store-submission/fr-FR.md", "## What's new", "0954B51C0465CB124123304F97CCB528ED9DA40A62A0D7BE50C56512870D6C2B"),
-        ("store-submission/ja-JP.md", "## What's new", "184565B48A477AB206F9F7D8DF5CA697C8E1444266F773E28E54322465FE3FD9"),
-        ("docs/distribution/store-listing.md", "### What's new", "30E86DE6BDFB25E1352EDF00F25E20504A3957ACA98E2C73F6667AD30E8DC020"),
+        ("store-submission/de-DE.md", "## What's new", "A05381756FDC217911209C30215A693A6AC0857F359B9F59507AF35D0FCB4C62"),
+        ("store-submission/en-US.md", "## What's new", "93E73EFAEE66DF07B075A3025089220A4E4F52C1A4DCE409ECD9F6841F04AD6A"),
+        ("store-submission/es-ES.md", "## What's new", "C4C139923BA39624BAEF20D65E9F42F7EDE8175F9229FCA2F8560DCCACC25C85"),
+        ("store-submission/fr-FR.md", "## What's new", "7E1480744C2CB409438488133C1E79CC45E9EBAAE0EDF5DA8E97D7CAE6CA4BC7"),
+        ("store-submission/ja-JP.md", "## What's new", "59D836DDB172F51BB5570CDA64328E87FB23C02811FD02C3291C3584E7B21F18"),
+        ("docs/distribution/store-listing.md", "### What's new", "93E73EFAEE66DF07B075A3025089220A4E4F52C1A4DCE409ECD9F6841F04AD6A"),
     ];
 
     [Fact]
@@ -167,12 +167,21 @@ public sealed class VersionPinContractTests
         Assert.Contains("PodWin 1.6.0", enText, StringComparison.Ordinal);
         Assert.Contains("Microsoft Store", enText, StringComparison.Ordinal);
         Assert.Contains("English, German, Spanish, French and Japanese", enText, StringComparison.Ordinal);
+        Assert.Contains(
+            "three seconds after first focusing it",
+            enText,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "three seconds after opening",
+            enText,
+            StringComparison.Ordinal);
 
         foreach (var locale in new[] { "en-US", "de-DE", "es-ES", "fr-FR", "ja-JP" })
         {
             var text = File.ReadAllText(Path.Combine(root, "store-submission", locale + ".md"))
                 .Replace("\r\n", "\n");
-            Assert.True(WhatsNew(text, "## What's new", locale + ".md").Length <= 1500,
+            var whatsNew = WhatsNew(text, "## What's new", locale + ".md");
+            Assert.True(whatsNew.Length <= 1500,
                 $"{locale} What's new must be at most 1,500 characters.");
         }
 

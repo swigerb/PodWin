@@ -171,10 +171,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop retaking Close focus three seconds after opening. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
+PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Close three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```
 
-**Character count:** 649. **Limit:** 1,500 characters.
+**Character count:** 725. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -369,7 +369,7 @@ This document assigns no regional age rating.
 | Description | 4513 | 10,000 |
 | Product features | 20 entries; 1,473 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 649 | 1,500 characters |
+| What's new | 725 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
