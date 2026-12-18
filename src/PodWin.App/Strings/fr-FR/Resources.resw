@@ -1340,7 +1340,7 @@
     <value>La version de WSLc n'est pas prise en charge</value>
   </data>
   <data name="DiscoveryNoticeUnreviewedMessage" xml:space="preserve">
-    <value>PodWin nécessite le client WSLc 3.0.3 ou une version ultérieure, et la version signalée est manquante, incorrecte ou plus ancienne. Suivez les instructions de configuration officielles pour mettre à jour WSL, puis réessayez la découverte. Aucune session ne sera ouverte.</value>
+    <value>PodWin nécessite le client WSLc 3.0.3 ou une version ultérieure. La version signalée est absente, mal formée ou trop ancienne. Suivez les instructions de configuration officielles pour mettre WSL à jour, puis relancez la découverte. Aucune session ne sera ouverte.</value>
   </data>
   <data name="DiscoveryNoticeNoSessionsTitle" xml:space="preserve">
     <value>Aucune session WSLc existante</value>
@@ -5717,7 +5717,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
     <value>Bacs à sable d'agent créés après votre autorisation</value>
   </data>
   <data name="SandboxDestinationAddExplanation" xml:space="preserve">
-    <value>Les programmes de ces bacs à sable pourront échanger des données avec cette destination par l'intermédiaire de PodWin. PodWin vérifie le nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les agents ne peuvent pas ajouter de destinations ; vous seul le pouvez.</value>
+    <value>Les programmes de ces bacs à sable pourront échanger des données avec cette destination par l'intermédiaire de PodWin. PodWin vérifie le nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les agents ne peuvent pas ajouter de destinations ; elles ne peuvent être ajoutées que depuis cette page.</value>
   </data>
   <data name="SandboxDestinationWildcardWarning" xml:space="preserve">
     <value>Un caractère générique autorise également des noms d'hôte que vous n'avez pas vus, y compris des noms créés ultérieurement par quiconque contrôle {0}. PodWin ne vérifie pas si {0} est un suffixe partagé tel que co.uk. N'autorisez-le que si vous faites confiance à toutes les personnes qui peuvent publier sous ce domaine.</value>
@@ -5734,7 +5734,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Sélectionnez une balise ou un condensat de référentiel d'image pouvant être extrait. Un ID d'image local n'est pas une référence d'extraction.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>L'essai en bac à sable a été annulé. Rien n'a été créé ni exécuté.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Une autre opération de bac à sable ou un nettoyage des données conservées utilise encore l'unique emplacement de bac à sable. Réessayez plus tard.</value></data>
-  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité requise du runtime ou d'application réseau n'est pas qualifiée.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>L'essai en bac à sable n'est pas disponible, car la fonctionnalité d'exécution ou d'application des règles réseau requise n'est pas qualifiée.</value></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>La durée de vie du bac à sable a expiré.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Le délai de la commande du bac à sable a expiré après son envoi.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>L'arrêt de la commande du bac à sable n'a pas pu être confirmé.</value></data>

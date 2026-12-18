@@ -51,7 +51,7 @@ public sealed class TranslatedConsentAndAllowlistTests
         { "de-DE", "HumanSandboxTrialConsentPrimary", "Testlauf ausführen" },
         { "de-DE", "SandboxDestinationAddWildcardPrimary", "Platzhalter zulassen" },
         { "de-DE", "HumanSandboxTrialStop.Content", "Sandbox beenden" },
-        { "de-DE", "HumanSandboxTrialValueDenyAll", "Alle ablehnen" },
+        { "de-DE", "HumanSandboxTrialValueDenyAll", "Alles ablehnen" },
         { "es-ES", "HumanSandboxTrialConsentTitle", "¿Ejecutar esta prueba limitada en el espacio aislado?" },
         { "es-ES", "HumanSandboxTrialConsentPrimary", "Ejecutar prueba" },
         { "es-ES", "SandboxDestinationAddWildcardPrimary", "Permitir comodín" },

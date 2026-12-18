@@ -2342,7 +2342,7 @@
     <value>Sandbox stoppen</value>
   </data>
   <data name="AgentSandboxesCapability" xml:space="preserve">
-    <value>Befehle werden in einem Container einer privaten WSLc-Sitzung mit deaktiviertem Netzwerk ausgeführt. Netzwerk-Zulassungslisten über „Alle ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value>
+    <value>Befehle werden in einem Container einer privaten WSLc-Sitzung mit deaktiviertem Netzwerk ausgeführt. Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value>
   </data>
   <data name="AgentSandboxesNoSnapshot" xml:space="preserve">
     <value>Registry noch nicht gelesen.</value>
@@ -2768,7 +2768,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Agent MCP und Sandboxes</value>
   </data>
   <data name="AboutNotesAgentBody.Text" xml:space="preserve">
-    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alle ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Beibehaltene Daten entfernen“.</value>
+    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Beibehaltene Daten entfernen“.</value>
   </data>
   <data name="AboutNotesComposeHeader.Text" xml:space="preserve">
     <value>Compose-Dateien</value>
@@ -4858,7 +4858,7 @@ Ports: {5}</value>
     <value>PodWin schließen und seine Sitzung freigeben?</value>
   </data>
   <data name="OwnedSessionExitExplanation" xml:space="preserve">
-    <value>Durch das Schließen gibt PodWin den Besitz dieser Sitzung frei, wodurch ihre Workloads unterbrochen werden können. Hilfslesevorgänge werden vor der Freigabe abgeschlossen. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet. Eine Fortsetzung der Hintergrund-Workloads ist nicht gewährleistet.</value>
+    <value>Beim Schließen gibt PodWin den Besitz an dieser Sitzung frei, wodurch ihre Workloads unterbrochen werden können. Hilfslesevorgänge werden vor der Freigabe abgeschlossen. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet. Eine Fortsetzung der Hintergrund-Workloads ist nicht gewährleistet.</value>
   </data>
   <data name="OwnedSessionExitStoppedExplanation" xml:space="preserve">
     <value>Diese Sitzung ist beendet. Durch das Schließen gibt PodWin ihren Besitz frei. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet.</value>
@@ -5712,7 +5712,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Abruf über das Netzwerk in eine neue Sandbox-Sitzung; der Cache der Seite „Images“ wird für diesen Testlauf nicht wiederverwendet.</value></data>
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fester Befehl</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Netzwerk der Workload</value></data>
-  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Alle ablehnen</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Alles ablehnen</value></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Lebensdauer der Sandbox</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Befehlszeitlimit</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Grenzwert für die Befehlsausgabe</value></data>
@@ -5737,7 +5737,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>Das kumulierte Ausgabebudget der Sandbox ist erschöpft.</value></data>
   <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>Das Tokenbudget der Sandbox konnte nicht eingehalten werden.</value></data>
   <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>Das PodWin-eigene Sandbox-Ziel wurde nicht mehr gefunden.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>Die Sandbox wurde erstellt, aber vor dem Senden des Befehls abgebrochen.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>Die Sandbox wurde erstellt, aber der Vorgang wurde vor dem Senden des Befehls abgebrochen.</value></data>
   <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Ergebnis des Sandbox-Testlaufs</value></data>
   <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Schließen</value></data>
   <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Imagereferenz</value></data>

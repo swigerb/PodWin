@@ -18,6 +18,79 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string> composeResources =
         resources.Where(pair => pair.Key.StartsWith("Compose", StringComparison.Ordinal))
             .ToDictionary(pair => pair.Key, pair => pair.Value);
+    // These are reviewed brand names, technical identifiers, shortcuts, or genuine cognates.
+    private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
+    {
+        ["de-DE"] = [
+            "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
+            "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
+            "VolumeDetailsLabelsLabel.Text", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header", "ShellNavImages.Content",
+            "ShellNavImages.AutomationProperties.Name", "ShellNavVolumes.Content", "ShellNavVolumes.AutomationProperties.Name", "ShellNavCompose.Content",
+            "ShellNavCompose.AutomationProperties.Name", "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellRuntimeVersion",
+            "CommandPaletteImages", "CommandPaletteVolumes", "CommandPaletteCompose", "AgentSandboxIdName",
+            "AgentSandboxContainerIdName", "AgentSandboxIdLabel.Text", "AgentSandboxContainerIdLabel.Text", "CommandPaletteImageTitle",
+            "LaunchAtSignInConsentBadge", "AboutAppName", "AboutVersionLine", "PodWinChannelStore",
+            "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "ContainerRowDetails.Content",
+            "ContainerResourceUsageContainerHeader.Text", "ContainersColumnContainer.Text", "ContainersColumnPorts.Text", "ContainerInspectorImageLabel.Text",
+            "ContainerInspectorPortsLabel.Text", "ContainersActionFieldContainer", "ContainerDetailsPropertyName", "ContainerDetailsPropertyImage",
+            "ContainerDetailsPropertyPorts", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content", "ImagesColumnRepository.Text",
+            "ImageTagTarget.PlaceholderText", "ImageDetailsOverviewTagsLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
+            "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
+            "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
+            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+        ],
+        ["es-ES"] = [
+            "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
+            "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
+            "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name",
+            "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText", "ShellPaneFooterFree.Text", "ShellPaneFooterChannelDirect",
+            "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellNavSettingsHelpText", "ShellRuntimeVersion",
+            "ShellUpdateDownloadBadge", "ShellUpdateRestartBadge", "CommandPaletteCompose", "RetainedSandboxValueSize",
+            "RetainedSandboxSizeBytes", "LaunchAtSignInConsentBadge", "DirectStartupConsentBadge", "AboutAppName",
+            "PodWinChannelDirect", "PodWinChannelStore", "AboutLicenseName", "AboutStoreLink.Content",
+            "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
+            "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
+            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma", "AgentSandboxesRawClientConfiguration.OffContent",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+        ],
+        ["fr-FR"] = [
+            "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
+            "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
+            "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellNavContainers.AutomationProperties.HelpText",
+            "ShellNavImages.Content", "ShellNavImages.AutomationProperties.Name", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.Content",
+            "ShellNavVolumes.AutomationProperties.Name", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content",
+            "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText", "ShellPaneFooterFree.Text",
+            "ShellPaneFooterChannelDirect", "ShellPaneFooterChannelStore", "ShellActionNotices.AutomationProperties.Name", "DiscoveryNoticeWithHResult",
+            "ShellNavSettingsHelpText", "ShellSnapshotImagesOne", "ShellSnapshotImagesMany", "SessionEventsSessionLabel.Text",
+            "SessionEventsTypeHeader.Text", "ShellRuntimeVersion", "ShellUpdateDownloadBadge", "ShellUpdateRestartBadge",
+            "DistributionConsentImpactLabel", "CommandPaletteImages", "CommandPaletteVolumes", "CommandPaletteCompose",
+            "CommandPaletteImageCountOne", "CommandPaletteImageCountMany", "LaunchAtSignInConsentBadge", "DirectStartupConsentBadge",
+            "AboutAppName", "AboutVersionLine", "PodWinChannelDirect", "PodWinChannelStore",
+            "AboutNoticeAction", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
+            "SettingsDistributionTitle.Text", "ContainerLogsOptions.Header", "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel",
+            "ResourceUsageConsentSessionLabel", "ContainersColumnPorts.Text", "ContainersColumnActions.Text", "ContainerInspectorImageLabel.Text",
+            "ContainerInspectorPortsLabel.Text", "ContainerDetailsPropertyImage", "ContainerDetailsPropertyPorts", "PublishedPortHttpScheme.Content",
+            "PublishedPortHttpsScheme.Content", "ImagesColumnActions.Text", "ImageTagTarget.PlaceholderText", "ImageDetailsConfigurationTab.Text",
+            "ImageDetailsOverviewArchitectureLabel", "ImageDetailsOverviewParentLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
+            "ContainersRowAccessibleName", "ImagePullReference.PlaceholderText", "NetworksColumnActions.Text", "ConsentFieldSession",
+            "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
+            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
+            "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+        ],
+        ["ja-JP"] = [
+            "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
+            "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
+            "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText",
+            "ShellPaneFooterChannelStore", "DiscoveryNoticeWithHResult", "ShellNavSettingsHelpText", "ShellRuntimeVersion",
+            "CommandPaletteCompose", "LaunchAtSignInConsentBadge", "AboutAppName", "PodWinChannelStore",
+            "AboutLicenseName", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
+            "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
+            "ImageTagTarget.PlaceholderText", "ImagePullReference.PlaceholderText", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
+            "AgentSandboxesRawClientConfiguration.OffContent", "ShellUpdateDownloadSourceEffect"
+        ],
+    };
 
     [Fact]
     public void TranslationResourcesMatchEnglishContracts()
@@ -62,6 +135,31 @@ public sealed class LocalizationTests
                 englishPath, translation, Path.GetFileName(Path.GetDirectoryName(translation))!));
         }
         Assert.True(errors.Count == 0, string.Join(Environment.NewLine, errors));
+    }
+
+    [Fact]
+    public void TranslationIdenticalValuesMatchTheReviewedAllowlist()
+    {
+        var strings = Path.Combine(RepositoryRoot(), "src", "PodWin.App", "Strings");
+        var english = ReadResources(Path.Combine(strings, "en-US", "Resources.resw"));
+
+        foreach (var (locale, expected) in intentionallyIdenticalResourceKeys)
+        {
+            var translated = ReadResources(Path.Combine(strings, locale, "Resources.resw"));
+            var actual = translated
+                .Where(pair => english.TryGetValue(pair.Key, out var value) &&
+                    string.Equals(pair.Value, value, StringComparison.Ordinal) &&
+                    Regex.IsMatch(value, @"[A-Za-z]{4,}", RegexOptions.CultureInvariant))
+                .Select(pair => pair.Key)
+                .Order(StringComparer.Ordinal)
+                .ToArray();
+
+            var expectedOrdered = expected.Order(StringComparer.Ordinal).ToArray();
+            Assert.True(
+                expectedOrdered.SequenceEqual(actual, StringComparer.Ordinal),
+                $"Unexpected identical values in {locale}; expected [{string.Join(", ", expectedOrdered)}], " +
+                $"actual [{string.Join(", ", actual)}].");
+        }
     }
 
     [Fact]

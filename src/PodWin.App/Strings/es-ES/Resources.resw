@@ -3540,7 +3540,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Las mutaciones de contenedores no están disponibles: {0}</value>
   </data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
-    <value>Las mutaciones de contenedores requieren el cliente WSLc 3.0.3 o posterior.</value>
+    <value>Las operaciones sobre contenedores requieren el cliente WSLc 3.0.3 o posterior.</value>
   </data>
   <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
     <value>El contenedor no está detenido de forma comprobada y no se puede iniciar.</value>
@@ -5734,7 +5734,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Seleccione una etiqueta o un digest de repositorio de imagen que se pueda extraer. Un ID de imagen local no es una referencia de extracción.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Se canceló la prueba en espacio aislado. No se creó ni se ejecutó nada.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Otra operación de espacio aislado o una limpieza de datos conservados sigue usando la única ranura de espacio aislado. Vuelva a intentarlo más tarde.</value></data>
-  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o de aplicación de red no está calificada.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o la aplicación de las políticas de red no están calificadas.</value></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Expiró el tiempo de vida del espacio aislado.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Se agotó el tiempo de espera del comando del espacio aislado después de enviarlo.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>No se pudo confirmar la detención del comando del espacio aislado.</value></data>
