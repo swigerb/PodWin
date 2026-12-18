@@ -581,11 +581,30 @@ public sealed class UserGuideTests
     [Fact]
     public void GuideBulletLabelsAreDistinct()
     {
-        var labels = Regex.Matches(Read("docs", "user-guide.rst"), @"^\* \*\*(?<label>[^*\r\n]+?)\*\*", RegexOptions.Multiline)
+        var duplicates = GuideBulletLabelDuplicates(
+            Read("docs", "user-guide.rst"), out var labels);
+        Assert.NotEmpty(labels);
+        Assert.False(
+            duplicates,
+            "Guide bullet labels must be distinct using OrdinalIgnoreCase.");
+    }
+
+    [Theory]
+    [InlineData("case-only duplicate", "* **Alpha**\n* **alpha**")]
+    [InlineData("dash duplicate", "- **Alpha**\n- **ALPHA**")]
+    [InlineData("mixed-marker duplicate", "* **Alpha**\n- **alpha**")]
+    [InlineData("later case-only duplicate", "* **Alpha**\n* **Beta**\n- **ALPHA**")]
+    public void SyntheticGuideBulletLabelMutantsAreRejected(string mutant, string source)
+    {
+        Assert.True(GuideBulletLabelDuplicates(source, out _), $"{mutant} must be rejected.");
+    }
+
+    private static bool GuideBulletLabelDuplicates(string source, out string[] labels)
+    {
+        labels = Regex.Matches(source, @"^[*-] \*\*(?<label>[^*\r\n]+?)\*\*", RegexOptions.Multiline)
             .Select(match => match.Groups["label"].Value)
             .ToArray();
-        Assert.NotEmpty(labels);
-        Assert.Equal(labels.Length, labels.Distinct(StringComparer.Ordinal).Count());
+        return labels.Length != labels.Distinct(StringComparer.OrdinalIgnoreCase).Count();
     }
 
     [Fact]

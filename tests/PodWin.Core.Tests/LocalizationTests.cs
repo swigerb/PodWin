@@ -481,6 +481,94 @@ public sealed class LocalizationTests
     }
 
     [Theory]
+    [InlineData("second-occurrence-outside-clause",
+        "Elija Iniciar observación en el diálogo. Observe Iniciar observación fuera.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    [InlineData("both-occurrences-outside-clause",
+        "Iniciar observación aparece aquí. Iniciar observación aparece allá.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    [InlineData("missing-label",
+        "Elija otra acción en el diálogo.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    [InlineData("wrong-second-clause",
+        "Elija Iniciar observación en el diálogo. Eventos posteriores a Iniciar observación no están disponibles.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    [InlineData("primary-clause-missing",
+        "Observe Iniciar observación fuera.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    [InlineData("primary-clause-duplicated",
+        "Elija Iniciar observación en el diálogo. Elija Iniciar observación en el diálogo.",
+        "Elija {0} en el diálogo",
+        "eventos anteriores a {0}")]
+    public void SyntheticAboutNotesLabelMutantsAreRejected(
+        string mutant,
+        string body,
+        string firstClause,
+        string secondClause)
+    {
+        const string label = "Iniciar observación";
+        var qualified = AboutNotesLabelIsQualified(
+            body,
+            label,
+            [firstClause, secondClause]);
+
+        Assert.False(qualified, $"{mutant} must be rejected.");
+    }
+
+    private static bool AboutNotesLabelIsQualified(
+        string body,
+        string label,
+        string[] clauses)
+    {
+        if (clauses.Length == 0)
+        {
+            return false;
+        }
+
+        var labelMatches = Regex.Matches(body, Regex.Escape(label));
+        if (labelMatches.Count == 0)
+        {
+            return false;
+        }
+
+        var primaryPattern = Regex.Escape(clauses[0]).Replace(
+            Regex.Escape("{0}"),
+            Regex.Escape(label),
+            StringComparison.Ordinal);
+        if (Regex.Count(body, primaryPattern) != 1)
+        {
+            return false;
+        }
+
+        foreach (Match labelMatch in labelMatches)
+        {
+            var inRegisteredClause = clauses.Any(clause =>
+            {
+                var pattern = Regex.Escape(clause).Replace(
+                    Regex.Escape("{0}"),
+                    Regex.Escape(label),
+                    StringComparison.Ordinal);
+                return Regex.Matches(body, pattern)
+                    .Cast<Match>()
+                    .Any(match => match.Index <= labelMatch.Index
+                        && match.Index + match.Length >= labelMatch.Index + labelMatch.Length);
+            });
+
+            if (!inRegisteredClause)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    [Theory]
     [InlineData("en-US", "SessionEventsAction.Content")]
     [InlineData("en-US", "SessionEventsStart")]
     [InlineData("en-US", "OwnedSessionStateRunning")]
@@ -516,42 +604,40 @@ public sealed class LocalizationTests
         Assert.False(string.IsNullOrWhiteSpace(label), $"{locale}: {labelKey} is empty.");
         Assert.False(string.IsNullOrWhiteSpace(body), $"{locale}: AboutNotesQualifiedBody.Text is empty.");
 
-        // {0} is the label; each clause is the sentence part that names the control, state or notice,
-        // with the locale's own quotes where the body quotes it.
-        var clause = aboutNotesLabelClauses[(locale, labelKey)];
-        var pattern = string.Format(CultureInfo.InvariantCulture, Regex.Escape(clause)
-            .Replace(Regex.Escape("{0}"), "{0}", StringComparison.Ordinal), Regex.Escape(label));
-        Assert.True(Regex.Count(body, pattern) == 1,
-            $"{locale}: AboutNotesQualifiedBody.Text must name {labelKey} '{label}' exactly once in its clause '{clause}'.");
+        // {0} is the label; each clause names a control, state or notice in the locale's own wording.
+        var clauses = aboutNotesLabelClauses[(locale, labelKey)];
+        Assert.True(
+            AboutNotesLabelIsQualified(body, label, clauses),
+            $"{locale}: every {labelKey} '{label}' occurrence must sit inside a registered clause.");
     }
 
-    private static readonly Dictionary<(string Locale, string Key), string> aboutNotesLabelClauses = new()
+    private static readonly Dictionary<(string Locale, string Key), string[]> aboutNotesLabelClauses = new()
     {
-        [("en-US", "SessionEventsAction.Content")] = "Open {0} from the session status flyout",
-        [("en-US", "SessionEventsStart")] = "Choose {0} in the dialog to start the stream",
-        [("en-US", "OwnedSessionStateRunning")] = "is confirmed {0}.",
-        [("en-US", "ResourceUsageNotReported")] = "are shown as \"{0}\".",
-        [("en-US", "RuntimeVersionNotice.Title")] = "the informational \"{0}\" notice",
-        [("de-DE", "SessionEventsAction.Content")] = "Öffnen Sie „{0}“ über das Status-Popup",
-        [("de-DE", "SessionEventsStart")] = "Wählen Sie im Dialog „{0}“, um",
-        [("de-DE", "OwnedSessionStateRunning")] = "als „{0}“ bestätigt wurde",
-        [("de-DE", "ResourceUsageNotReported")] = "werden als „{0}“ angezeigt",
-        [("de-DE", "RuntimeVersionNotice.Title")] = "Informationshinweis „{0}“,",
-        [("es-ES", "SessionEventsAction.Content")] = "Abra {0} desde el panel emergente",
-        [("es-ES", "SessionEventsStart")] = "Elija {0} en el diálogo",
-        [("es-ES", "OwnedSessionStateRunning")] = "canal está {0}.",
-        [("es-ES", "ResourceUsageNotReported")] = "se muestran como «{0}».",
-        [("es-ES", "RuntimeVersionNotice.Title")] = "aviso informativo «{0}» para",
-        [("fr-FR", "SessionEventsAction.Content")] = "Ouvrez {0} depuis le panneau contextuel",
-        [("fr-FR", "SessionEventsStart")] = "Choisissez {0} dans la boîte de dialogue",
-        [("fr-FR", "OwnedSessionStateRunning")] = "canal est {0}.",
-        [("fr-FR", "ResourceUsageNotReported")] = "sont indiquées comme « {0} ».",
-        [("fr-FR", "RuntimeVersionNotice.Title")] = "avis informatif « {0} » pour",
-        [("ja-JP", "SessionEventsAction.Content")] = "「{0}」を開きます",
-        [("ja-JP", "SessionEventsStart")] = "ダイアログで「{0}」を選択",
-        [("ja-JP", "OwnedSessionStateRunning")] = "チャネル所有セッションが{0}であることを確認",
-        [("ja-JP", "ResourceUsageNotReported")] = "「{0}」と表示されます",
-        [("ja-JP", "RuntimeVersionNotice.Title")] = "「{0}」という通知",
+        [("en-US", "SessionEventsAction.Content")] = ["Open {0} from the session status flyout"],
+        [("en-US", "SessionEventsStart")] = ["Choose {0} in the dialog to start the stream"],
+        [("en-US", "OwnedSessionStateRunning")] = ["is confirmed {0}."],
+        [("en-US", "ResourceUsageNotReported")] = ["are shown as \"{0}\"."],
+        [("en-US", "RuntimeVersionNotice.Title")] = ["the informational \"{0}\" notice"],
+        [("de-DE", "SessionEventsAction.Content")] = ["Öffnen Sie „{0}“ über das Status-Popup"],
+        [("de-DE", "SessionEventsStart")] = ["Wählen Sie im Dialog „{0}“, um"],
+        [("de-DE", "OwnedSessionStateRunning")] = ["als „{0}“ bestätigt wurde"],
+        [("de-DE", "ResourceUsageNotReported")] = ["werden als „{0}“ angezeigt"],
+        [("de-DE", "RuntimeVersionNotice.Title")] = ["Informationshinweis „{0}“,"],
+        [("es-ES", "SessionEventsAction.Content")] = ["Abra {0} desde el panel emergente"],
+        [("es-ES", "SessionEventsStart")] = ["Elija {0} en el diálogo", "eventos anteriores a {0}"],
+        [("es-ES", "OwnedSessionStateRunning")] = ["canal está {0}."],
+        [("es-ES", "ResourceUsageNotReported")] = ["se muestran como «{0}»."],
+        [("es-ES", "RuntimeVersionNotice.Title")] = ["aviso informativo «{0}» para"],
+        [("fr-FR", "SessionEventsAction.Content")] = ["Ouvrez {0} depuis le panneau contextuel"],
+        [("fr-FR", "SessionEventsStart")] = ["Choisissez {0} dans la boîte de dialogue", "événements antérieurs à {0}"],
+        [("fr-FR", "OwnedSessionStateRunning")] = ["canal est {0}."],
+        [("fr-FR", "ResourceUsageNotReported")] = ["sont indiquées comme « {0} »."],
+        [("fr-FR", "RuntimeVersionNotice.Title")] = ["avis informatif « {0} » pour"],
+        [("ja-JP", "SessionEventsAction.Content")] = ["「{0}」を開きます"],
+        [("ja-JP", "SessionEventsStart")] = ["ダイアログで「{0}」を選択", "「{0}」より前のイベント"],
+        [("ja-JP", "OwnedSessionStateRunning")] = ["チャネル所有セッションが{0}であることを確認", "{0}のコンテナー"],
+        [("ja-JP", "ResourceUsageNotReported")] = ["「{0}」と表示されます"],
+        [("ja-JP", "RuntimeVersionNotice.Title")] = ["「{0}」という通知"],
     };
 
     [Theory]
