@@ -615,6 +615,28 @@ public sealed class SessionLaunchFlowViewModelTests
     }
 
     [Fact]
+    public async Task VmUnavailableTextSurvivesDeclinedRetry()
+    {
+        var actions = new FakeActions
+        {
+            Target = target,
+            State = SessionState.Running,
+            Failure = new WslcCommandException(31, "HCS_E_SERVICE_NOT_AVAILABLE")
+        };
+        var viewModel = CreateViewModel(actions);
+        viewModel.AuthorizeConsolidatedConnect();
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown,
+            await viewModel.ObserveAsync((_, _) => Task.FromResult(true), default));
+        var unavailable = LocalizationTests.English.GetString("SessionLaunchVmUnavailable");
+        Assert.Equal(unavailable, viewModel.StatusText);
+
+        Assert.Equal(SessionLaunchFlowState.ConsentDeclined,
+            await viewModel.CreateAsync(request, (_, _) => Task.FromResult(false), default));
+        Assert.Equal(unavailable, viewModel.StatusText);
+    }
+
+    [Fact]
     public async Task SuccessfulRetryClearsVmUnavailableBeforeLaterGenericOutcome()
     {
         var source = SourceTree.Read(@"src\PodWin.App\SessionLaunchFlowViewModel.cs")
@@ -650,6 +672,9 @@ public sealed class SessionLaunchFlowViewModelTests
         Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknown"),
             viewModel.StatusText);
         Assert.Equal(outcomeUnknownRecovery, viewModel.RecoveryText);
+        Assert.Equal(
+            ["observe", "observe", "observe"],
+            actions.Calls.Select(call => call.Operation));
     }
 
     [Theory]
