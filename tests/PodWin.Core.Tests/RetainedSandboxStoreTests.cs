@@ -18,6 +18,30 @@ namespace PodWin.Core.Tests;
 public sealed class RetainedSandboxStoreTests
 {
     [Fact]
+    public void RenameContentionDetailIsStrictAndNamesNoOwnerWhenDirectoryOnly()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "podwin-retained-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var directoryHandle = OpenDirectoryWithoutDeleteSharing(root);
+            var failure = Assert.Throws<IOException>(() =>
+                FileContentionDiagnostics.MoveDirectoryWithContentionDetail(root, root + "-moved"));
+            var detail = failure.Message;
+            Assert.Contains("RetainedStoreRenameContention", detail, StringComparison.Ordinal);
+            Assert.Contains(
+                "RestartManagerOwners=none (directory handles are not reported by Restart Manager)",
+                detail,
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void ReadListsOnlyCanonicalGuidFoldersAndChangesNothing()
     {
         using var fixture = new Fixture(RuntimeChannel.Direct);
@@ -534,10 +558,10 @@ public sealed class RetainedSandboxStoreTests
             using (var opened = new FileStream(path, FileMode.Open, FileAccess.ReadWrite,
                        FileShare.ReadWrite | FileShare.Delete))
                 Assert.True(opened.CanRead);
-        Directory.Move(storage, storage + "-moved");
-        Directory.Move(storage + "-moved", storage);
-        Directory.Move(root, root + "-moved");
-        Directory.Move(root + "-moved", root);
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(storage, storage + "-moved");
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(storage + "-moved", storage);
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(root, root + "-moved");
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(root + "-moved", root);
     }
 
     [Fact]
@@ -566,7 +590,7 @@ public sealed class RetainedSandboxStoreTests
             Assert.ThrowsAny<IOException>(() => Directory.Move(storage, storage + "-moved"));
         }
 
-        Directory.Move(storage, storage + "-moved");
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(storage, storage + "-moved");
     }
 
     [Fact]
@@ -596,10 +620,10 @@ public sealed class RetainedSandboxStoreTests
                 path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             Assert.True(exclusive.CanWrite);
         }
-        Directory.Move(storage, storage + "-probe");
-        Directory.Move(storage + "-probe", storage);
-        Directory.Move(root, root + "-probe");
-        Directory.Move(root + "-probe", root);
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(storage, storage + "-probe");
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(storage + "-probe", storage);
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(root, root + "-probe");
+        FileContentionDiagnostics.MoveDirectoryWithContentionDetail(root + "-probe", root);
     }
 
     [Fact]
@@ -1061,6 +1085,14 @@ public sealed class RetainedSandboxStoreTests
             handle.Dispose();
             throw new Win32Exception(error);
         }
+        return handle;
+    }
+
+    private static SafeFileHandle OpenDirectoryWithoutDeleteSharing(string path)
+    {
+        var handle = CreateFile(path, 0x10000, FileShare.ReadWrite,
+            IntPtr.Zero, FileMode.Open, 0x02200000, IntPtr.Zero);
+        Assert.False(handle.IsInvalid, $"Directory open failed: {Marshal.GetLastWin32Error()}");
         return handle;
     }
 
