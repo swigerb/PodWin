@@ -268,16 +268,17 @@ public sealed partial class NativeSmokeRuntimeTests
             HarnessSource.ExpandedOutputPath()))
             .ReplaceLineEndings("\n");
         var helper = FunctionBody(source, "function Wait-VisiblePageContent(");
-        Assert.Contains("Scroll-ElementIntoView $pageReady", helper,
+        Assert.Contains("Wait-ScaleAwarePageSentinel", helper,
             StringComparison.Ordinal);
-        Assert.Contains("Get-ViewportChain $pageReady", helper, StringComparison.Ordinal);
-        Assert.Contains("Test-RectInside $candidateBounds $chain.Rect", helper,
+        var sentinel = FunctionBody(source, "function Wait-ScaleAwarePageSentinel(");
+        Assert.Contains("Get-ViewportChain $candidate", sentinel, StringComparison.Ordinal);
+        Assert.Contains("Test-RectInside $bounds $chain.Rect", sentinel,
             StringComparison.Ordinal);
         Assert.Contains("sentinelDeadline", helper, StringComparison.Ordinal);
         Assert.Contains("cardDeadline", helper, StringComparison.Ordinal);
         Assert.Contains("'FirstRunSetupCard', 'RuntimeUnavailableActions'", helper,
             StringComparison.Ordinal);
-        Assert.Contains("did not become visible after its bounded scroll attempt", helper,
+        Assert.Contains("did not become stable and visible after scale-aware scroll", sentinel,
             StringComparison.Ordinal);
         Assert.Contains("if (By-Id 'ContainersConnectSession')", helper,
             StringComparison.Ordinal);

@@ -1758,6 +1758,10 @@ try {
             }
             elseif ($destination -eq 'Images') {
                 $null = Assert-InventoryOrEmptyState 'ImageInventory' 'ImagesEmptyStateTitle'
+                if ($MinimumSize) {
+                    $scale = Get-NativeScale
+                    $null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast
+                }
             }
             elseif ($destination -eq 'Environment') {
                 Assert-EnvironmentContent

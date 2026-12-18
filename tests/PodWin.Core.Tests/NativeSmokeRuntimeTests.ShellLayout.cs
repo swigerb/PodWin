@@ -81,6 +81,10 @@ public sealed partial class NativeSmokeRuntimeTests
             waitVisible, StringComparison.Ordinal);
         Assert.Contains("$sentinelDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
         Assert.Contains("$cardDeadline = $discoveryDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("[DateTime]::UtcNow -lt $cardDeadline", waitVisible, StringComparison.Ordinal);
+        Assert.Contains("did not become stable and visible after scale-aware scroll", waitVisible,
+            StringComparison.Ordinal);
+        Assert.Contains("{ By-Id $Sentinel }", waitVisible, StringComparison.Ordinal);
         Assert.DoesNotContain("[Math]::Min($TimeoutSeconds", waitVisible, StringComparison.Ordinal);
         Assert.DoesNotContain("$window.Current.BoundingRectangle\n        if (Test-VisibleBounds", waitVisible,
             StringComparison.Ordinal);
@@ -98,8 +102,8 @@ public sealed partial class NativeSmokeRuntimeTests
             environmentTab, StringComparison.Ordinal);
         Assert.True(environmentTab >= 0 && environmentTabEnd > environmentTab);
         var imageEnvironment = source[environmentTab..environmentTabEnd];
-        Assert.Contains("Wait-InViewport", imageEnvironment, StringComparison.Ordinal);
-        Assert.True(Regex.Count(imageEnvironment, @"-PreserveFocus") >= 2);
+        Assert.Contains("Wait-ImageDetailsEnvironmentValue", imageEnvironment, StringComparison.Ordinal);
+        Assert.Contains("$stableCount -ge 2", source, StringComparison.Ordinal);
 
         var missingLayout = FunctionBody(source, "function Measure-PageLayout(");
         Assert.Contains("LayoutControlsMissing", missingLayout, StringComparison.Ordinal);
@@ -112,6 +116,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             [
                 "Wait-VisiblePageContent",
+                "Wait-ScaleAwarePageSentinel",
                 "Measure-PageLayout",
                 "Test-RectInside",
                 "Assert-VisibleBounds",
@@ -220,7 +225,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:elements['ContainersPageReady'] =
                 Element 'ContainersPageReady' $false 110 10 80 20
             $script:scrollCalls = 0
+            $cardTimer = [System.Diagnostics.Stopwatch]::StartNew()
             $cardResult = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers card runtime probe'
+            $cardElapsedMilliseconds = $cardTimer.ElapsedMilliseconds
 
             $script:elements['ContainersConnectSession'] =
                 Element 'ContainersConnectSession' $true 10 20 80 20
@@ -256,6 +263,7 @@ public sealed partial class NativeSmokeRuntimeTests
             [pscustomobject]@{
                 CardSource = $cardResult.Current.AutomationId
                 CardScrollCalls = $script:scrollCalls
+                CardElapsedMilliseconds = $cardElapsedMilliseconds
                 ConnectRejected = $connectRejected
                 ToolbarRejected = $toolbarRejected
                 SentinelRejected = $sentinelRejected
@@ -269,10 +277,80 @@ public sealed partial class NativeSmokeRuntimeTests
         using var document = JsonDocument.Parse(jsonLine);
         Assert.Equal("FirstRunSetupCard", document.RootElement.GetProperty("CardSource").GetString());
         Assert.True(document.RootElement.GetProperty("CardScrollCalls").GetInt32() > 0);
+        Assert.True(document.RootElement.GetProperty("CardElapsedMilliseconds").GetInt64() < 750);
         Assert.True(document.RootElement.GetProperty("ConnectRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("ToolbarRejected").GetBoolean());
         Assert.True(document.RootElement.GetProperty("SentinelRejected").GetBoolean());
         Assert.Contains("VisiblePageContentFailed", run.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task PageReadinessReacquiresSentinelByIdInsteadOfUsingStaleElement()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent", "Wait-ScaleAwarePageSentinel", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $TimeoutSeconds = 1
+            function Assert-Running { }
+            function Scroll-ElementIntoView($Element, [string] $Description) { }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{ Element = $Element; Rect = [System.Windows.Rect]::new(0, 0, 100, 100) }
+            }
+            function Element([string] $Id, [bool] $Visible) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id
+                    IsOffscreen = (-not $Visible)
+                    BoundingRectangle = if ($Visible) {
+                        [System.Windows.Rect]::new(10, 10, 80, 20)
+                    } else { [System.Windows.Rect]::new(110, 10, 80, 20) }
+                } }
+            }
+            $stale = Element 'EnvironmentPageReady' $false
+            $fresh = Element 'EnvironmentPageReady' $true
+            $script:sentinelReads = 0
+            function By-Id([string] $Id) {
+                if ($Id -ne 'EnvironmentPageReady') { return $null }
+                $script:sentinelReads++
+                if ($script:sentinelReads -eq 1) { $stale } else { $fresh }
+            }
+            $result = Wait-VisiblePageContent 'Environment' 'EnvironmentPageReady' 'reacquire probe'
+            [pscustomobject]@{ SameAsFresh = [object]::ReferenceEquals($result, $fresh) } |
+                ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Reacquire probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim().Split('\n').Last());
+        Assert.True(document.RootElement.GetProperty("SameAsFresh").GetBoolean());
+    }
+
+    [Fact]
+    public async Task PageReadinessDoesNotSwallowSentinelProcessExit()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-VisiblePageContent"],
+            """
+            $TimeoutSeconds = 0.2
+            function Assert-Running { }
+            function By-Id([string] $Id) {
+                if ($Id -eq 'EnvironmentPageReady') { [pscustomobject]@{} }
+            }
+            function Wait-ScaleAwarePageSentinel {
+                throw 'PodWin exited while waiting for the Environment sentinel.'
+            }
+            $caught = $null
+            try { $null = Wait-VisiblePageContent 'Environment' 'EnvironmentPageReady' 'crash probe' }
+            catch { $caught = $_.Exception.Message }
+            [pscustomobject]@{ Message = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Crash probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Contains("PodWin exited", document.RootElement.GetProperty("Message").GetString());
     }
 
     [Fact]

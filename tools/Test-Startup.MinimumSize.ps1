@@ -348,6 +348,26 @@ function Assert-ControlReachability([string] $Destination, [string] $State, $Roo
     }
 }
 
+function Assert-MinimumSizeImagesScaleAware([double] $TextScale, [bool] $HighContrast) {
+    $applied = $HighContrast -and $TextScale -ge 2
+    if (-not $applied) {
+        return [pscustomobject]@{ Applied = $false }
+    }
+
+    $list = Wait-InViewport {
+        $element = By-Id 'ImageInventory'
+        if (-not $element) { $element = By-Id 'ImagesEmptyStateTitle' }
+        $element
+    } 'HCT200 minimum-size Images inventory or empty state' -PreserveFocus
+    foreach ($id in @('ImagesPullOpenButton', 'ImagesRefreshButton', 'ImagesSort')) {
+        $control = Wait-InViewport { By-Id $id } "HCT200 minimum-size $id" -PreserveFocus
+        if (-not $control) { throw "HCT200 minimum-size Images missing $id." }
+    }
+    Write-Host ('MEASURED: HCT200 MinimumSize Images TextScale={0:F1}; HighContrast=True; inventory/empty-state visible={1}; controls pinned.' -f
+        $TextScale, ($null -ne $list))
+    return [pscustomobject]@{ Applied = $true }
+}
+
 function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] $Pseudo) {
     # The Frame has no UIA peer. The page region runs from the bottom of the shell page header (PageDescription, or an open ShellActionNotices block) to the status row.
     # A mid-page sentinel is not a page top, so it is only used for visibility.

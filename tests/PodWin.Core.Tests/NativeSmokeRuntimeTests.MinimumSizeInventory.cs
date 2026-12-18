@@ -16,6 +16,136 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
 
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task ScaleAwareEnvironmentPageSentinelScrollStaysStable(double textScale)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ScaleAwarePageSentinel"],
+            $$"""
+            $TimeoutSeconds = 1
+            $script:scrollCalls = 0
+            $script:stableCalls = 0
+            $script:sleepMilliseconds = 0
+            function Start-Sleep([int] $Milliseconds) {
+                $script:sleepMilliseconds += $Milliseconds
+                [System.Threading.Thread]::Sleep(1)
+            }
+            $timer = [System.Diagnostics.Stopwatch]::StartNew()
+            function Assert-Running { }
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrollCalls++
+                $Element.Current.IsOffscreen = $false
+                $Element.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                -not $Inner.IsEmpty -and -not $Outer.IsEmpty -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            Add-Type -AssemblyName WindowsBase
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    AutomationId = 'EnvironmentPageReady'
+                    IsOffscreen = $true
+                    BoundingRectangle = [System.Windows.Rect]::Empty
+                }
+            }
+            $result = Wait-ScaleAwarePageSentinel $element 'Environment sentinel' {{textScale.ToString(System.Globalization.CultureInfo.InvariantCulture)}}
+            [pscustomobject]@{
+                AutomationId = $result.Current.AutomationId
+                ScrollCalls = $script:scrollCalls
+                Visible = (-not $result.Current.IsOffscreen)
+                StableCount = $script:scaleAwareSentinelStableCount
+                ElapsedMilliseconds = $timer.ElapsedMilliseconds
+                SleepMilliseconds = $script:sleepMilliseconds
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scale {textScale}: {run.Error}");
+        var json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Last(line => line.StartsWith('{', StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal("EnvironmentPageReady", document.RootElement.GetProperty("AutomationId").GetString());
+        Assert.True(document.RootElement.GetProperty("Visible").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScrollCalls").GetInt32() >= 1);
+        Assert.True(document.RootElement.GetProperty("StableCount").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("SleepMilliseconds").GetInt64() >=
+            (long)(100 * textScale));
+    }
+
+    [Theory]
+    [InlineData(1.0, false)]
+    [InlineData(1.5, false)]
+    [InlineData(2.0, true)]
+    [InlineData(2.0, false)]
+    [InlineData(1.0, true)]
+    public async Task Hct200MinimumSizeImagesCheckIsScaleAware(double textScale, bool highContrast)
+    {
+        var scaleText = textScale.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-MinimumSizeImagesScaleAware"],
+            $$"""
+            $TimeoutSeconds = 1
+            Add-Type -AssemblyName WindowsBase
+            $script:allPreservedFocus = $true
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                if (-not $PreserveFocus) { $script:allPreservedFocus = $false }
+                $result = & $Find
+                if ($result) { return $result }
+                throw "missing $Description"
+            }
+            function Assert-VisibleBounds($Element, $Viewport, [string] $Description) {
+                if ($null -eq $Element) { throw "missing $Description" }
+            }
+            $window = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 900, 640)
+            } }
+            $script:elements = @{
+                ImageInventory = [pscustomobject]@{}
+                ImagesPullOpenButton = [pscustomobject]@{}
+                ImagesRefreshButton = [pscustomobject]@{}
+                ImagesSort = [pscustomobject]@{}
+            }
+            function By-Id([string] $Id) { $script:elements[$Id] }
+            $script:result = Assert-MinimumSizeImagesScaleAware {{scaleText}} ${{highContrast.ToString().ToLowerInvariant()}}
+            [pscustomobject]@{
+                Applied = ($script:result.Applied)
+                TextScale = {{scaleText}}
+                AllPreservedFocus = $script:allPreservedFocus
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scale {textScale}/HC {highContrast}: {run.Error}");
+        var json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Last(line => line.StartsWith('{', StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(highContrast && textScale >= 2.0,
+            document.RootElement.GetProperty("Applied").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("AllPreservedFocus").GetBoolean());
+    }
+
+    [Fact]
+    public void Hct200MinimumSizeImagesCheckIsWiredToNativeScale()
+    {
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        Assert.Contains(
+            "$null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$script:hct200Images", source, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
     {

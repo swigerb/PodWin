@@ -16,6 +16,143 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
 
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task ImageDetailsEnvironmentValueWaitsForStableViewportAtTextScale(double textScale)
+    {
+        var scaleText = textScale.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ImageDetailsEnvironmentValue"],
+            $$"""
+            $TimeoutSeconds = 1.5
+            Add-Type -AssemblyName WindowsBase
+            $script:assertRuns = 0
+            $script:scrollCalls = 0
+            $script:preservedFocus = $false
+            function Assert-Running { $script:assertRuns++ }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                $script:preservedFocus = [bool] $PreserveFocus
+                $result = & $Find
+                if ($result) {
+                    $script:scrollCalls++
+                    $result.Current.IsOffscreen = $false
+                    $result.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+                    return $result
+                }
+                throw "missing $Description"
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire) {
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                -not $Inner.IsEmpty -and -not $Outer.IsEmpty -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            $script:value = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    IsOffscreen = $true
+                    BoundingRectangle = [System.Windows.Rect]::new(120, 10, 80, 20)
+                    Name = 'PATH=<redacted>'
+                }
+            }
+            $script:list = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+            } }
+            function By-Id([string] $Id) {
+                if ($Id -eq 'ImageDetailsEnvironmentValue') { $script:value }
+                elseif ($Id -eq 'ImageDetailsEnvironmentList') { $script:list }
+            }
+            $result = Wait-ImageDetailsEnvironmentValue 'PATH=<redacted>' {{scaleText}}
+            [pscustomobject]@{
+                Name = $result.Current.Name
+                Visible = (-not $result.Current.IsOffscreen)
+                StableCount = $script:imageEnvironmentStableCount
+                ScrollCalls = $script:scrollCalls
+                PreservedFocus = $script:preservedFocus
+                AssertRuns = $script:assertRuns
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scale {textScale}: {run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("PATH=<redacted>", document.RootElement.GetProperty("Name").GetString());
+        Assert.True(document.RootElement.GetProperty("Visible").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("StableCount").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("ScrollCalls").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("PreservedFocus").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("AssertRuns").GetInt32() >= 2);
+    }
+
+    [Fact]
+    public async Task ImageDetailsEnvironmentValueRejectsValueOutsideListBounds()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ImageDetailsEnvironmentValue"],
+            """
+            $TimeoutSeconds = 0.25
+            Add-Type -AssemblyName WindowsBase
+            function Assert-Running { }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                & $Find
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire) {
+                [pscustomobject]@{ Element = $Element; Rect = [System.Windows.Rect]::new(0, 0, 200, 100) }
+            }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                -not $Inner.IsEmpty -and -not $Outer.IsEmpty -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            $script:value = [pscustomobject]@{ Current = [pscustomobject]@{
+                IsOffscreen = $false
+                BoundingRectangle = [System.Windows.Rect]::new(110, 10, 20, 20)
+                Name = 'PATH=<redacted>'
+            } }
+            $script:list = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 100, 100)
+            } }
+            function By-Id([string] $Id) {
+                if ($Id -eq 'ImageDetailsEnvironmentValue') { $script:value }
+                elseif ($Id -eq 'ImageDetailsEnvironmentList') { $script:list }
+            }
+            $rejected = $false
+            try { $null = Wait-ImageDetailsEnvironmentValue 'PATH=<redacted>' 1.0 }
+            catch {
+                $rejected = $_.Exception.Message -like '*did not become stable inside the environment list*'
+            }
+            [pscustomobject]@{ Rejected = $rejected } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Outside-list probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Rejected").GetBoolean());
+    }
+
+    [Fact]
+    public async Task ImageDetailsEnvironmentValueDoesNotMaskProcessExit()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ImageDetailsEnvironmentValue"],
+            """
+            $TimeoutSeconds = 1
+            function Assert-Running { throw 'PodWin exited before geometry completed.' }
+            $caught = $null
+            try { $null = Wait-ImageDetailsEnvironmentValue 'PATH=<redacted>' 1.0 }
+            catch { $caught = $_.Exception.Message }
+            [pscustomobject]@{ Message = $caught } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Process-exit probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Contains("PodWin exited", document.RootElement.GetProperty("Message").GetString());
+    }
+
     [Fact]
     public async Task CloseDialogChecksFocusUnlessOpenerIsDefinitelyMissingOrDisabled()
     {
@@ -1010,9 +1147,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Assert-DialogGeometry \"Image details/Overview\" $theme", journey, StringComparison.Ordinal);
         Assert.Contains("By-Id 'ImageDetailsConfigurationValue_Command'", journey, StringComparison.Ordinal);
         Assert.Contains(
-            "$value.Current.Name -ceq 'PATH=<redacted>'",
+            "Wait-ImageDetailsEnvironmentValue 'PATH=<redacted>'",
             journey, StringComparison.Ordinal);
-        Assert.Contains("By-Id 'ImageDetailsEnvironmentValue'", journey, StringComparison.Ordinal);
         Assert.Contains("Invoke-Button 'ImageDetailsReveal'", journey, StringComparison.Ordinal);
         Assert.Contains("Environment values revealed for this image", journey, StringComparison.Ordinal);
         Assert.Contains("the visible image values-revealed label and state", journey, StringComparison.Ordinal);

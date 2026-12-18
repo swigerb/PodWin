@@ -37,6 +37,46 @@ function Assert-VisibleBounds(
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
 }
 
+function Wait-ScaleAwarePageSentinel(
+    $Element,
+    [string] $Description,
+    [double] $TextScale,
+    [scriptblock] $Reacquire,
+    [DateTime] $Deadline = [DateTime]::MinValue) {
+    $scale = if ($TextScale -gt 1) { $TextScale } else { 1 }
+    $settleMilliseconds = [int] (100 * $scale)
+    $effectiveDeadline = if ($Deadline -gt [DateTime]::MinValue) {
+        $Deadline
+    } else {
+        [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    }
+    $previous = $null
+    $stableCount = 0
+    while ([DateTime]::UtcNow -lt $effectiveDeadline) {
+        Assert-Running
+        $candidate = if ($Reacquire) { & $Reacquire } else { $Element }
+        if ($candidate) {
+            Scroll-ElementIntoView $candidate $Description
+            $chain = Get-ViewportChain $candidate $Reacquire $Description
+            $candidate = $chain.Element
+            $bounds = $candidate.Current.BoundingRectangle
+            if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $bounds $chain.Rect)) {
+                if ($previous -and $previous.Equals($bounds)) { $stableCount++ } else { $stableCount = 1 }
+                $previous = $bounds
+                if ($stableCount -ge 2) {
+                    $script:scaleAwareSentinelStableCount = $stableCount
+                    return $candidate
+                }
+            } else {
+                $previous = $null
+                $stableCount = 0
+            }
+        }
+        Start-Sleep -Milliseconds $settleMilliseconds
+    }
+    throw "$Description did not become stable and visible after scale-aware scroll."
+}
+
 function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
     $element = $null
     $discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -46,16 +86,24 @@ function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [str
         Assert-Running
         $pageReady = By-Id $Sentinel
         if ($pageReady) {
-            Scroll-ElementIntoView $pageReady "$Description sentinel"
-            $pageReady = By-Id $Sentinel
-            if ($pageReady) {
-                $chain = Get-ViewportChain $pageReady { By-Id $Sentinel } $Description
-                $candidate = $chain.Element
-                $candidateBounds = $candidate.Current.BoundingRectangle
-                if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $candidateBounds $chain.Rect)) {
-                    $element = $candidate
-                    break
+            $scale = 1
+            if (Get-Command Get-NativeScale -ErrorAction SilentlyContinue) {
+                $scale = (Get-NativeScale).Text
+            }
+            $remainingMilliseconds = [Math]::Max(0, ($sentinelDeadline - [DateTime]::UtcNow).TotalMilliseconds)
+            $attemptMilliseconds = [Math]::Min(300, [Math]::Min($remainingMilliseconds,
+                [Math]::Max(250, 150 * $scale)))
+            $attemptDeadline = [DateTime]::UtcNow.AddMilliseconds($attemptMilliseconds)
+            try {
+                $element = Wait-ScaleAwarePageSentinel $pageReady "$Description sentinel" $scale `
+                    { By-Id $Sentinel } $attemptDeadline
+                if ($element) { break }
+            }
+            catch {
+                if ($_.Exception.Message -notlike '*did not become stable and visible after scale-aware scroll.*') {
+                    throw
                 }
+                $element = $null
             }
         }
         if (-not $element -and $Destination -eq 'Containers' -and
