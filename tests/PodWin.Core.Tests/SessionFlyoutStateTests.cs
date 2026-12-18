@@ -1,5 +1,8 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using System.Diagnostics;
+using System.Text;
+using System.Text.Json;
 using PodWin.App;
 using PodWin.Core;
 using PodWin.Presentation;
@@ -11,6 +14,519 @@ public sealed class SessionFlyoutStateTests
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private const string externalName = "External QA";
     private const string ownedName = "podwin-owned";
+
+    [Fact]
+    public async Task RetainedReusableReconnectCancelPinsNativeConsentItems()
+        => await VerifyRetainedReusableReconnectCancelPinsAsync(
+            HarnessSource.ExpandedSourcePath(),
+            runEmbeddedMutantAssertions: true);
+
+    private static async Task VerifyRetainedReusableReconnectCancelPinsAsync(
+        string harnessPath, bool runEmbeddedMutantAssertions)
+    {
+        var original = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var astScript = """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $function = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -eq 'Assert-RetainedReusableClose'
+            }, $true)
+            if (-not $function) { throw 'Could not AST-extract Assert-RetainedReusableClose.' }
+
+            $altFIf = $null
+            $altFClause = $null
+            foreach ($ifNode in $function.Body.FindAll({
+                param($node) $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true)) {
+                foreach ($clause in $ifNode.Clauses) {
+                    $condition = $clause.Item1
+                    $binary = $condition.Find({
+                        param($node)
+                        $node -is [System.Management.Automation.Language.BinaryExpressionAst]
+                    }, $true)
+                    if ($condition.Extent.Text.Trim() -ceq '$Variant -eq ''AltF''' -and
+                        $binary -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                        $binary.Operator -eq [System.Management.Automation.Language.TokenKind]::Ieq -and
+                        $binary.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $binary.Left.VariablePath.UserPath -ceq 'Variant' -and
+                        $binary.Right -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+                        $binary.Right.Value -ceq 'AltF') {
+                        $altFIf = $ifNode
+                        $altFClause = $clause
+                    }
+                }
+            }
+            if (-not $altFClause) { throw 'The exact $Variant -eq AltF clause is missing.' }
+
+            $block = $altFClause.Item2
+
+            function Test-DirectCommand {
+                param([string] $Name, [string] $Contains)
+                foreach ($command in $block.FindAll({
+                    param($node) $node -is [System.Management.Automation.Language.CommandAst]
+                }, $true)) {
+                    if ($command.GetCommandName() -ceq $Name -and
+                        ($Contains.Length -eq 0 -or $command.Extent.Text.Contains($Contains))) {
+                        $pipeline = $command.Parent
+                        if ($pipeline -is [System.Management.Automation.Language.PipelineAst] -and
+                            $pipeline.PipelineElements.Count -eq 1) {
+                            $directPipeline = $block.Statements -contains $pipeline
+                            $assignment = $pipeline.Parent
+                            $directAssignment = $assignment -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                                $assignment.Right -eq $pipeline -and
+                                $block.Statements -contains $assignment
+                            if ($directPipeline -or $directAssignment) {
+                                return $true
+                            }
+                        }
+                    }
+                }
+                return $false
+            }
+
+            foreach ($bad in $block.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.ReturnStatementAst] -or
+                $node -is [System.Management.Automation.Language.ExitStatementAst] -or
+                $node -is [System.Management.Automation.Language.BreakStatementAst] -or
+                $node -is [System.Management.Automation.Language.ContinueStatementAst] -or
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -or
+                $node -is [System.Management.Automation.Language.ForeachStatementAst] -or
+                $node -is [System.Management.Automation.Language.SwitchStatementAst] -or
+                $node -is [System.Management.Automation.Language.WhileStatementAst] -or
+                $node -is [System.Management.Automation.Language.ForStatementAst] -or
+                $node -is [System.Management.Automation.Language.DoWhileStatementAst] -or
+                $node -is [System.Management.Automation.Language.DoUntilStatementAst] -or
+                $node -is [System.Management.Automation.Language.TrapStatementAst] -or
+                $node -is [System.Management.Automation.Language.TryStatementAst]
+            }, $true)) {
+                throw "Forbidden dead-code wrapper or control statement in AltF clause: $($bad.GetType().Name)"
+            }
+
+            $requiredDirect = @{
+                Title = Test-DirectCommand 'Wait-ForUi' 'retained-session reconnect consent title'
+                Layout = Test-DirectCommand 'Assert-ConsentLayout' 'Reconnect consent'
+                Tone = Test-DirectCommand 'Assert-ConsentTone' 'Reconnect consent'
+                Geometry = Test-DirectCommand 'Assert-DialogGeometry' 'Reconnect consent'
+                CheckTheme = Test-DirectCommand 'Assert-DialogGeometry' '-CheckTheme'
+                ExplanationWait = Test-DirectCommand 'Wait-ForUi' 'Reconnect consent explanation'
+                MemoryWait = Test-DirectCommand 'Wait-ForUi' 'Reconnect consent memory field'
+                WaitPrimary = Test-DirectCommand 'Wait-ConsentPrimaryWithoutSessionFlyout' 'Reconnect consent'
+                Focus = Test-DirectCommand 'Assert-FocusedId' 'CloseButton'
+                Close = Test-DirectCommand 'Invoke-Button' 'CloseButton'
+                ReadStatus = Test-DirectCommand 'Read-OwnedStatus' 'reconnect declined status'
+                Calls = Test-DirectCommand 'Assert-Calls' '0'
+            }
+            foreach ($name in $requiredDirect.Keys) {
+                if (-not $requiredDirect[$name]) { throw "Required direct statement missing or wrapped: $name" }
+            }
+
+            $fieldWait = @($block.FindAll({
+                param($node) $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Wait-ForUi'
+            }, $true) | Where-Object { $_.Extent.Text.Contains("ConsentFieldValue2") })
+            if ($fieldWait.Count -ne 1) { throw 'ConsentFieldValue2 memory field wait is missing or duplicated.' }
+
+            $memory2048 = @($block.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $node.Extent.Text.Contains("'2048'")
+            }, $true))
+            if ($memory2048.Count -ne 1) { throw 'The memory 2048 statement is missing or duplicated.' }
+
+            $explanationCne = @($block.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Cne
+            }, $true) | Where-Object {
+                $_.Extent.Text.Contains('.Current.Name') -and
+                $_.Right.Extent.Text.Contains('$expectedExplanation')
+            })
+            if ($explanationCne.Count -ne 1) { throw 'Explanation -cne comparison is missing or mutated.' }
+            $explanationThrow = @($block.FindAll({
+                param($node) $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true) | Where-Object {
+                $_.Clauses.Count -eq 1 -and
+                $_.Extent.Text.Contains('$explanation.Current.Name') -and
+                $_.Clauses[0].Item1.Extent.Text.Contains('$expectedExplanation')
+            })
+            $explanationCondition = if ($explanationThrow.Count -eq 1 -and
+                $explanationThrow[0].Clauses[0].Item1.PipelineElements.Count -eq 1) {
+                    $explanationThrow[0].Clauses[0].Item1.PipelineElements[0].Expression
+                }
+            if ($explanationThrow.Count -ne 1 -or
+                -not ($block.Statements -contains $explanationThrow[0]) -or
+                $explanationThrow[0].Clauses[0].Item2.Statements.Count -ne 1 -or
+                -not ($explanationThrow[0].Clauses[0].Item2.Statements[0] -is [System.Management.Automation.Language.ThrowStatementAst]) -or
+                -not ($explanationCondition -is [System.Management.Automation.Language.BinaryExpressionAst]) -or
+                $explanationCondition.Operator -ne [System.Management.Automation.Language.TokenKind]::Cne -or
+                $explanationCondition.Left.Extent.Text.Trim() -cne '$explanation.Current.Name' -or
+                $explanationCondition.Right.Extent.Text.Trim() -cne '$expectedExplanation') {
+                throw 'Explanation condition must be a direct statement with the exact -cne check and exactly one ThrowStatementAst.'
+            }
+
+            $memoryCne = @($block.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                    $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Cne
+            }, $true) | Where-Object {
+                $_.Extent.Text.Contains('.Current.Name') -and
+                $_.Right.Extent.Text.Contains('$expectedMemory')
+            })
+            if ($memoryCne.Count -ne 1) { throw 'Memory -cne comparison is missing or mutated.' }
+            $memoryThrow = @($block.FindAll({
+                param($node) $node -is [System.Management.Automation.Language.IfStatementAst]
+            }, $true) | Where-Object {
+                $_.Clauses.Count -eq 1 -and
+                $_.Extent.Text.Contains('$memory.Current.Name') -and
+                $_.Clauses[0].Item1.Extent.Text.Contains('$expectedMemory')
+            })
+            $memoryCondition = if ($memoryThrow.Count -eq 1 -and
+                $memoryThrow[0].Clauses[0].Item1.PipelineElements.Count -eq 1) {
+                    $memoryThrow[0].Clauses[0].Item1.PipelineElements[0].Expression
+                }
+            if ($memoryThrow.Count -ne 1 -or
+                -not ($block.Statements -contains $memoryThrow[0]) -or
+                $memoryThrow[0].Clauses[0].Item2.Statements.Count -ne 1 -or
+                -not ($memoryThrow[0].Clauses[0].Item2.Statements[0] -is [System.Management.Automation.Language.ThrowStatementAst]) -or
+                -not ($memoryCondition -is [System.Management.Automation.Language.BinaryExpressionAst]) -or
+                $memoryCondition.Operator -ne [System.Management.Automation.Language.TokenKind]::Cne -or
+                $memoryCondition.Left.Extent.Text.Trim() -cne '$memory.Current.Name' -or
+                $memoryCondition.Right.Extent.Text.Trim() -cne '$expectedMemory') {
+                throw 'Memory condition must be a direct statement with the exact -cne check and exactly one ThrowStatementAst.'
+            }
+
+            $positions = [ordered]@{}
+            foreach ($pair in @(
+                @('Title','retained-session reconnect consent title'),
+                @('Layout','Assert-ConsentLayout ''Reconnect consent'''),
+                @('Tone','Assert-ConsentTone ''Reconnect consent'''),
+                @('Geometry','Assert-DialogGeometry ''Reconnect consent'''),
+                @('Memory','ConsentFieldValue2'),
+                @('Primary','Wait-ConsentPrimaryWithoutSessionFlyout ''Reconnect consent'''),
+                @('Focus','Assert-FocusedId ''CloseButton'''),
+                @('Close','Invoke-Button ''CloseButton'''),
+                @('Read','Read-OwnedStatus $declinedMessage'),
+                @('Calls','Assert-Calls 0 $startupTrace')
+            )) {
+                $positions[$pair[0]] = $block.Extent.Text.IndexOf($pair[1])
+            }
+            $ordered = @('Title','Layout','Tone','Geometry','Memory','Primary','Focus','Close','Read','Calls')
+            for ($i = 1; $i -lt $ordered.Count; $i++) {
+                if ($positions[$ordered[$i]] -le $positions[$ordered[$i - 1]]) {
+                    throw "AltF statements are out of order at $($ordered[$i])."
+                }
+            }
+
+            [pscustomobject]@{
+                ExactGate = $true
+                DirectStatements = $true
+                Memory2048 = $true
+                ExplanationCne = $true
+                MemoryCne = $true
+                FieldIndex = $true
+            } | ConvertTo-Json -Compress
+            """;
+
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(astScript));
+        var startInfo = new ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        startInfo.ArgumentList.Add("-NoLogo");
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-EncodedCommand");
+        startInfo.ArgumentList.Add(encoded);
+        startInfo.Environment["PODWIN_HARNESS"] = harnessPath;
+
+        using var process = Process.Start(startInfo) ?? throw new InvalidOperationException("PowerShell AST pin could not start.");
+        string output = await process.StandardOutput.ReadToEndAsync();
+        string error = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        Assert.True(process.ExitCode == 0, $"PowerShell AST pin failed:\n{output}\n{error}");
+
+        using var document = JsonDocument.Parse(output.Trim());
+        var root = document.RootElement;
+        foreach (var property in new[]
+                 {
+                     "ExactGate", "DirectStatements", "Memory2048",
+                     "ExplanationCne", "MemoryCne", "FieldIndex"
+                 })
+            Assert.True(root.GetProperty(property).GetBoolean(), $"S-304-a pin failed: {property}");
+
+        if (!runEmbeddedMutantAssertions)
+            return;
+
+        var sourceBeforeMutants = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var mutants = new Dictionary<string, (string Old, string New)>
+        {
+            ["X1-invert-gate"] = ("if ($Variant -eq 'AltF')", "if ($Variant -ne 'AltF')"),
+            ["X2-or-true-gate"] = ("if ($Variant -eq 'AltF')", "if ($Variant -eq 'AltF' -or $true)"),
+            ["X3-memory-1024"] = ("-f '2048'", "-f '1024'"),
+            ["X4-explanation-ceq"] = ("-cne $expectedExplanation", "-ceq $expectedExplanation"),
+            ["X5-remove-read-owned-status"] = (
+                "                $null = Read-OwnedStatus $declinedMessage 'reconnect declined status'\n",
+                ""),
+            ["X6-remove-tone"] = (
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                ""),
+            ["X7-layout-in-if0"] = (
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                if (0) { Assert-ConsentLayout 'Reconnect consent' 'PodWin' }\n"),
+            ["X8-tone-in-empty-try"] = (
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                try { Assert-ConsentTone 'Reconnect consent' } catch { }\n"),
+            ["X9-comment-primary-wait"] = (
+                "                $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'\n",
+                "                # $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'\n"),
+            ["X10-focus-primary"] = (
+                "Assert-FocusedId 'CloseButton'",
+                "Assert-FocusedId 'PrimaryButton'"),
+            ["X11-calls-1"] = (
+                "Assert-Calls 0 $startupTrace",
+                "Assert-Calls 1 $startupTrace"),
+            ["X12-memory-field-1"] = (
+                "By-Id 'ConsentFieldValue2'",
+                "By-Id 'ConsentFieldValue1'"),
+            ["X14-tone-in-while-false"] = (
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                while ($false) { Assert-ConsentTone 'Reconnect consent' }\n"),
+            ["Z1b-layout-foreach-empty"] = (
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                foreach ($skip in @()) { Assert-ConsentLayout 'Reconnect consent' 'PodWin' }\n"),
+            ["Z2b-tone-uninvoked-scriptblock"] = (
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                $null = { Assert-ConsentTone 'Reconnect consent' }\n"),
+            ["Z4-layout-early-return"] = (
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                if ($true) { return }\n                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n"),
+            ["Z5-explanation-verbose-not-throw"] = (
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n",
+                "                    Write-Verbose \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n"),
+            ["Z6-memory-verbose-not-throw"] = (
+                "                    throw \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n",
+                "                    Write-Verbose \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n"),
+            ["Z10-calls-never-called-function"] = (
+                "                Assert-Calls 0 $startupTrace\n",
+                "                function Skip-Calls { Assert-Calls 0 $startupTrace }\n"),
+            ["ZSwitch-layout-switch-wrapper"] = (
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                switch (0) { 1 { Assert-ConsentLayout 'Reconnect consent' 'PodWin' } }\n"),
+            ["ZDo-tone-do-wrapper"] = (
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                do { Assert-ConsentTone 'Reconnect consent' } while ($false)\n")
+        };
+
+        foreach (var mutant in mutants)
+        {
+            var mutated = sourceBeforeMutants.Replace(mutant.Value.Old, mutant.Value.New, StringComparison.Ordinal);
+            Assert.NotEqual(original, mutated);
+            var mutantPath = Path.Combine(
+                Path.GetTempPath(),
+                $"PodWin-S304-{Guid.NewGuid():N}.ps1");
+            try
+            {
+                File.WriteAllText(mutantPath, mutated);
+                var result = await RunSessionFlyoutAstPinAsync(mutantPath, astScript);
+                Assert.True(result.ExitCode != 0 || result.Output.IndexOf("\"ExactGate\":true",
+                    StringComparison.Ordinal) < 0,
+                    $"{mutant.Key} survived.");
+            }
+            finally
+            {
+                File.Delete(mutantPath);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("Z1b-layout-foreach-empty")]
+    [InlineData("Z2b-tone-uninvoked-scriptblock")]
+    [InlineData("Z4-layout-early-return")]
+    [InlineData("Z10-calls-never-called-function")]
+    [InlineData("Z5-explanation-verbose-not-throw")]
+    [InlineData("Z6-memory-verbose-not-throw")]
+    [InlineData("ZSwitch-layout-switch-wrapper")]
+    [InlineData("ZDo-tone-do-wrapper")]
+    [InlineData("Y1i-tone-if-assignment")]
+    [InlineData("Y2i-tone-scriptblock-pipeline")]
+    [InlineData("Y3i-tone-array-subexpression")]
+    [InlineData("Y4i-tone-while-assignment")]
+    [InlineData("Y5i-layout-for-assignment")]
+    [InlineData("Y10i-calls-foreach-object")]
+    [InlineData("R4-explanation-if-false-wrapper")]
+    [InlineData("R5-explanation-try-catch-wrapper")]
+    [InlineData("R6-memory-uninvoked-scriptblock")]
+    [InlineData("R7-trap-first-statement")]
+    public async Task RetainedReusableReconnectCancelRejectsAstWrapperTheoryRows(string mutation)
+    {
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var mutated = mutation switch
+        {
+            "Z1b-layout-foreach-empty" => source.Replace(
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                foreach ($skip in @()) { Assert-ConsentLayout 'Reconnect consent' 'PodWin' }\n",
+                StringComparison.Ordinal),
+            "Z2b-tone-uninvoked-scriptblock" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                $null = { Assert-ConsentTone 'Reconnect consent' }\n",
+                StringComparison.Ordinal),
+            "Z4-layout-early-return" => source.Replace(
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                if ($true) { return }\n                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                StringComparison.Ordinal),
+            "Z10-calls-never-called-function" => source.Replace(
+                "                Assert-Calls 0 $startupTrace\n",
+                "                function Skip-Calls { Assert-Calls 0 $startupTrace }\n",
+                StringComparison.Ordinal),
+            "Z5-explanation-verbose-not-throw" => source.Replace(
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n",
+                "                    Write-Verbose \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n",
+                StringComparison.Ordinal),
+            "Z6-memory-verbose-not-throw" => source.Replace(
+                "                    throw \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n",
+                "                    Write-Verbose \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n",
+                StringComparison.Ordinal),
+            "ZSwitch-layout-switch-wrapper" => source.Replace(
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                switch (0) { 1 { Assert-ConsentLayout 'Reconnect consent' 'PodWin' } }\n",
+                StringComparison.Ordinal),
+            "ZDo-tone-do-wrapper" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                do { Assert-ConsentTone 'Reconnect consent' } while ($false)\n",
+                StringComparison.Ordinal),
+            "Y1i-tone-if-assignment" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                $null = if ($false) { Assert-ConsentTone 'Reconnect consent' }\n",
+                StringComparison.Ordinal),
+            "Y2i-tone-scriptblock-pipeline" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                Write-Output { Assert-ConsentTone 'Reconnect consent' } | Out-Null\n",
+                StringComparison.Ordinal),
+            "Y3i-tone-array-subexpression" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                $null = @({ Assert-ConsentTone 'Reconnect consent' })\n",
+                StringComparison.Ordinal),
+            "Y4i-tone-while-assignment" => source.Replace(
+                "                Assert-ConsentTone 'Reconnect consent'\n",
+                "                $null = while ($false) { Assert-ConsentTone 'Reconnect consent' }\n",
+                StringComparison.Ordinal),
+            "Y5i-layout-for-assignment" => source.Replace(
+                "                Assert-ConsentLayout 'Reconnect consent' 'PodWin'\n",
+                "                $null = for (;$false;) { Assert-ConsentLayout 'Reconnect consent' 'PodWin' }\n",
+                StringComparison.Ordinal),
+            "Y10i-calls-foreach-object" => source.Replace(
+                "                Assert-Calls 0 $startupTrace\n",
+                "                $null = @() | ForEach-Object { Assert-Calls 0 $startupTrace }\n",
+                StringComparison.Ordinal),
+            "R4-explanation-if-false-wrapper" => source.Replace(
+                "                if ($explanation.Current.Name -cne $expectedExplanation) {\n" +
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n" +
+                "                }\n",
+                "                if ($false) {\n" +
+                "                if ($explanation.Current.Name -cne $expectedExplanation) {\n" +
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n" +
+                "                }\n" +
+                "                }\n",
+                StringComparison.Ordinal),
+            "R5-explanation-try-catch-wrapper" => source.Replace(
+                "                if ($explanation.Current.Name -cne $expectedExplanation) {\n" +
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n" +
+                "                }\n",
+                "                try {\n" +
+                "                if ($explanation.Current.Name -cne $expectedExplanation) {\n" +
+                "                    throw \"Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'.\"\n" +
+                "                }\n" +
+                "                } catch { }\n",
+                StringComparison.Ordinal),
+            "R6-memory-uninvoked-scriptblock" => source.Replace(
+                "                if ($memory.Current.Name -cne $expectedMemory) {\n" +
+                "                    throw \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n" +
+                "                }\n",
+                "                $null = {\n" +
+                "                if ($memory.Current.Name -cne $expectedMemory) {\n" +
+                "                    throw \"Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'.\"\n" +
+                "                }\n" +
+                "                }\n",
+                StringComparison.Ordinal),
+            "R7-trap-first-statement" => source.Replace(
+                "            if ($Variant -eq 'AltF') {\n" +
+                "                $null = Wait-ForUi {\n",
+                "            if ($Variant -eq 'AltF') {\n" +
+                "                trap { $null }\n" +
+                "                $null = Wait-ForUi {\n",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        Assert.NotEqual(source, mutated);
+
+        var mutantPath = Path.Combine(
+            Path.GetTempPath(),
+            $"PodWin-S304-theory-{Guid.NewGuid():N}.ps1");
+        try
+        {
+            File.WriteAllText(mutantPath, mutated);
+            Exception? rejection = null;
+            try
+            {
+                await VerifyRetainedReusableReconnectCancelPinsAsync(
+                    mutantPath,
+                    runEmbeddedMutantAssertions: false);
+            }
+            catch (Exception exception)
+            {
+                rejection = exception;
+            }
+
+            Assert.NotNull(rejection);
+            Assert.Contains(
+                "PowerShell AST pin failed:",
+                rejection.Message,
+                StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(mutantPath);
+        }
+    }
+
+    private static async Task<(int ExitCode, string Output, string Error)> RunSessionFlyoutAstPinAsync(
+        string harnessPath,
+        string astScript)
+    {
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(astScript));
+        var startInfo = new ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        startInfo.ArgumentList.Add("-NoLogo");
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-EncodedCommand");
+        startInfo.ArgumentList.Add(encoded);
+        startInfo.Environment["PODWIN_HARNESS"] = harnessPath;
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("PowerShell AST pin could not start.");
+        string output = await process.StandardOutput.ReadToEndAsync();
+        string error = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        return (process.ExitCode, output, error);
+    }
 
     public static IEnumerable<object[]> ActionTable()
     {

@@ -324,11 +324,53 @@ function Assert-RetainedReusableClose(
             $reconnect.SetFocus()
             $failureReason = 'Alt+F reconnect consent did not open'
             Send-Chord @([uint16] 0x12) ([uint16] 0x46)
-            $null = Wait-ForUi {
-                Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
-            } 'retained-session reconnect consent title'
+            if ($Variant -eq 'AltF') {
+                $null = Wait-ForUi {
+                    Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
+                } 'retained-session reconnect consent title'
+                Assert-ConsentLayout 'Reconnect consent' 'PodWin'
+                Assert-ConsentTone 'Reconnect consent'
+                Assert-DialogGeometry 'Reconnect consent' 'Light' `
+                    -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+                    -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
 
-            if ($Variant -eq 'CancelRace') {
+                $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } 'Reconnect consent explanation'
+                $expectedExplanation = Get-ResourceValue 'SessionLaunchReconnectConnectExplanation'
+                if ($explanation.Current.Name -cne $expectedExplanation) {
+                    throw "Reconnect consent explanation was '$($explanation.Current.Name)', not '$expectedExplanation'."
+                }
+
+                $memory = Wait-ForUi { By-Id 'ConsentFieldValue2' } 'Reconnect consent memory field'
+                $expectedMemory = (Get-ResourceValue 'ConsentValueMemory') -f '2048'
+                if ($memory.Current.Name -cne $expectedMemory) {
+                    throw "Reconnect consent memory value was '$($memory.Current.Name)', not '$expectedMemory'."
+                }
+
+                $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Reconnect consent'
+                Assert-FocusedId 'CloseButton' 'Reconnect consent close button focus'
+                $failureReason = 'cancel reconnect consent'
+                Invoke-Button 'CloseButton'
+                $null = Wait-ForUi {
+                    -not (Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin'))
+                } 'retained-session reconnect consent dismissed'
+                $declinedMessage = Get-ExpectedUiText (Get-ResourceValue 'SessionLaunchConsentDeclined')
+                $null = Read-OwnedStatus $declinedMessage 'reconnect declined status'
+                Assert-Calls 0 $startupTrace
+                $failureReason = 'post-cancel close target integrity'
+                $process.Refresh()
+                if ($process.MainWindowHandle -ne $launchHandle) {
+                    throw 'CloseMainWindow would target a different top-level window than the launched main window.'
+                }
+                $failureReason = 'CloseMainWindow request'
+                $closeWatch = [Diagnostics.Stopwatch]::StartNew()
+                if (-not $process.CloseMainWindow()) {
+                    throw 'Native smoke could not request retained-session close.'
+                }
+            }
+            elseif ($Variant -eq 'CancelRace') {
+                $null = Wait-ForUi {
+                    Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
+                } 'retained-session reconnect consent title'
                 $failureReason = 'cancel-race close target integrity'
                 $process.Refresh()
                 if ($process.MainWindowHandle -ne $launchHandle) {
@@ -340,6 +382,9 @@ function Assert-RetainedReusableClose(
                 if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request retained-session close.' }
             }
             else {
+                $null = Wait-ForUi {
+                    Visible-Name ((Get-ResourceValue 'SessionLaunchReconnectConnectTitle') -f 'PodWin')
+                } 'retained-session reconnect consent title'
                 $failureReason = 'cancel reconnect consent'
                 Invoke-Button 'CloseButton'
                 $null = Wait-ForUi {

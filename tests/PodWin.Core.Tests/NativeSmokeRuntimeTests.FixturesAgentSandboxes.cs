@@ -198,7 +198,7 @@ public sealed partial class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrimaryButton'", body, StringComparison.Ordinal);
 
-        Assert.DoesNotContain("Assert-Calls", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $startupTrace", body, StringComparison.Ordinal);
 
         var race = body.IndexOf("if ($Variant -eq 'CancelRace')", StringComparison.Ordinal);
         var canceled = body.IndexOf(
