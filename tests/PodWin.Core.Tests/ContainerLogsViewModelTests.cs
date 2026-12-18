@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading.Channels;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -183,6 +184,62 @@ public sealed class ContainerLogsViewModelTests
         Assert.Equal(ContainerLogsState.Completed, model.State);
         Assert.False(model.NeedsPolling);
         Assert.Equal(["one", "two", "three"], model.Lines.Select(line => line.Line.Text));
+    }
+
+    [Fact]
+    public async Task StopDrainsCompletedSourceBufferAndFlushesFinalPartialLine()
+    {
+        var source = new QueuedBeforeStopSource();
+        await using var model = new ContainerLogsViewModel(_ => source);
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+
+        Task stopping = model.StopAsync();
+        await Task.Delay(50);
+        source.Release.TrySetResult();
+        await stopping.WaitAsync(deadline);
+
+        Assert.Equal(ContainerLogsState.Stopped, model.State);
+        Assert.Equal(
+            Enumerable.Range(1, 49).Select(index => $"line {index}").Append("final"),
+            model.Lines.Select(line => line.Line.Text));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LifecycleStopAndDisposeDoNotDrainUnreadQueuedOutput(bool dispose)
+    {
+        var source = new NeverCompletingQueuedOutputSource();
+        await using var model = new ContainerLogsViewModel(
+            (_, _) => Task.FromResult<IContainerLogSource>(source),
+            new FrozenTimeProvider());
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+
+        if (dispose) await model.DisposeAsync().AsTask().WaitAsync(deadline);
+        else await model.StopForLifecycleAsync().WaitAsync(deadline);
+
+        Assert.True(source.CancellationObserved.Task.IsCompleted,
+            "Lifecycle stop waited for the drain timeout before cancelling the log source.");
+        Assert.True(source.Token.IsCancellationRequested);
+        Assert.Empty(model.Lines);
+        Assert.Equal(ContainerLogsState.Stopped, model.State);
+    }
+
+    [Fact]
+    public async Task SourceFaultDuringDrainEndsStoppedViewModelAsSourceFailed()
+    {
+        var source = new DrainFaultSource();
+        await using var model = new ContainerLogsViewModel(_ => source);
+        await model.StartAsync();
+        await source.Waiting.Task.WaitAsync(deadline);
+
+        await model.StopAsync().WaitAsync(deadline);
+
+        Assert.Equal(ContainerLogsState.Failed, model.State);
+        Assert.Equal(ContainerLogsFailure.SourceFailed, model.Failure);
+        Assert.True(source.Token.IsCancellationRequested);
     }
 
     [Fact]
@@ -649,6 +706,107 @@ public sealed class ContainerLogsViewModelTests
                 await Release.Task;
             }
             finally { Interlocked.Increment(ref Disposals); }
+        }
+    }
+
+    private sealed class QueuedBeforeStopSource : IContainerLogSource
+    {
+        private readonly Channel<LogChunk> queued = Channel.CreateBounded<LogChunk>(49);
+        public TaskCompletionSource Waiting { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public QueuedBeforeStopSource()
+        {
+            for (int index = 1; index <= 49; index++)
+                Assert.True(queued.Writer.TryWrite(
+                    new(LogOutput.StandardOutput, Encoding.UTF8.GetBytes($"line {index}\n"))));
+            Assert.True(queued.Writer.TryComplete());
+        }
+
+        public async IAsyncEnumerable<LogChunk> ReadAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            for (int index = 0; index < 43; index++)
+                yield return await queued.Reader.ReadAsync(cancellationToken);
+
+            Waiting.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            while (queued.Reader.TryRead(out var chunk))
+                yield return chunk;
+            yield return new(LogOutput.StandardOutput, Encoding.UTF8.GetBytes("final"));
+            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+        }
+    }
+
+    private sealed class NeverCompletingQueuedOutputSource : IContainerLogSource
+    {
+        private readonly Channel<LogChunk> queued = Channel.CreateBounded<LogChunk>(1);
+        public TaskCompletionSource Waiting { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource CancellationObserved { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken Token { get; private set; }
+
+        public NeverCompletingQueuedOutputSource()
+        {
+            Assert.True(queued.Writer.TryWrite(
+                new(LogOutput.StandardOutput, Encoding.UTF8.GetBytes("unread-queued-output\n"))));
+            Assert.True(queued.Writer.TryComplete());
+        }
+
+        public async IAsyncEnumerable<LogChunk> ReadAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            Token = cancellationToken;
+            Waiting.TrySetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    CancellationObserved.TrySetResult();
+            }
+            yield break;
+        }
+    }
+
+    private sealed class FrozenTimeProvider : TimeProvider
+    {
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period) =>
+            new FrozenTimer();
+
+        private sealed class FrozenTimer : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public void Dispose() { }
+        }
+    }
+
+    private sealed class DrainFaultSource : IContainerLogSource
+    {
+        public TaskCompletionSource Waiting { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken Token { get; private set; }
+
+        public async IAsyncEnumerable<LogChunk> ReadAsync(
+            [EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            Token = cancellationToken;
+            Waiting.TrySetResult();
+            await Task.Delay(50, CancellationToken.None);
+            throw new IOException("private source fault");
+#pragma warning disable CS0162
+            yield break;
+#pragma warning restore CS0162
         }
     }
 

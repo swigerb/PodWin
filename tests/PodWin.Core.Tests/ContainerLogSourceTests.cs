@@ -62,6 +62,35 @@ public sealed class ContainerLogSourceTests
         finally { Directory.Delete(directory, recursive: true); }
     }
 
+    [Fact]
+    public async Task StopDrainsOutputAlreadyWrittenByHarmlessChildProcess()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"PodWin-logs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string markerPath = Path.Combine(directory, "written");
+        string escapedMarkerPath = markerPath.Replace("'", "''", StringComparison.Ordinal);
+        var (_, script) = CreateScript(
+            "$line = 'x' * 4095; " +
+            "1..256 | ForEach-Object { [Console]::Out.WriteLine($line) }; " +
+            "[Console]::Out.Write('last-before-stop'); [Console]::Out.Flush(); " +
+            $"[IO.File]::WriteAllText('{escapedMarkerPath}', 'written'); " +
+            "Start-Sleep -Seconds 30",
+            directory);
+        try
+        {
+            var source = new WslcContainerLogSource(PowerShell, session, "id", new(Follow: true),
+                ["-NoLogo", "-NoProfile", "-File", script]);
+            await using var model = new ContainerLogsViewModel(_ => source);
+            await model.StartAsync();
+            await WaitForFileAsync(markerPath);
+
+            await model.StopAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal("last-before-stop", model.Lines[^1].Line.Text);
+        }
+        finally { Directory.Delete(directory, recursive: true); }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
