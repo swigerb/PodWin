@@ -188,6 +188,35 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
     throw "$Description must settle with positive, on-screen bounds wholly inside its viewport."
 }
 
+function Wait-ReachabilityToSettle([scriptblock] $GetSnapshot) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(1.5)
+    $stableCount = 0
+    $previousBounds = $null
+    $snapshot = $null
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $snapshot = & $GetSnapshot
+        $bounds = $snapshot.Bounds
+        $reachable = (-not $snapshot.IsOffscreen) -and
+            (Test-RectInside $bounds $snapshot.Viewport)
+        if ($reachable) {
+            if ($previousBounds -and $previousBounds.Equals($bounds)) {
+                $stableCount++
+            } else {
+                $stableCount = 1
+            }
+            $previousBounds = $bounds
+            if ($stableCount -ge 2) {
+                return [pscustomobject]@{ Reachable = $true; Snapshot = $snapshot }
+            }
+        } else {
+            $stableCount = 0
+            $previousBounds = $null
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    return [pscustomobject]@{ Reachable = $false; Snapshot = $snapshot }
+}
+
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
     # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
@@ -207,6 +236,7 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
     $viewportRect = $chain.Rect
     $bounds = $current.BoundingRectangle
     $reachable = (-not $current.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)
+    $settled = $null
     if (-not $reachable -and $chain.Viewers.Count) {
         # Record each viewer's original offsets once, before any scrolling.
         foreach ($viewer in $chain.Viewers) {
@@ -232,16 +262,23 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
                 continue
             }
             $item.ScrollIntoView()
-            Start-Sleep -Milliseconds 150
+            $settled = Wait-ReachabilityToSettle {
+                $chain = Get-ViewportChain $Element
+                $now = $Element.Current
+                [pscustomobject]@{
+                    IsOffscreen = $now.IsOffscreen
+                    Bounds = $now.BoundingRectangle
+                    Viewport = $chain.Rect
+                    Current = $now
+                }
+            }
+            $reachable = $settled.Reachable
+            $snapshot = $settled.Snapshot
+            $viewportRect = $snapshot.Viewport
+            $bounds = $snapshot.Bounds
+            $current = $snapshot.Current
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
-
-
-            $chain = Get-ViewportChain $Element
-            $viewportRect = $chain.Rect
-            $now = $Element.Current
-            $bounds = $now.BoundingRectangle
-            $reachable = (-not $now.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)
             $target = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($target)
         }
     }
