@@ -121,6 +121,24 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void VolumeReconnectSelectsTheExactSessionBeforeConnect()
+    {
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath()));
+        source = source.ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-VolumesJourney {");
+        var disconnect = journey.IndexOf("Invoke-Button 'DisconnectButton'", StringComparison.Ordinal);
+        var open = journey.IndexOf("Open-SessionFlyout", disconnect, StringComparison.Ordinal);
+        var picker = journey.IndexOf("ExpandCollapsePattern", open, StringComparison.Ordinal);
+        var select = journey.IndexOf("By-Name 'UI smoke'", open, StringComparison.Ordinal);
+        var connect = journey.IndexOf("Invoke-Button 'ConnectButton'", open, StringComparison.Ordinal);
+
+        Assert.True(disconnect >= 0 && open > disconnect);
+        Assert.True(picker > open && select > picker);
+        Assert.True(connect > select);
+    }
+
+    [Fact]
     public void VolumeHarnessPinsClearAndReconnectStateBeforeAnotherRefresh()
     {
         var source = File.ReadAllText(Path.Combine(
