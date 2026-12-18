@@ -1156,7 +1156,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$contentDip -gt $contentMeasuredCapDip", widthBody, StringComparison.Ordinal);
         Assert.Contains("$presenterChromeMinPerSideDip = 16.0", widthBody, StringComparison.Ordinal);
         Assert.Contains("$presenterChromeMaxPerSideDip = 20.0", widthBody, StringComparison.Ordinal);
-        Assert.Contains("$presenterChromeSymmetryToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeSymmetryToleranceDip = [Math]::Max(1.0, 2 / $scale)", widthBody, StringComparison.Ordinal);
         Assert.Contains("$widthToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains(
             "$presenterBorderPaddingLeftDip = ($contentRect.Left - $presenterRect.Left) / $scale",
@@ -1189,6 +1189,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "BorderPaddingDip=$presenterBorderPaddingDip",
             widthBody, StringComparison.Ordinal);
+        Assert.Contains("WidthToleranceDip=$widthToleranceDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "SymmetryToleranceDip=$presenterChromeSymmetryToleranceDip",
+            widthBody, StringComparison.Ordinal);
         Assert.DoesNotContain("(2 * 16) + 1", widthBody, StringComparison.Ordinal);
     }
 
@@ -1203,7 +1207,9 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData("20.75", "420", "20", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
     [InlineData("20", "420", "20.75", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
     [InlineData("16.5", "420", "19", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
-    public async Task SessionFlyoutWidthGuardsRunAsExecutedControlFlow(
+    [InlineData("18", "420", "19.3", "420", "PASS", "")]
+    [InlineData("17.5", "420", "19.6", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    public async Task SessionFlyoutFitWidthGuardsRunAsExecutedControlFlow(
         string leftChromeDip, string contentDip, string rightChromeDip, string pickerDip,
         string expectedResult, string expectedDiagnostic)
     {
@@ -1213,12 +1219,12 @@ public sealed partial class NativeSmokeRuntimeTests
             Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
             $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
-            $scale = 1.5
-            $presenterLeft = 100 * $scale
-            $contentLeft = $presenterLeft + {{leftChromeDip}} * $scale
-            $contentRight = $contentLeft + {{contentDip}} * $scale
-            $presenterRight = $contentRight + {{rightChromeDip}} * $scale
-            $pickerRight = $contentLeft + {{pickerDip}} * $scale
+            $fixtureScale = 1.5
+            $presenterLeft = 100 * $fixtureScale
+            $contentLeft = $presenterLeft + {{leftChromeDip}} * $fixtureScale
+            $contentRight = $contentLeft + {{contentDip}} * $fixtureScale
+            $presenterRight = $contentRight + {{rightChromeDip}} * $fixtureScale
+            $pickerRight = $contentLeft + {{pickerDip}} * $fixtureScale
             $rects = @{
                 SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
                 SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
@@ -1237,6 +1243,94 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Empty(diagnostics);
         else
             Assert.Equal(new[] { expectedDiagnostic }, diagnostics);
+    }
+
+    [Fact]
+    public async Task SessionFlyoutFitSymmetryToleranceIsRoundingAware()
+    {
+        var astRun = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SessionFlyoutContentWidth"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $function = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -ceq 'Assert-SessionFlyoutContentWidth'
+            }, $true)
+            $assignments = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.Left.VariablePath.UserPath -ceq 'presenterChromeSymmetryToleranceDip'
+            }, $true))
+            if ($assignments.Count -ne 1) { throw 'Expected one symmetry tolerance assignment.' }
+            if ($assignments[0].Right.Extent.Text -cne '[Math]::Max(1.0, 2 / $scale)') {
+                throw "Unexpected symmetry tolerance expression: $($assignments[0].Right.Extent.Text)"
+            }
+            $scaleAssignments = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.Left.VariablePath.UserPath -ceq 'scale'
+            }, $true))
+            if ($scaleAssignments.Count -ne 1) { throw 'Expected one scale assignment.' }
+            if ($scaleAssignments[0].Extent.StartOffset -ge $assignments[0].Extent.StartOffset) {
+                throw 'The scale must be resolved before the symmetry tolerance.'
+            }
+            $scale = 1.5
+            $tolerance = [scriptblock]::Create(
+                '$scale = 1.5; $presenterChromeSymmetryToleranceDip = ' +
+                $assignments[0].Right.Extent.Text +
+                '; [double]$presenterChromeSymmetryToleranceDip').Invoke()[0]
+            if ([Math]::Abs(1.33) -gt $tolerance) { throw '1.33 DIP must pass at scale 1.5.' }
+            if ([Math]::Abs(2.1) -le $tolerance) { throw '2.1 DIP must fail at scale 1.5.' }
+            'RESULT=PASS'
+            """);
+        Assert.True(astRun.ExitCode == 0, $"S-197-a AST probe failed: {astRun.Output}\n{astRun.Error}");
+        Assert.Contains("RESULT=PASS", astRun.Output, StringComparison.Ordinal);
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var mutantSource = source.Replace(
+            "$presenterChromeSymmetryToleranceDip = [Math]::Max(1.0, 2 / $scale)",
+            "$presenterChromeSymmetryToleranceDip = 3.0",
+            StringComparison.Ordinal);
+        var mutantPath = Path.Combine(Path.GetTempPath(), $"PodWin-SessionFlyoutFit-{Guid.NewGuid():N}.ps1");
+        try
+        {
+            File.WriteAllText(mutantPath, mutantSource);
+            var mutant = await RunExtractedHarnessFunctionsAsync(
+                ["Assert-SessionFlyoutContentWidth"],
+                """
+                Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
+                $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
+                function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+                $presenterLeft = 100 * 1.5
+                $contentLeft = $presenterLeft + 18 * 1.5
+                $contentRight = $contentLeft + 420 * 1.5
+                $presenterRight = $contentRight + 20.5 * 1.5
+                $pickerRight = $contentLeft + 420 * 1.5
+                $rects = @{
+                    SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
+                    SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
+                    SessionPicker = [pscustomobject]@{ Left = $contentLeft; Right = $pickerRight; Width = $pickerRight - $contentLeft }
+                }
+                function Find-VisibleSessionFlyoutElement([string] $AutomationId) {
+                    [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $rects[$AutomationId] } }
+                }
+                try { Assert-SessionFlyoutContentWidth 'Mutant'; 'RESULT=PASS' } catch { "RESULT=THROW $($_.Exception.Message)" }
+                """,
+                harnessPath: mutantPath);
+            Assert.DoesNotContain("RESULT=PASS", mutant.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(mutantPath);
+        }
     }
 
     [Fact]
