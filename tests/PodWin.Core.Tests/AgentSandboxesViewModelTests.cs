@@ -1027,6 +1027,67 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
+    public async Task ThrowingAgentCreateFailureSubscriberDoesNotSuppressLaterSignals()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        var laterSubscribers = 0;
+        session.CreateFailureChanged += (_, _) => throw new InvalidOperationException("synthetic subscriber failure");
+        session.CreateFailureChanged += (_, _) => laterSubscribers++;
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.Throws<InvalidOperationException>(session.ReportCreateFailure);
+
+        Assert.Equal(1, laterSubscribers);
+        Assert.Single(dispatcher.Actions);
+        dispatcher.RunOne();
+        Assert.Equal(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            vm.LastAction);
+        var reporter = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs");
+        var diagnostic = reporter.IndexOf(
+            "diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);",
+            StringComparison.Ordinal);
+        var signal = reporter.IndexOf("session.ReportCreateFailure();", StringComparison.Ordinal);
+        Assert.True(diagnostic >= 0);
+        Assert.True(diagnostic < signal);
+    }
+
+    [Fact]
+    public async Task OutOfOrderCreateFailureMarkNeverMovesRevisionBackwards()
+    {
+        var manager = new NotificationManager();
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        var field = typeof(AgentSandboxesViewModel).GetField(
+            "lastProjectedCreateFailureRevision",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        field.SetValue(vm, 2L);
+        var project = typeof(AgentSandboxesViewModel).GetMethod(
+            "ProjectCreateFailure",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        // Simulate an older mark-seen completing after the newer revision against a non-empty snapshot.
+        project.Invoke(vm, null);
+
+        manager.Empty = true;
+        manager.Notify();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 0 && dispatcher.Actions.IsEmpty);
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() => dispatcher.Actions.IsEmpty);
+
+        Assert.Empty(vm.LastAction);
+        Assert.False(vm.HasLastActionError);
+    }
+
+    [Fact]
     public async Task AgentCreateFailureIsQueuedAndAnnouncedOnceOnlyForAnEmptyCurrentView()
     {
         var manager = new NotificationManager { Empty = true };
