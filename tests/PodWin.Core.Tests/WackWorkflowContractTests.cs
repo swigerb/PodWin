@@ -140,6 +140,36 @@ public sealed class WackWorkflowContractTests
     }
 
     [Fact]
+    public void WackExpectedVersionIsAnArgumentAndScriptDocumentsPowerShell7()
+    {
+        string workflow = Wack();
+        string step = Regex.Match(
+            workflow,
+            @"(?ms)^      - name: Run WACK against the extracted x64 and ARM64 packages.*?(?=^      - name:)")
+            .Value;
+        AssertWackExpectedVersion(step);
+
+        AssertWackMutantRejected(
+            "ExpectedVersion moved to a comment",
+            step.Replace(
+                "            -ExpectedVersion $env:VERSION",
+                "            # -ExpectedVersion $env:VERSION"));
+        AssertWackMutantRejected(
+            "ExpectedVersion moved to echo",
+            step.Replace(
+                "            -ExpectedVersion $env:VERSION",
+                "            echo '-ExpectedVersion $env:VERSION'"));
+        AssertWackMutantRejected(
+            "ExpectedVersion removed",
+            step.Replace("            -ExpectedVersion $env:VERSION", ""));
+
+        string script = SourceTree.Read(@"tools\Test-WackEvidence.ps1");
+        Assert.Contains("#Requires -Version 7.0", script, StringComparison.Ordinal);
+        Assert.Contains(".NOTES", script, StringComparison.Ordinal);
+        Assert.Contains("PowerShell 7", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WackStepPassesTheResolvedExpectedVersion()
     {
         string workflow = Wack();
@@ -384,6 +414,30 @@ public sealed class WackWorkflowContractTests
             () => AssertUsageExitIsInformational(ensureMutation));
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertUsageExitIsInformational(probeMutation));
+    }
+
+    private static void AssertWackExpectedVersion(string step)
+    {
+        Assert.Contains(
+            "VERSION: ${{ steps.source.outputs.version }}",
+            step,
+            StringComparison.Ordinal);
+        Assert.Matches(
+            @"(?ms)& .\\tools\\Invoke-WackValidation\.ps1.*?^\s+-ExpectedVersion \$env:VERSION\s*$",
+            step);
+    }
+
+    private static void AssertWackMutantRejected(string name, string mutant)
+    {
+        try
+        {
+            AssertWackExpectedVersion(mutant);
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            return;
+        }
+        Assert.Fail($"{name} mutant was accepted.");
     }
 
     private static string Wack() => WorkflowText.Load("wack.yml");
