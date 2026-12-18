@@ -198,6 +198,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
+          $intruderFailure = $false
+          $smokeError = $null
+          $watcherStopped = $false
           $intruderWatcher = Start-Job -ScriptBlock {
             param($ScriptPath)
             & $ScriptPath -WatchSeconds 1200
@@ -227,6 +230,7 @@ jobs:
             $scenarioResults = @()
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+              if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
               $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
@@ -253,9 +257,28 @@ jobs:
               throw "NativeSmoke scenarios failed: $($failures -join ', ')."
             }
           }
+          catch {
+            $smokeError = $_
+            throw
+          }
           finally {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+            if ($intruderWatcher.State -notin @('Running', 'Completed')) { $watcherStopped = $true }
             Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
-            Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
+            $watcherOutput = @(Receive-Job -Job $intruderWatcher -ErrorAction SilentlyContinue)
+            Remove-Job -Job $intruderWatcher -Force -ErrorAction SilentlyContinue
+            $watcherOutput | ForEach-Object { Write-Output "$_" }
+            if (@($watcherOutput | Where-Object { "$_" -match 'PodWinLaunchedWsl=True|ChainFailed; Process=wsl' }).Count -gt 0) {
+              $intruderFailure = $true
+            }
+            if ($intruderFailure -or $watcherStopped) {
+              $message = 'Hosted foreground sweep failed:'
+              if ($intruderFailure) { $message += ' a PodWin-launched or untraceable wsl.exe was reported.' }
+              if ($watcherStopped) { $message += ' the intruder watcher stopped unexpectedly.' }
+              if ($null -ne $smokeError) { $message += " Earlier failure: $($smokeError.Exception.Message)" }
+              throw $message
+            }
           }
       - name: Smoke native combined NativeSmoke scenarios
         if: ${{ !cancelled() }}
@@ -270,7 +293,16 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
+          $intruderFailure = $false
+          $smokeError = $null
+          $watcherStopped = $false
+          $intruderWatcher = Start-Job -ScriptBlock {
+            param($ScriptPath)
+            & $ScriptPath -WatchSeconds 1500
+          } -ArgumentList (Resolve-Path '.\tools\Stop-HostedForegroundIntruders.ps1').Path
+          try {
           & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+          if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
           $combinedScenarios = @(
             [pscustomobject]@{ Name = 'default'; Arguments = @() }
             [pscustomobject]@{ Name = 'MinimumSize'; Arguments = @('-MinimumSize') }
@@ -292,6 +324,7 @@ jobs:
           $scenarioResults = @()
           foreach ($scenario in $combinedScenarios) {
             & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
             $recordName = @(($scenario.Name -split '\s+') | ForEach-Object { $_.Trim().TrimStart('-') } | Where-Object { $_ }) -join '-'
             $arguments = @(
               '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
@@ -315,6 +348,30 @@ jobs:
             $failures = $failedScenarios |
               ForEach-Object { "$($_.Scenario) (exit $($_.ExitCode))" }
             throw "NativeSmoke scenarios failed: $($failures -join ', ')."
+          }
+          }
+          catch {
+            $smokeError = $_
+            throw
+          }
+          finally {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+            if ($intruderWatcher.State -notin @('Running', 'Completed')) { $watcherStopped = $true }
+            Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
+            $watcherOutput = @(Receive-Job -Job $intruderWatcher -ErrorAction SilentlyContinue)
+            Remove-Job -Job $intruderWatcher -Force -ErrorAction SilentlyContinue
+            $watcherOutput | ForEach-Object { Write-Output "$_" }
+            if (@($watcherOutput | Where-Object { "$_" -match 'PodWinLaunchedWsl=True|ChainFailed; Process=wsl' }).Count -gt 0) {
+              $intruderFailure = $true
+            }
+            if ($intruderFailure -or $watcherStopped) {
+              $message = 'Hosted foreground sweep failed:'
+              if ($intruderFailure) { $message += ' a PodWin-launched or untraceable wsl.exe was reported.' }
+              if ($watcherStopped) { $message += ' the intruder watcher stopped unexpectedly.' }
+              if ($null -ne $smokeError) { $message += " Earlier failure: $($smokeError.Exception.Message)" }
+              throw $message
+            }
           }
       - name: Upload NativeSmoke diagnostics
         if: always()

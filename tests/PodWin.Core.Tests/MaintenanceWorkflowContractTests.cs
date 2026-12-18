@@ -746,6 +746,202 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.DoesNotContain("LargeInventoryMinimumSizeFailureRecord", combinedStep, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void NativeSmokeCombinedStepRunsAndStopsTheIntruderWatcher()
+    {
+        var workflow = WorkflowText.Load("build-and-test.yml");
+        AssertCombinedStepWatcher(workflow);
+        var combined = CombinedStep(workflow);
+        var mutated = workflow.Replace(
+            combined,
+            combined.Replace("Start-Job -ScriptBlock", "Write-Output 'watcher removed'", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Assert.NotEqual(workflow, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCombinedStepWatcher(mutated));
+        var noFinally = workflow.Replace(
+            combined,
+            combined.Replace("Stop-Job -Job $intruderWatcher", "Write-Output 'no stop'", StringComparison.Ordinal),
+            StringComparison.Ordinal);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertCombinedStepWatcher(noFinally));
+    }
+
+    private const string perScenarioStepName = "Smoke native navigation themes consent prerequisites and failure";
+    private const string combinedStepName = "Smoke native combined NativeSmoke scenarios";
+    private const string podWinWslLine = "Process=wsl; Pid=11; PodWinLaunchedWsl=True; Chain=PodWin.exe:12";
+    private const string untraceableWslLine = "ChainFailed; Process=wsl; Pid=11; Reason=RuntimeException";
+    private const string exitCheck = "if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }";
+
+    [Theory]
+    [InlineData(perScenarioStepName)]
+    [InlineData(combinedStepName)]
+    public void NativeSmokeStepsPinTheIntruderFailureChecks(string stepName)
+    {
+        var step = Assert.Single(
+            WorkflowText.Steps(WorkflowText.Load("build-and-test.yml")),
+            candidate => candidate.Contains("- name: " + stepName, StringComparison.Ordinal));
+        var onceCalls = Regex.Count(step, Regex.Escape("& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once"));
+        Assert.True(onceCalls >= 1);
+        Assert.Equal(onceCalls, Regex.Count(
+            step,
+            Regex.Escape("-Once\n") + "[ ]*" + Regex.Escape(exitCheck)));
+        var finallyBlock = step[step.LastIndexOf("finally {", StringComparison.Ordinal)..];
+        Assert.Contains("Receive-Job -Job $intruderWatcher", finallyBlock, StringComparison.Ordinal);
+        Assert.Contains("PodWinLaunchedWsl=True|ChainFailed; Process=wsl", finallyBlock, StringComparison.Ordinal);
+        Assert.Contains("throw $message", finallyBlock, StringComparison.Ordinal);
+        Assert.True(
+            finallyBlock.IndexOf("-Once", StringComparison.Ordinal) <
+            finallyBlock.IndexOf("Stop-Job", StringComparison.Ordinal));
+        Assert.Contains("$intruderWatcher.State -notin", finallyBlock, StringComparison.Ordinal);
+        Assert.True(
+            finallyBlock.IndexOf("Stop-Job", StringComparison.Ordinal) <
+            finallyBlock.IndexOf("Receive-Job", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(perScenarioStepName, "once", podWinWslLine, 0, true)]
+    [InlineData(perScenarioStepName, "watch", podWinWslLine, 0, true)]
+    [InlineData(perScenarioStepName, "watch", untraceableWslLine, 0, true)]
+    [InlineData(perScenarioStepName, "watch", podWinWslLine, 1, true)]
+    [InlineData(perScenarioStepName, "watch", "Process=WindowsTerminal; Pid=5; MainWindow=Present", 0, false)]
+    [InlineData(perScenarioStepName, "final", podWinWslLine, 0, true)]
+    [InlineData(combinedStepName, "final", podWinWslLine, 0, true)]
+    [InlineData(perScenarioStepName, "dead", podWinWslLine, 0, true)]
+    [InlineData(combinedStepName, "dead", podWinWslLine, 0, true)]
+    [InlineData(combinedStepName, "once", podWinWslLine, 0, true)]
+    [InlineData(combinedStepName, "watch", podWinWslLine, 0, true)]
+    [InlineData(combinedStepName, "watch", untraceableWslLine, 0, true)]
+    [InlineData(combinedStepName, "watch", podWinWslLine, 1, true)]
+    [InlineData(combinedStepName, "watch", "ChainFailed; Process=WindowsTerminal; Pid=5; Reason=RuntimeException", 0, false)]
+    public async Task NativeSmokeStepFailsWhenTheSweepReportsAPodWinOrUntraceableWsl(
+        string stepName, string mode, string line, int startupExit, bool expectFailure)
+    {
+        var lastStartup = 0;
+        if (mode == "final")
+        {
+            lastStartup = await RunStepAsync(stepName, "none", line, 0, false, 0);
+        }
+
+        await RunStepAsync(stepName, mode, line, startupExit, expectFailure, lastStartup);
+    }
+
+    private static async Task<int> RunStepAsync(
+        string stepName, string mode, string line, int startupExit, bool expectFailure, int lastStartup)
+    {
+        var step = Assert.Single(
+            WorkflowText.Steps(WorkflowText.Load("build-and-test.yml")),
+            candidate => candidate.Contains("- name: " + stepName, StringComparison.Ordinal));
+        var run = step[(step.IndexOf("run: |\n", StringComparison.Ordinal) + "run: |\n".Length)..];
+        var body = string.Join(
+            "\n",
+            run.Split('\n').Select(text => text.StartsWith("          ", StringComparison.Ordinal) ? text[10..] : text.TrimStart()))
+            .Replace("${{ matrix.architecture }}", "arm64", StringComparison.Ordinal);
+        var dir = Path.Combine(Path.GetTempPath(), "podwin-step-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(Path.Combine(dir, "tools"));
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "step.ps1"), "$ErrorActionPreference = 'Stop'\n" + body);
+            File.WriteAllText(
+                Path.Combine(dir, "tools", "Stop-HostedForegroundIntruders.ps1"),
+                """
+                param([switch] $Once, [int] $WatchSeconds)
+                if ($Once) {
+                    if ($env:STUB_MODE -eq 'final' -and (Test-Path $env:STUB_COUNTER) -and @(Get-Content $env:STUB_COUNTER).Count -eq [int] $env:STUB_LAST) { Write-Output "HostedForegroundIntruder; $env:STUB_LINE"; exit 1 }
+                    if ($env:STUB_MODE -eq 'once') { Write-Output "HostedForegroundIntruder; $env:STUB_LINE"; exit 1 }
+                    exit 0
+                }
+                # The watcher emits and then lingers until Stop-Job, as the real one does mid-scenario.
+                if ($env:STUB_MODE -eq 'watch') {
+                    Write-Output "HostedForegroundIntruder; $env:STUB_LINE"
+                    Set-Content -Path $env:STUB_MARKER -Value 'emitted'
+                }
+                if ($env:STUB_MODE -eq 'dead') { throw 'watcher crashed' }
+                Start-Sleep -Seconds 120
+                exit 1
+                """);
+            File.WriteAllText(
+                Path.Combine(dir, "tools", "Test-Start" + "up.ps1"),
+                """
+                if ($env:STUB_MODE -eq 'watch') {
+                    for ($i = 0; $i -lt 300 -and -not (Test-Path $env:STUB_MARKER); $i++) { Start-Sleep -Milliseconds 100 }
+                }
+                Add-Content -Path $env:STUB_COUNTER -Value 'run'
+                exit ([int] $env:STUB_STARTUP_EXIT)
+                """);
+            var start = new ProcessStartInfo(step.Contains("shell: powershell", StringComparison.Ordinal) ? "powershell.exe" : "pwsh.exe")
+            {
+                WorkingDirectory = dir,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ". '.\\step.ps1'" })
+            {
+                start.ArgumentList.Add(argument);
+            }
+
+            start.Environment["STUB_MODE"] = mode;
+            start.Environment["STUB_LINE"] = line;
+            start.Environment["STUB_MARKER"] = Path.Combine(dir, "marker.txt");
+            start.Environment["STUB_COUNTER"] = Path.Combine(dir, "counter.txt");
+            start.Environment["STUB_LAST"] = lastStartup.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            start.Environment["STUB_STARTUP_EXIT"] = startupExit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("powershell did not start.");
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(170));
+            try
+            {
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                process.Kill(entireProcessTree: true);
+                throw;
+            }
+
+            var output = await stdout + await stderr;
+            var summaries = Regex.Count(output, "NativeSmokeSummary; Scenario=");
+            Assert.True(summaries > 0, output);
+            Assert.Equal(expectFailure || startupExit != 0, process.ExitCode != 0);
+            Assert.Equal(
+                expectFailure,
+                Regex.Replace(Regex.Replace(output, @"\u001b\[[0-9;]*m", string.Empty), @"[\s|\u2502]+", " ").Contains("Hosted foreground sweep failed:", StringComparison.Ordinal));
+            if (startupExit != 0 && expectFailure)
+            {
+                var flat = Regex.Replace(Regex.Replace(output, @"\u001b\[[0-9;]*m", string.Empty), @"[\s|\u2502]+", " ");
+                Assert.True(flat.Contains("Earlier failure: NativeSmoke scenarios failed", StringComparison.Ordinal), flat);
+            }
+
+            var counter = Path.Combine(dir, "counter.txt");
+            return File.Exists(counter) ? File.ReadAllLines(counter).Length : 0;
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    private static string CombinedStep(string workflow) =>
+        Assert.Single(
+            WorkflowText.Steps(workflow),
+            step => step.Contains("- name: Smoke native combined NativeSmoke scenarios", StringComparison.Ordinal));
+
+    private static void AssertCombinedStepWatcher(string workflow)
+    {
+        var step = CombinedStep(workflow);
+        var start = step.IndexOf("$intruderWatcher = Start-Job -ScriptBlock", StringComparison.Ordinal);
+        var firstSweep = step.IndexOf("& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once", StringComparison.Ordinal);
+        var loop = step.IndexOf("foreach ($scenario in $combinedScenarios)", StringComparison.Ordinal);
+        var finallyIndex = step.IndexOf("finally {", StringComparison.Ordinal);
+        Assert.True(start >= 0 && start < firstSweep && firstSweep < loop && loop < finallyIndex,
+            "The combined step must start the intruder watcher before its sweeps and scenarios, and clean up in finally.");
+        Assert.Contains("& $ScriptPath -WatchSeconds 1500", step, StringComparison.Ordinal);
+        Assert.Contains("Stop-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
+        Assert.Contains("Receive-Job -Job $intruderWatcher", step[finallyIndex..], StringComparison.Ordinal);
+        Assert.Contains("throw \"NativeSmoke scenarios failed:", step[..finallyIndex], StringComparison.Ordinal);
+    }
+
     private static void AssertNativeSmokeJobTimeout(string workflow)
     {
         Assert.Equal(60, ReadNativeSmokeJobTimeout(workflow));

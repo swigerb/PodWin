@@ -523,6 +523,303 @@ public sealed class WorkflowHardeningContractTests
         Assert.DoesNotContain("StopFailed", result.Output, StringComparison.Ordinal);
     }
 
+    private const string wslPathExpression = "(Join-Path $env:SystemRoot 'System32\\wsl.exe')";
+
+    // Stop stubs record instead of throwing: the script swallows a stub's exception, so only the record is a sound oracle.
+    private const string recordStop = "-StopAction { param($Process) Write-Output \"StubStopped=$($Process.Id)\" }";
+
+    private static int[] StoppedIds(PowerShellResult result) =>
+        Regex.Matches(result.Output, @"StubStopped=(\d+)")
+            .Select(match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .Order()
+            .ToArray();
+
+    private static Task<PowerShellResult> RunWslSweepAsync(string arguments, string processSource, string chainSource) =>
+        RunHostedForegroundSweepAsync(
+            hosted: true,
+            $$"""
+            $wsl = {{wslPathExpression}}
+            & $args[0] {{arguments}} `
+                -ProcessSource { {{processSource}} } `
+                -ParentChainSource { param($Process) {{chainSource}} } `
+                {{recordStop}}
+            exit $LASTEXITCODE
+            """);
+
+    [Fact]
+    public async Task WslTerminalIntruderStopsWindowsTerminalTitledWithSystemWslPath()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 8101; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }",
+            ", @([pscustomobject]@{ Name = 'services'; Id = 700 })");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal<int>([8101], StoppedIds(result));
+        Assert.Contains("Process=WindowsTerminal; Pid=8101", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderStopsSystemWslWithoutPodWinAncestry()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 8201; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            ", @([pscustomobject]@{ Name = 'cmd'; Id = 800 }, [pscustomobject]@{ Name = 'services'; Id = 700 })");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal<int>([8201], StoppedIds(result));
+        Assert.Contains("Process=wsl; Pid=8201", result.Output, StringComparison.Ordinal);
+        Assert.Contains("Chain=cmd:800,services:700", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderStopsCleanTerminalAndItsCleanWslChild()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 9301; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }
+            [pscustomobject]@{ Id = 9302; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            ", @([pscustomobject]@{ Name = 'svchost'; Id = 900 })");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal<int>([9301, 9302], StoppedIds(result));
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderNeverStopsWslLaunchedThroughPodWinAndFailsOnce()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 8301; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            ", @([pscustomobject]@{ Name = 'cmd'; Id = 8302 }, [pscustomobject]@{ Name = 'PodWin.exe'; Id = 8303 })");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.DoesNotContain("StopFailed", result.Output, StringComparison.Ordinal);
+        Assert.Contains("PodWinLaunchedWsl=True; Chain=cmd:8302,PodWin.exe:8303", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderHonorsExplicitPodWinProcessIds()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once -PodWinProcessIds 9003",
+            "[pscustomobject]@{ Id = 8401; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            ", @([pscustomobject]@{ Name = 'host'; Id = 9003 })");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("PodWinLaunchedWsl=True", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderFailsClosedAndNonzeroWhenWslChainLookupFails()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 8501; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            "throw 'secret chain detail'");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("ChainFailed; Process=wsl; Pid=8501", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret chain detail", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderKeepsTerminalWhoseWslChildDescendsFromPodWin()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 8601; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }
+            [pscustomobject]@{ Id = 8602; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            """
+            if ($Process.Id -eq 8602) {
+                , @([pscustomobject]@{ Name = 'OpenConsole'; Id = 8603 }, [pscustomobject]@{ Name = 'WindowsTerminal'; Id = 8601 }, [pscustomobject]@{ Name = 'PodWin'; Id = 8604 })
+            }
+            else { , @() }
+            """);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("Skipped; Process=WindowsTerminal; Pid=8601; Reason=PodWinWslPresent", result.Output, StringComparison.Ordinal);
+        Assert.Contains("PodWinLaunchedWsl=True", result.Output, StringComparison.Ordinal);
+    }
+
+    // P1: under default-terminal handoff the terminal's parent is svchost and it is not an ancestor of wsl.
+    [Fact]
+    public async Task WslTerminalIntruderKeepsTerminalWhenPodWinWslIsNotItsDescendant()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 9101; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }
+            [pscustomobject]@{ Id = 9102; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            """
+            if ($Process.Id -eq 9102) { , @([pscustomobject]@{ Name = 'PodWin.exe'; Id = 9103 }) }
+            else { , @([pscustomobject]@{ Name = 'svchost.exe'; Id = 900 }) }
+            """);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("Skipped; Process=WindowsTerminal; Pid=9101; Reason=PodWinWslPresent", result.Output, StringComparison.Ordinal);
+        Assert.Contains("Process=wsl; Pid=9102; PodWinLaunchedWsl=True; Chain=PodWin.exe:9103", result.Output, StringComparison.Ordinal);
+    }
+
+    // P2: detection must survive the wsl client losing its path once a sibling has been stopped.
+    [Fact]
+    public async Task WslTerminalIntruderStillFailsWhenPodWinWslVanishesAfterACleanStop()
+    {
+        PowerShellResult result = await RunHostedForegroundSweepAsync(
+            hosted: true,
+            $$"""
+            $wsl = {{wslPathExpression}}
+            $global:podwinStopped = $false
+            $clean = [pscustomobject]@{ Id = 9201; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            $client = [pscustomobject]@{ Id = 9202; ProcessName = 'wsl'; MainWindowHandle = 0; MainWindowTitle = '' }
+            $client | Add-Member -MemberType ScriptProperty -Name Path -Value { if ($global:podwinStopped) { $null } else { $wsl } }
+            & $args[0] -Once `
+                -ProcessSource { $clean; $client } `
+                -ParentChainSource { param($Process) if ($Process.Id -eq 9202) { , @([pscustomobject]@{ Name = 'PodWin.exe'; Id = 9203 }) } else { , @([pscustomobject]@{ Name = 'svchost.exe'; Id = 900 }) } } `
+                -StopAction { param($Process) $global:podwinStopped = $true; Write-Output "StubStopped=$($Process.Id)" }
+            exit $LASTEXITCODE
+            """);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal<int>([9201], StoppedIds(result));
+        Assert.Contains("Process=wsl; Pid=9202; PodWinLaunchedWsl=True", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("InspectFailed", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderKeepsTerminalWhoseOwnChainContainsPodWinAndFailsOnce()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 9611; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }",
+            ", @([pscustomobject]@{ Name = 'PodWin.exe'; Id = 9612 })");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("Skipped; Process=WindowsTerminal; Pid=9611; Reason=PodWinWslPresent", result.Output, StringComparison.Ordinal);
+    }
+    [Fact]
+    public async Task WslTerminalIntruderKeepsTerminalWhenAnyWslChainIsUntraceable()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 9401; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }
+            [pscustomobject]@{ Id = 9402; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            """
+            if ($Process.Id -eq 9402) { throw 'unavailable' }
+            , @([pscustomobject]@{ Name = 'svchost.exe'; Id = 900 })
+            """);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("ChainFailed; Process=wsl; Pid=9402", result.Output, StringComparison.Ordinal);
+        Assert.Contains("Skipped; Process=WindowsTerminal; Pid=9401; Reason=ChainFailed", result.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderStopsOnlyTheCleanWslWhenAnotherIsPodWinLaunched()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 9501; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            [pscustomobject]@{ Id = 9502; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            """
+            if ($Process.Id -eq 9502) { , @([pscustomobject]@{ Name = 'PodWin.exe'; Id = 9503 }) }
+            else { , @([pscustomobject]@{ Name = 'svchost.exe'; Id = 900 }) }
+            """);
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal<int>([9501], StoppedIds(result));
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderTerminalOwnChainFailureStopsNothing()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            "[pscustomobject]@{ Id = 9601; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = $wsl }",
+            "throw 'unavailable'");
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+        Assert.Contains("ChainFailed; Process=WindowsTerminal; Pid=9601", result.Output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("PodWin.exe", "PodWinLaunchedWsl=True", 1)]
+    [InlineData("svchost.exe", "", 0)]
+    public async Task WslTerminalIntruderWatchModeExitsNonzeroOnlyForPodWinLaunchedWsl(string ancestor, string expectedLog, int expectedExit)
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-WatchSeconds 1",
+            "[pscustomobject]@{ Id = 9701; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            $", @([pscustomobject]@{{ Name = '{ancestor}'; Id = 9702 }})");
+
+        Assert.Equal(expectedExit, result.ExitCode);
+        Assert.Contains(expectedLog, result.Output, StringComparison.Ordinal);
+        Assert.Equal<int>(expectedExit == 0 ? (int[])[9701] : [], StoppedIds(result).Distinct().ToArray());
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderWatchModeExitsNonzeroWhenWslChainIsUntraceable()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-WatchSeconds 1",
+            "[pscustomobject]@{ Id = 9801; ProcessName = 'wsl'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }",
+            "throw 'unavailable'");
+
+        Assert.Equal(1, result.ExitCode);
+        Assert.Empty(StoppedIds(result));
+    }
+
+    [Fact]
+    public async Task WslTerminalIntruderIgnoresNearMissTitlesAndForeignWslPaths()
+    {
+        PowerShellResult result = await RunWslSweepAsync(
+            "-Once",
+            """
+            [pscustomobject]@{ Id = 8701; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = "$wsl -d Ubuntu" }
+            [pscustomobject]@{ Id = 8702; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = 'PowerShell' }
+            [pscustomobject]@{ Id = 8703; ProcessName = 'WindowsTerminal'; MainWindowHandle = 1; MainWindowTitle = 'C:\Tools\System32\wsl.exe' }
+            [pscustomobject]@{ Id = 8704; ProcessName = 'wsl'; Path = 'C:\Tools\wsl.exe'; MainWindowHandle = 0; MainWindowTitle = '' }
+            [pscustomobject]@{ Id = 8705; ProcessName = 'wslhost'; Path = $wsl; MainWindowHandle = 0; MainWindowTitle = '' }
+            """,
+            ", @()");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.DoesNotContain("; Process=", result.Output, StringComparison.Ordinal);
+        Assert.Empty(StoppedIds(result));
+    }
+
+    [Fact]
+    public void WslTerminalIntruderSourceUsesExactTitleBoundedChainAndSingleLogSink()
+    {
+        var script = SourceTree.Read(@"tools\Stop-HostedForegroundIntruders.ps1");
+        Assert.Contains("[StringComparison]::OrdinalIgnoreCase", script, StringComparison.Ordinal);
+        Assert.Contains("$depth -lt 8", script, StringComparison.Ordinal);
+        Assert.Contains("Win32_Process", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("MainWindowTitle -like", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("MainWindowTitle.Contains", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("-match", script.Split("function Get-ProcessAncestry")[0], StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(script, "HostedForegroundIntruder;", RegexOptions.None));
+        Assert.Contains(".PARAMETER ProcessFilter", script, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void NativeSmokeRunsHostedForegroundIntruderSweeps()
         => AssertNativeSmokeRunsHostedForegroundIntruderSweeps(
@@ -705,7 +1002,7 @@ public sealed class WorkflowHardeningContractTests
             StringComparison.Ordinal);
         Assert.Contains("finally {", smoke, StringComparison.Ordinal);
         Assert.Contains(
-            "Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob",
+            "Receive-Job -Job $intruderWatcher -ErrorAction SilentlyContinue",
             smoke,
             StringComparison.Ordinal);
         var loop = smoke.IndexOf("foreach ($scenario in $scenarios)", StringComparison.Ordinal);
