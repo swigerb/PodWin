@@ -35,6 +35,36 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         $pattern = '(?<!\w)' + $lead + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + $tail
         $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
     }
+    $userProfilePath = ([string] [Environment]::GetEnvironmentVariable('USERPROFILE')).Trim().TrimEnd('\', '/')
+    $profileParent = if ($userProfilePath.Length -ge 3) {
+        [System.IO.Path]::GetDirectoryName($userProfilePath)
+    } else { '' }
+    $customProfileUsers = $null
+    if ($profileParent.Length -ge 3 -and
+        -not [System.IO.Path]::GetFileName($profileParent).Equals('Users', [StringComparison]::OrdinalIgnoreCase)) {
+        $escapedParent = (([regex]::Split($profileParent, '[\\/]+') |
+                Where-Object { $_.Length -gt 0 } |
+                ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+')
+        $customProfileUsers = '(?<!\w)' + $escapedParent + '[\\/]+[^\\/\r\n;]+(?=[\\/]|;|\r|\n|$)'
+    }
+    $pathRedactions = @(
+        [pscustomobject]@{
+            Pattern = $customProfileUsers
+            Token = '<PROFILE_ROOT>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Token = '<USERS>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '[\\/]{2}[?.][\\/]+UNC[\\/]+[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Token = '<UNC>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '[\\/]{2}[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+[^\\/\r\n]+'
+            Token = '<UNC>\<redacted>'
+        }
+    )
     $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
     # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
     $redact = {
@@ -47,9 +77,15 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
                 [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
                 [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
         }
-        $users = '(?i)(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
-        $Text = [regex]::Replace($Text, $users + '[\\/]+', '<USERS>\<redacted>\')
-        $Text = [regex]::Replace($Text, $users + '(?=\r|\n|$)', '<USERS>\<redacted>')
+        foreach ($pathRedaction in $pathRedactions) {
+            if ([string]::IsNullOrEmpty($pathRedaction.Pattern)) { continue }
+            $Text = [regex]::Replace(
+                $Text, $pathRedaction.Pattern + '[\\/]+', $pathRedaction.Token + '\',
+                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+            $Text = [regex]::Replace(
+                $Text, $pathRedaction.Pattern + '(?=;|\r|\n|$)', $pathRedaction.Token,
+                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        }
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
         }
@@ -182,7 +218,8 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $provider = $null
     $drive = $null
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref] $provider, [ref] $drive)
-    # A colon after the drive qualifier names an NTFS stream; 248 characters is the .NET Framework directory limit.
+    # Reject NTFS streams after the drive qualifier.
+    # The 248-character total-path cap is conservative for .NET Framework directory creation.
     if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path) -or $path.LastIndexOf(':') -gt 1 -or $path.Length -ge 248) { throw $unsafePath }
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
     $stream = [System.IO.File]::Open(

@@ -1091,8 +1091,11 @@ public sealed partial class NativeSmokeRuntimeTests
             $failure = New-SyntheticFailure 'see {{plain}}\k end; {{plain}}x; pre{{plain}}; {{plain}}'
             """);
 
+        var sibling = name == "USERPROFILE"
+            ? @"<PROFILE_ROOT>\<redacted>"
+            : plain + "x";
         Assert.Equal(
-            $@"see <{name}>\k end; {plain}x; pre{plain}; <{name}>", FirstRecordedMessage(raw));
+            $@"see <{name}>\k end; {sibling}; pre{plain}; <{name}>", FirstRecordedMessage(raw));
     }
 
     [Fact]
