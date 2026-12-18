@@ -14,6 +14,7 @@ public sealed class StoreBundleContractTests
         var approved = Assert.Single(project.Descendants("PodWinApprovedLocales"))
             .Value
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(["en-US", "de-DE", "es-ES", "fr-FR", "ja-JP"], approved);
         var declared = manifest.Descendants(manifestNamespace + "Resource")
             .Select(resource => (string?)resource.Attribute("Language"))
             .Where(language => language is not null)
