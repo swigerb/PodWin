@@ -2585,8 +2585,8 @@ public sealed class DocsContractTests
         Assert.Contains("PR routing", checklist, StringComparison.Ordinal);
         Assert.Contains("microsoft-store", checklist, StringComparison.Ordinal);
         Assert.Contains("AZURE_AD_TENANT_ID", checklist, StringComparison.Ordinal);
-        Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-manifest verification", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-package SmartScreen observations", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("After artifact storage is restored", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("verify signed Direct", checklist, StringComparison.OrdinalIgnoreCase);
@@ -2611,6 +2611,63 @@ public sealed class DocsContractTests
         Assert.Contains(
             "The Store channel is the only supported channel; the Direct sections describe the optional unsigned build.",
             installer);
+    }
+
+    [Fact]
+    public void SigningClaimsDoNotBecomeProductGates()
+    {
+        foreach (var file in Directory.GetFiles(
+                     Path.Combine(Root(), "docs"),
+                     "*.rst",
+                     SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(Root(), file).Replace('\\', '/');
+            if (relative.EndsWith("distribution/signing-design.rst", StringComparison.OrdinalIgnoreCase)
+                || relative.EndsWith("distribution/update-authenticity.rst",
+                    StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var text = Flat(File.ReadAllText(file));
+            AssertNoSigningReleaseGateClaim(text);
+        }
+
+        var readme = Flat(Read("README.rst"));
+        AssertNoSigningReleaseGateClaim(readme);
+
+        AssertSigningMutantRejected(
+            "README release-gate claim",
+            readme,
+            readme + "\nCode signing is a release gate.");
+
+        var userGuide = Flat(Read("docs", "user-guide.rst"));
+        AssertSigningMutantRejected(
+            "Direct build signing requirement",
+            userGuide,
+            userGuide + "\nDirect builds require code signing.");
+    }
+
+    private static void AssertNoSigningReleaseGateClaim(string text)
+    {
+        Assert.DoesNotMatch(
+            @"(?i)\b(?:code signing|authenticode(?: signing)?)\b.{0,80}\b(?:is|remains|becomes?|are|requires?|must)\b.{0,80}\b(?:gate|requirement|required)\b",
+            text);
+        Assert.DoesNotMatch(
+            @"(?i)\b(?:direct builds?|direct executables?)\b.{0,80}\b(?:requires?|must use|must)\b.{0,80}\b(?:code signing|authenticode)\b",
+            text);
+    }
+
+    private static void AssertSigningMutantRejected(string name, string original, string mutant)
+    {
+        Assert.NotEqual(original, mutant);
+        try
+        {
+            AssertNoSigningReleaseGateClaim(mutant);
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            return;
+        }
+        Assert.Fail($"{name} mutant was accepted.");
     }
 
     [Fact]
