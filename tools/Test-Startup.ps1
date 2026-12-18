@@ -188,6 +188,10 @@ Uses the populated Agent Sandboxes NativeSmoke snapshot. The scenario never
 creates, copies, kills, or dispatches; it verifies the three fixed cards,
 including copy-button adjacency to the container ID and no overlap with the TTL
 pill or Kill Switch, in Light and Dark.
+.PARAMETER SandboxDestinations
+Opens the NativeSmoke-only sandbox destinations card, adds one fixed preset
+through its confirmation dialog, verifies the item, removes it, and requires
+the fake settings-store trace to record the confirmed add and removal.
 .PARAMETER RetainedStorage
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
 read-only list, consent, exact fake dispatch, refusal, and partial-result journey.
@@ -329,6 +333,7 @@ param(
     [switch] $ImageRemove,
     [switch] $ImagePrune,
     [switch] $AgentSandboxes,
+    [switch] $SandboxDestinations,
     [switch] $RetainedStorage,
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
@@ -395,6 +400,16 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     foreach ($option in @('RightToLeft', 'Language')) {
         if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey($option)) {
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
+        }
+    }
+    if ($boundScenarios -contains 'SandboxDestinations') {
+        if ($BoundParameters.ContainsKey('UnknownArchitecture')) {
+            throw 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
+        }
+        foreach ($option in @('RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -SandboxDestinations -{0}." -f $option)
+            }
         }
     }
     $combinedScenarios = @{
@@ -950,6 +965,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.AgentSandboxes.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.SandboxDestinations.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerActions.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
@@ -1168,6 +1185,7 @@ try {
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
+    if ($SandboxDestinations) { $startInfo.Arguments = '--native-smoke-sandbox-destinations' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
     if ($PseudoLocale -and -not $UnknownArchitecture) {
@@ -1395,6 +1413,12 @@ try {
     if ($AgentSandboxes) {
         $phase = 'populated Agent Sandboxes keyboard journey'
         Assert-AgentSandboxesJourney
+        return
+    }
+
+    if ($SandboxDestinations) {
+        $phase = 'sandbox destinations consent journey'
+        Assert-SandboxDestinationsJourney
         return
     }
 

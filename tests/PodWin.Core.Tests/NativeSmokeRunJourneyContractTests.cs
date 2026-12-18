@@ -513,6 +513,17 @@ public sealed class NativeSmokeRunJourneyContractTests
                 -Expected 'Invalid native smoke scenario combination: -ContainerRun -Language.'
             Assert-Rejected -Names @('ContainerRun', 'UnknownArchitecture') `
                 -Expected 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
+            Assert-Rejected -Names @('SandboxDestinations', 'UnknownArchitecture') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
+            Assert-Rejected -Names @('SandboxDestinations', 'RightToLeft') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -RightToLeft.'
+            Assert-Rejected -Names @('SandboxDestinations', 'Language') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -Language.'
+
+            $sandboxDestinations = Invoke-Resolver @('SandboxDestinations')
+            if ($sandboxDestinations -ne 'SandboxDestinations') {
+                throw "SandboxDestinations default resolution returned '$sandboxDestinations'."
+            }
 
             $workflow = Get-Content -LiteralPath '{{workflowPath}}' -Raw
             $scenarioList = [regex]::Match($workflow,

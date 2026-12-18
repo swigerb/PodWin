@@ -155,6 +155,10 @@ internal static partial class AppServices
         {
             services.AddSingleton<SandboxDestinationsViewModel>();
         }
+        if (!SandboxEgressFeature.IsEnabled && NativeSmokeRuntime.Instance.IsSandboxDestinations)
+        {
+            services.AddSingleton<SandboxDestinationsViewModel>();
+        }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
