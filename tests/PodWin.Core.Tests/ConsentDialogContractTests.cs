@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
@@ -79,7 +80,7 @@ public sealed class ConsentDialogContractTests
     }
 
     [Fact]
-    public void ConfirmAsyncAloneInstallsDialogScopedInitialCloseFocus()
+    public void CloseDefaultShowAsyncInstallsDialogScopedInitialCloseFocus()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
         var confirm = ExtractMethodBody(source,
@@ -88,11 +89,102 @@ public sealed class ConsentDialogContractTests
             "private static async Task<ContentDialogResult?> ShowAsyncCore(");
 
         Assert.Contains("DefaultButton = ContentDialogButton.Close", confirm);
-        Assert.Contains("using var initialCloseFocus = InitialCloseFocus.Attach(dialog, cancellationToken);", confirm);
+        Assert.Contains("ContentDialogPresentationKind.Consent", confirm);
+        Assert.DoesNotContain("InitialCloseFocus", confirm);
+        Assert.Matches(
+            @"using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment\.Attach\(\s*" +
+            @"kind,\s*dialog\.DefaultButton == ContentDialogButton\.Close,\s*" +
+            @"\(\) => InitialCloseFocus\.Attach\(dialog, cancellationToken\)\);",
+            core);
         Assert.Contains("dialog.Opened += Dialog_Opened;", source);
         Assert.Contains("FindCloseButton(current)", source);
         Assert.DoesNotContain("VisualTreeHelper.GetParent(root)", source);
-        Assert.DoesNotContain("InitialCloseFocus", core);
+    }
+
+    [Fact]
+    public void SessionSetupKeepsItsExplicitNameFieldInitialFocus()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+        var dialog = SourceTree.Read(@"src\PodWin.App\SessionSetupDialog.xaml.cs");
+        var xaml = SourceTree.Read(@"src\PodWin.App\SessionSetupDialog.xaml");
+
+        Assert.Contains("DefaultButton=\"Close\"", xaml);
+        Assert.Matches(
+            @"ContentDialogPresenter\.ShowAsync\(\s*dialog,\s*" +
+            @"ContentDialogPresentationKind\.SessionSetup,\s*callbacks\.LifetimeToken\)",
+            presenter);
+        Assert.Contains(
+            "SessionNameBox.Focus(FocusState.Programmatic);",
+            dialog);
+        Assert.Contains("Opened=\"Dialog_Opened\"", xaml);
+    }
+
+    [Theory]
+    [InlineData("ImageMutationDialog.cs", ContentDialogPresentationKind.ImageMutation)]
+    [InlineData("ContainerMutationDialog.cs", ContentDialogPresentationKind.ContainerMutation)]
+    public void CloseDefaultMutationDialogsUsePresenterManagedInitialCloseFocus(
+        string fileName, ContentDialogPresentationKind kind)
+    {
+        var dialog = SourceTree.Read(Path.Combine("src", "PodWin.App", fileName));
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var show = ExtractMethodBody(presenter,
+            "private static async Task<ContentDialogResult?> ShowAsyncCore(");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", dialog);
+        Assert.Contains(
+            $"ContentDialogPresentationKind.{kind}",
+            dialog);
+        Assert.True(
+            Regex.IsMatch(
+                show,
+                @"using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment\.Attach\(\s*" +
+                @"kind,\s*dialog\.DefaultButton == ContentDialogButton\.Close,\s*" +
+                @"\(\) => InitialCloseFocus\.Attach\(dialog, cancellationToken\)\);"),
+            $"{fileName}: a ShowAsync consent or mutation dialog with DefaultButton.Close " +
+            "must attach the presenter's InitialCloseFocus tracker.");
+        Assert.DoesNotContain("Task.Delay(50)", dialog);
+        Assert.DoesNotContain("FocusClose(", dialog);
+    }
+
+    [Theory]
+    [InlineData(ContentDialogPresentationKind.Standard, false)]
+    [InlineData(ContentDialogPresentationKind.Consent, true)]
+    [InlineData(ContentDialogPresentationKind.ContainerMutation, true)]
+    [InlineData(ContentDialogPresentationKind.ImageMutation, true)]
+    [InlineData(ContentDialogPresentationKind.SessionSetup, false)]
+    public void PresenterPolicyAttachesInitialCloseFocusOnlyWhenExplicitlyRequested(
+        ContentDialogPresentationKind kind, bool expected)
+    {
+        var attachCount = 0;
+        var disposable = new TestDisposable();
+
+        var actual = ContentDialogInitialCloseFocusAttachment.Attach(
+            kind, closeIsDefault: true, () =>
+            {
+                attachCount++;
+                return disposable;
+            });
+
+        Assert.Equal(expected ? 1 : 0, attachCount);
+        Assert.Same(expected ? disposable : null, actual);
+    }
+
+    [Fact]
+    public void PresenterPolicyRequiresAnOptedInCloseDefaultDialog()
+    {
+        var attachCount = 0;
+
+        var result = ContentDialogInitialCloseFocusAttachment.Attach(
+            ContentDialogPresentationKind.Consent,
+            closeIsDefault: false,
+            () =>
+            {
+                attachCount++;
+                return new TestDisposable();
+            });
+
+        Assert.Null(result);
+        Assert.Equal(0, attachCount);
     }
 
     [Fact]
@@ -104,7 +196,10 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("RequestedTheme = DialogTheme.Of(xamlRoot)", source);
         Assert.Contains("Content = ConsentLayout.Build(content)", source);
         Assert.Contains("AutomationProperties.SetName(dialog, content.Title)", source);
-        Assert.Contains("await ShowAsync(dialog, cancellationToken) == ContentDialogResult.Primary", source);
+        Assert.Matches(
+            @"await ShowAsync\(\s*dialog,\s*ContentDialogPresentationKind\.Consent,\s*" +
+            @"cancellationToken\)\s*==\s*ContentDialogResult\.Primary",
+            source);
         // A default string title wraps only at word boundaries, so a long unbroken session name would clip mid-token.
         Assert.Matches(@"Title = content\.Tone == ConsentTone\.Caution\s*\?\s*new ConsentDialogTitle\(content\.Title\)\s*:\s*new TextBlock \{ Text = content\.Title, TextWrapping = TextWrapping\.Wrap \}", source);
     }
@@ -445,6 +540,13 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("await closed.Task.WaitAsync", presenter);
         Assert.Contains("parts.Flyout.Closed -=", presenter);
         Assert.Contains("DispatcherQueuePriority.Low", presenter);
+    }
+
+    private sealed class TestDisposable : IDisposable
+    {
+        public void Dispose()
+        {
+        }
     }
 
     private static string ExtractMethodBody(string source, string signature)

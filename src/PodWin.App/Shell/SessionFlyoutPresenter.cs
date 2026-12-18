@@ -428,7 +428,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             XamlRoot = parts.Root.XamlRoot,
             RequestedTheme = DialogTheme.Of(parts.Root.XamlRoot)
         };
-        var result = await ContentDialogPresenter.ShowAsync(dialog, callbacks.LifetimeToken);
+        var result = await ContentDialogPresenter.ShowAsync(
+            dialog, ContentDialogPresentationKind.SessionSetup, callbacks.LifetimeToken);
         RestoreFocus();
         return result == ContentDialogResult.Primary &&
             dialog.ViewModel.TryCreateRequest(out var request)

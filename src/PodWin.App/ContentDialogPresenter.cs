@@ -75,16 +75,31 @@ internal static class ContentDialogPresenter
     public static Task<ContentDialogResult?> ShowAsync(
         ContentDialog dialog,
         CancellationToken cancellationToken = default) =>
-        ShowAsyncCore(dialog, beforeShow: null, cancellationToken);
+        ShowAsyncCore(
+            dialog,
+            ContentDialogPresentationKind.Standard,
+            beforeShow: null,
+            cancellationToken);
+
+    public static Task<ContentDialogResult?> ShowAsync(
+        ContentDialog dialog,
+        ContentDialogPresentationKind kind,
+        CancellationToken cancellationToken = default) =>
+        ShowAsyncCore(dialog, kind, beforeShow: null, cancellationToken);
 
     public static Task<ContentDialogResult?> ShowAsync(
         ContentDialog dialog,
         Action beforeShow,
         CancellationToken cancellationToken = default) =>
-        ShowAsyncCore(dialog, beforeShow, cancellationToken);
+        ShowAsyncCore(
+            dialog,
+            ContentDialogPresentationKind.Standard,
+            beforeShow,
+            cancellationToken);
 
     private static async Task<ContentDialogResult?> ShowAsyncCore(
         ContentDialog dialog,
+        ContentDialogPresentationKind kind,
         Action? beforeShow,
         CancellationToken cancellationToken)
     {
@@ -97,6 +112,10 @@ internal static class ContentDialogPresenter
         if (!await gate.TryEnterAsync(cancellationToken))
             return null;
 
+        using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment.Attach(
+            kind,
+            dialog.DefaultButton == ContentDialogButton.Close,
+            () => InitialCloseFocus.Attach(dialog, cancellationToken));
         DialogPresentationTracker.ActivePresentation? active = null;
         try
         {
@@ -165,8 +184,9 @@ internal static class ContentDialogPresenter
         };
         AutomationProperties.SetName(dialog, content.Title);
         prepare?.Invoke(dialog);
-        using var initialCloseFocus = InitialCloseFocus.Attach(dialog, cancellationToken);
-        return await ShowAsync(dialog, cancellationToken) == ContentDialogResult.Primary;
+        return await ShowAsync(
+            dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
+            ContentDialogResult.Primary;
     }
 
     private sealed class InitialCloseFocus : IDisposable
