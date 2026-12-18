@@ -154,13 +154,24 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var stdout = await CaptureBoundedAsync(outputTask);
         var stderr = await CaptureBoundedAsync(errorTask);
+        var (phase, elapsedMilliseconds) = ParseWatchdogPhase(stderr);
         return
             $"Host: {host}; mode: {mode}; elapsed: {elapsed}ms; HasExited: {process.HasExited} " +
             $"(observed before kill: {hasExited}).\n" +
+            $"WatchdogPhase: {phase}; WatchdogStepElapsedMilliseconds: {elapsedMilliseconds}\n" +
             $"Descendant processes: {children}\n" +
             $"Timeline:\n{FormatTimeline(timeline)}\n" +
             $"stdout (first 4000 chars):\n{Truncate(stdout, 4000)}\n" +
             $"stderr (first 4000 chars):\n{Truncate(stderr, 4000)}";
+    }
+
+    private static (string Phase, long ElapsedMilliseconds) ParseWatchdogPhase(string stderr)
+    {
+        var matches = Regex.Matches(stderr, @"STEP watchdog-(addtype-begin|addtype-end|arm-begin|arm-end) elapsed=(\d+)");
+        if (matches.Count == 0)
+            return ("before-start", 0);
+        var last = matches[^1];
+        return (last.Groups[1].Value, long.Parse(last.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static async Task<string> CaptureBoundedAsync(Task<string> task)

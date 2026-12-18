@@ -491,6 +491,9 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
         TimestampUtc = [DateTime]::UtcNow.ToString(
             'o', [System.Globalization.CultureInfo]::InvariantCulture)
         Description = $Description
+        WatchdogPhase = if (Get-Variable lastCloseWithDialogStep -Scope Script -ErrorAction SilentlyContinue) {
+            [string] $script:lastCloseWithDialogStep
+        } else { 'before-start' }
         ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
         WindowAvailable = $null -ne $observedWindow
         ObservedElements = @($timeoutObservation.ObservedElements)
@@ -607,6 +610,12 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.OwnedNetworks.ps1')
 
 function Start-CloseWithDialogWatchdog {
+    $script:lastCloseWithDialogStep = 'before-start'
+    $watchdogPhaseStarted = [Diagnostics.Stopwatch]::StartNew()
+    function Write-WatchdogStep([string] $Step) {
+        [Console]::Error.WriteLine("STEP watchdog-$Step elapsed=$([int] $watchdogPhaseStarted.Elapsed.TotalMilliseconds)")
+        [Console]::Error.Flush()
+    }
     $entryPointArguments = [Environment]::GetCommandLineArgs()
     $isFileEntryPoint = $false
     for ($argumentIndex = 0; $argumentIndex -lt $entryPointArguments.Length - 1; $argumentIndex++) {
@@ -629,6 +638,8 @@ function Start-CloseWithDialogWatchdog {
     $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
     $runCount = $dialogCount * $pathCount * $CloseDialogRepeatCount
     $watchdogSeconds = [Math]::Max($TimeoutSeconds * 2, $TimeoutSeconds * ($runCount + 2))
+    $script:lastCloseWithDialogStep = 'addtype'
+    Write-WatchdogStep 'addtype-begin'
     if (-not ('PodWinNativeSmoke.CloseWithDialogWatchdog' -as [type])) {
         $watchdogTypeDefinition = @'
 using System;
@@ -900,8 +911,14 @@ namespace PodWinNativeSmoke
 '@
         Add-Type -TypeDefinition $watchdogTypeDefinition
     }
+    $script:lastCloseWithDialogStep = 'addtype-end'
+    Write-WatchdogStep 'addtype-end'
+    $script:lastCloseWithDialogStep = 'arm-begin'
+    Write-WatchdogStep 'arm-begin'
     $script:closeWithDialogWatchdog =
         [PodWinNativeSmoke.CloseWithDialogWatchdog]::new($script:process, $watchdogSeconds)
+    $script:lastCloseWithDialogStep = 'arm-end'
+    Write-WatchdogStep 'arm-end'
 }
 
 function Stop-CloseWithDialogWatchdog {

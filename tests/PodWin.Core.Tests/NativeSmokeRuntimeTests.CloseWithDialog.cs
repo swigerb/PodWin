@@ -496,6 +496,34 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void CloseWithDialogWatchdogArmingReportsPhaseMarkers()
+    {
+        var source = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
+        var arming = FunctionBody(source, "function Start-CloseWithDialogWatchdog {");
+
+        Assert.Contains("[Console]::Error.WriteLine", arming, StringComparison.Ordinal);
+        Assert.DoesNotContain("Write-Host 'STEP watchdog-", arming, StringComparison.Ordinal);
+        Assert.Contains("elapsed=$([int] $watchdogPhaseStarted.Elapsed.TotalMilliseconds)", arming, StringComparison.Ordinal);
+        foreach (var phase in new[] { "addtype-begin", "addtype-end", "arm-begin", "arm-end" })
+            Assert.Contains($"Write-WatchdogStep '{phase}'", arming, StringComparison.Ordinal);
+        Assert.Contains("$script:lastCloseWithDialogStep = 'addtype'", arming, StringComparison.Ordinal);
+        Assert.Contains("if (-not ('PodWinNativeSmoke.CloseWithDialogWatchdog' -as [type]))",
+            arming, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CloseWithDialogWatchdogTimeoutPhaseIsParsedBehaviorally()
+    {
+        var (beforeStart, beforeElapsed) = ParseWatchdogPhase("STEP before-start 12:00:00.000");
+        Assert.Equal(("before-start", 0), (beforeStart, beforeElapsed));
+
+        var (addType, addElapsed) =
+            ParseWatchdogPhase("STEP watchdog-addtype-begin elapsed=42\nSTEP watchdog-addtype-end elapsed=88");
+        Assert.Equal("addtype-end", addType);
+        Assert.Equal(88, addElapsed);
+    }
+
+    [Fact]
     public async Task CloseWithDialogWatchdogBehaviorIsSafeOnPowerShellHosts()
     {
         var harnessPath = Path.Combine(
