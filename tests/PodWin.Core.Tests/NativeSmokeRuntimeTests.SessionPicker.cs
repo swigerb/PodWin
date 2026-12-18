@@ -30,8 +30,22 @@ public sealed partial class NativeSmokeRuntimeTests
             .EnumerateArray());
         Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.ConsentPreviewArgument]));
+        Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.VolumesArgument]));
         NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.EmptyPickerArgument, NativeSmokeRuntime.OwnedSessionArgument]);
+    }
+
+    [Theory]
+    [InlineData(NativeSmokeRuntime.LanguageArgument + "=de-DE")]
+    [InlineData(NativeSmokeRuntime.PseudoLocaleArgument)]
+    [InlineData(NativeSmokeRuntime.RightToLeftArgument)]
+    public void EmptyPickerAcceptsPresentationModifiersInEitherOrder(string modifier)
+    {
+        NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.EmptyPickerArgument, modifier]);
+        NativeSmokeRuntime.FromArguments(
+            [modifier, NativeSmokeRuntime.EmptyPickerArgument]);
     }
 
     [Fact]

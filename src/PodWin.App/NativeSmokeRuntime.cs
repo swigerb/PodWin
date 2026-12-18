@@ -375,7 +375,11 @@ internal sealed class NativeSmokeRuntime(
         var consent = arguments.Contains(ConsentPreviewArgument, StringComparer.Ordinal);
         if (emptyPicker && arguments
                 .Where(argument => argument.StartsWith("--native-smoke-", StringComparison.Ordinal))
-                .Any(argument => argument != EmptyPickerArgument && argument != OwnedSessionArgument))
+                .Any(argument => argument != EmptyPickerArgument &&
+                    argument != OwnedSessionArgument &&
+                    argument != PseudoLocaleArgument &&
+                    argument != RightToLeftArgument &&
+                    !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)))
             throw new ArgumentException(
                 "The empty-picker native smoke scenario runs alone or with the owned-session scenario.",
                 nameof(arguments));
