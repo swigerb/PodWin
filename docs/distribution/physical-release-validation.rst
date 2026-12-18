@@ -399,8 +399,8 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     it does not imply live or per-run monitoring. Stop rule: on an unknown
     session title or stream-like behavior, close the view and record ``Fail``.
 
-19. Watch optional session events. Open the session status button in the title
-    bar (Alt+Q), then choose **Watch session events**, read and approve
+19. Watch optional session events. Open **WSLc session status** (Alt+Q), then
+    choose **Watch session events**, read and approve
     **Start watching**. Record only future events while the view is open, then
     close it. Expected result: the exact owned session is watched and the
     result is clearly bounded to this open view. Stop rule: if
@@ -674,8 +674,8 @@ Use a physical ARM64 Windows PC. Create
 16. Read optional Stats and Events. On Containers, choose
     **Read resource usage**, verify
     **Read resource usage for '{0}' (ID {1})?**, and choose **Read snapshot**.
-    Open the session status button in the title bar (Alt+Q), then optionally
-    choose **Watch session events**, approve **Start watching**, record future
+    Open **WSLc session status** (Alt+Q), then optionally choose
+    **Watch session events**, approve **Start watching**, record future
     events only, and close it. Expected result: one session-wide snapshot and,
     if selected, one bounded live watch for the exact session. Stop rule: if
     **Watch session events** is not shown or stays disabled while PodWin shows
