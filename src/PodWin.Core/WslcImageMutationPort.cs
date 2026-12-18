@@ -155,12 +155,19 @@ public static class ImageTagOwnerDispatch
 {
     public static Task<ImageMutationPortResult> RunAsync(
         Func<ImageMutationPortResult> operation,
+        CancellationToken cancellationToken) =>
+        RunAsync(operation, beforeInnerCancellationCheck: null, cancellationToken);
+
+    internal static Task<ImageMutationPortResult> RunAsync(
+        Func<ImageMutationPortResult> operation,
+        Action? beforeInnerCancellationCheck,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
         return Task.Run(
             () =>
             {
+                beforeInnerCancellationCheck?.Invoke();
                 cancellationToken.ThrowIfCancellationRequested();
                 return operation();
             },

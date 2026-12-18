@@ -1,4 +1,5 @@
 using PodWin.Core;
+using PodWin.App;
 
 namespace PodWin.Core.Tests;
 
@@ -98,6 +99,117 @@ public sealed class WslcImageMutationPortTests
     }
 
     [Fact]
+    public async Task SdkOwnerWithSameSessionIdButAnotherNameIsRefusedWithoutACall()
+    {
+        var owner = new FakeImageTagOwner(session with { Name = "Prod" });
+        var port = new WslcImageMutationPort(
+            new NoopRunner(), session, capabilities, owner, sdkTagQualified: true);
+
+        var result = await port.TagImageAsync(
+            imageId, "example/web:local", CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Unknown, result.Status);
+        Assert.Equal("ImageTagOwnerSessionMismatch", result.ErrorCode);
+        Assert.Empty(owner.Calls);
+    }
+
+    [Fact]
+    public async Task InvalidReferenceIsRejectedBeforeTheClosedProductionGate()
+    {
+        var owner = new FakeImageTagOwner(session);
+        var port = new WslcImageMutationPort(
+            new NoopRunner(), session, capabilities, owner, sdkTagQualified: false);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            port.TagImageAsync(imageId, "example/web", CancellationToken.None));
+
+        Assert.Empty(owner.Calls);
+    }
+
+    [Fact]
+    public async Task SdkOwnerValidatesReferencesBeforeItsSdkCall()
+    {
+        int calls = 0;
+        var owner = new SdkImageTagOwner(
+            session,
+            (_, _, _) => calls++);
+
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            owner.TagImageAsync("not-a-digest", "example/web:local", CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            owner.TagImageAsync(imageId, "example/web", CancellationToken.None));
+
+        Assert.Equal(0, calls);
+    }
+
+    [Theory]
+    [InlineData("Example/web:local")]
+    [InlineData("sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("example/web:local@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    public async Task SdkOwnerRejectsOwnerOnlyInvalidTargetsBeforeItsSdkCall(
+        string targetReference)
+    {
+        int calls = 0;
+        var owner = new SdkImageTagOwner(
+            session,
+            (_, _, _) => calls++);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            owner.TagImageAsync(imageId, targetReference, CancellationToken.None));
+
+        Assert.Equal("targetReference", error.ParamName);
+        Assert.Equal(0, calls);
+    }
+
+    [Theory]
+    [InlineData(
+        "registry.example:5000/team/web:local",
+        "registry.example:5000/team/web",
+        "local")]
+    [InlineData("web:1.0-rc_1", "web", "1.0-rc_1")]
+    public async Task SdkOwnerPassesExactRepositoryAndTagToTheSdkCall(
+        string targetReference,
+        string expectedRepository,
+        string expectedTag)
+    {
+        var calls = new List<(string ImageId, string Repository, string Tag)>();
+        var owner = new SdkImageTagOwner(
+            session,
+            (exactImageId, repository, tag) =>
+                calls.Add((exactImageId, repository, tag)));
+
+        var result = await owner.TagImageAsync(
+            imageId, targetReference, CancellationToken.None);
+
+        Assert.Equal(ImageMutationItemStatus.Succeeded, result.Status);
+        Assert.Equal(
+            (imageId, expectedRepository, expectedTag),
+            Assert.Single(calls));
+    }
+
+    [Fact]
+    public void SdkOwnerRejectsNullSdkSession()
+    {
+        var error = Assert.Throws<ArgumentNullException>(() =>
+            new SdkImageTagOwner(session, (Microsoft.WSL.Containers.Session)null!));
+
+        Assert.Equal("session", error.ParamName);
+    }
+
+    [Fact]
+    public async Task SdkOwnerRejectsNullTargetWithoutAnNre()
+    {
+        var owner = new SdkImageTagOwner(
+            session,
+            (_, _, _) => throw new InvalidOperationException("SDK must not be called."));
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            owner.TagImageAsync(imageId, null!, CancellationToken.None));
+
+        Assert.Equal("targetReference", error.ParamName);
+    }
+
+    [Fact]
     public async Task CancellationAfterValidationPreventsTheSdkDispatch()
     {
         using var cancellation = new CancellationTokenSource();
@@ -113,6 +225,25 @@ public sealed class WslcImageMutationPortTests
                     calls++;
                     return new(ImageMutationItemStatus.Succeeded);
                 },
+                cancellation.Token));
+
+        Assert.Equal(0, calls);
+    }
+
+    [Fact]
+    public async Task CancellationImmediatelyBeforeInnerCheckPreventsTheSdkDispatch()
+    {
+        using var cancellation = new CancellationTokenSource();
+        int calls = 0;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            ImageTagOwnerDispatch.RunAsync(
+                () =>
+                {
+                    calls++;
+                    return new(ImageMutationItemStatus.Succeeded);
+                },
+                cancellation.Cancel,
                 cancellation.Token));
 
         Assert.Equal(0, calls);
