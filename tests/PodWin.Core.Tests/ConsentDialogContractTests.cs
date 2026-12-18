@@ -11,15 +11,19 @@ public sealed class ConsentDialogContractTests
         var source = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
         var attempt = ExtractMethodBody(source, "private void Attempt()");
         var detach = ExtractMethodBody(source, "private void Detach()");
+        var tracker = SourceTree.Read(
+            @"src\PodWin.Presentation\ConsentDialogInitialFocusTracker.cs");
 
         Assert.Contains("dialog.LayoutUpdated += Dialog_LayoutUpdated;", source);
         Assert.Contains("Dialog_LayoutUpdated", source);
-        Assert.Contains("if (FindCloseButton(current) is not { } closeButton)", attempt);
-        Assert.Contains("return;", attempt);
-        Assert.True(
-            attempt.IndexOf("if (FindCloseButton(current) is not { } closeButton)",
-                StringComparison.Ordinal) <
-            attempt.IndexOf("focusAssertions++;", StringComparison.Ordinal));
+        Assert.Contains("var closeButton = FindCloseButton(current);", attempt);
+        Assert.Contains(
+            "focusTracker.Advance(focus, closeButton is not null)", attempt);
+        Assert.Contains(
+            "case ConsentDialogInitialFocusAction.FocusClose:", attempt);
+        Assert.Contains("focusTracker.CompleteFocusAttempt(", attempt);
+        Assert.Contains("closeButton.Focus(FocusState.Programmatic)", attempt);
+        Assert.Contains("ConsentDialogInitialFocusPolicy.ShouldMoveToClose(", tracker);
         Assert.Contains("current.LayoutUpdated -= Dialog_LayoutUpdated;", detach);
     }
 
@@ -33,9 +37,17 @@ public sealed class ConsentDialogContractTests
         Assert.Contains("dialog.LosingFocus += Dialog_LosingFocus;", source);
         Assert.Contains("Dialog_PreviewKeyDown", source);
         Assert.Contains("Dialog_PointerPressed", source);
-        Assert.Contains("ConsentDialogInitialFocusPolicy.ShouldMoveToClose(", source);
-        Assert.Contains("focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions", source);
-        Assert.Contains("userInteracted = true;", source);
+        Assert.Contains("ConsentDialogInitialFocusTracker", source);
+        Assert.Contains("switch (focusTracker.Advance(", source);
+        Assert.Contains("case ConsentDialogInitialFocusAction.Detach:", source);
+        var tracker = SourceTree.Read(
+            @"src\PodWin.Presentation\ConsentDialogInitialFocusTracker.cs");
+        Assert.Contains(
+            "ConsentDialogInitialFocusPolicy.ShouldMoveToClose(", tracker);
+        var policy = SourceTree.Read(
+            @"src\PodWin.Presentation\ConsentDialogInitialFocusPolicy.cs");
+        Assert.Contains("elapsedSinceOpened < AbsoluteFocusExpiry", policy);
+        Assert.Contains("focusTracker.UserInteracted();", source);
         Assert.Contains("Focus(FocusState.Programmatic)", source);
         Assert.DoesNotContain("?.Focus(FocusState.Programmatic) == true)", source);
     }
