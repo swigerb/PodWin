@@ -1402,6 +1402,9 @@
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve">
     <value>La comprobación de requisitos previos notificó 1 elemento que bloquea la detección. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
   </data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve">
+    <value>PodWin no puede reconocer la arquitectura del procesador de este equipo, por lo que las características de contenedores están desactivadas. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
+  </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve">
     <value>La comprobación de requisitos previos notificó {0} elementos que bloquean la detección. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
   </data>

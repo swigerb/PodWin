@@ -1401,6 +1401,9 @@
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve">
     <value>前提条件の確認で、検出を妨げている項目が 1 件見つかりました。PodWin は Windows、WSL、WSLc を変更していません。</value>
   </data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve">
+    <value>PodWin はこの PC のプロセッサー アーキテクチャを認識できないため、コンテナー機能はオフになっています。PodWin は Windows、WSL、WSLc を変更していません。</value>
+  </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve">
     <value>前提条件の確認で、検出を妨げている項目が {0} 件見つかりました。PodWin は Windows、WSL、WSLc を変更していません。</value>
   </data>

@@ -177,7 +177,7 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var resourceKey in new[]
         {
             "DiscoveryRuntimeUnavailableTitle",
-            "DiscoveryPrerequisiteChecklistSummaryOne",
+            "DiscoveryRuntimeUnavailableSummary",
             "DiscoveryPrerequisiteUnsupportedArchitectureTitle",
             "DiscoveryPrerequisiteUnsupportedArchitectureMessage",
             "EnvironmentRuntimeUnavailableValue",

@@ -2527,7 +2527,9 @@ public sealed class LocalizationTests
             Assert.Equal(pseudo[failure == PrerequisiteFailure.UnsupportedArchitecture
                 ? "DiscoveryRuntimeUnavailableTitle"
                 : "DiscoveryPrerequisiteChecklistTitle"], notice.Title);
-            Assert.Equal(pseudo["DiscoveryPrerequisiteChecklistSummaryOne"], notice.Message);
+            Assert.Equal(pseudo[failure == PrerequisiteFailure.UnsupportedArchitecture
+                ? "DiscoveryRuntimeUnavailableSummary"
+                : "DiscoveryPrerequisiteChecklistSummaryOne"], notice.Message);
             var item = Assert.Single(notice.Checklist);
             Assert.Equal(pseudo[$"DiscoveryPrerequisite{failure}Title"], item.Title);
             Assert.Equal(pseudo[$"DiscoveryPrerequisite{failure}Message"], item.Detail);

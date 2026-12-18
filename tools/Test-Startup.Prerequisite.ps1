@@ -346,7 +346,7 @@ function Assert-UnknownArchitectureJourney {
         }
     }
     $noticeTitle = Get-ExpectedUiText (Get-ResourceValue 'DiscoveryRuntimeUnavailableTitle')
-    $noticeMessage = Get-ExpectedUiText (Get-ResourceValue 'DiscoveryPrerequisiteChecklistSummaryOne')
+    $noticeMessage = Get-ExpectedUiText (Get-ResourceValue 'DiscoveryRuntimeUnavailableSummary')
     $checklistTitle = Get-ExpectedUiText (
         Get-ResourceValue 'DiscoveryPrerequisiteUnsupportedArchitectureTitle')
     $checklistMessage = Get-ExpectedUiText (

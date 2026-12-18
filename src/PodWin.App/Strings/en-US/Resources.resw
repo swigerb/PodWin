@@ -495,6 +495,7 @@
   <data name="DiscoveryPrerequisiteChecklistTitle" xml:space="preserve"><value>Prerequisites need attention</value></data>
   <data name="DiscoveryRuntimeUnavailableTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve"><value>The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve"><value>PodWin can't recognize this PC's processor architecture, so container features are turned off. PodWin has not changed Windows, WSL, or WSLc.</value></data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve"><value>The prerequisite check reported {0} items that block discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
   <data name="PrerequisiteStatusNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
   <data name="PrerequisiteStatusNotVerified" xml:space="preserve"><value>Could not be verified</value></data>
