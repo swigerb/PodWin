@@ -26,13 +26,13 @@ Durchsuche das lokale OCI-Imageinventar und die Imagedetails. Übertrage ein OCI
 Starte auf der Seite „Images“ einen Container aus einem lokalen Image. Run öffnet ein Formular und fordert dich auf, die Eingaben zu prüfen und zu bestätigen, bevor etwas startet.
 
 NETZWERKE UND VOLUMES
-Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung. Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes; Werte werden standardmäßig geschwärzt. Volume Delete verwendet die CLI-Route und erfordert Windows 11 24H2 (Build 26100) oder höher sowie den WSLc-Client 3.0.3 oder höher. PodWin kann keine Volumes erstellen, verwendete Volumes entfernen, Volumes erzwungen entfernen, Volumes bereinigen oder VHDX- bzw. Datenträgerspeicherplatz zurückfordern.
+Durchsuche Netzwerke und lösche ungenutzte Netzwerke in einer aktiven eigenen PodWin-Sitzung mit Zustimmung. Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes; Werte werden standardmäßig geschwärzt. Volume Delete verwendet die CLI-Route und erfordert Windows 11 24H2 (Build 26100) oder höher sowie den WSLc-Client 3.0.3 oder höher. PodWin kann keine Volumes erstellen, verwendete Volumes entfernen, Volumes erzwungen entfernen, Volumes bereinigen oder VHDX- bzw. Datenträgerspeicherplatz zurückfordern.
 
 AGENT SANDBOXES
 Ein integrierter lokaler MCP-Server stellt vier Tools für lokale KI-Coding-Agents bereit. Agent Sandboxes verwenden private WSLc-Sitzungscontainer mit deaktivierter Netzwerkfunktion. Der MCP-Listener ist standardmäßig ausgeschaltet. Wähle Enable MCP for this launch; PodWin fragt dann "Enable agent MCP for this launch?" und verlangt "Enable for this launch"; die Aktivierung gilt nur für diesen Start. Jede Erstellungs-, Ausführungs- und Löschanfrage erfordert eine neue Zustimmung. PodWin behandelt eine Agentenanforderung niemals als Benutzereinwilligung und führt kein Hintergrund-Polling durch. Ein Sidecar unter einem anderen Windows-Konto oder mit anderer Berechtigungsstufe wird mit "PodWin refused this MCP sidecar." abgewiesen. Kill Switch beendet eine genaue Sandbox mit einem Klick und ohne Bestätigungsdialog. Die Isolation wurde nicht unabhängig qualifiziert; weder sichere Isolation noch zurückgewonnene Bytes werden behauptet.
 
 OBERFLÄCHE UND DATENSCHUTZ
-Ctrl+K öffnet die Command Palette von jedem Punkt im Hauptfenster. Verwende Ctrl+1–Ctrl+6 und Ctrl+, zur Seitennavigation; Tastaturbedienung und Unterstützung für Bildschirmleseprogramme sind enthalten. Wähle Light, Dark oder Use Windows setting; die Oberfläche verwendet Fluent 2 und Mica. Aktiviere oder deaktiviere Start at sign-in unter Settings > Updates and startup.
+Ctrl+K öffnet die Command Palette von jedem Punkt im Hauptfenster. Verwende Ctrl+1–Ctrl+6 und Ctrl+, zur Seitennavigation; Ctrl+7 und Ctrl+8 sind nicht zugewiesen. Tastaturbedienung und Unterstützung für Bildschirmleseprogramme sind enthalten. Wähle Light, Dark oder Use Windows setting; die Oberfläche verwendet Fluent 2 und Mica. Aktiviere oder deaktiviere Start at sign-in unter Settings > Updates and startup.
 
 PodWin sendet keine Telemetriedaten. Diagnosedaten bleiben lokal, geschwärzt und größenbegrenzt. Der Datenträger und Eigentumsdatensatz der eigenen Sitzung sowie Datenträger und Eigentumsdatensätze von Agent Sandboxes werden außerhalb des Pakets gespeichert. Daten eigener Sitzungen bleiben nach Sitzungsende, Deinstallation und Reset erhalten; Sandboxdaten bleiben nach Destroy, Deinstallation und Reset erhalten. PodWin löscht sie niemals, und WSLc-Registrierungen können bestehen bleiben. Die Entfernungsschritte stehen in der integrierten User Guide und auf der PodWin-Website.
 
@@ -52,7 +52,7 @@ Filtere, sortiere und prüfe Container und Containerdetails
 Zeige begrenzte Containerprotokolle mit Follow an, einschließlich WSLc 3.0.5
 Öffne veröffentlichte Loopback-Ports im Standardbrowser
 Durchsuche lokale OCI-Imageinventare und Details, übertrage mit Zustimmung oder starte ein lokales Image nach Prüfung und Bestätigung
-Liste und prüfe Netzwerke nur lesend in einer aktiven eigenen PodWin-Sitzung
+Durchsuche Netzwerke und lösche ungenutzte Netzwerke in einer aktiven eigenen PodWin-Sitzung mit Zustimmung
 Durchsuche Volumeinventare und -details und lösche ungenutzte Volumes mit Zustimmung
 Biete keine Volume-Erstellung, kein Entfernen verwendeter Volumes, kein erzwungenes Entfernen, keine Bereinigung und keine Rückgewinnung an
 Stelle vier MCP-Tools für private Agent Sandboxes mit deaktiviertem Netzwerk bereit

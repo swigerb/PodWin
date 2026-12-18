@@ -41,7 +41,7 @@ Features
   session. Delete requires consent and WSLc client 3.0.3 or later
   with Windows 11 build 22621 or later. Values stay redacted by default.
 * Create, reconnect to, check, and terminate the PodWin-owned session.
-* Read networks for the PodWin-owned session.
+* Read networks and delete unused networks for the PodWin-owned session with consent.
 * View an environment overview.
 * Agent Sandboxes: an opt-in local MCP server with four tools. Direct and Store
   builds expose the same sandbox and MCP features; the Store package launches

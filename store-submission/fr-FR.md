@@ -26,13 +26,13 @@ Parcourez l'inventaire local des images OCI et leurs détails. Extrayez une imag
 Depuis la page Images, démarrez un conteneur à partir d'une image locale. Run ouvre un formulaire puis demande de vérifier et confirmer avant tout démarrage.
 
 RÉSEAUX ET VOLUMES
-Listez et inspectez les réseaux en lecture seule dans une session détenue par PodWin en cours d'exécution. Parcourez les inventaires et les détails des volumes et supprimez les volumes inutilisés avec consentement; les valeurs sont expurgées par défaut. Volume Delete utilise la route CLI et nécessite Windows 11 24H2 (build 26100) ou ultérieur, ainsi que le client WSLc 3.0.3 ou ultérieur. PodWin ne peut pas créer de volumes, supprimer des volumes en cours d'utilisation, supprimer de force des volumes, nettoyer les volumes ni récupérer l'espace VHDX ou disque.
+Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement. Parcourez les inventaires et les détails des volumes et supprimez les volumes inutilisés avec consentement; les valeurs sont expurgées par défaut. Volume Delete utilise la route CLI et nécessite Windows 11 24H2 (build 26100) ou ultérieur, ainsi que le client WSLc 3.0.3 ou ultérieur. PodWin ne peut pas créer de volumes, supprimer des volumes en cours d'utilisation, supprimer de force des volumes, nettoyer les volumes ni récupérer l'espace VHDX ou disque.
 
 AGENT SANDBOXES
 Un serveur MCP local intégré expose quatre outils pour les agents locaux de programmation assistée par IA. Les Agent Sandboxes utilisent des conteneurs privés de session WSLc dont le réseau est désactivé. L'écouteur MCP est désactivé par défaut. Sélectionnez Enable MCP for this launch; PodWin demande alors "Enable agent MCP for this launch?" et exige "Enable for this launch"; l'activation ne s'applique qu'à cette exécution. Chaque demande de création, d'exécution ou de destruction nécessite une nouvelle confirmation. PodWin ne traite jamais une demande d'agent comme le consentement de l'utilisateur et n'effectue aucune interrogation en arrière-plan. Un sidecar exécuté sous un autre compte Windows ou avec une autre élévation est refusé avec "PodWin refused this MCP sidecar." Kill Switch arrête une sandbox précise d'un clic, sans boîte de dialogue de confirmation. L'isolation n'a pas fait l'objet d'une qualification indépendante; aucune isolation sécurisée ni aucun octet récupéré n'est revendiqué.
 
 INTERFACE ET CONFIDENTIALITÉ
-Ctrl+K ouvre la palette de commandes depuis n'importe quel emplacement de la fenêtre principale. Utilisez Ctrl+1–Ctrl+6 et Ctrl+, pour la navigation entre les pages. La navigation au clavier et la prise en charge des lecteurs d'écran sont incluses. Choisissez Light, Dark ou Use Windows setting; l'interface utilise Fluent 2 et Mica. Activez ou désactivez Start at sign-in dans Settings > Updates and startup.
+Ctrl+K ouvre la palette de commandes depuis n'importe quel emplacement de la fenêtre principale. Utilisez Ctrl+1–Ctrl+6 et Ctrl+, pour la navigation entre les pages. Ctrl+7 et Ctrl+8 ne sont pas attribués. La navigation au clavier et la prise en charge des lecteurs d'écran sont incluses. Choisissez Light, Dark ou Use Windows setting; l'interface utilise Fluent 2 et Mica. Activez ou désactivez Start at sign-in dans Settings > Updates and startup.
 
 PodWin n'envoie aucune télémétrie. Les diagnostics restent locaux, expurgés et limités en taille. Le disque et l'enregistrement de propriété de la session détenue, ainsi que les disques et enregistrements de propriété des Agent Sandboxes, sont conservés hors du paquet. Les données de session détenue survivent à l'arrêt de la session, à la désinstallation et à Reset; les données de sandbox survivent à Destroy, à la désinstallation et à Reset. PodWin ne les supprime jamais, et les inscriptions WSLc peuvent rester. Les étapes de suppression figurent dans le User Guide intégré et sur le site web de PodWin.
 
@@ -52,7 +52,7 @@ Filtrer, trier et inspecter les conteneurs et leurs détails
 Afficher les journaux de conteneurs limités avec Follow, y compris WSLc 3.0.5
 Ouvrir les ports loopback publiés dans le navigateur par défaut
 Parcourir les inventaires et détails locaux des images OCI, les extraire avec consentement ou démarrer une image locale après vérification et confirmation
-Lister et inspecter les réseaux en lecture seule dans une session détenue par PodWin en cours d'exécution
+Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement
 Parcourir les inventaires et détails des volumes et supprimer les volumes inutilisés avec consentement
 Ne pas proposer la création de volumes, la suppression de volumes en cours d'utilisation, la suppression forcée, le nettoyage ni la récupération d'espace
 Exposer quatre outils MCP pour des Agent Sandboxes privés dont le réseau est désactivé

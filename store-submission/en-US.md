@@ -26,7 +26,7 @@ Browse the local image inventory and image details. Pull an image into the PodWi
 From the Images page, start a container from a local image. Run opens a form, then asks you to review and confirm before anything starts.
 
 NETWORKS AND VOLUMES
-List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
+Browse networks and delete unused networks in a running PodWin-owned session with consent. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
 
 AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
@@ -52,7 +52,7 @@ Filter, sort and inspect containers and container details
 View bounded container logs with Follow, including WSLc 3.0.5
 Open published loopback ports in the default browser
 Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation
-List and inspect networks read-only in a running PodWin-owned session
+Browse networks and delete unused networks in a running PodWin-owned session with consent
 Browse volume inventory and details, and delete unused volumes with consent
 Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
 Expose four MCP tools for private, network-disabled Agent Sandboxes

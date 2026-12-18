@@ -1188,6 +1188,167 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void StoreNetworkDeleteAndUnassignedShortcutTextMatchesAllLocales()
+    {
+        AssertNetworkDeleteAndShortcutFacts();
+
+        AssertNetworkTextMutationRejected(
+            "English network read-only copy",
+            Read("store-submission", "en-US.md"),
+            Read("store-submission", "en-US.md").Replace(
+                "Browse networks and delete unused networks in a running PodWin-owned session with consent",
+                "List and inspect networks read-only in a running PodWin-owned session",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "English network unused wording dropped",
+            Read("store-submission", "en-US.md"),
+            Read("store-submission", "en-US.md").Replace(
+                "Browse networks and delete unused networks",
+                "Browse networks and delete networks",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "German missing Ctrl+7 and Ctrl+8 sentence",
+            Read("store-submission", "de-DE.md"),
+            Read("store-submission", "de-DE.md").Replace(
+                "Ctrl+7 und Ctrl+8 sind nicht zugewiesen.",
+                "Ctrl+7 and Ctrl+8 are unassigned.",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "Spanish read-only network copy",
+            Read("store-submission", "es-ES.md"),
+            Read("store-submission", "es-ES.md").Replace(
+                "Examina y elimina redes no utilizadas",
+                "Lista e inspecciona redes de solo lectura",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "Spanish description unused wording dropped",
+            Read("store-submission", "es-ES.md"),
+            Read("store-submission", "es-ES.md").Replace(
+                "Examina y elimina redes no utilizadas",
+                "Examina y elimina redes",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "French description unused wording dropped",
+            Read("store-submission", "fr-FR.md"),
+            Read("store-submission", "fr-FR.md").Replace(
+                "Parcourez et supprimez les réseaux inutilisés",
+                "Parcourez et supprimez les réseaux",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "Japanese description unused wording dropped",
+            Read("store-submission", "ja-JP.md"),
+            Read("store-submission", "ja-JP.md").Replace(
+                "未使用のネットワーク",
+                "ネットワーク",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "Spanish consent wording dropped",
+            Read("store-submission", "es-ES.md"),
+            Read("store-submission", "es-ES.md").Replace(
+                "con consentimiento",
+                "sin consentimiento",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "French consent wording dropped",
+            Read("store-submission", "fr-FR.md"),
+            Read("store-submission", "fr-FR.md").Replace(
+                "avec consentement",
+                "sans consentement",
+                StringComparison.Ordinal));
+        AssertNetworkTextMutationRejected(
+            "README missing network Delete",
+            Read("README.rst"),
+            Read("README.rst").Replace(
+                "Read networks and delete unused networks for the PodWin-owned session with consent.",
+                "Read networks for the PodWin-owned session.",
+                StringComparison.Ordinal));
+
+        static void AssertNetworkTextMutationRejected(string name, string original, string mutated)
+        {
+            Assert.NotEqual(original, mutated);
+            try
+            {
+                var readme = mutated == Read("README.rst") ? mutated : Read("README.rst");
+                if (name is "English network read-only copy" or "English network unused wording dropped")
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        mutated,
+                        Read("store-submission", "de-DE.md"),
+                        Read("store-submission", "es-ES.md"),
+                        Read("store-submission", "fr-FR.md"),
+                        Read("store-submission", "ja-JP.md"),
+                        readme);
+                }
+                else if (name == "German missing Ctrl+7 and Ctrl+8 sentence")
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        mutated,
+                        Read("store-submission", "es-ES.md"),
+                        Read("store-submission", "fr-FR.md"),
+                        Read("store-submission", "ja-JP.md"),
+                        readme);
+                }
+                else if (name == "Spanish read-only network copy")
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        Read("store-submission", "de-DE.md"),
+                        mutated,
+                        Read("store-submission", "fr-FR.md"),
+                        Read("store-submission", "ja-JP.md"),
+                        readme);
+                }
+                else if (name.StartsWith("Spanish ", StringComparison.Ordinal))
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        Read("store-submission", "de-DE.md"),
+                        mutated,
+                        Read("store-submission", "fr-FR.md"),
+                        Read("store-submission", "ja-JP.md"),
+                        readme);
+                }
+                else if (name.StartsWith("French ", StringComparison.Ordinal))
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        Read("store-submission", "de-DE.md"),
+                        Read("store-submission", "es-ES.md"),
+                        mutated,
+                        Read("store-submission", "ja-JP.md"),
+                        readme);
+                }
+                else if (name.StartsWith("Japanese ", StringComparison.Ordinal))
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        Read("store-submission", "de-DE.md"),
+                        Read("store-submission", "es-ES.md"),
+                        Read("store-submission", "fr-FR.md"),
+                        mutated,
+                        readme);
+                }
+                else
+                {
+                    AssertNetworkDeleteAndShortcutFacts(
+                        Read("store-submission", "en-US.md"),
+                        Read("store-submission", "de-DE.md"),
+                        Read("store-submission", "es-ES.md"),
+                        Read("store-submission", "fr-FR.md"),
+                        Read("store-submission", "ja-JP.md"),
+                        mutated);
+                }
+            }
+            catch (Xunit.Sdk.XunitException)
+            {
+                return;
+            }
+            Assert.Fail($"{name} mutation was accepted.");
+        }
+    }
+
+    [Fact]
     public void LocalizedStoreVolumeTextMatchesDeleteContract()
     {
         var locales = new[]
@@ -2917,6 +3078,63 @@ public sealed class DocsContractTests
                 @"[ \t]*(?=[;}]|$)")
             .Select(match => match.Groups["command"].Value.Trim())
             .ToArray();
+    }
+
+    private static void AssertNetworkDeleteAndShortcutFacts(
+        string? en = null,
+        string? de = null,
+        string? es = null,
+        string? fr = null,
+        string? ja = null,
+        string? readme = null)
+    {
+        en ??= Read("store-submission", "en-US.md");
+        de ??= Read("store-submission", "de-DE.md");
+        es ??= Read("store-submission", "es-ES.md");
+        fr ??= Read("store-submission", "fr-FR.md");
+        ja ??= Read("store-submission", "ja-JP.md");
+        readme ??= Read("README.rst");
+
+        Assert.Contains("Browse networks and delete unused networks in a running PodWin-owned session with consent",
+            en, StringComparison.Ordinal);
+        Assert.Contains("Durchsuche Netzwerke und lösche ungenutzte Netzwerke in einer aktiven eigenen PodWin-Sitzung mit Zustimmung.",
+            de, StringComparison.Ordinal);
+        Assert.Contains("Examina y elimina redes no utilizadas en una sesión propia de PodWin en ejecución, con consentimiento",
+            es, StringComparison.Ordinal);
+        Assert.Contains("Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement",
+            fr, StringComparison.Ordinal);
+        Assert.Contains("実行中のPodWin所有セッションでネットワークを一覧表示・検査し、同意を得て未使用のネットワークを削除",
+            ja, StringComparison.Ordinal);
+
+        Assert.Equal(2, Regex.Count(es,
+            Regex.Escape("Examina y elimina redes no utilizadas"),
+            RegexOptions.CultureInvariant));
+        Assert.Equal(2, Regex.Count(fr,
+            Regex.Escape("Parcourez et supprimez les réseaux inutilisés"),
+            RegexOptions.CultureInvariant));
+        Assert.Equal(2, Regex.Count(ja,
+            Regex.Escape("未使用のネットワーク"),
+            RegexOptions.CultureInvariant));
+        Assert.Equal(2, Regex.Count(es,
+            Regex.Escape("en una sesión propia de PodWin en ejecución, con consentimiento"),
+            RegexOptions.CultureInvariant));
+        Assert.Equal(2, Regex.Count(fr,
+            Regex.Escape("dans une session détenue par PodWin en cours d'exécution, avec consentement"),
+            RegexOptions.CultureInvariant));
+
+        Assert.Contains("Ctrl+7 and Ctrl+8 are unassigned.", en, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+7 und Ctrl+8 sind nicht zugewiesen.", de, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+7 y Ctrl+8 no están asignados.", es, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+7 et Ctrl+8 ne sont pas attribués.", fr, StringComparison.Ordinal);
+        Assert.Contains("Ctrl+7とCtrl+8は割り当てられていません。", ja, StringComparison.Ordinal);
+        Assert.Contains("Read networks and delete unused networks for the PodWin-owned session with consent.",
+            readme, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("List and inspect networks read-only", en, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Liste und prüfe Netzwerke nur lesend", de, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Lista e inspecciona redes de solo lectura", es, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("réseaux en lecture seule", fr, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("読み取り専用で一覧表示", ja, StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AssertMutationRejected(string name, string original, string mutated)
