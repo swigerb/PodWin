@@ -221,6 +221,7 @@ jobs:
               '-Volumes'
               '-CloseWithDialog'
               '-UnknownArchitecture'
+              '-SandboxDestinations'
               '-ContainerRun'
             )
             $scenarioResults = @()
@@ -257,7 +258,10 @@ jobs:
             Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
           }
       - name: Smoke native combined NativeSmoke scenarios
+        if: always()
         timeout-minutes: 20
+        # D3 timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
+        # The 45m native-smoke job timeout leaves at least 16m beyond the ARM64 smoke run.
         # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s.
         # Ten additional app launches add about 5.7m x64 / 6.4m ARM64 to that 19-scenario base,
         # for a measured budget of about 16.3m / 18.6m; timeout-minutes 20 is within the job's 45m total.
