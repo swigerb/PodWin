@@ -538,18 +538,29 @@ public sealed class NativeSmokeRunJourneyContractTests
                 $validCombinations++
             }
 
-            $staticCombinations = [regex]::Matches($workflow,
-                "(?ms)'-Executable',\s*'[^']+',\s*'-(?<first>[A-Za-z0-9]+)',\s*'-(?<second>[A-Za-z0-9]+)',\s*'-FailureRecordPath'")
-            if ($staticCombinations.Count -eq 0) {
-                throw 'Could not parse the workflow static multi-scenario combination.'
-            }
-            foreach ($combination in $staticCombinations) {
-                $null = Invoke-Resolver @(
-                    'Executable',
-                    $combination.Groups['first'].Value,
-                    $combination.Groups['second'].Value,
-                    'FailureRecordPath')
+            $combinedList = [regex]::Match($workflow,
+                '(?ms)^\s*\$combinedScenarios\s*=\s*@\((?<body>.*?)^\s*\)')
+            if (-not $combinedList.Success) { throw 'Could not parse the workflow combined scenario list.' }
+            $combinedEntries = [regex]::Matches(
+                $combinedList.Groups['body'].Value,
+                "(?m)^\s*\[pscustomobject\]@\{[^\r\n]+")
+            if ($combinedEntries.Count -eq 0) { throw 'The workflow combined scenario list was empty.' }
+            foreach ($entry in $combinedEntries) {
+                $argsMatch = [regex]::Match(
+                    $entry.Value,
+                    "Arguments = @\((?<args>[^)]*)\)")
+                if (-not $argsMatch.Success) { continue }
+                $argumentNames = @([regex]::Matches(
+                    $argsMatch.Groups['args'].Value,
+                    "'-(?<name>[A-Za-z0-9]+)'") |
+                    ForEach-Object { $_.Groups['name'].Value })
+                $names = @('Executable', 'FailureRecordPath') + $argumentNames
+                $null = Invoke-Resolver $names
                 $validCombinations++
+            }
+
+            if ($combinedEntries.Count -lt 10) {
+                throw "Expected at least 10 combined workflow scenarios, found $($combinedEntries.Count)."
             }
             Write-Output "VALIDATION-CONTRACT=$validCombinations"
             """, new System.Text.UTF8Encoding(true));

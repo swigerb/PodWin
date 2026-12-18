@@ -60,7 +60,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("pin")]
     [InlineData("paths")]
     [InlineData("scenario-record")]
-    [InlineData("minimum-size-record")]
+    [InlineData("combined-record")]
     public void NativeSmokeDiagnosticsContractRejectsWorkflowRegressions(string mutation)
     {
         var workflow = ReadBuildWorkflow();
@@ -96,15 +96,66 @@ public sealed class MaintenanceWorkflowContractTests
                 "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
                 "\"artifacts\\ci\\native-smoke-failures\\shared.json\"",
                 StringComparison.Ordinal),
-            "minimum-size-record" => workflow.Replace(
-                "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
-                "'artifacts\\ci\\native-smoke-failures\\shared.json'",
+            "combined-record" => workflow.Replace(
+                "artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$recordName.json",
+                "artifacts\\ci\\native-smoke-failures\\shared.json",
                 StringComparison.Ordinal),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
         };
 
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeDiagnosticsContract(mutated));
+    }
+
+    [Fact]
+    public void NativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget()
+    {
+        var workflow = ReadBuildWorkflow();
+        AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(workflow);
+    }
+
+    [Theory]
+    [InlineData("W1-launch-removed")]
+    [InlineData("W2-failure-gate-dead")]
+    [InlineData("W3-empty-picker-de-language-dropped")]
+    [InlineData("W4-image-prune-evidence-dropped")]
+    [InlineData("W6-combined-step-disabled")]
+    [InlineData("W7-image-remove-runs-prune")]
+    public void NativeSmokeWorkflowCombinedScenarioMutantsAreRejected(string mutation)
+    {
+        var workflow = ReadBuildWorkflow();
+        var mutated = mutation switch
+        {
+            "W1-launch-removed" => workflow.Replace(
+                "& powershell.exe @arguments",
+                "# launch removed",
+                StringComparison.Ordinal),
+            "W2-failure-gate-dead" => workflow.Replace(
+                "if ($failedScenarios.Count -gt 0)",
+                "if ($false)",
+                StringComparison.Ordinal),
+            "W3-empty-picker-de-language-dropped" => workflow.Replace(
+                "[pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker', '-Language', 'de-DE') }",
+                "[pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker') }",
+                StringComparison.Ordinal),
+            "W4-image-prune-evidence-dropped" => workflow.Replace(
+                "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+                "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune') }",
+                StringComparison.Ordinal),
+            "W6-combined-step-disabled" => workflow.Replace(
+                "      - name: Smoke native combined NativeSmoke scenarios\n",
+                "      - name: Smoke native combined NativeSmoke scenarios\n        if: false\n",
+                StringComparison.Ordinal),
+            "W7-image-remove-runs-prune" => workflow.Replace(
+                "[pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+                "[pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+                StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+
+        Assert.NotEqual(workflow, mutated);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(mutated));
     }
 
     [Fact]
@@ -477,7 +528,7 @@ public sealed class MaintenanceWorkflowContractTests
             "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$($scenario.TrimStart('-')).json\"",
             smoke, StringComparison.Ordinal);
         Assert.Contains(
-            "'artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'",
+            "\"artifacts\\ci\\native-smoke-failures\\${{ matrix.architecture }}-$recordName.json\"",
             smoke, StringComparison.Ordinal);
         Assert.Equal(
             2,
@@ -519,6 +570,58 @@ public sealed class MaintenanceWorkflowContractTests
     private static string[] ExtractSteps(string job) =>
         Regex.Matches(job, @"(?m)^      - [\s\S]*?(?=^      - |\z)")
             .Select(match => match.Value).ToArray();
+
+    private static void AssertNativeSmokeWorkflowPinsCombinedScenariosAndEvidenceBudget(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        var combinedStep = Assert.Single(
+            ExtractSteps(smoke),
+            step => step.Contains("- name: Smoke native combined NativeSmoke scenarios\n", StringComparison.Ordinal));
+
+        var headerEnd = combinedStep.IndexOf("        run:", StringComparison.Ordinal);
+        Assert.True(headerEnd >= 0);
+        var header = combinedStep[..headerEnd];
+        Assert.DoesNotContain("if:", header, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 20", header, StringComparison.Ordinal);
+        Assert.Contains("hosted x64 10m38s", combinedStep, StringComparison.Ordinal);
+        Assert.Contains("hosted ARM64 12m10s", combinedStep, StringComparison.Ordinal);
+
+        var exactEntries = new[]
+        {
+            "[pscustomobject]@{ Name = 'default'; Arguments = @() }",
+            "[pscustomobject]@{ Name = 'MinimumSize'; Arguments = @('-MinimumSize') }",
+            "[pscustomobject]@{ Name = 'LargeInventory-MinimumSize'; Arguments = @('-LargeInventory', '-MinimumSize', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+            "[pscustomobject]@{ Name = 'Volumes-RightToLeft'; Arguments = @('-Volumes', '-RightToLeft') }",
+            "[pscustomobject]@{ Name = 'ContainerActions-PseudoLocale'; Arguments = @('-ContainerActions', '-PseudoLocale') }",
+            "[pscustomobject]@{ Name = 'EmptyPicker'; Arguments = @('-EmptyPicker') }",
+            "[pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker', '-Language', 'de-DE') }",
+            "[pscustomobject]@{ Name = 'ContainerActions'; Arguments = @('-ContainerActions', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+            "[pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
+            "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }"
+        };
+        foreach (var entry in exactEntries)
+            Assert.Contains(entry, combinedStep, StringComparison.Ordinal);
+        Assert.Equal(10, exactEntries.Count(entry =>
+            combinedStep.Contains(entry, StringComparison.Ordinal)));
+
+        var loopStart = combinedStep.IndexOf("foreach ($scenario in $combinedScenarios)", StringComparison.Ordinal);
+        var summaryStart = combinedStep.IndexOf("foreach ($result in $scenarioResults)", loopStart, StringComparison.Ordinal);
+        Assert.True(loopStart >= 0 && summaryStart > loopStart);
+        var loop = combinedStep[loopStart..summaryStart];
+        var sweep = loop.IndexOf("& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once", StringComparison.Ordinal);
+        var launch = loop.IndexOf("& powershell.exe @arguments", StringComparison.Ordinal);
+        var append = loop.IndexOf("$scenarioResults += [pscustomobject]@{", StringComparison.Ordinal);
+        Assert.True(sweep >= 0 && launch > sweep && append > launch,
+            "The combined loop must sweep intruders, launch, then append each scenario result.");
+
+        Assert.Contains(
+            "$recordName = @(($scenario.Name -split '\\s+') | ForEach-Object { $_.Trim().TrimStart('-') } | Where-Object { $_ }) -join '-'",
+            combinedStep,
+            StringComparison.Ordinal);
+        Assert.Contains("if ($failedScenarios.Count -gt 0)", combinedStep, StringComparison.Ordinal);
+        Assert.Contains("throw \"NativeSmoke scenarios failed:", combinedStep, StringComparison.Ordinal);
+        Assert.DoesNotContain("LargeInventoryMinimumSizeFailureRecord", combinedStep, StringComparison.Ordinal);
+    }
 
     private static string NormalizeCommand(string command)
     {

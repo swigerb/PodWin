@@ -241,18 +241,6 @@ jobs:
                 ExitCode = $LASTEXITCODE
               }
             }
-            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
-            $arguments = @(
-              '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
-              '-LargeInventory', '-MinimumSize', '-FailureRecordPath',
-              'artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'
-            )
-            & powershell.exe @arguments
-            $scenarioResults += [pscustomobject]@{
-              Scenario = '-LargeInventory -MinimumSize'
-              ExitCode = $LASTEXITCODE
-            }
             foreach ($result in $scenarioResults) {
               $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
               Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
@@ -267,6 +255,55 @@ jobs:
           finally {
             Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
             Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
+          }
+      - name: Smoke native combined NativeSmoke scenarios
+        timeout-minutes: 20
+        # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s.
+        # Ten additional app launches add about 5.7m x64 / 6.4m ARM64 to that 19-scenario base,
+        # for a measured budget of about 16.3m / 18.6m; timeout-minutes 20 is within the job's 45m total.
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
+          & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+          $combinedScenarios = @(
+            [pscustomobject]@{ Name = 'default'; Arguments = @() }
+            [pscustomobject]@{ Name = 'MinimumSize'; Arguments = @('-MinimumSize') }
+            [pscustomobject]@{ Name = 'LargeInventory-MinimumSize'; Arguments = @('-LargeInventory', '-MinimumSize', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'Volumes-RightToLeft'; Arguments = @('-Volumes', '-RightToLeft') }
+            [pscustomobject]@{ Name = 'ContainerActions-PseudoLocale'; Arguments = @('-ContainerActions', '-PseudoLocale') }
+            [pscustomobject]@{ Name = 'EmptyPicker'; Arguments = @('-EmptyPicker') }
+            [pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker', '-Language', 'de-DE') }
+            [pscustomobject]@{ Name = 'ContainerActions'; Arguments = @('-ContainerActions', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+          )
+          $scenarioResults = @()
+          foreach ($scenario in $combinedScenarios) {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            $recordName = @(($scenario.Name -split '\s+') | ForEach-Object { $_.Trim().TrimStart('-') } | Where-Object { $_ }) -join '-'
+            $arguments = @(
+              '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
+              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe'
+            ) + $scenario.Arguments + @(
+              '-FailureRecordPath',
+              "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$recordName.json"
+            )
+            & powershell.exe @arguments
+            $scenarioResults += [pscustomobject]@{
+              Scenario = $scenario.Name
+              ExitCode = $LASTEXITCODE
+            }
+          }
+          foreach ($result in $scenarioResults) {
+            $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+            Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
+          }
+          $failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })
+          if ($failedScenarios.Count -gt 0) {
+            $failures = $failedScenarios |
+              ForEach-Object { "$($_.Scenario) (exit $($_.ExitCode))" }
+            throw "NativeSmoke scenarios failed: $($failures -join ', ')."
           }
       - name: Upload NativeSmoke diagnostics
         if: always()

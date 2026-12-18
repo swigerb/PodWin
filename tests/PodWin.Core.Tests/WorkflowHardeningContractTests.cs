@@ -718,13 +718,30 @@ public sealed class WorkflowHardeningContractTests
         var launch = smoke.IndexOf("& powershell.exe @arguments", scenario, StringComparison.Ordinal);
         Assert.True(launch > scenario,
             "The native smoke must launch each scenario after its hosted foreground intruder sweep.");
-        var trailing = smoke.IndexOf("'-LargeInventory', '-MinimumSize'", StringComparison.Ordinal);
-        var trailingSweep = smoke.IndexOf(
-            "& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once",
-            scenario + 1,
+        var combinedStepText = Assert.Single(
+            WorkflowText.Steps(workflow),
+            step => step.Contains("- name: Smoke native combined NativeSmoke scenarios", StringComparison.Ordinal));
+        var headerEnd = combinedStepText.IndexOf("        run:", StringComparison.Ordinal);
+        Assert.True(headerEnd >= 0);
+        Assert.DoesNotContain("if:", combinedStepText[..headerEnd], StringComparison.Ordinal);
+        var combinedLoop = combinedStepText.IndexOf(
+            "foreach ($scenario in $combinedScenarios)",
             StringComparison.Ordinal);
-        Assert.True(trailingSweep > scenario && trailingSweep < trailing,
-            "The native smoke must sweep hosted foreground intruders before the trailing MinimumSize run.");
+        var combinedSweep = combinedStepText.IndexOf(
+            "& .\\tools\\Stop-HostedForegroundIntruders.ps1 -Once",
+            combinedLoop,
+            StringComparison.Ordinal);
+        var combinedLaunch = combinedStepText.IndexOf(
+            "& powershell.exe @arguments",
+            combinedLoop,
+            StringComparison.Ordinal);
+        var combinedAppend = combinedStepText.IndexOf(
+            "$scenarioResults += [pscustomobject]@{",
+            combinedLoop,
+            StringComparison.Ordinal);
+        Assert.True(combinedLoop >= 0 && combinedSweep >= 0 &&
+            combinedSweep > combinedLoop && combinedLaunch > combinedSweep && combinedAppend > combinedLaunch,
+            "The native smoke must sweep, launch and append each combined scenario in order.");
     }
 
     private static async Task<PowerShellResult> RunHostedForegroundSweepAsync(bool hosted, string command)
