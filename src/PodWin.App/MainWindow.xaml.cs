@@ -1060,13 +1060,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private RuntimeCapabilityContext NetworkCapabilityContext() => VolumeCapabilityContext();
 
-    private RuntimeCapabilityContext ContainerCapabilityContext() => new(
-        viewModel.Environment?.ClientVersion,
-        viewModel.NativeRuntime.VersionFor(viewModel.Environment, AppServices.DistributionChannel),
-        "3.0.3",
-        Environment.OSVersion.Version.Build,
-        HostArchitecture.Current(),
-        AppServices.DistributionChannel);
+    private RuntimeCapabilityContext ContainerCapabilityContext()
+    {
+#if PODWIN_UI_SMOKE
+        _ = viewModel;
+        return NativeSmokeRuntime.Instance.ContainerActionsCapabilityContext(
+            AppServices.DistributionChannel);
+#else
+        return new(
+            viewModel.Environment?.ClientVersion,
+            viewModel.NativeRuntime.VersionFor(
+                viewModel.Environment, AppServices.DistributionChannel),
+            "3.0.3",
+            Environment.OSVersion.Version.Build,
+            HostArchitecture.Current(),
+            AppServices.DistributionChannel);
+#endif
+    }
 
     private ImageTagViewModel CreateImageTagViewModel(ImageListItem row)
     {

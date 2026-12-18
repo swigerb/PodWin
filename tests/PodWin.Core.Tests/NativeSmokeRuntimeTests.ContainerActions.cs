@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -44,6 +45,50 @@ public sealed partial class NativeSmokeRuntimeTests
             await fake.RunAsync(arguments, default);
 
         Assert.Equal(3, fake.ContainerMutations);
+    }
+
+    [Fact]
+    public void ContainerActionsUseAQualifiedNativeSmokeContextWithoutChangingTheRealGate()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerActionsArgument]);
+        var method = typeof(NativeSmokeRuntime).GetMethod(
+            "ContainerActionsCapabilityContext",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        var context = Assert.IsType<RuntimeCapabilityContext>(
+            method.Invoke(fake, [RuntimeChannel.Direct]));
+
+        Assert.Equal(
+            new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            context);
+        Assert.True(RuntimeCapabilities.Evaluate(
+            context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+
+        var hosted = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26100,
+            RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        Assert.False(RuntimeCapabilities.Evaluate(
+            hosted, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var start = source.IndexOf(
+            "private RuntimeCapabilityContext ContainerCapabilityContext()",
+            StringComparison.Ordinal);
+        var end = source.IndexOf(
+            "private ImageTagViewModel CreateImageTagViewModel(",
+            start,
+            StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var methodBody = source[start..end];
+        Assert.Contains(
+            "#if PODWIN_UI_SMOKE\n        _ = viewModel;\n        return NativeSmokeRuntime.Instance.ContainerActionsCapabilityContext(",
+            methodBody,
+            StringComparison.Ordinal);
+        Assert.Contains("#else\n        return new(", methodBody, StringComparison.Ordinal);
+        Assert.Contains("#endif", methodBody, StringComparison.Ordinal);
     }
 
     [Fact]

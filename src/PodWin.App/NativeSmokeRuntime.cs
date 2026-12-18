@@ -1135,6 +1135,9 @@ internal sealed class NativeSmokeRuntime(
         new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
+    internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>
+        ContainerRunCapabilityContext(channel);
+
     private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
