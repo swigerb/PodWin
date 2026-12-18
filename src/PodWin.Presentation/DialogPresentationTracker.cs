@@ -7,7 +7,15 @@ internal sealed class DialogPresentationTracker
     private ActivePresentation? active;
     private Func<bool>? canShow;
 
-    public DialogGate Gate { get; } = new();
+    public DialogPresentationTracker()
+        : this(new DialogGate())
+    {
+    }
+
+    internal DialogPresentationTracker(DialogGate gate) =>
+        Gate = gate ?? throw new ArgumentNullException(nameof(gate));
+
+    public DialogGate Gate { get; }
 
     public bool IsActive => Gate.IsActive || Volatile.Read(ref active) is not null;
 

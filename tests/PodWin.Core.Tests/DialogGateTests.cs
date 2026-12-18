@@ -1,9 +1,12 @@
+using System.Reflection;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
 public sealed class DialogGateTests
 {
+    private static readonly TimeSpan safetyTimeout = TimeSpan.FromSeconds(30);
+
     [Fact]
     public void CloseSealPreventsTheWaitingDialogFromOpening()
     {
@@ -39,7 +42,12 @@ public sealed class DialogGateTests
         var shown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finishShow = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var finishDispose = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var dialog = new FakeDialog(async () => await finishDispose.Task);
+        var disposeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var dialog = new FakeDialog(async () =>
+        {
+            disposeStarted.SetResult();
+            await finishDispose.Task;
+        });
         DialogPresentationTracker.ActivePresentation? active = null;
         var hideCalls = 0;
 
@@ -62,23 +70,23 @@ public sealed class DialogGateTests
                 }
             },
             CancellationToken.None);
-        await shown.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        await shown.Task.WaitAsync(safetyTimeout);
 
-        var hidden = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        var hidden = tracker.HideActiveAndWaitAsync(safetyTimeout);
         Assert.Equal(1, hideCalls);
         finishShow.SetResult();
-        await Task.Delay(25);
+        await disposeStarted.Task.WaitAsync(safetyTimeout);
         Assert.False(hidden.IsCompleted);
 
         finishDispose.SetResult();
-        Assert.True(await presenting.WaitAsync(TimeSpan.FromSeconds(1)));
-        await hidden.WaitAsync(TimeSpan.FromSeconds(1));
+        Assert.True(await presenting.WaitAsync(safetyTimeout));
+        await hidden.WaitAsync(safetyTimeout);
     }
 
     [Fact]
     public async Task QueuedDialogCannotShowAfterCloseSealsPresentation()
     {
-        var tracker = new DialogPresentationTracker();
+        var tracker = new DialogPresentationTracker(new DialogGate(safetyTimeout));
         Assert.True(tracker.Gate.TryEnter());
         var entered = tracker.Gate.TryEnterAsync(CancellationToken.None);
         var hideCalls = 0;
@@ -87,11 +95,11 @@ public sealed class DialogGateTests
             () => Interlocked.Increment(ref hideCalls),
             action => { action(); return true; });
 
-        var hiding = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        var hiding = tracker.HideActiveAndWaitAsync(safetyTimeout);
         Assert.Equal(1, hideCalls);
         active.Dispose();
         tracker.Gate.Exit();
-        Assert.True(await entered.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.True(await entered.WaitAsync(safetyTimeout));
         var queuedHideCalls = 0;
         using var queued = tracker.Begin(
             () => true,
@@ -101,7 +109,7 @@ public sealed class DialogGateTests
         Assert.False(queued.CanShow);
         queued.Dispose();
         tracker.Gate.Exit();
-        await hiding.WaitAsync(TimeSpan.FromSeconds(1));
+        await hiding.WaitAsync(safetyTimeout);
         Assert.InRange(queuedHideCalls, 0, 1);
     }
 
@@ -117,12 +125,35 @@ public sealed class DialogGateTests
             () => hidden = true,
             action => { action(); return true; });
 
-        var hiding = tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(1));
+        var hiding = tracker.HideActiveAndWaitAsync(safetyTimeout);
         await Task.Yield();
         Assert.True(hidden);
         active.Dispose();
         tracker.Gate.Exit();
-        await hiding.WaitAsync(TimeSpan.FromSeconds(1));
+        await hiding.WaitAsync(safetyTimeout);
+    }
+
+    [Fact]
+    public void HideRequestRemainsStickyAfterThePostedHideRuns()
+    {
+        var tracker = new DialogPresentationTracker();
+        Action? postedHide = null;
+        var hideCalls = 0;
+        using var active = tracker.Begin(
+            () => true,
+            () => Interlocked.Increment(ref hideCalls),
+            action =>
+            {
+                postedHide = action;
+                return true;
+            });
+
+        Assert.True(active.CanShow);
+        active.RequestHide();
+        Assert.False(active.CanShow);
+        postedHide!();
+        Assert.False(active.CanShow);
+        Assert.Equal(1, hideCalls);
     }
 
     [Fact]
@@ -155,7 +186,7 @@ public sealed class DialogGateTests
     [Fact]
     public async Task WaitForExitAcquiresAVisuallyClosedDialogAfterAsyncCleanup()
     {
-        var gate = new DialogGate();
+        var gate = new DialogGate(safetyTimeout);
         Assert.True(gate.TryEnter());
 
         var waiting = gate.WaitForExitAsync(CancellationToken.None);
@@ -164,13 +195,134 @@ public sealed class DialogGateTests
 
         gate.Exit();
 
-        Assert.True(await waiting.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.True(await waiting.WaitAsync(safetyTimeout));
+    }
+
+    [Fact]
+    public async Task WaitForExitHonorsTheInjectedTimeout()
+    {
+        var time = new ManualTimeProvider();
+        var gate = new DialogGate(TimeSpan.FromMinutes(5), time);
+        Assert.True(gate.TryEnter());
+
+        var waiting = gate.WaitForExitAsync(CancellationToken.None);
+        await Task.Yield();
+        time.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+        await Task.Yield();
+        Assert.False(waiting.IsCompleted);
+        time.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.False(await waiting.WaitAsync(safetyTimeout));
+        gate.Exit();
+    }
+
+    [Fact]
+    public async Task WaitForExitExpiresWithoutCallerCancellation()
+    {
+        var gate = new DialogGate(TimeSpan.FromMilliseconds(30));
+        Assert.True(gate.TryEnter());
+
+        Assert.False(await gate.WaitForExitAsync(CancellationToken.None).WaitAsync(safetyTimeout));
+        gate.Exit();
+    }
+
+    [Fact]
+    public void DefaultGateWaitsOneSecondForAClosingDialog()
+    {
+        var field = typeof(DialogGate).GetField(
+            "waitForExitTimeout", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.NotNull(field);
+        Assert.Equal(TimeSpan.FromSeconds(1), (TimeSpan)field.GetValue(new DialogGate())!);
+    }
+
+    [Fact]
+    public void InjectedGateTimeoutReplacesTheDefault()
+    {
+        var field = typeof(DialogGate).GetField(
+            "waitForExitTimeout", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.NotNull(field);
+        Assert.Equal(TimeSpan.FromMinutes(5), (TimeSpan)field.GetValue(new DialogGate(TimeSpan.FromMinutes(5)))!);
+        Assert.Equal(
+            TimeSpan.FromMinutes(5),
+            (TimeSpan)field.GetValue(new DialogGate(TimeSpan.FromMinutes(5), TimeProvider.System))!);
+    }
+
+    [Fact]
+    public async Task ExitJustBeforeTheInjectedTimeoutStillSucceeds()
+    {
+        var time = new ManualTimeProvider();
+        var gate = new DialogGate(TimeSpan.FromMinutes(5), time);
+        Assert.True(gate.TryEnter());
+
+        var waiting = gate.WaitForExitAsync(CancellationToken.None);
+        await Task.Yield();
+        gate.Exit();
+        time.Advance(TimeSpan.FromMinutes(5) - TimeSpan.FromSeconds(1));
+
+        Assert.True(await waiting.WaitAsync(safetyTimeout));
+    }
+
+    [Fact]
+    public void TrackerUsesTheInjectedGate()
+    {
+        var gate = new DialogGate(safetyTimeout);
+
+        Assert.Same(gate, new DialogPresentationTracker(gate).Gate);
+    }
+
+    [Fact]
+    public async Task CancelledHideIsRetriedWhileWaitingForClose()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.True(tracker.Gate.TryEnter());
+        var hideCalls = 0;
+        DialogPresentationTracker.ActivePresentation? active = null;
+        active = tracker.Begin(
+            () => true,
+            () =>
+            {
+                if (Interlocked.Increment(ref hideCalls) >= 2)
+                {
+                    active!.Dispose();
+                    tracker.Gate.Exit();
+                }
+            },
+            action => { action(); return true; });
+
+        await tracker.HideActiveAndWaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(2, hideCalls);
+    }
+
+    [Fact]
+    public async Task LaterCloseAttemptPostsHideAgain()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.True(tracker.Gate.TryEnter());
+        var hideCalls = 0;
+        using var active = tracker.Begin(
+            () => true,
+            () => Interlocked.Increment(ref hideCalls),
+            action => { action(); return true; });
+
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            tracker.HideActiveAndWaitAsync(TimeSpan.FromMilliseconds(50)));
+        var afterFirst = Volatile.Read(ref hideCalls);
+        tracker.Resume();
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            tracker.HideActiveAndWaitAsync(TimeSpan.FromMilliseconds(50)));
+        Assert.True(
+            Volatile.Read(ref hideCalls) > afterFirst,
+            $"second close attempt posted no Hide (calls stayed {afterFirst})");
+        active.Dispose();
+        tracker.Gate.Exit();
     }
 
     [Fact]
     public async Task OwnedPresentationWaitsForThePreviousDialogToFinishCleanup()
     {
-        var gate = new DialogGate();
+        var gate = new DialogGate(safetyTimeout);
         var dialog = new FakeDialog();
         var constructed = 0;
         var shown = false;
@@ -195,7 +347,7 @@ public sealed class DialogGateTests
 
         gate.Exit();
 
-        Assert.True(await presenting.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.True(await presenting.WaitAsync(safetyTimeout));
         Assert.Equal(1, constructed);
         Assert.True(shown);
         Assert.Equal(1, dialog.DisposeCount);
@@ -204,13 +356,14 @@ public sealed class DialogGateTests
     [Fact]
     public async Task RejectedAndCanceledRequestsDoNotConstructResourceOwners()
     {
-        var gate = new DialogGate();
+        var gate = new DialogGate(TimeSpan.FromMilliseconds(30));
         var constructed = 0;
         using var cancellation = new CancellationTokenSource();
         Assert.True(gate.TryEnter());
 
         var admitted = await gate.ShowOwnedAsync(
-            () => { constructed++; return new FakeDialog(); }, _ => Task.CompletedTask, CancellationToken.None);
+            () => { constructed++; return new FakeDialog(); }, _ => Task.CompletedTask, CancellationToken.None)
+            .WaitAsync(safetyTimeout);
         Assert.False(admitted);
         Assert.Equal(0, constructed);
 
@@ -252,7 +405,7 @@ public sealed class DialogGateTests
         var failure = new InvalidOperationException("presentation failed");
         var presenting = gate.ShowOwnedAsync(() => dialog, _ => Task.FromException(failure), CancellationToken.None);
 
-        await cleanupStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cleanupStarted.Task.WaitAsync(safetyTimeout);
         Assert.False(presenting.IsCompleted);
         Assert.False(gate.TryEnter());
         finishCleanup.SetResult();
@@ -306,5 +459,95 @@ public sealed class DialogGateTests
             if (dispose is not null)
                 await dispose();
         }
+    }
+
+    private sealed class ManualTimeProvider : TimeProvider
+    {
+        private readonly object sync = new();
+        private readonly List<ManualTimer> timers = [];
+        private long timestamp;
+        private DateTimeOffset utc = DateTimeOffset.UnixEpoch;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            lock (sync)
+                return utc;
+        }
+
+        public override long GetTimestamp()
+        {
+            lock (sync)
+                return timestamp;
+        }
+
+        public override long TimestampFrequency => 1_000_000_000;
+
+        public override ITimer CreateTimer(
+            TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(this, callback, state);
+            lock (sync)
+                timers.Add(timer);
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        public void Advance(TimeSpan amount)
+        {
+            List<ManualTimer> due;
+            lock (sync)
+            {
+                timestamp += checked(amount.Ticks * 100);
+                utc += amount;
+                due = timers.Where(timer => timer.IsDue(timestamp)).ToList();
+            }
+            foreach (var timer in due)
+                timer.Fire(timestamp);
+        }
+
+        public void Remove(ManualTimer timer)
+        {
+            lock (sync)
+                timers.Remove(timer);
+        }
+    }
+
+    private sealed class ManualTimer(
+        ManualTimeProvider owner, TimerCallback callback, object? state) : ITimer
+    {
+        private long due = -1;
+        private long period;
+
+        public bool Change(TimeSpan dueTime, TimeSpan periodTime)
+        {
+            due = ToTimestamp(dueTime);
+            if (due >= 0)
+                due += owner.GetTimestamp();
+            period = ToTimestamp(periodTime);
+            return true;
+        }
+
+        public bool IsDue(long now) => due >= 0 && due <= now;
+
+        public void Fire(long now)
+        {
+            due = period > 0 ? now + period : -1;
+            callback(state);
+        }
+
+        public void Dispose()
+        {
+            due = -1;
+            owner.Remove(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+
+        private static long ToTimestamp(TimeSpan value) =>
+            value == Timeout.InfiniteTimeSpan ? -1 : checked(value.Ticks * 100);
     }
 }

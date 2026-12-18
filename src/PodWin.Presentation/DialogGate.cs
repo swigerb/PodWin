@@ -2,7 +2,25 @@ namespace PodWin.Presentation;
 
 internal sealed class DialogGate
 {
+    private static readonly TimeSpan defaultWaitForExitTimeout = TimeSpan.FromSeconds(1);
     private int active;
+    private readonly TimeSpan waitForExitTimeout;
+    private readonly TimeProvider timeProvider;
+
+    public DialogGate() : this(defaultWaitForExitTimeout, TimeProvider.System)
+    {
+    }
+
+    internal DialogGate(TimeSpan waitForExitTimeout)
+        : this(waitForExitTimeout, TimeProvider.System)
+    {
+    }
+
+    internal DialogGate(TimeSpan waitForExitTimeout, TimeProvider timeProvider)
+    {
+        this.waitForExitTimeout = waitForExitTimeout;
+        this.timeProvider = timeProvider;
+    }
 
     public bool IsActive => Volatile.Read(ref active) != 0;
 
@@ -21,12 +39,13 @@ internal sealed class DialogGate
 
     public async Task<bool> WaitForExitAsync(CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(1));
+        using var expiration = new CancellationTokenSource(waitForExitTimeout, timeProvider);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken, expiration.Token);
         try
         {
             while (IsActive)
-                await Task.Delay(TimeSpan.FromMilliseconds(10), timeout.Token);
+                await Task.Delay(TimeSpan.FromMilliseconds(10), timeProvider, timeout.Token);
             return true;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
