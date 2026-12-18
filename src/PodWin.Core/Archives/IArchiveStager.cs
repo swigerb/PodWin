@@ -17,9 +17,29 @@ public interface IArchiveStager
 
 public sealed record ArchiveStageResult(
     ArchiveStageFailure Failure,
-    string? StagedPath = null)
+    string? StagedPath = null,
+    IStagedArchive? StagedArchive = null,
+    ArchiveCleanupResult? CleanupResult = null)
 {
     public bool Succeeded => Failure == ArchiveStageFailure.None;
+}
+
+public interface IStagedArchive : IDisposable
+{
+    string Path { get; }
+    ArchiveCleanupResult CleanupResult { get; }
+    ArchiveCleanupResult Cleanup();
+}
+
+public sealed record ArchiveCopyProgress(long BytesCopied, long TotalBytes);
+
+public sealed record ArchiveCleanupResult(ArchiveCleanupState State, int? ErrorCode = null);
+
+public enum ArchiveCleanupState
+{
+    NotNeeded,
+    Succeeded,
+    Failed
 }
 
 public enum ArchiveStageFailure
@@ -32,5 +52,7 @@ public enum ArchiveStageFailure
     ReparsePoint,
     NotFile,
     NotDisk,
+    Canceled,
+    TooLarge,
     Failed
 }

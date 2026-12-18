@@ -960,6 +960,9 @@ public sealed class PrivateSessionStorageTests
         [
             @"src/PodWin.App/DirectUpdates/VerifiedUpdateFeed.cs|File.Delete",
             @"src/PodWin.App/DirectUpdates/VerifiedUpdateManager.cs|File.Delete",
+            @"src/PodWin.Core/Archives/ArchiveStager.cs|Directory.Delete",
+            @"src/PodWin.Core/Archives/ArchiveStager.cs|File.Delete",
+            @"src/PodWin.Core/Archives/ArchiveStager.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Delete",
             @"src/PodWin.Presentation/LegacySettingsMigration.cs|File.Move",
             @"src/PodWin.Presentation/LocalDiagnostics.cs|File.Move",
