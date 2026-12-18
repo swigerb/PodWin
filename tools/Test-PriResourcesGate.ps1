@@ -117,6 +117,12 @@ try {
         & $checker -Pri $Pri -Project $project -Resw $removedEnPath -MakePri $makePri
     } $removedKeyPattern
 
+    $countOnly = New-SyntheticProject 'CountOnly' 'en-US' $removedEn $removedEn
+    $fullEnOnly = New-SyntheticProject 'FullEnOnly' 'en-US' $enXml $enXml
+    Assert-Rejected 'ExtraPriResource' {
+        & $checker -Pri $fullEnOnly.Pri -Project $countOnly.Project -Resw $removedEnPath -MakePri $makePri
+    } '^PRI has \d+ app resources; en-US Resources\.resw has \d+\.$'
+
     $approvedEs = New-SyntheticProject 'ApprovedEs' 'en-US;es-ES' $enXml $enXml
     $approvedEsOutput = & pwsh -NoProfile -File $checker -Pri $approvedEs.Pri -Project $approvedEs.Project -Resw $resw -MakePri $makePri 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Approved es-ES baseline failed: $($approvedEsOutput|Out-String)" }
