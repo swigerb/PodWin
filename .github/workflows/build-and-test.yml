@@ -258,7 +258,7 @@ jobs:
             Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
           }
       - name: Smoke native combined NativeSmoke scenarios
-        if: always()
+        if: ${{ !cancelled() }}
         timeout-minutes: 20
         # D3 timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
         # The 45m native-smoke job timeout leaves at least 16m beyond the ARM64 smoke run.

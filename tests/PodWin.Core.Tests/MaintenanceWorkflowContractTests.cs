@@ -119,11 +119,26 @@ public sealed class MaintenanceWorkflowContractTests
     {
         var workflow = ReadBuildWorkflow();
         AssertNativeSmokeJobTimeout(workflow);
-        var mutated = workflow.Replace(
-            "  native-smoke:\n",
-            "  native-smoke:\n",
-            StringComparison.Ordinal)
-            .Replace("    timeout-minutes: 45\n", "    timeout-minutes: 30\n",
+        var smoke = NativeSmokeJob(workflow);
+        var perScenario = Regex.Match(
+            smoke,
+            @"(?m)^      - name: Smoke native navigation themes consent prerequisites and failure\r?$");
+        Assert.True(perScenario.Success);
+        var perScenarioStart = perScenario.Index;
+        var perScenarioEnd = smoke.IndexOf(
+            "\n      - name:",
+            perScenarioStart + perScenario.Length,
+            StringComparison.Ordinal);
+        var perScenarioStep = smoke[perScenarioStart..perScenarioEnd];
+        Assert.Contains("timeout-minutes: 18", perScenarioStep, StringComparison.Ordinal);
+        Assert.Contains("timeout-minutes: 20", smoke, StringComparison.Ordinal);
+        var stepMutant = workflow.Replace(
+            "timeout-minutes: 18",
+            "timeout-minutes: 30",
+            StringComparison.Ordinal);
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
+            () => AssertNativeSmokeStepTimeouts(stepMutant));
+        var mutated = workflow.Replace("    timeout-minutes: 45\n", "    timeout-minutes: 30\n",
                 StringComparison.Ordinal);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => AssertNativeSmokeJobTimeout(mutated));
@@ -161,6 +176,7 @@ public sealed class MaintenanceWorkflowContractTests
     [InlineData("W3-empty-picker-de-language-dropped")]
     [InlineData("W4-image-prune-evidence-dropped")]
     [InlineData("W6-combined-step-disabled")]
+    [InlineData("M12b-combined-always-after-cancel")]
     [InlineData("W7-image-remove-runs-prune")]
     [InlineData("M2-reorder-combined-table")]
     [InlineData("M3-add-eleventh-combined-entry")]
@@ -187,8 +203,12 @@ public sealed class MaintenanceWorkflowContractTests
                 "[pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune') }",
                 StringComparison.Ordinal),
             "W6-combined-step-disabled" => workflow.Replace(
-                "      - name: Smoke native combined NativeSmoke scenarios\n        if: always()\n",
+                "      - name: Smoke native combined NativeSmoke scenarios\n        if: ${{ !cancelled() }}\n",
                 "      - name: Smoke native combined NativeSmoke scenarios\n        if: false\n",
+                StringComparison.Ordinal),
+            "M12b-combined-always-after-cancel" => workflow.Replace(
+                "      - name: Smoke native combined NativeSmoke scenarios\n        if: ${{ !cancelled() }}\n",
+                "      - name: Smoke native combined NativeSmoke scenarios\n        if: always()\n",
                 StringComparison.Ordinal),
             "W7-image-remove-runs-prune" => workflow.Replace(
                 "[pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence') }",
@@ -206,7 +226,7 @@ public sealed class MaintenanceWorkflowContractTests
                 "            [pscustomobject]@{ Name = 'ExtraScenario'; Arguments = @('-ExtraScenario') }",
                 StringComparison.Ordinal),
             "M12-combined-continue-on-error" => workflow.Replace(
-                "      - name: Smoke native combined NativeSmoke scenarios\n        if: always()\n",
+                "      - name: Smoke native combined NativeSmoke scenarios\n        if: ${{ !cancelled() }}\n",
                 "      - name: Smoke native combined NativeSmoke scenarios\n        continue-on-error: true\n        if: always()\n",
                 StringComparison.Ordinal),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation))
@@ -640,7 +660,7 @@ public sealed class MaintenanceWorkflowContractTests
         var headerEnd = combinedStep.IndexOf("        run:", StringComparison.Ordinal);
         Assert.True(headerEnd >= 0);
         var header = combinedStep[..headerEnd];
-        Assert.Contains("        if: always()", header, StringComparison.Ordinal);
+        Assert.Contains("        if: ${{ !cancelled() }}", header, StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error:", header, StringComparison.Ordinal);
         Assert.Contains("timeout-minutes: 20", header, StringComparison.Ordinal);
         Assert.Contains("hosted x64 10m38s", combinedStep, StringComparison.Ordinal);
@@ -695,6 +715,22 @@ public sealed class MaintenanceWorkflowContractTests
         var jobHeader = smoke[..smoke.IndexOf("    strategy:", StringComparison.Ordinal)];
         Assert.Contains("timeout-minutes: 45", jobHeader, StringComparison.Ordinal);
         Assert.DoesNotContain("timeout-minutes: 30", jobHeader, StringComparison.Ordinal);
+    }
+
+    private static void AssertNativeSmokeStepTimeouts(string workflow)
+    {
+        var smoke = NativeSmokeJob(workflow);
+        var perScenario = Regex.Matches(smoke, @"timeout-minutes:\s*(\d+)").Select(
+            match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
+            .ToArray();
+        var hasPerScenario18 = smoke.Contains("timeout-minutes: 18", StringComparison.Ordinal);
+        var hasCombined20 = smoke.Contains("timeout-minutes: 20", StringComparison.Ordinal);
+        Assert.True(hasPerScenario18 && hasCombined20,
+            "The native-smoke per-scenario and combined steps must remain 18 and 20 minutes.");
+        Assert.True(perScenario.Length >= 2,
+            "The native-smoke step timeout contract must remain observable.");
+        Assert.True(perScenario.Take(2).Sum() <= 45,
+            "The native-smoke per-scenario plus combined step sum must stay within the 45-minute job.");
     }
 
     private static string NormalizeCommand(string command)

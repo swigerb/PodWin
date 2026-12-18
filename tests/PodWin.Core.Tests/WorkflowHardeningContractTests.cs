@@ -723,7 +723,7 @@ public sealed class WorkflowHardeningContractTests
             step => step.Contains("- name: Smoke native combined NativeSmoke scenarios", StringComparison.Ordinal));
         var headerEnd = combinedStepText.IndexOf("        run:", StringComparison.Ordinal);
         Assert.True(headerEnd >= 0);
-        Assert.Contains("        if: always()", combinedStepText[..headerEnd], StringComparison.Ordinal);
+        Assert.Contains("        if: ${{ !cancelled() }}", combinedStepText[..headerEnd], StringComparison.Ordinal);
         Assert.DoesNotContain("continue-on-error:", combinedStepText[..headerEnd], StringComparison.Ordinal);
         var combinedLoop = combinedStepText.IndexOf(
             "foreach ($scenario in $combinedScenarios)",
