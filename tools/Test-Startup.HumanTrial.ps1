@@ -32,7 +32,8 @@ function Connect-HumanSandboxTrialImages([string] $Scenario) {
     if ($Scenario -ceq 'HumanTrialBusy') {
         Assert-AgentOperationConsentJourney
     }
-    (Open-SessionPickerReady) | Out-Null
+    (Open-SessionPickerReady).GetCurrentPattern(
+        [System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
     (Wait-ForUi { By-Name 'UI smoke' } 'human trial fake session').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Invoke-Button 'ConnectButton'

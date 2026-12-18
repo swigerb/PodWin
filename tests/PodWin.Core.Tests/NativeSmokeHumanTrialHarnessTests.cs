@@ -235,6 +235,49 @@ public sealed class NativeSmokeHumanTrialHarnessTests
     }
 
     [Fact]
+    public async Task EveryHumanTrialJourneyExpandsSessionPickerBeforeUiSmokeWait()
+    {
+        var result = await RunPowerShellAsync("""
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+
+            $connect = @($ast.FindAll({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Connect-HumanSandboxTrialImages'
+            }, $true))
+            if ($connect.Count -ne 1) {
+                throw "Expected one Connect-HumanSandboxTrialImages definition; found $($connect.Count)."
+            }
+
+            $text = $connect[0].Extent.Text
+            $picker = $text.IndexOf('Open-SessionPickerReady', [StringComparison]::Ordinal)
+            $expand = $text.IndexOf('[System.Windows.Automation.ExpandCollapsePattern]::Pattern',
+                [StringComparison]::Ordinal)
+            $wait = $text.IndexOf("Wait-ForUi { By-Name 'UI smoke'", [StringComparison]::Ordinal)
+
+            if ($picker -lt 0) { throw 'SessionPicker is not opened in the human-trial connection journey.' }
+            if ($expand -lt 0) { throw 'The human-trial SessionPicker is not expanded.' }
+            if ($wait -lt 0) { throw 'The human-trial UI smoke wait is missing.' }
+            if (-not ($picker -lt $expand -and $expand -lt $wait)) {
+                throw 'The SessionPicker expand must occur after opening the picker and before the UI smoke wait.'
+            }
+            if ([regex]::Matches($text,
+                'ExpandCollapsePattern|Wait-ForUi\s*\{\s*By-Name\s*''UI smoke''').Count -lt 2) {
+                throw 'The human-trial AST pin did not find one picker and one wait pattern.'
+            }
+            'ok'
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Failure);
+        Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task EveryHumanTrialJourneyDrivesRealResultAndPreStepAssertions()
     {
         var result = await RunPowerShellAsync("""
@@ -308,6 +351,11 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                             $script:scrollCalls++
                         } -PassThru
                     }
+                    if ($Pattern -eq [System.Windows.Automation.ExpandCollapsePattern]::Pattern) {
+                        return [pscustomobject]@{} | Add-Member ScriptMethod Expand {
+                            $script:pickerExpandEvents.Add('expand')
+                        } -PassThru
+                    }
                     throw "Unsupported pattern request for $($this.Id)."
                 }
                 $element | Add-Member ScriptMethod GetSupportedPatterns {
@@ -326,6 +374,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:statusRequests = [Collections.Generic.List[string]]::new()
                 $script:infoBarRequests = [Collections.Generic.List[string]]::new()
                 $script:callAssertions = [Collections.Generic.List[string]]::new()
+                $script:pickerExpandEvents = [Collections.Generic.List[string]]::new()
                 $script:scrollCalls = 0
                 $script:busyPreSteps = 0
                 $script:listenerStateName = 'MCP is unavailable'
@@ -348,7 +397,10 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             }
             function Open-SessionPickerReady { New-Element 'SessionPicker' }
             function By-Name([string] $Name) {
-                if ($Name -ceq 'UI smoke') { New-Element 'SessionItem' $Name }
+                if ($Name -ceq 'UI smoke') {
+                    $script:pickerExpandEvents.Add('wait')
+                    New-Element 'SessionItem' $Name
+                }
             }
             function Visible-Name([string] $Name) {
                 if ($Name -ceq 'Connect to UI smoke?') { New-Element 'ConnectConsent' $Name }
@@ -423,6 +475,9 @@ public sealed class NativeSmokeHumanTrialHarnessTests
             foreach ($case in $cases) {
                 Reset-HumanTrial $case.Scenario
                 Assert-HumanSandboxTrialJourney $case.Scenario
+                if (($script:pickerExpandEvents -join ',') -cne 'expand,wait') {
+                    throw "$($case.Scenario) did not expand SessionPicker before waiting for UI smoke."
+                }
 
                 $expectedStatus = switch ($case.Scenario) {
                     'HumanTrialFull' { 'Succeeded' }
