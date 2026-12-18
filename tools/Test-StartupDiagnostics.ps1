@@ -856,7 +856,15 @@ $process = Invoke-StartupProcess $startInfo
     foreach ($smokePart in $smokeParts) {
         Copy-Item -LiteralPath $smokePart -Destination $scratch
     }
-    Add-Type -TypeDefinition 'internal class NativeSmokeRuntime {}' -OutputAssembly (Join-Path $scratch 'PodWin.dll')
+    Add-Type -TypeDefinition @'
+internal class NativeSmokeRuntime
+{
+    public string Marker()
+    {
+        return "NativeSmokeStartupFailure";
+    }
+}
+'@ -OutputAssembly (Join-Path $scratch 'PodWin.dll')
 
     $powershell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $childInfo = [Diagnostics.ProcessStartInfo]::new()

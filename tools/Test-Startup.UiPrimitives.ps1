@@ -77,6 +77,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $invocation = $ErrorRecord.InvocationInfo
     $payloadExitCode = $null
     $payloadStandardError = $null
+    $payloadStartupException = $null
     if ($null -ne $process) {
         try { if ($process.HasExited) { $payloadExitCode = $process.ExitCode } }
         catch { $payloadExitCode = $null }
@@ -84,8 +85,21 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     if ($null -ne $payloadExitCode) {
         $stderrVariable = Get-Variable stderr -Scope Script -ErrorAction SilentlyContinue
         if ($stderrVariable -and $stderrVariable.Value -and $stderrVariable.Value.IsCompleted) {
-            try { $payloadStandardError = & $fit ([string] $stderrVariable.Value.GetAwaiter().GetResult()) }
-            catch { $payloadStandardError = $null }
+            try {
+                $payloadStandardErrorText = [string] $stderrVariable.Value.GetAwaiter().GetResult()
+                $payloadStandardError = & $fit $payloadStandardErrorText
+                $startupFailure = [regex]::Match(
+                    $payloadStandardErrorText,
+                    '(?m)^NativeSmokeStartupFailure; Type=[^;\r\n]+; HResult=0x[0-9A-Fa-f]{8}; Message=[^\r\n]*\r?$',
+                    [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+                if ($startupFailure.Success) {
+                    $payloadStartupException = & $fit $startupFailure.Value.TrimEnd([char] 13)
+                }
+            }
+            catch {
+                $payloadStandardError = $null
+                $payloadStartupException = $null
+            }
         }
     }
     $lastWaitTimeout = $null
@@ -148,6 +162,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
+        PayloadStartupException = $payloadStartupException
         LastWaitTimeout = $lastWaitTimeout
         Foreground = $foreground
         Truncated = $state.Truncated

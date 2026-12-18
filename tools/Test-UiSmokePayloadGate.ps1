@@ -123,7 +123,10 @@ function Invoke-CompiledMutation(
         [string]$RelativePath,
         [string]$OldText,
         [string]$NewText,
-        [string]$Expected
+        [string]$Expected,
+        [string]$Configuration = 'NativeSmoke',
+        [string]$Mode = 'NativeSmoke',
+        [switch]$ReportFailure
     ) {
         $mutationRoot = Join-Path $scratchRoot "compiled-mutant-$([guid]::NewGuid())"
         $sourcePath = Join-Path $mutationRoot $RelativePath
@@ -157,20 +160,21 @@ function Invoke-CompiledMutation(
                 'Arm64' { 'win-arm64' }
                 default { throw "Unsupported native-smoke architecture: $_" }
             }
-            & dotnet publish (Join-Path $mutationRoot 'src\PodWin.App\PodWin.App.csproj') -c NativeSmoke -r $rid `
+            & dotnet publish (Join-Path $mutationRoot 'src\PodWin.App\PodWin.App.csproj') -c $Configuration -r $rid `
                 --no-restore -warnaserror -o $mutationOutput
             if ($LASTEXITCODE -ne 0) {
                 throw "Compiled mutation did not compile: $LASTEXITCODE"
             }
             $failure = $null
             try {
-                & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode NativeSmoke
+                & $gate -Assembly (Join-Path $mutationOutput 'PodWin.dll') -Mode $Mode
             }
             catch { $failure = $_.Exception.Message }
             if (-not $failure -or -not $failure.Contains($Expected)) {
                 throw "Smoke boundary missed compiled regression: $Expected"
             }
-            Write-Output "DETECTED (killed): $Expected"
+            $evidence = if ($ReportFailure) { " Failure: $failure" } else { '' }
+            Write-Output "DETECTED (killed): $Expected$evidence"
         }
         catch {
             $primaryFailure = $_
@@ -227,6 +231,16 @@ function Invoke-CompiledMutation(
         -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs" />' `
         -NewText '' `
         -Expected 'Production adapter found in native smoke: SdkOrdinaryRunNativeSession'
+    Invoke-CompiledMutation `
+        -RelativePath 'src\PodWin.App\Program.cs' `
+        -OldText "internal static class Program$lineEnding{" `
+        -NewText @"
+internal static class Program$lineEnding{$lineEnding    private static string PayloadGateUserStringMutation() => "NativeSmokeStartupFailure";$lineEnding
+"@ `
+        -Expected 'Production payload contains NativeSmoke startup marker in a #US user string.' `
+        -Configuration 'Release' `
+        -Mode 'Production' `
+        -ReportFailure
     foreach ($case in $cases) {
         $bytes = [IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $case.Source).Path)
         if ($case.Old) { Replace-TypeName $bytes $case.Old $case.New }
