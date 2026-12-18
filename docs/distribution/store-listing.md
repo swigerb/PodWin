@@ -374,7 +374,7 @@ This document assigns no regional age rating.
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
 | Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
-| Certification notes | 3984 | Plain text; no verified numeric limit |
+| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review
 

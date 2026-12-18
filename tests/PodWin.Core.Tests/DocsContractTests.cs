@@ -1114,6 +1114,51 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void CharacterCountSummaryMutantsAreRejected()
+    {
+        var raw = Read("docs", "distribution", "store-listing.md");
+        AssertStoreListingLimits(raw);
+        var summary = HeadingSection(raw, "## Character count summary");
+        Assert.Equal(
+            [
+                "Short description",
+                "Description",
+                "Product features",
+                "Keywords",
+                "What's new",
+                "Website",
+                "Support email",
+                "Privacy policy URL",
+                "Restricted capability justification (runFullTrust)",
+                "Certification notes"
+            ],
+            CharacterCountSummaryLabels(summary));
+        Assert.Contains(
+            "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            summary,
+            StringComparison.Ordinal);
+
+        AssertSummaryMutationRejected(
+            "extra summary row",
+            raw.Replace(
+                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
+                StringComparison.Ordinal));
+        AssertSummaryMutationRejected(
+            "renamed summary label",
+            raw.Replace(
+                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification summary | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                StringComparison.Ordinal));
+        AssertSummaryMutationRejected(
+            "certification limit cell changed",
+            raw.Replace(
+                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3984 | 10,000 characters |",
+                StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void StoreListingPasteReadyBlocksMeetPartnerCenterLimits()
     {
         AssertStoreListingLimits(Read("docs", "distribution", "store-listing.md"));
@@ -1962,21 +2007,53 @@ public sealed class DocsContractTests
             summary, StringComparison.Ordinal);
         Assert.Contains($"| Certification notes | {certification.Length} |",
             summary, StringComparison.Ordinal);
-        var summaryLabels = summary.Split('\n')
-            .Where(line => line.StartsWith("| ", StringComparison.Ordinal))
-            .Skip(1)
-            .Select(line =>
-            {
-                var columns = line.Split('|');
-                return columns.Length >= 3 ? columns[1].Trim() : string.Empty;
-            })
-            .Where(label => !string.IsNullOrEmpty(label)
-                && !label.All(character => character == '-' || char.IsWhiteSpace(character)))
-            .ToArray();
-        Assert.NotEmpty(summaryLabels);
+        var summaryLabels = CharacterCountSummaryLabels(summary);
         Assert.Equal(
-            summaryLabels.Length,
-            summaryLabels.Distinct(StringComparer.Ordinal).Count());
+            [
+                "Short description",
+                "Description",
+                "Product features",
+                "Keywords",
+                "What's new",
+                "Website",
+                "Support email",
+                "Privacy policy URL",
+                "Restricted capability justification (runFullTrust)",
+                "Certification notes"
+            ],
+            summaryLabels);
+        Assert.Contains(
+            "| Short description | 243 | 270 recommended; 1,000 allowed |",
+            summary,
+            StringComparison.Ordinal);
+        Assert.Contains("| Description | 4513 | 10,000 |", summary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| Product features | 20 entries; 1,473 characters without newlines |",
+            summary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |",
+            summary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| What's new | 1118 | 1,500 characters |",
+            summary,
+            StringComparison.Ordinal);
+        Assert.Contains("| Website | 18 | Exact field value |", summary,
+            StringComparison.Ordinal);
+        Assert.Contains("| Support email | 18 | Exact field value |", summary,
+            StringComparison.Ordinal);
+        Assert.Contains("| Privacy policy URL | 26 | Exact field value |", summary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |",
+            summary,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            summary,
+            StringComparison.Ordinal);
         foreach (var duplicateLabel in summaryLabels
                      .GroupBy(label => label, StringComparer.Ordinal)
                      .Where(group => group.Count() != 1)
@@ -3200,6 +3277,34 @@ public sealed class DocsContractTests
         try
         {
             AssertS311aFacts(readme, guide, design);
+        }
+        catch (Xunit.Sdk.XunitException)
+        {
+            return;
+        }
+        Assert.Fail($"{name} mutation was accepted.");
+    }
+
+    private static string[] CharacterCountSummaryLabels(string summary)
+    {
+        return summary.Split('\n')
+            .Where(line => line.StartsWith("| ", StringComparison.Ordinal))
+            .Skip(1)
+            .Select(line =>
+            {
+                var columns = line.Split('|');
+                return columns.Length >= 3 ? columns[1].Trim() : string.Empty;
+            })
+            .Where(label => !string.IsNullOrEmpty(label)
+                && !label.All(character => character == '-' || char.IsWhiteSpace(character)))
+            .ToArray();
+    }
+
+    private static void AssertSummaryMutationRejected(string name, string mutant)
+    {
+        try
+        {
+            AssertStoreListingLimits(mutant);
         }
         catch (Xunit.Sdk.XunitException)
         {
