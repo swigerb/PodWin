@@ -668,7 +668,13 @@ function Assert-LargeInventory {
                 $title -and $title.Current.Name -eq 'Containers' -and
                     $title.Current.ItemStatus.Contains(";Theme=$toolbarTheme;")
             } "$toolbarTheme connected Containers toolbar"
-            Assert-ContainerToolbarAlignment $toolbarTheme
+            $toolbarResult = Assert-ContainerToolbarAlignment $toolbarTheme
+            if ($toolbarResult.Failed) {
+                throw "The $toolbarTheme LargeInventory Containers toolbar failed: " +
+                    "right=$($toolbarResult.RightDeltaDip) DIP " +
+                    "left=$($toolbarResult.LeftDeltaDip) DIP " +
+                    "height=$($toolbarResult.HeightDeltaDip) DIP."
+            }
             if ($EvidenceDirectory) {
                 Save-DetailsScreenshot "containers-toolbar-$($toolbarTheme.ToLowerInvariant())"
             }

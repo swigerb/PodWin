@@ -1407,13 +1407,19 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Contains("$rightDeltaDip -gt 1", alignment, StringComparison.Ordinal);
         Assert.Contains("$leftDeltaDip -gt 1", alignment, StringComparison.Ordinal);
-        Assert.Contains("$sortRect.Right - $refreshRect.Right", alignment, StringComparison.Ordinal);
+        Assert.Contains("$heightDeltaDip -gt 1", alignment, StringComparison.Ordinal);
+        Assert.Contains("$comboBoxAutomationInsetDip = 4", alignment, StringComparison.Ordinal);
+        Assert.Contains("$visibleSortRect.Right - $refreshRect.Right", alignment, StringComparison.Ordinal);
+        Assert.Contains("$visibleSortRect.Height - $refreshRect.Height", alignment, StringComparison.Ordinal);
         Assert.Contains("$runningRect.Left - $filterRect.Left", alignment, StringComparison.Ordinal);
         var largeInventory = FunctionBody(source, "function Assert-LargeInventory {");
         Assert.Contains("if ($MinimumSize) {\n        foreach ($toolbarTheme in 'Light', 'Dark') {",
             largeInventory, StringComparison.Ordinal);
-        Assert.Contains("Assert-ContainerToolbarAlignment $toolbarTheme", largeInventory,
+        Assert.Contains("$toolbarResult = Assert-ContainerToolbarAlignment $toolbarTheme", largeInventory,
             StringComparison.Ordinal);
+        Assert.Contains("if ($toolbarResult.Failed) {", largeInventory, StringComparison.Ordinal);
+        Assert.Contains("The $toolbarTheme LargeInventory Containers toolbar failed",
+            largeInventory, StringComparison.Ordinal);
         Assert.Contains("Set-DialogAppearance 'Light'", largeInventory, StringComparison.Ordinal);
         Assert.Equal(1, source.Split("Assert-ContainerToolbarAlignment $toolbarTheme").Length - 1);
     }

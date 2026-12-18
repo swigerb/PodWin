@@ -439,12 +439,24 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $runningRect = $running.Current.BoundingRectangle
     $sortRect = $sort.Current.BoundingRectangle
     $refreshRect = $refresh.Current.BoundingRectangle
-    $rightDeltaDip = [Math]::Abs($sortRect.Right - $refreshRect.Right) / $scale.Rasterization
+    # The WinUI ComboBox automation peer includes the template's 4-DIP outer inset on each side.
+    $comboBoxAutomationInsetDip = 4
+    $comboBoxAutomationInset = $comboBoxAutomationInsetDip * $scale.Rasterization
+    $visibleSortRect = [pscustomobject]@{
+        Left = $sortRect.Left + $comboBoxAutomationInset
+        Top = $sortRect.Top + $comboBoxAutomationInset
+        Right = $sortRect.Right - $comboBoxAutomationInset
+        Bottom = $sortRect.Bottom - $comboBoxAutomationInset
+        Height = $sortRect.Height - (2 * $comboBoxAutomationInset)
+    }
+    $rightDeltaDip = [Math]::Abs($visibleSortRect.Right - $refreshRect.Right) /
+        $scale.Rasterization
     $leftDeltaDip = [Math]::Abs($runningRect.Left - $filterRect.Left) / $scale.Rasterization
-    $heightDeltaDip = [Math]::Abs($sortRect.Height - $refreshRect.Height) / $scale.Rasterization
+    $heightDeltaDip = [Math]::Abs($visibleSortRect.Height - $refreshRect.Height) /
+        $scale.Rasterization
     Save-DetailsScreenshot "containers-toolbar-minimum-$($Theme.ToLowerInvariant())"
     $failed = $runningRect.Top -lt $filterRect.Bottom - $tolerance -or
-        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1
+        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1 -or $heightDeltaDip -gt 1
     foreach ($control in @(
             @{ Id = 'ContainerFilter'; Element = $filter },
             @{ Id = 'ContainerOnlyRunning'; Element = $running },
@@ -459,7 +471,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP; Sort.Height - Refresh.Height=$([Math]::Round($heightDeltaDip, 2)) DIP."
     if ($failed) {
         [Console]::Error.WriteLine(
-            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip; HeightDeltaDip=$heightDeltaDip")
+            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; VisibleSort=$visibleSortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip; HeightDeltaDip=$heightDeltaDip")
     }
     else {
         Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the page viewport at the minimum size."
@@ -473,6 +485,7 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
         FilterRect = $filterRect
         RunningRect = $runningRect
         SortRect = $sortRect
+        VisibleSortRect = $visibleSortRect
         RefreshRect = $refreshRect
     }
 }

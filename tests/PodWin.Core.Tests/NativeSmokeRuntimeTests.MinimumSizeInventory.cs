@@ -663,6 +663,89 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task MinimumSizeToolbarDeflatesTheComboBoxAutomationInset()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainerToolbarAlignment"],
+            """
+            class D4FakeElement {
+                [object] $Current
+
+                D4FakeElement([object] $Current) {
+                    $this.Current = $Current
+                }
+            }
+
+            function New-D4Rect([double] $Left, [double] $Top, [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{
+                    Left = $Left
+                    Top = $Top
+                    Right = $Right
+                    Bottom = $Bottom
+                    Height = $Bottom - $Top
+                }
+            }
+
+            function Reset-D4Elements([double] $VisibleSortRight) {
+                $rect = {
+                    param($Left, $Top, $Right, $Bottom)
+                    [D4FakeElement]::new([pscustomobject]@{
+                        BoundingRectangle = New-D4Rect $Left $Top $Right $Bottom
+                    })
+                }
+                $script:window = & $rect 0 0 1920 640
+                $script:elements = @{
+                    ContainerFilter = & $rect 441 279 1050 311
+                    ContainerOnlyRunning = & $rect 441 319 561 351
+                    ContainerSort = & $rect 1058 315 ($VisibleSortRight + 4) 355
+                    RefreshButton = & $rect 1146 279 1216 311
+                    ContainersPageViewport = & $rect 0 0 1920 640
+                    ContainerReadResourceUsage = & $rect 0 0 400 32
+                }
+            }
+
+            function By-Id([string] $Id) {
+                $script:elements[$Id]
+            }
+
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                & $Probe
+            }
+
+            function Get-NativeScale {
+                [pscustomobject]@{ Rasterization = 1.0 }
+            }
+
+            function Assert-VisibleBounds(
+                [object] $Element,
+                [object] $Bounds,
+                [string] $Description,
+                [switch] $UseRoundingTolerance) {}
+
+            function Save-DetailsScreenshot([string] $Name) {}
+
+            Reset-D4Elements 1216
+            $insetOnly = Assert-ContainerToolbarAlignment 'Light'
+            if ($insetOnly.Failed -or
+                [Math]::Abs($insetOnly.RightDeltaDip) -gt 0.001 -or
+                [Math]::Abs($insetOnly.HeightDeltaDip) -gt 0.001) {
+                throw "D4 inset-only rectangle failed: $($insetOnly | ConvertTo-Json -Compress)"
+            }
+
+            Reset-D4Elements 1220
+            $realOverhang = Assert-ContainerToolbarAlignment 'Light'
+            if (-not $realOverhang.Failed -or
+                [Math]::Abs($realOverhang.RightDeltaDip - 4) -gt 0.001) {
+                throw "A true 4 DIP visible overhang was not rejected: $($realOverhang | ConvertTo-Json -Compress)"
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"D4 toolbar inset behavior failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
     public async Task MinimumSizeToolbarEvidenceIsCapturedBeforeAlignmentThrows()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
@@ -837,8 +920,8 @@ public sealed partial class NativeSmokeRuntimeTests
             }
             foreach ($token in @(
                     'The narrow Containers toolbar failed:',
-                    'Light right=2 DIP left=3 DIP height=6 DIP',
-                    'Dark right=2 DIP left=3 DIP height=6 DIP')) {
+                    'Light right=2 DIP left=3 DIP height=2 DIP',
+                    'Dark right=2 DIP left=3 DIP height=2 DIP')) {
                 if (-not $normal.Error.Contains($token)) {
                     throw "Combined throw did not contain '$token': $($normal.Error)"
                 }
