@@ -221,10 +221,14 @@ public sealed partial class NativeSmokeRuntimeTests
             Add-Type -AssemblyName WindowsBase
             function Get-NativeScale { [pscustomobject]@{ Text = 1.0 } }
             $script:round = 0
+            $script:clock = 0
             $script:resetObserved = $false
             function By-Id([string] $Id) {
                 if ($Id -ceq 'SettingsAboutDetails') {
                     $script:round++
+                    if ($script:round -eq 1) {
+                        [Threading.Thread]::Sleep(1100)
+                    }
                 }
                 $top = 20
                 if ($Id -ceq 'SettingsAboutDetails' -and $script:round -eq 4) {
@@ -245,8 +249,12 @@ public sealed partial class NativeSmokeRuntimeTests
                     }
                 }
             }
+            function Start-Sleep([int] $Milliseconds) {
+                $script:clock += $Milliseconds
+            }
 
-            Wait-ForSettingsLayoutToSettle 'appearance layout'
+            Wait-ForSettingsLayoutToSettle 'appearance layout' 250 1000 `
+                -Clock { $script:clock }
             [pscustomobject]@{
                 Rounds = $script:round
                 ResetObserved = $script:resetObserved
@@ -1156,7 +1164,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$contentDip -gt $contentMeasuredCapDip", widthBody, StringComparison.Ordinal);
         Assert.Contains("$presenterChromeMinPerSideDip = 16.0", widthBody, StringComparison.Ordinal);
         Assert.Contains("$presenterChromeMaxPerSideDip = 20.0", widthBody, StringComparison.Ordinal);
-        Assert.Contains("$presenterChromeSymmetryToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
+        Assert.Contains("$presenterChromeSymmetryToleranceDip = [Math]::Max(1.0, 2 / $scale)", widthBody, StringComparison.Ordinal);
         Assert.Contains("$widthToleranceDip = 1.0", widthBody, StringComparison.Ordinal);
         Assert.Contains(
             "$presenterBorderPaddingLeftDip = ($contentRect.Left - $presenterRect.Left) / $scale",
@@ -1189,6 +1197,10 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "BorderPaddingDip=$presenterBorderPaddingDip",
             widthBody, StringComparison.Ordinal);
+        Assert.Contains("WidthToleranceDip=$widthToleranceDip", widthBody, StringComparison.Ordinal);
+        Assert.Contains(
+            "SymmetryToleranceDip=$presenterChromeSymmetryToleranceDip",
+            widthBody, StringComparison.Ordinal);
         Assert.DoesNotContain("(2 * 16) + 1", widthBody, StringComparison.Ordinal);
     }
 
@@ -1203,7 +1215,9 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData("20.75", "420", "20", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
     [InlineData("20", "420", "20.75", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
     [InlineData("16.5", "420", "19", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
-    public async Task SessionFlyoutWidthGuardsRunAsExecutedControlFlow(
+    [InlineData("18", "420", "19.3", "420", "PASS", "")]
+    [InlineData("17.5", "420", "19.6", "420", "THROW Probe SessionFlyout presenter chrome is implausible", "SessionFlyoutChromeWidthFailed;")]
+    public async Task SessionFlyoutFitWidthGuardsRunAsExecutedControlFlow(
         string leftChromeDip, string contentDip, string rightChromeDip, string pickerDip,
         string expectedResult, string expectedDiagnostic)
     {
@@ -1213,12 +1227,12 @@ public sealed partial class NativeSmokeRuntimeTests
             Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
             $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
-            $scale = 1.5
-            $presenterLeft = 100 * $scale
-            $contentLeft = $presenterLeft + {{leftChromeDip}} * $scale
-            $contentRight = $contentLeft + {{contentDip}} * $scale
-            $presenterRight = $contentRight + {{rightChromeDip}} * $scale
-            $pickerRight = $contentLeft + {{pickerDip}} * $scale
+            $fixtureScale = 1.5
+            $presenterLeft = 100 * $fixtureScale
+            $contentLeft = $presenterLeft + {{leftChromeDip}} * $fixtureScale
+            $contentRight = $contentLeft + {{contentDip}} * $fixtureScale
+            $presenterRight = $contentRight + {{rightChromeDip}} * $fixtureScale
+            $pickerRight = $contentLeft + {{pickerDip}} * $fixtureScale
             $rects = @{
                 SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
                 SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
@@ -1237,6 +1251,94 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Empty(diagnostics);
         else
             Assert.Equal(new[] { expectedDiagnostic }, diagnostics);
+    }
+
+    [Fact]
+    public async Task SessionFlyoutFitSymmetryToleranceIsRoundingAware()
+    {
+        var astRun = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-SessionFlyoutContentWidth"],
+            """
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $function = $ast.Find({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -ceq 'Assert-SessionFlyoutContentWidth'
+            }, $true)
+            $assignments = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.Left.VariablePath.UserPath -ceq 'presenterChromeSymmetryToleranceDip'
+            }, $true))
+            if ($assignments.Count -ne 1) { throw 'Expected one symmetry tolerance assignment.' }
+            if ($assignments[0].Right.Extent.Text -cne '[Math]::Max(1.0, 2 / $scale)') {
+                throw "Unexpected symmetry tolerance expression: $($assignments[0].Right.Extent.Text)"
+            }
+            $scaleAssignments = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                $node.Left.VariablePath.UserPath -ceq 'scale'
+            }, $true))
+            if ($scaleAssignments.Count -ne 1) { throw 'Expected one scale assignment.' }
+            if ($scaleAssignments[0].Extent.StartOffset -ge $assignments[0].Extent.StartOffset) {
+                throw 'The scale must be resolved before the symmetry tolerance.'
+            }
+            $scale = 1.5
+            $tolerance = [scriptblock]::Create(
+                '$scale = 1.5; $presenterChromeSymmetryToleranceDip = ' +
+                $assignments[0].Right.Extent.Text +
+                '; [double]$presenterChromeSymmetryToleranceDip').Invoke()[0]
+            if ([Math]::Abs(1.33) -gt $tolerance) { throw '1.33 DIP must pass at scale 1.5.' }
+            if ([Math]::Abs(2.1) -le $tolerance) { throw '2.1 DIP must fail at scale 1.5.' }
+            'RESULT=PASS'
+            """);
+        Assert.True(astRun.ExitCode == 0, $"S-197-a AST probe failed: {astRun.Output}\n{astRun.Error}");
+        Assert.Contains("RESULT=PASS", astRun.Output, StringComparison.Ordinal);
+
+        var source = File.ReadAllText(Path.Combine(
+            HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
+        var mutantSource = source.Replace(
+            "$presenterChromeSymmetryToleranceDip = [Math]::Max(1.0, 2 / $scale)",
+            "$presenterChromeSymmetryToleranceDip = 3.0",
+            StringComparison.Ordinal);
+        var mutantPath = Path.Combine(Path.GetTempPath(), $"PodWin-SessionFlyoutFit-{Guid.NewGuid():N}.ps1");
+        try
+        {
+            File.WriteAllText(mutantPath, mutantSource);
+            var mutant = await RunExtractedHarnessFunctionsAsync(
+                ["Assert-SessionFlyoutContentWidth"],
+                """
+                Add-Type -Namespace PodWinSmoke -Name FlyoutDpi -MemberDefinition 'public static uint GetDpiForWindow(System.IntPtr window) { return 144; }'
+                $process = [pscustomobject]@{ MainWindowHandle = [IntPtr]::Zero }
+                function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+                $presenterLeft = 100 * 1.5
+                $contentLeft = $presenterLeft + 18 * 1.5
+                $contentRight = $contentLeft + 420 * 1.5
+                $presenterRight = $contentRight + 20.5 * 1.5
+                $pickerRight = $contentLeft + 420 * 1.5
+                $rects = @{
+                    SessionFlyout = [pscustomobject]@{ Left = $presenterLeft; Right = $presenterRight; Width = $presenterRight - $presenterLeft }
+                    SessionFlyoutScroll = [pscustomobject]@{ Left = $contentLeft; Right = $contentRight; Width = $contentRight - $contentLeft }
+                    SessionPicker = [pscustomobject]@{ Left = $contentLeft; Right = $pickerRight; Width = $pickerRight - $contentLeft }
+                }
+                function Find-VisibleSessionFlyoutElement([string] $AutomationId) {
+                    [pscustomobject]@{ Current = [pscustomobject]@{ BoundingRectangle = $rects[$AutomationId] } }
+                }
+                try { Assert-SessionFlyoutContentWidth 'Mutant'; 'RESULT=PASS' } catch { "RESULT=THROW $($_.Exception.Message)" }
+                """,
+                harnessPath: mutantPath);
+            Assert.DoesNotContain("RESULT=PASS", mutant.Output, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(mutantPath);
+        }
     }
 
     [Fact]
@@ -1305,13 +1407,19 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Contains("$rightDeltaDip -gt 1", alignment, StringComparison.Ordinal);
         Assert.Contains("$leftDeltaDip -gt 1", alignment, StringComparison.Ordinal);
-        Assert.Contains("$sortRect.Right - $refreshRect.Right", alignment, StringComparison.Ordinal);
+        Assert.Contains("$heightDeltaDip -gt 1", alignment, StringComparison.Ordinal);
+        Assert.Contains("$comboBoxAutomationInsetDip = 4", alignment, StringComparison.Ordinal);
+        Assert.Contains("$visibleSortRect.Right - $refreshRect.Right", alignment, StringComparison.Ordinal);
+        Assert.Contains("$visibleSortRect.Height - $refreshRect.Height", alignment, StringComparison.Ordinal);
         Assert.Contains("$runningRect.Left - $filterRect.Left", alignment, StringComparison.Ordinal);
         var largeInventory = FunctionBody(source, "function Assert-LargeInventory {");
         Assert.Contains("if ($MinimumSize) {\n        foreach ($toolbarTheme in 'Light', 'Dark') {",
             largeInventory, StringComparison.Ordinal);
-        Assert.Contains("Assert-ContainerToolbarAlignment $toolbarTheme", largeInventory,
+        Assert.Contains("$toolbarResult = Assert-ContainerToolbarAlignment $toolbarTheme", largeInventory,
             StringComparison.Ordinal);
+        Assert.Contains("if ($toolbarResult.Failed) {", largeInventory, StringComparison.Ordinal);
+        Assert.Contains("The $toolbarTheme LargeInventory Containers toolbar failed",
+            largeInventory, StringComparison.Ordinal);
         Assert.Contains("Set-DialogAppearance 'Light'", largeInventory, StringComparison.Ordinal);
         Assert.Equal(1, source.Split("Assert-ContainerToolbarAlignment $toolbarTheme").Length - 1);
     }
@@ -1453,8 +1561,10 @@ public sealed partial class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(5, Regex.Count(
+        Assert.Equal(6, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
+        var humanTrial = FunctionBody(source, "function Open-HumanSandboxTrialConsent {");
+        Assert.Contains("Find-RowByText $imageList 'smoke'", humanTrial, StringComparison.Ordinal);
         var openTagDialog = FunctionBody(source, "function Open-ImageTagDialog(");
         Assert.Contains("foreach ($item in Get-RealizedListItems $imageList)", openTagDialog,
             StringComparison.Ordinal);
@@ -1549,10 +1659,22 @@ public sealed partial class NativeSmokeRuntimeTests
         var rechecked = element.LastIndexOf("Get-ViewportChain $Element", StringComparison.Ordinal);
         Assert.True(firstChain >= 0 && scrolled > firstChain && rechecked > scrolled,
             "Measure-Reachability must bound the element before and again after ScrollIntoView.");
-        Assert.Equal(2, element.Split("$viewportRect = $chain.Rect").Length - 1);
-        Assert.Equal(2, element.Split("(Test-RectInside $bounds $viewportRect)").Length - 1);
-        Assert.Contains("$reachable = (-not $current.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)", element, StringComparison.Ordinal);
-        Assert.Contains("$reachable = (-not $now.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)", element, StringComparison.Ordinal);
+        Assert.Contains("$settled = Wait-ReachabilityToSettle", element, StringComparison.Ordinal);
+        Assert.Contains("$reachable = $settled.Reachable", element, StringComparison.Ordinal);
+        Assert.Contains("$current = $snapshot.Current", element, StringComparison.Ordinal);
+        Assert.Contains("$current.AutomationId, $current.Name", element, StringComparison.Ordinal);
+        Assert.Contains("$now = $Element.Current", element, StringComparison.Ordinal);
+        Assert.DoesNotContain("Start-Sleep -Milliseconds 150", element, StringComparison.Ordinal);
+        var settle = FunctionBody(source, "function Wait-ReachabilityToSettle(");
+        Assert.Contains("$deadline = [DateTime]::UtcNow.AddSeconds(1.5)", settle, StringComparison.Ordinal);
+        Assert.Contains("Start-Sleep -Milliseconds 100", settle, StringComparison.Ordinal);
+        Assert.Contains("$stableCount -ge 2", settle, StringComparison.Ordinal);
+        Assert.Contains("$previousBounds.Equals($bounds)", settle, StringComparison.Ordinal);
+        Assert.Contains("(Test-RectInside $bounds $snapshot.Viewport)", settle, StringComparison.Ordinal);
+        Assert.Contains("$stableCount = 0", settle, StringComparison.Ordinal);
+        Assert.Contains("$previousBounds = $null", settle, StringComparison.Ordinal);
+        Assert.Contains("Reachable = $false", settle, StringComparison.Ordinal);
+        Assert.DoesNotContain("AddSeconds(30)", settle, StringComparison.Ordinal);
         var rectInside = FunctionBody(source, "function Test-RectInside(");
         Assert.Contains("-not $Inner.IsEmpty -and $Inner.Width -gt 0 -and $Inner.Height -gt 0 -and", rectInside, StringComparison.Ordinal);
         Assert.Contains("$Inner.Left -ge $Outer.Left - 1 -and $Inner.Top -ge $Outer.Top - 1 -and", rectInside, StringComparison.Ordinal);
@@ -1636,6 +1758,269 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("[Console]::Error.WriteLine(\"ControlReachabilityFailed; $Destination ($State); $failure\")", reach, StringComparison.Ordinal);
         Assert.Contains("throw \"$Destination ($State) has $($failures.Count) interactive control(s) clipped, zero-size, unreadable, or unreachable at the minimum window size.\"",
             reach, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MinimumSizeReachabilityRequiresTwoStablePostScrollSamples()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-RectInside", "Wait-ReachabilityToSettle"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $viewport = [System.Windows.Rect]::new(0, 0, 100, 100)
+
+            $moving = @(
+                [pscustomobject]@{ IsOffscreen = $true; Bounds = [System.Windows.Rect]::new(120, 20, 20, 20); Viewport = $viewport },
+                [pscustomobject]@{ IsOffscreen = $false; Bounds = [System.Windows.Rect]::new(10, 20, 20, 20); Viewport = $viewport },
+                [pscustomobject]@{ IsOffscreen = $false; Bounds = [System.Windows.Rect]::new(12, 20, 20, 20); Viewport = $viewport },
+                [pscustomobject]@{ IsOffscreen = $false; Bounds = [System.Windows.Rect]::new(12, 20, 20, 20); Viewport = $viewport }
+            )
+            $script:movingIndex = 0
+            $movingResult = Wait-ReachabilityToSettle {
+                $sample = $moving[$script:movingIndex]
+                $script:movingIndex++
+                $sample
+            }
+
+            $settled = [pscustomobject]@{
+                IsOffscreen = $false
+                Bounds = [System.Windows.Rect]::new(20, 20, 20, 20)
+                Viewport = $viewport
+            }
+            $settledResult = Wait-ReachabilityToSettle { $settled }
+
+            $reachable = [pscustomobject]@{
+                IsOffscreen = $false
+                Bounds = [System.Windows.Rect]::new(30, 20, 20, 20)
+                Viewport = $viewport
+            }
+            $offscreen = [pscustomobject]@{
+                IsOffscreen = $true
+                Bounds = [System.Windows.Rect]::new(120, 20, 20, 20)
+                Viewport = $viewport
+            }
+            $interrupted = @($reachable, $offscreen, $reachable, $offscreen)
+            $script:interruptedIndex = 0
+            $interruptedResult = Wait-ReachabilityToSettle {
+                $index = [Math]::Min($script:interruptedIndex, $interrupted.Count - 1)
+                $script:interruptedIndex++
+                $interrupted[$index]
+            }
+
+            $stopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+            $script:neverIndex = 0
+            $neverResult = Wait-ReachabilityToSettle {
+                $script:neverIndex++
+                [pscustomobject]@{
+                    IsOffscreen = $false
+                    Bounds = [System.Windows.Rect]::new($script:neverIndex, 20, 20, 20)
+                    Viewport = $viewport
+                }
+            }
+            $stopwatch.Stop()
+
+            [pscustomobject]@{
+                Moving = $movingResult.Reachable
+                Settled = $settledResult.Reachable
+                Interrupted = $interruptedResult.Reachable
+                Never = $neverResult.Reachable
+                NeverElapsedMilliseconds = $stopwatch.ElapsedMilliseconds
+            } | ConvertTo-Json -Compress
+            """,
+            completionBound: TimeSpan.FromSeconds(10));
+
+        Assert.True(run.ExitCode == 0, $"Minimum-size reachability probe failed:\n{run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.True(document.RootElement.GetProperty("Moving").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("Settled").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("Interrupted").GetBoolean());
+        Assert.False(document.RootElement.GetProperty("Never").GetBoolean());
+        var elapsed = document.RootElement.GetProperty("NeverElapsedMilliseconds").GetInt32();
+        Assert.InRange(elapsed, 1400, 2500);
+    }
+
+    [Fact]
+    public async Task MinimumSizeReachabilityWalksNestedScrollItemAncestorsWhileUnreachable()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-RectInside", "Wait-ReachabilityToSettle", "Measure-Reachability"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $source = (Get-Command Measure-Reachability -CommandType Function).ScriptBlock.Ast.Extent.Text
+            $source = $source.Replace(
+                '[System.Windows.Automation.Automation]::Compare($target, $window)',
+                '(Test-AutomationSame $target $window)')
+            $source = $source.Replace(
+                '[System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($target)',
+                'Get-ControlParent $target')
+            $source = $source.Replace(
+                '[System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($Element)',
+                'Get-ControlParent $Element')
+
+            function Test-AutomationSame($Left, $Right) {
+                [object]::ReferenceEquals($Left, $Right)
+            }
+            function Get-ControlParent($Element) {
+                $Element.Parent
+            }
+            function Wait-ReachabilityToSettle([scriptblock] $ReadSnapshot) {
+                $snapshot = & $ReadSnapshot
+                [pscustomobject]@{
+                    Reachable = (-not $snapshot.IsOffscreen) -and
+                        (Test-RectInside $snapshot.Bounds $snapshot.Viewport)
+                    Snapshot = $snapshot
+                }
+            }
+
+            . ([scriptblock]::Create($source))
+
+            $viewport = [System.Windows.Rect]::new(0, 0, 100, 100)
+            $offscreenBounds = [System.Windows.Rect]::new(120, 20, 20, 20)
+            $reachableBounds = [System.Windows.Rect]::new(10, 20, 20, 20)
+            $script:chainReads = 0
+            $script:scrollTargets = [System.Collections.Generic.List[string]]::new()
+            $viewer = [pscustomobject]@{}
+            $viewer | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                param($Pattern, [ref] $PatternValue)
+                $false
+            }
+            function Get-ViewportChain($Element) {
+                $script:chainReads++
+                [pscustomobject]@{ Rect = $viewport; Viewers = @($viewer) }
+            }
+
+            $current = [pscustomobject]@{
+                IsEnabled = $true
+                IsOffscreen = $true
+                BoundingRectangle = $offscreenBounds
+                ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.ListItem' }
+                AutomationId = 'Nested'
+                Name = 'Nested item'
+                ClassName = 'ListItem'
+            }
+            $window = [pscustomobject]@{
+                Parent = $null
+                Current = [pscustomobject]@{ BoundingRectangle = $viewport }
+            }
+            $outer = [pscustomobject]@{ Name = 'outer'; Parent = $window }
+            $inner = [pscustomobject]@{ Name = 'inner'; Parent = $outer }
+            $element = [pscustomobject]@{ Current = $current; Parent = $inner }
+
+            $element | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                param($Pattern, [ref] $PatternValue)
+                $false
+            }
+            foreach ($item in @($inner, $outer)) {
+                $item | Add-Member -MemberType NoteProperty -Name MakesReachable -Value ($item -eq $outer)
+                $item | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                    param($Pattern, [ref] $PatternValue)
+                    $PatternValue.Value = $this
+                    $true
+                }
+                $item | Add-Member -MemberType ScriptMethod -Name ScrollIntoView -Value {
+                    $script:scrollTargets.Add($this.Name)
+                    if ($this.MakesReachable) {
+                        $current.IsOffscreen = $false
+                        $current.BoundingRectangle = $reachableBounds
+                    }
+                }
+            }
+
+            $scrolled = [System.Collections.Generic.List[object]]::new()
+            $scrolledCount = [ref] 0
+            $result = Measure-Reachability $element 'Settings' 'minimum-size' $scrolled $scrolledCount
+            [pscustomobject]@{
+                Outcome = $result.Outcome
+                ScrollTargets = @($script:scrollTargets)
+                ScrolledCount = $scrolledCount.Value
+                ChainReads = $script:chainReads
+            } | ConvertTo-Json -Compress
+            """,
+            completionBound: TimeSpan.FromSeconds(10));
+
+        Assert.True(run.ExitCode == 0, $"Nested reachability probe failed:\n{run.Output}\n{run.Error}");
+        var json = run.Output.Trim().Split('\n', StringSplitOptions.RemoveEmptyEntries).Last();
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal("checked", document.RootElement.GetProperty("Outcome").GetString());
+        Assert.Equal(["inner", "outer"], document.RootElement.GetProperty("ScrollTargets")
+            .EnumerateArray().Select(target => target.GetString()));
+        Assert.Equal(2, document.RootElement.GetProperty("ScrolledCount").GetInt32());
+        Assert.Equal(3, document.RootElement.GetProperty("ChainReads").GetInt32());
+    }
+
+    [Fact]
+    public async Task MinimumSizeReachabilityDoesNotSettleWithoutScrolling()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Test-RectInside", "Wait-ReachabilityToSettle", "Measure-Reachability"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:settleCalls = 0
+            $script:chainReads = 0
+            $viewport = [System.Windows.Rect]::new(0, 0, 100, 100)
+            $window = [pscustomobject]@{
+                Current = [pscustomobject]@{ BoundingRectangle = $viewport }
+            }
+
+            function Get-ViewportChain($Element) {
+                $script:chainReads++
+                [pscustomobject]@{ Rect = $viewport; Viewers = @() }
+            }
+            function Wait-ReachabilityToSettle([scriptblock] $ReadSnapshot) {
+                $script:settleCalls++
+                $snapshot = & $ReadSnapshot
+                [pscustomobject]@{
+                    Reachable = (-not $snapshot.IsOffscreen) -and
+                        (Test-RectInside $snapshot.Bounds $snapshot.Viewport)
+                    Snapshot = $snapshot
+                }
+            }
+
+            $element = [pscustomobject]@{
+                Parent = $null
+                Current = [pscustomobject]@{
+                    IsEnabled = $true
+                    IsOffscreen = $false
+                    BoundingRectangle = [System.Windows.Rect]::new(10, 20, 20, 20)
+                    ControlType = [pscustomobject]@{ ProgrammaticName = 'ControlType.Button' }
+                    AutomationId = 'Reachable'
+                    Name = 'Reachable'
+                    ClassName = 'Button'
+                }
+            }
+            $element | Add-Member -MemberType ScriptMethod -Name TryGetCurrentPattern -Value {
+                param($Pattern, [ref] $PatternValue)
+                $false
+            }
+            $scrolled = [System.Collections.Generic.List[object]]::new()
+            $scrolledCount = [ref] 0
+            $reachableResult = Measure-Reachability $element 'Settings' 'minimum-size' $scrolled $scrolledCount
+
+            $reachableChainReads = $script:chainReads
+            $script:chainReads = 0
+            $element.Current.IsOffscreen = $true
+            $element.Current.BoundingRectangle = [System.Windows.Rect]::new(120, 20, 20, 20)
+            $unreachableResult = Measure-Reachability $element 'Settings' 'minimum-size' $scrolled $scrolledCount
+
+            [pscustomobject]@{
+                ReachableOutcome = $reachableResult.Outcome
+                ReachableChainReads = $reachableChainReads
+                UnreachableOutcome = $unreachableResult.Outcome
+                UnreachableChainReads = $script:chainReads
+                SettleCalls = $script:settleCalls
+                ScrolledCount = $scrolledCount.Value
+            } | ConvertTo-Json -Compress
+            """,
+            completionBound: TimeSpan.FromSeconds(10));
+
+        Assert.True(run.ExitCode == 0, $"No-scroll reachability probe failed:\n{run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        Assert.Equal("checked", document.RootElement.GetProperty("ReachableOutcome").GetString());
+        Assert.Equal(1, document.RootElement.GetProperty("ReachableChainReads").GetInt32());
+        Assert.Equal("failed", document.RootElement.GetProperty("UnreachableOutcome").GetString());
+        Assert.Equal(1, document.RootElement.GetProperty("UnreachableChainReads").GetInt32());
+        Assert.Equal(0, document.RootElement.GetProperty("SettleCalls").GetInt32());
+        Assert.Equal(0, document.RootElement.GetProperty("ScrolledCount").GetInt32());
     }
 
     [Fact]

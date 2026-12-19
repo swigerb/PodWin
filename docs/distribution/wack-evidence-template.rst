@@ -11,7 +11,7 @@ sign in to Partner Center, or handle Store credentials.
 
 Passing WACK is not certification assurance. Store certification runs further
 checks and can still fail. Copy the table into the release tracking issue and
-fill it in there; for 1.5.0 use #309. Keep this file unchanged. Do not attach
+fill it in there for the release. Keep this file unchanged. Do not attach
 raw reports that contain identifying paths or account names.
 
 Results

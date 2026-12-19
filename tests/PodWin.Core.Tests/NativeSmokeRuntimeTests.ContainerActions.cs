@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -47,6 +48,50 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void ContainerActionsUseAQualifiedNativeSmokeContextWithoutChangingTheRealGate()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ContainerActionsArgument]);
+        var method = typeof(NativeSmokeRuntime).GetMethod(
+            "ContainerActionsCapabilityContext",
+            BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.NotNull(method);
+        var context = Assert.IsType<RuntimeCapabilityContext>(
+            method.Invoke(fake, [RuntimeChannel.Direct]));
+
+        Assert.Equal(
+            new RuntimeCapabilityContext(
+                "3.0.4", "3.0.4", "3.0.3", 26300,
+                RuntimeArchitecture.X64, RuntimeChannel.Direct),
+            context);
+        Assert.True(RuntimeCapabilities.Evaluate(
+            context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+
+        var hosted = new RuntimeCapabilityContext(
+            "3.0.4", "3.0.4", "3.0.3", 26100,
+            RuntimeArchitecture.X64, RuntimeChannel.Direct);
+        Assert.False(RuntimeCapabilities.Evaluate(
+            hosted, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable);
+
+        var source = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs")
+            .ReplaceLineEndings("\n");
+        var start = source.IndexOf(
+            "private RuntimeCapabilityContext ContainerCapabilityContext()",
+            StringComparison.Ordinal);
+        var end = source.IndexOf(
+            "private ImageTagViewModel CreateImageTagViewModel(",
+            start,
+            StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var methodBody = source[start..end];
+        Assert.Contains(
+            "#if PODWIN_UI_SMOKE\n        _ = viewModel;\n        return NativeSmokeRuntime.Instance.ContainerActionsCapabilityContext(",
+            methodBody,
+            StringComparison.Ordinal);
+        Assert.Contains("#else\n        return new(", methodBody, StringComparison.Ordinal);
+        Assert.Contains("#endif", methodBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ContainerActionNativeJourneyCancelsStopAndDeleteWithDefaultOffOptions()
     {
         var script = HarnessSource.ReadSource()
@@ -60,6 +105,34 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("Save-HoverTooltipScreenshot 'container-delete-confirm-dark'", script,
             StringComparison.Ordinal);
         Assert.Contains("zero container mutations", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContainerActionsStatusUsesTheLocalizedResourcePattern()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+        ["Assert-ContainerActions"],
+        """
+        $function = (Get-Command Assert-ContainerActions).ScriptBlock.Ast
+        $calls = @($function.FindAll({
+            param($node)
+            $node -is [System.Management.Automation.Language.CommandAst] -and
+                $node.GetCommandName() -ceq 'Assert-SessionStatusName'
+        }, $true))
+        if ($calls.Count -ne 1) {
+            throw "Expected one container-actions status assertion; found $($calls.Count)."
+        }
+        $argument = $calls[0].CommandElements[1]
+        if ($argument -is [System.Management.Automation.Language.StringConstantExpressionAst]) {
+            throw 'The container-actions status assertion must not use a literal.'
+        }
+        if (-not $argument.Extent.Text.Contains("Get-ResourceValue 'SessionStatusConnected'") -or
+            -not $argument.Extent.Text.Contains('Get-ExpectedUiText')) {
+            throw "Container-actions status is not resource-derived: $($argument.Extent.Text)"
+        }
+        """);
+
+        Assert.True(run.ExitCode == 0, $"Container-actions localized status failed: {run.Output}\n{run.Error}");
     }
 
     [Fact]

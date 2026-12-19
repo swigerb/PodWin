@@ -225,10 +225,14 @@ public sealed class NativeRuntimeSandboxRowTests
         Assert.InRange(start, 0, source.Length - 1);
         var end = source.IndexOf("\n    private ", start + 1, StringComparison.Ordinal);
         var method = end < 0 ? source[start..] : source[start..end];
+        var releaseStart = method.IndexOf("#else", StringComparison.Ordinal) + "#else".Length;
+        var releaseEnd = method.IndexOf("#endif", releaseStart, StringComparison.Ordinal);
+        Assert.True(releaseStart >= "#else".Length && releaseEnd > releaseStart);
+        var release = method[releaseStart..releaseEnd];
 
         Assert.Equal(
-            "private RuntimeCapabilityContext ContainerCapabilityContext() => new( viewModel.Environment?.ClientVersion, viewModel.NativeRuntime.VersionFor(viewModel.Environment, AppServices.DistributionChannel), \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), AppServices.DistributionChannel);",
-            Regex.Replace(method, @"\s+", " ").Trim());
+            "return new( viewModel.Environment?.ClientVersion, viewModel.NativeRuntime.VersionFor( viewModel.Environment, AppServices.DistributionChannel), \"3.0.3\", Environment.OSVersion.Version.Build, HostArchitecture.Current(), AppServices.DistributionChannel);",
+            Regex.Replace(release, @"\s+", " ").Trim());
     }
 
     [Fact]

@@ -122,6 +122,19 @@ public sealed partial class NativeSmokeRuntimeTests
             "Hashtable="
         },
         {
+            "raw focused-element name through a literal hashtable key",
+            """
+            function Probe-RawFocusedElementHashtable {
+                $fit = { param($Text) $Text }
+                $focusedRawHashtable = [System.Windows.Automation.AutomationElement]::FocusedElement
+                $state = @{ FocusedElement = & $fit $focusedRawHashtable.Current.Name }
+                Write-Host "RawFocusedElement=$($state['FocusedElement'])"
+            }
+            """,
+            "Probe-RawFocusedElementHashtable",
+            "RawFocusedElement="
+        },
+        {
             "loop-variable flow",
             """
             function Probe-LoopFlow {
@@ -511,6 +524,342 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     };
 
+    public static TheoryData<string, string, string, string> FocusedElementDiagnosticAuditSourceEvasions => new()
+    {
+        {
+            "concatenated dynamic static member",
+            """
+            function Probe-ConcatenatedDynamicStaticMember {
+                $focusedDynamic = [System.Windows.Automation.AutomationElement]::('Focused'+'Element')
+                Write-Host "ConcatenatedDynamic=$($focusedDynamic.Current.Name)"
+            }
+            """,
+            "Probe-ConcatenatedDynamicStaticMember",
+            "ConcatenatedDynamic="
+        },
+        {
+            "formatted dynamic static member",
+            """
+            function Probe-FormattedDynamicStaticMember {
+                $focusedDynamic = [System.Windows.Automation.AutomationElement]::('{0}Element' -f 'Focused')
+                Write-Host "FormattedDynamic=$($focusedDynamic.Current.Name)"
+            }
+            """,
+            "Probe-FormattedDynamicStaticMember",
+            "FormattedDynamic="
+        },
+        {
+            "variable dynamic static member",
+            """
+            function Probe-VariableDynamicStaticMember {
+                $m='Focused'+'Element'
+                $focusedDynamic = [System.Windows.Automation.AutomationElement]::$m
+                Write-Host "VariableDynamic=$($focusedDynamic.Current.Name)"
+            }
+            """,
+            "Probe-VariableDynamicStaticMember",
+            "VariableDynamic="
+        },
+        {
+            "single-quoted static member",
+            """
+            function Probe-SingleQuotedStaticMember {
+                Write-Host "SingleQuoted=$([System.Windows.Automation.AutomationElement]::'FocusedElement'.Current.Name)"
+            }
+            """,
+            "Probe-SingleQuotedStaticMember",
+            "SingleQuoted="
+        },
+        {
+            "double-quoted static member",
+            """
+            function Probe-DoubleQuotedStaticMember {
+                Write-Host "DoubleQuoted=$([System.Windows.Automation.AutomationElement]::"FocusedElement".Current.Name)"
+            }
+            """,
+            "Probe-DoubleQuotedStaticMember",
+            "DoubleQuoted="
+        },
+        {
+            "variable static member",
+            """
+            function Probe-VariableStaticMember {
+                $member = 'FocusedElement'
+                $focusedVariableMember = [System.Windows.Automation.AutomationElement]::$member
+                Write-Host "VariableMember=$($focusedVariableMember.Current.Name)"
+            }
+            """,
+            "Probe-VariableStaticMember",
+            "VariableMember="
+        },
+        {
+            "focused element read through fit scriptblock",
+            """
+            function Probe-FitScriptBlock {
+                $fit = { param($Text) [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name }
+                Write-Host "FitScriptBlock=$(& $fit 'x')"
+            }
+            """,
+            "Probe-FitScriptBlock",
+            "FitScriptBlock="
+        },
+        {
+            "reflection member lookup",
+            """
+            function Probe-ReflectionMemberLookup {
+                $focusedReflection = [System.Windows.Automation.AutomationElement].GetProperty(
+                    'FocusedElement').GetValue($null)
+                Write-Host "ReflectionMember=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ReflectionMemberLookup",
+            "ReflectionMember="
+        },
+        {
+            "reflection method lookup",
+            """
+            function Probe-ReflectionMethodLookup {
+                $focusedMethod = [System.Windows.Automation.AutomationElement].GetMethod(
+                    'get_FocusedElement').Invoke($null, $null)
+                Write-Host "ReflectionMethod=$($focusedMethod.Current.Name)"
+            }
+            """,
+            "Probe-ReflectionMethodLookup",
+            "ReflectionMethod="
+        },
+        {
+            "variable-held type dynamic static member",
+            """
+            function Probe-HeldTypeDynamicMember {
+                $type = [System.Windows.Automation.AutomationElement]
+                $m = 'Focused' + 'Element'
+                $focusedHeld = $type::$m
+                Write-Host "HeldTypeDynamic=$($focusedHeld.Current.Name)"
+            }
+            """,
+            "Probe-HeldTypeDynamicMember",
+            "HeldTypeDynamic="
+        },
+        {
+            "variable-held type reflection lookup",
+            """
+            function Probe-HeldTypeReflection {
+                $type = [System.Windows.Automation.AutomationElement]
+                $focusedHeld = $type.GetProperty('FocusedElement').GetValue($null)
+                Write-Host "HeldTypeReflection=$($focusedHeld.Current.Name)"
+            }
+            """,
+            "Probe-HeldTypeReflection",
+            "HeldTypeReflection="
+        },
+        {
+            "branch-merged parameter dependency through a return",
+            """
+            function Get-BranchDependencyValue($Detail, $Flag) {
+                if ($Flag) { $value = $Detail } else { $value = 'none' }
+                return $value
+            }
+            function Probe-BranchDependency {
+                $focusedBranch = [System.Windows.Automation.AutomationElement]::FocusedElement
+                Write-Host "BranchDependency=$(Get-BranchDependencyValue $focusedBranch.Current.Name $true)"
+            }
+            """,
+            "Probe-BranchDependency",
+            "BranchDependency="
+        },
+        {
+            "escaped constant static member",
+            """
+            function Probe-EscapedStaticMember {
+                $focusedEscaped = [System.Windows.Automation.AutomationElement]::"Focused`Element"
+                Write-Host "EscapedStatic=$($focusedEscaped.Current.Name)"
+            }
+            """,
+            "Probe-EscapedStaticMember",
+            "EscapedStatic="
+        },
+        {
+            "runtime-built instance method name",
+            """
+            function Probe-InstanceDynamicMethod {
+                $type = [System.Windows.Automation.AutomationElement]
+                $lookup = 'Get' + 'Property'
+                $focusedInstance = $type.$lookup('Focused' + 'Element').GetValue($null)
+                Write-Host "InstanceDynamic=$($focusedInstance.Current.Name)"
+            }
+            """,
+            "Probe-InstanceDynamicMethod",
+            "InstanceDynamic="
+        },
+        {
+            "computed GetMethod name",
+            """
+            function Probe-ComputedGetMethod {
+                $type = [System.Windows.Automation.AutomationElement]
+                $accessor = 'get_' + 'Focused' + 'Element'
+                $focusedMethod = $type.GetMethod($accessor).Invoke($null, $null)
+                Write-Host "ComputedGetMethod=$($focusedMethod.Current.Name)"
+            }
+            """,
+            "Probe-ComputedGetMethod",
+            "ComputedGetMethod="
+        },
+        {
+            "runtime reflection extension lookup",
+            """
+            function Probe-RuntimeReflectionLookup {
+                $type = [System.Windows.Automation.AutomationElement]
+                $name = 'Focused' + 'Element'
+                $focusedRuntime = $type.GetRuntimeProperty($name).GetValue($null)
+                Write-Host "RuntimeReflection=$($focusedRuntime.Current.Name)"
+            }
+            """,
+            "Probe-RuntimeReflectionLookup",
+            "RuntimeReflection="
+        },
+        {
+            "InvokeMember with a computed flag set",
+            """
+            function Probe-ComputedInvokeMember {
+                $type = [System.Windows.Automation.AutomationElement]
+                $name = 'Focused' + 'Element'
+                $flags = 'Static,Public,' + 'Get' + 'Property'
+                $focusedInvoke = $type.InvokeMember($name, $flags, $null, $null, $null)
+                Write-Host "ComputedInvoke=$($focusedInvoke.Current.Name)"
+            }
+            """,
+            "Probe-ComputedInvokeMember",
+            "ComputedInvoke="
+        },
+        {
+            "reflection property enumeration",
+            """
+            function Probe-PropertyEnumeration {
+                $type = [System.Windows.Automation.AutomationElement]
+                $name = 'Focused' + 'Element'
+                $focusedEnum = $type.GetProperties() | Where-Object Name -eq $name | ForEach-Object { $_.GetValue($null) }
+                Write-Host "PropertyEnumeration=$($focusedEnum.Current.Name)"
+            }
+            """,
+            "Probe-PropertyEnumeration",
+            "PropertyEnumeration="
+        },
+        {
+            "declared property lookup",
+            """
+            function Probe-DeclaredPropertyLookup {
+                $type = [System.Windows.Automation.AutomationElement]
+                $name = 'Focused' + 'Element'
+                $focusedDeclared = $type.GetDeclaredProperty($name).GetValue($null)
+                Write-Host "DeclaredProperty=$($focusedDeclared.Current.Name)"
+            }
+            """,
+            "Probe-DeclaredPropertyLookup",
+            "DeclaredProperty="
+        },
+        {
+            "escaped constant static member on a held type",
+            """
+            function Probe-HeldTypeEscapedMember {
+                $type = [System.Windows.Automation.AutomationElement]
+                $focusedHeldEscaped = $type::"Focused`Element"
+                Write-Host "HeldTypeEscaped=$($focusedHeldEscaped.Current.Name)"
+            }
+            """,
+            "Probe-HeldTypeEscapedMember",
+            "HeldTypeEscaped="
+        },
+        {
+            "PSObject method lookup",
+            """
+            function Probe-PSObjectMethodLookup {
+                $focusedPsObject = [System.Windows.Automation.AutomationElement].PSObject.Methods['Get' + 'Property'].Invoke('Focused' + 'Element').GetValue($null)
+                Write-Host "PSObjectLookup=$($focusedPsObject.Current.Name)"
+            }
+            """,
+            "Probe-PSObjectMethodLookup",
+            "PSObjectLookup="
+        },
+        {
+            "ForEach method lookup",
+            """
+            function Probe-ForEachMethodLookup {
+                $focusedForEach = ([System.Windows.Automation.AutomationElement]).ForEach('Get' + 'Property', 'Focused' + 'Element')
+                Write-Host "ForEachLookup=$($focusedForEach.Current.Name)"
+            }
+            """,
+            "Probe-ForEachMethodLookup",
+            "ForEachLookup="
+        },
+        {
+            "reflection field lookup",
+            """
+            function Probe-ReflectionFieldLookup {
+                $focusedReflection = [System.Windows.Automation.AutomationElement].GetField(
+                    'FocusedElement').GetValue($null)
+                Write-Host "ReflectionField=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ReflectionFieldLookup",
+            "ReflectionField="
+        },
+        {
+            "reflection invoke member",
+            """
+            function Probe-ReflectionInvokeMember {
+                $focusedReflection = [System.Windows.Automation.AutomationElement].InvokeMember(
+                    'FocusedElement', [System.Reflection.BindingFlags]::Static -bor
+                        [System.Reflection.BindingFlags]::GetProperty,
+                    $null, $null, $null)
+                Write-Host "ReflectionInvoke=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ReflectionInvokeMember",
+            "ReflectionInvoke="
+        },
+        {
+            "computed reflection property name",
+            """
+            function Probe-ComputedReflectionPropertyName {
+                $name = 'Focused'+'Element'
+                $focusedReflection = [System.Windows.Automation.AutomationElement].GetProperty(
+                    $name).GetValue($null)
+                Write-Host "ComputedReflectionProperty=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ComputedReflectionPropertyName",
+            "ComputedReflectionProperty="
+        },
+        {
+            "computed reflection field name",
+            """
+            function Probe-ComputedReflectionFieldName {
+                $name = '{0}Element' -f 'Focused'
+                $focusedReflection = [System.Windows.Automation.AutomationElement].GetField(
+                    $name).GetValue($null)
+                Write-Host "ComputedReflectionField=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ComputedReflectionFieldName",
+            "ComputedReflectionField="
+        },
+        {
+            "computed reflection invoke name",
+            """
+            function Probe-ComputedReflectionInvokeName {
+                $name = 'Focused'+'Element'
+                $focusedReflection = [System.Windows.Automation.AutomationElement].InvokeMember(
+                    $name, [System.Reflection.BindingFlags]::Static -bor
+                        [System.Reflection.BindingFlags]::GetProperty,
+                    $null, $null, $null)
+                Write-Host "ComputedReflectionInvoke=$($focusedReflection.Current.Name)"
+            }
+            """,
+            "Probe-ComputedReflectionInvokeName",
+            "ComputedReflectionInvoke="
+        }
+    };
+
     public static TheoryData<string, string> FocusedElementDiagnosticAuditSafeForms => new()
     {
         {
@@ -607,6 +956,71 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     };
 
+    private static readonly Lazy<Task<(int ExitCode, string Output, string Error)>> sourceEvasionRun = new(() =>
+        RunFocusedElementDiagnosticAuditAsync(string.Join(
+            Environment.NewLine,
+            FocusedElementDiagnosticAuditSourceEvasions.Select(row => (string)row[1]!))));
+
+    [Theory]
+    [MemberData(nameof(FocusedElementDiagnosticAuditSourceEvasions))]
+    public async Task FocusedElementDiagnosticAuditRejectsSourceEvasion(
+        string name, string source, string scope, string sink)
+    {
+        // Every row declares a unique Probe-* scope, so one audit of the combined source attributes each finding to its row.
+        Assert.Single(
+            FocusedElementDiagnosticAuditSourceEvasions, row => (string)row[2]! == scope);
+        Assert.Contains(scope, source, StringComparison.Ordinal);
+        var run = await sourceEvasionRun.Value;
+
+        Assert.True(run.ExitCode == 0, $"{name}: focused-element audit failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(finding => finding.GetString()!).ToArray();
+        Assert.Contains(findings, finding =>
+            finding.Contains(scope, StringComparison.Ordinal) &&
+            finding.Contains(sink, StringComparison.Ordinal));
+    }
+
+    private static readonly string[] quotedMemberHarnessFunctions = [
+        "Write-LocalFailureRecord", "Test-PodWinOwnedElement", "Format-FocusedElementFailureDetails"];
+
+    [Fact]
+    public async Task FocusedElementDiagnosticAuditRejectsQuotedMemberInExpandedHarness()
+    {
+        // Audit only the failure-record function and its focus helpers; the whole harness is audited once by
+        // FocusedElementDetailsPrintedByHarnessDoNotLeakForeignElements.
+        var harness = await File.ReadAllTextAsync(HarnessSource.ExpandedOutputPath());
+        var functions = string.Join(Environment.NewLine, quotedMemberHarnessFunctions
+            .Select(name =>
+            {
+                var match = Regex.Match(
+                    harness, $@"(?ms)^function {name}\b.*?^\}}[ \t]*\r?$");
+                Assert.True(match.Success, $"{name} was not found in the expanded harness.");
+                return match.Value;
+            }));
+        var mutated = functions.Replace(
+            "'FocusedElement' = & $fit ([string] $ownedFocusDetails)",
+            "'FocusedElement' = [string] " +
+                "[System.Windows.Automation.AutomationElement]::'FocusedElement'.Current.Name",
+            StringComparison.Ordinal);
+        Assert.NotEqual(functions, mutated);
+
+        var clean = await RunFocusedElementDiagnosticAuditAsync(functions);
+        Assert.True(clean.ExitCode == 0,
+            $"Unmutated function audit failed: {clean.Output}\n{clean.Error}");
+        using var cleanDocument = JsonDocument.Parse(clean.Output.Trim());
+        Assert.Empty(cleanDocument.RootElement.EnumerateArray());
+
+        var run = await RunFocusedElementDiagnosticAuditAsync(mutated);
+        Assert.True(run.ExitCode == 0,
+            $"Quoted-member function audit failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var findings = document.RootElement.EnumerateArray()
+            .Select(finding => finding.GetString()!).ToArray();
+        Assert.Contains(findings, finding =>
+            finding.Contains("Write-LocalFailureRecord", StringComparison.Ordinal) &&
+            finding.Contains("FocusedElement", StringComparison.Ordinal));
+    }
     [Fact]
     public async Task FocusedElementDiagnosticAuditRejectsMutation()
     {
@@ -681,6 +1095,13 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     }
 
+    private static readonly Lazy<string> probeHarnessPath = new(() =>
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, $"PodWin-probe-harness-{Guid.NewGuid():N}.ps1");
+        File.WriteAllText(path, "$null");
+        return path;
+    });
+
     private static async Task<(int ExitCode, string Output, string Error)> RunFocusedElementDiagnosticAuditAsync(
         string? input = null, bool injectHang = false, TimeSpan? completionBound = null,
         string? harnessPath = null)
@@ -694,8 +1115,9 @@ public sealed partial class NativeSmokeRuntimeTests
             RedirectStandardError = true
         };
         start.Environment["PSModulePath"] = Path.Combine(Path.GetDirectoryName(start.FileName)!, "Modules");
-        start.Environment["PODWIN_HARNESS"] = harnessPath ?? Path.Combine(
-            HarnessSource.ExpandedOutputPath());
+        // A probe audits only its own input; only a call without input audits the real harness.
+        start.Environment["PODWIN_HARNESS"] = harnessPath ??
+            (input is null ? HarnessSource.ExpandedOutputPath() : probeHarnessPath.Value);
         var startedPath = Path.Combine(
             AppContext.BaseDirectory, $"PodWin-focused-audit-{Guid.NewGuid():N}.started");
         start.Environment["PODWIN_FOCUSED_AUDIT_STARTED"] = startedPath;

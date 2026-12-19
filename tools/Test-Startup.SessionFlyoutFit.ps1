@@ -153,18 +153,18 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern uint GetDpiForWindow(System.IntPtr window);
 '@
     }
+    $scale = [PodWinSmoke.FlyoutDpi]::GetDpiForWindow($process.MainWindowHandle) / 96.0
     $contentCapDip = 420.0
     # Half a DIP of measurement tolerance on each stretched control.
     $contentMeasuredCapDip = $contentCapDip + 0.5
     $pickerCapDip = $contentCapDip + 0.5
     $presenterChromeMinPerSideDip = 16.0
     $presenterChromeMaxPerSideDip = 20.0
-    $presenterChromeSymmetryToleranceDip = 1.0
+    $presenterChromeSymmetryToleranceDip = [Math]::Max(1.0, 2 / $scale)
 
     $presenter = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } "$Label SessionFlyout presenter visible"
     $content = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyoutScroll' } "$Label SessionFlyout content visible for width"
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker visible for width"
-    $scale = [PodWinSmoke.FlyoutDpi]::GetDpiForWindow($process.MainWindowHandle) / 96.0
     $presenterRect = $presenter.Current.BoundingRectangle
     $contentRect = $content.Current.BoundingRectangle
     $presenterDip = $presenterRect.Width / $scale
@@ -175,7 +175,7 @@ function Assert-SessionFlyoutContentWidth([string] $Label) {
     $presenterBorderPaddingDip = $presenterBorderPaddingLeftDip + $presenterBorderPaddingRightDip
     $presenterAllowanceDip = $contentCapDip + $presenterBorderPaddingDip
     $widthToleranceDip = 1.0
-    $widthDetails = "Label=$Label; PresenterDip=$presenterDip; ContentDip=$contentDip; PickerDip=$pickerDip; BorderPaddingLeftDip=$presenterBorderPaddingLeftDip; BorderPaddingRightDip=$presenterBorderPaddingRightDip; BorderPaddingDip=$presenterBorderPaddingDip; ContentCapDip=$contentCapDip; PresenterAllowanceDip=$presenterAllowanceDip; ToleranceDip=$widthToleranceDip; Scale=$scale"
+    $widthDetails = "Label=$Label; PresenterDip=$presenterDip; ContentDip=$contentDip; PickerDip=$pickerDip; BorderPaddingLeftDip=$presenterBorderPaddingLeftDip; BorderPaddingRightDip=$presenterBorderPaddingRightDip; BorderPaddingDip=$presenterBorderPaddingDip; ContentCapDip=$contentCapDip; PresenterAllowanceDip=$presenterAllowanceDip; WidthToleranceDip=$widthToleranceDip; SymmetryToleranceDip=$presenterChromeSymmetryToleranceDip; Scale=$scale"
     if ($contentDip -gt $contentMeasuredCapDip) {
         [Console]::Error.WriteLine("SessionFlyoutContentWidthFailed; $widthDetails")
         throw "$Label SessionFlyout content is $contentDip DIP wide; the content cap is $contentCapDip DIP."

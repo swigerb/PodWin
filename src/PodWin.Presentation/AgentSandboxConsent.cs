@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.ExceptionServices;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 
@@ -47,7 +48,19 @@ public sealed class AgentSandboxSession
     public void ReportCreateFailure()
     {
         Interlocked.Increment(ref createFailureRevision);
-        CreateFailureChanged?.Invoke(this, EventArgs.Empty);
+        if (CreateFailureChanged is not { } changed)
+            return;
+        List<Exception>? failures = null;
+        foreach (EventHandler observer in changed.GetInvocationList())
+        {
+            try { observer(this, EventArgs.Empty); }
+            catch (Exception ex) { (failures ??= []).Add(ex); }
+        }
+        if (failures is null)
+            return;
+        if (failures.Count == 1)
+            ExceptionDispatchInfo.Capture(failures[0]).Throw();
+        throw new AggregateException(failures);
     }
 }
 

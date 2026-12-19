@@ -6,6 +6,13 @@ namespace PodWin.Core.Tests;
 // informational notice covers a newer WSLc client or an unreviewed Windows build from 26100.
 public sealed class NewerWslcWordingContractTests
 {
+    private static readonly Regex overclaimGuard = new(
+        @"(?i)\b(?:versions|clients)\s+(?:now\s+)?work\b|newer\s+(?:WSLc\s+)?(?:runtime\s+)?versions\s+are\s+supported");
+    private static readonly Regex noticeNamesRuntimeGuard = new(
+        @"(?i)notice[^.]{0,120}\b(?:runtime|session manager)\b[^.]{0,60}newer");
+    private static readonly Regex quotedWslcGuard = new(
+        @"[„«「""][^“»」""]*WSLc");
+
     private static readonly string[] englishFiles =
     [
         "README.rst",
@@ -46,6 +53,12 @@ public sealed class NewerWslcWordingContractTests
                 $"{file} must say PodWin does not block newer WSLc versions.");
             Assert.True(text.Contains("when the WSLc client is newer than 3.0.5", StringComparison.Ordinal),
                 $"{file} must say the notice is shown for a newer WSLc client.");
+            if (file == "docs/user-guide.rst")
+                Assert.True(Regex.Count(text,
+                    @"when the WSLc client is newer than 3\.0\.5") >= 2,
+                    "The user guide must name the notice trigger at required sections.");
+            Assert.DoesNotMatch(noticeNamesRuntimeGuard, text);
+            Assert.DoesNotMatch(overclaimGuard, text);
             Assert.True(text.Contains("Windows build", StringComparison.Ordinal),
                 $"{file} must say the notice also covers a newer Windows build.");
             Assert.DoesNotContain("WSLc is newer than tested", text, StringComparison.Ordinal);
@@ -60,6 +73,39 @@ public sealed class NewerWslcWordingContractTests
 
         foreach (var (file, quotedTitle) in unpackagedTitles)
             Assert.DoesNotContain(quotedTitle, SourceTree.Read(file), StringComparison.Ordinal);
+
+        foreach (var (file, _, _) in localizedDrafts)
+        {
+            var text = SourceTree.Read(file);
+            var lines = text.ReplaceLineEndings("\n").Split('\n');
+            foreach (var line in lines)
+            {
+                if (line.Contains("WSLc", StringComparison.Ordinal))
+                    Assert.False(quotedWslcGuard.IsMatch(line),
+                        $"{file} must not quote a localized notice title or span containing WSLc.");
+            }
+        }
+
+        var userGuide = Flat(SourceTree.Read("docs/user-guide.rst"));
+        Assert.True(Regex.Count(userGuide, @"when the WSLc client is newer than 3\.0\.5") >= 2,
+            "Removing one user-guide notice trigger must fail.");
+    }
+
+    [Theory]
+    [InlineData("The WSLc client is newer than 3.0.5.", false, false, false)]
+    [InlineData("The notice applies when the runtime or session manager is newer.", false, true, false)]
+    [InlineData("Newer runtime versions are supported.", true, false, false)]
+    [InlineData("A quoted span says 「newer WSLc support」", false, false, true)]
+    public void SyntheticWordingMutantsExerciseEachGuard(
+        string synthetic, bool overclaim, bool noticeNamesRuntime, bool quotedWslc)
+    {
+        var overclaimMatches = overclaimGuard.IsMatch(synthetic);
+        var noticeMatches = noticeNamesRuntimeGuard.IsMatch(synthetic);
+        var quotedMatches = quotedWslcGuard.IsMatch(synthetic);
+
+        Assert.Equal(overclaim, overclaimMatches);
+        Assert.Equal(noticeNamesRuntime, noticeMatches);
+        Assert.Equal(quotedWslc, quotedMatches);
     }
 
     private static string Flat(string text) => Regex.Replace(text, @"\s+", " ");

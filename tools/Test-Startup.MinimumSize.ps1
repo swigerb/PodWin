@@ -188,6 +188,35 @@ function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $P
     throw "$Description must settle with positive, on-screen bounds wholly inside its viewport."
 }
 
+function Wait-ReachabilityToSettle([scriptblock] $GetSnapshot) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(1.5)
+    $stableCount = 0
+    $previousBounds = $null
+    $snapshot = $null
+    while ([DateTime]::UtcNow -lt $deadline) {
+        $snapshot = & $GetSnapshot
+        $bounds = $snapshot.Bounds
+        $reachable = (-not $snapshot.IsOffscreen) -and
+            (Test-RectInside $bounds $snapshot.Viewport)
+        if ($reachable) {
+            if ($previousBounds -and $previousBounds.Equals($bounds)) {
+                $stableCount++
+            } else {
+                $stableCount = 1
+            }
+            $previousBounds = $bounds
+            if ($stableCount -ge 2) {
+                return [pscustomobject]@{ Reachable = $true; Snapshot = $snapshot }
+            }
+        } else {
+            $stableCount = 0
+            $previousBounds = $null
+        }
+        Start-Sleep -Milliseconds 100
+    }
+    return [pscustomobject]@{ Reachable = $false; Snapshot = $snapshot }
+}
+
 function Measure-Reachability($Element, [string] $Destination, [string] $State, $Scrolled, [ref] $ScrolledCount) {
     $types = [System.Windows.Automation.ControlType]
     # Keep the enumerated AutomationElement reference: AutomationId values are not unique in WinUI templates.
@@ -207,6 +236,7 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
     $viewportRect = $chain.Rect
     $bounds = $current.BoundingRectangle
     $reachable = (-not $current.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)
+    $settled = $null
     if (-not $reachable -and $chain.Viewers.Count) {
         # Record each viewer's original offsets once, before any scrolling.
         foreach ($viewer in $chain.Viewers) {
@@ -232,16 +262,23 @@ function Measure-Reachability($Element, [string] $Destination, [string] $State, 
                 continue
             }
             $item.ScrollIntoView()
-            Start-Sleep -Milliseconds 150
+            $settled = Wait-ReachabilityToSettle {
+                $chain = Get-ViewportChain $Element
+                $now = $Element.Current
+                [pscustomobject]@{
+                    IsOffscreen = $now.IsOffscreen
+                    Bounds = $now.BoundingRectangle
+                    Viewport = $chain.Rect
+                    Current = $now
+                }
+            }
+            $reachable = $settled.Reachable
+            $snapshot = $settled.Snapshot
+            $viewportRect = $snapshot.Viewport
+            $bounds = $snapshot.Bounds
+            $current = $snapshot.Current
             $ScrolledCount.Value++
             Write-Host ('MEASURED: {0} ({1}) scrolled into view: AutomationId=''{2}''; Name=''{3}''' -f $Destination, $State, $current.AutomationId, $current.Name)
-
-
-            $chain = Get-ViewportChain $Element
-            $viewportRect = $chain.Rect
-            $now = $Element.Current
-            $bounds = $now.BoundingRectangle
-            $reachable = (-not $now.IsOffscreen) -and (Test-RectInside $bounds $viewportRect)
             $target = [System.Windows.Automation.TreeWalker]::ControlViewWalker.GetParent($target)
         }
     }
@@ -309,6 +346,26 @@ function Assert-ControlReachability([string] $Destination, [string] $State, $Roo
         foreach ($failure in $failures) { [Console]::Error.WriteLine("ControlReachabilityFailed; $Destination ($State); $failure") }
         throw "$Destination ($State) has $($failures.Count) interactive control(s) clipped, zero-size, unreadable, or unreachable at the minimum window size."
     }
+}
+
+function Assert-MinimumSizeImagesScaleAware([double] $TextScale, [bool] $HighContrast) {
+    $applied = $HighContrast -and $TextScale -ge 2
+    if (-not $applied) {
+        return [pscustomobject]@{ Applied = $false }
+    }
+
+    $list = Wait-InViewport {
+        $element = By-Id 'ImageInventory'
+        if (-not $element) { $element = By-Id 'ImagesEmptyStateTitle' }
+        $element
+    } 'HCT200 minimum-size Images inventory or empty state' -PreserveFocus
+    foreach ($id in @('ImagesPullOpenButton', 'ImagesRefreshButton', 'ImagesSort')) {
+        $control = Wait-InViewport { By-Id $id } "HCT200 minimum-size $id" -PreserveFocus
+        if (-not $control) { throw "HCT200 minimum-size Images missing $id." }
+    }
+    Write-Host ('MEASURED: HCT200 MinimumSize Images TextScale={0:F1}; HighContrast=True; inventory/empty-state visible={1}; controls pinned.' -f
+        $TextScale, ($null -ne $list))
+    return [pscustomobject]@{ Applied = $true }
 }
 
 function Measure-PageLayout([string] $Destination, [string] $Sentinel, [switch] $Pseudo) {
@@ -382,14 +439,24 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
     $runningRect = $running.Current.BoundingRectangle
     $sortRect = $sort.Current.BoundingRectangle
     $refreshRect = $refresh.Current.BoundingRectangle
-    $rightDeltaDip = [Math]::Abs($sortRect.Right - $refreshRect.Right) / $scale.Rasterization
-    $leftDeltaDip = [Math]::Abs($runningRect.Left - $filterRect.Left) / $scale.Rasterization
-    if ($runningRect.Top -lt $filterRect.Bottom - $tolerance -or
-        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1) {
-        [Console]::Error.WriteLine(
-            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip")
-        throw "The narrow Containers toolbar must align the second row within 1 DIP in $Theme."
+    # The WinUI ComboBox automation peer includes the template's 4-DIP outer inset on each side.
+    $comboBoxAutomationInsetDip = 4
+    $comboBoxAutomationInset = $comboBoxAutomationInsetDip * $scale.Rasterization
+    $visibleSortRect = [pscustomobject]@{
+        Left = $sortRect.Left + $comboBoxAutomationInset
+        Top = $sortRect.Top + $comboBoxAutomationInset
+        Right = $sortRect.Right - $comboBoxAutomationInset
+        Bottom = $sortRect.Bottom - $comboBoxAutomationInset
+        Height = $sortRect.Height - (2 * $comboBoxAutomationInset)
     }
+    $rightDeltaDip = [Math]::Abs($visibleSortRect.Right - $refreshRect.Right) /
+        $scale.Rasterization
+    $leftDeltaDip = [Math]::Abs($runningRect.Left - $filterRect.Left) / $scale.Rasterization
+    $heightDeltaDip = [Math]::Abs($visibleSortRect.Height - $refreshRect.Height) /
+        $scale.Rasterization
+    Save-DetailsScreenshot "containers-toolbar-minimum-$($Theme.ToLowerInvariant())"
+    $failed = $runningRect.Top -lt $filterRect.Bottom - $tolerance -or
+        $rightDeltaDip -gt 1 -or $leftDeltaDip -gt 1 -or $heightDeltaDip -gt 1
     foreach ($control in @(
             @{ Id = 'ContainerFilter'; Element = $filter },
             @{ Id = 'ContainerOnlyRunning'; Element = $running },
@@ -401,8 +468,26 @@ function Assert-ContainerToolbarAlignment([string] $Theme) {
         Assert-VisibleBounds $control.Element $window.Current.BoundingRectangle `
             "$Theme $($control.Id) inside the minimum-size window"
     }
-    Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP."
-    Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the page viewport at the minimum size."
+    Write-Host "MEASURED: $Theme Containers toolbar row-2 left delta=$([Math]::Round($leftDeltaDip, 2)) DIP; right delta=$([Math]::Round($rightDeltaDip, 2)) DIP; Sort.Height - Refresh.Height=$([Math]::Round($heightDeltaDip, 2)) DIP."
+    if ($failed) {
+        [Console]::Error.WriteLine(
+            "ContainerToolbarAlignmentFailed; Theme=$Theme; Filter=$filterRect; Running=$runningRect; Sort=$sortRect; VisibleSort=$visibleSortRect; Refresh=$refreshRect; RightDeltaDip=$rightDeltaDip; LeftDeltaDip=$leftDeltaDip; HeightDeltaDip=$heightDeltaDip")
+    }
+    else {
+        Write-Host "PASS: $Theme Containers toolbar controls are fully contained in the page viewport at the minimum size."
+    }
+    return [pscustomobject] @{
+        Theme = $Theme
+        Failed = [bool] $failed
+        RightDeltaDip = $rightDeltaDip
+        LeftDeltaDip = $leftDeltaDip
+        HeightDeltaDip = $heightDeltaDip
+        FilterRect = $filterRect
+        RunningRect = $runningRect
+        SortRect = $sortRect
+        VisibleSortRect = $visibleSortRect
+        RefreshRect = $refreshRect
+    }
 }
 
 function Assert-MinimumSizeContainerToolbar {
@@ -424,7 +509,27 @@ function Assert-MinimumSizeContainerToolbar {
         $refresh = By-Id 'RefreshButton'
         if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
     } 'minimum-size connected Containers refresh'
-    Assert-ContainerToolbarAlignment 'Light'
+    $lightResult = Assert-ContainerToolbarAlignment 'Light'
+    Set-DialogAppearance 'Dark'
+    try {
+        Select-Navigation 'NavigateContainers' 'Dark Containers'
+        $null = Wait-ForUi {
+            $refresh = By-Id 'RefreshButton'
+            if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+        } 'Dark connected Containers refresh'
+        $darkResult = Assert-ContainerToolbarAlignment 'Dark'
+    }
+    finally {
+        Set-DialogAppearance 'Light'
+        Select-Navigation 'NavigateContainers' 'Light Containers'
+        $null = Wait-ForUi {
+            $refresh = By-Id 'RefreshButton'
+            if ($refresh -and $refresh.Current.IsEnabled) { $refresh }
+        } 'Light connected Containers refresh'
+    }
+    if ($lightResult.Failed -or $darkResult.Failed) {
+        throw "The narrow Containers toolbar failed: Light right=$($lightResult.RightDeltaDip) DIP left=$($lightResult.LeftDeltaDip) DIP height=$($lightResult.HeightDeltaDip) DIP; Dark right=$($darkResult.RightDeltaDip) DIP left=$($darkResult.LeftDeltaDip) DIP height=$($darkResult.HeightDeltaDip) DIP."
+    }
     Assert-H2cSelectedContainerHeaderAlignment 'MinimumSize'
 }
 

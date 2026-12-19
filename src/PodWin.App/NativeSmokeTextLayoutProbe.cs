@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
@@ -78,10 +79,16 @@ internal static class NativeSmokeTextLayoutProbe
         var naturalSize = natural.DesiredSize;
         var scale = text.XamlRoot?.RasterizationScale ?? 1;
         var automationId = AutomationProperties.GetAutomationId(text);
+        var parentSlotWidth = LayoutInformation.GetLayoutSlot(text).Width;
+        if (parentSlotWidth <= 0)
+            parentSlotWidth = text.ActualWidth;
         var status =
-            $"NativeSmokeTextLayout;AutomationId={automationId};NaturalWidth={Format(naturalSize.Width)};" +
+            $"NativeSmokeTextLayout;AutomationId={automationId};" +
+            $"ProbeInstance={RuntimeHelpers.GetHashCode(text)};" +
+            $"NaturalWidth={Format(naturalSize.Width)};" +
             $"NaturalHeight={Format(naturalSize.Height)};RenderedWidth={Format(text.ActualWidth)};" +
-            $"RenderedHeight={Format(text.ActualHeight)};IsTextTrimmed={text.IsTextTrimmed};" +
+            $"RenderedHeight={Format(text.ActualHeight)};ParentSlotWidth={Format(parentSlotWidth)};" +
+            $"IsTextTrimmed={text.IsTextTrimmed};" +
             $"RasterizationScale={Format(scale)}";
         AutomationProperties.SetItemStatus(text, status);
     }

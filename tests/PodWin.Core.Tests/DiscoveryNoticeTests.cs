@@ -105,6 +105,22 @@ public sealed class DiscoveryNoticeTests
         Assert.Contains("Notice.IsOpen =", setNotice, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void MixedArchitectureAndFixableIssuesKeepTheChecklistSummary()
+    {
+        var notice = DiscoveryNotice.FromPrerequisites(strings,
+            new([new(PrerequisiteFailure.UnsupportedArchitecture), new(PrerequisiteFailure.WslMissing)]));
+
+        Assert.Equal(2, notice.Checklist.Count);
+        Assert.Equal("Prerequisites need attention", notice.Title);
+        Assert.Equal(
+            "The prerequisite check reported 2 items that block discovery. PodWin has not changed Windows, WSL, or WSLc.",
+            notice.Message);
+        Assert.NotEqual(strings.GetString("DiscoveryRuntimeUnavailableSummary"), notice.Message);
+        Assert.True(notice.IsError);
+        Assert.False(notice.CanRetryPrerequisites);
+    }
+
     [Theory]
     [InlineData(true, true, true, true, true, false)]
     [InlineData(false, true, true, false, false, false)]
@@ -219,6 +235,12 @@ public sealed class DiscoveryNoticeTests
             Assert.Null(item.HelpUri);
             Assert.Null(item.HelpLabel);
             Assert.Equal("Unavailable in this version", item.Status);
+            Assert.Equal(
+                "PodWin can't recognize this PC's processor architecture, so container features are turned off. PodWin has not changed Windows, WSL, or WSLc.",
+                notice.Message);
+            Assert.NotEqual(
+                strings.GetString("DiscoveryPrerequisiteChecklistSummaryOne"),
+                notice.Message);
             Assert.DoesNotContain("Check again", item.Detail, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("setup", item.Detail, StringComparison.OrdinalIgnoreCase);
             var chrome = PrerequisiteNoticeVisibility.For(
@@ -230,6 +252,9 @@ public sealed class DiscoveryNoticeTests
         }
         else
         {
+            Assert.Equal(
+                strings.GetString("DiscoveryPrerequisiteChecklistSummaryOne"),
+                notice.Message);
             Assert.Contains("choose Check again", item.Detail, StringComparison.OrdinalIgnoreCase);
             Assert.Equal("Retry discovery", notice.ActionLabel);
             Assert.True(notice.CanRetryPrerequisites);

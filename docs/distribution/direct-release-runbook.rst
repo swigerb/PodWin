@@ -23,6 +23,20 @@ the exact ``https://github.com/<owner>/<repo>`` form. Builds reject other
 schemes, hosts, query strings, trailing slashes, and nested paths. Store
 packages exclude Velopack and do not use this property.
 
+Curated release notes
+--------------------
+
+Keep the user-facing notes for each version in
+``release-notes\<version>.md``. This root directory is a release input, separate
+from the reStructuredText documentation under ``docs``. The tagged commit must
+contain that exact version file and it must not be empty. The release workflow
+fails clearly when either check fails.
+
+``release.yml`` copies the curated file without rewriting it to the Velopack
+release-notes input, so the per-RID notes artifacts and Direct package metadata
+match the checked-in text. The draft job reuses that text and appends the
+generated Store package validation evidence.
+
 Update-manifest signing and SmartScreen
 ---------------------------------------
 
@@ -60,7 +74,7 @@ Run these owner-only commands from PowerShell after the source commit is on
 
 .. code-block:: powershell
 
-   $version = '1.5.0'
+   $version = '1.6.0'
    $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
@@ -108,8 +122,10 @@ checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, signs and re-verifies both
 channel manifests, and creates one draft release. It never publishes.
 
 Review the draft, its checksums, signed manifests, notes, provenance state, and
-both architectures. Then publish it manually in the GitHub UI. Do not rerun or
-upload over an already-published release.
+both architectures. The draft body starts with ``release-notes\<version>.md``
+and then contains the generated Store package validation block. Then publish it
+manually in the GitHub UI. Do not rerun or upload over an already-published
+release.
 
 Verify the download and updater
 -------------------------------
@@ -119,7 +135,7 @@ hash:
 
 .. code-block:: powershell
 
-   $version = '1.5.0'
+   $version = '1.6.0'
    $repository = (Get-Location).Path
    $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
@@ -164,15 +180,15 @@ This route serves the current Store-certified version. The optional unsigned
 Velopack ``Setup.exe`` and Portable assets for x64 and ARM64 are available
 separately on GitHub Releases; Windows SmartScreen may warn.
 
-Microsoft Store 1.5.0
----------------------
+Microsoft Store 1.6.0
+----------------------
 
 The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.5.0.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.5.0``. Build x64 and
+under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.6.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.6.0``. Build x64 and
 ARM64 Store packages, gate them, rerun WACK on the final package architectures,
 bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.5.0 submission,
+``store-submission-runbook.rst``. In Partner Center, create the 1.6.0 submission,
 replace the package, review the listing and release notes, and submit manually.
 Microsoft signs the Store package after certification, separately from Direct
 update-manifest signing.

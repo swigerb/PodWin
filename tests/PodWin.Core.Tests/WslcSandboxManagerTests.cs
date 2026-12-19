@@ -1,9 +1,12 @@
 using System.Collections.Immutable;
+using System.Net;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using ModelContextProtocol.Protocol;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.Core.Egress;
 using PodWin.McpServer;
 
 namespace PodWin.Core.Tests;
@@ -136,6 +139,167 @@ public sealed partial class WslcSandboxManagerTests
         var fakes = Assert.Single(h.Scopes.Scopes);
         Assert.Single(fakes.Owner.CreateContainerCalls);
         Assert.Empty(fakes.Owner.ExecuteCalls);
+        await h.Manager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task EgressCreationUsesTheExactLeaseAndPublishesOnlyAfterRelayStartup()
+    {
+        var h = Harness();
+        var lease = NewEgressLease();
+        h.Network.EgressLease = lease;
+        h.Scopes.ConfigureOwner = owner =>
+            owner.EgressCreateResult = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var creating = h.Manager.CreateAsync(Config(), CancellationToken.None);
+        await WaitForAsync(() => h.Scopes.Scopes.Count == 1);
+        var owner = h.Scopes.Scopes[0].Owner;
+        await owner.CreateCalled.WhenAsync(1);
+
+        Assert.IsAssignableFrom<ISandboxEgressOwner>(owner);
+        Assert.Same(lease, Assert.Single(owner.EgressCreateLeases));
+        Assert.False(creating.IsCompleted);
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+
+        owner.EgressCreateResult!.SetResult(owner.ContainerId);
+        var instance = await creating;
+
+        Assert.Single(await h.Manager.ListAsync(CancellationToken.None));
+        var status = ((ISandboxActivitySource)h.Manager).GetNetworkStatus(instance.Id);
+        Assert.Equal(lease.Status, status);
+        await h.Manager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task EgressCreateFailureLeavesNothingRegisteredAndDisposesTheLease()
+    {
+        var h = Harness();
+        var lease = NewEgressLease();
+        h.Network.EgressLease = lease;
+        h.Scopes.ConfigureOwner = owner =>
+            owner.EgressCreateFailure = new IOException("relay failed");
+        int statusChanges = 0;
+        lease.Changed += () => statusChanges++;
+
+        await Assert.ThrowsAsync<IOException>(
+            () => h.Manager.CreateAsync(Config(), CancellationToken.None));
+
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
+        Assert.Same(lease, Assert.Single(h.Scopes.Scopes[0].Owner.EgressCreateLeases));
+        Assert.Equal(SandboxNetworkState.Stopped, lease.Status.State);
+        Assert.Equal(1, statusChanges);
+        await h.Manager.DisposeAsync();
+        Assert.Equal(1, statusChanges);
+    }
+
+    [Fact]
+    public async Task KillThenDestroyDisposesTheNetworkLeaseExactlyOnce()
+    {
+        var h = Harness();
+        var id = (await h.Manager.CreateAsync(Config(), CancellationToken.None)).Id;
+        var owner = h.Scopes.Scopes[0].Owner;
+        var network = Assert.Single(h.Network.Leases);
+        owner.ObservedState = SessionState.Stopped;
+
+        await h.Manager.KillAsync(id, CancellationToken.None);
+        Assert.Equal(1, network.DisposeCalls);
+
+        await h.Manager.DestroyAsync(id, CancellationToken.None);
+        await h.Manager.DisposeAsync();
+        Assert.Equal(1, network.DisposeCalls);
+    }
+
+    [Fact]
+    public async Task ConcurrentNetworkReleasesShareOneDisposal()
+    {
+        var lease = new BlockingNetworkLease();
+        var resources = NewSandboxResources(lease);
+
+        var first = ReleaseNetworkAsync(resources);
+        await lease.DisposeStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        var second = ReleaseNetworkAsync(resources);
+
+        Assert.Same(first, second);
+        Assert.Equal(1, lease.DisposeCalls);
+        lease.AllowDispose.TrySetResult();
+        await Task.WhenAll(first, second);
+        Assert.Equal(1, lease.DisposeCalls);
+    }
+
+    [Fact]
+    public async Task ReleasingNetworkUnsubscribesTheChangedHandler()
+    {
+        var lease = NewEgressLease();
+        var resources = NewSandboxResources(lease);
+        int changes = 0;
+        InvokeMethod(resources, "ObserveNetwork", (Action)(() => changes++));
+
+        InvokeMethod(lease, "RaiseChanged");
+        Assert.Equal(1, changes);
+        await ReleaseNetworkAsync(resources);
+        Assert.Equal(2, changes);
+
+        InvokeMethod(lease, "RaiseChanged");
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task LateNetworkChangeAfterDestroyIsIgnored()
+    {
+        var h = Harness();
+        var lease = NewEgressLease();
+        h.Network.EgressLease = lease;
+        var instance = await h.Manager.CreateAsync(Config(), CancellationToken.None);
+        var lateChange = Assert.IsType<Action>(
+            typeof(SandboxEgressLease)
+                .GetField("Changed", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .GetValue(lease));
+
+        await h.Manager.DestroyAsync(instance.Id, CancellationToken.None);
+        int notifications = 0;
+        h.Manager.Changed += (_, _) => notifications++;
+
+        lateChange();
+
+        Assert.Equal(0, notifications);
+    }
+
+    [Fact]
+    public async Task StopPreservesTheStopAndNetworkReleaseFailures()
+    {
+        var h = Harness();
+        var id = (await h.Manager.CreateAsync(Config(), CancellationToken.None)).Id;
+        var owner = h.Scopes.Scopes[0].Owner;
+        var network = Assert.Single(h.Network.Leases);
+        owner.KillThrows = true;
+        network.FailuresRemaining = 1;
+
+        var failure = await Assert.ThrowsAsync<AggregateException>(
+            () => h.Manager.KillAsync(id, CancellationToken.None));
+
+        Assert.Collection(
+            failure.InnerExceptions,
+            stop => Assert.Equal("private expiry failure", stop.Message),
+            release => Assert.Equal("private network failure", release.Message));
+        owner.KillThrows = false;
+        await h.Manager.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task CancellationDuringContainerCreationDoesNotLeakTheNetworkLease()
+    {
+        var h = Harness();
+        using var cancellation = new CancellationTokenSource();
+        h.Scopes.ConfigureOwner = owner => owner.CreateWaitsForCancellation = true;
+
+        var creating = h.Manager.CreateAsync(Config(), cancellation.Token);
+        await WaitForAsync(() => h.Scopes.Scopes.Count == 1);
+        await h.Scopes.Scopes[0].Owner.CreateCalled.WhenAsync(1);
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => creating);
+        Assert.Equal(1, Assert.Single(h.Network.Leases).DisposeCalls);
+        Assert.Empty(await h.Manager.ListAsync(CancellationToken.None));
         await h.Manager.DisposeAsync();
     }
 
@@ -954,11 +1118,32 @@ public sealed partial class WslcSandboxManagerTests
         // The first disposal fails and propagates the fixed error; the record stays releasable.
         await Assert.ThrowsAsync<SessionOwnerException>(() => h.Manager.DisposeAsync().AsTask());
         Assert.Equal(1, owner.DisposeCalls);
+        Assert.True(Assert.Single(h.Network.Leases).Disposed);
         owner.DisposeThrows = false;
         // The retry completes the release without a duplicate successful sublease release.
         await h.Manager.DisposeAsync();
         Assert.Equal(2, owner.DisposeCalls);
         Assert.True(owner.Disposed);
+        Assert.Equal(1, Assert.Single(h.Network.Leases).DisposeCalls);
+    }
+
+    [Fact]
+    public async Task DisposeStillReleasesNetworkWhenScopeDisposalFails()
+    {
+        var h = Harness();
+        await h.Manager.CreateAsync(Config(), CancellationToken.None);
+        var fakes = Assert.Single(h.Scopes.Scopes);
+        fakes.Storage.DisposeThrows = true;
+
+        await Assert.ThrowsAsync<IOException>(
+            () => h.Manager.DisposeAsync().AsTask());
+
+        Assert.True(fakes.Owner.Disposed);
+        Assert.True(Assert.Single(h.Network.Leases).Disposed);
+        fakes.Storage.DisposeThrows = false;
+        await h.Manager.DisposeAsync();
+        Assert.True(fakes.Storage.Disposed);
+        Assert.Equal(1, Assert.Single(h.Network.Leases).DisposeCalls);
     }
 
     // --- Kill and Dispose release owners and storage but never delete disk ---
@@ -1534,6 +1719,7 @@ public sealed partial class WslcSandboxManagerTests
         public string StoragePath => "private-storage";
         public RuntimeSession? ExpectedSession { get; private set; }
         public bool Disposed { get; private set; }
+        public bool DisposeThrows { get; set; }
         public int CreateCalls { get; private set; }
         public void MarkReady(RuntimeSession session) => ExpectedSession = session;
         public void Rebind(RuntimeSession session) => ExpectedSession = session;
@@ -1541,6 +1727,8 @@ public sealed partial class WslcSandboxManagerTests
         public ISessionStorageLease OpenExisting(SessionCreationRequest request) => throw new NotSupportedException();
         public void Dispose()
         {
+            if (DisposeThrows)
+                throw new IOException("private scope disposal failure");
             if (Disposed)
                 return;
             Disposed = true;
@@ -1589,7 +1777,7 @@ public sealed partial class WslcSandboxManagerTests
         }
     }
 
-    private sealed class FakeSandboxOwner : ISandboxSessionOwner
+    private sealed class FakeSandboxOwner : ISandboxSessionOwner, ISandboxEgressOwner
     {
         private readonly List<string> releaseOrder;
         public FakeSandboxOwner(List<string> releaseOrder) => this.releaseOrder = releaseOrder;
@@ -1601,7 +1789,12 @@ public sealed partial class WslcSandboxManagerTests
         public SessionState ObservedState { get; set; } = SessionState.Running;
         public string ContainerId { get; set; } = "container-1";
         public Exception? CreateContainerFailure { get; set; }
+        public Exception? EgressCreateFailure { get; set; }
+        public bool CreateWaitsForCancellation { get; set; }
+        public TaskCompletionSource<string>? EgressCreateResult { get; set; }
         public List<string> CreateContainerCalls { get; } = [];
+        public List<SandboxEgressLease> EgressCreateLeases { get; } = [];
+        public CallSignal CreateCalled { get; } = new();
         public List<(string ContainerId, ImmutableArray<string> Command)> ExecuteCalls { get; } = [];
         public List<SandboxLimits> ExecuteLimits { get; } = [];
         public List<string> KillCalls { get; } = [];
@@ -1635,10 +1828,38 @@ public sealed partial class WslcSandboxManagerTests
         public Task<string> CreateContainerAsync(SandboxConfig config, CancellationToken token)
         {
             CreateContainerCalls.Add(config.Image);
+            CreateCalled.Increment();
+            if (CreateWaitsForCancellation)
+                return WaitForCreateCancellationAsync(token);
             return CreateContainerFailure is { } failure
                 ? Task.FromException<string>(failure)
                 : Task.FromResult(ContainerId);
         }
+
+        private async Task<string> WaitForCreateCancellationAsync(CancellationToken token)
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return ContainerId;
+        }
+
+        public Task<string> CreateContainerAsync(
+            SandboxConfig config,
+            SandboxEgressLease egress,
+            CancellationToken token)
+        {
+            CreateContainerCalls.Add(config.Image);
+            EgressCreateLeases.Add(egress);
+            CreateCalled.Increment();
+            if (EgressCreateFailure is { } failure)
+                return Task.FromException<string>(failure);
+            return EgressCreateResult?.Task.WaitAsync(token) ?? Task.FromResult(ContainerId);
+        }
+
+        public Task AttachEgressAsync(
+            string exactContainerId,
+            SandboxEgressLease egress,
+            CancellationToken token) =>
+            throw new NotSupportedException();
 
         public Task<ExecResult> ExecuteAsync(string exactContainerId, ImmutableArray<string> command, SandboxLimits limits, CancellationToken token)
         {
@@ -1750,6 +1971,23 @@ public sealed partial class WslcSandboxManagerTests
         }
     }
 
+    private sealed class BlockingNetworkLease : ISandboxNetworkEnforcementLease
+    {
+        private int disposeCalls;
+        public int DisposeCalls => Volatile.Read(ref disposeCalls);
+        public TaskCompletionSource DisposeStarted { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource AllowDispose { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async ValueTask DisposeAsync()
+        {
+            Interlocked.Increment(ref disposeCalls);
+            DisposeStarted.TrySetResult();
+            await AllowDispose.Task.ConfigureAwait(false);
+        }
+    }
+
     private sealed class FakeNetworkEnforcer : ISandboxNetworkEnforcer
     {
         private readonly List<string> releaseOrder;
@@ -1761,6 +1999,7 @@ public sealed partial class WslcSandboxManagerTests
         public Func<Task>? BeforeEnforce { get; set; }
         public List<NetworkPolicy> Policies { get; } = [];
         public List<FakeNetworkLease> Leases { get; } = [];
+        public SandboxEgressLease? EgressLease { get; set; }
         public async Task<ISandboxNetworkEnforcementLease?> EnforceAsync(NetworkPolicy policy, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -1771,10 +2010,71 @@ public sealed partial class WslcSandboxManagerTests
                 throw new SandboxCapabilityUnavailableException("Refused");
             if (ReturnNull)
                 return null;
+            if (EgressLease is not null)
+                return EgressLease;
             var lease = new FakeNetworkLease(releaseOrder);
             Leases.Add(lease);
             return lease;
         }
+    }
+
+    private static SandboxEgressLease NewEgressLease() =>
+        new(Config().NetworkPolicy, new EgressServices(
+            new FailingResolver(),
+            new FailingConnector(),
+            new FailingLocalAddresses(),
+            TimeProvider.System));
+
+    private static object NewSandboxResources(ISandboxNetworkEnforcementLease lease)
+    {
+        var resourcesType = typeof(WslcSandboxManager).GetNestedType(
+            "SandboxResources", BindingFlags.NonPublic)!;
+        var resources = Activator.CreateInstance(
+            resourcesType, nonPublic: true)!;
+        resourcesType.GetProperty(
+            "Network", BindingFlags.Instance | BindingFlags.Public)!.SetValue(
+            resources, lease);
+        return resources;
+    }
+
+    private static Task ReleaseNetworkAsync(object resources) =>
+        (Task)resources.GetType().GetMethod(
+            "ReleaseNetworkAsync", BindingFlags.Instance | BindingFlags.Public)!
+            .Invoke(resources, null)!;
+
+    private static void InvokeMethod(object target, string method, params object[] arguments) =>
+        target.GetType().GetMethod(
+            method,
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)!
+            .Invoke(target, arguments);
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        while (!condition())
+            await Task.Delay(10, timeout.Token);
+    }
+
+    private sealed class FailingResolver : IEgressResolver
+    {
+        public Task<IReadOnlyList<IPAddress>> ResolveAsync(
+            string host,
+            CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FailingConnector : IEgressConnector
+    {
+        public Task<Stream> ConnectAsync(
+            IPEndPoint endpoint,
+            CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FailingLocalAddresses : ILocalAddressSource
+    {
+        public IReadOnlyCollection<IPAddress> GetLocalAddresses() =>
+            throw new NotSupportedException();
     }
 
     private sealed class FakeTokenMeter : ISandboxTokenMeter

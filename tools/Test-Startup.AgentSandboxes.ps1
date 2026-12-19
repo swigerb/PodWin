@@ -106,13 +106,14 @@ function Assert-AgentSandboxesJourney {
     $sessionPicker.SetFocus()
     Send-Chord ([uint16[]] @()) ([uint16] 0x09)
     Assert-FocusedId 'ConnectButton' 'Agent Sandboxes Logs connection focus'
+    $null = Restore-PodWinForegroundForUiCheck 'open Agent Sandboxes Logs connection consent'
     Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
     $connectTitle = (Get-ExpectedUiText (Get-ResourceValue 'ShellConnectTitle')) -f 'UI smoke'
     $primary = Wait-ForUi {
         Visible-Name $connectTitle
         By-Id 'PrimaryButton'
     } 'Agent Sandboxes Logs connection consent'
-    Assert-FocusedId 'CloseButton' 'Agent Sandboxes Logs consent default focus'
+    Assert-ConsentFocusedId 'CloseButton' 'Agent Sandboxes Logs consent default focus'
     Send-Chord ([uint16[]] @(0x10)) ([uint16] 0x09)
     Assert-FocusedId 'PrimaryButton' 'Agent Sandboxes Logs consent focus'
     Send-Chord ([uint16[]] @()) ([uint16] [ConsoleKey]::Enter)
@@ -593,15 +594,9 @@ function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
     [string] $Command = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
-    $null = Wait-ForUi {
-        $candidate = By-Id 'CloseButton'
-        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
-    } "$Title Close button before scrolling consent"
+    Assert-ConsentFocusedId 'CloseButton' "$Title Close button before scrolling consent"
     Scroll-ConsentContentToEnd "$Title consent"
-    $null = Wait-ForUi {
-        $candidate = By-Id 'CloseButton'
-        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
-    } "$Title Close button after scrolling consent"
+    Assert-ConsentFocusedId 'CloseButton' "$Title Close button after scrolling consent"
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
     $allowedHost = (Get-ResourceValue 'AgentSandboxValueAllowedHost') -f 'api.github.com'
@@ -634,10 +629,7 @@ function Assert-AgentOperationDialog(
         throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
     }
     $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
-    $null = Wait-ForUi {
-        $candidate = By-Id 'CloseButton'
-        if ($candidate -and $candidate.Current.HasKeyboardFocus) { $candidate }
-    } "$Title Close button to receive default focus"
+    Assert-ConsentFocusedId 'CloseButton' "$Title Close button to receive default focus"
     if (-not $closeButton.Current.IsEnabled) {
         throw "$Title Cancel is not enabled."
     }

@@ -87,10 +87,6 @@ public sealed class HumanSandboxTrialDocsTests
 
     private static string Read(params string[] relative)
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, ".git")))
-            dir = dir.Parent;
-        Assert.NotNull(dir);
-        return File.ReadAllText(Path.Combine([dir!.FullName, .. relative])).Replace("\r\n", "\n");
+        return File.ReadAllText(Path.Combine([SourceTree.Root(), .. relative])).Replace("\r\n", "\n");
     }
 }

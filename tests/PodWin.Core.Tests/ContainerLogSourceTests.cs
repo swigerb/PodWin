@@ -8,6 +8,7 @@ namespace PodWin.Core.Tests;
 
 public sealed class ContainerLogSourceTests
 {
+    private static readonly TimeSpan childStartupTimeout = TimeSpan.FromSeconds(30);
     private static readonly RuntimeSession session = new(7, "Dev & Test");
     private static readonly ContainerSummary container = new("id-1", "web", "image", "running", "Up", "");
     private const string environment =
@@ -60,6 +61,47 @@ public sealed class ContainerLogSourceTests
             Assert.Contains("code 7", error.Message);
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task StopDrainsOutputAlreadyWrittenByHarmlessChildProcess()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"PodWin-logs-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        string markerPath = Path.Combine(directory, "written");
+        string pidPath = Path.Combine(directory, "child.pid");
+        string escapedMarkerPath = markerPath.Replace("'", "''", StringComparison.Ordinal);
+        string escapedPidPath = pidPath.Replace("'", "''", StringComparison.Ordinal);
+        var (_, script) = CreateScript(
+            "$current = [Diagnostics.Process]::GetCurrentProcess(); " +
+            $"[IO.File]::WriteAllLines('{escapedPidPath}', @([string]$current.Id, [string]$current.StartTime.ToUniversalTime().Ticks)); " +
+            "$line = 'x' * 4095; " +
+            "1..256 | ForEach-Object { [Console]::Out.WriteLine($line) }; " +
+            "[Console]::Out.Write('last-before-stop'); [Console]::Out.Flush(); " +
+            $"[IO.File]::WriteAllText('{escapedMarkerPath}', 'written'); " +
+            "Start-Sleep -Seconds 30",
+            directory);
+        TestProcessIdentity? processIdentity = null;
+        try
+        {
+            var source = new WslcContainerLogSource(PowerShell, session, "id", new(Follow: true),
+                ["-NoLogo", "-NoProfile", "-File", script]);
+            await using var model = new ContainerLogsViewModel(_ => source);
+            await model.StartAsync();
+            await WaitForFileAsync(pidPath, childStartupTimeout);
+            processIdentity = await WaitForProcessIdentityAsync(
+                pidPath, "powershell", childStartupTimeout);
+            await WaitForFileAsync(markerPath, childStartupTimeout, processIdentity);
+
+            await model.StopAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal("last-before-stop", model.Lines[^1].Line.Text);
+        }
+        finally
+        {
+            StopTestProcess(processIdentity);
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Theory]
@@ -160,12 +202,38 @@ public sealed class ContainerLogSourceTests
         return (directory, script);
     }
 
-    private static async Task WaitForFileAsync(string path)
+    private static async Task WaitForFileAsync(
+        string path, TimeSpan? timeout = null, TestProcessIdentity? processIdentity = null)
+    {
+        timeout ??= childStartupTimeout;
+        var deadline = Stopwatch.StartNew();
+        while (!File.Exists(path) && deadline.Elapsed < timeout)
+            await Task.Delay(20);
+        var state = processIdentity?.ReadState();
+        Assert.True(
+            File.Exists(path),
+            $"The harmless child did not create its process marker after " +
+            $"{deadline.Elapsed.TotalMilliseconds:0}ms. HasExited: {state?.HasExited.ToString() ?? "unknown"}; " +
+            $"ExitCode: {state?.ExitCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown"}.");
+    }
+
+    private static async Task<TestProcessIdentity> WaitForProcessIdentityAsync(
+        string path, string expectedProcessName, TimeSpan timeout)
     {
         var deadline = Stopwatch.StartNew();
-        while (!File.Exists(path) && deadline.Elapsed < TimeSpan.FromSeconds(5))
+        TestProcessIdentity? identity;
+        while ((identity = TestProcessIdentity.OpenFile(
+                   path, expectedProcessName)) is null &&
+               deadline.Elapsed < timeout)
+        {
             await Task.Delay(20);
-        Assert.True(File.Exists(path), "The harmless child did not create its process marker.");
+        }
+
+        Assert.True(
+            identity is not null,
+            $"The harmless child did not publish a complete process identity after " +
+            $"{deadline.Elapsed.TotalMilliseconds:0}ms.");
+        return identity!;
     }
 
     private static async Task WaitForExitAsync(int processId)

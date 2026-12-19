@@ -14,7 +14,9 @@ internal static class SourceTree
 
     public static string ReadCode(string relativePath) => StripCommentsAndLiterals(Read(relativePath));
 
-    public static string StripCommentsAndLiterals(string source)
+    // keepInterpolatedCode retains the executable expressions inside interpolation holes
+    // ($"{expr}"), which are code and must stay visible to source guards.
+    public static string StripCommentsAndLiterals(string source, bool keepInterpolatedCode = false)
     {
         ArgumentNullException.ThrowIfNull(source);
         var code = source.ToCharArray();
@@ -46,9 +48,17 @@ internal static class SourceTree
                 index = end;
                 continue;
             }
-            if (TryScanString(source, index, out var stringEnd))
+            List<(int Start, int End)>? holes = keepInterpolatedCode ? [] : null;
+            if (TryScanString(source, index, out var stringEnd, holes))
             {
                 Blank(code, index, stringEnd);
+                foreach (var (holeStart, holeEnd) in holes ?? [])
+                {
+                    string inner = StripCommentsAndLiterals(
+                        source[holeStart..holeEnd], keepInterpolatedCode: true);
+                    for (var offset = 0; offset < inner.Length; offset++)
+                        code[holeStart + offset] = inner[offset];
+                }
                 index = stringEnd;
                 continue;
             }
@@ -64,11 +74,13 @@ internal static class SourceTree
         return new(code);
     }
 
-    private static bool TryScanString(string source, int start, out int end)
+    private static bool TryScanString(
+        string source, int start, out int end, List<(int Start, int End)>? holes = null)
     {
         var cursor = start;
         var interpolated = false;
         var verbatim = false;
+        var dollars = 0;
 
         if (source[cursor] == '@')
         {
@@ -76,6 +88,7 @@ internal static class SourceTree
             if (cursor < source.Length && source[cursor] == '$')
             {
                 interpolated = true;
+                dollars = 1;
                 cursor++;
             }
         }
@@ -83,7 +96,10 @@ internal static class SourceTree
         {
             interpolated = true;
             while (cursor < source.Length && source[cursor] == '$')
+            {
+                dollars++;
                 cursor++;
+            }
             if (cursor < source.Length && source[cursor] == '@')
             {
                 verbatim = true;
@@ -104,7 +120,8 @@ internal static class SourceTree
             delimiterLength++;
         if (!verbatim && delimiterLength >= 3)
         {
-            end = ScanRawString(source, cursor + delimiterLength, delimiterLength);
+            end = ScanRawString(
+                source, cursor + delimiterLength, delimiterLength, interpolated ? dollars : 0, holes);
             return true;
         }
 
@@ -133,7 +150,9 @@ internal static class SourceTree
                     index += 2;
                     continue;
                 }
-                index = ScanInterpolationHole(source, index + 1);
+                var holeEnd = ScanInterpolationHole(source, index + 1);
+                holes?.Add((index + 1, Math.Max(index + 1, holeEnd - 1)));
+                index = holeEnd;
                 continue;
             }
             if (interpolated && source[index] == '}' &&
@@ -205,11 +224,27 @@ internal static class SourceTree
         return source.Length;
     }
 
-    private static int ScanRawString(string source, int start, int delimiterLength)
+    private static int ScanRawString(
+        string source, int start, int delimiterLength, int interpolationDepth,
+        List<(int Start, int End)>? holes)
     {
         var index = start;
         while (index < source.Length)
         {
+            if (interpolationDepth > 0 && source[index] == '{')
+            {
+                var braces = 0;
+                while (index + braces < source.Length && source[index + braces] == '{')
+                    braces++;
+                index += braces;
+                if (braces >= interpolationDepth)
+                {
+                    var holeEnd = ScanInterpolationHole(source, index);
+                    holes?.Add((index, Math.Max(index, holeEnd - 1)));
+                    index = holeEnd;
+                }
+                continue;
+            }
             if (source[index] != '"')
             {
                 index++;

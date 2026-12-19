@@ -16,6 +16,136 @@ namespace PodWin.Core.Tests;
 public sealed partial class NativeSmokeRuntimeTests
 {
 
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public async Task ScaleAwareEnvironmentPageSentinelScrollStaysStable(double textScale)
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Wait-ScaleAwarePageSentinel"],
+            $$"""
+            $TimeoutSeconds = 1
+            $script:scrollCalls = 0
+            $script:stableCalls = 0
+            $script:sleepMilliseconds = 0
+            function Start-Sleep([int] $Milliseconds) {
+                $script:sleepMilliseconds += $Milliseconds
+                [System.Threading.Thread]::Sleep(1)
+            }
+            $timer = [System.Diagnostics.Stopwatch]::StartNew()
+            function Assert-Running { }
+            function Scroll-ElementIntoView($Element, [string] $Description) {
+                $script:scrollCalls++
+                $Element.Current.IsOffscreen = $false
+                $Element.Current.BoundingRectangle = [System.Windows.Rect]::new(10, 10, 80, 20)
+            }
+            function Get-ViewportChain($Element, [scriptblock] $Reacquire, [string] $Description) {
+                [pscustomobject]@{
+                    Element = $Element
+                    Rect = [System.Windows.Rect]::new(0, 0, 100, 100)
+                }
+            }
+            function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
+                -not $Inner.IsEmpty -and -not $Outer.IsEmpty -and
+                    $Inner.Left -ge $Outer.Left -and $Inner.Right -le $Outer.Right -and
+                    $Inner.Top -ge $Outer.Top -and $Inner.Bottom -le $Outer.Bottom
+            }
+            Add-Type -AssemblyName WindowsBase
+            $element = [pscustomobject]@{
+                Current = [pscustomobject]@{
+                    AutomationId = 'EnvironmentPageReady'
+                    IsOffscreen = $true
+                    BoundingRectangle = [System.Windows.Rect]::Empty
+                }
+            }
+            $result = Wait-ScaleAwarePageSentinel $element 'Environment sentinel' {{textScale.ToString(System.Globalization.CultureInfo.InvariantCulture)}}
+            [pscustomobject]@{
+                AutomationId = $result.Current.AutomationId
+                ScrollCalls = $script:scrollCalls
+                Visible = (-not $result.Current.IsOffscreen)
+                StableCount = $script:scaleAwareSentinelStableCount
+                ElapsedMilliseconds = $timer.ElapsedMilliseconds
+                SleepMilliseconds = $script:sleepMilliseconds
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scale {textScale}: {run.Error}");
+        var json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Last(line => line.StartsWith('{', StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal("EnvironmentPageReady", document.RootElement.GetProperty("AutomationId").GetString());
+        Assert.True(document.RootElement.GetProperty("Visible").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("ScrollCalls").GetInt32() >= 1);
+        Assert.True(document.RootElement.GetProperty("StableCount").GetInt32() >= 2);
+        Assert.True(document.RootElement.GetProperty("SleepMilliseconds").GetInt64() >=
+            (long)(100 * textScale));
+    }
+
+    [Theory]
+    [InlineData(1.0, false)]
+    [InlineData(1.5, false)]
+    [InlineData(2.0, true)]
+    [InlineData(2.0, false)]
+    [InlineData(1.0, true)]
+    public async Task Hct200MinimumSizeImagesCheckIsScaleAware(double textScale, bool highContrast)
+    {
+        var scaleText = textScale.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-MinimumSizeImagesScaleAware"],
+            $$"""
+            $TimeoutSeconds = 1
+            Add-Type -AssemblyName WindowsBase
+            $script:allPreservedFocus = $true
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                if (-not $PreserveFocus) { $script:allPreservedFocus = $false }
+                $result = & $Find
+                if ($result) { return $result }
+                throw "missing $Description"
+            }
+            function Assert-VisibleBounds($Element, $Viewport, [string] $Description) {
+                if ($null -eq $Element) { throw "missing $Description" }
+            }
+            $window = [pscustomobject]@{ Current = [pscustomobject]@{
+                BoundingRectangle = [System.Windows.Rect]::new(0, 0, 900, 640)
+            } }
+            $script:elements = @{
+                ImageInventory = [pscustomobject]@{}
+                ImagesPullOpenButton = [pscustomobject]@{}
+                ImagesRefreshButton = [pscustomobject]@{}
+                ImagesSort = [pscustomobject]@{}
+            }
+            function By-Id([string] $Id) { $script:elements[$Id] }
+            $script:result = Assert-MinimumSizeImagesScaleAware {{scaleText}} ${{highContrast.ToString().ToLowerInvariant()}}
+            [pscustomobject]@{
+                Applied = ($script:result.Applied)
+                TextScale = {{scaleText}}
+                AllPreservedFocus = $script:allPreservedFocus
+            } | ConvertTo-Json -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Scale {textScale}/HC {highContrast}: {run.Error}");
+        var json = run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Trim())
+            .Last(line => line.StartsWith('{', StringComparison.Ordinal));
+        using var document = JsonDocument.Parse(json);
+        Assert.Equal(highContrast && textScale >= 2.0,
+            document.RootElement.GetProperty("Applied").GetBoolean());
+        Assert.True(document.RootElement.GetProperty("AllPreservedFocus").GetBoolean());
+    }
+
+    [Fact]
+    public void Hct200MinimumSizeImagesCheckIsWiredToNativeScale()
+    {
+        var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        Assert.Contains(
+            "$null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast",
+            source,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("$script:hct200Images", source, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void MinimumSizeFirstRunCardPinsPostResizeAndKeyboardReachabilityEvidence()
     {
@@ -517,7 +647,7 @@ public sealed partial class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
-        Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
+        Assert.Contains("if ((-not $sameOffset -and -not $anchorHeld) -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
             body, StringComparison.Ordinal);
 
         var journey = FunctionBody(source, "function Assert-LargeInventory {");
@@ -530,6 +660,303 @@ public sealed partial class NativeSmokeRuntimeTests
             "'ContainerInspectorName' '1,000 of 1,000 containers'",
             journey, StringComparison.Ordinal);
         Assert.DoesNotContain("'1 selected'", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task MinimumSizeToolbarDeflatesTheComboBoxAutomationInset()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainerToolbarAlignment"],
+            """
+            class D4FakeElement {
+                [object] $Current
+
+                D4FakeElement([object] $Current) {
+                    $this.Current = $Current
+                }
+            }
+
+            function New-D4Rect([double] $Left, [double] $Top, [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{
+                    Left = $Left
+                    Top = $Top
+                    Right = $Right
+                    Bottom = $Bottom
+                    Height = $Bottom - $Top
+                }
+            }
+
+            function Reset-D4Elements([double] $VisibleSortRight) {
+                $rect = {
+                    param($Left, $Top, $Right, $Bottom)
+                    [D4FakeElement]::new([pscustomobject]@{
+                        BoundingRectangle = New-D4Rect $Left $Top $Right $Bottom
+                    })
+                }
+                $script:window = & $rect 0 0 1920 640
+                $script:elements = @{
+                    ContainerFilter = & $rect 441 279 1050 311
+                    ContainerOnlyRunning = & $rect 441 319 561 351
+                    ContainerSort = & $rect 1058 315 ($VisibleSortRight + 4) 355
+                    RefreshButton = & $rect 1146 279 1216 311
+                    ContainersPageViewport = & $rect 0 0 1920 640
+                    ContainerReadResourceUsage = & $rect 0 0 400 32
+                }
+            }
+
+            function By-Id([string] $Id) {
+                $script:elements[$Id]
+            }
+
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                & $Probe
+            }
+
+            function Get-NativeScale {
+                [pscustomobject]@{ Rasterization = 1.0 }
+            }
+
+            function Assert-VisibleBounds(
+                [object] $Element,
+                [object] $Bounds,
+                [string] $Description,
+                [switch] $UseRoundingTolerance) {}
+
+            function Save-DetailsScreenshot([string] $Name) {}
+
+            Reset-D4Elements 1216
+            $insetOnly = Assert-ContainerToolbarAlignment 'Light'
+            if ($insetOnly.Failed -or
+                [Math]::Abs($insetOnly.RightDeltaDip) -gt 0.001 -or
+                [Math]::Abs($insetOnly.HeightDeltaDip) -gt 0.001) {
+                throw "D4 inset-only rectangle failed: $($insetOnly | ConvertTo-Json -Compress)"
+            }
+
+            Reset-D4Elements 1220
+            $realOverhang = Assert-ContainerToolbarAlignment 'Light'
+            if (-not $realOverhang.Failed -or
+                [Math]::Abs($realOverhang.RightDeltaDip - 4) -gt 0.001) {
+                throw "A true 4 DIP visible overhang was not rejected: $($realOverhang | ConvertTo-Json -Compress)"
+            }
+            """);
+
+        Assert.True(
+            run.ExitCode == 0,
+            $"D4 toolbar inset behavior failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
+    public async Task MinimumSizeToolbarEvidenceIsCapturedBeforeAlignmentThrows()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-ContainerToolbarAlignment", "Assert-MinimumSizeContainerToolbar"],
+            """
+            class MinimumSizeFakePattern {
+                [void] Expand() {}
+                [void] Select() {}
+            }
+
+            class MinimumSizeFakeElement {
+                [object] $Current
+                [MinimumSizeFakePattern] $Pattern
+
+                MinimumSizeFakeElement([object] $Current, [MinimumSizeFakePattern] $Pattern) {
+                    $this.Current = $Current
+                    $this.Pattern = $Pattern
+                }
+
+                [MinimumSizeFakePattern] GetCurrentPattern([object] $Ignored) {
+                    return $this.Pattern
+                }
+            }
+
+            function New-MinimumSizeRect([double] $Left, [double] $Top,
+                [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{
+                    Left = $Left
+                    Top = $Top
+                    Right = $Right
+                    Bottom = $Bottom
+                    Height = $Bottom - $Top
+                }
+            }
+
+            function Reset-MinimumSizeTrace(
+                [switch] $ThrowOnDarkCapture,
+                [switch] $ThrowOnDarkContainment) {
+                $script:trace = [System.Collections.Generic.List[string]]::new()
+                $script:throwOnDarkCapture = $ThrowOnDarkCapture.IsPresent
+                $script:throwOnDarkContainment = $ThrowOnDarkContainment.IsPresent
+                $script:startupTrace = @()
+                $script:connectedTrace = @(1, 2)
+                $script:window = [MinimumSizeFakeElement]::new(
+                    [pscustomobject]@{
+                        IsEnabled = $true
+                        BoundingRectangle = New-MinimumSizeRect 0 0 400 300
+                    },
+                    [MinimumSizeFakePattern]::new())
+                $filter = New-MinimumSizeRect 0 0 100 20
+                $running = New-MinimumSizeRect 3 10 103 30
+                $sort = New-MinimumSizeRect 0 0 100 30
+                $refresh = New-MinimumSizeRect 2 0 98 24
+                $viewport = New-MinimumSizeRect 0 0 400 300
+                $element = {
+                    param($Rect)
+                    [MinimumSizeFakeElement]::new(
+                        [pscustomobject]@{
+                            IsEnabled = $true
+                            BoundingRectangle = $Rect
+                        },
+                        [MinimumSizeFakePattern]::new())
+                }
+                $script:elements = @{
+                    SessionPicker = & $element $viewport
+                    ContainerFilter = & $element $filter
+                    ContainerOnlyRunning = & $element $running
+                    ContainerSort = & $element $sort
+                    RefreshButton = & $element $refresh
+                    ContainersPageViewport = & $element $viewport
+                    ContainerReadResourceUsage = & $element $viewport
+                }
+                $script:session = & $element $viewport
+                $script:consent = & $element $viewport
+            }
+
+            function By-Id([string] $Id) {
+                $script:elements[$Id]
+            }
+
+            function By-Name([string] $Name) {
+                $script:session
+            }
+
+            function Visible-Name([string] $Name) {
+                $script:consent
+            }
+
+            function Wait-ForUi([scriptblock] $Probe, [string] $Description) {
+                $value = & $Probe
+                if (-not $value) {
+                    throw "Recorder did not produce a value for $Description."
+                }
+                if ($Description -in @(
+                        'Dark connected Containers refresh',
+                        'Light connected Containers refresh')) {
+                    $script:trace.Add("wait:$Description")
+                }
+                $value
+            }
+
+            function Select-Navigation([string] $Id, [string] $Description) {
+                if ($Description -ne 'minimum-size Containers navigation') {
+                    $script:trace.Add("navigate:$Id`:$Description")
+                }
+            }
+
+            function Set-DialogAppearance([string] $Appearance) {
+                $script:trace.Add("set:$Appearance")
+            }
+
+            function Open-SessionFlyout {}
+            function Invoke-Button([string] $Id) {}
+            function Assert-Calls([int] $Expected, [object] $Calls) {}
+
+            function Get-NativeScale {
+                [pscustomobject]@{ Rasterization = 1.0 }
+            }
+
+            function Assert-VisibleBounds(
+                [object] $Element,
+                [object] $Bounds,
+                [string] $Description,
+                [switch] $UseRoundingTolerance) {
+                if ($script:throwOnDarkContainment -and $Description.StartsWith('Dark ')) {
+                    throw 'Dark containment failed.'
+                }
+            }
+
+            function Save-DetailsScreenshot([string] $Name) {
+                $script:trace.Add("capture:$Name")
+                if ($script:throwOnDarkCapture -and $Name.EndsWith('-dark')) {
+                    throw 'Dark capture failed.'
+                }
+            }
+
+            function Assert-H2cSelectedContainerHeaderAlignment([string] $Scenario) {
+                $script:trace.Add("h2c:$Scenario")
+            }
+
+            function Invoke-MinimumSizeToolbarScenario(
+                [switch] $ThrowOnDarkCapture,
+                [switch] $ThrowOnDarkContainment) {
+                Reset-MinimumSizeTrace -ThrowOnDarkCapture:$ThrowOnDarkCapture `
+                    -ThrowOnDarkContainment:$ThrowOnDarkContainment
+                $caught = $null
+                try {
+                    Assert-MinimumSizeContainerToolbar
+                }
+                catch {
+                    $caught = $_.Exception.Message
+                }
+                [pscustomobject]@{
+                    Error = $caught
+                    Trace = @($script:trace)
+                }
+            }
+
+            $normal = Invoke-MinimumSizeToolbarScenario
+            $expected = @(
+                'capture:containers-toolbar-minimum-light',
+                'set:Dark',
+                'navigate:NavigateContainers:Dark Containers',
+                'wait:Dark connected Containers refresh',
+                'capture:containers-toolbar-minimum-dark',
+                'set:Light',
+                'navigate:NavigateContainers:Light Containers',
+                'wait:Light connected Containers refresh')
+            if (($normal.Trace -join '|') -ne ($expected -join '|')) {
+                $detail = $normal | ConvertTo-Json -Compress -Depth 5
+                throw "Unexpected normal trace: $detail"
+            }
+            foreach ($token in @(
+                    'The narrow Containers toolbar failed:',
+                    'Light right=2 DIP left=3 DIP height=2 DIP',
+                    'Dark right=2 DIP left=3 DIP height=2 DIP')) {
+                if (-not $normal.Error.Contains($token)) {
+                    throw "Combined throw did not contain '$token': $($normal.Error)"
+                }
+            }
+
+            $captureFailure = Invoke-MinimumSizeToolbarScenario -ThrowOnDarkCapture
+            if ($captureFailure.Error -ne 'Dark capture failed.') {
+                throw "Unexpected Dark capture error: $($captureFailure.Error)"
+            }
+            $restoreTrace = @(
+                'capture:containers-toolbar-minimum-dark',
+                'set:Light',
+                'navigate:NavigateContainers:Light Containers',
+                'wait:Light connected Containers refresh')
+            $captureRestore = ($captureFailure.Trace | Select-Object -Last 4) -join '|'
+            if ($captureRestore -ne ($restoreTrace -join '|')) {
+                throw "Light was not restored in finally: $($captureFailure.Trace -join ' -> ')"
+            }
+
+            $containmentFailure = Invoke-MinimumSizeToolbarScenario -ThrowOnDarkContainment
+            if ($containmentFailure.Error -ne 'Dark containment failed.') {
+                throw "Unexpected containment error: $($containmentFailure.Error)"
+            }
+            if ($containmentFailure.Trace -notcontains 'capture:containers-toolbar-minimum-dark') {
+                throw "Dark evidence was not captured before containment failed."
+            }
+            $containmentRestore = ($containmentFailure.Trace | Select-Object -Last 3) -join '|'
+            $expectedContainmentRestore = ($restoreTrace | Select-Object -Skip 1) -join '|'
+            if ($containmentRestore -ne $expectedContainmentRestore) {
+                throw "Containment failure did not restore Light: $($containmentFailure.Trace -join ' -> ')"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"Minimum-size toolbar behavior failed: {run.Output}\n{run.Error}");
     }
 
     [Fact]

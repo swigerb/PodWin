@@ -60,6 +60,34 @@ function Wait-ContainerLogStoppedStatus([string] $Step) {
     Throw-LogTimerFailure $Step 'StoppedStateMissing'
 }
 
+function Resolve-ContainerActionRow($Action, [scriptblock] $GetParent = $null) {
+    if (-not $Action) { throw 'The container action button was not found.' }
+    $actionId = [string] $Action.Current.AutomationId
+    $actionPrefix = 'ContainerActions_'
+    if (-not $actionId.StartsWith($actionPrefix, [StringComparison]::Ordinal)) {
+        throw "The action button did not use the container action prefix: $actionId"
+    }
+    $expectedRowId = 'ContainerRow_' + $actionId.Substring($actionPrefix.Length)
+    $walker = if (-not $GetParent) {
+        [System.Windows.Automation.TreeWalker]::ControlViewWalker
+    }
+    $candidate = $Action
+    for ($depth = 0; $depth -lt 32 -and $candidate; $depth++) {
+        $candidateId = [string] $candidate.Current.AutomationId
+        $candidateClass = [string] $candidate.Current.ClassName
+        if ($candidateId -ceq $expectedRowId -and $candidateClass -ceq 'ListViewItem') {
+            return $candidate
+        }
+        $candidate = if ($GetParent) {
+            & $GetParent $candidate
+        }
+        else {
+            $walker.GetParent($candidate)
+        }
+    }
+    throw "The container action $actionId did not resolve its own ListViewItem $expectedRowId."
+}
+
 function Assert-ContainerActions {
     Set-DialogAppearance 'Dark'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'the Containers navigation item').
@@ -71,19 +99,23 @@ function Assert-ContainerActions {
     Invoke-Button 'PrimaryButton'
     $trace = $connectedTrace
     Assert-Calls 2 $trace
-    Assert-SessionStatusName 'Connected · UI smoke'
+    Assert-SessionStatusName ((Get-ExpectedUiText (Get-ResourceValue 'SessionStatusConnected')) -f 'UI smoke')
     $null = Wait-ForUi { -not (By-Id 'PrimaryButton') } `
         'connection confirmation to finish closing'
     Start-Sleep -Milliseconds 250
 
     foreach ($action in 'Stop', 'Delete') {
+        $containerActions = Wait-ForUi { By-IdPrefix 'ContainerActions_' } `
+            'the synthetic container row actions button'
+        $null = Resolve-ContainerActionRow $containerActions
         Invoke-Button 'ContainerActions_' -Prefix
         $actionId = "Container${action}Action_"
         $actionButton = Wait-ForUi { By-IdPrefix $actionId } "enabled container $action action"
         if (-not $actionButton.Current.IsEnabled) {
             throw "Container $action action was disabled: $($actionButton.Current.HelpText)"
         }
-        Invoke-Button $actionId -Prefix
+        # The flyout item lives in a popup that the pseudo-locale layout can extend past the owner window.
+        Invoke-Button $actionId -Prefix -Popup
         $confirmationField = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
             "specific synthetic container $action confirmation"
         Start-Sleep -Milliseconds 250
@@ -94,7 +126,9 @@ function Assert-ContainerActions {
             throw "The container $action confirmation did not name the exact target and session."
         }
         if ($action -eq 'Delete') {
-            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'Yes') {
+            $expectedRunning = Get-ExpectedUiText (
+                Get-ResourceValue 'ContainersDeleteStateRunning')
+            if ((Read-ElementText (By-Id 'ConsentFieldValue3')) -cne $expectedRunning) {
                 throw 'The container Delete confirmation did not report the running state.'
             }
             foreach ($optionId in 'ContainerDeleteForce', 'ContainerDeleteVolumes') {

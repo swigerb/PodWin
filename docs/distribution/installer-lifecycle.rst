@@ -11,6 +11,8 @@ Windows 11 22H2 (10.0.22621.0). The Store manifest separately sets
 10.0.26300.0. The Store bundle contains x64 and ARM64 packages. Native ARM64
 install and launch evidence is recorded in #75. WSLc runtime operations run on ARM64;
 hands-on verification covers one ARM64 device only (build 28000, WSLc 3.1.0).
+The Store channel is the only supported channel; the Direct sections describe
+the optional unsigned build.
 
 Current Direct state
 --------------------

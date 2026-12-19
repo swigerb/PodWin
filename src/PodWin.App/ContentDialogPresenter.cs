@@ -75,16 +75,31 @@ internal static class ContentDialogPresenter
     public static Task<ContentDialogResult?> ShowAsync(
         ContentDialog dialog,
         CancellationToken cancellationToken = default) =>
-        ShowAsyncCore(dialog, beforeShow: null, cancellationToken);
+        ShowAsyncCore(
+            dialog,
+            ContentDialogPresentationKind.Standard,
+            beforeShow: null,
+            cancellationToken);
+
+    public static Task<ContentDialogResult?> ShowAsync(
+        ContentDialog dialog,
+        ContentDialogPresentationKind kind,
+        CancellationToken cancellationToken = default) =>
+        ShowAsyncCore(dialog, kind, beforeShow: null, cancellationToken);
 
     public static Task<ContentDialogResult?> ShowAsync(
         ContentDialog dialog,
         Action beforeShow,
         CancellationToken cancellationToken = default) =>
-        ShowAsyncCore(dialog, beforeShow, cancellationToken);
+        ShowAsyncCore(
+            dialog,
+            ContentDialogPresentationKind.Standard,
+            beforeShow,
+            cancellationToken);
 
     private static async Task<ContentDialogResult?> ShowAsyncCore(
         ContentDialog dialog,
+        ContentDialogPresentationKind kind,
         Action? beforeShow,
         CancellationToken cancellationToken)
     {
@@ -97,6 +112,10 @@ internal static class ContentDialogPresenter
         if (!await gate.TryEnterAsync(cancellationToken))
             return null;
 
+        using var initialCloseFocus = ContentDialogInitialCloseFocusAttachment.Attach(
+            kind,
+            dialog.DefaultButton == ContentDialogButton.Close,
+            () => InitialCloseFocus.Attach(dialog, cancellationToken));
         DialogPresentationTracker.ActivePresentation? active = null;
         try
         {
@@ -165,8 +184,9 @@ internal static class ContentDialogPresenter
         };
         AutomationProperties.SetName(dialog, content.Title);
         prepare?.Invoke(dialog);
-        using var initialCloseFocus = InitialCloseFocus.Attach(dialog, cancellationToken);
-        return await ShowAsync(dialog, cancellationToken) == ContentDialogResult.Primary;
+        return await ShowAsync(
+            dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
+            ContentDialogResult.Primary;
     }
 
     private sealed class InitialCloseFocus : IDisposable
@@ -174,14 +194,9 @@ internal static class ContentDialogPresenter
         private ContentDialog? dialog;
         private readonly KeyEventHandler previewKeyDownHandler;
         private readonly PointerEventHandler pointerPressedHandler;
+        private readonly ConsentDialogInitialFocusTracker focusTracker;
+        private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer expiryTimer;
         private CancellationTokenRegistration cancellationRegistration;
-        private bool opened;
-        private bool closing;
-        private bool closed;
-        private bool userInteracted;
-        private bool closeWasFocusedOnce;
-        private int focusAssertions;
-        private int canceled;
         private long openedAtTimestamp;
 
         public static InitialCloseFocus Attach(ContentDialog dialog, CancellationToken cancellationToken) =>
@@ -192,6 +207,12 @@ internal static class ContentDialogPresenter
             this.dialog = dialog;
             previewKeyDownHandler = Dialog_PreviewKeyDown;
             pointerPressedHandler = Dialog_PointerPressed;
+            focusTracker = new(() => Stopwatch.GetElapsedTime(openedAtTimestamp));
+            expiryTimer = dialog.DispatcherQueue.CreateTimer();
+            expiryTimer.Interval =
+                ConsentDialogInitialFocusPolicy.AbsoluteFocusExpiry;
+            expiryTimer.IsRepeating = false;
+            expiryTimer.Tick += ExpiryTimer_Tick;
             dialog.Opened += Dialog_Opened;
             dialog.Closing += Dialog_Closing;
             dialog.Closed += Dialog_Closed;
@@ -203,7 +224,7 @@ internal static class ContentDialogPresenter
             dialog.AddHandler(UIElement.PointerPressedEvent,
                 pointerPressedHandler, handledEventsToo: true);
             cancellationRegistration = cancellationToken.Register(() =>
-                Interlocked.Exchange(ref canceled, 1));
+                focusTracker.Canceled());
         }
 
         public void Dispose()
@@ -214,20 +235,20 @@ internal static class ContentDialogPresenter
 
         private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
         {
-            opened = true;
             openedAtTimestamp = Stopwatch.GetTimestamp();
+            focusTracker.Opened();
             QueueAttempt();
         }
 
         private void Dialog_Closing(ContentDialog sender, ContentDialogClosingEventArgs args)
         {
-            closing = true;
+            focusTracker.Closing();
             Detach();
         }
 
         private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
         {
-            closed = true;
+            focusTracker.Closed();
             Detach();
         }
 
@@ -243,9 +264,16 @@ internal static class ContentDialogPresenter
         private void Dialog_PointerPressed(object sender, PointerRoutedEventArgs args) =>
             MarkUserInteraction();
 
+        private void ExpiryTimer_Tick(
+            Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args)
+        {
+            focusTracker.Expire();
+            Detach();
+        }
+
         private void MarkUserInteraction()
         {
-            userInteracted = true;
+            focusTracker.UserInteracted();
             Detach();
         }
 
@@ -259,34 +287,33 @@ internal static class ContentDialogPresenter
                 return;
 
             var focus = ClassifyFocus(current);
-            if (focus == ConsentDialogFocus.Close)
-                closeWasFocusedOnce = true;
-            var elapsedSinceOpened = opened
-                ? Stopwatch.GetElapsedTime(openedAtTimestamp)
-                : TimeSpan.Zero;
-
-            if (!ConsentDialogInitialFocusPolicy.ShouldMoveToClose(
-                    opened, closing, closed, Volatile.Read(ref canceled) != 0,
-                    userInteracted, focusAssertions, focus,
-                    elapsedSinceOpened, closeWasFocusedOnce))
+            var closeButton = FindCloseButton(current);
+            var action = focusTracker.Advance(focus, closeButton is not null);
+            StartExpiryTimerIfNeeded();
+            switch (action)
             {
-                if (closing || closed || Volatile.Read(ref canceled) != 0 || userInteracted ||
-                    opened && elapsedSinceOpened >
-                        ConsentDialogInitialFocusPolicy.InitialFocusSettlingWindow &&
-                    (focusAssertions != 0 || closeWasFocusedOnce) ||
-                    focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
+                case ConsentDialogInitialFocusAction.Detach:
                     Detach();
-                return;
+                    return;
+                case ConsentDialogInitialFocusAction.Wait:
+                    return;
+                case ConsentDialogInitialFocusAction.FocusClose:
+                    if (closeButton is not null)
+                    {
+                        bool detach = focusTracker.CompleteFocusAttempt(
+                            closeButton.Focus(FocusState.Programmatic));
+                        StartExpiryTimerIfNeeded();
+                        if (detach)
+                            Detach();
+                    }
+                    return;
             }
+        }
 
-            if (FindCloseButton(current) is not { } closeButton)
-                return;
-
-            focusAssertions++;
-            if (closeButton.Focus(FocusState.Programmatic))
-                closeWasFocusedOnce = true;
-            if (focusAssertions >= ConsentDialogInitialFocusPolicy.MaximumFocusAssertions)
-                Detach();
+        private void StartExpiryTimerIfNeeded()
+        {
+            if (focusTracker.TryStartExpiryTimer())
+                expiryTimer.Start();
         }
 
         private void Detach()
@@ -294,6 +321,8 @@ internal static class ContentDialogPresenter
             var current = Interlocked.Exchange(ref dialog, null);
             if (current is null)
                 return;
+            expiryTimer.Stop();
+            expiryTimer.Tick -= ExpiryTimer_Tick;
             current.Opened -= Dialog_Opened;
             current.Closing -= Dialog_Closing;
             current.Closed -= Dialog_Closed;

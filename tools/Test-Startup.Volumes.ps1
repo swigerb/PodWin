@@ -573,6 +573,10 @@ function Assert-VolumesJourney {
 
     $script:phase = 'reconnect requires a new volume inventory read'
     Open-SessionFlyout
+    (Wait-ForUi { $picker = By-Id 'SessionPicker'; if ($picker -and $picker.Current.IsEnabled) { $picker } } 'volume reconnect session picker').
+        GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name 'UI smoke' } 'volume reconnect fake session').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name $volumeConnectTitle } 'volume reconnection consent'
     Invoke-Button 'PrimaryButton'

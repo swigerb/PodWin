@@ -52,7 +52,9 @@ public sealed class ContainerLogBuffer
 /// <summary>One view-local subscription; Completion preserves source failures. No persistence.</summary>
 public sealed class ContainerLogSubscription : IAsyncDisposable
 {
+    private static readonly TimeSpan drainTimeout = TimeSpan.FromMilliseconds(250);
     private readonly CancellationTokenSource stop;
+    private readonly TimeProvider timeProvider;
     private readonly object disposalGate = new();
     private Task? disposal;
     public ContainerLogBuffer Buffer { get; }
@@ -60,10 +62,21 @@ public sealed class ContainerLogSubscription : IAsyncDisposable
 
     public ContainerLogSubscription(IContainerLogSource source, ContainerLogBuffer buffer,
         CancellationToken cancellationToken = default)
+        : this(source, buffer, TimeProvider.System, cancellationToken)
+    {
+    }
+
+    internal ContainerLogSubscription(
+        IContainerLogSource source,
+        ContainerLogBuffer buffer,
+        TimeProvider timeProvider,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(buffer);
+        ArgumentNullException.ThrowIfNull(timeProvider);
         Buffer = buffer;
+        this.timeProvider = timeProvider;
         stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Completion = ReadAsync(source, stop.Token);
     }
@@ -92,11 +105,22 @@ public sealed class ContainerLogSubscription : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
-        lock (disposalGate) return new(disposal ??= StopAsync());
+        lock (disposalGate) return new(disposal ??= StopCoreAsync(drain: false));
     }
 
-    private async Task StopAsync()
+    public Task StopAsync()
     {
+        lock (disposalGate) return disposal ??= StopCoreAsync(drain: true);
+    }
+
+    private async Task StopCoreAsync(bool drain)
+    {
+        if (drain && !Completion.IsCompleted)
+        {
+            try { await Completion.WaitAsync(drainTimeout, timeProvider).ConfigureAwait(false); }
+            catch (TimeoutException) { }
+            catch (Exception) when (Completion.IsCompleted) { }
+        }
         await stop.CancelAsync().ConfigureAwait(false);
         try { await Completion.ConfigureAwait(false); }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }

@@ -468,13 +468,172 @@ public sealed class NativeSmokeRunJourneyContractTests
     }
 
     [Fact]
-    public void TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
+    public async Task ContainerRunValidationRejectsIncompatibleModifiersAndPreservesWorkflowCombinations()
+    {
+        string startupPath = HarnessSource.SourceEntry.Replace("'", "''");
+        string workflowPath = Path.Combine(SourceTree.Root(), ".github", "workflows",
+            "build-and-test.yml").Replace("'", "''");
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-validation-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, $$"""
+            $startupTokens = $null
+            $startupErrors = $null
+            $startupAst = [System.Management.Automation.Language.Parser]::ParseFile(
+                '{{startupPath}}', [ref]$startupTokens, [ref]$startupErrors)
+            if ($startupErrors.Count -ne 0) { throw ($startupErrors | Out-String) }
+            $resolver = @($startupAst.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -eq 'Resolve-NativeSmokeScenario'
+            }, $true))
+            if ($resolver.Count -ne 1) { throw "Expected one Resolve-NativeSmokeScenario AST, found $($resolver.Count)." }
+            . ([scriptblock]::Create($resolver[0].Extent.Text))
+
+            function Invoke-Resolver([string[]] $Names) {
+                $bound = @{}
+                foreach ($name in $Names) { $bound[$name] = $true }
+                Resolve-NativeSmokeScenario $bound
+            }
+
+            function Assert-Rejected([string[]] $Names, [string] $Expected) {
+                try {
+                    $null = Invoke-Resolver $Names
+                }
+                catch {
+                    if ($_.Exception.Message -ne $Expected) {
+                        throw "Wrong validation for $($Names -join ','): $($_.Exception.Message)"
+                    }
+                    return
+                }
+                throw "Validation unexpectedly accepted: $($Names -join ',')"
+            }
+
+            Assert-Rejected -Names @('ContainerRun', 'RightToLeft') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -RightToLeft.'
+            Assert-Rejected -Names @('ContainerRun', 'Language') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -Language.'
+            Assert-Rejected -Names @('ContainerRun', 'UnknownArchitecture') `
+                -Expected 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
+            Assert-Rejected -Names @('SandboxDestinations', 'UnknownArchitecture') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
+            Assert-Rejected -Names @('SandboxDestinations', 'RightToLeft') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -RightToLeft.'
+            Assert-Rejected -Names @('SandboxDestinations', 'Language') `
+                -Expected 'Invalid native smoke scenario combination: -SandboxDestinations -Language.'
+
+            $sandboxDestinations = Invoke-Resolver @('SandboxDestinations')
+            if ($sandboxDestinations -ne 'SandboxDestinations') {
+                throw "SandboxDestinations default resolution returned '$sandboxDestinations'."
+            }
+
+            $workflow = Get-Content -LiteralPath '{{workflowPath}}' -Raw
+            $scenarioList = [regex]::Match($workflow,
+                '(?ms)^\s*\$scenarios\s*=\s*@\((?<body>.*?)^\s*\)')
+            if (-not $scenarioList.Success) { throw 'Could not parse the workflow scenario list.' }
+            $scenarios = @([regex]::Matches(
+                $scenarioList.Groups['body'].Value, "'-(?<name>[A-Za-z0-9]+)'") |
+                ForEach-Object { $_.Groups['name'].Value })
+            if ($scenarios.Count -eq 0) { throw 'The workflow scenario list was empty.' }
+
+            $evidenceList = [regex]::Match($workflow,
+                '(?ms)\$scenario\s+-in\s+@\((?<body>.*?)\)')
+            if (-not $evidenceList.Success) { throw 'Could not parse the workflow evidence scenarios.' }
+            $evidenceScenarios = @([regex]::Matches(
+                $evidenceList.Groups['body'].Value, "'-(?<name>[A-Za-z0-9]+)'") |
+                ForEach-Object { $_.Groups['name'].Value })
+
+            $validCombinations = 0
+            foreach ($scenario in $scenarios) {
+                $names = @('Executable', 'FailureRecordPath', $scenario)
+                if ($evidenceScenarios -contains $scenario) { $names += 'EvidenceDirectory' }
+                $null = Invoke-Resolver $names
+                $validCombinations++
+            }
+
+            $combinedList = [regex]::Match($workflow,
+                '(?ms)^\s*\$combinedScenarios\s*=\s*@\((?<body>.*?)^\s*\)')
+            if (-not $combinedList.Success) { throw 'Could not parse the workflow combined scenario list.' }
+            $combinedEntries = [regex]::Matches(
+                $combinedList.Groups['body'].Value,
+                "(?m)^\s*\[pscustomobject\]@\{[^\r\n]+")
+            if ($combinedEntries.Count -eq 0) { throw 'The workflow combined scenario list was empty.' }
+            foreach ($entry in $combinedEntries) {
+                $argsMatch = [regex]::Match(
+                    $entry.Value,
+                    "Arguments = @\((?<args>[^)]*)\)")
+                if (-not $argsMatch.Success) { continue }
+                $argumentNames = @([regex]::Matches(
+                    $argsMatch.Groups['args'].Value,
+                    "'-(?<name>[A-Za-z0-9]+)'") |
+                    ForEach-Object { $_.Groups['name'].Value })
+                $names = @('Executable', 'FailureRecordPath') + $argumentNames
+                $null = Invoke-Resolver $names
+                $validCombinations++
+            }
+
+            if ($combinedEntries.Count -lt 10) {
+                throw "Expected at least 10 combined workflow scenarios, found $($combinedEntries.Count)."
+            }
+            Write-Output "VALIDATION-CONTRACT=$validCombinations"
+            """, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Contains("VALIDATION-CONTRACT=", output, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task TheNativeSmokeExitAnswersTheOwnedSessionExitConsentForTheRunJourney()
     {
         string startup = File.ReadAllText(HarnessSource.SourceEntry).ReplaceLineEndings("\n");
-        var branch = Regex.Match(startup, @"elseif \((?<condition>[^{]*?)\)\s*\{\s*\$exitTitle = ");
+        var path = Path.Combine(Path.GetTempPath(), "podwin-exit-consent-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, $$"""
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile('{{HarnessSource.SourceEntry.Replace("'", "''")}}', [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw ($errors | Out-String) }
+            $found = $false
+            foreach ($binary in $ast.FindAll({ param($node) $node -is [System.Management.Automation.Language.BinaryExpressionAst] }, $true)) {
+                if ($binary.Operator -ne [System.Management.Automation.Language.TokenKind]::Or) { continue }
+                foreach ($side in @($binary.Left, $binary.Right)) {
+                    if ($side -is [System.Management.Automation.Language.VariableExpressionAst] -and
+                        $side.VariablePath.UserPath -eq 'ContainerRun') { $found = $true }
+                }
+            }
+            if (-not $found) { throw 'ContainerRun is not a direct top-level -or operand of the exit-consent condition.' }
+            Write-Output 'CONTAINER-RUN-TOP-LEVEL-OR'
+            """, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                var output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Contains("CONTAINER-RUN-TOP-LEVEL-OR", output, StringComparison.Ordinal);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 
-        Assert.True(branch.Success, "The owned-session exit consent branch was not found.");
-        Assert.Contains("$ContainerRun", branch.Groups["condition"].Value, StringComparison.Ordinal);
+    [Fact]
+    public void ContainerRunWaitTargetAndBadgeTextStayExact()
+    {
+        var script = Script();
+        Assert.Matches(
+            @"(?s)function Connect-ContainerRunOwnedSession \{.*?Wait-ForUi \{ Visible-Name \$createTitle \} 'Run journey create consent title'.*?\}",
+            script);
+        Assert.Matches(
+            @"(?s)Assert-RunningOwnedSessionFlyout 'Run journey owned session' 'Connected · PodWin session'",
+            script);
     }
 
     [Fact]
@@ -644,7 +803,9 @@ public sealed class NativeSmokeRunJourneyContractTests
     private static readonly Dictionary<string, string> expectedSetupBehavior = new(StringComparer.Ordinal)
     {
         ["setup-order"] = "Open-SessionFlyout|Invoke-Button:CreateOwnedSessionButton|Continue-DefaultSessionSetup|" +
-            "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages",
+            "Invoke-Button:PrimaryButton|Assert-RunningOwnedSessionFlyout|Close-SessionFlyout|Select-Navigation:NavigateImages|" +
+            "Wait=Run journey create consent title|Visible=[SessionLaunchCreateConnectTitle]PodWin|" +
+            "Badge=Run journey owned session|BadgeText=Connected · PodWin session",
         ["setup-throws"] = "THREW:setup boom;navigated=False",
         ["connect-assert-throws"] = "THREW:not running;navigated=False"
     };
@@ -654,6 +815,10 @@ public sealed class NativeSmokeRunJourneyContractTests
         Set-StrictMode -Version Latest
         $script:calls = @()
         $script:throwIn = ''
+        $script:waitDescriptions = @()
+        $script:visibleNames = @()
+        $script:badgeDescriptions = @()
+        $script:badgeTexts = @()
         function Step($name) {
             $script:calls += $name
             if ($script:throwIn -eq $name) { throw 'setup boom' }
@@ -663,13 +828,18 @@ public sealed class NativeSmokeRunJourneyContractTests
         function Continue-DefaultSessionSetup([string] $Description) { Step 'Continue-DefaultSessionSetup' }
         function Assert-RunningOwnedSessionFlyout([string] $Description, [string] $Text) {
             $script:calls += 'Assert-RunningOwnedSessionFlyout'
+            $script:badgeDescriptions += $Description
+            $script:badgeTexts += $Text
             if ($script:throwIn -eq 'Assert-RunningOwnedSessionFlyout') { throw 'not running' }
         }
         function Close-SessionFlyout { Step 'Close-SessionFlyout' }
         function Get-ResourceValue([string] $Key) { "[$Key]{0}" }
-        function Visible-Name($text) { $true }
+        function Visible-Name($text) { $script:visibleNames += $text; $true }
         function By-Id($id) { $true }
-        function Wait-ForUi([scriptblock] $Block, [string] $What) { & $Block }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            $script:waitDescriptions += $What
+            & $Block
+        }
         function Select-Navigation([string] $Id, [string] $What) {
             $script:calls += "Select-Navigation:$Id"
             throw 'STOP-AT-NAVIGATION'
@@ -682,7 +852,13 @@ public sealed class NativeSmokeRunJourneyContractTests
             $script:throwIn = $throwIn
             $result = 'COMPLETED'
             try { Assert-ContainerRun } catch { $result = "THREW:$($_.Exception.Message)" }
-            if ($result -eq 'THREW:STOP-AT-NAVIGATION') { $result = $script:calls -join '|' }
+            if ($result -eq 'THREW:STOP-AT-NAVIGATION') {
+                $result = ($script:calls -join '|') +
+                    '|Wait=' + ($script:waitDescriptions -join ',') +
+                    '|Visible=' + ($script:visibleNames -join ',') +
+                    '|Badge=' + ($script:badgeDescriptions -join ',') +
+                    '|BadgeText=' + ($script:badgeTexts -join ',')
+            }
             else { $result = "$result;navigated=$([bool] ($script:calls -like 'Select-Navigation*'))" }
             Write-Output "$name=$result"
         }

@@ -495,6 +495,7 @@
   <data name="DiscoveryPrerequisiteChecklistTitle" xml:space="preserve"><value>Prerequisites need attention</value></data>
   <data name="DiscoveryRuntimeUnavailableTitle" xml:space="preserve"><value>Container features aren't available on this PC</value></data>
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve"><value>The prerequisite check reported 1 item that blocks discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve"><value>PodWin can't recognize this PC's processor architecture, so container features are turned off. PodWin has not changed Windows, WSL, or WSLc.</value></data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve"><value>The prerequisite check reported {0} items that block discovery. PodWin has not changed Windows, WSL, or WSLc.</value></data>
   <data name="PrerequisiteStatusNeedsAttention" xml:space="preserve"><value>Needs attention</value></data>
   <data name="PrerequisiteStatusNotVerified" xml:space="preserve"><value>Could not be verified</value></data>
@@ -836,6 +837,7 @@
   <data name="AgentSandboxContainerNotCreated" xml:space="preserve"><value>not created</value></data>
   <data name="AgentSandboxTokenBudgetDisabled" xml:space="preserve"><value>disabled (usage unavailable)</value></data>
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve"><value>Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve"><value>This is an agent request, not user consent. If approved, it permits only the exact host entries shown above for this sandbox.</value></data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
   <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve"><value>Create sandbox</value></data>
@@ -1057,7 +1059,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Direct updates and release feed</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>Stable releases come from github.com/swigerb/PodWin and require a Velopack installation. The private repository and unpublished feed remain release gates.</value>
+    <value>Microsoft Store is the only supported distribution channel. The unsigned Direct Setup and Portable assets on GitHub Releases are optional. Community WinGet manifests are retired. Direct updates require a Velopack installation.</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>Appearance</value>
@@ -1126,7 +1128,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <value>Direct channel updates</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>Stable releases from github.com/swigerb/PodWin. Needs a Velopack installation; unpackaged development builds cannot update.</value>
+    <value>Checks optional unsigned Direct release assets on GitHub Releases; Microsoft Store is the only supported distribution channel. A Velopack installation is required, and unpackaged development builds cannot update.</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>Check for updates</value>
@@ -1890,7 +1892,7 @@ Metadata:
   <data name="AgentSandboxFieldContainer" xml:space="preserve"><value>Container</value></data>
   <data name="AgentSandboxFieldImage" xml:space="preserve"><value>Image</value></data>
   <data name="AgentSandboxFieldAllowedHosts" xml:space="preserve"><value>Allowed hosts</value></data>
-  <data name="AgentSandboxValueAllowedHost" xml:space="preserve"><value>{0} (requested; runs deny-all)</value></data>
+  <data name="AgentSandboxValueAllowedHost" xml:space="preserve"><value>{0} (agent request for this sandbox only)</value></data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve"><value>None (deny-all)</value></data>
   <data name="AgentSandboxAllowedHostsSeparator" xml:space="preserve"><value>; </value></data>
   <data name="AgentSandboxFieldResources" xml:space="preserve"><value>Resources</value></data>
@@ -2177,6 +2179,42 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Restarts PodWin</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Allowed destinations</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Choose the host names that new agent sandboxes can reach over HTTPS. Programs in those sandboxes stay offline until you allow a destination.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>No destinations are allowed.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Host name, such as pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Destination host name to allow</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Allowed agent sandbox destinations</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Review and add destination</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Allowed destination</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Destination input error</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>Destination settings status</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Remove</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} of {1} destinations</value>
     <comment>{0} = count; {1} = maximum (64).</comment>

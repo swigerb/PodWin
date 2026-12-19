@@ -37,29 +37,108 @@ function Assert-VisibleBounds(
     throw "$Description must have positive, on-screen bounds wholly inside its viewport."
 }
 
-function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
+function Wait-ScaleAwarePageSentinel(
+    $Element,
+    [string] $Description,
+    [double] $TextScale,
+    [scriptblock] $Reacquire,
+    [DateTime] $Deadline = [DateTime]::MinValue,
+    $StabilityState = $null,
+    [scriptblock] $Clock = $null) {
+    $scale = if ($TextScale -gt 1) { $TextScale } else { 1 }
+    $settleMilliseconds = [int] (100 * $scale)
+    $state = if ($StabilityState) {
+        $StabilityState
+    } else {
+        [pscustomobject]@{ Previous = $null; StableCount = 0 }
+    }
+    $now = if ($Clock) { [DateTime] (& $Clock) } else { [DateTime]::UtcNow }
+    $effectiveDeadline = if ($Deadline -gt [DateTime]::MinValue) {
+        $Deadline
+    } else {
+        $now.AddSeconds($TimeoutSeconds)
+    }
+    while (($null -ne $Clock -and [DateTime] (& $Clock) -lt $effectiveDeadline) -or
+        ($null -eq $Clock -and [DateTime]::UtcNow -lt $effectiveDeadline)) {
+        Assert-Running
+        $candidate = if ($Reacquire) { & $Reacquire } else { $Element }
+        if ($candidate) {
+            Scroll-ElementIntoView $candidate $Description
+            $chain = Get-ViewportChain $candidate $Reacquire $Description
+            $candidate = $chain.Element
+            $bounds = $candidate.Current.BoundingRectangle
+            if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $bounds $chain.Rect)) {
+                if ($state.Previous -and $state.Previous.Equals($bounds)) {
+                    $state.StableCount++
+                } else {
+                    $state.StableCount = 1
+                }
+                $state.Previous = $bounds
+                if ($state.StableCount -ge 2) {
+                    $script:scaleAwareSentinelStableCount = $state.StableCount
+                    return $candidate
+                }
+            } else {
+                $state.Previous = $null
+                $state.StableCount = 0
+            }
+        } else {
+            $state.Previous = $null
+            $state.StableCount = 0
+        }
+        Start-Sleep -Milliseconds $settleMilliseconds
+    }
+    throw "$Description did not become stable and visible after scale-aware scroll."
+}
+
+function Wait-VisiblePageContent(
+    [string] $Destination,
+    [string] $Sentinel,
+    [string] $Description,
+    [scriptblock] $Clock = $null) {
     $element = $null
-    $discoveryDeadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $now = if ($Clock) { [DateTime] (& $Clock) } else { [DateTime]::UtcNow }
+    $discoveryDeadline = $now.AddSeconds($TimeoutSeconds)
     $sentinelDeadline = $discoveryDeadline
     $cardDeadline = $discoveryDeadline
-    while ([DateTime]::UtcNow -lt $sentinelDeadline) {
+    $sentinelStability = [pscustomobject]@{ Previous = $null; StableCount = 0 }
+    while (($null -ne $Clock -and [DateTime] (& $Clock) -lt $sentinelDeadline) -or
+        ($null -eq $Clock -and [DateTime]::UtcNow -lt $sentinelDeadline)) {
         Assert-Running
         $pageReady = By-Id $Sentinel
         if ($pageReady) {
-            Scroll-ElementIntoView $pageReady "$Description sentinel"
-            $pageReady = By-Id $Sentinel
-            if ($pageReady) {
-                $chain = Get-ViewportChain $pageReady { By-Id $Sentinel } $Description
-                $candidate = $chain.Element
-                $candidateBounds = $candidate.Current.BoundingRectangle
-                if (-not $candidate.Current.IsOffscreen -and (Test-RectInside $candidateBounds $chain.Rect)) {
-                    $element = $candidate
-                    break
+            $scale = 1
+            if (Get-Command Get-NativeScale -ErrorAction SilentlyContinue) {
+                $scale = (Get-NativeScale).Text
+            }
+            $attemptNow = if ($Clock) { [DateTime] (& $Clock) } else { [DateTime]::UtcNow }
+            $attemptDeadline = $sentinelDeadline
+            if ($Destination -eq 'Containers') {
+                $remainingMilliseconds = [Math]::Max(
+                    0, ($sentinelDeadline - $attemptNow).TotalMilliseconds)
+                $attemptMilliseconds = [Math]::Min(300, [Math]::Min($remainingMilliseconds,
+                    [Math]::Max(250, 150 * $scale)))
+                $attemptDeadline = $attemptNow.AddMilliseconds($attemptMilliseconds)
+            }
+            try {
+                $element = Wait-ScaleAwarePageSentinel $pageReady "$Description sentinel" $scale `
+                    { By-Id $Sentinel } $attemptDeadline $sentinelStability $Clock
+                if ($element) { break }
+            }
+            catch {
+                if ($_.Exception.Message -notlike '*did not become stable and visible after scale-aware scroll.*') {
+                    throw
                 }
+                $element = $null
             }
         }
+        if (-not $pageReady) {
+            $sentinelStability.Previous = $null
+            $sentinelStability.StableCount = 0
+        }
         if (-not $element -and $Destination -eq 'Containers' -and
-            [DateTime]::UtcNow -lt $cardDeadline) {
+            (($null -ne $Clock -and [DateTime] (& $Clock) -lt $cardDeadline) -or
+            ($null -eq $Clock -and [DateTime]::UtcNow -lt $cardDeadline))) {
             foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
                 $shellCard = By-Id $shellCardId
                 if ($shellCard) {

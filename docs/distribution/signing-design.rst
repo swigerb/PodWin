@@ -4,6 +4,10 @@ Code signing design
 Status
 ------
 
+Status: Superseded, not planned. The 2026-12-15 Store-only decision makes
+Microsoft Store signing the only supported signing; the optional GitHub
+Velopack release is unsigned; Authenticode signing (#73) is out of scope.
+
 Nothing is configured. This is a design for #73, not a working pipeline.
 
 * ``tools\Package-Direct.ps1`` refuses to package unless

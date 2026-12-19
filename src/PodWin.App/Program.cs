@@ -35,6 +35,26 @@ internal static class Program
             new DirectStartup.WindowsDirectStartupStore(), new DirectStartup.DirectStartupCommandLocator()).Run();
 #endif
 
+#if PODWIN_UI_SMOKE
+    private static void WriteNativeSmokeStartupFailure(Exception ex)
+    {
+        const int MaximumMessageLength = 512;
+        var characters = ex.Message.ToCharArray();
+        var length = Math.Min(characters.Length, MaximumMessageLength);
+        for (var index = 0; index < length; index++)
+        {
+            if (characters[index] is '\r' or '\n')
+                characters[index] = ' ';
+        }
+        var message = new string(characters, 0, length);
+        Console.Error.WriteLine(
+            "NativeSmokeStartupFailure; Type={0}; HResult=0x{1}; Message={2}",
+            ex.GetType().FullName ?? ex.GetType().Name,
+            ex.HResult.ToString("X8", System.Globalization.CultureInfo.InvariantCulture),
+            message);
+    }
+#endif
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void StartApplication()
     {
@@ -51,6 +71,9 @@ internal static class Program
         catch (Exception ex)
         {
             using var unavailableDiagnostics = new LocalDiagnostics(null);
+#if PODWIN_UI_SMOKE
+            WriteNativeSmokeStartupFailure(ex);
+#endif
             CrashReporter.Report(unavailableDiagnostics, DiagnosticEvent.StartupCrash, ex);
             return;
         }
@@ -96,6 +119,9 @@ internal static class Program
         }
         catch (Exception ex)
         {
+#if PODWIN_UI_SMOKE
+            WriteNativeSmokeStartupFailure(ex);
+#endif
             CrashReporter.Report(diagnostics, DiagnosticEvent.StartupCrash, ex);
         }
         finally

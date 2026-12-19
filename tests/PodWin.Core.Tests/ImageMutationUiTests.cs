@@ -699,6 +699,98 @@ public sealed class ImageMutationUiTests
     }
 
     [Fact]
+    public async Task NativeSmokeUsageExpectationsMatchTheLocalizedConsentText()
+    {
+        const string script = """
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_SMOKE_SCRIPT, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -ne 0) { throw "Parse failed: $($errors -join '; ')" }
+            foreach ($name in 'Assert-ImageRemoveJourney', 'Assert-ImagePruneJourney') {
+                $functions = @($ast.FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ieq $name
+                }, $true))
+                if ($functions.Count -ne 1) { throw "Expected one $name, found $($functions.Count)." }
+                $comparisons = @($functions[0].FindAll({
+                    param($node)
+                    $node -is [System.Management.Automation.Language.BinaryExpressionAst] -and
+                        $node.Operator -eq [System.Management.Automation.Language.TokenKind]::Cne -and
+                        $node.Left.Extent.Text -ceq "(Read-ElementText (By-Id 'ConsentFieldValue2'))" -and
+                        $node.Right -is [System.Management.Automation.Language.StringConstantExpressionAst]
+                }, $true))
+                if ($comparisons.Count -ne 1) {
+                    throw "Expected one ConsentFieldValue2 -cne literal in $name, found $($comparisons.Count)."
+                }
+                "$name=$($comparisons[0].Right.Value)"
+            }
+            """;
+
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(
+            Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.Environment["PODWIN_SMOKE_SCRIPT"] = HarnessSource.ExpandedSourcePath();
+        foreach (var argument in new[]
+        {
+            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script
+        })
+            start.ArgumentList.Add(argument);
+
+        using var process = System.Diagnostics.Process.Start(start)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+        await process.WaitForExitAsync(cancellation.Token);
+        var text = await output;
+        Assert.True(process.ExitCode == 0,
+            $"PowerShell 5.1 smoke AST extraction failed:\n{await error}\n{text}");
+        var expected = text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('=', 2))
+            .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
+
+        var previousCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+            Inventory InventoryWith(int containers, string repository, string tag) => new(
+                Enumerable.Range(1, containers)
+                    .Select(index => new ContainerSummary(
+                        $"container-{index}", "legacy", imageId, "exited", "", ""))
+                    .ToArray(),
+                [new(imageId, repository, tag, "1 MB")],
+                DateTimeOffset.UtcNow);
+
+            var used = InventoryWith(1, "smoke", "latest");
+            var remove = ImageConsentText.Mutation(
+                LocalizationTests.English, session, used,
+                ImageMutationPlanner.CreateRemovePlan(used, [imageId]));
+            var unused = InventoryWith(0, "<none>", "<none>");
+            var prune = ImageConsentText.Mutation(
+                LocalizationTests.English, session, unused,
+                ImageMutationPlanner.CreatePrunePreview(unused));
+
+            // Pinned literals keep an altered en-US resource from silently re-baselining the smoke.
+            Assert.Equal("fedcba987654: In use by 1 container", remove.Fields[2].Value);
+            Assert.Equal("fedcba987654: Not in use (0 containers)", prune.Fields[2].Value);
+            Assert.Equal(remove.Fields[2].Value, expected["Assert-ImageRemoveJourney"]);
+            Assert.Equal(prune.Fields[2].Value, expected["Assert-ImagePruneJourney"]);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previousCulture;
+        }
+    }
+
+    [Fact]
     public void ImageRemoveForceCheckBoxUsesStandardFluentGlyphDefaults()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ImageMutationDialog.cs")

@@ -354,6 +354,11 @@ function Assert-FocusedId([string] $Id, [string] $Description, [switch] $Prefix)
     throw "The focused UIA element did not match $Id."
 }
 
+function Assert-ConsentFocusedId([string] $Id, [string] $Description, [switch] $Prefix) {
+    $null = Restore-PodWinForegroundForUiCheck "consent focus: $Description"
+    Assert-FocusedId $Id $Description -Prefix:$Prefix
+}
+
 function Assert-FocusWithin([string] $HostId, [string] $Description) {
     $focused = Wait-ForUiOptional {
         try {

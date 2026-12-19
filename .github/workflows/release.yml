@@ -123,20 +123,15 @@ jobs:
           else {
             Write-Output "::notice::No eligible published $env:RID baseline; producing a full package without a delta."
           }
-          $notes = @(
-            "# PodWin $env:VERSION",
-            '',
-            'Automated x64 and ARM64 release candidate. Direct artifacts remain unsigned; Microsoft signs the Store package after certification.',
-            'The workflow keeps the GitHub release as a draft until the owner reviews it.',
-            '',
-            "Source commit: $env:GITHUB_SHA",
-            '',
-            '## Recent changes'
-          )
-          $range = if ($previous) { "$($previous.tag_name)..HEAD" } else { 'HEAD' }
-          $changes = git --no-pager log $range -50 --no-merges '--format=- %s (%h)'
-          if ($LASTEXITCODE -ne 0) { throw 'Release-note generation failed.' }
-          $notes + $changes | Set-Content artifacts\release-notes.md -Encoding utf8NoBOM
+          $curatedNotesPath = "release-notes\$env:VERSION.md"
+          if (-not (Test-Path -LiteralPath $curatedNotesPath -PathType Leaf)) {
+            throw "Missing curated release notes: $curatedNotesPath. Add the version file before running the release."
+          }
+          $curatedNotes = Get-Content -LiteralPath $curatedNotesPath -Raw
+          if ([string]::IsNullOrWhiteSpace($curatedNotes)) {
+            throw "Curated release notes are empty: $curatedNotesPath."
+          }
+          Copy-Item -LiteralPath $curatedNotesPath -Destination artifacts\release-notes.md
       - name: Restore pinned local tool and publish self-contained WinUI
         run: |
           $ErrorActionPreference = 'Stop'

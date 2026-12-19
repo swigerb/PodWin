@@ -198,7 +198,7 @@ public sealed partial class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.DoesNotContain("Invoke-Button 'PrimaryButton'", body, StringComparison.Ordinal);
 
-        Assert.DoesNotContain("Assert-Calls", body, StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $startupTrace", body, StringComparison.Ordinal);
 
         var race = body.IndexOf("if ($Variant -eq 'CancelRace')", StringComparison.Ordinal);
         var canceled = body.IndexOf(
@@ -768,8 +768,9 @@ public sealed partial class NativeSmokeRuntimeTests
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
         Assert.Contains("Assert-AgentOperationDialog", journey, StringComparison.Ordinal);
-        Assert.Contains("HasKeyboardFocus", FunctionBody(harness, "function Assert-AgentOperationDialog("),
-            StringComparison.Ordinal);
+        var dialog = FunctionBody(harness, "function Assert-AgentOperationDialog(");
+        Assert.Equal(3, Regex.Count(dialog,
+            @"Assert-ConsentFocusedId\s+'CloseButton'"));
         Assert.Contains("$argv = '[\"/usr/bin/printf\",\"%s\",\"native-smoke-execute\"]'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Get-AgentOperationCount) -ne 0", journey, StringComparison.Ordinal);

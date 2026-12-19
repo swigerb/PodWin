@@ -188,6 +188,10 @@ Uses the populated Agent Sandboxes NativeSmoke snapshot. The scenario never
 creates, copies, kills, or dispatches; it verifies the three fixed cards,
 including copy-button adjacency to the container ID and no overlap with the TTL
 pill or Kill Switch, in Light and Dark.
+.PARAMETER SandboxDestinations
+Opens the NativeSmoke-only sandbox destinations card, adds one fixed preset
+through its confirmation dialog, verifies the item, removes it, and requires
+the fake settings-store trace to record the confirmed add and removal.
 .PARAMETER RetainedStorage
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
 read-only list, consent, exact fake dispatch, refusal, and partial-result journey.
@@ -329,10 +333,17 @@ param(
     [switch] $ImageRemove,
     [switch] $ImagePrune,
     [switch] $AgentSandboxes,
+    [switch] $SandboxDestinations,
     [switch] $RetainedStorage,
     [switch] $AgentSandboxKill,
     [switch] $AgentSandboxMcpEnable,
     [switch] $AgentOperationConsent,
+    [switch] $HumanTrialFull,
+    [switch] $HumanTrialDecline,
+    [switch] $HumanTrialBusy,
+    [switch] $HumanTrialTimeout,
+    [switch] $HumanTrialStop,
+    [switch] $HumanTrialListenerOff,
     [switch] $OwnedStartFailure,
     [switch] $LateTermination,
     [switch] $RetainedReusablePlainClose,
@@ -391,6 +402,37 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     # The app accepts --native-smoke-container-run alone, so it cannot also carry --native-smoke-unknown-architecture.
     if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey('UnknownArchitecture')) {
         throw 'Invalid native smoke scenario combination: -ContainerRun -UnknownArchitecture.'
+    }
+    foreach ($option in @('RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
+        }
+    }
+    if ($boundScenarios -contains 'SandboxDestinations') {
+        if ($BoundParameters.ContainsKey('UnknownArchitecture')) {
+            throw 'Invalid native smoke scenario combination: -SandboxDestinations -UnknownArchitecture.'
+        }
+        foreach ($option in @('RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -SandboxDestinations -{0}." -f $option)
+            }
+        }
+    }
+    $boundHumanTrials = @(
+        $boundScenarios | Where-Object {
+            $_.StartsWith('HumanTrial', [StringComparison]::Ordinal)
+        })
+    if ($boundHumanTrials.Count -gt 0) {
+        foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+            if ($BoundParameters.ContainsKey($option)) {
+                throw ("Invalid native smoke scenario combination: -{0} -{1}." -f
+                    ($boundHumanTrials -join ' -'), $option)
+            }
+        }
+        if ($boundScenarios -contains 'SandboxDestinations') {
+            throw ("Invalid native smoke scenario combination: -{0} -SandboxDestinations." -f
+                ($boundHumanTrials -join ' -'))
+        }
     }
     $combinedScenarios = @{
         'AgentSandboxes+MinimumSize' = 'AgentSandboxesMinimumSize'
@@ -491,6 +533,9 @@ function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
         TimestampUtc = [DateTime]::UtcNow.ToString(
             'o', [System.Globalization.CultureInfo]::InvariantCulture)
         Description = $Description
+        WatchdogPhase = if (Get-Variable lastCloseWithDialogStep -Scope Script -ErrorAction SilentlyContinue) {
+            [string] $script:lastCloseWithDialogStep
+        } else { 'before-start' }
         ElapsedMilliseconds = [int] ([DateTime]::UtcNow - $waitStarted).TotalMilliseconds
         WindowAvailable = $null -ne $observedWindow
         ObservedElements = @($timeoutObservation.ObservedElements)
@@ -607,6 +652,12 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.OwnedNetworks.ps1')
 
 function Start-CloseWithDialogWatchdog {
+    $script:lastCloseWithDialogStep = 'before-start'
+    $watchdogPhaseStarted = [Diagnostics.Stopwatch]::StartNew()
+    function Write-WatchdogStep([string] $Step) {
+        [Console]::Error.WriteLine("STEP watchdog-$Step elapsed=$([int] $watchdogPhaseStarted.Elapsed.TotalMilliseconds)")
+        [Console]::Error.Flush()
+    }
     $entryPointArguments = [Environment]::GetCommandLineArgs()
     $isFileEntryPoint = $false
     for ($argumentIndex = 0; $argumentIndex -lt $entryPointArguments.Length - 1; $argumentIndex++) {
@@ -629,6 +680,8 @@ function Start-CloseWithDialogWatchdog {
     $pathCount = if ($CloseDialogPath -eq 'All') { 3 } else { 1 }
     $runCount = $dialogCount * $pathCount * $CloseDialogRepeatCount
     $watchdogSeconds = [Math]::Max($TimeoutSeconds * 2, $TimeoutSeconds * ($runCount + 2))
+    $script:lastCloseWithDialogStep = 'addtype'
+    Write-WatchdogStep 'addtype-begin'
     if (-not ('PodWinNativeSmoke.CloseWithDialogWatchdog' -as [type])) {
         $watchdogTypeDefinition = @'
 using System;
@@ -900,8 +953,14 @@ namespace PodWinNativeSmoke
 '@
         Add-Type -TypeDefinition $watchdogTypeDefinition
     }
+    $script:lastCloseWithDialogStep = 'addtype-end'
+    Write-WatchdogStep 'addtype-end'
+    $script:lastCloseWithDialogStep = 'arm-begin'
+    Write-WatchdogStep 'arm-begin'
     $script:closeWithDialogWatchdog =
         [PodWinNativeSmoke.CloseWithDialogWatchdog]::new($script:process, $watchdogSeconds)
+    $script:lastCloseWithDialogStep = 'arm-end'
+    Write-WatchdogStep 'arm-end'
 }
 
 function Stop-CloseWithDialogWatchdog {
@@ -927,6 +986,9 @@ function Stop-CloseWithDialogWatchdog {
 . (Join-Path $PSScriptRoot 'Test-Startup.CrashPreviewGuide.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.AgentSandboxes.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.SandboxDestinations.ps1')
+. (Join-Path $PSScriptRoot 'Test-Startup.HumanTrial.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerActions.ps1')
 
@@ -1122,6 +1184,7 @@ try {
     $startInfo.WorkingDirectory = Split-Path -Parent $path
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
+    Set-HumanTrialLaunchArgument $startInfo $resolvedScenario
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
@@ -1146,6 +1209,7 @@ try {
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
+    if ($SandboxDestinations) { $startInfo.Arguments = '--native-smoke-sandbox-destinations' }
     if ($LongSessionName) { $startInfo.Arguments = '--native-smoke-long-session-name' }
     if ($SecondInstance) { $startInfo.Arguments = '--native-smoke-single-instance' }
     if ($PseudoLocale -and -not $UnknownArchitecture) {
@@ -1376,6 +1440,12 @@ try {
         return
     }
 
+    if ($SandboxDestinations) {
+        $phase = 'sandbox destinations consent journey'
+        Assert-SandboxDestinationsJourney
+        return
+    }
+
     if ($RetainedStorage) {
         $phase = 'retained sandbox storage consent journey'
         Assert-RetainedStorageJourney
@@ -1397,6 +1467,12 @@ try {
     if ($AgentOperationConsent) {
         $phase = 'Agent sandbox operation consent journey'
         Assert-AgentOperationConsentJourney
+        return
+    }
+
+    if (Test-HumanTrialScenario $resolvedScenario) {
+        $phase = 'human sandbox trial journey'
+        Assert-HumanSandboxTrialJourney $resolvedScenario
         return
     }
 
@@ -1712,6 +1788,10 @@ try {
             }
             elseif ($destination -eq 'Images') {
                 $null = Assert-InventoryOrEmptyState 'ImageInventory' 'ImagesEmptyStateTitle'
+                if ($MinimumSize) {
+                    $scale = Get-NativeScale
+                    $null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast
+                }
             }
             elseif ($destination -eq 'Environment') {
                 Assert-EnvironmentContent
@@ -1911,6 +1991,8 @@ try {
     Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read; the Containers toolbar is absent.'
 
     $phase = 'confirmed fake inventory'
+    # A hosted-runner window can light-dismiss the flyout during the probes above; reopen is a no-op while it is open.
+    Open-SessionFlyout
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'connection consent title'
     Invoke-Button 'PrimaryButton'

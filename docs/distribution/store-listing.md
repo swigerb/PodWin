@@ -23,14 +23,14 @@ available in the submitted listing.
 | Category | Exact | Developer tools |
 | Pricing | Exact | Free |
 | Package identity | Exact | MightyB.PodWin |
-| Package version | First section cannot be 0; fourth section must be 0 | 1.5.0.0 |
+| Package version | First section cannot be 0; fourth section must be 0 | 1.6.0.0 |
 | Store package minimum | Read from the Store `TargetDeviceFamily` in `src\PodWin.App\PodWin.App.csproj` | Windows 11 24H2 (build 26100); `10.0.26100.0` |
 | Package architecture | Exact for the first upload | Native x64 and Arm64 packages |
 | Short description | Up to 1,000 characters; 270 or fewer recommended | Use the short description below |
 | Description | Up to 10,000 characters; plain text; no URLs | Use the full description below |
 | Product features | Up to 20 bullets; 200 characters per bullet | Use the product features below |
 | Keywords, formerly Search terms | Up to 7 terms; 40 characters per term; 21 words or fewer | Use the keywords below |
-| What's new in this version | Up to 1,500 characters | Use the 1.5.0 release notes below |
+| What's new in this version | Up to 1,500 characters | Use the 1.6.0 release notes below |
 | Website | Dedicated field | https://podwin.app |
 | Support contact / email | Dedicated field | support@podwin.app |
 | Privacy policy URL | Dedicated field | https://podwin.app/privacy |
@@ -73,7 +73,7 @@ Browse the local image inventory and image details. Pull an image into the PodWi
 From the Images page, start a container from a local image. Run opens a form, then asks you to review and confirm before anything starts.
 
 NETWORKS AND VOLUMES
-List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
+Browse networks and delete unused networks in a running PodWin-owned session with consent. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
 
 AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
@@ -89,7 +89,7 @@ PodWin is developed by Brian Swiger and published by MightyB. This is not a Dock
 Microsoft Store manages updates.
 ```
 
-**Character count:** 4493. **Limit:** 10,000 characters.
+**Character count:** 4513. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -101,7 +101,7 @@ Filter, sort and inspect containers and container details
 View bounded container logs with Follow, including WSLc 3.0.5
 Open published loopback ports in the default browser
 Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation
-List and inspect networks read-only in a running PodWin-owned session
+Browse networks and delete unused networks in a running PodWin-owned session with consent
 Browse volume inventory and details, and delete unused volumes with consent
 Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
 Expose four MCP tools for private, network-disabled Agent Sandboxes
@@ -116,7 +116,7 @@ Find retained-data removal steps in the User Guide and on the PodWin website
 Use clear, WSLc-focused session, inventory and container workflows
 ```
 
-**Character counts:** 20 entries; 1,453 characters total without newlines; each
+**Character counts:** 20 entries; 1,473 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -129,7 +129,7 @@ entry is 200 characters or fewer.
 | View bounded container logs with Follow, including WSLc 3.0.5 | 61 |
 | Open published loopback ports in the default browser | 52 |
 | Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation | 118 |
-| List and inspect networks read-only in a running PodWin-owned session | 69 |
+| Browse networks and delete unused networks in a running PodWin-owned session with consent | 89 |
 | Browse volume inventory and details, and delete unused volumes with consent | 75 |
 | Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable | 88 |
 | Expose four MCP tools for private, network-disabled Agent Sandboxes | 67 |
@@ -171,10 +171,10 @@ OCI containers
 ### What's new
 
 ```text
-PodWin 1.5.0 supports native Arm64 PCs and shows a notice, without blocking, when Windows is newer than the builds PodWin reviewed. When the WSLc session VM is unavailable, PodWin shows a fixed hint that does not guess the cause before retry. Session event rows have shorter localized names for screen readers. The Images pull outcome card can be dismissed and clears after an inventory refresh. Consent, allowlist and trial text is translated in German, Spanish, French and Japanese. These translations are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed. PodWin also refuses an unqualified owned-session create and the trial reports honest refusal reasons. Reconnect, Create and Remove empty root appear only when they apply to the retained session state. After deleting a container, the footer shows refreshed container and image counts, and the lifecycle menu summarizes disabled reasons only when every action is unavailable. Image removal and prune consent show each image container usage as a sentence, such as Not in use (0 containers), instead of a bare count. A failed agent sandbox creation is announced on the Agent Sandboxes page with a fixed message. Run can start a container from a local image. Run shows a form and asks you to review and confirm before starting.
+PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```
 
-**Character count:** 1324. **Limit:** 1,500 characters.
+**Character count:** 864. **Limit:** 1,500 characters.
 
 ### Website
 
@@ -215,7 +215,7 @@ The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands
 
 On a host without a qualified WSLc runtime, launch PodWin and verify that it shows prerequisite guidance and remains usable for Settings and the built-in User Guide without crashing. Use Check again. No runtime setup action is required from the tester.
 
-On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, read-only networks in the running PodWin-owned session, and the redacted Volumes inventory. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later with Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
+On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later on Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
 
 No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch is the deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
 
@@ -366,15 +366,15 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 243 | 270 recommended; 1,000 allowed |
-| Description | 4493 | 10,000 |
-| Product features | 20 entries; 1,453 characters without newlines | 20 entries; 200 per entry |
+| Description | 4513 | 10,000 |
+| Product features | 20 entries; 1,473 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
-| What's new | 1324 | 1,500 characters |
+| What's new | 864 | 1,500 characters |
 | Website | 18 | Exact field value |
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
 | Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
-| Certification notes | 3984 | Plain text; no verified numeric limit |
+| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review
 

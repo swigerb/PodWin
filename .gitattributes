@@ -8,6 +8,7 @@ tools/qualification/EgressProbe/scripts/** text eol=lf
 LICENSE text eol=lf
 NOTICE text eol=lf
 tools/licenses/*.txt -text
+store-submission/listing-imports/** -text
 src/PodWin.App/Assets/THIRD_PARTY_NOTICES.txt -text
 src/PodWin.Core/Egress/Relay/* text eol=lf
 # Squad: union merge for append-only team state files

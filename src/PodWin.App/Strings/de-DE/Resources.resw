@@ -1366,6 +1366,9 @@
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve">
     <value>Die Voraussetzungsprüfung meldete 1 Element, das die Ermittlung blockiert. PodWin hat Windows, WSL oder WSLc nicht geändert.</value>
   </data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve">
+    <value>PodWin kann die Prozessorarchitektur dieses PCs nicht erkennen. Deshalb sind die Containerfunktionen deaktiviert. PodWin hat Windows, WSL oder WSLc nicht geändert.</value>
+  </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve">
     <value>Die Voraussetzungsprüfung meldete {0} Elemente, die die Ermittlung blockieren. PodWin hat Windows, WSL oder WSLc nicht geändert.</value>
   </data>
@@ -2342,7 +2345,7 @@
     <value>Sandbox stoppen</value>
   </data>
   <data name="AgentSandboxesCapability" xml:space="preserve">
-    <value>Befehle werden in einem Container einer privaten WSLc-Sitzung mit deaktiviertem Netzwerk ausgeführt. Netzwerk-Zulassungslisten über „Alle ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value>
+    <value>Befehle werden in einem Container einer privaten WSLc-Sitzung mit deaktiviertem Netzwerk ausgeführt. Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value>
   </data>
   <data name="AgentSandboxesNoSnapshot" xml:space="preserve">
     <value>Registry noch nicht gelesen.</value>
@@ -2426,6 +2429,9 @@
   </data>
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>„Erstellen“ ruft dieses Image aus seiner Registrierung in einer neuen privaten WSLc-Sitzung ab und startet einen Container mit deaktiviertem Netzwerk. {0}</value>
+  </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>Dies ist eine Agentenanforderung und keine Zustimmung des Benutzers. Bei Genehmigung erlaubt sie nur die oben für diese Sandbox genau aufgeführten Hosts.</value>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>Beim Zerstören wird der exakte eigene Container gelöscht; dies ist nicht die Not-Aus-Aktion in der Zeile. Der VHDX-Datenträger und der Besitzeintrag bleiben unter %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; erhalten, wobei &lt;id&gt; die oben angezeigte 32-stellige Sandbox-ID ohne Bindestriche ist. Durch „Zerstören“ wird dieser beibehaltene Speicher niemals gelöscht. Nach dem Beenden der Sandbox können Sie ihn auf der Seite „Agent-Sandboxes“ über „Beibehaltene Daten entfernen“ entfernen. Diese Aktion erfordert Ihre Bestätigung; Agenten können sie nicht anfordern. {0}</value>
@@ -2768,7 +2774,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Agent MCP und Sandboxes</value>
   </data>
   <data name="AboutNotesAgentBody.Text" xml:space="preserve">
-    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alle ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Beibehaltene Daten entfernen“.</value>
+    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Beibehaltene Daten entfernen“.</value>
   </data>
   <data name="AboutNotesComposeHeader.Text" xml:space="preserve">
     <value>Compose-Dateien</value>
@@ -2786,7 +2792,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Direkte Updates und Versionsfeed</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>Stabile Versionen stammen von github.com/swigerb/PodWin und erfordern eine Velopack-Installation. Das private Repository und der nicht veröffentlichte Feed bleiben Freigabekriterien.</value>
+    <value>Der Microsoft Store ist der einzige unterstützte Vertriebskanal. Die unsignierten Direct-Setup- und Portable-Dateien auf GitHub Releases sind optional. Community-WinGet-Manifeste werden nicht mehr gepflegt. Direkte Updates erfordern eine Velopack-Installation.</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>Aussehen</value>
@@ -2855,7 +2861,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Direktkanal-Updates</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>Stabile Releases von github.com/swigerb/PodWin. Benötigt eine Velopack-Installation; unverpackte Entwicklungs-Builds können nicht aktualisiert werden.</value>
+    <value>Prüft optionale unsignierte Direct-Release-Dateien auf GitHub Releases; der Microsoft Store ist der einzige unterstützte Vertriebskanal. Eine Velopack-Installation ist erforderlich, und nicht paketierte Entwicklungsbuilds können nicht aktualisiert werden.</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>Nach Updates suchen</value>
@@ -4795,7 +4801,7 @@ Ports: {5}</value>
     <value>Zulässige Hosts</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (angefordert; Lauf verweigert alles)</value>
+    <value>{0} (Agentenanforderung nur für diese Sandbox)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>Keine (Alles verweigern)</value>
@@ -4858,7 +4864,7 @@ Ports: {5}</value>
     <value>PodWin schließen und seine Sitzung freigeben?</value>
   </data>
   <data name="OwnedSessionExitExplanation" xml:space="preserve">
-    <value>Durch das Schließen gibt PodWin den Besitz dieser Sitzung frei, wodurch ihre Workloads unterbrochen werden können. Hilfslesevorgänge werden vor der Freigabe abgeschlossen. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet. Eine Fortsetzung der Hintergrund-Workloads ist nicht gewährleistet.</value>
+    <value>Beim Schließen gibt PodWin den Besitz an dieser Sitzung frei, wodurch ihre Workloads unterbrochen werden können. Hilfslesevorgänge werden vor der Freigabe abgeschlossen. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet. Eine Fortsetzung der Hintergrund-Workloads ist nicht gewährleistet.</value>
   </data>
   <data name="OwnedSessionExitStoppedExplanation" xml:space="preserve">
     <value>Diese Sitzung ist beendet. Durch das Schließen gibt PodWin ihren Besitz frei. Die Datenträger bleiben erhalten. Externe Sitzungen werden nicht beendet.</value>
@@ -5593,6 +5599,42 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Startet PodWin neu</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Zulässige Ziele</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Legen Sie die Hostnamen fest, die neue Agent-Sandboxes über HTTPS erreichen dürfen. Programme in diesen Sandboxes bleiben offline, bis Sie ein Ziel zulassen.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>Es sind keine Ziele zulässig.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Hostname, z. B. pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Zulässiger Ziel-Hostname</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Zulässige Ziele für Agent-Sandboxes</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Ziel überprüfen und hinzufügen</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Zulässiges Ziel</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Fehler bei der Zieleingabe</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>Status der Zieleinstellungen</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} von {1} Zielen</value>
     <comment>{0} = count; {1} = maximum (64).</comment>
@@ -5712,7 +5754,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialValueSession" xml:space="preserve"><value>Abruf über das Netzwerk in eine neue Sandbox-Sitzung; der Cache der Seite „Images“ wird für diesen Testlauf nicht wiederverwendet.</value></data>
   <data name="HumanSandboxTrialFieldCommand" xml:space="preserve"><value>Fester Befehl</value></data>
   <data name="HumanSandboxTrialFieldNetwork" xml:space="preserve"><value>Netzwerk der Workload</value></data>
-  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Alle ablehnen</value></data>
+  <data name="HumanSandboxTrialValueDenyAll" xml:space="preserve"><value>Alles ablehnen</value></data>
   <data name="HumanSandboxTrialFieldTtl" xml:space="preserve"><value>Lebensdauer der Sandbox</value></data>
   <data name="HumanSandboxTrialFieldTimeout" xml:space="preserve"><value>Befehlszeitlimit</value></data>
   <data name="HumanSandboxTrialFieldOutput" xml:space="preserve"><value>Grenzwert für die Befehlsausgabe</value></data>
@@ -5737,7 +5779,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialOutputBudgetExhausted" xml:space="preserve"><value>Das kumulierte Ausgabebudget der Sandbox ist erschöpft.</value></data>
   <data name="HumanSandboxTrialTokenBudgetExhausted" xml:space="preserve"><value>Das Tokenbudget der Sandbox konnte nicht eingehalten werden.</value></data>
   <data name="HumanSandboxTrialNotFound" xml:space="preserve"><value>Das PodWin-eigene Sandbox-Ziel wurde nicht mehr gefunden.</value></data>
-  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>Die Sandbox wurde erstellt, aber vor dem Senden des Befehls abgebrochen.</value></data>
+  <data name="HumanSandboxTrialCanceledBeforeExecute" xml:space="preserve"><value>Die Sandbox wurde erstellt, aber der Vorgang wurde vor dem Senden des Befehls abgebrochen.</value></data>
   <data name="HumanSandboxTrialDialog.Title" xml:space="preserve"><value>Ergebnis des Sandbox-Testlaufs</value></data>
   <data name="HumanSandboxTrialDialog.CloseButtonText" xml:space="preserve"><value>Schließen</value></data>
   <data name="HumanSandboxTrialReferenceLabel.Text" xml:space="preserve"><value>Imagereferenz</value></data>

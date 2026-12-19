@@ -502,6 +502,7 @@ function Assert-ConfirmationCloseIsNeutral([string] $Label, [string] $Theme, $Ac
 function Measure-CommandPaletteAccentFill([string] $Theme) {
     $anchor = Wait-ForUi { By-Id 'SessionStatusButton' } "$Theme command palette accent anchor"
     $anchor.SetFocus()
+    Assert-FocusedId 'SessionStatusButton' "$Theme command palette accent anchor focused"
     Send-Chord @([uint16] 0x11) ([uint16] 0x4B)
     $null = Wait-ForUi { By-Id 'CommandPaletteSearch' } "$Theme command palette accent reference"
     $open = Wait-ForUi { By-Id 'PrimaryButton' } "$Theme command palette accent button"

@@ -29,7 +29,7 @@
     Assert-FocusedId 'CloseButton' 'Cancel is the default image Remove action'
     if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne 'smoke:latest (fedcba987654)' -or
         (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 1' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: In use by 1 container' -or
         (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
         throw 'The image Remove confirmation did not name the exact target, session, usage, and --force state.'
     }
@@ -114,7 +114,7 @@ function Assert-ImagePruneJourney {
     Assert-FocusedId 'CloseButton' 'Cancel is the default image prune action'
     if ((Read-ElementText (By-Id 'ConsentFieldValue0')) -cne '<none>:<none> (fedcba987654)' -or
         (Read-ElementText (By-Id 'ConsentFieldValue1')) -cne 'UI smoke' -or
-        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: 0' -or
+        (Read-ElementText (By-Id 'ConsentFieldValue2')) -cne 'fedcba987654: Not in use (0 containers)' -or
         (Read-ElementText (By-Id 'ConsentFieldValue3')) -cne 'No') {
         throw 'The image prune confirmation did not show the exact preview, session, usage, and no-force state.'
     }

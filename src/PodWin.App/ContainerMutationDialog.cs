@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -54,16 +53,15 @@ internal static class ContainerMutationDialog
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, prompt.Content.Title);
-        dialog.Opened += async (_, _) =>
+        dialog.Opened += (_, _) =>
         {
-            await Task.Delay(50);
             if (force is not null)
                 force.IsTabStop = true;
             if (volumes is not null)
                 volumes.IsTabStop = true;
-            FocusClose(dialog);
         };
-        var result = await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
+        var result = await ContentDialogPresenter.ShowAsync(
+            dialog, ContentDialogPresentationKind.ContainerMutation, cancellationToken);
         if (result != ContentDialogResult.Primary)
             return null;
         return new(force?.IsChecked == true, volumes?.IsChecked == true);
@@ -80,25 +78,5 @@ internal static class ContainerMutationDialog
         AutomationProperties.SetAutomationId(checkBox, automationId);
         AutomationProperties.SetName(checkBox, text);
         return checkBox;
-    }
-
-    private static void FocusClose(ContentDialog dialog) =>
-        dialog.DispatcherQueue.TryEnqueue(() =>
-        {
-            DependencyObject root = dialog;
-            while (VisualTreeHelper.GetParent(root) is { } parent)
-                root = parent;
-            FindClose(root)?.Focus(FocusState.Programmatic);
-        });
-
-    private static FrameworkElement? FindClose(DependencyObject parent)
-    {
-        if (parent is FrameworkElement element &&
-            AutomationProperties.GetAutomationId(element) == "CloseButton")
-            return element;
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            if (FindClose(VisualTreeHelper.GetChild(parent, index)) is { } match)
-                return match;
-        return null;
     }
 }

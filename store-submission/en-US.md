@@ -26,7 +26,7 @@ Browse the local image inventory and image details. Pull an image into the PodWi
 From the Images page, start a container from a local image. Run opens a form, then asks you to review and confirm before anything starts.
 
 NETWORKS AND VOLUMES
-List and inspect networks read-only in a running PodWin-owned session. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
+Browse networks and delete unused networks in a running PodWin-owned session with consent. Browse volume inventory and details, and delete unused volumes, with values redacted by default. Volume Delete uses the CLI route and requires Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later. PodWin cannot create volumes, remove in-use volumes, force-remove volumes, prune volumes, or reclaim VHDX or disk space.
 
 AGENT SANDBOXES
 A built-in local MCP server exposes four tools for local AI coding agents. Agent Sandboxes use private WSLc session containers with networking disabled. The MCP listener is off by default. Select Enable MCP for this launch; PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch"; enablement applies only to that launch. Each create, execute, and destroy request requires fresh confirmation. PodWin never treats an agent request as user consent and performs no background polling. A sidecar running under a different Windows account or elevation is refused with "PodWin refused this MCP sidecar." Kill Switch stops one exact sandbox with one click and no confirmation dialog. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.
@@ -52,7 +52,7 @@ Filter, sort and inspect containers and container details
 View bounded container logs with Follow, including WSLc 3.0.5
 Open published loopback ports in the default browser
 Browse local OCI image inventories and details, pull with consent, or start a local image with review and confirmation
-List and inspect networks read-only in a running PodWin-owned session
+Browse networks and delete unused networks in a running PodWin-owned session with consent
 Browse volume inventory and details, and delete unused volumes with consent
 Keep volume creation, in-use removal, force removal, pruning and reclamation unavailable
 Expose four MCP tools for private, network-disabled Agent Sandboxes
@@ -70,7 +70,7 @@ Use clear, WSLc-focused session, inventory and container workflows
 ## What's new
 
 ```text
-PodWin 1.5.0 supports native Arm64 PCs and shows a notice, without blocking, when Windows is newer than the builds PodWin reviewed. When the WSLc session VM is unavailable, PodWin shows a fixed hint that does not guess the cause before retry. Session event rows have shorter localized names for screen readers. The Images pull outcome card can be dismissed and clears after an inventory refresh. Consent, allowlist and trial text is translated in German, Spanish, French and Japanese. These translations are machine-verified by offline back-translation and agent-reviewed, not native-speaker reviewed. PodWin also refuses an unqualified owned-session create and the trial reports honest refusal reasons. Reconnect, Create and Remove empty root appear only when they apply to the retained session state. After deleting a container, the footer shows refreshed container and image counts, and the lifecycle menu summarizes disabled reasons only when every action is unavailable. Image removal and prune consent show each image container usage as a sentence, such as Not in use (0 containers), instead of a bare count. A failed agent sandbox creation is announced on the Agent Sandboxes page with a fixed message. Run can start a container from a local image. Run shows a form and asks you to review and confirm before starting.
+PodWin 1.6.0 is available through the Microsoft Store, the supported public distribution channel. The interface is now available in English, German, Spanish, French and Japanese, follows your Windows display language and falls back to English for other languages. A failed agent sandbox creation is now announced reliably on the Agent Sandboxes page. Logs Follow waits briefly for newest output before Stop, so the last lines are less likely to be cut off. Consent dialogs stop moving focus to Cancel three seconds after first focusing it, so they never pull focus away from where you or Narrator put it. The Container Stop, Restart and Delete and Image Remove and Prune confirmations now open with keyboard focus on Cancel, the safe default. On PCs with an unrecognized processor architecture, PodWin shows an honest status instead of an invisible checklist item.
 ```
 
 ## Previous release notes (1.4.1)

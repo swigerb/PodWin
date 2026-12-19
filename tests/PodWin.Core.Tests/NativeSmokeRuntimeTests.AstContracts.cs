@@ -347,7 +347,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public async Task FocusedElementDiagnosticAuditRejectsAnInjectedHangAfterStartup()
     {
-        var bound = TimeSpan.FromSeconds(15);
+        var bound = TimeSpan.FromSeconds(3);
         var message =
             $"Focused-element diagnostic audit did not finish within {bound.TotalSeconds:0} seconds after it started.";
         var harnessPath = Path.Combine(

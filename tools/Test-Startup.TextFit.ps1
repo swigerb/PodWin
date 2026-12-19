@@ -398,11 +398,20 @@ function Assert-NativeSmokeTextLayoutProbe(
     }
     $naturalWidth = [double]::Parse(
         $values['NaturalWidth'], [Globalization.CultureInfo]::InvariantCulture)
-    $renderedWidth = [double]::Parse(
+    $textRenderedWidth = [double]::Parse(
         $values['RenderedWidth'], [Globalization.CultureInfo]::InvariantCulture)
+    $renderedWidth = $textRenderedWidth
     $scale = [double]::Parse(
         $values['RasterizationScale'], [Globalization.CultureInfo]::InvariantCulture)
-    if ($scale -le 0 -or $naturalWidth -le 0 -or $renderedWidth -le 0) {
+    if ($values.ContainsKey('ParentSlotWidth')) {
+        $parentSlotWidth = [double]::Parse(
+            $values['ParentSlotWidth'], [Globalization.CultureInfo]::InvariantCulture)
+        if ($parentSlotWidth -le 0) {
+            throw "$Label NativeSmoke text layout probe reported an invalid text layout slot."
+        }
+        $renderedWidth = $parentSlotWidth
+    }
+    if ($scale -le 0 -or $naturalWidth -le 0 -or $textRenderedWidth -le 0) {
         throw "$Label NativeSmoke text layout probe reported invalid dimensions."
     }
     $uiaWidthDip = $UiWidthPixels / $scale
@@ -410,14 +419,18 @@ function Assert-NativeSmokeTextLayoutProbe(
     $tolerance = 2.0
     if ([Math]::Abs($uiaWidthDip - $renderedWidth) -gt 2) {
         [Console]::Error.WriteLine(
-            ("TextLayoutWidthFailed; Label={0}; AutomationId={1}; Name={2}; " +
+            (("TextLayoutWidthFailed; Label={0}; AutomationId={1}; Name={2}; " +
              "UIAWidthPixels={3:F3}; UIAScale={4:F3}; UIAWidthDip={5:F3}; " +
-             "NaturalWidthDip={6:F3}; RenderedWidthDip={7:F3}; DeltaDip={8:F3}; " +
-             "ToleranceDip={9:F3}; UIASource=BoundingRectangle.Width; RenderedSource=NativeSmoke.ItemStatus" -f
+             "NaturalWidthDip={6:F3}; ComparisonWidthDip={7:F3}; DeltaDip={8:F3}; " +
+             "ToleranceDip={9:F3}; UIASource=BoundingRectangle.Width; " +
+             "ComparisonSource=NativeSmoke.TextLayoutSlotOrRenderedWidth; " +
+             "TextRenderedWidthDip={10:F3}; ProbeInstance={11}") -f
              $Label, $AutomationId, $ElementName, $UiWidthPixels, $scale, $uiaWidthDip,
-             $naturalWidth, $renderedWidth, $delta, $tolerance))
+             $naturalWidth, $renderedWidth, $delta, $tolerance, $textRenderedWidth,
+             $values['ProbeInstance']))
         throw "$Label UIA width $uiaWidthDip DIP does not match rendered width $renderedWidth DIP."
     }
+    $renderedWidth = $textRenderedWidth
     if ($values['IsTextTrimmed'] -ceq 'True') {
         throw "$Label reports trimmed text in the NativeSmoke layout probe."
     }

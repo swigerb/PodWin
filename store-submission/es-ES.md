@@ -26,13 +26,13 @@ Examina el inventario local de imágenes y los detalles de estas. Extrae una ima
 Desde la página Images, inicia un contenedor desde una imagen local. Run abre un formulario y te pide revisar y confirmar antes de iniciar nada.
 
 REDES Y VOLÚMENES
-Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución. Examina el inventario y los detalles de volúmenes de solo lectura, con los valores redactados de forma predeterminada. PodWin no puede crear, quitar ni reclamar volúmenes.
+Examina y elimina redes no utilizadas en una sesión propia de PodWin en ejecución, con consentimiento. Examina el inventario y los detalles de los volúmenes y elimina los volúmenes no utilizados con consentimiento; los valores aparecen redactados de forma predeterminada. Volume Delete utiliza la ruta de la CLI y requiere Windows 11 24H2 (compilación 26100) o posterior, y el cliente WSLc 3.0.3 o posterior. PodWin no puede crear volúmenes, quitar volúmenes en uso, forzar la eliminación de volúmenes, limpiar volúmenes ni reclamar espacio en VHDX o del disco.
 
 AGENT SANDBOXES
 Un servidor MCP local integrado expone cuatro herramientas para agentes locales de programación con inteligencia artificial. Agent Sandboxes utiliza contenedores privados de sesiones WSLc con la red desactivada. El servidor MCP está desactivado de forma predeterminada. Selecciona Enable MCP for this launch; PodWin pregunta "Enable agent MCP for this launch?" y requiere "Enable for this launch"; la habilitación solo se aplica a esa ejecución. Cada solicitud de creación, ejecución o destrucción requiere una confirmación nueva. PodWin nunca considera que una solicitud de agente sea consentimiento del usuario y no realiza sondeos en segundo plano. Se rechaza un sidecar que se ejecute con una cuenta o elevación de Windows diferente y devuelve "PodWin refused this MCP sidecar." Kill Switch detiene una sandbox exacta con un solo clic y sin cuadro de diálogo de confirmación. El aislamiento no ha sido cualificado de forma independiente; no se declara un aislamiento seguro ni bytes reclamados.
 
 INTERFAZ Y PRIVACIDAD
-Ctrl+K abre la paleta de comandos desde cualquier lugar de la ventana principal. Usa Ctrl+1–Ctrl+6 y Ctrl+, para navegar entre páginas. Se incluyen la navegación por teclado y la compatibilidad con lectores de pantalla. Elige Light, Dark o Use Windows setting; la interfaz utiliza Fluent 2 y Mica. Activa o desactiva Start at sign-in en Settings > Updates and startup.
+Ctrl+K abre la paleta de comandos desde cualquier lugar de la ventana principal. Usa Ctrl+1–Ctrl+6 y Ctrl+, para navegar entre páginas. Ctrl+7 y Ctrl+8 no están asignados. Se incluyen la navegación por teclado y la compatibilidad con lectores de pantalla. Elige Light, Dark o Use Windows setting; la interfaz utiliza Fluent 2 y Mica. Activa o desactiva Start at sign-in en Settings > Updates and startup.
 
 PodWin no envía telemetría. Los diagnósticos permanecen locales, redactados y limitados en tamaño. El disco y el registro de propiedad de la sesión propia y los discos y registros de propiedad de Agent Sandboxes se mantienen fuera del paquete. Los datos de la sesión propia sobreviven a la terminación de la sesión, a la desinstalación y a Reset; los datos de sandbox sobreviven a Destroy, a la desinstalación y a Reset. PodWin nunca los elimina y pueden conservarse los registros de WSLc. Los pasos de eliminación están en la User Guide de la aplicación y en el sitio web de PodWin.
 
@@ -52,9 +52,9 @@ Filtra, ordena e inspecciona contenedores y sus detalles
 Consulta registros limitados con Follow, incluido WSLc 3.0.5
 Abre puertos loopback publicados en el navegador predeterminado
 Examina inventarios y detalles locales de imágenes OCI, extrae con consentimiento o inicia una imagen local con revisión y confirmación
-Lista e inspecciona redes de solo lectura en una sesión propia de PodWin en ejecución
-Examina inventarios y detalles de volúmenes con datos sensibles redactados
-Mantiene intacto el inventario de volúmenes en solo lectura
+Examina y elimina redes no utilizadas en una sesión propia de PodWin en ejecución, con consentimiento
+Examina inventarios y detalles de volúmenes y elimina volúmenes no utilizados con consentimiento
+No permite crear volúmenes, quitar volúmenes en uso, forzar su eliminación, limpiar ni reclamar espacio
 Expone cuatro herramientas MCP para Agent Sandboxes privados sin acceso a red
 Mantiene el servidor MCP desactivado y exige consentimiento
 Exige confirmación nueva para crear, ejecutar y destruir con MCP; las solicitudes de agentes nunca otorgan permiso
@@ -70,7 +70,7 @@ Usa flujos claros centrados en sesiones, inventarios y contenedores de WSLc
 ## What's new
 
 ```text
-PodWin 1.5.0 admite Arm64 nativo y avisa, sin bloquear, si Windows supera las compilaciones revisadas por PodWin. Si la VM de la sesión WSLc no está disponible, muestra un aviso fijo sin adivinar la causa. Las filas de eventos tienen nombres localizados más breves. La tarjeta de imágenes puede cerrarse y desaparece al actualizar el inventario. El texto de consentimiento, listas permitidas y prueba está traducido al alemán, español, francés y japonés. Estas traducciones fueron verificadas por máquina mediante traducción inversa sin conexión y revisadas por un agente, no por hablantes nativos. PodWin rechaza sesiones propias no cualificadas y muestra motivos honestos. Reconectar, Crear y Eliminar raíz vacía solo aparecen según el estado conservado. Tras eliminar un contenedor, el pie muestra recuentos actualizados y el menú resume motivos solo si ninguna acción está disponible. La eliminación y limpieza de imágenes muestra el uso como frase, por ejemplo Sin uso (0 contenedores). Los fallos de creación de sandboxes se anuncian con un mensaje fijo. Desde la página Images, Run puede iniciar un contenedor desde una imagen local. Run abre un formulario y pide revisar y confirmar antes de iniciar.
+PodWin 1.6.0 se distribuye a través de Microsoft Store como canal público compatible. La interfaz ya está disponible en inglés, alemán, español, francés y japonés, sigue el idioma de presentación de Windows y usa inglés como alternativa para otros idiomas. Un error al crear una Agent Sandbox ahora se anuncia de manera fiable en la página Agent Sandboxes. Cuando se detiene Logs Follow, PodWin espera brevemente la salida más reciente, por lo que es menos probable que falten las últimas líneas. Los cuadros de consentimiento dejan de mover el foco a Cancelar tres segundos después de enfocar Cancelar por primera vez, por lo que no apartan el foco de donde lo hayan colocado usted o el lector de pantalla. Los cuadros de confirmación para detener, reiniciar y eliminar contenedores, y para quitar y depurar imágenes, ahora se abren con el foco del teclado en Cancelar, la opción predeterminada más segura. Cuando no se reconoce la arquitectura del procesador, PodWin muestra ahora un estado claro y honesto en lugar de un elemento invisible de una lista de comprobación.
 ```
 
 ## Previous release notes (1.4.1)

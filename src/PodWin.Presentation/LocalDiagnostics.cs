@@ -6,14 +6,39 @@ namespace PodWin.Presentation;
 
 public enum DiagnosticEvent
 {
-    DiscoveryCompleted, DiscoveryFailed, UiCrash, ProcessCrash, StartupCrash, ShutdownFailed,
-    SandboxNotificationFailed, SandboxExpiryFailed,     SandboxExecutionFailed, PlacementSaveFailed,
-        SettingsMigrationFailed, SettingsMigrationSkipped,
-    ShutdownRequested, ShutdownDeferredBusy, ShutdownResumed, ShutdownDeclined, ShutdownConsentUnavailable,
-    ShutdownTeardownStarted, ShutdownSandboxesClosed, ShutdownOwnerPhaseCompleted, ShutdownServicesDisposed,
-    ShutdownServicesTimedOut, ShutdownWindowClosed, ShutdownExitCompleted,
-    SandboxStorageInventoryFailed, SandboxStorageRemoved, SandboxStorageRemovalIncomplete,
-    SandboxStorageRemovalFailed, SessionCreateRefused, SessionVmUnavailable, AgentSandboxCreateFailed
+    DiscoveryCompleted = 0,
+    DiscoveryFailed = 1,
+    UiCrash = 2,
+    ProcessCrash = 3,
+    StartupCrash = 4,
+    ShutdownFailed = 5,
+    SandboxNotificationFailed = 6,
+    SandboxExpiryFailed = 7,
+    SandboxExecutionFailed = 8,
+    PlacementSaveFailed = 9,
+    SettingsMigrationFailed = 10,
+    SettingsMigrationSkipped = 11,
+    ShutdownRequested = 12,
+    ShutdownDeferredBusy = 13,
+    ShutdownResumed = 14,
+    ShutdownDeclined = 15,
+    ShutdownConsentUnavailable = 16,
+    ShutdownTeardownStarted = 17,
+    ShutdownSandboxesClosed = 18,
+    ShutdownOwnerPhaseCompleted = 19,
+    ShutdownServicesDisposed = 20,
+    ShutdownServicesTimedOut = 21,
+    ShutdownWindowClosed = 22,
+    ShutdownExitCompleted = 23,
+    SandboxStorageInventoryFailed = 24,
+    SandboxStorageRemoved = 25,
+    SandboxStorageRemovalIncomplete = 26,
+    SandboxStorageRemovalFailed = 27,
+    SessionCreateRefused = 28,
+    SessionVmUnavailable = 29,
+    AgentSandboxCreateFailed = 30,
+    AgentSandboxNetworkPolicyNarrowed = 31,
+    AgentSandboxNetworkPolicyRejected = 32
 }
 
 // Redaction by construction: only fixed event names and numeric HRESULTs reach disk.

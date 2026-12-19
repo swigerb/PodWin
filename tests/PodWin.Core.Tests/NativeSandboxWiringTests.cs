@@ -540,6 +540,22 @@ public class NativeSandboxWiringTests
                 $"{literal} must occur exactly once so no decoy or second throw site can hide an arm change.");
     }
 
+    [Fact]
+    public void PreStoragePassesThroughBothSandboxCapabilityGatesByMethodName()
+    {
+        var source = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs");
+        var core = Segment(source, "private void PreflightCore(bool preStorage)", "private static void ThrowUnavailable");
+        var flatCore = System.Text.RegularExpressions.Regex.Replace(core, @"\s+", " ");
+        Assert.Contains("PreflightCore(preStorage: true)", source);
+        Assert.Contains("PreflightCore(preStorage: false)", source);
+        Assert.Contains("RuntimeCapabilities.EvaluateSandboxBeforeRuntimeRead, preStorage);", flatCore);
+        Assert.Contains("RuntimeCapabilities.EvaluateSandbox, preStorage);", flatCore);
+        Assert.Contains("preStorage, postStorageChannelRefusal: true);", flatCore);
+        Assert.DoesNotContain("EvaluateSandboxBeforeRuntimeRead, true);", flatCore);
+        Assert.DoesNotContain("EvaluateSandbox, true);", flatCore);
+        Assert.Matches(@"ThrowUnavailable\(", core);
+    }
+
     private static string Segment(string text, string start, string end)
     {
         var startIndex = text.IndexOf(start, StringComparison.Ordinal);

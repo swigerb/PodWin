@@ -45,6 +45,7 @@ $script:referencedVariableCache = @{}
 $script:resolvedCommandCache = @{}
 $script:branchContextCache = @{}
 $script:unsafeTextCache = @{}
+$script:focusAccessTextCache = @{}
 $script:functionSummaryVersion = 0
 
 function Get-CachedDescendantCommands($Node) {
@@ -172,9 +173,72 @@ function Get-UnsafeText($Node, $FunctionsByName, $Summaries) {
     return $text
 }
 
+function Get-FocusAccessText($Node, $FunctionsByName, $Summaries) {
+    $cachedText = $script:focusAccessTextCache[$Node]
+    if ($cachedText -and $cachedText.Version -eq $script:functionSummaryVersion) {
+        return $cachedText.Text
+    }
+    $text = $Node.Extent.Text
+    $calls = @(Get-ResolvedFunctionCalls $Node $FunctionsByName $Summaries)
+    $ranges = @()
+    foreach ($call in $calls) {
+        $ranges += [pscustomobject]@{
+            Start = $call.Extent.StartOffset - $Node.Extent.StartOffset
+            End = $call.Extent.EndOffset - $Node.Extent.StartOffset
+        }
+    }
+    foreach ($literal in @($Node.FindAll({
+        param($candidate)
+        $candidate -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
+            $candidate.Value -match 'FocusedElement' -and
+            (($candidate.Extent.Text -match "^['""]" -and
+                ($candidate.Parent -is [System.Management.Automation.Language.HashtableAst] -or
+                 ($candidate.Parent -is [System.Management.Automation.Language.IndexExpressionAst] -and
+                  $candidate.Parent.Index -eq $candidate))) -or
+                $candidate.Value -eq 'Format-FocusedElementFailureDetails')
+    }, $true))) {
+        $start = $literal.Extent.StartOffset - $Node.Extent.StartOffset
+        $end = $literal.Extent.EndOffset - $Node.Extent.StartOffset
+        if (-not @($calls | Where-Object {
+            $_.Extent.StartOffset -le $literal.Extent.StartOffset -and
+                $_.Extent.EndOffset -ge $literal.Extent.EndOffset
+        }).Count) {
+            $ranges += [pscustomobject]@{ Start = $start; End = $end }
+        }
+    }
+    foreach ($expandable in @($Node.FindAll({
+        param($candidate)
+        $candidate -is
+            [System.Management.Automation.Language.ExpandableStringExpressionAst]
+    }, $true))) {
+        foreach ($match in @([regex]::Matches(
+            $expandable.Extent.Text, '\bFocusedElement\b'))) {
+            $absoluteStart = $expandable.Extent.StartOffset + $match.Index
+            $absoluteEnd = $absoluteStart + $match.Length
+            if (-not @($expandable.NestedExpressions | Where-Object {
+                $_.Extent.StartOffset -le $absoluteStart -and
+                    $_.Extent.EndOffset -ge $absoluteEnd
+            }).Count) {
+                $ranges += [pscustomobject]@{
+                    Start = $absoluteStart - $Node.Extent.StartOffset
+                    End = $absoluteEnd - $Node.Extent.StartOffset
+                }
+            }
+        }
+    }
+    foreach ($range in @($ranges | Sort-Object Start -Descending)) {
+        $text = $text.Remove($range.Start, $range.End - $range.Start)
+    }
+    $script:focusAccessTextCache[$Node] = [pscustomobject]@{
+        Version = $script:functionSummaryVersion
+        Text = $text
+    }
+    return $text
+}
+
 function Get-ReferencedVariableNames($Node, $FunctionsByName, $Summaries) {
     $cached = $script:referencedVariableCache[$Node]
-    if ($cached -and $cached.Version -eq $script:functionSummaryVersion) {
+    if ($cached -and ($cached.Static -or $cached.Version -eq $script:functionSummaryVersion)) {
         return @($cached.Names)
     }
     $nameSet = @{}
@@ -192,6 +256,7 @@ function Get-ReferencedVariableNames($Node, $FunctionsByName, $Summaries) {
     $names = @($nameSet.Keys | Where-Object { $_ })
     $script:referencedVariableCache[$Node] = [pscustomobject]@{
         Version = $script:functionSummaryVersion
+        Static = @(Get-CachedDescendantCommands $Node).Count -eq 0
         Names = $names
     }
     return @($names)
@@ -232,10 +297,83 @@ function Test-HasOwnedElementFocusGuard($Node) {
     return $false
 }
 
+$script:automationAccessCache = @{}
+
+function Test-IsAutomationElementExpression($Expression) {
+    if ($null -eq $Expression) {
+        return $false
+    }
+    return $Expression.Extent.Text -match
+        '(?:System\.Windows\.Automation\.)?AutomationElement'
+}
+
+# Runtime-built member names and reflection lookups can reach AutomationElement
+# members without the literal text this audit matches, so they fail closed.
+function Test-IsUnsafeAutomationMember($Candidate) {
+    $constantName = $Candidate.Member -is
+        [System.Management.Automation.Language.StringConstantExpressionAst]
+    if ($constantName -and $Candidate.Member.Value -match
+        '^(?:Get(?:Declared|Runtime)?(?:Propert(?:y|ies)|Fields?|Methods?|Members?|Events?)|InvokeMember)$') {
+        return $true
+    }
+    if ($constantName -and $Candidate.Static -and
+        $Candidate.Member.Extent.Text.Trim('''', '"') -cne $Candidate.Member.Value) {
+        return $true
+    }
+    if ($constantName -and $Candidate.Member.Value -match '^(?:PSObject|ForEach|Where)$' -and
+        (Test-IsAutomationElementExpression $Candidate.Expression)) {
+        return $true
+    }
+    # A runtime-built method name on any instance, such as $type.$name('FocusedElement').
+    if (-not $constantName -and
+        $Candidate -is [System.Management.Automation.Language.InvokeMemberExpressionAst]) {
+        return $true
+    }
+    return $Candidate.Static -and -not $constantName -and (
+        (Test-IsAutomationElementExpression $Candidate.Expression) -or
+        $Candidate.Expression -isnot
+            [System.Management.Automation.Language.TypeExpressionAst])
+}
+
+$script:anyUnsafeAutomationAccess = $false
+foreach ($root in $asts) {
+    foreach ($candidate in @($root.FindAll({
+        param($current)
+        $current -is [System.Management.Automation.Language.MemberExpressionAst]
+    }, $true))) {
+        if (Test-IsUnsafeAutomationMember $candidate) {
+            $script:anyUnsafeAutomationAccess = $true
+        }
+    }
+}
+
+function Test-HasUnsafeAutomationElementAccess($Node) {
+    if (-not $script:anyUnsafeAutomationAccess) {
+        return $false
+    }
+    if ($script:automationAccessCache.ContainsKey($Node)) {
+        return $script:automationAccessCache[$Node]
+    }
+    $unsafe = $false
+    foreach ($candidate in @($Node.FindAll({
+        param($current)
+        $current -is [System.Management.Automation.Language.MemberExpressionAst]
+    }, $true))) {
+        if (Test-IsUnsafeAutomationMember $candidate) {
+            $unsafe = $true
+            break
+        }
+    }
+    $script:automationAccessCache[$Node] = $unsafe
+    return $unsafe
+}
 function Get-ExpressionState(
     $Node, $States, $FunctionsByName, $Summaries, $ForEachStates,
     [switch] $AllowProcessComparison) {
     $rawText = $Node.Extent.Text
+    if (Test-HasUnsafeAutomationElementAccess $Node) {
+        return 'untrusted-focus'
+    }
     if (($Node -is [System.Management.Automation.Language.ConstantExpressionAst] -or
         $Node -is [System.Management.Automation.Language.StringConstantExpressionAst]) -and
         $rawText -notmatch 'FocusedElement|GetCurrentPropertyValue') {
@@ -248,24 +386,36 @@ function Get-ExpressionState(
         @(Get-CachedDescendantCommands $Node).Count -eq 0) {
         return 'safe'
     }
-    $text = Get-UnsafeText $Node $FunctionsByName $Summaries
-    $sourceStates = @()
-    foreach ($name in @(Get-ReferencedVariableNames $Node $FunctionsByName $Summaries)) {
+    # The rewrite only strips text that matches this pattern, so skip it when the raw text has none.
+    $text = if ($rawText -match 'FocusedElement|GetCurrentPropertyValue') {
+        Get-FocusAccessText $Node $FunctionsByName $Summaries
+    } else {
+        $rawText
+    }
+    $sourceStates = @{}
+    $referenced = $script:referencedVariableCache[$Node]
+    $referencedNames = if ($referenced -and ($referenced.Static -or
+        $referenced.Version -eq $script:functionSummaryVersion)) {
+        $referenced.Names
+    } else {
+        Get-ReferencedVariableNames $Node $FunctionsByName $Summaries
+    }
+    foreach ($name in $referencedNames) {
         if ($name -eq '_' -and (Get-ForEachObjectState $Node $ForEachStates)) {
-            $sourceStates += Get-ForEachObjectState $Node $ForEachStates
+            $sourceStates[(Get-ForEachObjectState $Node $ForEachStates)] = $true
         }
         elseif ($States.ContainsKey($name)) {
-            $sourceStates += $States[$name]
+            $sourceStates[$States[$name]] = $true
         }
     }
     foreach ($call in @(Get-CachedDescendantCommands $Node)) {
         $name = $call.GetCommandName()
-        if (-not $name) {
+        if (-not $name -or $name -eq 'Format-FocusedElementFailureDetails') {
             continue
         }
         foreach ($scope in @($FunctionsByName[$name])) {
             if ($scope.Key -and $Summaries.ContainsKey($scope.Key)) {
-                $sourceStates += $Summaries[$scope.Key].State
+                $sourceStates[$Summaries[$scope.Key].State] = $true
             }
         }
     }
@@ -288,17 +438,17 @@ function Get-ExpressionState(
         }
         return 'untrusted-focus'
     }
-    if ($sourceStates -contains 'untrusted-detail') {
+    if ($sourceStates.ContainsKey('untrusted-detail')) {
         return 'untrusted-detail'
     }
-    if ($sourceStates -contains 'untrusted-focus') {
+    if ($sourceStates.ContainsKey('untrusted-focus')) {
         if ($readsDetail -or $Node -is
             [System.Management.Automation.Language.ExpandableStringExpressionAst]) {
             return 'untrusted-detail'
         }
         return 'untrusted-focus'
     }
-    if ($sourceStates -contains 'guarded-focus') {
+    if ($sourceStates.ContainsKey('guarded-focus')) {
         return 'guarded-focus'
     }
     return 'safe'
@@ -374,17 +524,22 @@ function Get-BranchContexts($Node) {
     return $contexts
 }
 
+# Branch entries are grouped by owner and name so a merge only visits its siblings.
 function Merge-BranchState($States, $Node, $Name, $State) {
     if (-not $Name) {
         return $State
     }
     foreach ($context in @(Get-BranchContexts $Node)) {
         $prefix = "$($context.Owner)|$Name|"
-        $States["$prefix$($context.Branch)"] = $State
-        foreach ($entry in @($States.GetEnumerator())) {
-            if ($entry.Key.StartsWith($prefix, [System.StringComparison]::Ordinal) -and
-                (Get-TaintRank $entry.Value) -gt (Get-TaintRank $State)) {
-                $State = $entry.Value
+        $group = $States[$prefix]
+        if (-not $group) {
+            $group = @{}
+            $States[$prefix] = $group
+        }
+        $group["$($context.Branch)"] = $State
+        foreach ($value in @($group.Values)) {
+            if ((Get-TaintRank $value) -gt (Get-TaintRank $State)) {
+                $State = $value
             }
         }
     }
@@ -397,15 +552,25 @@ function Merge-BranchDependencies($States, $Node, $Name, $Dependencies) {
     }
     foreach ($context in @(Get-BranchContexts $Node)) {
         $prefix = "$($context.Owner)|$Name|"
-        $States["$prefix$($context.Branch)"] = @($Dependencies)
-        foreach ($entry in @($States.GetEnumerator())) {
-            if ($entry.Key.StartsWith($prefix, [System.StringComparison]::Ordinal)) {
-                $Dependencies += @($entry.Value)
-            }
+        $group = $States[$prefix]
+        if (-not $group) {
+            $group = @{}
+            $States[$prefix] = $group
+        }
+        $group["$($context.Branch)"] = @($Dependencies)
+        foreach ($value in @($group.Values)) {
+            $Dependencies += @($value)
         }
     }
     return @($Dependencies | Where-Object { $_ } | Sort-Object -Unique)
 }
+$script:outputCommandNames = [System.Collections.Generic.HashSet[string]]::new(
+    [string[]] @(
+        'Write-Host', 'Write-Output', 'Write-Error', 'Write-Warning',
+        'Write-Verbose', 'Write-Information', 'Write-Debug', 'Write-Progress',
+        'Out-Host', 'Out-Default',
+        'Set-Content', 'Out-File', 'Add-Content', 'Tee-Object'),
+    [System.StringComparer]::OrdinalIgnoreCase)
 
 function Test-OutputStatement($Node, $Root) {
     if ($Node -is [System.Management.Automation.Language.ThrowStatementAst]) {
@@ -419,23 +584,18 @@ function Test-OutputStatement($Node, $Root) {
         return $Node.Member.Value -in @('WriteLine', 'Write', 'WriteError')
     }
     if ($Node -is [System.Management.Automation.Language.CommandAst]) {
-        return $Node.GetCommandName() -in @(
-            'Write-Host', 'Write-Output', 'Write-Error', 'Write-Warning',
-            'Write-Verbose', 'Write-Information', 'Write-Debug', 'Write-Progress',
-            'Out-Host', 'Out-Default',
-            'Set-Content', 'Out-File', 'Add-Content', 'Tee-Object')
+        $outputName = $Node.GetCommandName()
+        return [bool] ($outputName -and $script:outputCommandNames.Contains($outputName))
     }
     if ($Node -isnot [System.Management.Automation.Language.PipelineAst]) {
         return $false
     }
     foreach ($element in @($Node.PipelineElements)) {
-        if ($element -is [System.Management.Automation.Language.CommandAst] -and
-            $element.GetCommandName() -in @(
-                'Write-Host', 'Write-Output', 'Write-Error', 'Write-Warning',
-                'Write-Verbose', 'Write-Information', 'Write-Debug', 'Write-Progress',
-                'Out-Host', 'Out-Default',
-                'Set-Content', 'Out-File', 'Add-Content', 'Tee-Object')) {
-            return $true
+        if ($element -is [System.Management.Automation.Language.CommandAst]) {
+            $outputName = $element.GetCommandName()
+            if ($outputName -and $script:outputCommandNames.Contains($outputName)) {
+                return $true
+            }
         }
     }
     return Test-ImplicitValueOutput $Node $Root

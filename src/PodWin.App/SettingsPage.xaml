@@ -1,6 +1,7 @@
 <Page x:Class="PodWin.App.SettingsPage"
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:presentation="using:PodWin.Presentation"
       xmlns:local="using:PodWin.App"
       Style="{StaticResource PodWinPageStyle}">
     <ScrollViewer x:Name="SettingsScrollViewer" HorizontalContentAlignment="Stretch"
@@ -99,6 +100,74 @@
                             <StackPanel>
                                 <TextBlock x:Uid="AgentSandboxSettingsScopeHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
                                 <TextBlock x:Uid="AgentSandboxSettingsDisclosure" Style="{StaticResource PodWinCaptionStyle}" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="SandboxDestinationsCard" Style="{StaticResource PodWinCardStyle}"
+                                Visibility="{x:Bind DestinationCardVisibility, Mode=OneWay}">
+                            <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
+                                <StackPanel>
+                                    <TextBlock x:Uid="SandboxDestinationsHeader"
+                                               Style="{StaticResource PodWinSettingsHeaderStyle}" />
+                                    <TextBlock x:Uid="SandboxDestinationsDescription"
+                                               Style="{StaticResource PodWinCaptionStyle}" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                    <AutoSuggestBox x:Name="SandboxDestinationInput"
+                                                    x:Uid="SandboxDestinationsInput"
+                                                    Text="{x:Bind Destinations.Input, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                    ItemsSource="{x:Bind Destinations.Suggestions, Mode=OneWay}"
+                                                    IsEnabled="{x:Bind Destinations.CanEdit, Mode=OneWay}"
+                                                    TextChanged="SandboxDestinationInput_TextChanged"
+                                                    SuggestionChosen="SandboxDestinationInput_SuggestionChosen"
+                                                    AutomationProperties.AutomationId="SettingsSandboxDestinationInput" />
+                                    <Button x:Name="SandboxDestinationsAdd"
+                                            x:Uid="SandboxDestinationsAdd" Grid.Column="1"
+                                            Command="{x:Bind Destinations.AddCommand}"
+                                            AutomationProperties.AutomationId="SettingsSandboxDestinationAdd"
+                                            VerticalAlignment="Bottom" />
+                                </Grid>
+                                <TextBlock x:Uid="SandboxDestinationsEmpty"
+                                           Visibility="{x:Bind Destinations.IsEmpty, Mode=OneWay}"
+                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                <ItemsControl x:Name="SandboxDestinationsList"
+                                              x:Uid="SandboxDestinationsList"
+                                              ItemsSource="{x:Bind Destinations.Items, Mode=OneWay}"
+                                              Visibility="{x:Bind Destinations.HasItems, Mode=OneWay}"
+                                              AutomationProperties.AutomationId="SettingsSandboxDestinationsList"
+                                              IsTabStop="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="presentation:SandboxDestinationItemViewModel">
+                                            <Grid ColumnDefinitions="*,Auto"
+                                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                <TextBlock x:Uid="SandboxDestinationEntry"
+                                                           Text="{x:Bind Entry}" VerticalAlignment="Center"
+                                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                                <Button x:Name="SandboxDestinationRemove"
+                                                        x:Uid="SandboxDestinationRemove"
+                                                        Grid.Column="1" Command="{x:Bind RemoveCommand}"
+                                                        Style="{ThemeResource SubtleButtonStyle}"
+                                                        AutomationProperties.Name="{x:Bind RemoveName}"
+                                                        AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationItemViewModel.RemoveAutomationId(Entry)}"
+                                                        VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Uid="SandboxDestinationInputError"
+                                           Text="{x:Bind Destinations.InputError, Mode=OneWay}"
+                                           Visibility="{x:Bind Destinations.HasInputError, Mode=OneWay}"
+                                           Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                           AutomationProperties.LiveSetting="Assertive"
+                                           AutomationProperties.AutomationId="SettingsSandboxDestinationInputError"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock x:Uid="SandboxDestinationStatus"
+                                           Text="{x:Bind Destinations.Status, Mode=OneWay}"
+                                           Visibility="{x:Bind Destinations.HasStatus, Mode=OneWay}"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="SettingsSandboxDestinationStatus"
+                                           Style="{StaticResource PodWinCaptionStyle}"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource PodWinCardStyle}">

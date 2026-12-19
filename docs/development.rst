@@ -1,4 +1,4 @@
-﻿=================
+=================
 Developing PodWin
 =================
 
@@ -456,7 +456,7 @@ Each Release publish explicitly targets its runtime (``win-x64`` or
 fails unless every ``Resources.resw`` key for each approved locale is present
 with its exact value and no unapproved language candidate exists. The
 ``PodWinApprovedLocales`` property in ``src\PodWin.App\PodWin.App.csproj`` is
-the release gate; 1.5.0 ships only en-US. On x64,
+the release gate; 1.6.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
@@ -496,7 +496,7 @@ Create unsigned local preview packages::
 
     .\tools\Package-Direct.ps1 -AllowUnsignedPreview
 
-The script defaults to product version ``1.5.0`` and accepts ``-Version`` for a
+The script defaults to product version ``1.6.0`` and accepts ``-Version`` for a
 different reviewed preview. The release workflow instead derives its version
 from the owner-created tag. The script refuses to reuse an existing publish
 folder. Generated outputs live under artifacts and are excluded from Git. Do
@@ -1065,12 +1065,12 @@ Access keys are C, I, V, N, E, A, S, G, W, D, T, 3, 4, and 5.
 Localization uses the MRT Core ``ResourceLoader``, which is wired only in the App
 project. Strings are exposed through ``IUiStrings``, the English resources are in
 ``Strings\en-US\Resources.resw``, and XAML binds them with ``x:Uid``. The crash
-dialog in ``CrashReporter.cs`` stays English-only. Source resources for de-DE,
-es-ES, fr-FR, and ja-JP remain under ``Strings`` but are excluded from
-Direct and Store PRIs until native-speaker approval.
+dialog in ``CrashReporter.cs`` legitimately stays English-only. Resources for
+de-DE, es-ES, fr-FR, and ja-JP are machine-verified and agent-reviewed, not
+native-speaker reviewed, and enter the Direct and Store PRIs with en-US.
 
-To add an approved locale, first complete its ``Resources.resw`` file and
-native-speaker review. Then add its locale name to the semicolon-separated
+To add an approved locale, first complete and verify its ``Resources.resw``
+file. Then add its locale name to the semicolon-separated
 ``PodWinApprovedLocales`` property, add the matching ``Resource Language`` to
 ``Package.appxmanifest``, and update the Microsoft Store listing language
 selection and localized copy under ``store-submission``. Keep the project

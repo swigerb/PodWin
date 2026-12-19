@@ -47,7 +47,10 @@ Preflight
 Owner action. Confirm dev is reviewed and promoted to ``main``. The tag must be
 a strict v-prefixed SemVer 2.0 tag, ``v<major>.<minor>.<patch>`` with an
 optional ``-prerelease`` and ``+build`` suffix; the workflow validates it and
-fails otherwise. A tag with ``-`` before any ``+`` creates a GitHub
+fails otherwise. Confirm that ``release-notes\<version>.md`` exists at the
+tagged commit and is not empty. The file is the curated user-facing release
+body; the workflow fails with a clear error when it is missing or empty. A tag
+with ``-`` before any ``+`` creates a GitHub
 prerelease. The Direct updater uses the GitHub ``latest`` release endpoint, so
 it does not consume prereleases as an in-app update. The product version and
 Direct release tag must match. The workflow passes that tag's version to
@@ -78,8 +81,10 @@ a draft and that the pre-release flag matches the tag.
 The release also carries the ``PodWin.msixupload`` made from this run's exact
 x64 and ARM64 Store packages, plus ``SHA256SUMS-store.txt``. The mandatory
 ``wack`` job must have passed before the draft job runs. In the release body,
-confirm the upload SHA-256, both architecture verdicts and package hashes, the
-static-on-x64 ARM64 execution statement, and the WACK run URL. The
+confirm the curated notes from ``release-notes\<version>.md``, then confirm the
+generated Store validation block's upload SHA-256, both architecture verdicts
+and package hashes, the static-on-x64 ARM64 execution statement, and the WACK
+run URL. The
 ``store-msixbundle`` artifact from ``build-and-test.yml`` is a different build
 and is not evidence for this upload.
 

@@ -142,7 +142,7 @@ internal sealed class NativeSmokeRuntime(
     NativeSmokeHumanSandboxTrialScenario humanSandboxTrialScenario =
         NativeSmokeHumanSandboxTrialScenario.None,
     bool newerWslc = false,
-    bool containerRun = false,
+    bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
@@ -186,6 +186,7 @@ internal sealed class NativeSmokeRuntime(
     // Disabled for each fresh launch; the scenario may opt into one synthetic serving listener.
     internal const string AgentSandboxesMcpEnableArgument = "--native-smoke-agent-sandboxes-mcp-enable";
     internal const string AgentOperationConsentArgument = "--native-smoke-agent-operation-consent";
+    internal const string SandboxDestinationsArgument = "--native-smoke-sandbox-destinations";
     internal const string HumanSandboxTrialFullFlowArgument = "--native-smoke-human-trial-full";
     internal const string HumanSandboxTrialDeclineArgument = "--native-smoke-human-trial-decline";
     internal const string HumanSandboxTrialBusyArgument = "--native-smoke-human-trial-busy";
@@ -281,6 +282,7 @@ internal sealed class NativeSmokeRuntime(
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
+    private readonly bool sandboxDestinationsMode = sandboxDestinations;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
     private int containerRunCreates;
@@ -299,6 +301,7 @@ internal sealed class NativeSmokeRuntime(
     internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
         NativeSmokeAgentSandboxScenario.OperationConsent;
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
+    internal bool IsSandboxDestinations => sandboxDestinationsMode;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
@@ -372,7 +375,11 @@ internal sealed class NativeSmokeRuntime(
         var consent = arguments.Contains(ConsentPreviewArgument, StringComparer.Ordinal);
         if (emptyPicker && arguments
                 .Where(argument => argument.StartsWith("--native-smoke-", StringComparison.Ordinal))
-                .Any(argument => argument != EmptyPickerArgument && argument != OwnedSessionArgument))
+                .Any(argument => argument != EmptyPickerArgument &&
+                    argument != OwnedSessionArgument &&
+                    argument != PseudoLocaleArgument &&
+                    argument != RightToLeftArgument &&
+                    !argument.StartsWith(LanguageArgument + "=", StringComparison.Ordinal)))
             throw new ArgumentException(
                 "The empty-picker native smoke scenario runs alone or with the owned-session scenario.",
                 nameof(arguments));
@@ -398,7 +405,12 @@ internal sealed class NativeSmokeRuntime(
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
-        if ((containerActions || containerStart) && arguments.Count(argument =>
+        if (containerActions && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument &&
+                argument != RightToLeftArgument) != 1)
+            throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
+        if (containerStart && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-actions native smoke scenario runs alone.", nameof(arguments));
         var imageRemove = arguments.Contains(ImageRemoveArgument, StringComparer.Ordinal);
@@ -432,6 +444,11 @@ internal sealed class NativeSmokeRuntime(
         if (containerRunScenario && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The container-run native smoke scenario runs alone.", nameof(arguments));
+        var sandboxDestinationsScenario = arguments.Contains(SandboxDestinationsArgument, StringComparer.Ordinal);
+        if (sandboxDestinationsScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException(
+                "The sandbox-destinations native smoke scenario runs alone.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -475,7 +492,8 @@ internal sealed class NativeSmokeRuntime(
             imagePrune: imagePrune, containerStart: containerStart, eventsScenario: events,
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
-            newerWslc: newerWslcScenario, containerRun: containerRunScenario);
+            newerWslc: newerWslcScenario, containerRun: containerRunScenario,
+            sandboxDestinations: sandboxDestinationsScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1117,6 +1135,9 @@ internal sealed class NativeSmokeRuntime(
         new(smokeClientVersion, smokeClientVersion, "3.0.3", 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
 
+    internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>
+        ContainerRunCapabilityContext(channel);
+
     private Task<OrdinaryContainerRunResult> RunSyntheticContainerAsync(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
@@ -1368,7 +1389,29 @@ internal sealed class NativeSmokeRuntime(
     public Task SaveAsync(AppSettings settings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        this.settings = settings;
+        var previousDestinations =
+            this.settings.AgentSandboxes?.NetworkPolicy.AllowedHosts ?? [];
+        var nextDestinations = settings.AgentSandboxes?.NetworkPolicy.AllowedHosts ?? [];
+        bool changed = false;
+        lock (gate)
+        {
+            this.settings = settings;
+            if (sandboxDestinationsMode)
+            {
+                foreach (var entry in nextDestinations.Except(previousDestinations, StringComparer.Ordinal))
+                {
+                    trace.Add($"destinations:confirmed:{entry}");
+                    changed = true;
+                }
+                foreach (var entry in previousDestinations.Except(nextDestinations, StringComparer.Ordinal))
+                {
+                    trace.Add($"destinations:removed:{entry}");
+                    changed = true;
+                }
+            }
+        }
+        if (changed)
+            Changed?.Invoke();
         return Task.CompletedTask;
     }
 

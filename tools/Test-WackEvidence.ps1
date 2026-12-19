@@ -1,3 +1,17 @@
+<#
+.SYNOPSIS
+Validates final Store package WACK evidence and writes release evidence notes.
+
+.DESCRIPTION
+Checks the WACK summary, package hashes, and final Store package evidence.
+Run this script with PowerShell 7 (pwsh).
+
+.NOTES
+PowerShell 7 or later is required. The script uses PowerShell 7 syntax and is
+run by the WACK workflow with the `pwsh` shell.
+#>
+#Requires -Version 7.0
+
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$EvidenceDirectory,

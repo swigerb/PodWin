@@ -20,36 +20,112 @@ function Write-UiOwnershipLookupFailure([string] $Stage, [System.Exception] $Exc
         "OwnershipLookupFailed; Stage=$Stage; Type=$type; InnerType=$innerType; HResult=0x$hResult")
 }
 
+function Restore-PodWinForegroundForUiCheck([string] $Description) {
+    $safeDescription = ([string] $Description) -replace '[\x00-\x1F\x7F;]', ' '
+    $restored = $false
+    $failure = ''
+    try {
+        $foregroundHelper = Get-Command Assert-ForegroundWindow -CommandType Function -ErrorAction SilentlyContinue
+        if (-not $foregroundHelper) { throw 'Assert-ForegroundWindow is unavailable.' }
+        Assert-ForegroundWindow
+        $restored = $true
+    }
+    catch {
+        $failure = ([string] $_.Exception.Message) -replace '[\x00-\x1F\x7F;]', ' '
+    }
+    $failureDetail = if ($failure) { "; Failure=$failure" } else { '' }
+    [Console]::Error.WriteLine(
+        "ForegroundRestore; Description=$safeDescription; Restored=$restored$failureDetail")
+    $restored
+}
+
 function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $ErrorRecord) {
     $redactions = @()
+    # A profile name is redacted up to the next path separator, the next drive-letter path start (or an earlier match's placeholder) or the end of the line.
+    # It may hold spaces, quotes, commas, semicolons and any other text, so no quote or word ever ends it early.
+    $pathLeaf = '(?:(?!(?:[;,]\s*|\s+)?(?:[A-Za-z]:[\\/]|[\uE000\uE002]))[^\\/\r\n])+'
     foreach ($name in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP', 'USERNAME', 'COMPUTERNAME', 'USERDOMAIN', 'USERDNSDOMAIN', 'LOGONSERVER') {
         $value = ([string] [Environment]::GetEnvironmentVariable($name)).Trim().TrimEnd('\')
         if ($name -eq 'LOGONSERVER') { $value = $value.TrimStart('\') }
         if ($value.Length -lt 3) { continue }
         # A separator run also matches the JSON-escaped and forward-slash forms; the anchors keep a value from matching inside a longer word.
-        # A profile-style path value must end at a separator, delimiter or end of text, so another profile folder that shares its prefix (alice.CORP, alice smith\x) falls to the Users collapse.
-        # Whitespace ends it only when the next word has no separator, so "C:\Users\alice failed" is redacted but "C:\Users\alice smith\x" is collapsed.
-        $tail = if ($name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP') { '(?=[\\/]|$|["'';,)\r\n]|\s(?![^\s\\/]*[\\/]))' } else { '(?!\w)' }
+        # A profile-style path value ends at a separator or the end of the line; after a delimiter (space, quote, semicolon, comma, parenthesis) it redacts the rest of the name (alice smith, alice;Smith, alice'Smith), because that may be another user's folder that shares its prefix.
+        $isPathValue = $name -in 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'TEMP'
+        $tail = if ($isPathValue) { '(?:(?=[\\/]|$|[\r\n])|(?=[^\w\\/\r\n])' + $pathLeaf + ')' } else { '(?!\w)' }
         # A user name that equals the Users folder must not consume that folder in other users' paths.
         $lead = if ($value -ieq 'Users') { '(?<![:$][\\/]+)' } else { '' }
         $pattern = '(?<!\w)' + $lead + (($value.Split('\') | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+') + $tail
-        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern }
+        $redactions += [pscustomobject]@{ Token = "<$name>"; Value = $value; Pattern = $pattern; BeforePaths = $isPathValue }
     }
+    $userProfilePath = ([string] [Environment]::GetEnvironmentVariable('USERPROFILE')).Trim().TrimEnd('\', '/')
+    $profileParent = if ($userProfilePath.Length -ge 3) {
+        [System.IO.Path]::GetDirectoryName($userProfilePath)
+    } else { '' }
+    $profileParentIsDriveRoot = $profileParent -match '^[A-Za-z]:[\\/]$'
+    $profileParentIsStandardUsers = $profileParent -match '^[A-Za-z]:[\\/]Users$'
+    $customProfileUsers = $null
+    if ($profileParent.Length -ge 3 -and
+        -not $profileParentIsDriveRoot -and
+        -not $profileParentIsStandardUsers) {
+        $escapedParent = (([regex]::Split($profileParent, '[\\/]+') |
+                Where-Object { $_.Length -gt 0 } |
+                ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+')
+        $customProfileUsers = '(?<!\w)' + $escapedParent + '[\\/]+' + $pathLeaf
+    }
+    $pathRedactions = @(
+        [pscustomobject]@{
+            Pattern = $customProfileUsers
+            Token = '<PROFILE_ROOT>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+' + $pathLeaf
+            Token = '<USERS>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '[\\/]{2}[?.][\\/]+UNC[\\/]+[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+' + $pathLeaf
+            Token = '<UNC>\<redacted>'
+        }
+        [pscustomobject]@{
+            Pattern = '[\\/]{2}[^\\/\r\n]+[\\/]+[^\\/\r\n]+[\\/]+Users[\\/]+' + $pathLeaf
+            Token = '<UNC>\<redacted>'
+        }
+    )
+    $pathRedactions = @($pathRedactions | Where-Object { -not [string]::IsNullOrEmpty($_.Pattern) })
     $redactions = @($redactions | Sort-Object -Property @{ Expression = { $_.Value.Length }; Descending = $true })
     # Placeholders keep a short value (for example a user name) from matching inside an earlier token.
     $redact = {
         param([string] $Text)
         if ([string]::IsNullOrEmpty($Text)) { return $Text }
-        for ($index = 0; $index -lt $redactions.Count; $index++) {
-            $Text = [regex]::Replace(
-                $Text, $redactions[$index].Pattern,
-                "$([char] 0xE000)$index$([char] 0xE001)",
-                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
-                [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        # Private-use characters are the placeholder alphabet; input text must not be able to forge one.
+        $Text = [regex]::Replace($Text, '[\uE000-\uE003]', '?')
+        # Name-like values (user, computer, domain) run after the path patterns so they cannot split a profile root or leaf; path-like values run first.
+        $replaceValues = {
+            param([string] $Value, [bool] $BeforePaths)
+            for ($index = 0; $index -lt $redactions.Count; $index++) {
+                if ($redactions[$index].BeforePaths -ne $BeforePaths) { continue }
+                $Value = [regex]::Replace(
+                    $Value, $redactions[$index].Pattern,
+                    "$([char] 0xE000)$index$([char] 0xE001)",
+                    [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor
+                    [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+            }
+            return $Value
         }
-        $users = '(?i)(?:[A-Za-z]:|[\\/]{2}[^\\/\r\n]+[\\/]+[A-Za-z]\$)[\\/]+Users[\\/]+[^\\/\r\n]+'
-        $Text = [regex]::Replace($Text, $users + '[\\/]+', '<USERS>\<redacted>\')
-        $Text = [regex]::Replace($Text, $users + '(?=\r|\n|$)', '<USERS>\<redacted>')
+        $Text = & $replaceValues $Text $true
+        for ($index = 0; $index -lt $pathRedactions.Count; $index++) {
+            $Text = [regex]::Replace(
+                $Text, $pathRedactions[$index].Pattern,
+                "$([char] 0xE002)$index$([char] 0xE003)",
+                [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+        }
+        $Text = & $replaceValues $Text $false
+        # Separators are collapsed only after every path was matched, so a separator run can never hide the start of a following path.
+        $Text = [regex]::Replace(
+            $Text, "$([char] 0xE002)(\d+)$([char] 0xE003)([\\/]*)",
+            [System.Text.RegularExpressions.MatchEvaluator] {
+                param($match)
+                $pathRedactions[[int] $match.Groups[1].Value].Token + $(if ($match.Groups[2].Length -gt 0) { '\' } else { '' })
+            })
         for ($index = 0; $index -lt $redactions.Count; $index++) {
             $Text = $Text.Replace("$([char] 0xE000)$index$([char] 0xE001)", $redactions[$index].Token)
         }
@@ -58,6 +134,27 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $state = @{ Truncated = $false }
     $fit = {
         param([string] $Text)
+        # The input is bounded before redaction so a huge message cannot stall the failure path.
+        if ($Text.Length -gt 16384) {
+            $state.Truncated = $true
+            $Text = $Text.Substring(0, $(if ([char]::IsHighSurrogate($Text[16383])) { 16383 } else { 16384 }))
+            # A redaction value cut in half no longer matches its pattern, so a trailing partial value is dropped before redacting.
+            $trimmed = $true
+            while ($trimmed) {
+                $trimmed = $false
+                for ($length = [Math]::Min($Text.Length, 256); $length -ge 1 -and -not $trimmed; $length--) {
+                    $suffix = [regex]::Replace($Text.Substring($Text.Length - $length), '[\\/]+', '\')
+                    foreach ($candidate in $redactions) {
+                        $whole = [regex]::Replace($candidate.Value, '[\\/]+', '\')
+                        if ($whole.Length -gt $suffix.Length -and $whole.StartsWith($suffix, [StringComparison]::OrdinalIgnoreCase)) {
+                            $Text = $Text.Substring(0, $Text.Length - $length)
+                            $trimmed = $true
+                            break
+                        }
+                    }
+                }
+            }
+        }
         $Text = & $redact $Text
         if ($Text.Length -le 8192) { return $Text }
         $state.Truncated = $true
@@ -77,6 +174,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $invocation = $ErrorRecord.InvocationInfo
     $payloadExitCode = $null
     $payloadStandardError = $null
+    $payloadStartupException = $null
     if ($null -ne $process) {
         try { if ($process.HasExited) { $payloadExitCode = $process.ExitCode } }
         catch { $payloadExitCode = $null }
@@ -84,8 +182,21 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     if ($null -ne $payloadExitCode) {
         $stderrVariable = Get-Variable stderr -Scope Script -ErrorAction SilentlyContinue
         if ($stderrVariable -and $stderrVariable.Value -and $stderrVariable.Value.IsCompleted) {
-            try { $payloadStandardError = & $fit ([string] $stderrVariable.Value.GetAwaiter().GetResult()) }
-            catch { $payloadStandardError = $null }
+            try {
+                $payloadStandardErrorText = [string] $stderrVariable.Value.GetAwaiter().GetResult()
+                $payloadStandardError = & $fit $payloadStandardErrorText
+                $startupFailure = [regex]::Match(
+                    $payloadStandardErrorText,
+                    '(?m)^NativeSmokeStartupFailure; Type=[^;\r\n]+; HResult=0x[0-9A-Fa-f]{8}; Message=[^\r\n]*\r?$',
+                    [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+                if ($startupFailure.Success) {
+                    $payloadStartupException = & $fit $startupFailure.Value.TrimEnd([char] 13)
+                }
+            }
+            catch {
+                $payloadStandardError = $null
+                $payloadStartupException = $null
+            }
         }
     }
     $lastWaitTimeout = $null
@@ -112,6 +223,10 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         IsPodWinMainWindow = $null
         PopupPresent = $null
         SessionFlyoutPresent = $null
+        CloseButtonPresent = $false
+        CloseButtonBounds = '<unavailable>'
+        CloseButtonIsEnabled = $null
+        CloseButtonHasKeyboardFocus = $null
     }
     if (Get-Command Get-FailureForegroundDetails -CommandType Function -ErrorAction SilentlyContinue) {
         try {
@@ -122,18 +237,47 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
                 $foregroundState.IsPodWinMainWindow = $foregroundDetails.IsPodWinMainWindow
                 $foregroundState.PopupPresent = $foregroundDetails.PopupPresent
                 $foregroundState.SessionFlyoutPresent = $foregroundDetails.SessionFlyoutPresent
+                $foregroundState.CloseButtonPresent = $foregroundDetails.CloseButtonPresent
+                $foregroundState.CloseButtonBounds = $foregroundDetails.CloseButtonBounds
+                $foregroundState.CloseButtonIsEnabled = $foregroundDetails.CloseButtonIsEnabled
+                $foregroundState.CloseButtonHasKeyboardFocus = $foregroundDetails.CloseButtonHasKeyboardFocus
             }
         }
         catch {
             [Console]::Error.WriteLine('Foreground diagnostics unavailable.')
         }
     }
+    $ownedFocusDetails = '<unavailable>'
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and (Test-PodWinOwnedElement $focused)) {
+            $formatter = Get-Command Format-FocusedElementFailureDetails -CommandType Function -ErrorAction SilentlyContinue
+            if ($formatter) {
+                $ownedFocusDetails = [string] (Format-FocusedElementFailureDetails $focused)
+            }
+        }
+    }
+    catch { }
     $foreground = [ordered]@{
         WindowClass = & $fit ([string] $foregroundState.WindowClass)
         ProcessName = & $fit ([string] $foregroundState.ProcessName)
         IsPodWinMainWindow = $foregroundState.IsPodWinMainWindow
         PopupPresent = $foregroundState.PopupPresent
         SessionFlyoutPresent = $foregroundState.SessionFlyoutPresent
+        CloseButtonPresent = [bool] $foregroundState.CloseButtonPresent
+        CloseButtonBounds = & $fit ([string] $foregroundState.CloseButtonBounds)
+        CloseButtonIsEnabled = $foregroundState.CloseButtonIsEnabled
+        CloseButtonHasKeyboardFocus = $foregroundState.CloseButtonHasKeyboardFocus
+        'FocusedElement' = & $fit ([string] $ownedFocusDetails)
+    }
+    $focusFailureText = ([string] $ErrorRecord.Exception.Message) + ' ' + ([string] $ErrorRecord.ScriptStackTrace)
+    if ($focusFailureText -match '(?i)\bfocus(?:ed)?\b') {
+        [Console]::Error.WriteLine(
+            "CloseFocusFailure; CloseButtonPresent=$($foreground.CloseButtonPresent); " +
+            "CloseButtonBounds=$($foreground.CloseButtonBounds); " +
+            "CloseButtonIsEnabled=$($foreground.CloseButtonIsEnabled); " +
+            "CloseButtonHasKeyboardFocus=$($foreground.CloseButtonHasKeyboardFocus); " +
+            "FocusedElement=$($foreground['FocusedElement'])")
     }
     $record = [ordered]@{
         Schema = 'podwin.native-smoke.failure/1'
@@ -148,6 +292,7 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
         ExceptionStackTrace = & $fit ([string] $ErrorRecord.Exception.StackTrace)
         PayloadExitCode = $payloadExitCode
         PayloadStandardError = $payloadStandardError
+        PayloadStartupException = $payloadStartupException
         LastWaitTimeout = $lastWaitTimeout
         Foreground = $foreground
         Truncated = $state.Truncated
@@ -167,7 +312,8 @@ function Write-LocalFailureRecord([System.Management.Automation.ErrorRecord] $Er
     $provider = $null
     $drive = $null
     $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($path, [ref] $provider, [ref] $drive)
-    # A colon after the drive qualifier names an NTFS stream; 248 characters is the .NET Framework directory limit.
+    # Reject NTFS streams after the drive qualifier.
+    # The 248-character total-path cap is conservative for .NET Framework directory creation.
     if ($provider.Name -ne 'FileSystem' -or [System.IO.Directory]::Exists($path) -or $path.LastIndexOf(':') -gt 1 -or $path.Length -ge 248) { throw $unsafePath }
     [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($path))
     $stream = [System.IO.File]::Open(
@@ -467,6 +613,10 @@ function Get-FailureForegroundDetails {
     $isPodWinMainWindow = $null
     $popupPresent = $null
     $sessionFlyoutPresent = $null
+    $closeButtonPresent = $false
+    $closeButtonBounds = '<unavailable>'
+    $closeButtonIsEnabled = $null
+    $closeButtonHasKeyboardFocus = $null
     try {
         $windowHandle = Get-UiForegroundWindowHandle
         $className = [string] (Get-UiWindowClassName $windowHandle)
@@ -496,12 +646,28 @@ function Get-FailureForegroundDetails {
     catch {
         if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
     }
+    try {
+        if (Get-Command By-Id -CommandType Function -ErrorAction SilentlyContinue) {
+            $closeButton = By-Id 'CloseButton'
+            if ($closeButton) {
+                $closeButtonPresent = $true
+                $closeButtonBounds = [string] $closeButton.Current.BoundingRectangle
+                $closeButtonIsEnabled = [bool] $closeButton.Current.IsEnabled
+                $closeButtonHasKeyboardFocus = [bool] $closeButton.Current.HasKeyboardFocus
+            }
+        }
+    }
+    catch { }
     [pscustomobject][ordered]@{
         WindowClass = $className
         ProcessName = $processName
         IsPodWinMainWindow = $isPodWinMainWindow
         PopupPresent = $popupPresent
         SessionFlyoutPresent = $sessionFlyoutPresent
+        CloseButtonPresent = $closeButtonPresent
+        CloseButtonBounds = $closeButtonBounds
+        CloseButtonIsEnabled = $closeButtonIsEnabled
+        CloseButtonHasKeyboardFocus = $closeButtonHasKeyboardFocus
     }
 }
 

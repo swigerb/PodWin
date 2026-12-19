@@ -969,6 +969,29 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Process.** Writers worked in private clones with file-disjoint slices (a deviation from the one-writer rule that the owner's request for parallel agents directed); every slice was reviewed at its exact head and integrated with a patch-id equal to the reviewed one. The conflict resolutions made while cherry-picking and the temporary hosted-proof harness for the called WACK path (added to `dev` for run 50119817505 and removed again) are disclosed in the promotion PR. Lockouts after a rejection: Parker, then Brett, on the WinGet retirement (Lambert finished it); Brett on the Store text (Dallas revised it); Lambert, Parker and Dallas on the Scout document (Ash revised it); Ash on the WACK gate (Dallas followed up). The coordinator wrote no product code. Heavy build and test runs were capped at two concurrent processes on the shared development machine.
 - **Evidence boundary.** CI and hosted WACK runs, source-contract tests and reviews only. No agent installed or launched a package, used real WSLc or Narrator, or ran anything on physical ARM64 or x64 hardware for this change; those checks are the owner's and Scout's.
 
+### 2026-12-17: PodWin 1.5.0 submitted to the Microsoft Store; every Store submission records its listing import CSV
+
+**By:** Owner (Brian Swiger), recorded by the Squad coordinator
+**Status:** Accepted. Certification is pending; the owner reports the outcome.
+
+- **Submission.** The owner submitted PodWin 1.5.0 for certification in Partner Center on 2026-12-17 (about 21:24 Eastern, 2026-12-18 02:24 UTC), as the owner reported. The upload is the `PodWin.msixupload` asset of the `v1.5.0` GitHub release (release run 50154543278, tag `v1.5.0`, commit `7f1af91d`), SHA-256 `998B7277215DCA14BA7433B31713AFC08959385097C5F21EBE0F858B66937273`, the file the owner's submission steps named; the owner did not restate the hash. WACK passed on both of its packages in that run (#309).
+- **Listing.** English (United States) only, imported with Partner Center's listing CSV import. The 1.5.0 package declares only `en-us` and its app text is English only (`PodWinApprovedLocales` is `en-US`), so Partner Center lists no other language and German, Spanish, French and Japanese listings were not added. The import CSV (SHA-256 `60E9A7AD1CCEBA05DA506FBD60E9A1DA92DC4EFD861AAE0029A3F1ADD2290D0C`, 33,054 bytes) was built from the owner's Partner Center export of the draft submission (SHA-256 `D4E0A830BF163B6B0600577CBB06112F9CDF41AA8B3269B913D67F89F0BA3E72`) by changing six `en-us` cells to the `store-submission\en-US.md` text: Description, ReleaseNotes (What's new, without the translation sentences of #313), Feature7, Feature9, Feature10 and Feature14. Every other cell was left as exported.
+- **Owner directives (verbatim, 2026-12-17).** "I would like to build for all five languages if they are available in the MSIX I uploaded, or just do English only if not. I want multi-language in the next version for sure, if not supported in 1.5.0." "In the future, record the CSV we used for import and I want to do so again in the future for store submissions."
+- **Decisions.** Multi-language (de-DE, es-ES, fr-FR, ja-JP) ships in 1.6.0 (#57 and #313 moved to the 1.6.0 milestone). Every Store submission from now on uses a listing import CSV generated from a fresh Partner Center export, and the exact CSV that was imported is committed to the repository with its SHA-256; the 1.5.0 CSV and the documented, repeatable procedure land in a 1.6.0 slice.
+- **Correction.** The owner steps said the submission would be recorded in #80; #80 is an unrelated closed issue. The record is on #309.
+- **Evidence boundary.** The submission time and action are as the owner reported; no agent used Partner Center. Physical x64 and ARM64 validation by Scout (`docs\distribution\physical-release-validation.rst`) and the certification result are still open.
+
+### 2026-12-18: Developer agents move to Claude Sonnet 5.5
+
+**By:** Brian Swiger (owner directive)
+**Status:** Accepted. Supersedes the developer row of the 2026-11-21 routing table.
+
+- **Owner directive (verbatim).** "If we have coding agents failing and re-work, we should change model and move to the latest Sonnet model from Anthropic or have the Opus 5.5 lead re-check their work. We need to be closing issues and not causing re-work efforts."
+- **Routing.** Dallas, Lambert, Parker, Brett and Ash use `claude-sonnet-5.5` (`agentModelOverrides`) for production code and tests. Ripley stays on `claude-opus-5.5` and still reviews every slice's exact head before integration. Scribe records and documentation-only, release-note and changelog spawns that change no code or tests stay on `mai-code-2-flash`.
+- **Why.** During 1.6.0, several MAI Code 2 slices needed two to five revisions after independent Opus review, mostly for test pins that let mutants survive (for example S-260-c, S-293-c and S-305-b).
+- **Opus re-check before review.** Before handing off, each writer has an Opus 5.5 sub-agent review the diff adversarially against the slice spec and every earlier review, and fixes what it finds. Each mutant runs at least three times, and a mutant killed only by a race counts as surviving. The independent Ripley review of the exact head stays the formal gate.
+- **Effect.** New and restarted writer sessions run on Sonnet 5.5 from 2026-12-18. Slices already under review keep their existing author and lockout rules.
+
 ## Governance
 
 - All meaningful changes require team consensus

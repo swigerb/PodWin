@@ -1402,6 +1402,9 @@
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve">
     <value>La comprobación de requisitos previos notificó 1 elemento que bloquea la detección. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
   </data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve">
+    <value>PodWin no puede reconocer la arquitectura del procesador de este equipo, por lo que las características de contenedores están desactivadas. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
+  </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve">
     <value>La comprobación de requisitos previos notificó {0} elementos que bloquean la detección. PodWin no ha cambiado Windows, WSL ni WSLc.</value>
   </data>
@@ -2463,6 +2466,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>Crear extrae esta imagen de su registro a una nueva sesión de WSLc privada e inicia un contenedor con la red deshabilitada. {0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>Esta es una solicitud del agente, no un consentimiento del usuario. Si se aprueba, solo permite las entradas de host exactas que se muestran arriba para este espacio aislado.</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata de la fila. Su disco VHDX y su registro de propiedad se conservan en %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -2822,7 +2828,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Actualizaciones de Direct y fuente de versiones</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>Las versiones estables proceden de github.com/swigerb/PodWin y requieren una instalación de Velopack. El repositorio privado y la fuente sin publicar siguen siendo requisitos previos para la publicación.</value>
+    <value>Microsoft Store es el único canal de distribución compatible. Los archivos Setup y Portable de Direct sin firmar en GitHub Releases son opcionales. Los manifiestos comunitarios de WinGet están retirados. Las actualizaciones Direct requieren una instalación de Velopack.</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>Apariencia</value>
@@ -2891,7 +2897,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Actualizaciones del canal Direct</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>Versiones estables de github.com/swigerb/PodWin. Necesita una instalación de Velopack; las compilaciones de desarrollo sin empaquetar no se pueden actualizar.</value>
+    <value>Comprueba los archivos opcionales de versiones Direct sin firmar en GitHub Releases; Microsoft Store es el único canal de distribución compatible. Se requiere una instalación de Velopack, y las compilaciones de desarrollo sin empaquetar no se pueden actualizar.</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>Buscar actualizaciones</value>
@@ -3540,7 +3546,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Las mutaciones de contenedores no están disponibles: {0}</value>
   </data>
   <data name="ContainersActionUnavailableClient" xml:space="preserve">
-    <value>Las mutaciones de contenedores requieren el cliente WSLc 3.0.3 o posterior.</value>
+    <value>Las operaciones sobre contenedores requieren el cliente WSLc 3.0.3 o posterior.</value>
   </data>
   <data name="ContainersActionUnavailableNotStopped" xml:space="preserve">
     <value>El contenedor no está detenido de forma comprobada y no se puede iniciar.</value>
@@ -4823,7 +4829,7 @@ Puertos: {5}</value>
     <value>Hosts permitidos</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (solicitado; se ejecuta con denegación total)</value>
+    <value>{0} (solicitud del agente solo para este espacio aislado)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>Ninguno (denegación total)</value>
@@ -5625,6 +5631,42 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>Reinicia PodWin</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>Destinos permitidos</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>Elija los nombres de host que los nuevos sandboxes de agentes pueden alcanzar mediante HTTPS. Los programas de esos sandboxes permanecen sin conexión hasta que usted permita un destino.</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>No se permite ningún destino.</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>Nombre de host, por ejemplo pypi.org</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>Nombre de host del destino que se va a permitir</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>Destinos permitidos para los sandboxes de agentes</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>Agregar</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>Revisar y agregar destino</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>Destino permitido</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>Error al escribir el destino</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>Estado de la configuración de destinos</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>Quitar</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>{0} de {1} destinos</value>
     <comment>{0} = count; {1} = maximum (64).</comment>
@@ -5734,7 +5776,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Seleccione una etiqueta o un digest de repositorio de imagen que se pueda extraer. Un ID de imagen local no es una referencia de extracción.</value></data>
   <data name="HumanSandboxTrialCanceled" xml:space="preserve"><value>Se canceló la prueba en espacio aislado. No se creó ni se ejecutó nada.</value></data>
   <data name="HumanSandboxTrialBusy" xml:space="preserve"><value>Otra operación de espacio aislado o una limpieza de datos conservados sigue usando la única ranura de espacio aislado. Vuelva a intentarlo más tarde.</value></data>
-  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o de aplicación de red no está calificada.</value></data>
+  <data name="HumanSandboxTrialCapabilityUnavailable" xml:space="preserve"><value>La prueba en espacio aislado no está disponible porque la funcionalidad necesaria del runtime o la aplicación de las políticas de red no están calificadas.</value></data>
   <data name="HumanSandboxTrialTtlExpired" xml:space="preserve"><value>Expiró el tiempo de vida del espacio aislado.</value></data>
   <data name="HumanSandboxTrialTimedOut" xml:space="preserve"><value>Se agotó el tiempo de espera del comando del espacio aislado después de enviarlo.</value></data>
   <data name="HumanSandboxTrialStopUnconfirmed" xml:space="preserve"><value>No se pudo confirmar la detención del comando del espacio aislado.</value></data>

@@ -450,6 +450,63 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task CommandPaletteAccentAnchorFocusIsAssertedBeforeTheChord()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Measure-CommandPaletteAccentFill"],
+            """
+            $global:paletteEvents = [Collections.Generic.List[string]]::new()
+            class PaletteFocusAnchor {
+                SetFocus() { $global:paletteEvents.Add('set-focus') }
+            }
+            function Wait-ForUi([scriptblock] $Predicate, [string] $Description) {
+                if ($Description -like '*accent anchor') { return [PaletteFocusAnchor]::new() }
+                [pscustomobject]@{}
+            }
+            function Assert-FocusedId([string] $Id, [string] $Description) {
+                $global:paletteEvents.Add('assert-focus')
+            }
+            function Send-Chord([uint16[]] $Modifiers, [uint16] $Key) {
+                $global:paletteEvents.Add('send-chord')
+            }
+            function Measure-DialogButtonFill { [pscustomobject]@{} }
+            function Close-Dialog {}
+
+            $function = (Get-Command Measure-CommandPaletteAccentFill).ScriptBlock.Ast
+            $focus = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and
+                    $node.Member.Value -ceq 'SetFocus'
+            }, $true))
+            $asserts = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Assert-FocusedId'
+            }, $true))
+            $chords = @($function.FindAll({
+                param($node)
+                $node -is [System.Management.Automation.Language.CommandAst] -and
+                    $node.GetCommandName() -ceq 'Send-Chord'
+            }, $true))
+            if ($focus.Count -ne 1 -or $asserts.Count -ne 1 -or $chords.Count -ne 1) {
+                throw "Expected one SetFocus, focus assertion, and chord; found $($focus.Count), $($asserts.Count), $($chords.Count)."
+            }
+            if ($focus[0].Extent.StartOffset -ge $asserts[0].Extent.StartOffset -or
+                $asserts[0].Extent.StartOffset -ge $chords[0].Extent.StartOffset) {
+                throw 'The palette focus assertion must run after SetFocus and before Send-Chord.'
+            }
+
+            $null = Measure-CommandPaletteAccentFill 'Light'
+            $actual = $global:paletteEvents -join ','
+            if ($actual -cne 'set-focus,assert-focus,send-chord') {
+                throw "Unexpected palette focus sequence: $actual"
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Palette focus ordering failed: {run.Output}\n{run.Error}");
+    }
+
+    [Fact]
     public void OwnedImagePullJourneyDeclinesThenConfirmsAndListsOnlyTheFixtureThroughTheFake()
     {
         var source = File.ReadAllText(Path.Combine(

@@ -1027,6 +1027,67 @@ public sealed class AgentSandboxesViewModelTests
     }
 
     [Fact]
+    public async Task ThrowingAgentCreateFailureSubscriberDoesNotSuppressLaterSignals()
+    {
+        var manager = new NotificationManager { Empty = true };
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        var laterSubscribers = 0;
+        session.CreateFailureChanged += (_, _) => throw new InvalidOperationException("synthetic subscriber failure");
+        session.CreateFailureChanged += (_, _) => laterSubscribers++;
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+
+        Assert.Throws<InvalidOperationException>(session.ReportCreateFailure);
+
+        Assert.Equal(1, laterSubscribers);
+        Assert.Single(dispatcher.Actions);
+        dispatcher.RunOne();
+        Assert.Equal(
+            LocalizationTests.English.GetString("AgentSandboxesCreateFailed"),
+            vm.LastAction);
+        var reporter = SourceTree.Read(@"src\PodWin.App\AppServices.Sandboxes.cs");
+        var diagnostic = reporter.IndexOf(
+            "diagnostics.Record(DiagnosticEvent.AgentSandboxCreateFailed, errorCode);",
+            StringComparison.Ordinal);
+        var signal = reporter.IndexOf("session.ReportCreateFailure();", StringComparison.Ordinal);
+        Assert.True(diagnostic >= 0);
+        Assert.True(diagnostic < signal);
+    }
+
+    [Fact]
+    public async Task OutOfOrderCreateFailureMarkNeverMovesRevisionBackwards()
+    {
+        var manager = new NotificationManager();
+        var dispatcher = new QueuedDispatcher();
+        var session = new AgentSandboxSession();
+        using var vm = Create(manager, dispatcher, session: session);
+        vm.Activate();
+        await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
+        var field = typeof(AgentSandboxesViewModel).GetField(
+            "lastProjectedCreateFailureRevision",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        field.SetValue(vm, 2L);
+        var project = typeof(AgentSandboxesViewModel).GetMethod(
+            "ProjectCreateFailure",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        // Simulate an older mark-seen completing after the newer revision against a non-empty snapshot.
+        project.Invoke(vm, null);
+
+        manager.Empty = true;
+        manager.Notify();
+        await dispatcher.RunUntilAsync(() =>
+            manager.Reads == 2 && vm.Items.Count == 0 && dispatcher.Actions.IsEmpty);
+        session.ReportCreateFailure();
+        await dispatcher.RunUntilAsync(() => dispatcher.Actions.IsEmpty);
+
+        Assert.Empty(vm.LastAction);
+        Assert.False(vm.HasLastActionError);
+    }
+
+    [Fact]
     public async Task AgentCreateFailureIsQueuedAndAnnouncedOnceOnlyForAnEmptyCurrentView()
     {
         var manager = new NotificationManager { Empty = true };
@@ -1125,21 +1186,25 @@ public sealed class AgentSandboxesViewModelTests
     [Fact]
     public async Task DeactivationUnsubscribesAndLateActivationWaitsForAReplacementSnapshot()
     {
-        var manager = new NotificationManager();
+        var manager = new NotificationManager { Empty = true };
         var dispatcher = new QueuedDispatcher();
         var session = new AgentSandboxSession();
         using var vm = Create(manager, dispatcher, session: session);
         vm.Activate();
         await dispatcher.RunUntilAsync(() => manager.Reads == 1 && dispatcher.Actions.IsEmpty);
-        await Task.Delay(10);
         vm.Deactivate();
 
         session.ReportCreateFailure();
         Assert.Empty(dispatcher.Actions);
         var block = new TaskCompletionSource<ImmutableArray<SandboxInstance>>(
             TaskCreationOptions.RunContinuationsAsynchronously);
+        var refreshStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         manager.Block = block;
+        manager.ListStarted = () => refreshStarted.TrySetResult();
         vm.Activate();
+        await dispatcher.RunUntilAsync(() => refreshStarted.Task.IsCompleted);
+        session.ReportCreateFailure();
+        Assert.Single(dispatcher.Actions);
         dispatcher.RunOne();
         Assert.Empty(vm.LastAction);
 
@@ -1203,7 +1268,7 @@ public sealed class AgentSandboxesViewModelTests
             Assert.Equal(copy.Detail, values["AgentSandboxesCreateFailedDetail"]);
         }
 
-        Assert.All(keySets, keys => Assert.Equal(2054, keys.Count));
+        Assert.All(keySets, keys => Assert.Equal(2068, keys.Count));
         Assert.All(keySets, keys => Assert.True(keySets[0].SetEquals(keys), "All locale key sets must match."));
     }
 
@@ -1554,10 +1619,12 @@ public sealed class AgentSandboxesViewModelTests
         public int Reads { get; private set; }
         public int MaxConcurrent { get; private set; }
         public TaskCompletionSource<ImmutableArray<SandboxInstance>>? Block { get; set; }
+        public Action? ListStarted { get; set; }
         public void Notify() => changed?.Invoke(this, EventArgs.Empty);
         public async Task<ImmutableArray<SandboxInstance>> ListAsync(CancellationToken token)
         {
             Reads++;
+            ListStarted?.Invoke();
             MaxConcurrent = Math.Max(MaxConcurrent, ++concurrent);
             try
             {

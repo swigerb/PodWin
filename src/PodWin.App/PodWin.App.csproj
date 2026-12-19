@@ -21,7 +21,7 @@
     <PublishTrimmed>false</PublishTrimmed>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <StartupObject>PodWin.App.Program</StartupObject>
-    <PodWinApprovedLocales>en-US</PodWinApprovedLocales>
+    <PodWinApprovedLocales>en-US;de-DE;es-ES;fr-FR;ja-JP</PodWinApprovedLocales>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PodWinChannel)' == 'Direct'">
     <WindowsPackageType>None</WindowsPackageType>

@@ -147,7 +147,7 @@ jobs:
     name: Native UI smoke (${{ matrix.architecture }})
     if: github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -198,6 +198,9 @@ jobs:
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
+          $intruderFailure = $false
+          $smokeError = $null
+          $watcherStopped = $false
           $intruderWatcher = Start-Job -ScriptBlock {
             param($ScriptPath)
             & $ScriptPath -WatchSeconds 1200
@@ -221,11 +224,13 @@ jobs:
               '-Volumes'
               '-CloseWithDialog'
               '-UnknownArchitecture'
+              '-SandboxDestinations'
               '-ContainerRun'
             )
             $scenarioResults = @()
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+              if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
               $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
@@ -241,18 +246,6 @@ jobs:
                 ExitCode = $LASTEXITCODE
               }
             }
-            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
-            $arguments = @(
-              '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
-              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe',
-              '-LargeInventory', '-MinimumSize', '-FailureRecordPath',
-              'artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-LargeInventory-MinimumSize.json'
-            )
-            & powershell.exe @arguments
-            $scenarioResults += [pscustomobject]@{
-              Scenario = '-LargeInventory -MinimumSize'
-              ExitCode = $LASTEXITCODE
-            }
             foreach ($result in $scenarioResults) {
               $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
               Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
@@ -264,9 +257,121 @@ jobs:
               throw "NativeSmoke scenarios failed: $($failures -join ', ')."
             }
           }
+          catch {
+            $smokeError = $_
+            throw
+          }
           finally {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+            if ($intruderWatcher.State -notin @('Running', 'Completed')) { $watcherStopped = $true }
             Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
-            Receive-Job -Job $intruderWatcher -Wait -AutoRemoveJob -ErrorAction Continue
+            $watcherOutput = @(Receive-Job -Job $intruderWatcher -ErrorAction SilentlyContinue)
+            Remove-Job -Job $intruderWatcher -Force -ErrorAction SilentlyContinue
+            $watcherOutput | ForEach-Object { Write-Output "$_" }
+            if (@($watcherOutput | Where-Object { "$_" -match 'PodWinLaunchedWsl=True|ChainFailed; Process=wsl' }).Count -gt 0) {
+              $intruderFailure = $true
+            }
+            if ($intruderFailure -or $watcherStopped) {
+              $message = 'Hosted foreground sweep failed:'
+              if ($intruderFailure) { $message += ' a PodWin-launched or untraceable wsl.exe was reported.' }
+              if ($watcherStopped) { $message += ' the intruder watcher stopped unexpectedly.' }
+              if ($null -ne $smokeError) { $message += " Earlier failure: $($smokeError.Exception.Message)" }
+              throw $message
+            }
+          }
+      - name: Smoke native combined NativeSmoke scenarios
+        if: ${{ !cancelled() }}
+        timeout-minutes: 25
+        # D3 pre-HumanTrial timings: hosted x64 smoke 13m; hosted ARM64 smoke 29m with the combined step.
+        # Measured hosted base step times: hosted x64 10m38s, hosted ARM64 12m10s. Ten combined launches added
+        # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Six fake HumanTrial launches are estimated
+        # at 4m / 4.5m from comparable UI-smoke launches, yielding 20.3m / 23.1m for this 25m step.
+        # Including about 9.1m of measured ARM64 setup, the projected ARM64 total is about 44m typical
+        # and about 52m at the 18m and 25m step limits; the 60m job timeout retains about 8m worst-case headroom.
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
+          New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-failures' -Force | Out-Null
+          $intruderFailure = $false
+          $smokeError = $null
+          $watcherStopped = $false
+          $intruderWatcher = Start-Job -ScriptBlock {
+            param($ScriptPath)
+            & $ScriptPath -WatchSeconds 1500
+          } -ArgumentList (Resolve-Path '.\tools\Stop-HostedForegroundIntruders.ps1').Path
+          try {
+          & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+          if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+          $combinedScenarios = @(
+            [pscustomobject]@{ Name = 'default'; Arguments = @() }
+            [pscustomobject]@{ Name = 'MinimumSize'; Arguments = @('-MinimumSize') }
+            [pscustomobject]@{ Name = 'LargeInventory-MinimumSize'; Arguments = @('-LargeInventory', '-MinimumSize', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'Volumes-RightToLeft'; Arguments = @('-Volumes', '-RightToLeft') }
+            [pscustomobject]@{ Name = 'ContainerActions-PseudoLocale'; Arguments = @('-ContainerActions', '-PseudoLocale') }
+            [pscustomobject]@{ Name = 'EmptyPicker'; Arguments = @('-EmptyPicker') }
+            [pscustomobject]@{ Name = 'EmptyPicker-Language-de-DE'; Arguments = @('-EmptyPicker', '-Language', 'de-DE') }
+            [pscustomobject]@{ Name = 'ContainerActions'; Arguments = @('-ContainerActions', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'ImageRemove'; Arguments = @('-ImageRemove', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'ImagePrune'; Arguments = @('-ImagePrune', '-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence') }
+            [pscustomobject]@{ Name = 'HumanTrialFull'; Arguments = @('-HumanTrialFull') }
+            [pscustomobject]@{ Name = 'HumanTrialDecline'; Arguments = @('-HumanTrialDecline') }
+            [pscustomobject]@{ Name = 'HumanTrialBusy'; Arguments = @('-HumanTrialBusy') }
+            [pscustomobject]@{ Name = 'HumanTrialTimeout'; Arguments = @('-HumanTrialTimeout') }
+            [pscustomobject]@{ Name = 'HumanTrialStop'; Arguments = @('-HumanTrialStop') }
+            [pscustomobject]@{ Name = 'HumanTrialListenerOff'; Arguments = @('-HumanTrialListenerOff') }
+          )
+          $scenarioResults = @()
+          foreach ($scenario in $combinedScenarios) {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+            $recordName = @(($scenario.Name -split '\s+') | ForEach-Object { $_.Trim().TrimStart('-') } | Where-Object { $_ }) -join '-'
+            $arguments = @(
+              '-NoProfile', '-NonInteractive', '-STA', '-File', '.\tools\Test-Startup.ps1',
+              '-Executable', '.\artifacts\ci\native-smoke\PodWin.exe'
+            ) + $scenario.Arguments + @(
+              '-FailureRecordPath',
+              "artifacts\ci\native-smoke-failures\${{ matrix.architecture }}-$recordName.json"
+            )
+            & powershell.exe @arguments
+            $scenarioResults += [pscustomobject]@{
+              Scenario = $scenario.Name
+              ExitCode = $LASTEXITCODE
+            }
+          }
+          foreach ($result in $scenarioResults) {
+            $status = if ($result.ExitCode -eq 0) { 'PASS' } else { 'FAIL' }
+            Write-Output "NativeSmokeSummary; Scenario=$($result.Scenario); Result=$status; ExitCode=$($result.ExitCode)"
+          }
+          $failedScenarios = @($scenarioResults | Where-Object { $_.ExitCode -ne 0 })
+          if ($failedScenarios.Count -gt 0) {
+            $failures = $failedScenarios |
+              ForEach-Object { "$($_.Scenario) (exit $($_.ExitCode))" }
+            throw "NativeSmoke scenarios failed: $($failures -join ', ')."
+          }
+          }
+          catch {
+            $smokeError = $_
+            throw
+          }
+          finally {
+            & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
+            if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
+            if ($intruderWatcher.State -notin @('Running', 'Completed')) { $watcherStopped = $true }
+            Stop-Job -Job $intruderWatcher -ErrorAction SilentlyContinue
+            $watcherOutput = @(Receive-Job -Job $intruderWatcher -ErrorAction SilentlyContinue)
+            Remove-Job -Job $intruderWatcher -Force -ErrorAction SilentlyContinue
+            $watcherOutput | ForEach-Object { Write-Output "$_" }
+            if (@($watcherOutput | Where-Object { "$_" -match 'PodWinLaunchedWsl=True|ChainFailed; Process=wsl' }).Count -gt 0) {
+              $intruderFailure = $true
+            }
+            if ($intruderFailure -or $watcherStopped) {
+              $message = 'Hosted foreground sweep failed:'
+              if ($intruderFailure) { $message += ' a PodWin-launched or untraceable wsl.exe was reported.' }
+              if ($watcherStopped) { $message += ' the intruder watcher stopped unexpectedly.' }
+              if ($null -ne $smokeError) { $message += " Earlier failure: $($smokeError.Exception.Message)" }
+              throw $message
+            }
           }
       - name: Upload NativeSmoke diagnostics
         if: always()

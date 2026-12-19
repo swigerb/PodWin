@@ -1,4 +1,47 @@
-﻿function Assert-DialogGeometryJourney {
+﻿function Get-UserGuideStripDirection($Sections) {
+    $rect = $Sections.Current.BoundingRectangle
+    if ($rect.Width -ge $rect.Height) {
+        return [uint16] 0x27
+    }
+    return [uint16] 0x28
+}
+
+function Wait-ImageDetailsEnvironmentValue([string] $ExpectedName, [double] $TextScale) {
+    $scale = if ($TextScale -gt 1) { $TextScale } else { 1 }
+    $settleMilliseconds = [int] (100 * $scale)
+    $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+    $previous = $null
+    $stableCount = 0
+    while ([DateTime]::UtcNow -lt $deadline) {
+        Assert-Running
+        $value = Wait-InViewport {
+            $candidate = By-Id 'ImageDetailsEnvironmentValue'
+            if ($candidate -and $candidate.Current.Name -ceq $ExpectedName) { $candidate }
+        } "Image details environment value '$ExpectedName'" -PreserveFocus
+        $list = By-Id 'ImageDetailsEnvironmentList'
+        $chain = Get-ViewportChain $value { By-Id 'ImageDetailsEnvironmentValue' }
+        $value = $chain.Element
+        $bounds = $value.Current.BoundingRectangle
+        $viewport = if ($list) {
+            [System.Windows.Rect]::Intersect($chain.Rect, $list.Current.BoundingRectangle)
+        } else { [System.Windows.Rect]::Empty }
+        if (-not $value.Current.IsOffscreen -and (Test-RectInside $bounds $viewport)) {
+            if ($previous -and $previous.Equals($bounds)) { $stableCount++ } else { $stableCount = 1 }
+            $previous = $bounds
+            if ($stableCount -ge 2) {
+                $script:imageEnvironmentStableCount = $stableCount
+                return $value
+            }
+        } else {
+            $previous = $null
+            $stableCount = 0
+        }
+        Start-Sleep -Milliseconds $settleMilliseconds
+    }
+    throw "Image details environment value '$ExpectedName' did not become stable inside the environment list."
+}
+
+function Assert-DialogGeometryJourney {
     Initialize-KeyboardInput
     $containerTabs = [ordered]@{
         Overview = @('PublishedPortSchemePicker')
@@ -257,7 +300,9 @@
                 [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=ShiftTab; Expected=PodWin user guide")
                 throw 'Shift+Tab did not return from the guide text to its selected first section.'
             }
-            Send-Chord ([uint16[]] @()) ([uint16] 0x27)
+            $guideSections = Wait-ForUi { By-Id 'UserGuideSections' } 'the user guide section strip'
+            $stripKey = Get-UserGuideStripDirection $guideSections
+            Send-Chord ([uint16[]] @()) $stripKey
             $gettingStartedFocused = Wait-ForUiOptional {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
@@ -275,8 +320,8 @@
                 }
             } 5000
             if (-not $gettingStartedFocused) {
-                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Step=Right; Expected=Getting started")
-                throw 'Right did not select the Getting started section and show its text.'
+                [Console]::Error.WriteLine("UserGuideKeyboardFailed; Theme=$theme; Attempt=$guideAttempt; Key=$('{0:X2}' -f $stripKey); Expected=Getting started")
+                throw "Strip key $('{0:X2}' -f $stripKey) did not select the Getting started section and show its text."
             }
             $guideSecondText = Wait-ForUi {
                 try {
@@ -525,10 +570,8 @@
                 }
             } "$listId accessible name"
             if ($listId -eq 'ImageDetailsEnvironmentList') {
-                $masked = Wait-InViewport {
-                    $value = By-Id 'ImageDetailsEnvironmentValue'
-                    if ($value -and $value.Current.Name -ceq 'PATH=<redacted>') { $value }
-                } 'the masked image environment value' -PreserveFocus
+                $textScale = (Get-NativeScale).Text
+                $masked = Wait-ImageDetailsEnvironmentValue 'PATH=<redacted>' $textScale
                 Assert-VisibleBounds $masked $list.Current.BoundingRectangle `
                     'the masked image environment value'
                 $maskedHeight = $masked.Current.BoundingRectangle.Height
@@ -542,13 +585,7 @@
                     }
                 } 'the visible image values-revealed label and state'
                 $null = Wait-ForUi { By-Name 'Values revealed' } 'the visible image values-revealed text'
-                $revealed = Wait-InViewport {
-                    $value = By-Id 'ImageDetailsEnvironmentValue'
-                    if ($value -and $value.Current.Name -ceq
-                        'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin') {
-                        $value
-                    }
-                } 'the revealed image environment value' -PreserveFocus
+                $revealed = Wait-ImageDetailsEnvironmentValue 'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin' $textScale
                 Assert-VisibleBounds $revealed $list.Current.BoundingRectangle `
                     'the revealed image environment value'
                 $revealedHeight = $revealed.Current.BoundingRectangle.Height

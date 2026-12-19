@@ -1294,7 +1294,7 @@
     <value>設定</value>
   </data>
   <data name="RuntimeVersionNotice.Title" xml:space="preserve">
-    <value>テスト済みの環境より新しい</value>
+    <value>テスト済みバージョンより新しい</value>
     <comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment>
   </data>
   <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve">
@@ -1400,6 +1400,9 @@
   </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryOne" xml:space="preserve">
     <value>前提条件の確認で、検出を妨げている項目が 1 件見つかりました。PodWin は Windows、WSL、WSLc を変更していません。</value>
+  </data>
+  <data name="DiscoveryRuntimeUnavailableSummary" xml:space="preserve">
+    <value>PodWin はこの PC のプロセッサー アーキテクチャを認識できないため、コンテナー機能はオフになっています。PodWin は Windows、WSL、WSLc を変更していません。</value>
   </data>
   <data name="DiscoveryPrerequisiteChecklistSummaryMany" xml:space="preserve">
     <value>前提条件の確認で、検出を妨げている項目が {0} 件見つかりました。PodWin は Windows、WSL、WSLc を変更していません。</value>
@@ -2462,6 +2465,9 @@
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve">
     <value>作成すると、レジストリから新しい専用の WSLc セッションにこのイメージをプルし、ネットワークを無効にしたコンテナーを 1 つ起動します。{0}</value>
   </data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve">
+    <value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、このサンドボックスに対して上に表示された正確なホスト エントリだけが許可されます。</value>
+  </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
     <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。一覧の行にあるキル スイッチとは異なります。VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
@@ -2779,7 +2785,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>検出が成功すると、PodWinは情報提供用の「テスト済みの環境より新しい」という通知を、3.0.5より新しいWSLcクライアントの場合、またはPodWinが確認していない26100以降のWindowsビルドの場合に表示します（確認済みのビルドは26100、26200、26300、28000です）。新しいWSLcバージョンや新しいWindowsビルドはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホストとチャネルのゲートが適用されます。PodWinはx64およびARM64のPCで動作します。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。DirectビルドとStoreビルドのどちらでも、PodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。チャネル所有セッションが実行中であることを確認した後、どちらのビルドでもネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、Windows 11ビルド26100以降が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300以降では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。正確なSDKパッケージは3.0.3のままです。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、Windows 11ビルド22621以降、およびWSLcクライアント3.0.3以降が必要です。</value>
+    <value>検出が成功すると、PodWinは情報提供用の「テスト済みバージョンより新しい」という通知を、3.0.5より新しいWSLcクライアントの場合、またはPodWinが確認していない26100以降のWindowsビルドの場合に表示します（確認済みのビルドは26100、26200、26300、28000です）。新しいWSLcバージョンや新しいWindowsビルドはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホストとチャネルのゲートが適用されます。PodWinはx64およびARM64のPCで動作します。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。DirectビルドとStoreビルドのどちらでも、PodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。チャネル所有セッションが実行中であることを確認した後、どちらのビルドでもネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、Windows 11ビルド26100以降が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300以降では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。正確なSDKパッケージは3.0.3のままです。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、Windows 11ビルド22621以降、およびWSLcクライアント3.0.3以降が必要です。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>WSLcバージョンがない、形式が正しくない、または古い場合</value>
@@ -2821,7 +2827,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>直接配布版の更新とリリース フィード</value>
   </data>
   <data name="AboutNotesUpdatesBody.Text" xml:space="preserve">
-    <value>安定版は github.com/swigerb/PodWin で提供されます。利用には Velopack によるインストールが必要です。非公開のリポジトリと未公開のフィードは、引き続きリリースの判定条件です。</value>
+    <value>Microsoft Store が唯一サポートされている配布チャネルです。GitHub Releases の未署名の Direct Setup および Portable ファイルはオプションです。コミュニティ WinGet マニフェストは廃止されています。Direct の更新には Velopack インストールが必要です。</value>
   </data>
   <data name="SettingsAppearanceHeader.Text" xml:space="preserve">
     <value>外観</value>
@@ -2890,7 +2896,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>直接配布版の更新</value>
   </data>
   <data name="UpdatesDescription.Text" xml:space="preserve">
-    <value>安定版は github.com/swigerb/PodWin で提供されます。更新には Velopack によるインストールが必要です。パッケージ化されていない開発ビルドは更新できません。</value>
+    <value>GitHub Releases のオプションの未署名 Direct リリースファイルを確認しますが、Microsoft Store が唯一サポートされている配布チャネルです。Velopack インストールが必要で、パッケージ化されていない開発ビルドは更新できません。</value>
   </data>
   <data name="UpdatesCheck.Content" xml:space="preserve">
     <value>更新プログラムの確認</value>
@@ -4822,7 +4828,7 @@ ID: {1}
     <value>許可するホスト</value>
   </data>
   <data name="AgentSandboxValueAllowedHost" xml:space="preserve">
-    <value>{0} (要求済み。実行時はすべて拒否)</value>
+    <value>{0} (このサンドボックス専用のエージェント要求)</value>
   </data>
   <data name="AgentSandboxValueNoAllowedHosts" xml:space="preserve">
     <value>なし (すべて拒否)</value>
@@ -5624,6 +5630,42 @@ ID: {1}
   <data name="ShellUpdateDownloadSourceEffect" xml:space="preserve"><value>GitHub Releases</value></data>
   <data name="ShellUpdateRestartSourceEffect" xml:space="preserve"><value>PodWin を再起動します</value></data>
 
+  <data name="SandboxDestinationsHeader.Text" xml:space="preserve">
+    <value>許可された接続先</value>
+  </data>
+  <data name="SandboxDestinationsDescription.Text" xml:space="preserve">
+    <value>新しいエージェント サンドボックスが HTTPS 経由でアクセスできるホスト名を選択します。接続先を許可するまでは、これらのサンドボックス内のプログラムはオフラインのままです。</value>
+  </data>
+  <data name="SandboxDestinationsEmpty.Text" xml:space="preserve">
+    <value>接続先は許可されていません。</value>
+  </data>
+  <data name="SandboxDestinationsInput.PlaceholderText" xml:space="preserve">
+    <value>ホスト名 (例: pypi.org)</value>
+  </data>
+  <data name="SandboxDestinationsInput.AutomationProperties.Name" xml:space="preserve">
+    <value>許可する接続先のホスト名</value>
+  </data>
+  <data name="SandboxDestinationsList.AutomationProperties.Name" xml:space="preserve">
+    <value>許可されたエージェント サンドボックス接続先</value>
+  </data>
+  <data name="SandboxDestinationsAdd.Content" xml:space="preserve">
+    <value>追加</value>
+  </data>
+  <data name="SandboxDestinationsAdd.AutomationProperties.Name" xml:space="preserve">
+    <value>接続先を確認して追加</value>
+  </data>
+  <data name="SandboxDestinationEntry.Text" xml:space="preserve">
+    <value>許可された接続先</value>
+  </data>
+  <data name="SandboxDestinationInputError.Text" xml:space="preserve">
+    <value>接続先入力エラー</value>
+  </data>
+  <data name="SandboxDestinationStatus.Text" xml:space="preserve">
+    <value>接続先設定の状態</value>
+  </data>
+  <data name="SandboxDestinationRemove.Content" xml:space="preserve">
+    <value>削除</value>
+  </data>
   <data name="SandboxDestinationCount" xml:space="preserve">
     <value>接続先 {0} / {1} 個</value>
     <comment>{0} = count; {1} = maximum (64).</comment>

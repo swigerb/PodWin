@@ -1,0 +1,612 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
+
+namespace PodWin.Core.Archives;
+
+[SupportedOSPlatform("windows")]
+public sealed class ArchiveStager : IArchiveStager
+{
+    internal const string ActiveLockName = ".podwin-stage-active";
+    internal const string StagedFileName = "archive";
+    private readonly string root;
+    private readonly long maximumArchiveBytes;
+    private readonly IProgress<ArchiveCopyProgress>? progress;
+    private readonly Func<PinnedArchiveSource, Stream> openSource;
+    private readonly Action<string, DirectorySecurity> createPrivateDirectory;
+    private readonly Action<string, SecurityIdentifier, SecurityIdentifier> validatePrivateRoot;
+    private static readonly SemaphoreSlim gate = new(1, 1);
+
+    public ArchiveStager(
+        string stagingRoot,
+        long maximumArchiveBytes,
+        IProgress<ArchiveCopyProgress>? progress = null)
+        : this(
+            stagingRoot,
+            maximumArchiveBytes,
+            progress,
+            source => source.OpenReadStream(),
+            null,
+            null)
+    {
+    }
+
+    internal ArchiveStager(
+        string stagingRoot,
+        long maximumArchiveBytes,
+        IProgress<ArchiveCopyProgress>? progress,
+        Func<PinnedArchiveSource, Stream> openSource,
+        Action<string, DirectorySecurity>? createPrivateDirectory = null,
+        Action<string, SecurityIdentifier, SecurityIdentifier>? validatePrivateRoot = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(stagingRoot);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximumArchiveBytes);
+        ArgumentNullException.ThrowIfNull(openSource);
+        root = Path.GetFullPath(stagingRoot);
+        this.maximumArchiveBytes = maximumArchiveBytes;
+        this.progress = progress;
+        this.openSource = openSource;
+        this.createPrivateDirectory = createPrivateDirectory ?? CreatePrivateDirectory;
+        this.validatePrivateRoot = validatePrivateRoot ?? ValidatePrivateRoot;
+    }
+
+    public async Task<ArchiveStageResult> StageAsync(
+        PinnedArchiveSource source,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        string operationPath = string.Empty;
+        bool ownsOperation = false;
+        bool acquiredGate = false;
+        try
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            acquiredGate = true;
+            if (Directory.Exists(root) &&
+                (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            {
+                return new(ArchiveStageFailure.Failed);
+            }
+
+            EnsurePrivateRoot();
+            var staleCleanup = CleanupStaleOperations();
+            if (staleCleanup.State == ArchiveCleanupState.Failed)
+                return new(ArchiveStageFailure.Failed, CleanupResult: staleCleanup);
+
+            do
+            {
+                operationPath = Path.Combine(root, Guid.NewGuid().ToString("N"));
+            }
+            while (Directory.Exists(operationPath));
+
+            Directory.CreateDirectory(operationPath);
+            ownsOperation = true;
+            return await StageIntoAsync(
+                    source, operationPath, ownsOperation, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            var cleanup = ownsOperation
+                ? CleanupOperation(operationPath)
+                : new(ArchiveCleanupState.NotNeeded);
+            return new(ArchiveStageFailure.Canceled, CleanupResult: cleanup);
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or Win32Exception)
+        {
+            var cleanup = ownsOperation
+                ? CleanupOperation(operationPath)
+                : new(ArchiveCleanupState.NotNeeded);
+            return new(ArchiveStageFailure.Failed, CleanupResult: cleanup);
+        }
+        finally
+        {
+            if (acquiredGate)
+                gate.Release();
+        }
+    }
+
+    internal async Task<ArchiveStageResult> StageIntoAsync(
+        PinnedArchiveSource source,
+        string operationPath,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationPath);
+        return await StageIntoAsync(
+                source, Path.GetFullPath(operationPath), ownsOperation: false, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<ArchiveStageResult> StageIntoAsync(
+        PinnedArchiveSource source,
+        string operationPath,
+        bool ownsOperation,
+        CancellationToken cancellationToken)
+    {
+        FileStream? activeLock = null;
+        bool ownsStagedFile = false;
+        string stagedPath = Path.Combine(operationPath, StagedFileName);
+        ArchiveStageResult? success = null;
+        ArchiveStageFailure failure = ArchiveStageFailure.Failed;
+        ArchiveCleanupResult cleanup = new(ArchiveCleanupState.NotNeeded);
+        bool transferredOwnership = false;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            EnsureOperationDirectory(operationPath);
+            activeLock = new FileStream(
+                Path.Combine(operationPath, ActiveLockName),
+                FileMode.CreateNew,
+                FileAccess.ReadWrite,
+                FileShare.None,
+                1,
+                FileOptions.Asynchronous);
+
+            await using var input = openSource(source);
+            if (!input.CanSeek)
+                throw new IOException("The pinned archive source is not seekable.");
+            input.Position = 0;
+            long totalBytes = input.CanSeek
+                ? input.Length
+                : maximumArchiveBytes;
+            long boundedTotal = Math.Min(totalBytes, maximumArchiveBytes);
+            if (input.CanSeek && totalBytes > maximumArchiveBytes)
+            {
+                failure = ArchiveStageFailure.TooLarge;
+                goto Complete;
+            }
+
+            ReportProgress(new(0, boundedTotal));
+            await using (var output = new FileStream(
+                       stagedPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None,
+                       81_920,
+                       FileOptions.Asynchronous))
+            {
+                ownsStagedFile = true;
+                var buffer = new byte[81_920];
+                long copied = 0;
+                while (true)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    int count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+                    if (count == 0)
+                        break;
+                    if (copied > maximumArchiveBytes - count)
+                    {
+                        failure = ArchiveStageFailure.TooLarge;
+                        break;
+                    }
+                    await output.WriteAsync(
+                            buffer.AsMemory(0, count),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    copied += count;
+                    ReportProgress(new(copied, Math.Max(copied, boundedTotal)));
+                }
+
+                if (failure == ArchiveStageFailure.TooLarge)
+                    goto Complete;
+                if (copied != totalBytes)
+                    throw new IOException(
+                        $"Pinned archive copy ended after {copied} bytes; expected {totalBytes}.");
+                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            var staged = new StagedArchive(operationPath, stagedPath, activeLock);
+            activeLock = null;
+            success = new(
+                ArchiveStageFailure.None,
+                stagedPath,
+                staged,
+                new(ArchiveCleanupState.NotNeeded));
+            transferredOwnership = true;
+        }
+        catch (OperationCanceledException)
+        {
+            failure = ArchiveStageFailure.Canceled;
+        }
+        catch (ArchiveProgressException)
+        {
+            failure = ArchiveStageFailure.Failed;
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or Win32Exception
+            or ObjectDisposedException)
+        {
+            failure = ArchiveStageFailure.Failed;
+        }
+        finally
+        {
+            if (!transferredOwnership)
+            {
+                bool ownsActiveLock = activeLock is not null;
+                if (ownsOperation)
+                {
+                    cleanup = CleanupOperation(operationPath, activeLock, ownsStagedFile);
+                    activeLock = null;
+                }
+                else if (ownsActiveLock || ownsStagedFile)
+                {
+                    cleanup = CleanupOwnedArtifacts(
+                        operationPath, activeLock, ownsActiveLock, ownsStagedFile);
+                    activeLock = null;
+                }
+            }
+        }
+
+    Complete:
+        return success ?? new(failure, CleanupResult: cleanup);
+    }
+
+    private void ReportProgress(ArchiveCopyProgress value)
+    {
+        try
+        {
+            progress?.Report(value);
+        }
+        catch (Exception exception)
+        {
+            throw new ArchiveProgressException(exception);
+        }
+    }
+
+    private void EnsurePrivateRoot()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User
+            ?? throw new IOException("A current-user identity is required for archive staging.");
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        ValidatePrivateParent(user);
+        var security = new DirectorySecurity();
+        security.SetOwner(user);
+        security.SetAccessRuleProtection(true, false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            user,
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        security.AddAccessRule(new FileSystemAccessRule(
+            system,
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+
+        if (!Directory.Exists(root))
+            createPrivateDirectory(root, security);
+        else
+            new DirectoryInfo(root).SetAccessControl(security);
+
+        validatePrivateRoot(root, user, system);
+    }
+
+    private void ValidatePrivateParent(SecurityIdentifier user)
+    {
+        string parentPath = Directory.GetParent(root)?.FullName
+            ?? throw new IOException("Archive staging root requires an existing private parent.");
+        if (!Directory.Exists(parentPath) ||
+            (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
+        {
+            throw new IOException("Archive staging root requires an ordinary private parent.");
+        }
+
+        var security = new DirectoryInfo(parentPath).GetAccessControl();
+        if (!user.Equals(security.GetOwner(typeof(SecurityIdentifier))))
+            throw new IOException("Archive staging parent is not owned by the current user.");
+
+        var administrators = new SecurityIdentifier(
+            WellKnownSidType.BuiltinAdministratorsSid, null);
+        var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+        const FileSystemRights mutationRights =
+            FileSystemRights.Write |
+            FileSystemRights.Delete |
+            FileSystemRights.DeleteSubdirectoriesAndFiles |
+            FileSystemRights.ChangePermissions |
+            FileSystemRights.TakeOwnership;
+        bool hasPrivateWriteAccess = security
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Any(rule =>
+                rule.IdentityReference is SecurityIdentifier identity &&
+                rule.AccessControlType == AccessControlType.Allow &&
+                (rule.FileSystemRights & mutationRights) != 0 &&
+                !identity.Equals(user) &&
+                !identity.Equals(system) &&
+                !identity.Equals(administrators));
+        if (hasPrivateWriteAccess)
+            throw new IOException("Archive staging parent permits mutation by another identity.");
+    }
+
+    private static void ValidatePrivateRoot(
+        string root,
+        SecurityIdentifier user,
+        SecurityIdentifier system)
+    {
+        var security = new DirectoryInfo(root).GetAccessControl();
+        var rules = security
+            .GetAccessRules(true, true, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .ToArray();
+        if (!security.AreAccessRulesProtected ||
+            !user.Equals(security.GetOwner(typeof(SecurityIdentifier))) ||
+            rules.Length != 2 ||
+            rules.Any(rule =>
+                rule.IsInherited ||
+                rule.AccessControlType != AccessControlType.Allow ||
+                rule.FileSystemRights != FileSystemRights.FullControl) ||
+            !rules.Any(rule => user.Equals(rule.IdentityReference)) ||
+            !rules.Any(rule => system.Equals(rule.IdentityReference)))
+        {
+            throw new IOException("Archive staging root does not have the required private DACL.");
+        }
+    }
+
+    private static void CreatePrivateDirectory(string path, DirectorySecurity security)
+    {
+        var descriptor = GCHandle.Alloc(
+            security.GetSecurityDescriptorBinaryForm(),
+            GCHandleType.Pinned);
+        try
+        {
+            var attributes = new SecurityAttributes
+            {
+                Length = Marshal.SizeOf<SecurityAttributes>(),
+                SecurityDescriptor = descriptor.AddrOfPinnedObject()
+            };
+            if (!CreateDirectoryW(ToExtendedPath(path), ref attributes))
+            {
+                var error = Marshal.GetLastWin32Error();
+                if (error != 183)
+                    throw new Win32Exception(error, "Archive staging root creation failed.");
+            }
+        }
+        finally
+        {
+            descriptor.Free();
+        }
+    }
+
+    private ArchiveCleanupResult CleanupStaleOperations()
+    {
+        try
+        {
+            foreach (var operationPath in Directory.EnumerateDirectories(root))
+            {
+                FileStream? active = null;
+                try
+                {
+                    if ((File.GetAttributes(operationPath) &
+                         FileAttributes.ReparsePoint) != 0)
+                    {
+                        var reparseCleanup = RemoveStaleReparseOperation(operationPath);
+                        if (reparseCleanup.State == ArchiveCleanupState.Failed)
+                            return reparseCleanup;
+                        continue;
+                    }
+
+                    var lockPath = Path.Combine(operationPath, ActiveLockName);
+                    if (File.Exists(lockPath))
+                    {
+                        try
+                        {
+                            active = new FileStream(
+                                lockPath,
+                                FileMode.Open,
+                                FileAccess.ReadWrite,
+                                FileShare.None,
+                                1,
+                                FileOptions.None);
+                        }
+                        catch (IOException exception) when (
+                            (exception.HResult & 0xffff) is 32 or 33)
+                        {
+                            continue;
+                        }
+                    }
+
+                    var stagedFileCleanup = DeleteStagedFile(operationPath);
+                    active?.Dispose();
+                    active = null;
+                    if (stagedFileCleanup is not null)
+                        return stagedFileCleanup;
+                    var cleanup = CleanupOperation(
+                        operationPath,
+                        ownsStagedFile: false);
+                    if (cleanup.State == ArchiveCleanupState.Failed)
+                        return cleanup;
+                }
+                finally
+                {
+                    active?.Dispose();
+                }
+            }
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+
+        return new(ArchiveCleanupState.NotNeeded);
+    }
+
+    private static ArchiveCleanupResult RemoveStaleReparseOperation(string operationPath)
+    {
+        try
+        {
+            Directory.Delete(operationPath, recursive: false);
+            return new(ArchiveCleanupState.Succeeded);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
+    private static void EnsureOperationDirectory(string operationPath)
+    {
+        if (!Directory.Exists(operationPath))
+            throw new DirectoryNotFoundException(operationPath);
+        if ((File.GetAttributes(operationPath) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Archive staging operation folder cannot be a reparse point.");
+    }
+
+    private static ArchiveCleanupResult CleanupOperation(
+        string operationPath,
+        FileStream? activeLock = null,
+        bool ownsStagedFile = true)
+    {
+        if (string.IsNullOrEmpty(operationPath) || !Directory.Exists(operationPath))
+        {
+            activeLock?.Dispose();
+            return new(ArchiveCleanupState.Succeeded);
+        }
+
+        ArchiveCleanupResult? failure = null;
+        if (ownsStagedFile)
+            failure = DeleteStagedFile(operationPath);
+        activeLock?.Dispose();
+        if (failure is not null)
+            return failure;
+        try
+        {
+            Directory.Delete(operationPath, recursive: true);
+            return new(ArchiveCleanupState.Succeeded);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
+    private static ArchiveCleanupResult CleanupOwnedArtifacts(
+        string operationPath,
+        FileStream? activeLock,
+        bool ownsActiveLock,
+        bool ownsStagedFile)
+    {
+        if (ownsStagedFile)
+        {
+            var failure = DeleteStagedFile(operationPath);
+            if (failure is not null)
+            {
+                activeLock?.Dispose();
+                return failure;
+            }
+        }
+        activeLock?.Dispose();
+        try
+        {
+            if (ownsActiveLock)
+            {
+                string activeLockPath = Path.Combine(operationPath, ActiveLockName);
+                if (File.Exists(activeLockPath))
+                    File.Delete(activeLockPath);
+            }
+            return new(ArchiveCleanupState.Succeeded);
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
+    private static ArchiveCleanupResult? DeleteStagedFile(string operationPath)
+    {
+        try
+        {
+            string stagedPath = Path.Combine(operationPath, StagedFileName);
+            if (File.Exists(stagedPath))
+                File.Delete(stagedPath);
+            return null;
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return new(ArchiveCleanupState.Failed, exception.HResult);
+        }
+    }
+
+    private static string ToExtendedPath(string path) =>
+        path.StartsWith(@"\\?\", StringComparison.Ordinal) ||
+        path.StartsWith(@"\\.\", StringComparison.Ordinal)
+            ? path
+            : path.StartsWith(@"\\", StringComparison.Ordinal)
+                ? @"\\?\UNC\" + path[2..]
+                : @"\\?\" + path;
+
+    private sealed class StagedArchive(
+        string operationPath,
+        string stagedPath,
+        FileStream activeLock) : IStagedArchive
+    {
+        private readonly object cleanupGate = new();
+        private FileStream? activeLock = activeLock;
+
+        public string Path => stagedPath;
+        public ArchiveCleanupResult CleanupResult { get; private set; } =
+            new(ArchiveCleanupState.NotNeeded);
+
+        public ArchiveCleanupResult Cleanup()
+        {
+            lock (cleanupGate)
+            {
+                if (CleanupResult.State == ArchiveCleanupState.Succeeded)
+                    return CleanupResult;
+                if (activeLock is not null)
+                {
+                    var failure = DeleteStagedFile(operationPath);
+                    if (failure is not null)
+                    {
+                        CleanupResult = failure;
+                        return CleanupResult;
+                    }
+
+                    activeLock.Dispose();
+                    activeLock = null;
+                }
+                CleanupResult = CleanupOperation(operationPath);
+                return CleanupResult;
+            }
+        }
+
+        public void Dispose() => Cleanup();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SecurityAttributes
+    {
+        public int Length;
+        public IntPtr SecurityDescriptor;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool InheritHandle;
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateDirectoryW(
+        string path,
+        ref SecurityAttributes securityAttributes);
+
+    private sealed class ArchiveProgressException(Exception innerException)
+        : Exception("Archive staging progress reporting failed.", innerException);
+}

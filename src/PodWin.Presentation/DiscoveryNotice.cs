@@ -137,12 +137,14 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
                 detail, guidance.HelpUri, guidance.HelpLabel, reportedMissing, occurrences[issue.Failure]);
         }).ToArray();
 
-        var summary = checklist.Length == 1
-            ? strings.GetString("DiscoveryPrerequisiteChecklistSummaryOne")
-            : Format(strings, "DiscoveryPrerequisiteChecklistSummaryMany", checklist.Length);
         var canRetry = orderedIssues.All(issue => issue.Failure != PrerequisiteFailure.UnsupportedArchitecture);
         var unavailableOnThisPc = orderedIssues.All(issue =>
             issue.Failure == PrerequisiteFailure.UnsupportedArchitecture);
+        var summary = unavailableOnThisPc
+            ? strings.GetString("DiscoveryRuntimeUnavailableSummary")
+            : checklist.Length == 1
+                ? strings.GetString("DiscoveryPrerequisiteChecklistSummaryOne")
+                : Format(strings, "DiscoveryPrerequisiteChecklistSummaryMany", checklist.Length);
         return new(strings.GetString(unavailableOnThisPc
                 ? "DiscoveryRuntimeUnavailableTitle"
                 : "DiscoveryPrerequisiteChecklistTitle"), summary,

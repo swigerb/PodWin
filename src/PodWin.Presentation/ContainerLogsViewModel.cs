@@ -15,6 +15,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
 {
     private readonly Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory;
     private readonly SynchronizationContext? synchronizationContext;
+    private readonly TimeProvider timeProvider;
     private readonly SemaphoreSlim lifecycle = new(1);
     private readonly object endingGate = new();
     private readonly object snapshotGate = new();
@@ -68,8 +69,14 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
 
     public ContainerLogsViewModel(
         Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory)
+        : this(factory, TimeProvider.System) { }
+
+    internal ContainerLogsViewModel(
+        Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory,
+        TimeProvider timeProvider)
     {
         this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+        this.timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
         synchronizationContext = SynchronizationContext.Current;
     }
 
@@ -171,7 +178,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             {
                 var source = await factory(Options, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
-                started = new(source, new ContainerLogBuffer(), cancellationToken);
+                started = new(source, new ContainerLogBuffer(), timeProvider, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -340,15 +347,15 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         return matches;
     }
 
-    public Task StopAsync() => EndAsync(false);
-    public Task StopForLifecycleAsync() => EndLifecycleAsync(false);
-    public ValueTask DisposeAsync() => new(EndLifecycleAsync(true));
+    public Task StopAsync() => EndAsync(false, drain: true);
+    public Task StopForLifecycleAsync() => EndLifecycleAsync(false, drain: false);
+    public ValueTask DisposeAsync() => new(EndLifecycleAsync(true, drain: false));
 
-    private async Task EndLifecycleAsync(bool dispose)
+    private async Task EndLifecycleAsync(bool dispose, bool drain)
     {
         try
         {
-            await EndAsync(dispose).ConfigureAwait(false);
+            await EndAsync(dispose, drain).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -356,7 +363,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
         }
     }
 
-    private Task EndAsync(bool dispose)
+    private Task EndAsync(bool dispose, bool drain)
     {
         if (dispose) disposed = true;
         lock (endingGate)
@@ -364,11 +371,11 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             stopGeneration++;
             if (startupInProgress) stopStartupRequested = true;
             if (ending is { IsCompleted: false }) return ending;
-            return ending = EndCoreAsync();
+            return ending = EndCoreAsync(drain);
         }
     }
 
-    private async Task EndCoreAsync()
+    private async Task EndCoreAsync(bool drain)
     {
         var elapsed = Stopwatch.StartNew();
         bool entered = false;
@@ -379,7 +386,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 throw new TimeoutException();
             entered = true;
             if (subscription is null) return;
-            var stopping = subscription.DisposeAsync().AsTask();
+            var stopping = drain ? subscription.StopAsync() : subscription.DisposeAsync().AsTask();
             _ = ObserveAsync(stopping);
             try
             {

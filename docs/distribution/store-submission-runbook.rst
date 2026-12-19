@@ -42,7 +42,7 @@ only together with ``StoreManifestAssetContractTests``,
      - ``PodWin``
    * - Version
      - Numeric prefix of ``<Version>`` in ``Directory.Build.props`` plus a
-       Revision of ``0`` (``1.5.0.0`` for product version ``1.5.0``). The Store requires
+       Revision of ``0`` (``1.6.0.0`` for product version ``1.6.0``). The Store requires
        Revision 0, and every update needs a higher version.
    * - Target device family
      - ``Windows.Desktop``, with ``MinVersion`` ``10.0.26100.0`` and
@@ -111,6 +111,14 @@ or the WACK tools validates the latest published release's upload with the new
 workflow and tools. These routes preserve the evidence while the release tag
 remains the provenance for the package source tree.
 
+Do not push changes to ``wack.yml``, ``tools\Test-StoreUpload.ps1``,
+``tools\Test-WackEvidence.ps1``, ``tools\Test-StorePayload.ps1`` or
+``tools\Invoke-WackValidation.ps1`` on ``dev`` while the release is deleted,
+unpublished or still a draft. In push mode, the workflow resolves the latest
+published GitHub release. With no published release, the push-mode run fails
+closed. With an older published release, the push-mode run tests that release's
+upload, not a new candidate.
+
 Manual fallback is limited to a disposable Windows 11 test machine or VM with
 Developer Mode enabled. Use an upload produced by the exact candidate run and
 extract its packages with ``tools\Test-StoreUpload.ps1``; never substitute a
@@ -164,8 +172,7 @@ enforces the source-asset limit.
 The final pre-submission WACK run must use the signed-package procedure above
 or the automated hosted-runner procedure. Record the release run URL, exact
 upload and package SHA-256 values, and whether each final run deployed the
-application. The release tracking issue holds the 1.5.0 evidence; for 1.5.0
-that issue is #309.
+application. The release tracking issue holds this release's evidence.
 
 For the current Windows App SDK dependency set, the tracked report marks two
 tests as ``OPTIONAL="TRUE"``. The overall result is PASS, and all 14 report
@@ -196,6 +203,49 @@ Passing WACK is not certification assurance.
 Record results with the `WACK evidence template
 <wack-evidence-template.rst>`_. Never submit the locally signed copy. Remove the
 test package and the certificate from both machine stores, or discard the VM.
+
+Listing import record
+---------------------
+
+Every Store submission records the exact CSV imported into Partner Center. The
+listing text remains in ``store-submission\<locale>.md``. The recorded import
+CSV is a historical artifact; do not edit it when a later version changes the
+listing.
+
+1. In Partner Center, open the submission's Store listings and choose
+   **Export listings**. Save the download outside the repository.
+2. Generate the import CSV from that export:
+
+   .. code-block:: powershell
+
+      $version = '1.6.0'
+      & .\tools\New-StoreListingImport.ps1 `
+          -ExportPath <downloaded-export.csv> `
+          -SubmissionDirectory .\store-submission `
+          -OutputPath "artifacts\PodWin-$version-listing-en-us-import.csv"
+
+   The generator keeps the export's rows, columns, encoding, row separators and
+   every untouched cell. It fills only Description, ReleaseNotes and Feature1
+   through Feature20 for language columns present in the export. The script
+   fails closed for an unexpected header, missing or duplicate required rows,
+   invalid carriage returns or values over Partner Center's limits.
+3. In Partner Center, choose **Import listings**, select **Import .csv**, and
+   import the generated file. Select **View errors** and correct any reported
+   issue before proceeding. Re-export after any listing change and generate a
+   new CSV; do not hand-edit a previously imported CSV.
+4. After the import succeeds, copy the exact imported file to
+   ``store-submission\listing-imports\<version>\``. Record its SHA-256 in the
+   submission evidence and in the commit description:
+
+   .. code-block:: powershell
+
+      Get-FileHash `
+          "store-submission\listing-imports\$version\PodWin-$version-listing-en-us-import.csv" `
+          -Algorithm SHA256
+
+To add a language, declare it in the package and add it in Partner Center
+first. Then export a fresh listing, which supplies the new language column, and
+generate the import from the matching ``store-submission\<locale>.md`` file.
 
 msixupload verification
 -----------------------
@@ -274,13 +324,13 @@ with the Microsoft Store Developer CLI (``msstore``). One-time setup:
    ``AZURE_AD_APPLICATION_CLIENT_ID``, and ``AZURE_AD_APPLICATION_SECRET``.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
-the product identity version to ``1.5.0.0``. The
-``$identity.Version -cne '1.5.0.0'`` guard is in both scripts.
+the product identity version to ``1.6.0.0``. The
+``$identity.Version -cne '1.6.0.0'`` guard is in both scripts.
 
-The complete 1.5.0.0 pin set is:
+The complete 1.6.0.0 pin set is:
 
-* ``Directory.Build.props`` — ``<Version>1.5.0``
-* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.5.0.0"``
+* ``Directory.Build.props`` — ``<Version>1.6.0``
+* ``src\PodWin.App\Package.appxmanifest`` — ``Identity/Version="1.6.0.0"``
 * ``tools\Test-StorePayload.ps1``
 * ``tools\New-StoreUpload.ps1``
 * ``tools\Test-StoreStaging.ps1``
@@ -295,7 +345,7 @@ Change every pin together. For every update:
 * bump ``<Version>`` in ``Directory.Build.props``;
 * set ``Identity/Version`` to the matching ``Major.Minor.Build.0`` value in
   ``src\PodWin.App\Package.appxmanifest``;
-* replace both ``1.5.0.0`` script pins together;
+* replace both ``1.6.0.0`` script pins together;
 * update the test fixtures, assertions, and
   ``docs\distribution\store-listing.md`` field map;
 * set the previous-version constant in

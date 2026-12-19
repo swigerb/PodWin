@@ -1,10 +1,12 @@
 using System.Collections.Immutable;
+using System.Net;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using PodWin.App.AgentSandboxes;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.Core.Egress;
 using PodWin.McpServer;
 using PodWin.Presentation;
 
@@ -101,6 +103,27 @@ public sealed class SandboxLifecycleIntegrationTests
             try { await serving; }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
         }
+    }
+
+    [Fact]
+    public async Task NetworkStatusPropagatesToTheViewModelSnapshotAndSurvivesStop()
+    {
+        var lease = SandboxTestEgress.NewLease(
+            new NetworkPolicy(["example.com"]));
+        await using var h = new SandboxUiHarness(network: new SandboxTestNetwork(lease));
+        await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        var instance = await h.Manager.CreateAsync(h.Config, CancellationToken.None);
+        await h.View.RefreshAsync(CancellationToken.None);
+        var row = Assert.Single(h.View.Items);
+        Assert.Same(lease, Assert.Single(h.Scopes.Owner.EgressLeases));
+        Assert.Equal(SandboxNetworkState.Disabled, row.NetworkStatus!.State);
+
+        await h.View.KillAsync(instance.Id, CancellationToken.None);
+        await h.View.RefreshAsync(CancellationToken.None);
+
+        Assert.Equal(SandboxNetworkState.Stopped,
+            Assert.Single(h.View.Items).NetworkStatus!.State);
     }
 
     [Theory]
@@ -350,6 +373,17 @@ public sealed class SandboxLifecycleIntegrationTests
         await AssertRefusedWithoutAllocationAsync(h, result, "CapabilityUnavailable", prompts: 0);
     }
 
+    [Fact]
+    public async Task McpNarrowedWildcardHostIsCapabilityUnavailableBeforeConsentWhileFeatureIsOff()
+    {
+        await using var h = new SandboxUiHarness(network: new NetworkPolicyEnforcer());
+        var result = await CreateThroughMcpAsync(
+            h,
+            ["*.example.com"],
+            """{"image":"nginx","allowed_hosts":["api.example.com"]}""");
+        await AssertRefusedWithoutAllocationAsync(h, result, "CapabilityUnavailable", prompts: 0);
+    }
+
     private static async Task<CallToolResult> CreateThroughMcpAsync(SandboxUiHarness h, string[] savedHosts, string arguments)
     {
         await h.View.SetMcpEnabledAsync(true, CancellationToken.None);
@@ -478,8 +512,13 @@ internal sealed class SandboxTestSettings : ISettingsStore
 
 internal sealed class SandboxTestNetwork : ISandboxNetworkEnforcer
 {
+    private readonly SandboxEgressLease? egressLease;
+    public SandboxTestNetwork(SandboxEgressLease? egressLease = null) =>
+        this.egressLease = egressLease;
+
     public Task<ISandboxNetworkEnforcementLease?> EnforceAsync(NetworkPolicy policy, CancellationToken token) =>
-        Task.FromResult<ISandboxNetworkEnforcementLease?>(new Lease());
+        Task.FromResult<ISandboxNetworkEnforcementLease?>(
+            egressLease is null ? new Lease() : egressLease);
     private sealed class Lease : ISandboxNetworkEnforcementLease
     {
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -530,7 +569,7 @@ internal sealed class SandboxTestFailureReporter : ISandboxFailureReporter
     public void Report(SandboxFailureOperation operation, int errorCode) => Events.Add((operation, errorCode));
 }
 
-internal sealed class SandboxTestOwner : ISandboxSessionOwner
+internal sealed class SandboxTestOwner : ISandboxSessionOwner, ISandboxEgressOwner
 {
     public event Action? Terminated;
     public bool Registered { get; private set; }
@@ -543,6 +582,7 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner
     public CancellationToken ExecutionToken { get; private set; }
     public bool Disposed { get; private set; }
     public Exception? CreateContainerFailure { get; set; }
+    public List<SandboxEgressLease> EgressLeases { get; } = [];
     public TaskCompletionSource Executing { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public void Start() => Registered = true;
     public SessionState ObserveState() => SessionState.Running;
@@ -550,6 +590,21 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner
     public void Dispose() => Disposed = true;
     public Task<string> CreateContainerAsync(SandboxConfig config, CancellationToken token) =>
         CreateContainerFailure is { } failure ? Task.FromException<string>(failure) : Task.FromResult(ContainerId);
+    public Task<string> CreateContainerAsync(
+        SandboxConfig config,
+        SandboxEgressLease egress,
+        CancellationToken token)
+    {
+        EgressLeases.Add(egress);
+        return CreateContainerFailure is { } failure
+            ? Task.FromException<string>(failure)
+            : Task.FromResult(ContainerId);
+    }
+    public Task AttachEgressAsync(
+        string exactContainerId,
+        SandboxEgressLease egress,
+        CancellationToken token) =>
+        throw new NotSupportedException();
     public async Task<ExecResult> ExecuteAsync(string exactContainerId, ImmutableArray<string> command, SandboxLimits limits, CancellationToken token)
     {
         Assert.Equal(ContainerId, exactContainerId);
@@ -562,4 +617,36 @@ internal sealed class SandboxTestOwner : ISandboxSessionOwner
     }
     public Task KillAsync(string exactContainerId, CancellationToken token) { Kills.Add(exactContainerId); return Task.CompletedTask; }
     public Task DestroyAsync(string exactContainerId, CancellationToken token) { Deletes.Add(exactContainerId); return Task.CompletedTask; }
+}
+
+internal static class SandboxTestEgress
+{
+    public static SandboxEgressLease NewLease(NetworkPolicy policy) =>
+        new(policy, new EgressServices(
+            new FailingResolver(),
+            new FailingConnector(),
+            new FailingLocalAddresses(),
+            TimeProvider.System));
+
+    private sealed class FailingResolver : IEgressResolver
+    {
+        public Task<IReadOnlyList<IPAddress>> ResolveAsync(
+            string host,
+            CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FailingConnector : IEgressConnector
+    {
+        public Task<Stream> ConnectAsync(
+            IPEndPoint endpoint,
+            CancellationToken token) =>
+            throw new NotSupportedException();
+    }
+
+    private sealed class FailingLocalAddresses : ILocalAddressSource
+    {
+        public IReadOnlyCollection<IPAddress> GetLocalAddresses() =>
+            throw new NotSupportedException();
+    }
 }

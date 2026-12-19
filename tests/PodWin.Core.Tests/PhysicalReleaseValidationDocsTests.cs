@@ -315,6 +315,64 @@ public sealed class PhysicalReleaseValidationDocsTests
     }
 
     [Fact]
+    public void ScoutPhaseBRecordsStoreUpdateResetAndRetention()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        foreach (var (steps, number) in new[] { (x64, 25), (arm64, 21) })
+        {
+            Assert.Contains("Update in place", steps[number],
+                StringComparison.Ordinal);
+            Assert.Contains("Settings > Apps > PodWin > Reset", steps[number],
+                StringComparison.Ordinal);
+            Assert.Contains("Never delete retained session data.", steps[number],
+                StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ScoutRowsR34R35R39AndAltQNameRemainPinned()
+    {
+        var procedure = SourceTree.Read(procedurePath);
+        var x64 = ReadSteps(ReadTrack(procedure, "x64", "Track ARM64"));
+        var arm64 = ReadSteps(ReadTrack(procedure, "ARM64", "Earlier qualification evidence"));
+
+        Assert.Contains("Clean up the owned session and images", x64[24],
+            StringComparison.Ordinal);
+        Assert.Contains("Update in place", x64[25],
+            StringComparison.Ordinal);
+        Assert.Contains("Update in place", arm64[21],
+            StringComparison.Ordinal);
+
+        foreach (var step in new[] { x64[20], arm64[17] })
+        {
+            Assert.Contains(
+                "Delete is unavailable because built-in networks cannot be deleted.",
+                step, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("inventory is displayed without a volume mutation", x64[21],
+            StringComparison.Ordinal);
+        Assert.Contains("inventory is read-only", arm64[18],
+            StringComparison.Ordinal);
+        Assert.Contains("record read-only inventory", x64[21],
+            StringComparison.Ordinal);
+        Assert.Contains("record read-only inventory", arm64[18],
+            StringComparison.Ordinal);
+        Assert.Contains("keep the environment values hidden", x64[14],
+            StringComparison.Ordinal);
+        Assert.Contains("keep the environment values hidden", arm64[12],
+            StringComparison.Ordinal);
+
+        Assert.Contains("**WSLc session status**", procedure,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Open the session status button", procedure,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ExecutabilityNotesPinControlLocationsAndActionWording()
     {
         var procedure = SourceTree.Read(procedurePath);
@@ -341,10 +399,10 @@ public sealed class PhysicalReleaseValidationDocsTests
         }
 
         Assert.Contains(
-            "Open the session status button in the title bar (Alt+Q), then choose **Watch session events**",
+            "Open **WSLc session status** (Alt+Q), then choose **Watch session events**",
             x64[19], StringComparison.Ordinal);
         Assert.Contains(
-            "Open the session status button in the title bar (Alt+Q), then optionally choose **Watch session events**",
+            "Open **WSLc session status** (Alt+Q), then optionally choose **Watch session events**",
             arm64[16], StringComparison.Ordinal);
         foreach (var step in new[] { x64[19], arm64[16] })
         {

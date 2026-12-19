@@ -1,7 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -58,35 +57,14 @@ internal static class ImageMutationDialog
             force.Checked += (_, _) => UpdateForceConsent(true);
             force.Unchecked += (_, _) => UpdateForceConsent(false);
         }
-        dialog.Opened += async (_, _) =>
+        dialog.Opened += (_, _) =>
         {
-            await Task.Delay(50);
             if (force is not null)
                 force.IsTabStop = true;
-            FocusClose(dialog);
         };
-        var result = await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
+        var result = await ContentDialogPresenter.ShowAsync(
+            dialog, ContentDialogPresentationKind.ImageMutation, cancellationToken);
         return new(result == ContentDialogResult.Primary,
             ImageMutationResultMapping.ForceSelected(force?.IsChecked));
-    }
-
-    private static void FocusClose(ContentDialog dialog) =>
-        dialog.DispatcherQueue.TryEnqueue(() =>
-        {
-            DependencyObject root = dialog;
-            while (VisualTreeHelper.GetParent(root) is { } parent)
-                root = parent;
-            FindClose(root)?.Focus(FocusState.Programmatic);
-        });
-
-    private static FrameworkElement? FindClose(DependencyObject parent)
-    {
-        if (parent is FrameworkElement element &&
-            AutomationProperties.GetAutomationId(element) == "CloseButton")
-            return element;
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
-            if (FindClose(VisualTreeHelper.GetChild(parent, index)) is { } match)
-                return match;
-        return null;
     }
 }
