@@ -5943,4 +5943,30 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Cerrar</value></data>
   <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin no pudo terminar de crear el espacio aislado.</value></data>
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin no agregó ningún espacio aislado activo a la lista Espacios aislados de agentes.</value></data>
+  <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Cargar archivo…</value></data>
+  <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Cargar archivo… de imágenes desde un fichero</value></data>
+  <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Estado de la carga de imágenes</value></data>
+  <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Cancelar carga</value></data>
+  <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancelar carga: solicitar la cancelación de la carga de imágenes</value></data>
+  <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>Carga de imágenes en curso</value></data>
+  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>Resultado de la carga de imágenes</value></data>
+  <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>Advertencia sobre la limpieza de la copia temporal</value></data>
+  <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>¿Cargar el archivo de imágenes en la sesión?</value></data>
+  <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin copiará «{0}» ({1}) a una carpeta temporal privada, cargará las imágenes que contiene en la sesión de WSLc «{2}» y después eliminará la copia temporal. La carga puede añadir imágenes y reemplazar etiquetas existentes en esa sesión, y usa espacio en disco de la sesión. Cargue solo archivos de confianza.</value></data>
+  <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Cargar</value></data>
+  <data name="ImageLoadCancelButton" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Se cargó el archivo de imágenes. Actualice el inventario para ver las imágenes.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>No se pudo cargar el archivo de imágenes (error {0}). Actualice el inventario antes de reintentar.</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Carga cancelada. Es posible que ya se hayan añadido algunas imágenes. Actualice el inventario antes de reintentar.</value></data>
+  <data name="ImageLoadCanceling" xml:space="preserve"><value>Cancelando… esperando a que la carga se detenga.</value></data>
+  <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La sesión está ocupada con otra operación. Inténtelo de nuevo cuando termine.</value></data>
+  <data name="ImageLoadRefusedStale" xml:space="preserve"><value>El archivo o la sesión cambiaron después de confirmar. No se cargó nada.</value></data>
+  <data name="ImageLoadUnavailable" xml:space="preserve"><value>La carga de archivos de imágenes no está disponible para esta sesión.</value></data>
+  <data name="ImageLoadTooLarge" xml:space="preserve"><value>El archivo supera el límite de 16 GiB. No se cargó nada.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin no puede cargar este fichero. Elija un archivo normal en una unidad local.</value></data>
+  <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin no pudo leer este fichero. Compruebe que existe, que no está en uso y que puede abrirlo.</value></data>
+  <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin no pudo eliminar la copia temporal del archivo. Está en la carpeta de caché privada de PodWin y puede eliminarse manualmente.</value></data>
+  <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario. Actualice para ver las imágenes actuales.</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copiando archivo… {0} copiados</value></data>
+  <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Cargando imágenes en la sesión…</value></data>
 </root>

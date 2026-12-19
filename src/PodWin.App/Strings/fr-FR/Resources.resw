@@ -5943,4 +5943,30 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Fermer</value></data>
   <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin n'a pas pu terminer la création du bac à sable.</value></data>
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent.</value></data>
+  <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Charger une archive…</value></data>
+  <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Charger une archive… d’images depuis un fichier</value></data>
+  <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>État du chargement d’images</value></data>
+  <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Annuler le chargement</value></data>
+  <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler le chargement : demander l’annulation du chargement d’images</value></data>
+  <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>Chargement d’images en cours</value></data>
+  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>Résultat du chargement d’images</value></data>
+  <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>Avertissement de nettoyage de la copie temporaire</value></data>
+  <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>Charger l’archive d’images dans la session ?</value></data>
+  <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin va copier « {0} » ({1}) dans un dossier temporaire privé, charger les images qu’elle contient dans la session WSLc « {2} », puis supprimer la copie temporaire. Le chargement peut ajouter des images et remplacer des balises existantes dans cette session, et utilise de l’espace disque de la session. Ne chargez que des archives de confiance.</value></data>
+  <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Charger</value></data>
+  <data name="ImageLoadCancelButton" xml:space="preserve"><value>Annuler</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>L’archive d’images a été chargée. Actualisez l’inventaire pour voir les images.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}). Actualisez l’inventaire avant de réessayer.</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées. Actualisez l’inventaire avant de réessayer.</value></data>
+  <data name="ImageLoadCanceling" xml:space="preserve"><value>Annulation… attente de l’arrêt du chargement.</value></data>
+  <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La session est occupée par une autre opération. Réessayez lorsqu’elle sera terminée.</value></data>
+  <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadUnavailable" xml:space="preserve"><value>Le chargement d’archives d’images n’est pas disponible pour cette session.</value></data>
+  <data name="ImageLoadTooLarge" xml:space="preserve"><value>L’archive dépasse la limite de 16 Gio. Rien n’a été chargé.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin ne peut pas charger ce fichier. Choisissez un fichier d’archive ordinaire sur un lecteur local.</value></data>
+  <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin n’a pas pu lire ce fichier. Vérifiez qu’il existe, qu’il n’est pas utilisé et que vous pouvez l’ouvrir.</value></data>
+  <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin n’a pas pu supprimer la copie temporaire de l’archive. Elle se trouve dans le dossier de cache privé de PodWin et peut être supprimée manuellement.</value></data>
+  <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Actualisez pour voir les images actuelles.</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copie de l’archive… {0} copiés</value></data>
+  <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Chargement des images dans la session…</value></data>
 </root>
