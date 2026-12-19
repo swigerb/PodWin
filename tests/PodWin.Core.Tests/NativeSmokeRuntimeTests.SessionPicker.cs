@@ -194,6 +194,24 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public void MainJourneyReopensTheFlyoutImmediatelyBeforeConfirmingTheConnection()
+    {
+        var harness = HarnessSource.ReadOutput()
+            .ReplaceLineEndings("\n");
+        var phase = harness.IndexOf("$phase = 'confirmed fake inventory'\n", StringComparison.Ordinal);
+        Assert.True(phase >= 0);
+        Assert.Equal(phase, harness.LastIndexOf("$phase = 'confirmed fake inventory'\n", StringComparison.Ordinal));
+        var invoke = harness.IndexOf("Invoke-Button 'ConnectButton'", phase, StringComparison.Ordinal);
+        Assert.True(invoke > phase);
+
+        var statements = harness[phase..invoke].Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => !line.StartsWith('#'))
+            .ToArray();
+
+        Assert.Equal(["$phase = 'confirmed fake inventory'", "Open-SessionFlyout"], statements);
+    }
+
+    [Fact]
     public void SessionPickerHarnessNeverDiscoversWhileOpeningTheFlyout()
     {
         var harness = HarnessSource.ReadOutput()

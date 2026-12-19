@@ -1991,6 +1991,8 @@ try {
     Write-Host 'PASS: opening and canceling consent ran no gate, info, or inventory read; the Containers toolbar is absent.'
 
     $phase = 'confirmed fake inventory'
+    # A hosted-runner window can light-dismiss the flyout during the probes above; reopen is a no-op while it is open.
+    Open-SessionFlyout
     Invoke-Button 'ConnectButton'
     $null = Wait-ForUi { Visible-Name 'Connect to UI smoke?' } 'connection consent title'
     Invoke-Button 'PrimaryButton'
