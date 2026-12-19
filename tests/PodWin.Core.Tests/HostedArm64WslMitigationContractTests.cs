@@ -47,10 +47,14 @@ public sealed class HostedArm64WslMitigationContractTests
     }
 
     // Harmless child process: runner variables are removed so a CI test job never looks like the hosted target.
-    private static async Task<ScriptResult> RunAsync(string shell, IReadOnlyDictionary<string, string>? environment, params string[] arguments)
+    private static Task<ScriptResult> RunAsync(string shell, IReadOnlyDictionary<string, string>? environment, params string[] arguments) =>
+        RunInAsync(null, shell, environment, arguments);
+
+    private static async Task<ScriptResult> RunInAsync(string? workingDirectory, string shell, IReadOnlyDictionary<string, string>? environment, params string[] arguments)
     {
         var start = new ProcessStartInfo(shell)
         {
+            WorkingDirectory = workingDirectory ?? "",
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -113,6 +117,25 @@ public sealed class HostedArm64WslMitigationContractTests
             }
         }
     }
+
+    private const string stubName = "wsl-ifeo-stub.exe";
+
+    // Every Register-WslIfeoStub.ps1 run goes through here. A directory named like the stub occupies every place the
+    // stub could be written (the private root, which is also the working directory, TEMP and TMP), so compiling it,
+    // and therefore writing the IFEO Debugger and stopping wsl, is impossible even if a guard under test regressed.
+    private static Task<ScriptResult> RunRegisterAsync(TempDir root, IReadOnlyDictionary<string, string>? environment, params string[] arguments)
+    {
+        Directory.CreateDirectory(Path.Combine(root.Path, stubName));
+        var isolated = new Dictionary<string, string>(environment ?? new Dictionary<string, string>())
+        {
+            ["TEMP"] = root.Path,
+            ["TMP"] = root.Path,
+        };
+        return RunInAsync(root.Path, "powershell.exe", isolated, ["-File", ToolPath("Register-WslIfeoStub.ps1"), .. arguments]);
+    }
+
+    private static void AssertOnlyTheCollisionEntry(TempDir root) =>
+        Assert.Equal([Path.Combine(root.Path, stubName)], Directory.GetFileSystemEntries(root.Path));
 
     private static void AssertAllowlisted(ScriptResult result)
     {
@@ -311,6 +334,56 @@ public sealed class HostedArm64WslMitigationContractTests
         Assert.DoesNotContain("someone", result.Text, StringComparison.Ordinal);
     }
 
+    private const string cleanRecord = "WslIfeo; Utc=2026-12-19T10:24:44Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor=False";
+
+    [Theory]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; PodWinAncestor=True; Grandparent=explorer.exe", "PodWinLaunchedWsl")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; PodWinAncestor=Unknown; Grandparent=explorer.exe", "PodWinAncestorUnknown")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; Grandparent=explorer.exe; PodWinAncestor=True; PodWinAncestor=False", "PodWinLaunchedWsl")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; Grandparent=explorer.exe; PodWinAncestor=Unknown; PodWinAncestor=False", "PodWinAncestorUnknown")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor=False; PodWinAncestor=False", null)]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown", null)]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor", null)]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor=Invalid", null)]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor=false", null)]
+    [InlineData("WslIfeo; PodWinAncestor=False; Utc=2026-12-19T10:25:14Z; Parent=svchost.exe; Grandparent=unknown", null)]
+    [InlineData("WslIfeo; Parent=svchost.exe; PodWinAncestor=False", null)]
+    public async Task LogCheckRejectsNonCanonicalRecordsAndFailsOnUnsafeAncestryInAnyPosition(string record, string? ancestryFailure)
+    {
+        using var dir = new TempDir();
+        var log = Path.Combine(dir.Path, "wsl-ifeo.log");
+        File.WriteAllLines(log, [cleanRecord, record]);
+
+        var result = await RunAsync("pwsh", null, "-File", ToolPath("Test-WslIfeoLog.ps1"), "-LogPath", log);
+
+        AssertAllowlisted(result);
+        Assert.Equal(1, result.ExitCode);
+        string[] failures = ancestryFailure is null
+            ? ["WslIfeo; Failed=RejectedLines"]
+            : ["WslIfeo; Failed=" + ancestryFailure, "WslIfeo; Failed=RejectedLines"];
+        Assert.Equal(["WslIfeo; Launches=2; Rejected=1", cleanRecord, .. failures], result.Lines);
+        Assert.DoesNotContain(record, result.Lines);
+    }
+
+    [Theory]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; PodWinAncestor=True; Grandparent=explorer.exe", "PodWinLaunchedWsl")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; PodWinAncestor=Unknown; Grandparent=explorer.exe", "PodWinAncestorUnknown")]
+    [InlineData("WslIfeo; Utc=2026-12-19T10:25:14Z; Parent=PodWin.exe; Grandparent=explorer.exe; PodWinAncestor=True", "PodWinLaunchedWsl")]
+    public async Task LogCheckChecksRecordsBeyondThePrintCapAtTheDefaultPath(string record, string failure)
+    {
+        using var dir = new TempDir();
+        File.WriteAllLines(Path.Combine(dir.Path, "wsl-ifeo.log"), [.. Enumerable.Repeat(cleanRecord, 200), record]);
+
+        var result = await RunAsync("pwsh", new Dictionary<string, string> { ["RUNNER_TEMP"] = dir.Path }, "-File", ToolPath("Test-WslIfeoLog.ps1"));
+
+        AssertAllowlisted(result);
+        Assert.Equal(1, result.ExitCode);
+        Assert.StartsWith("WslIfeo; Launches=201; Rejected=", result.Lines[0], StringComparison.Ordinal);
+        Assert.Equal(200, result.Lines.Count(line => line == cleanRecord));
+        Assert.Contains("WslIfeo; Failed=" + failure, result.Lines);
+        Assert.DoesNotContain(record, result.Lines);
+    }
+
     [Fact]
     public async Task LogCheckWithoutRunnerTempOrLogPassesWithoutAnErrorRecord()
     {
@@ -333,16 +406,13 @@ public sealed class HostedArm64WslMitigationContractTests
         var environment = variables.Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(pair => pair.Split('=', 2)).ToDictionary(pair => pair[0], pair => pair[1]);
         environment.TryAdd("PROCESSOR_ARCHITECTURE", "AMD64");
-        // A collision directory keeps compilation (and so registration) impossible even if the guard regressed.
-        Directory.CreateDirectory(Path.Combine(dir.Path, "wsl-ifeo-stub.exe"));
 
-        var result = await RunAsync("powershell.exe", environment,
-            "-File", ToolPath("Register-WslIfeoStub.ps1"), "-StubDirectory", dir.Path, "-PostSampleSeconds", "0");
+        var result = await RunRegisterAsync(dir, environment, "-StubDirectory", dir.Path, "-PostSampleSeconds", "0");
 
         AssertAllowlisted(result);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(["WslIfeo; DryRun=False; PostSampleSeconds=0; HostedArm64=False", "WslIfeo; Skipped=NotHostedArm64"], result.Lines);
-        Assert.Equal([Path.Combine(dir.Path, "wsl-ifeo-stub.exe")], Directory.GetFileSystemEntries(dir.Path));
+        AssertOnlyTheCollisionEntry(dir);
     }
 
     [Fact]
@@ -350,8 +420,7 @@ public sealed class HostedArm64WslMitigationContractTests
     {
         using var dir = new TempDir();
 
-        var result = await RunAsync("powershell.exe", HostedArm64(),
-            "-File", ToolPath("Register-WslIfeoStub.ps1"), "-StubDirectory", dir.Path, "-DryRun");
+        var result = await RunRegisterAsync(dir, HostedArm64(), "-StubDirectory", dir.Path, "-DryRun");
 
         AssertAllowlisted(result);
         Assert.Equal(0, result.ExitCode);
@@ -363,28 +432,28 @@ public sealed class HostedArm64WslMitigationContractTests
                 "WslIfeo; DryRun; WouldStop=wsl",
             ],
             result.Lines);
-        Assert.Empty(Directory.GetFileSystemEntries(dir.Path));
+        AssertOnlyTheCollisionEntry(dir);
     }
 
     [Fact]
     public async Task RegistrationWithoutAStubDirectoryEmitsOnlyAFixedLine()
     {
-        var result = await RunAsync("powershell.exe", HostedArm64(),
-            "-File", ToolPath("Register-WslIfeoStub.ps1"), "-PostSampleSeconds", "0");
+        using var dir = new TempDir();
+
+        var result = await RunRegisterAsync(dir, HostedArm64(), "-PostSampleSeconds", "0");
 
         AssertAllowlisted(result);
         Assert.Equal(0, result.ExitCode);
         Assert.Equal(["WslIfeo; DryRun=False; PostSampleSeconds=0; HostedArm64=True", "WslIfeo; Registered=False; Failed=NoStubDirectory"], result.Lines);
+        AssertOnlyTheCollisionEntry(dir);
     }
 
     [Fact]
     public async Task CompileFailureEmitsOnlyTheExceptionTypeAndNeverRegisters()
     {
         using var dir = new TempDir();
-        Directory.CreateDirectory(Path.Combine(dir.Path, "wsl-ifeo-stub.exe"));
 
-        var result = await RunAsync("powershell.exe", HostedArm64(),
-            "-File", ToolPath("Register-WslIfeoStub.ps1"), "-StubDirectory", dir.Path, "-PostSampleSeconds", "0");
+        var result = await RunRegisterAsync(dir, HostedArm64(), "-StubDirectory", dir.Path, "-PostSampleSeconds", "0");
 
         AssertAllowlisted(result);
         Assert.Equal(0, result.ExitCode);
@@ -404,6 +473,57 @@ public sealed class HostedArm64WslMitigationContractTests
         Assert.True(readBack > 0 && readBack < compare && compare < registered);
         Assert.Contains("-OutputType WindowsApplication -Language CSharp -ErrorAction Stop", script);
         Assert.Contains("-PropertyType String -Force -ErrorAction Stop", script);
+    }
+
+    [Fact]
+    public void EveryRegistrationRunGoesThroughTheCollisionHelper()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        const string relative = @"tests\PodWin.Core.Tests\HostedArm64WslMitigationContractTests.cs";
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, relative)))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir!.FullName, relative));
+        Assert.Single(Regex.Matches(source, Regex.Escape("\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\")")));
+        Assert.Contains("[\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\"), .. arguments]", source);
+        var hosted = nameof(HostedArm64) + "()";
+        var uses = source.Split('\n').Where(l => l.Contains(hosted, StringComparison.Ordinal)
+            && !l.Contains("private static Dictionary<string, string> " + hosted, StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, uses.Count);
+        foreach (var line in uses)
+        {
+            Assert.Contains("RunRegisterAsync(", line);
+        }
+    }
+
+    [Fact]
+    public async Task LogCheckFailsWhenTheLogCannotBeRead()
+    {
+        using var dir = new TempDir();
+        var log = Path.Combine(dir.Path, "wsl-ifeo.log");
+        File.WriteAllLines(log, ["WslIfeo; Utc=2026-12-19T10:24:44Z; Parent=svchost.exe; Grandparent=unknown; PodWinAncestor=False"]);
+        using var held = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var result = await RunAsync("pwsh", null, "-File", ToolPath("Test-WslIfeoLog.ps1"), "-LogPath", log);
+
+        AssertAllowlisted(result);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Equal(["WslIfeo; Failed=LogUnreadable"], result.Lines);
+    }
+
+    [Fact]
+    public void StoppedIsEmittedOnlyAfterASuccessfulStop()
+    {
+        var script = Tool("Register-WslIfeoStub.ps1");
+        var stop = script.IndexOf("Stop-Process -Id $p.Id -Force -ErrorAction Stop", StringComparison.Ordinal);
+        var stopped = script.IndexOf("Emit \"WslIfeo; Stopped=$name\"", StringComparison.Ordinal);
+        var failed = script.IndexOf("catch { Emit \"WslIfeo; StopFailed=$name; Failed=$(TypeName $_)\" }", StringComparison.Ordinal);
+        Assert.True(stop > 0 && stop < stopped && stopped < failed);
+        Assert.Single(Regex.Matches(script, Regex.Escape("Stopped=")));
+        Assert.DoesNotContain("Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue", script);
     }
 
     [Fact]
