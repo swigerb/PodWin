@@ -215,6 +215,24 @@ function Get-RefreshRetentionGeometry(
     }
 }
 
+# Measured extent and anchor row UIA edges, used to tell a ScrollViewer compensating for content that grew above the anchor from real drift.
+function Get-RefreshAnchorSample([string] $ListId, [string] $RowText, [string] $RowAutomationId) {
+    try {
+        $title = By-Id 'PageTitle'
+        $extent = if ($title) { Get-InventoryExtentHeight $title.Current.ItemStatus $ListId }
+        $list = By-Id $ListId
+        $row = if ($list -and $RowAutomationId) { By-Id $RowAutomationId }
+        if (-not $row -and $list) { $row = Find-RowByText $list $RowText }
+        if ($null -eq $extent -or -not $row) { return $null }
+        $bounds = $row.Current.BoundingRectangle
+        [pscustomobject]@{
+            Extent = [double]$extent; Left = [double]$bounds.Left; Top = [double]$bounds.Top
+            Right = [double]($bounds.Left + $bounds.Width); Bottom = [double]($bounds.Top + $bounds.Height)
+        }
+    }
+    catch { $null }
+}
+
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
         [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
         [switch] $FocusRefreshButton) {
@@ -257,6 +275,7 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         Wait-ForStableOffset $ListId
     }
     $geometry = [System.Collections.Generic.List[string]]::new()
+    $anchorBefore = $null
     if ($clippedRefreshAnchor) {
         $geometry.Add((Get-RefreshRetentionGeometry 'a-anchor-captured' $ListId $rowText $rowAutomationId))
     }
@@ -275,6 +294,8 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
             "$Label refresh button focused before invoke"
     }
     # The default path invokes without SetFocus; the explicit variant covers the mouse path.
+    # Baseline is taken after the refresh button was scrolled into view and focused, so only the refresh can move the anchor.
+    $anchorBefore = if ($clippedRefreshAnchor) { Get-RefreshAnchorSample $ListId $rowText $rowAutomationId }
     $refresh.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Assert-Calls $Calls $Trace
     $null = Wait-ForUi { $element = & $FindRefresh; $element -and $element.Current.IsEnabled } "$Label refresh to finish"
@@ -331,7 +352,25 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         [Math]::Abs($actual - $expected)
     }
     $sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0
-    if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
+    # When content above the anchor changes height the ScrollViewer moves the offset by the same amount to keep the
+    # anchor still. That is retention as the user sees it: accept it only with a measured, equal extent delta and an
+    # anchor row whose UIA bounds did not move. Variants without a measured anchor keep the exact offset check.
+    $anchorHeld = $false
+    $anchorNote = ''
+    if ($clippedRefreshAnchor -and -not $sameOffset -and $null -ne $offsetDelta -and $anchorBefore) {
+        $anchorAfter = Get-RefreshAnchorSample $ListId $rowText $rowAutomationId
+        if ($anchorAfter) {
+            $extentDelta = $anchorAfter.Extent - $anchorBefore.Extent
+            $signedOffsetDelta = $actual - $expected
+            $anchorHeld = $extentDelta -ne 0 -and [Math]::Abs($signedOffsetDelta - $extentDelta) -le 1.0 -and
+                [Math]::Abs($anchorAfter.Left - $anchorBefore.Left) -le 1.0 -and
+                [Math]::Abs($anchorAfter.Top - $anchorBefore.Top) -le 1.0 -and
+                [Math]::Abs($anchorAfter.Right - $anchorBefore.Right) -le 1.0 -and
+                [Math]::Abs($anchorAfter.Bottom - $anchorBefore.Bottom) -le 1.0
+            $anchorNote = " (offset delta $signedOffsetDelta equals extent delta $extentDelta; anchor row bounds unchanged)"
+        }
+    }
+    if ((-not $sameOffset -and -not $anchorHeld) -or -not $focusOk -or -not $selected -or -not $selectionVisible) {
         $focused = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
         [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
@@ -350,6 +389,9 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     }
     if ($clippedRefreshAnchor) {
         Write-Host "MEASURED: $Label refresh geometry trace: $($geometry -join ' | ')"
+    }
+    if ($anchorHeld) {
+        Write-Host "MEASURED: $Label refresh kept the anchored row in place$anchorNote."
     }
     Write-Host "PASS: $Label unchanged refresh kept offset=$actual, focus and selection on $rowText."
 }

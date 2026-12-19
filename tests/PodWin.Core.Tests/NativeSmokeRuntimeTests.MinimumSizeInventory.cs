@@ -647,7 +647,7 @@ public sealed partial class NativeSmokeRuntimeTests
             body, StringComparison.Ordinal);
         Assert.Contains("$sameOffset = $null -ne $offsetDelta -and $offsetDelta -le 1.0",
             body, StringComparison.Ordinal);
-        Assert.Contains("if (-not $sameOffset -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
+        Assert.Contains("if ((-not $sameOffset -and -not $anchorHeld) -or -not $focusOk -or -not $selected -or -not $selectionVisible) {",
             body, StringComparison.Ordinal);
 
         var journey = FunctionBody(source, "function Assert-LargeInventory {");

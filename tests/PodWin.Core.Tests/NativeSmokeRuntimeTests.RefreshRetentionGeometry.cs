@@ -10,7 +10,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var run = await RunExtractedHarnessFunctionsAsync(
             [
                 "Get-InventoryViewport", "Get-InventoryOffset", "Get-InventoryExtentHeight",
-                "Get-RefreshRetentionGeometry", "Assert-RefreshRetention"
+                "Get-RefreshRetentionGeometry", "Get-RefreshAnchorSample", "Assert-RefreshRetention"
             ],
             $$"""
             $TimeoutSeconds = 10
@@ -25,13 +25,17 @@ public sealed partial class NativeSmokeRuntimeTests
                     AutomationId = $Id; Name = $Name; IsEnabled = $true; IsOffscreen = $false
                 }
                 $current | Add-Member -MemberType ScriptProperty -Name ItemStatus -Value {
-                    'NativeSmoke;Reads=2;Scrolls=ContainerInventory/ScrollViewer:Viewport=1319x72,Extent=1319x72000,' +
+                    'NativeSmoke;Reads=2;Scrolls=ContainerInventory/ScrollViewer:Viewport=1319x72,Extent=1319x' + $(if ($global:State.Refreshed -and $global:State.DropExtentAfter) { 'n/a' } else { $global:State.Extent }) + ',' +
                         "Offset=0x$($global:State.Offset),Scrollable=0x71928|" +
                         'ContainersPageViewport:Viewport=915x569,Extent=915x900,Offset=0x0,Scrollable=0x331'
                 }
                 $current | Add-Member -MemberType ScriptProperty -Name BoundingRectangle -Value {
                     if ($this.AutomationId -like 'ContainerRow_*') {
-                        New-Rect 10 (100 + 36000 - $global:State.Offset) 1300 72
+                        $top = if ($global:State.Refreshed -and $null -ne $global:State.RowTopAfter) { $global:State.RowTopAfter }
+                        else { 100 + 36000 - $global:State.Offset }
+                        New-Rect $(if ($global:State.Refreshed -and $null -ne $global:State.RowLeftAfter) { $global:State.RowLeftAfter } else { 10 }) $top `
+                            $(if ($global:State.Refreshed -and $null -ne $global:State.RowWidthAfter) { $global:State.RowWidthAfter } else { 1300 }) `
+                            $(if ($global:State.Refreshed -and $null -ne $global:State.RowHeightAfter) { $global:State.RowHeightAfter } else { 72 })
                     }
                     else { New-Rect 10 100 1300 72 }
                 }
@@ -48,6 +52,8 @@ public sealed partial class NativeSmokeRuntimeTests
                     $pattern | Add-Member -MemberType ScriptMethod -Name Select -Value {}
                     $pattern | Add-Member -MemberType ScriptMethod -Name Invoke -Value {
                         $global:State.Offset += $global:State.Drift
+                        $global:State.Extent += $global:State.ExtentDrift
+                        $global:State.Refreshed = $true
                         $global:State.Selected = $global:State.SelectedAfter
                         $global:State.Focus = $global:State.FocusAfter
                     }
@@ -92,9 +98,14 @@ public sealed partial class NativeSmokeRuntimeTests
 
             function Invoke-Case(
                 [double] $Drift, [bool] $Mouse = $true, [bool] $Clipped = $true,
-                [bool] $FocusAfter = $true, [bool] $SelectedAfter = $true, [double[]] $SleepOffsets = @()) {
+                [bool] $FocusAfter = $true, [bool] $SelectedAfter = $true, [double[]] $SleepOffsets = @(),
+                [double] $ExtentDrift = 0, $RowTopAfter = $null, $RowLeftAfter = $null, $RowWidthAfter = $null,
+                $RowHeightAfter = $null, [bool] $DropExtentAfter = $false) {
                 $global:State = @{
                     Offset = 35964.0; Drift = $Drift; Selected = $true; SelectedAfter = $SelectedAfter
+                    RowWidthAfter = $RowWidthAfter; RowHeightAfter = $RowHeightAfter; DropExtentAfter = $DropExtentAfter
+                    RowLeftAfter = $RowLeftAfter
+                    Extent = 72000.0; ExtentDrift = $ExtentDrift; RowTopAfter = $RowTopAfter; Refreshed = $false
                     Focus = $true; FocusAfter = $FocusAfter; SleepOffsets = $SleepOffsets
                 }
                 $global:Hosted = @()
@@ -154,6 +165,48 @@ public sealed partial class NativeSmokeRuntimeTests
                     Assert-True ($negative.Slept.Count -eq 5) 'Every clipped failure records the extra samples.'
                 }
             }
+
+            # The row sits at top=136 before the refresh. Passing needs a measured extent delta equal to the offset
+            # delta and an unmoved anchor row; everything else keeps failing.
+            foreach ($mouse in $true, $false) {
+                $d7 = Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136
+                Assert-True ($null -eq $d7.Error) "The D7 shape (offset +64, extent +64, row unchanged) must pass (mouse=$mouse): $($d7.Error)"
+                Assert-True ($d7.Slept.Count -eq 0) 'The extent-compensated pass must not sleep.'
+                Assert-True ($d7.Hosted -match 'refresh kept the anchored row in place \(offset delta 64 equals extent delta 64') `
+                    "The compensated pass must record the measured deltas: $($d7.Hosted)"
+                Assert-True ($d7.Hosted -match 'RefreshGeometry\[d-assertion\]: Offset=36028; Extent=72064;') 'The trace must show the new extent.'
+                $shrink = Invoke-Case -64 $mouse -ExtentDrift -64 -RowTopAfter 136
+                Assert-True ($null -eq $shrink.Error) "Equal negative offset and extent deltas with an unmoved row must pass: $($shrink.Error)"
+                $edge = Invoke-Case 64 $mouse -ExtentDrift 65 -RowTopAfter 137
+                Assert-True ($null -eq $edge.Error) "Deltas and row edges exactly 1 DIP apart are inside the tolerance: $($edge.Error)"
+
+                $failures = [ordered]@{
+                    'offset +64, extent unchanged (old symptom)' = (Invoke-Case 64 $mouse -RowTopAfter 136)
+                    'offset and extent +64 but the row moved 2 px' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 138)
+                    'row moved 1.5 px' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 137.5)
+                    'row moved 3.5 px' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 139.5)
+                    'row shifted 2 px sideways' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -RowLeftAfter 12)
+                    'row top moved 2 px down, clipped bottom fixed' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 138 -RowHeightAfter 70)
+                    'row left moved 2 px, right fixed' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -RowLeftAfter 12 -RowWidthAfter 1298)
+                    'row left edge fixed but 2 px wider' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -RowWidthAfter 1302)
+                    'row top edge fixed but 2 px taller' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -RowHeightAfter 74)
+                    'extent unreadable after the refresh' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -DropExtentAfter $true)
+                    'extent +64 but offset +32' = (Invoke-Case 32 $mouse -ExtentDrift 64 -RowTopAfter 136)
+                    'extent +66 but offset +64' = (Invoke-Case 64 $mouse -ExtentDrift 66 -RowTopAfter 136)
+                    'offset and extent equal and negative but the row moved' = (Invoke-Case -64 $mouse -ExtentDrift -64 -RowTopAfter 140)
+                    'D7 shape with lost focus' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -FocusAfter $false)
+                    'D7 shape with lost selection' = (Invoke-Case 64 $mouse -ExtentDrift 64 -RowTopAfter 136 -SelectedAfter $false)
+                }
+                foreach ($name in $failures.Keys) {
+                    Assert-True ($null -ne $failures[$name].Error -and $failures[$name].Error -match 'lost scroll offset, focus, or selection\. Geometry trace: ') `
+                        "Must fail with the geometry trace (mouse=$mouse): $name"
+                    Assert-True ($failures[$name].Slept.Count -eq 5) "Failure samples must still run: $name"
+                }
+            }
+
+            $plainCompensated = Invoke-Case 64 $true -Clipped $false -ExtentDrift 64 -RowTopAfter 136
+            Assert-True ($null -ne $plainCompensated.Error -and $plainCompensated.Slept.Count -eq 0) `
+                'A variant without measured row bounds must keep the strict offset check even when the extent moved.'
 
             $plain = Invoke-Case 64 $true -Clipped $false
             Assert-True ($null -ne $plain.Error -and $plain.Error -notmatch 'RefreshGeometry') `
