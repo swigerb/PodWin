@@ -176,6 +176,67 @@ public sealed class ImageLoadTests
         Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Failed, 32), result.Cleanup);
     }
 
+    [Fact]
+    public async Task PinnedStagingRefusesWhenLengthChangedAfterConsent()
+    {
+        using var temp = new TempDir();
+        var source = temp.Write("source.tar", 10);
+        var staging = new PinnedImageLoadStaging(Path.Combine(temp.Path, "stage"));
+        var result = await staging.StageAsync(new(source, "source.tar", 11), null, CancellationToken.None);
+        Assert.True(result.StalePlan);
+        Assert.Null(result.Staged);
+    }
+
+    [Fact]
+    public async Task PinnedStagingCopiesIntoPrivateRootAndRejectsJunctionSource()
+    {
+        using var temp = new TempDir();
+        var root = Path.Combine(temp.Path, "stage");
+        var staging = new PinnedImageLoadStaging(root);
+        var source = temp.Write("source.tar", 10);
+        var staged = await staging.StageAsync(new(source, "source.tar", 10), null, CancellationToken.None);
+        using (var archive = Assert.IsAssignableFrom<IStagedArchive>(staged.Staged))
+        {
+            Assert.StartsWith(root, archive.Path, StringComparison.OrdinalIgnoreCase);
+            Assert.NotEqual(source, archive.Path);
+            Assert.Equal(10, new FileInfo(archive.Path).Length);
+        }
+
+        var junction = Path.Combine(temp.Path, "junction");
+        var target = Directory.CreateDirectory(Path.Combine(temp.Path, "target")).FullName;
+        try { PrivateSessionStorageTests.CreateJunction(junction, target); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        var rejected = await staging.StageAsync(new(junction, "junction", 10), null, CancellationToken.None);
+        Assert.Equal(ArchiveStageFailure.ReparsePoint, rejected.Failure);
+    }
+
+    [Fact]
+    public void ImageLoadIsUnqualifiedAndArm64NeverAvailable()
+    {
+        Assert.False(ImageLoadQualification.IsQualified);
+        Assert.True(ImageLoadQualification.IsAvailable(true, Architecture.X64));
+        Assert.False(ImageLoadQualification.IsAvailable(true, Architecture.Arm64));
+        Assert.False(ImageLoadQualification.IsAvailable(false, Architecture.X64));
+    }
+
+    [Fact]
+    public void ChannelCapabilitiesHideImageLoadByDefaultAndWithoutOwnedSessions()
+    {
+        Assert.False(PodWinChannelCapabilities.Direct.ShowsImageLoad);
+        Assert.False(PodWinChannelCapabilities.Store.ShowsImageLoad);
+        Assert.True(new PodWinChannelCapabilities(RuntimeChannel.Direct, supportsImageLoad: true).ShowsImageLoad);
+        Assert.False(new PodWinChannelCapabilities(RuntimeChannel.Direct, supportsImageLoad: false).ShowsImageLoad);
+    }
+
+    [Fact]
+    public void ProductionAppServicesSupportsImageLoadOnlyUnderSmoke()
+    {
+        var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
+        Assert.Matches(new Regex(
+            @"SupportsImageLoad =>\s*#if PODWIN_UI_SMOKE\s*true;\s*#else\s*ImageLoadQualification\.IsAvailable\(" +
+            @"ImageLoadQualification\.IsQualified, RuntimeInformation\.ProcessArchitecture\);\s*#endif"), services);
+    }
+
     private sealed class Rig : IAsyncDisposable
     {
         public OwnedSessionService Service { get; private init; } = null!;
