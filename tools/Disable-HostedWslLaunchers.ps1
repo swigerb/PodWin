@@ -6,6 +6,9 @@
     30 s, which steals the foreground from the smoke app. NativeSmoke is fake-only and never needs WSL.
     Logs names only: never command lines, arguments, working directories, paths or environment values.
     Every failure is logged and swallowed, so the smoke result decides the job. -DryRun only lists.
+    Without -DryRun it prints one Skipped line and changes nothing unless GITHUB_ACTIONS=true,
+    RUNNER_ENVIRONMENT=github-hosted, RUNNER_ARCH=ARM64 and the process architecture is ARM64, so a
+    developer PC or self-hosted runner keeps its WSL services, tasks and processes.
 .PARAMETER SampleSeconds
     Bounded window that logs each new wsl or WindowsTerminal start (process, parent, grandparent names
     and, for an svchost parent, its -k group token). 0 skips sampling.
@@ -34,6 +37,12 @@ function Safe($Value) {
     if ($s.Length -gt 64) { $s = $s.Substring(0, 64) }
     if ($s -eq '') { return 'unknown' }
     return $s
+}
+
+function Test-HostedArm64 {
+    $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    return ($env:GITHUB_ACTIONS -ceq 'true') -and ($env:RUNNER_ENVIRONMENT -ceq 'github-hosted') -and
+        ($env:RUNNER_ARCH -ceq 'ARM64') -and ($arch -ceq 'ARM64')
 }
 
 function Step([string] $Name, [scriptblock] $Body) {
@@ -71,7 +80,14 @@ function Get-WslRunValues {
     }
 }
 
-Emit "WslLauncher; DryRun=$($DryRun.IsPresent); SampleSeconds=$SampleSeconds"
+$hosted = $false
+try { $hosted = Test-HostedArm64 } catch { $hosted = $false }
+if (-not $DryRun -and -not $hosted) {
+    Emit 'WslLauncher; Skipped=NotHostedArm64'
+    exit 0
+}
+
+Emit "WslLauncher; DryRun=$($DryRun.IsPresent); SampleSeconds=$SampleSeconds; HostedArm64=$hosted"
 
 Step 'Services' {
     foreach ($s in @(Get-WslServices)) { Emit "WslLauncher; Service=$(Safe $s.Name); State=$(Safe $s.State); StartMode=$(Safe $s.StartMode)" }

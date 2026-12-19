@@ -19,6 +19,29 @@ public sealed class HostedArm64WslMitigationContractTests
     private static readonly string[] runnerVariables =
         ["GITHUB_ACTIONS", "RUNNER_ENVIRONMENT", "RUNNER_ARCH", "RUNNER_TEMP", "PROCESSOR_ARCHITEW6432"];
 
+    // Commands that can change a service, task, process or registry value. RunDisableAsync shadows all of them, and the
+    // launcher may call no other command than these and launcherReaders.
+    private static readonly string[] launcherMutators =
+    [
+        "Stop-Service", "Set-Service", "Restart-Service", "Suspend-Service",
+        "Disable-ScheduledTask", "Stop-ScheduledTask", "Set-ScheduledTask", "Unregister-ScheduledTask", "Stop-Process",
+        "New-Item", "Set-Item", "Remove-Item", "New-ItemProperty", "Set-ItemProperty", "Remove-ItemProperty",
+        "Rename-ItemProperty", "Clear-ItemProperty",
+    ];
+
+    private static readonly string[] launcherReaders =
+        ["Write-Host", "Get-CimInstance", "Where-Object", "Get-ScheduledTask", "Get-ItemProperty", "Get-Date", "Start-Sleep", "Get-Process", "Out-Null"];
+
+    private static string PsList(IEnumerable<string> names) => string.Join(", ", names.Select(name => "'" + name + "'"));
+
+    private static Dictionary<string, string> Variables(string variables)
+    {
+        var environment = variables.Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(pair => pair.Split('=', 2)).ToDictionary(pair => pair[0], pair => pair[1]);
+        environment.TryAdd("PROCESSOR_ARCHITECTURE", "AMD64");
+        return environment;
+    }
+
     private static string Tool(string name) => File.ReadAllText(ToolPath(name));
 
     private static string ToolPath(string name)
@@ -136,6 +159,37 @@ public sealed class HostedArm64WslMitigationContractTests
 
     private static void AssertOnlyTheCollisionEntry(TempDir root) =>
         Assert.Equal([Path.Combine(root.Path, stubName)], Directory.GetFileSystemEntries(root.Path));
+
+    // Every Disable-HostedWslLaunchers.ps1 run goes through here. Each launcherMutators command is shadowed by a global
+    // function that prints a non-allowlisted marker and exits 75, so even a regressed host guard cannot stop or disable a
+    // WSL service, task or process on the machine running the tests.
+    private static Task<ScriptResult> RunDisableAsync(TempDir root, string shell, string variables, params string[] arguments)
+    {
+        var harness = Path.Combine(root.Path, "launcher-harness.ps1");
+        File.WriteAllText(harness,
+            $$"""
+            param([string] $Script, [int] $SampleSeconds, [switch] $DryRun)
+            foreach ($name in @({{PsList(launcherMutators)}})) {
+                Microsoft.PowerShell.Management\Set-Item -LiteralPath "function:global:$name" -Value { Write-Host 'BLOCKED-MUTATION'; exit 75 }
+            }
+            & $Script -SampleSeconds $SampleSeconds -DryRun:$DryRun
+            exit $LASTEXITCODE
+            """);
+        return RunInAsync(root.Path, shell, Variables(variables), ["-File", harness, "-Script", ToolPath("Disable-HostedWslLaunchers.ps1"), .. arguments]);
+    }
+
+    private static string TestSource()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        const string relative = @"tests\PodWin.Core.Tests\HostedArm64WslMitigationContractTests.cs";
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, relative)))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(dir!.FullName, relative));
+    }
 
     private static void AssertAllowlisted(ScriptResult result)
     {
@@ -478,15 +532,7 @@ public sealed class HostedArm64WslMitigationContractTests
     [Fact]
     public void EveryRegistrationRunGoesThroughTheCollisionHelper()
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        const string relative = @"tests\PodWin.Core.Tests\HostedArm64WslMitigationContractTests.cs";
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, relative)))
-        {
-            dir = dir.Parent;
-        }
-
-        Assert.NotNull(dir);
-        var source = File.ReadAllText(Path.Combine(dir!.FullName, relative));
+        var source = TestSource();
         Assert.Single(Regex.Matches(source, Regex.Escape("\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\")")));
         Assert.Contains("[\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\"), .. arguments]", source);
         var hosted = nameof(HostedArm64) + "()";
@@ -657,5 +703,100 @@ public sealed class HostedArm64WslMitigationContractTests
         Assert.Contains("[switch] $DryRun", script);
         Assert.Contains("[int] $SampleSeconds", script);
         Assert.EndsWith("exit 0", script.TrimEnd());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=ARM64")]
+    [InlineData("GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=self-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=ARM64")]
+    [InlineData("GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=X64;PROCESSOR_ARCHITECTURE=ARM64")]
+    [InlineData("GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=AMD64")]
+    public async Task LauncherDisablingRefusesEverythingButAHostedArm64RunnerBeforeAnyAction(string variables)
+    {
+        foreach (var shell in new[] { "pwsh", "powershell.exe" })
+        {
+            using var dir = new TempDir();
+
+            var result = await RunDisableAsync(dir, shell, variables, "-SampleSeconds", "0");
+
+            AssertAllowlisted(result);
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(["WslLauncher; Skipped=NotHostedArm64"], result.Lines);
+        }
+    }
+
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=ARM64", true)]
+    public async Task LauncherDryRunReportsTheHostDecisionAndOnlyLists(string variables, bool hosted)
+    {
+        using var dir = new TempDir();
+
+        var result = await RunDisableAsync(dir, "pwsh", variables, "-SampleSeconds", "0", "-DryRun");
+
+        AssertAllowlisted(result);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal($"WslLauncher; DryRun=True; SampleSeconds=0; HostedArm64={hosted}", result.Lines[0]);
+        Assert.DoesNotContain(result.Lines, line => Regex.IsMatch(line, "Skipped=|DisabledService=|DisabledTask=|Stopped="));
+    }
+
+    [Fact]
+    public async Task EveryLauncherMutationFollowsTheHostGuard()
+    {
+        using var dir = new TempDir();
+        var copy = Path.Combine(dir.Path, "launcher-copy.ps1");
+        File.WriteAllText(copy, Script());
+        var harness = Path.Combine(dir.Path, "guard-harness.ps1");
+        File.WriteAllText(harness,
+            $$"""
+            param([string] $Path)
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null; $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($Path, [ref]$tokens, [ref]$errors)
+            if ($errors.Count -gt 0) { 'ParseErrors'; exit 2 }
+            $guards = @($ast.EndBlock.Statements | Where-Object {
+                $_ -is [System.Management.Automation.Language.IfStatementAst] -and $_.Clauses.Count -eq 1 -and -not $_.ElseClause -and
+                $_.Clauses[0].Item1.Extent.Text -ceq '-not $DryRun -and -not $hosted' -and
+                ((@($_.Clauses[0].Item2.Statements) | ForEach-Object { $_.Extent.Text }) -join '|') -ceq "Emit 'WslLauncher; Skipped=NotHostedArm64'|exit 0" })
+            "Guards=$($guards.Count)"
+            if ($guards.Count -ne 1) { exit 0 }
+            $end = $guards[0].Extent.EndOffset
+            $functions = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true) | ForEach-Object { $_.Name })
+            $mutators = @({{PsList(launcherMutators)}})
+            $readers = @({{PsList(launcherReaders)}})
+            foreach ($c in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                $name = $c.GetCommandName()
+                if (-not $name -or $functions -contains $name -or $readers -contains $name) { continue }
+                if ($mutators -notcontains $name) { "Unshadowed=$name"; continue }
+                $inFunction = $false
+                for ($n = $c.Parent; $n; $n = $n.Parent) { if ($n -is [System.Management.Automation.Language.FunctionDefinitionAst]) { $inFunction = $true } }
+                "Mutator=$name; AfterGuard=$($c.Extent.StartOffset -gt $end -and -not $inFunction)"
+            }
+            """);
+
+        var result = await RunAsync("powershell.exe", null, "-File", harness, "-Path", copy);
+
+        Assert.True(result.Error.Length == 0, result.Error);
+        Assert.Equal(
+            [
+                "Guards=1",
+                "Mutator=Stop-Service; AfterGuard=True",
+                "Mutator=Set-Service; AfterGuard=True",
+                "Mutator=Disable-ScheduledTask; AfterGuard=True",
+                "Mutator=Stop-Process; AfterGuard=True",
+            ],
+            result.Lines);
+
+        static string Guard(string text) => Regex.Match(text, @"function Test-HostedArm64 \{\r?\n[\s\S]*?\r?\n\}").Value;
+        Assert.NotEmpty(Guard(Script()));
+        Assert.Equal(Guard(Tool("Register-WslIfeoStub.ps1")), Guard(Script()));
+    }
+
+    [Fact]
+    public void EveryLauncherRunGoesThroughTheShadowHelper()
+    {
+        var source = TestSource();
+        Assert.Single(Regex.Matches(source, Regex.Escape("ToolPath(\"Disable-HostedWslLaunchers.ps1\")")));
+        Assert.Contains("[\"-File\", harness, \"-Script\", ToolPath(\"Disable-HostedWslLaunchers.ps1\"), .. arguments]", source);
     }
 }
