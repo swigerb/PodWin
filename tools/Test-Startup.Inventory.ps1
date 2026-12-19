@@ -184,6 +184,37 @@ function Assert-FilterStep($List, $Filter, $Count, [string] $Query, [string] $Co
     if ($rowMs -gt 1000) { throw "Filtering '$Query' took $rowMs ms to show its first row (limit 1000 ms)." }
 }
 
+# Read-only diagnostic sample of the refresh-retention geometry. It never waits, retries or throws, so it cannot change the verdict.
+function Get-RefreshRetentionGeometry(
+        [string] $Point, [string] $ListId, [string] $RowText, [string] $RowAutomationId) {
+    try {
+        $title = By-Id 'PageTitle'
+        $status = if ($title) { [string]$title.Current.ItemStatus } else { '' }
+        $list = By-Id $ListId
+        $row = if ($list -and $RowAutomationId) { By-Id $RowAutomationId }
+        if (-not $row -and $list) { $row = Find-RowByText $list $RowText }
+        $rect = {
+            param($Element)
+            if (-not $Element) { return 'none' }
+            $bounds = $Element.Current.BoundingRectangle
+            '{0:0.##},{1:0.##} {2:0.##}x{3:0.##}' -f $bounds.Left, $bounds.Top, $bounds.Width, $bounds.Height
+        }
+        $number = { param($Value) if ($null -eq $Value) { 'n/a' } else { ([double]$Value).ToString('0.##', [Globalization.CultureInfo]::InvariantCulture) } }
+        $viewport = Get-InventoryViewport $status $ListId
+        $scrolls = $status.IndexOf(';Scrolls=', [StringComparison]::Ordinal)
+        $scrollText = if ($scrolls -ge 0) { $status.Substring($scrolls + 9) } else { '' }
+        if ($scrollText.Length -gt 260) { $scrollText = $scrollText.Substring(0, 260) }
+        $focused = try { Format-FocusedElementFailureDetails ([System.Windows.Automation.AutomationElement]::FocusedElement) } catch { 'unavailable' }
+        'RefreshGeometry[{0}]: Offset={1}; Extent={2}; ViewportDip={3}; Row={4}; List={5}; Focused={6}; Scrolls={7}' -f
+            $Point, (& $number (Get-InventoryOffset $status $ListId)), (& $number (Get-InventoryExtentHeight $status $ListId)),
+            $(if ($viewport) { & $number $viewport.Height } else { 'n/a' }),
+            (& $rect $row), (& $rect $list), $focused, $scrollText
+    }
+    catch {
+        "RefreshGeometry[$Point]: unavailable ($($_.Exception.GetType().Name))"
+    }
+}
+
 function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $RowPattern, [scriptblock] $FindRefresh,
         [int] $Calls, [string] $Trace, [string] $SelectionAutomationId, [string] $ReadyText,
         [switch] $FocusRefreshButton) {
@@ -225,6 +256,10 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     else {
         Wait-ForStableOffset $ListId
     }
+    $geometry = [System.Collections.Generic.List[string]]::new()
+    if ($clippedRefreshAnchor) {
+        $geometry.Add((Get-RefreshRetentionGeometry 'a-anchor-captured' $ListId $rowText $rowAutomationId))
+    }
 
     $refresh = Wait-ForUi { $element = & $FindRefresh; if ($element -and $element.Current.IsEnabled) { $element } } "$Label refresh button"
     if ($refresh.GetSupportedPatterns() -contains [System.Windows.Automation.ScrollItemPattern]::Pattern) {
@@ -250,6 +285,9 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         else {
             $null = Wait-ForUi { Visible-Name $ReadyText } "$Label count '$ReadyText'"
         }
+    }
+    if ($clippedRefreshAnchor) {
+        $geometry.Add((Get-RefreshRetentionGeometry 'b-refresh-finished' $ListId $rowText $rowAutomationId))
     }
 
     try {
@@ -280,8 +318,14 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
     }
     $current = $retainedState.Row
     $selected = $retainedState.Selected
+    if ($clippedRefreshAnchor) {
+        $geometry.Add((Get-RefreshRetentionGeometry 'c-offset-settled' $ListId $rowText $rowAutomationId))
+    }
     $focusOk = Test-FocusOnRow $rowText
     $selectionVisible = -not $SelectionAutomationId -or [bool](By-Id $SelectionAutomationId)
+    if ($clippedRefreshAnchor) {
+        $geometry.Add((Get-RefreshRetentionGeometry 'd-assertion' $ListId $rowText $rowAutomationId))
+    }
     # Account for WinUI's single-precision offset storage while enforcing the user's visible retention tolerance.
     $offsetDelta = if ($null -ne $actual -and $null -ne $expected) {
         [Math]::Abs($actual - $expected)
@@ -292,7 +336,20 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $focusedDetails = Format-FocusedElementFailureDetails $focused -IncludeControlType
         [Console]::Error.WriteLine("$Label retention failed; Expected offset=$expected; Actual offset=$actual; Row=$rowText; Selected=$selected; SelectionMarkerVisible=$selectionVisible")
         [Console]::Error.WriteLine("RefreshRetentionFailed; Label=$Label; Focused=$focusedDetails; FocusOnRow=$focusOk")
-        throw "$Label unchanged refresh lost scroll offset, focus, or selection."
+        $traceText = ''
+        if ($clippedRefreshAnchor) {
+            # Verdict is already decided; these samples only show whether the offset is still moving.
+            for ($extra = 1; $extra -le 5; $extra++) {
+                Start-Sleep -Milliseconds 400
+                $geometry.Add((Get-RefreshRetentionGeometry "e$extra-after-failure" $ListId $rowText $rowAutomationId))
+            }
+            $traceText = ' Geometry trace: ' + ($geometry -join ' | ')
+            [Console]::Error.WriteLine("RefreshRetentionGeometry; Label=$Label;$traceText")
+        }
+        throw "$Label unchanged refresh lost scroll offset, focus, or selection.$traceText"
+    }
+    if ($clippedRefreshAnchor) {
+        Write-Host "MEASURED: $Label refresh geometry trace: $($geometry -join ' | ')"
     }
     Write-Host "PASS: $Label unchanged refresh kept offset=$actual, focus and selection on $rowText."
 }
