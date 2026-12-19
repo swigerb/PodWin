@@ -126,6 +126,14 @@ public sealed partial class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $TimeoutSeconds = 1
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
+            $realWaitVisiblePageContent = ${function:Wait-VisiblePageContent}
+            function Wait-VisiblePageContent([string] $Destination, [string] $Sentinel, [string] $Description) {
+                & $realWaitVisiblePageContent $Destination $Sentinel $Description -Clock { $script:now }
+            }
             $script:phase = 'runtime page readiness'
             function Assert-Running { }
             function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
@@ -226,9 +234,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:elements['ContainersPageReady'] =
                 Element 'ContainersPageReady' $false 110 10 80 20
             $script:scrollCalls = 0
-            $cardTimer = [System.Diagnostics.Stopwatch]::StartNew()
+            $cardStart = $script:now
             $cardResult = Wait-VisiblePageContent 'Containers' 'ContainersPageReady' 'Containers card runtime probe'
-            $cardElapsedMilliseconds = $cardTimer.ElapsedMilliseconds
+            $cardElapsedMilliseconds = [int64] ($script:now - $cardStart).TotalMilliseconds
 
             $script:elements['ContainersConnectSession'] =
                 Element 'ContainersConnectSession' $true 10 20 80 20
@@ -570,6 +578,10 @@ public sealed partial class NativeSmokeRuntimeTests
             """
             Add-Type -AssemblyName WindowsBase
             $TimeoutSeconds = 1
+            $script:now = [DateTime]::Parse('2026-01-01T00:00:00Z').ToUniversalTime()
+            function Start-Sleep([int] $Milliseconds) {
+                $script:now = $script:now.AddMilliseconds($Milliseconds)
+            }
             function Assert-Running { }
             function Scroll-ElementIntoView($Element, [string] $Description) { }
             function Test-RectInside([System.Windows.Rect] $Inner, [System.Windows.Rect] $Outer) {
@@ -596,7 +608,8 @@ public sealed partial class NativeSmokeRuntimeTests
                 $script:sentinelReads++
                 if ($script:sentinelReads -eq 1) { $stale } else { $fresh }
             }
-            $result = Wait-VisiblePageContent 'Environment' 'EnvironmentPageReady' 'reacquire probe'
+            $result = Wait-VisiblePageContent 'Environment' 'EnvironmentPageReady' 'reacquire probe' `
+                -Clock { $script:now }
             [pscustomobject]@{ SameAsFresh = [object]::ReferenceEquals($result, $fresh) } |
                 ConvertTo-Json -Compress
             """);
