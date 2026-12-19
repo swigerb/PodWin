@@ -34,6 +34,18 @@ public sealed class HostedArm64WslMitigationContractTests
 
     private static string PsList(IEnumerable<string> names) => string.Join(", ", names.Select(name => "'" + name + "'"));
 
+    // On ARM64, Windows sets a child's PROCESSOR_ARCHITECTURE from the child's real architecture and ignores the
+    // environment block, so every harness pins it inside the child before running the script and fails if it cannot.
+    private const string architecturePin =
+        """
+        $env:PROCESSOR_ARCHITEW6432 = $null
+        $env:PROCESSOR_ARCHITECTURE = $Pin
+        if ($env:PROCESSOR_ARCHITECTURE -cne $Pin -or $null -ne $env:PROCESSOR_ARCHITEW6432) { Write-Host 'ARCHITECTURE-PIN-FAILED'; exit 76 }
+        """;
+
+    private static readonly string wow64PowerShell =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.SystemX86), "WindowsPowerShell", "v1.0", "powershell.exe");
+
     private static Dictionary<string, string> Variables(string variables)
     {
         var environment = variables.Split(';', StringSplitOptions.RemoveEmptyEntries)
@@ -146,16 +158,34 @@ public sealed class HostedArm64WslMitigationContractTests
     // Every Register-WslIfeoStub.ps1 run goes through here. A directory named like the stub occupies every place the
     // stub could be written (the private root, which is also the working directory, TEMP and TMP), so compiling it,
     // and therefore writing the IFEO Debugger and stopping wsl, is impossible even if a guard under test regressed.
-    private static Task<ScriptResult> RunRegisterAsync(TempDir root, IReadOnlyDictionary<string, string>? environment, params string[] arguments)
+    // The architecture-pinning wrapper lives in a separate directory so the root holds only the collision entry.
+    private static Task<ScriptResult> RunRegisterAsync(TempDir root, IReadOnlyDictionary<string, string>? environment, params string[] arguments) =>
+        RunRegisterAsAsync(root, "powershell.exe", environment, PinnedArchitecture(environment), arguments);
+
+    private static async Task<ScriptResult> RunRegisterAsAsync(TempDir root, string shell, IReadOnlyDictionary<string, string>? environment, string pin, params string[] arguments)
     {
         Directory.CreateDirectory(Path.Combine(root.Path, stubName));
+        using var harnessDir = new TempDir();
+        var wrapper = Path.Combine(harnessDir.Path, "register-harness.ps1");
+        File.WriteAllText(wrapper,
+            $$"""
+            param([string] $Script, [string] $Pin, [string] $StubDirectory, [int] $PostSampleSeconds, [switch] $DryRun)
+            {{architecturePin}}
+            $forward = @{} + $PSBoundParameters
+            $forward.Remove('Script'); $forward.Remove('Pin')
+            & $Script @forward
+            exit $LASTEXITCODE
+            """);
         var isolated = new Dictionary<string, string>(environment ?? new Dictionary<string, string>())
         {
             ["TEMP"] = root.Path,
             ["TMP"] = root.Path,
         };
-        return RunInAsync(root.Path, "powershell.exe", isolated, ["-File", ToolPath("Register-WslIfeoStub.ps1"), .. arguments]);
+        return await RunInAsync(root.Path, shell, isolated, ["-File", wrapper, "-Script", ToolPath("Register-WslIfeoStub.ps1"), "-Pin", pin, .. arguments]);
     }
+
+    private static string PinnedArchitecture(IReadOnlyDictionary<string, string>? environment) =>
+        environment?.GetValueOrDefault("PROCESSOR_ARCHITECTURE") ?? "AMD64";
 
     private static void AssertOnlyTheCollisionEntry(TempDir root) =>
         Assert.Equal([Path.Combine(root.Path, stubName)], Directory.GetFileSystemEntries(root.Path));
@@ -163,19 +193,23 @@ public sealed class HostedArm64WslMitigationContractTests
     // Every Disable-HostedWslLaunchers.ps1 run goes through here. Each launcherMutators command is shadowed by a global
     // function that prints a non-allowlisted marker and exits 75, so even a regressed host guard cannot stop or disable a
     // WSL service, task or process on the machine running the tests.
-    private static Task<ScriptResult> RunDisableAsync(TempDir root, string shell, string variables, params string[] arguments)
+    private static Task<ScriptResult> RunDisableAsync(TempDir root, string shell, string variables, params string[] arguments) =>
+        RunDisableAsAsync(root, shell, variables, PinnedArchitecture(Variables(variables)), arguments);
+
+    private static Task<ScriptResult> RunDisableAsAsync(TempDir root, string shell, string variables, string pin, params string[] arguments)
     {
         var harness = Path.Combine(root.Path, "launcher-harness.ps1");
         File.WriteAllText(harness,
             $$"""
-            param([string] $Script, [int] $SampleSeconds, [switch] $DryRun)
+            param([string] $Script, [string] $Pin, [int] $SampleSeconds, [switch] $DryRun)
+            {{architecturePin}}
             foreach ($name in @({{PsList(launcherMutators)}})) {
                 Microsoft.PowerShell.Management\Set-Item -LiteralPath "function:global:$name" -Value { Write-Host 'BLOCKED-MUTATION'; exit 75 }
             }
             & $Script -SampleSeconds $SampleSeconds -DryRun:$DryRun
             exit $LASTEXITCODE
             """);
-        return RunInAsync(root.Path, shell, Variables(variables), ["-File", harness, "-Script", ToolPath("Disable-HostedWslLaunchers.ps1"), .. arguments]);
+        return RunInAsync(root.Path, shell, Variables(variables), ["-File", harness, "-Script", ToolPath("Disable-HostedWslLaunchers.ps1"), "-Pin", pin, .. arguments]);
     }
 
     private static string TestSource()
@@ -529,12 +563,31 @@ public sealed class HostedArm64WslMitigationContractTests
         Assert.Contains("-PropertyType String -Force -ErrorAction Stop", script);
     }
 
+    [Theory]
+    [InlineData("powershell.exe", "")]
+    [InlineData("wow64", ";PROCESSOR_ARCHITEW6432=ARM64")]
+    public async Task RegistrationFollowsTheInProcessArchitectureNotTheEnvironmentBlock(string shell, string extra)
+    {
+        using var dir = new TempDir();
+        var environment = Variables("GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=ARM64" + extra);
+
+        var result = await RunRegisterAsAsync(dir, shell == "wow64" ? wow64PowerShell : shell, environment, "AMD64",
+            "-StubDirectory", dir.Path, "-PostSampleSeconds", "0");
+
+        AssertAllowlisted(result);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(["WslIfeo; DryRun=False; PostSampleSeconds=0; HostedArm64=False", "WslIfeo; Skipped=NotHostedArm64"], result.Lines);
+        AssertOnlyTheCollisionEntry(dir);
+    }
+
     [Fact]
     public void EveryRegistrationRunGoesThroughTheCollisionHelper()
     {
         var source = TestSource();
-        Assert.Single(Regex.Matches(source, Regex.Escape("\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\")")));
-        Assert.Contains("[\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\"), .. arguments]", source);
+        Assert.Single(Regex.Matches(source, Regex.Escape("\"-Script\", ToolPath(\"Register-WslIfeoStub.ps1\")")));
+        Assert.DoesNotMatch(Regex.Escape("\"-File\", ToolPath(\"Register-WslIfeoStub.ps1\")"), source);
+        Assert.Contains("[\"-File\", wrapper, \"-Script\", ToolPath(\"Register-WslIfeoStub.ps1\"), \"-Pin\", pin, .. arguments]", source);
+        Assert.Contains("var wrapper = Path.Combine(harnessDir.Path, \"register-harness.ps1\");", source);
         var hosted = nameof(HostedArm64) + "()";
         var uses = source.Split('\n').Where(l => l.Contains(hosted, StringComparison.Ordinal)
             && !l.Contains("private static Dictionary<string, string> " + hosted, StringComparison.Ordinal)).ToList();
@@ -792,11 +845,43 @@ public sealed class HostedArm64WslMitigationContractTests
         Assert.Equal(Guard(Tool("Register-WslIfeoStub.ps1")), Guard(Script()));
     }
 
+    [Theory]
+    [InlineData("pwsh", "")]
+    [InlineData("powershell.exe", "")]
+    [InlineData("wow64", ";PROCESSOR_ARCHITEW6432=ARM64")]
+    public async Task LauncherDisablingFollowsTheInProcessArchitectureNotTheEnvironmentBlock(string shell, string extra)
+    {
+        using var dir = new TempDir();
+
+        var result = await RunDisableAsAsync(dir, shell == "wow64" ? wow64PowerShell : shell,
+            "GITHUB_ACTIONS=true;RUNNER_ENVIRONMENT=github-hosted;RUNNER_ARCH=ARM64;PROCESSOR_ARCHITECTURE=ARM64" + extra, "AMD64",
+            "-SampleSeconds", "0");
+
+        AssertAllowlisted(result);
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal(["WslLauncher; Skipped=NotHostedArm64"], result.Lines);
+    }
+
+    [Fact]
+    public void EveryHarnessPinsTheArchitectureInProcessAndChecksThePin()
+    {
+        Assert.Equal(
+            [
+                "$env:PROCESSOR_ARCHITEW6432 = $null",
+                "$env:PROCESSOR_ARCHITECTURE = $Pin",
+                "if ($env:PROCESSOR_ARCHITECTURE -cne $Pin -or $null -ne $env:PROCESSOR_ARCHITEW6432) { Write-Host 'ARCHITECTURE-PIN-FAILED'; exit 76 }",
+            ],
+            architecturePin.Split('\n').Select(line => line.TrimEnd('\r')));
+        var source = TestSource();
+        Assert.Equal(2, Regex.Count(source, Regex.Escape("{{" + nameof(architecturePin) + "}}")));
+        Assert.Equal(2, Regex.Count(source, Regex.Escape("\"-Pin\", pin, .. arguments]")));
+    }
+
     [Fact]
     public void EveryLauncherRunGoesThroughTheShadowHelper()
     {
         var source = TestSource();
         Assert.Single(Regex.Matches(source, Regex.Escape("ToolPath(\"Disable-HostedWslLaunchers.ps1\")")));
-        Assert.Contains("[\"-File\", harness, \"-Script\", ToolPath(\"Disable-HostedWslLaunchers.ps1\"), .. arguments]", source);
+        Assert.Contains("[\"-File\", harness, \"-Script\", ToolPath(\"Disable-HostedWslLaunchers.ps1\"), \"-Pin\", pin, .. arguments]", source);
     }
 }
