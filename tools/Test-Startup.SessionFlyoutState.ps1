@@ -75,16 +75,19 @@ function Assert-SessionFlyoutCapability(
     $expectedBadgeName = (Get-ExpectedUiText (
         Get-ResourceValue 'SessionCapabilityBadgeName')) -f $Badge, $Capability
     $observedBadge = Wait-ForUi {
+        Open-SessionFlyout
         $element = By-Id 'SessionFlyoutStatusBadge'
         if ($element -and $element.Current.Name -ceq $expectedBadgeName) { $element }
     } "$Description accessible badge"
     $capabilityPill = Wait-ForUi {
+        Open-SessionFlyout
         $element = By-Id 'SessionCapabilityText'
         if ($element -and $element.Current.Name -ceq $Capability) { $element }
     } "$Description capability pill"
     Assert-VisibleBounds $capabilityPill $window.Current.BoundingRectangle "$Description capability pill"
     if ($Guidance) {
         $guidanceText = Wait-ForUi {
+            Open-SessionFlyout
             $element = By-Id 'SessionFlyoutGuidance'
             if ($element -and $element.Current.Name -ceq $Guidance) { $element }
         } "$Description guidance"

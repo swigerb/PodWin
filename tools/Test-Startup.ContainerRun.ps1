@@ -14,7 +14,16 @@
         $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
     })[0]
     if (-not $more) { throw "The $repository row did not expose its More button." }
-    $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # A hosted-runner window can light-dismiss the menu, so reopen it (at most 3 attempts) while the item is absent.
+    $runItem = $null
+    for ($attempt = 1; $attempt -le 3 -and -not $runItem; $attempt++) {
+        $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $menuDeadline = [DateTime]::UtcNow.AddSeconds(5)
+        do {
+            $runItem = By-IdPrefix 'ImageRunAction_'
+            if (-not $runItem) { Start-Sleep -Milliseconds 200 }
+        } while (-not $runItem -and [DateTime]::UtcNow -lt $menuDeadline)
+    }
     Invoke-Button 'ImageRunAction_' -Prefix -Popup
     $null = Wait-ForUi { By-Id 'ContainerRunDialog' } 'the Run image form'
 }

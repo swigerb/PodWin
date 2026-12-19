@@ -211,6 +211,54 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(["$phase = 'confirmed fake inventory'", "Open-SessionFlyout"], statements);
     }
 
+    private static string CodeOnly(string harness, string function)
+    {
+        var text = harness.ReplaceLineEndings("\n");
+        var start = text.IndexOf($"function {function}", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var end = text.IndexOf("\nfunction ", start + 1, StringComparison.Ordinal);
+        var body = end < 0 ? text[start..] : text[start..end];
+        return string.Join('\n', body.Split('\n').Where(line => !line.TrimStart().StartsWith('#')));
+    }
+
+    [Fact]
+    public void ContainerRunReopensTheRowMenuBeforeInvokingTheRunAction()
+    {
+        var body = CodeOnly(HarnessSource.ReadSource(), "Open-ContainerRunDialog");
+        var loop = body.IndexOf(
+            "for ($attempt = 1; $attempt -le 3 -and -not $runItem; $attempt++) {", StringComparison.Ordinal);
+        var open = body.IndexOf(
+            "$more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()",
+            StringComparison.Ordinal);
+        var probe = body.IndexOf("$runItem = By-IdPrefix 'ImageRunAction_'", StringComparison.Ordinal);
+        var invoke = body.IndexOf("Invoke-Button 'ImageRunAction_' -Prefix -Popup", StringComparison.Ordinal);
+
+        Assert.True(loop >= 0, "The bounded reopen loop is missing.");
+        Assert.True(loop < open && open < probe && probe < invoke, "The reopen must precede the run-action invoke.");
+        Assert.Equal(open, body.LastIndexOf(
+            "$more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()",
+            StringComparison.Ordinal));
+        Assert.EndsWith("}", body[..invoke].TrimEnd());
+        Assert.DoesNotContain("while ($true)", body, StringComparison.Ordinal);
+        Assert.Contains("$menuDeadline = [DateTime]::UtcNow.AddSeconds(5)", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "} while (-not $runItem -and [DateTime]::UtcNow -lt $menuDeadline)", body, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("SessionFlyoutStatusBadge")]
+    [InlineData("SessionCapabilityText")]
+    [InlineData("SessionFlyoutGuidance")]
+    public void SessionFlyoutCapabilityWaitsReopenTheFlyoutOnEveryProbe(string id)
+    {
+        var body = CodeOnly(HarnessSource.ReadSource(), "Assert-SessionFlyoutCapability");
+        Assert.Matches(
+            $@"Wait-ForUi \{{\n\s*Open-SessionFlyout\n\s*\$element = By-Id '{id}'\n",
+            body);
+        Assert.StartsWith("function Assert-SessionFlyoutCapability(", body, StringComparison.Ordinal);
+        Assert.Contains("\n    Open-SessionFlyout\n", body, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void SessionPickerHarnessNeverDiscoversWhileOpeningTheFlyout()
     {
