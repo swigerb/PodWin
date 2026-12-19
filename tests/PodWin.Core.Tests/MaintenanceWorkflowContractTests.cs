@@ -172,7 +172,7 @@ public sealed class MaintenanceWorkflowContractTests
             "-RetainedStorage", "-UpdateRestart", "-UpdateRestartFailure",
             "-AgentSandboxKill", "-AgentOperationConsent", "-OwnedSession",
             "-OwnedStartFailure", "-ImagePull", "-Volumes", "-CloseWithDialog",
-            "-UnknownArchitecture", "-SandboxDestinations", "-ContainerRun"
+            "-UnknownArchitecture", "-SandboxDestinations", "-ImageLoad", "-ContainerRun"
         };
         var actualScenarios = Regex.Matches(
                 list.Groups["body"].Value,

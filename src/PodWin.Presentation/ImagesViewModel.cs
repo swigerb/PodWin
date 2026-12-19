@@ -23,6 +23,8 @@ public sealed partial class ImagesViewModel : ObservableObject
         this.strings = strings;
         Pull = new ImagePullViewModel(strings, timeProvider);
         Pull.PropertyChanged += OnPullPropertyChanged;
+        Load = new ImageLoadViewModel(strings);
+        Load.PropertyChanged += OnLoadPropertyChanged;
         this.inventory = inventory;
         if (inventory is not null)
         {
@@ -34,6 +36,7 @@ public sealed partial class ImagesViewModel : ObservableObject
     }
 
     public ImagePullViewModel Pull { get; }
+    public ImageLoadViewModel Load { get; }
     public IReadOnlyList<ImageListItem>? InventoryItems => images;
 
     [ObservableProperty]
@@ -118,11 +121,11 @@ public sealed partial class ImagesViewModel : ObservableObject
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
     public bool IsStatusVisible =>
-        !Pull.IsOutcomeBannerVisible &&
+        !Pull.IsOutcomeBannerVisible && !Load.IsOutcomeBannerVisible &&
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
-    public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling;
-    public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
+    public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
+    public bool IsPullInventoryStatusVisible => IsStatusVisible && (Pull.IsPulling || Load.IsLoading);
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.
@@ -187,7 +190,10 @@ public sealed partial class ImagesViewModel : ObservableObject
         containerSnapshot = containers;
         this.capturedAt = rows is null ? null : capturedAt;
         if (rows is null)
+        {
             Pull.ResetIfIdle();
+            Load.ResetIfIdle();
+        }
         else
             Pull.NoteInventory(capturedAt);
         var counts = rows is null ? null : ImageUsage.CountContainers(rows, containers);
@@ -491,6 +497,17 @@ public sealed partial class ImagesViewModel : ObservableObject
         }
     }
 
+    private void OnLoadPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(ImageLoadViewModel.IsLoading) or
+            nameof(ImageLoadViewModel.IsOutcomeBannerVisible))
+        {
+            OnPropertyChanged(nameof(IsStatusVisible));
+            OnPropertyChanged(nameof(IsToolbarStatusVisible));
+            OnPropertyChanged(nameof(IsPullInventoryStatusVisible));
+        }
+    }
+
     private void OnInventoryPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ContainersViewModel.InventoryState) or nameof(ContainersViewModel.StaleReason))
@@ -513,6 +530,9 @@ public sealed partial class ImagesViewModel : ObservableObject
         ContainerInventoryState.Failed or ContainerInventoryState.Stale
             when inventory?.StaleReason == InventoryStaleReason.ImagePull =>
             strings.GetString("ImagesStaleAfterPull"),
+        ContainerInventoryState.Failed or ContainerInventoryState.Stale
+            when inventory?.StaleReason == InventoryStaleReason.ImageLoad =>
+            strings.GetString("ImagesStaleAfterLoad"),
         ContainerInventoryState.Failed => strings.GetString("ImagesReadFailed"),
         ContainerInventoryState.Stale => strings.GetString("ImagesReadStale"),
         ContainerInventoryState.Ready => images is null

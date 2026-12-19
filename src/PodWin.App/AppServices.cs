@@ -74,6 +74,8 @@ internal static partial class AppServices
         services.AddSingleton<ISettingsStore>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IPrivateStorageRepairer>(NativeSmokeRuntime.Instance);
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
+        services.AddSingleton(NativeSmokeRuntime.CreateImageArchivePicker());
+        services.AddSingleton(NativeSmokeRuntime.Instance.CreateImageLoadStaging());
         services.AddSingleton<ISdkPrerequisiteProbe, NativeSmokeSdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild);
         services.AddSingleton(provider => new NativeRuntimeObserver(

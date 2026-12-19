@@ -173,6 +173,8 @@ Drives the shipped Images pull journey against the owned-session fixture (it reu
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
 the second attempt and requires the completion status, the exact fake dispatch (owned:image-pull), and, after the Refresh the status asks for, the synthetic pulled image
 on screen inside the inventory list. It then pulls a synthetic failing reference (owned:image-pull-fail) and requires the single shell Operation failed notice with the exact failure message, no page failure banner, and no completion text, then pulls a synthetic cancelable reference, invokes Cancel pull, and requires the exact cancellation status (owned:image-pull-cancel). After a final Refresh neither reference may be listed. The owner is released by the normal-close consent. Fake-only; it never touches real WSL or a registry.
+.PARAMETER ImageLoad
+Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load. Fake-only.
 .PARAMETER Volumes
 Launches --native-smoke-volumes, a fixture that never fails an inventory read
 and can run alone or with -MinimumSize or -Maximize. It connects to the fake session, opens Volumes, proves
@@ -329,6 +331,7 @@ param(
     [switch] $CloseDialogFast,
     [switch] $ImagePull,
     [switch] $ImageTag,
+    [switch] $ImageLoad,
     [switch] $Volumes,
     [switch] $ImageRemove,
     [switch] $ImagePrune,
@@ -981,6 +984,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Images.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ImageLoad.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.WindowPointer.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.CrashPreviewGuide.ps1')
@@ -1194,6 +1199,7 @@ try {
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
     if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
+    if ($resolvedScenario -eq 'ImageLoad') { $startInfo.Arguments = '--native-smoke-image-load' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
     if ($AgentSandboxKill) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-kill' }
     if ($AgentSandboxMcpEnable) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-mcp-enable' }
@@ -1407,6 +1413,12 @@ try {
     if ($ImagePull) {
         $phase = 'owned image pull journey'
         Assert-ImagePullJourney
+        return
+    }
+
+    if ($resolvedScenario -eq 'ImageLoad') {
+        $phase = 'owned image load journey'
+        Assert-ImageLoadJourney
         return
     }
 
@@ -2327,7 +2339,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or
-                            $resolvedScenario -eq 'ImageTag' -or $LateTermination -or $ContainerRun) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'

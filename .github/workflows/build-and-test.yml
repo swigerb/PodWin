@@ -234,6 +234,7 @@ jobs:
               '-CloseWithDialog'
               '-UnknownArchitecture'
               '-SandboxDestinations'
+              '-ImageLoad'
               '-ContainerRun'
             )
             $scenarioResults = @()

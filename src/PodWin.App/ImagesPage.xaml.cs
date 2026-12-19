@@ -23,6 +23,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private readonly ImagesControlsCapState imagesControlsCap = new();
     public ImagesViewModel ViewModel { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
+    public bool ShowsImageLoad { get; private set; }
+    public static InfoBarSeverity LoadSeverity(ImageLoadViewOutcome outcome) => outcome switch
+    {
+        ImageLoadViewOutcome.Succeeded => InfoBarSeverity.Success,
+        ImageLoadViewOutcome.Canceled => InfoBarSeverity.Warning,
+        ImageLoadViewOutcome.Failed => InfoBarSeverity.Error,
+        _ => InfoBarSeverity.Informational,
+    };
     public static InfoBarSeverity OutcomeSeverity(ImagePullOutcome outcome) => outcome switch
     {
         ImagePullOutcome.Succeeded => InfoBarSeverity.Success,
@@ -64,6 +72,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         pages = (ShellPages)e.Parameter;
         ImageRowText.Use(pages.Strings);
         ShowsImagePull = pages.ChannelCapabilities.ShowsImagePull;
+        ShowsImageLoad = pages.ChannelCapabilities.ShowsImageLoad;
         ViewModel = pages.Main.Images;
         ViewModel.PropertyChanged += Images_PropertyChanged;
         ViewModel.Pull.PropertyChanged += Pull_PropertyChanged;
@@ -130,6 +139,38 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (args.Reason == InfoBarCloseReason.CloseButton)
             ViewModel.Pull.DismissOutcome();
     }
+    private void ImageLoadOutcome_Closed(InfoBar sender, InfoBarClosedEventArgs args)
+    {
+        if (args.Reason == InfoBarCloseReason.CloseButton)
+            ViewModel.Load.DismissOutcome();
+    }
+
+    // The picker, consent dialog and dispatch all live in pages.LoadImageAsync; this only drives progress and focus.
+    private async void Load_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ShowsImageLoad)
+            return;
+        var lifetime = pages.AppLifetimeToken;
+        pullFocus.Cancel();
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(200);
+        timer.Tick += (_, _) => ViewModel.Load.UpdateProgress();
+        timer.Start();
+        try
+        {
+            await pages.LoadImageAsync();
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            timer.Stop();
+        }
+        FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+    }
+
     public bool CanExecute => ViewModel?.CanRefresh == true;
     public Task ExecuteAsync() => pages.RefreshAsync();
     internal void FocusPaletteResult(ImageListItem image)

@@ -37,6 +37,40 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task NativeSmokeImageLoadRunsAloneAndRecordsCleanupForEveryPath()
+    {
+        var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.ImageLoadArgument, NativeSmokeRuntime.EventsArgument]));
+        Assert.StartsWith("The image-load native smoke scenario runs alone.", error.Message, StringComparison.Ordinal);
+
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.ImageLoadArgument]);
+        using var lease = fake.CreateNew(NativeSmokeRuntime.OwnedRequest);
+        using var owner = fake.Create(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedStoragePath);
+        owner.Start();
+        var load = Assert.IsAssignableFrom<IImageLoadOwner>(owner);
+        var picker = NativeSmokeRuntime.CreateImageArchivePicker();
+        var staging = fake.CreateImageLoadStaging();
+        var outcomes = new List<ImageLoadOutcome>();
+        using var cancel = new CancellationTokenSource();
+        foreach (var expected in new[] { ImageLoadOutcome.Succeeded, ImageLoadOutcome.Failed, ImageLoadOutcome.Canceled })
+        {
+            var pick = (await picker.PickAsync(default))!;
+            if (pick.FileName.EndsWith("cancel.tar", StringComparison.Ordinal))
+                cancel.CancelAfter(50);
+            var staged = await staging.StageAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
+            var result = await load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), cancel.Token);
+            staged.Staged.Cleanup();
+            outcomes.Add(result.Outcome);
+            Assert.Equal(expected, result.Outcome);
+        }
+
+        Assert.Equal(3, fake.Trace.Split(',').Count(e => e == "owned:image-load"));
+        Assert.Equal(3, fake.Trace.Split(',').Count(e => e == "owned:image-load-cleanup"));
+        Assert.Contains("owned:image-load-fail", fake.Trace, StringComparison.Ordinal);
+        Assert.Contains("owned:image-load-cancel", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NativeSmokeImageTagRunsAlone()
     {
         var error = Assert.Throws<ArgumentException>(() => NativeSmokeRuntime.FromArguments(

@@ -40,6 +40,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <AutoSuggestBox x:Name="ImagesSearch" x:Uid="ImagesSearch" VerticalAlignment="Center"
                                     AutomationProperties.AutomationId="ImagesSearch"
@@ -71,6 +72,12 @@
                             Click="Pull_Click">
                         <TextBlock Text="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}" />
                     </Button>
+                    <Button Grid.Column="4" x:Name="ImagesLoadOpenButton" x:Uid="ImagesLoadOpenButton"
+                            VerticalAlignment="Center"
+                            IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}"
+                            Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImageLoad, ViewModel.EmptyStateAction), Mode=OneWay}"
+                            AutomationProperties.AutomationId="ImagesLoadOpenButton"
+                            Click="Load_Click" />
                 </Grid>
                 <TextBlock x:Name="ImagesActionStatus"
                            AutomationProperties.AutomationId="ImagesActionStatus"
@@ -134,6 +141,45 @@
                                         Click="Refresh_Click" />
                             </InfoBar.ActionButton>
                         </InfoBar>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="ImagesLoadPanel" x:Uid="ImagesLoadSection"
+                        Style="{StaticResource PodWinCardStyle}"
+                        AutomationProperties.AutomationId="ImagesLoadSection"
+                        HorizontalAlignment="Stretch"
+                        Visibility="{x:Bind local:ImagesPage.ImagePullVisibility(ShowsImageLoad, ViewModel.Load.IsActivityVisible), Mode=OneWay}">
+                    <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                        <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                              Visibility="{x:Bind ViewModel.Load.IsLoading, Mode=OneWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{x:Bind ViewModel.Load.Status, Mode=OneWay}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       AutomationProperties.AutomationId="ImageLoadStatus"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <Button Grid.Column="1" x:Uid="ImageLoadCancel"
+                                    Command="{x:Bind ViewModel.Load.CancelCommand}"
+                                    AutomationProperties.AutomationId="ImageLoadCancel"
+                                    IsEnabled="{x:Bind ViewModel.Load.CanCancel, Mode=OneWay}" />
+                        </Grid>
+                        <ProgressBar x:Uid="ImageLoadBusy"
+                                     AutomationProperties.AutomationId="ImageLoadProgress"
+                                     IsIndeterminate="True"
+                                     Visibility="{x:Bind ViewModel.Load.IsLoading, Mode=OneWay}" />
+                        <InfoBar x:Uid="ImageLoadOutcome"
+                                 AutomationProperties.AutomationId="ImageLoadOutcome"
+                                 IsClosable="True"
+                                 Closed="ImageLoadOutcome_Closed"
+                                 IsOpen="{x:Bind ViewModel.Load.IsOutcomeBannerVisible, Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.Load.Status, Mode=OneWay}"
+                                 Severity="{x:Bind local:ImagesPage.LoadSeverity(ViewModel.Load.Outcome), Mode=OneWay}" />
+                        <InfoBar x:Uid="ImageLoadCleanupWarning"
+                                 AutomationProperties.AutomationId="ImageLoadCleanupWarning"
+                                 IsClosable="False" Severity="Warning"
+                                 IsOpen="{x:Bind ViewModel.Load.CleanupWarningVisible, Mode=OneWay}"
+                                 Message="{x:Bind ViewModel.Load.CleanupWarning, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
                 <Grid x:Name="ImagesInventoryToolbar" ColumnSpacing="{StaticResource PodWinSpaceLarge}"
