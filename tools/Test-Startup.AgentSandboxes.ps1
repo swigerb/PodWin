@@ -760,12 +760,13 @@ function Assert-AgentSandboxKillJourney {
     $detail = Wait-ForUiOptional { By-Id 'AgentSandboxesLastActionDetail' } 5000
     $expectedDetail = (Get-ResourceValue 'AgentSandboxesStopFailedDetail') -f `
         ([InvalidOperationException]::new().HResult)
-    $stillPresent = By-Id $failureId
+    $stillPresent = Wait-ForUiOptional { By-Id $failureId } 5000
     if (-not $failedAction -or -not $detailExpander -or -not $detail -or
         $detail.Current.Name -cne $expectedDetail -or
         $failedAction.Current.ItemStatus -cne 'Error' -or -not $stillPresent) {
+        $detailMatch = [bool]($detail -and $detail.Current.Name -ceq $expectedDetail)
         [Console]::Error.WriteLine(
-            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); Severity=$(if ($failedAction) { $failedAction.Current.ItemStatus } else { 'missing' }); DetailPresent=$([bool]$detail); CardPresent=$([bool]$stillPresent)")
+            "AgentSandboxKillStatusFailed; Step=Failure; ActionPresent=$([bool]$failedAction); Severity=$(if ($failedAction) { $failedAction.Current.ItemStatus } else { 'missing' }); DetailPresent=$([bool]$detail); DetailMatch=$detailMatch; CardPresent=$([bool]$stillPresent)")
         throw 'The synthetic stop failure did not show a human Error InfoBar with expandable raw detail while retaining its card.'
     }
     Assert-Calls 0 $failureTrace

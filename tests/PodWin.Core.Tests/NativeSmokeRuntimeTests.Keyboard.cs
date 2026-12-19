@@ -434,6 +434,12 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Read-ElementText $detail", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStateFailed;", journey, StringComparison.Ordinal);
         Assert.Contains("AgentSandboxKillStatusFailed;", journey, StringComparison.Ordinal);
+        Assert.Contains("$stillPresent = Wait-ForUiOptional { By-Id $failureId } 5000",
+            journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("$stillPresent = By-Id $failureId", journey, StringComparison.Ordinal);
+        Assert.Contains("$detailMatch = [bool]($detail -and $detail.Current.Name -ceq $expectedDetail)",
+            journey, StringComparison.Ordinal);
+        Assert.Contains("DetailMatch=$detailMatch;", journey, StringComparison.Ordinal);
         Assert.Contains("dispatched no Destroy", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("CopyId_Click", journey, StringComparison.Ordinal);
         Assert.DoesNotContain("Clipboard", journey, StringComparison.Ordinal);
