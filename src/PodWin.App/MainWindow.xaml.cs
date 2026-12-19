@@ -68,6 +68,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly ContainerResourceUsageViewModel resourceUsage;
     private readonly ContainerRunFlow containerRunFlow = new();
     private readonly IRunUiThread runUi;
+    private readonly IImageArchivePicker? imageArchivePicker;
+    private readonly IImageLoadStaging? imageLoadStaging;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -98,8 +100,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         , DirectStartup.DirectStartupRegistrationFacade startupRegistration
         , DirectStartup.IDirectStartupCommandProvider startupCommands
 #endif
+        , IImageArchivePicker? imageArchivePicker = null
+        , IImageLoadStaging? imageLoadStaging = null
         )
     {
+        this.imageLoadStaging = imageLoadStaging;
+#if PODWIN_UI_SMOKE
+        this.imageArchivePicker = imageArchivePicker;
+#else
+        this.imageArchivePicker = imageArchivePicker ?? new WindowImageArchivePicker(() => AppWindow.Id);
+#endif
         this.client = client;
         this.mutationRunner = mutationRunner;
         this.viewModel = viewModel;
@@ -188,6 +198,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         pages = pages with
         {
             InspectImageAsync = InspectImageAsync,
+            LoadImageAsync = LoadImageAsync,
             ResourceUsage = resourceUsage,
             ReadResourceUsageAsync = ReadResourceUsageAsync
         };
@@ -1208,6 +1219,57 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
             null, ContainerRunPostRun.NotAttempted);
+    }
+
+    private async Task LoadImageAsync()
+    {
+        await RunOperationAsync(async token =>
+        {
+            var model = viewModel.Images.Load;
+            var picker = imageArchivePicker;
+            if (!channelCapabilities.SupportsImageLoad || picker is null)
+                return;
+            var lifecycle = ownedSession.Lifecycle;
+            if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
+            {
+                model.ShowRefusal(model.UnavailableMessage);
+                return;
+            }
+            var target = lifecycle.Target;
+            if (await picker.PickAsync(token) is not { } pick)
+                return;
+            if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
+            {
+                model.ShowRefusal(model.TooLargeMessage);
+                return;
+            }
+            var request = new ImageLoadRequest(pick.Path, pick.FileName, pick.Length);
+            var dialog = new ContentDialog
+            {
+                XamlRoot = Root.XamlRoot,
+                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
+                Title = model.ConfirmationTitle,
+                Content = model.ConfirmationMessage(pick, target),
+                PrimaryButtonText = model.ConfirmButton,
+                CloseButtonText = model.CancelButton,
+                DefaultButton = ContentDialogButton.Close
+            };
+            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+                return;
+            token.ThrowIfCancellationRequested();
+            // Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused.
+            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
+                confirmed.Target != target || target != connectedSession)
+            {
+                model.ShowRefusal(model.StaleMessage);
+                return;
+            }
+            viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
+            viewModel.EnvironmentPage.ApplyInventory(
+                connectedSession, inventory, viewModel.Containers.InventoryState);
+            await model.RunAsync((progress, cancellation) =>
+                ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
+        }, validation: false);
     }
 
     private async Task PullImageAsync()

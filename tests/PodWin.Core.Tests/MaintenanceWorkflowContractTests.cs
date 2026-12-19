@@ -172,7 +172,7 @@ public sealed class MaintenanceWorkflowContractTests
             "-RetainedStorage", "-UpdateRestart", "-UpdateRestartFailure",
             "-AgentSandboxKill", "-AgentOperationConsent", "-OwnedSession",
             "-OwnedStartFailure", "-ImagePull", "-Volumes", "-CloseWithDialog",
-            "-UnknownArchitecture", "-SandboxDestinations", "-ContainerRun"
+            "-UnknownArchitecture", "-SandboxDestinations", "-ImageLoad", "-ContainerRun"
         };
         var actualScenarios = Regex.Matches(
                 list.Groups["body"].Value,
@@ -956,7 +956,7 @@ public sealed class MaintenanceWorkflowContractTests
                 @"(?m)^        timeout-minutes:[ \t]*(\d+)\r?$").Select(
             match => int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture))
             .ToArray();
-        Assert.True(stepTimeouts.Length == 2,
+        Assert.True(stepTimeouts.Length == 4,
             "The native-smoke step timeout contract must remain observable.");
         Assert.True(stepTimeouts.Sum() + setupAllowanceMinutes <= jobTimeout,
             "The native-smoke step timeout sum plus the 12-minute setup allowance " +

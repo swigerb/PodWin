@@ -549,7 +549,7 @@ public sealed class ArchiveStagerTests
         return opened;
     }
 
-    private static string NewWorkspace()
+    internal static string NewWorkspace()
     {
         var path = Path.Combine(
             Path.GetTempPath(),

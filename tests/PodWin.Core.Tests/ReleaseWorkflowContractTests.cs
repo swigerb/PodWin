@@ -209,7 +209,6 @@ public sealed class ReleaseWorkflowContractTests
         Assert.Contains("Store manifest identity", text, StringComparison.Ordinal);
         Assert.Contains("MightyB.PodWin", text, StringComparison.Ordinal);
         Assert.Contains("CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166", text, StringComparison.Ordinal);
-        Assert.Contains("9P48Q1CXZ8KH", text, StringComparison.Ordinal);
         Assert.Contains("mismatch: expected", text, StringComparison.Ordinal);
         Assert.Contains("if: github.event.repository.private == false", text, StringComparison.Ordinal);
         Assert.Contains("subject-path: artifacts/attestation/*", text, StringComparison.Ordinal);
@@ -217,15 +216,10 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
-    public void StoreProductValidationPatternMatchesThePublishWorkflow()
+    public void ReleaseDoesNotDependOnTheStorePublishWorkflow()
     {
-        // The validate step must use a single-quoted literal; a double-quoted one interpolates $arguments.
-        var literal = Regex.Match(Release(), @"\$publishWorkflow,\n\s*'((?:[^']|'')*)'\)").Groups[1];
-        Assert.True(literal.Success);
-        var pattern = literal.Value.Replace("''", "'", StringComparison.Ordinal);
-        var matches = Regex.Matches(WorkflowText.Load("store-publish.yml"), pattern);
-        Assert.Single(matches);
-        Assert.Equal("9P48Q1CXZ8KH", matches[0].Groups["id"].Value);
+        Assert.DoesNotContain("store-publish.yml", Release(), StringComparison.Ordinal);
+        Assert.DoesNotContain("publishWorkflow", Release(), StringComparison.Ordinal);
     }
 
     [Fact]

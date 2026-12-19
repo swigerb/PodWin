@@ -47,6 +47,7 @@ public sealed class HarnessParameterBindingTests
             Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
             Case("-ImagePull", "ImagePull"),
             Case("-ImageTag", "ImageTag"),
+            Case("-ImageLoad", "ImageLoad"),
             Case("-ImageRemove", "ImageRemove"),
             Case("-ImagePrune", "ImagePrune"),
             Case("-RetainedStorage", "RetainedStorage"),

@@ -63,7 +63,6 @@ public sealed class StoreBundleContractTests
         var build = Read(".github", "workflows", "build-and-test.yml");
         var prepare = Read("tools", "Prepare-StoreBundle.ps1");
         var upload = Read("tools", "New-StoreUpload.ps1");
-        var publish = Read(".github", "workflows", "store-publish.yml");
 
         AssertDualArchitectureStoreBuild(build);
         Assert.Contains("Expected only the gated x64 and ARM64 artifact directories.", prepare,
@@ -75,16 +74,6 @@ public sealed class StoreBundleContractTests
         Assert.Contains("Join-Path $inputPath \"$($package.Architecture).msix\"", prepare,
             StringComparison.Ordinal);
         AssertUploadPinsIdentityVersionAndArchitectures(upload);
-        Assert.Contains("New-StoreUpload re-gates the reserved identity and the x64 and ARM64 bundle.", publish,
-            StringComparison.Ordinal);
-        Assert.Contains("New-StoreUpload.ps1 -Bundle $bundle -Destination $regated", publish,
-            StringComparison.Ordinal);
-        Assert.Contains("workflow_dispatch:", publish, StringComparison.Ordinal);
-        Assert.Contains("environment: microsoft-store", publish, StringComparison.Ordinal);
-        Assert.Contains(".github/workflows/build-and-test.yml", publish, StringComparison.Ordinal);
-        Assert.Contains("name: store-msixbundle", publish, StringComparison.Ordinal);
-        Assert.Contains("$arguments = @('publish', $regated, '-id', '9P48Q1CXZ8KH', '--noCommit')", publish,
-            StringComparison.Ordinal);
     }
 
     [Fact]

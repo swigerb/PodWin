@@ -74,25 +74,25 @@ public sealed class ShellFooterTextTests
     }
 
     [Theory]
-    [InlineData(ContainerInventoryState.Stale)]
-    [InlineData(ContainerInventoryState.Failed)]
-    public void PullInvalidationUsesAfterPullCopyWithoutClaimingAReadFailed(ContainerInventoryState state)
+    [InlineData(ContainerInventoryState.Stale, InventoryStaleReason.ImagePull, "ShellSnapshotStaleAfterPull")]
+    [InlineData(ContainerInventoryState.Failed, InventoryStaleReason.ImagePull, "ShellSnapshotStaleAfterPull")]
+    [InlineData(ContainerInventoryState.Stale, InventoryStaleReason.ImageLoad, "ShellSnapshotStaleAfterLoad")]
+    [InlineData(ContainerInventoryState.Failed, InventoryStaleReason.ImageLoad, "ShellSnapshotStaleAfterLoad")]
+    public void ImageInvalidationUsesOperationCopyWithoutClaimingAReadFailed(
+        ContainerInventoryState state, InventoryStaleReason reason, string key)
     {
         var status = "Connection stale";
-        var expectedDetail = string.Format(
-            CultureInfo.CurrentCulture,
-            LocalizationTests.English.GetString("ShellSnapshotStaleAfterPull"),
-            capturedAt.ToLocalTime());
-
         var text = ShellFooterText.Compose(
             Status(SessionStatusTone.Caution, status),
             Inventory(2, capturedAt),
             state,
             LocalizationTests.English,
-            InventoryStaleReason.ImagePull);
+            reason);
 
-        Assert.Equal(status + " · " + expectedDetail, text);
         Assert.DoesNotContain("failed operation", text, StringComparison.OrdinalIgnoreCase);
+        var expectedDetail = string.Format(
+            CultureInfo.CurrentCulture, LocalizationTests.English.GetString(key), capturedAt.ToLocalTime());
+        Assert.Equal(status + " · " + expectedDetail, text);
     }
 
     [Fact]

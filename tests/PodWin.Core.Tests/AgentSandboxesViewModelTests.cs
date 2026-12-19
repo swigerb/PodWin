@@ -1268,7 +1268,7 @@ public sealed class AgentSandboxesViewModelTests
             Assert.Equal(copy.Detail, values["AgentSandboxesCreateFailedDetail"]);
         }
 
-        Assert.All(keySets, keys => Assert.Equal(2068, keys.Count));
+        Assert.All(keySets, keys => Assert.Equal(2099, keys.Count));
         Assert.All(keySets, keys => Assert.True(keySets[0].SetEquals(keys), "All locale key sets must match."));
     }
 

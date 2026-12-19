@@ -174,7 +174,7 @@ public class NativeSandboxWiringTests
         string smoke = ReadRepoFile("src", "PodWin.App", "NativeSmokeRuntime.cs").ReplaceLineEndings("\n");
 
         Assert.Contains(
-            "private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner",
+            "private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner",
             smoke);
         Assert.Contains("OrdinaryContainerRunExecutor.RunAsync(", smoke);
         Assert.Contains("OrdinaryRunQualification.Qualified", smoke);
@@ -318,7 +318,7 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
         Assert.Contains(
-            "private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner",
+            "private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner",
             text);
         Assert.Contains("Task.Run(", text);
         Assert.Contains("CancellationToken.None", text);

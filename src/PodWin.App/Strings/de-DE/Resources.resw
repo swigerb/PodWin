@@ -5626,6 +5626,15 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>Zulässiges Ziel</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>Platzhalter</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>Platzhalter-Ziel</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>Anzahl der Ziele</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>Fehler bei der Zieleingabe</value>
   </data>
@@ -5902,4 +5911,32 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Schließen</value></data>
   <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin konnte die Erstellung der Sandbox nicht abschließen.</value></data>
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin hat der Liste Agent-Sandboxes keine aktive Sandbox hinzugefügt.</value></data>
+  <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Archiv laden…</value></data>
+  <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Archiv laden… aus einer Datei</value></data>
+  <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Status des Image-Ladevorgangs</value></data>
+  <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Laden abbrechen</value></data>
+  <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Laden abbrechen: Abbruch des Image-Ladevorgangs anfordern</value></data>
+  <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>Image wird geladen</value></data>
+  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>Ergebnis des Image-Ladevorgangs</value></data>
+  <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>Warnung zum Bereinigen der temporären Kopie</value></data>
+  <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>Image-Archiv in die Sitzung laden?</value></data>
+  <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin kopiert „{0}“ ({1}) in einen privaten temporären Ordner, lädt die enthaltenen Images in die WSLc-Sitzung „{2}“ und löscht danach die temporäre Kopie. Beim Laden können Images hinzugefügt und vorhandene Tags in dieser Sitzung ersetzt werden; außerdem wird Speicherplatz in der Sitzung belegt. Laden Sie nur Archive, denen Sie vertrauen.</value></data>
+  <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Laden</value></data>
+  <data name="ImageLoadCancelButton" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Das Image-Archiv wurde geladen. Aktualisieren Sie das Inventar, um die Images anzuzeigen.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Das Image-Archiv konnte nicht geladen werden (Fehler {0}). Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Laden abgebrochen. Einige Images wurden möglicherweise bereits hinzugefügt. Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
+  <data name="ImageLoadCanceling" xml:space="preserve"><value>Abbrechen… Warten, bis das Laden beendet ist.</value></data>
+  <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>Die Sitzung ist mit einem anderen Vorgang beschäftigt. Versuchen Sie es nach dessen Abschluss erneut.</value></data>
+  <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Datei oder Sitzung haben sich nach Ihrer Bestätigung geändert. Es wurde nichts geladen.</value></data>
+  <data name="ImageLoadUnavailable" xml:space="preserve"><value>Das Laden von Image-Archiven ist für diese Sitzung nicht verfügbar.</value></data>
+  <data name="ImageLoadTooLarge" xml:space="preserve"><value>Das Archiv überschreitet das Limit von 16 GiB. Es wurde nichts geladen.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin kann diese Datei nicht laden. Wählen Sie eine normale Archivdatei auf einem lokalen Laufwerk.</value></data>
+  <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin konnte diese Datei nicht lesen. Prüfen Sie, ob sie existiert, nicht in Verwendung ist und Sie sie öffnen dürfen.</value></data>
+  <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin konnte die temporäre Kopie des Archivs nicht löschen. Sie liegt im privaten Cacheordner von PodWin und kann manuell gelöscht werden.</value></data>
+  <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert. Aktualisieren Sie, um die aktuellen Images anzuzeigen.</value></data>
+  <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert — der zuletzt bekannte Snapshot von {0} wird angezeigt. Aktualisieren Sie die Ansicht, um die aktuellen Containerzustände zu sehen.</value></data>
+  <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Zuletzt bekannter Snapshot: {0:g}. Aktualisieren Sie die Ansicht, um Änderungen durch das Laden von Images zu sehen.</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Archiv wird kopiert… {0} kopiert</value></data>
+  <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Images werden in die Sitzung geladen…</value></data>
 </root>

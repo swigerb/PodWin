@@ -1,4 +1,5 @@
 using PodWin.Core.Contracts;
+using PodWin.Core.Archives;
 
 namespace PodWin.Core;
 
@@ -340,6 +341,66 @@ public sealed class OwnedSessionService(
             cancellationToken.ThrowIfCancellationRequested();
         }
         finally { gate.Release(); }
+    }
+
+    private static ImageLoadResult Refused(ImageLoadRefusal refusal) =>
+        new(ImageLoadOutcome.Refused, refusal, ArchiveStageFailure.None, null, new(ArchiveCleanupState.NotNeeded));
+
+    public async Task<ImageLoadResult> LoadImageAsync(ImageLoadRequest request, ImageLoadRequest? confirmedRequest,
+        RuntimeSession? confirmedTarget, IImageLoadStaging? staging, IProgress<ImageLoadProgress> progress,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(progress);
+        if (staging is null)
+            return Refused(ImageLoadRefusal.Unavailable);
+        if (request != confirmedRequest || confirmedTarget is null || confirmedTarget != Lifecycle?.Target)
+            return Refused(ImageLoadRefusal.StalePlan);
+        if (!await gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
+            return Refused(ImageLoadRefusal.OwnerBusy);
+        try
+        {
+            if (disposed || shuttingDown || confirmedTarget != Lifecycle?.Target ||
+                Lifecycle.State != SessionState.Running)
+                return Refused(ImageLoadRefusal.StalePlan);
+            if (owner is not IImageLoadOwner loadOwner)
+                return Refused(ImageLoadRefusal.Unavailable);
+            var stage = await staging.StageAsync(request,
+                new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
+                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                .ConfigureAwait(false);
+            var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
+            if (stage.StalePlan)
+                return Refused(ImageLoadRefusal.StalePlan) with { Cleanup = stage.Cleanup ?? notNeeded };
+            if (stage.Failure != ArchiveStageFailure.None || stage.Staged is not { } staged)
+                return new(stage.Failure == ArchiveStageFailure.Canceled ? ImageLoadOutcome.Canceled : ImageLoadOutcome.Failed,
+                    ImageLoadRefusal.None, stage.Failure, null, stage.Cleanup ?? notNeeded);
+            ArchiveCleanupResult cleanup;
+            ImageLoadNativeResult native;
+            try
+            {
+                native = await loadOwner.LoadImageAsync(staged.Path,
+                    new InlineProgress<ImagePullProgress>(p => progress.Report(
+                        new(ImageLoadPhase.Loading, 0, 0, p))), cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IsNonFatal(ex))
+            {
+                // An owner must not throw; if one does, keep the cleanup result and surface only the HResult.
+                native = ImageLoadCompletion.FromException(ex, cancellationToken);
+            }
+            finally
+            {
+                cleanup = staged.Cleanup();
+                staged.Dispose();
+            }
+            return new(native.Outcome, ImageLoadRefusal.None, ArchiveStageFailure.None, native.HResult, cleanup);
+        }
+        finally { gate.Release(); }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     public async Task<OrdinaryContainerRunResult> RunContainerAsync(

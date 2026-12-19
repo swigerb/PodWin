@@ -65,7 +65,7 @@ required, but branch protection must still include both stable matrix checks:
 * ``Native validation (x64)``
 * ``Native validation (arm64)``
 
-Store payload, artifact-retention, release, and Store-publish settings are
+Store payload, artifact-retention, and release settings are
 separate owner decisions. Workflow changes do not create or remove GitHub
 settings, submit to Partner Center, retire hardware, or create tags and
 releases.

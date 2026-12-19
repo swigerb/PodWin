@@ -992,6 +992,24 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Opus re-check before review.** Before handing off, each writer has an Opus 5.5 sub-agent review the diff adversarially against the slice spec and every earlier review, and fixes what it finds. Each mutant runs at least three times, and a mutant killed only by a race counts as surviving. The independent Ripley review of the exact head stays the formal gate.
 - **Effect.** New and restarted writer sessions run on Sonnet 5.5 from 2026-12-18. Slices already under review keep their existing author and lockout rules.
 
+### 2026-12-19: PodWin 1.6.0 promoted to main
+
+**By:** Squad coordinator; merged by the independent exact-head reviewer (Ripley, Claude Opus 5.5)
+**Status:** Accepted. Tagging, the release run with WACK, the five-language Store submission and the physical validation are the owner's.
+
+- **Promotion.** PR #321 was squash-merged as `cc67fcd4`, pinned to the reviewed `dev` head `36cad12e`; the trees are identical (`383f8e01`). The coordinator authored three commits in the range (`18816c2`, `bc4b437`, and `3f2c56d`, the revert of the reverted S-258-c `1bcce38`). For that reason the independent reviewer executed the merge. `dev` records the promotion with the tree-identical sync commit `81eb61d`.
+- **Evidence.**
+  - The reviewer's local run at the head: NativeSmoke `-warnaserror` and Release builds with 0 warnings and 0 errors; Core 8,898/8,898.
+  - Hosted dispatch 50461605997: every job green, with native UI smoke 35/35 on x64 and 35/35 on ARM64.
+  - Pull request run 50464822739 and push run 50461594654 (attempt 2): green.
+- **Issues.**
+  - The merge closed 16 issues: #176, #191, #195, #226, #236, #260, #265, #287, #293, #294, #304, #305, #306, #314, #318, #319. 45 remain open.
+  - #258 stays open: the card is dark and AC4 needs VM visual evidence.
+  - #320 stays open: the hosted ARM64 foreground intruder.
+  - Three closures rest on hosted runs instead of the lanes their issues name. #191 used the hosted pseudo-locale run instead of the VM lane. #226 used hosted 26100 and 26200 builds instead of the Windows Sandbox lane and a 26300 host. For #176, ConsentPreview at Text200 and HCT200 was not re-run. Reopen any of them if those lanes are still required.
+- **Rule (8).** The ARM64 native-smoke failures of the previous dispatch, 50458796421, were explained in writing by an independent reviewer: three external foreground steals and one harness probe race, none in `src`. The next dispatch passed.
+- **Release order for five languages.** Tag and run `release.yml`, which includes WACK, then publish. In Partner Center, upload `PodWin.msixupload` first so that the package languages appear, and add German, Spanish, French and Japanese listings. Then export the listings, generate the import CSV with `tools\New-StoreListingImport.ps1`, import it, and commit the imported CSV under `store-submission\listing-imports\1.6.0\` with its SHA-256.
+- **Evidence boundary.** No agent used real WSLc, installed or launched a package, or ran Narrator, high contrast, 200% text, VM lanes, physical x64 or ARM64, WACK, Partner Center or Store certification. The German, Spanish, French and Japanese text is agent-reviewed, not native-speaker reviewed (#57).
 ## Governance
 
 - All meaningful changes require team consensus

@@ -201,16 +201,6 @@ Repository and CI administration
   **Evidence:** Recorded decision, runner isolation configuration, workflow
   routing, and a PR run with no shared-state spillover.
 
-- [ ] **Configure the Store publishing environment when Store updates are used.**
-  **Do:** After the listing is live, add a managed Entra application and set
-  `AZURE_AD_TENANT_ID`, `SELLER_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, and
-  `AZURE_AD_APPLICATION_SECRET` in the `microsoft-store` environment. Confirm
-  that deployment remains limited to the main branch. This setup is optional
-  for a manual Partner Center submission.
-  **Where:** Partner Center and the `microsoft-store` GitHub environment.
-  **Evidence:** Secret names configured, main-only branch policy confirmed,
-  and the owner-reviewed first draft run. Never record secret values.
-
 Sign-off
 --------
 

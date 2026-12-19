@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PodWin.Core;
+using PodWin.Core.Archives;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
 
@@ -143,7 +144,7 @@ internal sealed class NativeSmokeRuntime(
         NativeSmokeHumanSandboxTrialScenario.None,
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
-    TimeProvider? containerRunTimeProvider = null)
+    TimeProvider? containerRunTimeProvider = null, bool imageLoad = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -166,6 +167,7 @@ internal sealed class NativeSmokeRuntime(
     internal const string ContainerStartArgument = "--native-smoke-container-start";
     internal const string EventsArgument = "--native-smoke-events";
     internal const string ImageTagArgument = "--native-smoke-image-tag";
+    internal const string ImageLoadArgument = "--native-smoke-image-load";
     internal const string EmptyPickerArgument = "--native-smoke-empty-picker";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
@@ -270,6 +272,7 @@ internal sealed class NativeSmokeRuntime(
     private int eventSubscriptions;
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
+    internal bool IsImageLoadScenario { get; } = imageLoad;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
     private readonly string smokeClientVersion = newerWslc ? "3.1.0" : "3.0.4";
@@ -291,7 +294,9 @@ internal sealed class NativeSmokeRuntime(
     private readonly TaskCompletionSource? lateTerminationGate = lateTerminationGateOverride;
     private readonly Action<string> updateApplyOutput =
         updateApplyDiagnostic ?? (message => Console.Error.WriteLine(message));
-    private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
+    private AppSettings settings = offscreenPlacement
+        ? new(Placement: OffscreenPlacement)
+        : sandboxDestinations ? SeededDestinationsSettings() : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
     internal int ImageMutations => Volatile.Read(ref imageMutations);
@@ -402,6 +407,10 @@ internal sealed class NativeSmokeRuntime(
         if (imageTag && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The image-tag native smoke scenario runs alone.", nameof(arguments));
+        var imageLoad = arguments.Contains(ImageLoadArgument, StringComparer.Ordinal);
+        if (imageLoad && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
@@ -473,7 +482,7 @@ internal sealed class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -493,7 +502,7 @@ internal sealed class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1362,6 +1371,15 @@ internal sealed class NativeSmokeRuntime(
         Record($"retained:{action}:{id:N}");
     }
 
+    // The destinations scenario opens on two fake rows: an exact host, then a wildcard.
+    private static AppSettings SeededDestinationsSettings()
+    {
+        var defaults = AgentSandboxSettings.DisabledDefaults;
+        return new(AgentSandboxes: new AgentSandboxSettings(
+            defaults.Enabled, new NetworkPolicy(["pypi.org", "*.githubusercontent.com"]),
+            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB));
+    }
+
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -1398,14 +1416,9 @@ internal sealed class NativeSmokeRuntime(
             this.settings = settings;
             if (sandboxDestinationsMode)
             {
-                foreach (var entry in nextDestinations.Except(previousDestinations, StringComparer.Ordinal))
+                if (!nextDestinations.SequenceEqual(previousDestinations, StringComparer.Ordinal))
                 {
-                    trace.Add($"destinations:confirmed:{entry}");
-                    changed = true;
-                }
-                foreach (var entry in previousDestinations.Except(nextDestinations, StringComparer.Ordinal))
-                {
-                    trace.Add($"destinations:removed:{entry}");
+                    trace.Add($"settings:destinations:{nextDestinations.Length}");
                     changed = true;
                 }
             }
@@ -1500,6 +1513,78 @@ internal sealed class NativeSmokeRuntime(
         public void Dispose() => fixture.Record("storage:release");
     }
 
+    private async Task<ImageLoadNativeResult> LoadSyntheticImageAsync(string stagedPath, CancellationToken cancellationToken)
+    {
+        Record("owned:image-load");
+        if (stagedPath.EndsWith(ImageLoadFailName, StringComparison.Ordinal))
+        {
+            Record("owned:image-load-fail");
+            return ImageLoadNativeResult.Failed(unchecked((int)0x80004005));
+        }
+        if (stagedPath.EndsWith(ImageLoadCancelName, StringComparison.Ordinal))
+        {
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                Record("owned:image-load-cancel");
+                return ImageLoadNativeResult.Canceled(unchecked((int)0x800704C7));
+            }
+        }
+        lock (gate)
+            ownedImagePulled = true;
+        Changed?.Invoke();
+        return ImageLoadNativeResult.Succeeded();
+    }
+
+    internal const string ImageLoadOkName = "smoke-load-ok.tar";
+    internal const string ImageLoadFailName = "smoke-load-fail.tar";
+    internal const string ImageLoadCancelName = "smoke-load-cancel.tar";
+
+    // Never shows a real picker or touches disk: each pick yields the next synthetic archive name.
+    internal static IImageArchivePicker CreateImageArchivePicker() => new ImageLoadPicker();
+
+    internal IImageLoadStaging CreateImageLoadStaging() => new ImageLoadStagingFake(this);
+
+    private sealed class ImageLoadPicker : IImageArchivePicker
+    {
+        private static readonly string[] names = [ImageLoadOkName, ImageLoadFailName, ImageLoadCancelName];
+        private int next;
+
+        public Task<ImageArchivePick?> PickAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<ImageArchivePick?>(
+                new("smoke://picked/" + names[next++ % names.Length], names[(next - 1) % names.Length], 1024 * 1024));
+    }
+
+    private sealed class ImageLoadStagingFake(NativeSmokeRuntime fixture) : IImageLoadStaging
+    {
+        public Task<ImageLoadStageResult> StageAsync(ImageLoadRequest request,
+            IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+        {
+            progress?.Report(new(request.Length, request.Length));
+            return Task.FromResult(new ImageLoadStageResult(
+                ArchiveStageFailure.None, new StagedFake("smoke://staged/" + request.FileName, fixture)));
+        }
+    }
+
+    private sealed class StagedFake(string path, NativeSmokeRuntime fixture) : IStagedArchive
+    {
+        public string Path => path;
+        public ArchiveCleanupResult CleanupResult { get; private set; } = new(ArchiveCleanupState.NotNeeded);
+
+        public ArchiveCleanupResult Cleanup()
+        {
+            fixture.Record("owned:image-load-cleanup");
+            return CleanupResult = new(ArchiveCleanupState.Succeeded);
+        }
+
+        public void Dispose()
+        {
+        }
+    }
+
     private void PullOwnedImage(ImagePullRequest request, IProgress<ImagePullProgress> progress)
     {
         if (request != new ImagePullRequest(OwnedPullReference))
@@ -1516,8 +1601,12 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
     }
 
-    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner
+    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
     {
+        public Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
+            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken) =>
+            fixture.LoadSyntheticImageAsync(stagedPath, cancellationToken);
+
         public Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
             fixture.RunSyntheticContainerAsync(plan, cancellationToken);

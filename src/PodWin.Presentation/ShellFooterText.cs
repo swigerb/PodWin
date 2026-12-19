@@ -32,6 +32,12 @@ public static class ShellFooterText
                 CultureInfo.CurrentCulture,
                 strings.GetString("ShellSnapshotStaleAfterPull"),
                 snapshot.CapturedAt.ToLocalTime()),
+        ({ } snapshot, ContainerInventoryState.Stale or ContainerInventoryState.Failed)
+            when staleReason == InventoryStaleReason.ImageLoad =>
+            string.Format(
+                CultureInfo.CurrentCulture,
+                strings.GetString("ShellSnapshotStaleAfterLoad"),
+                snapshot.CapturedAt.ToLocalTime()),
         ({ } snapshot, ContainerInventoryState.Stale or ContainerInventoryState.Failed) =>
             string.Format(
                 CultureInfo.CurrentCulture,

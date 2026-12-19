@@ -2206,6 +2206,15 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>Allowed destination</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>Wildcard</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>Wildcard destination</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>Destination count</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>Destination input error</value>
   </data>
@@ -2482,4 +2491,32 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunResultClose" xml:space="preserve"><value>Close</value></data>
   <data name="AgentSandboxesCreateFailed" xml:space="preserve"><value>PodWin could not finish creating the sandbox.</value></data>
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin did not add an active sandbox to the Agent Sandboxes list.</value></data>
+  <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Load archive…</value></data>
+  <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Load archive… from a file</value></data>
+  <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Image load status</value></data>
+  <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Cancel load</value></data>
+  <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel load: request cancellation of the image load</value></data>
+  <data name="ImageLoadBusy.AutomationProperties.Name" xml:space="preserve"><value>Image load in progress</value></data>
+  <data name="ImageLoadOutcome.AutomationProperties.Name" xml:space="preserve"><value>Image load result</value></data>
+  <data name="ImageLoadCleanupWarning.AutomationProperties.Name" xml:space="preserve"><value>Temporary copy cleanup warning</value></data>
+  <data name="ImageLoadConfirmTitle" xml:space="preserve"><value>Load image archive into session?</value></data>
+  <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin will copy "{0}" ({1}) to a private temporary folder, load the images it contains into WSLc session "{2}", then delete the temporary copy. Loading can add images and replace existing tags in that session, and uses disk space in the session. Only load archives you trust.</value></data>
+  <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Load</value></data>
+  <data name="ImageLoadCancelButton" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>The image archive was loaded. Refresh inventory to see the images.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>The image archive could not be loaded (error {0}). Refresh inventory before retrying.</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Load canceled. Some images may already have been added. Refresh inventory before retrying.</value></data>
+  <data name="ImageLoadCanceling" xml:space="preserve"><value>Canceling… waiting for the load to stop.</value></data>
+  <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>The session is busy with another operation. Try again when it finishes.</value></data>
+  <data name="ImageLoadRefusedStale" xml:space="preserve"><value>The file or session changed after you confirmed. Nothing was loaded.</value></data>
+  <data name="ImageLoadUnavailable" xml:space="preserve"><value>Loading image archives is not available for this session.</value></data>
+  <data name="ImageLoadTooLarge" xml:space="preserve"><value>The archive is larger than the 16 GiB limit. Nothing was loaded.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin cannot load this file. Choose a regular archive file on a local drive.</value></data>
+  <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin could not read this file. Check that it exists, is not in use, and that you can open it.</value></data>
+  <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin could not delete the temporary copy of the archive. It is in PodWin's private cache folder and can be deleted manually.</value></data>
+  <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory. Refresh to see current images.</value></data>
+  <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
+  <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image load.</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copying archive… {0} copied</value></data>
+  <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Loading images into the session…</value></data>
 </root>

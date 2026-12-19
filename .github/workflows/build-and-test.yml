@@ -1,4 +1,4 @@
-﻿name: Build and test
+name: Build and test
 on:
   push:
     branches: [dev, main]
@@ -189,6 +189,15 @@ jobs:
             -ProductionAssembly artifacts\ci\native-production\PodWin.dll
       - name: Configure hosted desktop for NativeSmoke
         run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
+      - name: Disable hosted ARM64 WSL launchers
+        if: matrix.architecture == 'arm64'
+        timeout-minutes: 3
+        continue-on-error: true
+        # #320: the runner image starts wsl.exe and a WindowsTerminal about every 30 s; NativeSmoke never needs WSL.
+        run: |
+          .\tools\Disable-HostedWslLaunchers.ps1 -SampleSeconds 75
+          # #320: Windows PowerShell 5.1 compiles the windowless wsl.exe IFEO stub (Add-Type -OutputType WindowsApplication).
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\tools\Register-WslIfeoStub.ps1 -PostSampleSeconds 30
       - name: Smoke native navigation themes consent prerequisites and failure
         timeout-minutes: 18
         # Local 2026-12-02 wall times: x64 Maximize 63.3s, LargeInventory 15.1s/16.2s minimum, AltF4 16.5s,
@@ -225,6 +234,7 @@ jobs:
               '-CloseWithDialog'
               '-UnknownArchitecture'
               '-SandboxDestinations'
+              '-ImageLoad'
               '-ContainerRun'
             )
             $scenarioResults = @()
@@ -288,7 +298,8 @@ jobs:
         # about 5.7m x64 / 6.4m ARM64, for 16.3m / 18.6m. Six fake HumanTrial launches are estimated
         # at 4m / 4.5m from comparable UI-smoke launches, yielding 20.3m / 23.1m for this 25m step.
         # Including about 9.1m of measured ARM64 setup, the projected ARM64 total is about 44m typical
-        # and about 52m at the 18m and 25m step limits; the 60m job timeout retains about 8m worst-case headroom.
+        # and about 52m at the 18m and 25m step limits; with the ARM64-only 3m WSL-launcher step and the
+        # 2m stub-log check also at their limits, the worst case is about 57m, about 3m under the 60m job timeout.
         shell: powershell
         run: |
           New-Item -ItemType Directory -Path 'artifacts\ci\native-smoke-evidence' -Force | Out-Null
@@ -373,6 +384,11 @@ jobs:
               throw $message
             }
           }
+      - name: Check hosted ARM64 wsl.exe stub log
+        if: always() && matrix.architecture == 'arm64'
+        timeout-minutes: 2
+        # #320: names-only log; fails the job when PodWin itself launched wsl.exe.
+        run: .\tools\Test-WslIfeoLog.ps1
       - name: Upload NativeSmoke diagnostics
         if: always()
         continue-on-error: ${{ github.event.repository.private }}
