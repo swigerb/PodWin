@@ -1,4 +1,4 @@
-﻿name: Build and test
+name: Build and test
 on:
   push:
     branches: [dev, main]
@@ -189,6 +189,12 @@ jobs:
             -ProductionAssembly artifacts\ci\native-production\PodWin.dll
       - name: Configure hosted desktop for NativeSmoke
         run: .\tools\Set-HostedDisplay.ps1 -Width 1920 -Height 1080
+      - name: Disable hosted ARM64 WSL launchers
+        if: matrix.architecture == 'arm64'
+        timeout-minutes: 3
+        continue-on-error: true
+        # #320: the runner image starts wsl.exe and a WindowsTerminal about every 30 s; NativeSmoke never needs WSL.
+        run: .\tools\Disable-HostedWslLaunchers.ps1 -SampleSeconds 75
       - name: Smoke native navigation themes consent prerequisites and failure
         timeout-minutes: 18
         # Local 2026-12-02 wall times: x64 Maximize 63.3s, LargeInventory 15.1s/16.2s minimum, AltF4 16.5s,
