@@ -114,7 +114,8 @@ function Assert-ContainerActions {
         if (-not $actionButton.Current.IsEnabled) {
             throw "Container $action action was disabled: $($actionButton.Current.HelpText)"
         }
-        Invoke-Button $actionId -Prefix
+        # The flyout item lives in a popup that the pseudo-locale layout can extend past the owner window.
+        Invoke-Button $actionId -Prefix -Popup
         $confirmationField = Wait-ForUi { By-Id 'ConsentFieldValue0' } `
             "specific synthetic container $action confirmation"
         Start-Sleep -Milliseconds 250
