@@ -383,6 +383,11 @@ public sealed class OwnedSessionService(
                     new InlineProgress<ImagePullProgress>(p => progress.Report(
                         new(ImageLoadPhase.Loading, 0, 0, p))), cancellationToken).ConfigureAwait(false);
             }
+            catch (Exception ex) when (IsNonFatal(ex))
+            {
+                // An owner must not throw; if one does, keep the cleanup result and surface only the HResult.
+                native = ImageLoadCompletion.FromException(ex, cancellationToken);
+            }
             finally
             {
                 cleanup = staged.Cleanup();

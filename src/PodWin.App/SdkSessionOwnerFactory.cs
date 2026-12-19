@@ -121,16 +121,24 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         public async Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
             IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
         {
-            var operation = session.LoadImageAsync(stagedPath);
             try
             {
-                operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
-                    (int)update.Status, update.CurrentBytes, update.TotalBytes));
-                // Never pass the token to AsTask: the owner stays held until native settlement.
-                return await ImageLoadCompletion.SettleAsync(operation.AsTask(), operation.Cancel, cancellationToken)
-                    .ConfigureAwait(false);
+                var operation = session.LoadImageAsync(stagedPath);
+                try
+                {
+                    operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
+                        (int)update.Status, update.CurrentBytes, update.TotalBytes));
+                    // Never pass the token to AsTask: the owner stays held until native settlement.
+                    return await ImageLoadCompletion.SettleAsync(operation.AsTask(), operation.Cancel, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                finally { operation.Close(); }
             }
-            finally { operation.Close(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not AccessViolationException and
+                not StackOverflowException)
+            {
+                return ImageLoadCompletion.FromException(ex, cancellationToken);
+            }
         }
 
         public async Task<OrdinaryContainerRunResult> RunContainerAsync(

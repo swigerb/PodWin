@@ -79,10 +79,17 @@ public static class ImageLoadCompletion
         }
         catch (Exception ex)
         {
-            return cancellationToken.IsCancellationRequested
-                ? ImageLoadNativeResult.Canceled(ex.HResult)
-                : ImageLoadNativeResult.Failed(ex.HResult);
+            return FromException(ex, cancellationToken);
         }
+    }
+
+    /// <summary>Maps a thrown failure to a fixed result: only the HResult crosses, never the message.</summary>
+    public static ImageLoadNativeResult FromException(Exception exception, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return cancellationToken.IsCancellationRequested
+            ? ImageLoadNativeResult.Canceled(exception.HResult)
+            : ImageLoadNativeResult.Failed(exception.HResult);
     }
 }
 

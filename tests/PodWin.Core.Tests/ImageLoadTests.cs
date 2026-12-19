@@ -52,10 +52,13 @@ public sealed class ImageLoadTests
             return ImageLoadNativeResult.Canceled();
         };
         var pending = rig.LoadAsync(token: cts.Token);
-        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await cts.CancelAsync();
-        Assert.Empty(rig.Log);
-        release.SetResult();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await cts.CancelAsync();
+            Assert.Empty(rig.Log);
+        }
+        finally { release.TrySetResult(); }
         Assert.Equal(ImageLoadOutcome.Canceled, (await pending).Outcome);
         Assert.Equal(["settled", "cleanup"], rig.Log);
     }
@@ -84,6 +87,101 @@ public sealed class ImageLoadTests
         Assert.False(settled.IsCompleted);
         native.SetCanceled();
         Assert.Equal(ImageLoadOutcome.Canceled, (await settled).Outcome);
+    }
+
+    [Fact]
+    public async Task ThrowingNativeCancelStillWaitsForSettlement()
+    {
+        var hr = unchecked((int)0x80004005);
+        var native = new TaskCompletionSource();
+        using var cts = new CancellationTokenSource();
+        var settled = ImageLoadCompletion.SettleAsync(native.Task, () => throw new HrException(hr), cts.Token);
+        await cts.CancelAsync();
+        Assert.False(settled.IsCompleted);
+        native.SetResult();
+        Assert.Equal(ImageLoadNativeResult.Succeeded(), await settled);
+
+        var alreadyCanceled = new TaskCompletionSource();
+        var pending = ImageLoadCompletion.SettleAsync(alreadyCanceled.Task, () => throw new HrException(hr), cts.Token);
+        Assert.False(pending.IsCompleted);
+        alreadyCanceled.SetException(new HrException(hr));
+        Assert.Equal(ImageLoadNativeResult.Canceled(hr), await pending);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OwnerThrowMapsToFailedWithoutThrowingAndKeepsCleanup(bool synchronous)
+    {
+        await using var rig = await Rig.CreateAsync();
+        var hr = unchecked((int)0x80004005);
+        rig.Staging.CleanupResult = new(ArchiveCleanupState.Failed, 32);
+        rig.Owner.OnLoad = (_, _) => synchronous
+            ? throw new HrException(hr)
+            : Task.FromException<ImageLoadNativeResult>(new HrException(hr));
+        var result = await rig.LoadAsync();
+        Assert.Equal(new ImageLoadResult(ImageLoadOutcome.Failed, ImageLoadRefusal.None, ArchiveStageFailure.None, hr,
+            new(ArchiveCleanupState.Failed, 32)), result);
+        Assert.Equal(["cleanup"], rig.Log);
+    }
+
+    [Fact]
+    public async Task OwnerCancellationThrowMapsToCanceled()
+    {
+        await using var rig = await Rig.CreateAsync();
+        using var cts = new CancellationTokenSource();
+        rig.Owner.OnLoad = (_, token) =>
+        {
+            cts.Cancel();
+            return Task.FromCanceled<ImageLoadNativeResult>(token);
+        };
+        var result = await rig.LoadAsync(token: cts.Token);
+        Assert.Equal(ImageLoadOutcome.Canceled, result.Outcome);
+        Assert.Equal(["cleanup"], rig.Log);
+    }
+
+    [Fact]
+    public async Task StagingStalePlanRefusesWithoutDispatchAndReportsStagingCleanup()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.StalePlan = true;
+        rig.Staging.StageCleanup = new(ArchiveCleanupState.Failed, 5);
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan), (result.Outcome, result.Refusal));
+        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Failed, 5), result.Cleanup);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task StagingCanceledReportsCanceledWithoutDispatch()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.Failure = ArchiveStageFailure.Canceled;
+        rig.Staging.StageCleanup = new(ArchiveCleanupState.Succeeded);
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Canceled, ArchiveStageFailure.Canceled), (result.Outcome, result.StageFailure));
+        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Succeeded), result.Cleanup);
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task SessionNotRunningAtDispatchRefusesStalePlanWithoutStaging()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Owner.RaiseTerminated();
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan), (result.Outcome, result.Refusal));
+        Assert.Equal(0, rig.Staging.Calls);
+    }
+
+    [Fact]
+    public async Task LoadAfterShutdownRefusesStalePlanWithoutStaging()
+    {
+        await using var rig = await Rig.CreateAsync();
+        await rig.Service.ShutdownAsync(rig.Target, CancellationToken.None);
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan), (result.Outcome, result.Refusal));
+        Assert.Equal(0, rig.Staging.Calls);
     }
 
     [Fact]
@@ -268,11 +366,12 @@ public sealed class ImageLoadTests
 
     private sealed class FakeOwner : ISessionOwner, IImageLoadOwner
     {
-        public event Action? Terminated { add { } remove { } }
+        public event Action? Terminated;
         public bool Registered { get; private set; }
         public SessionState ObservedState { get; init; }
         public List<string> Paths { get; } = [];
         public Func<string, CancellationToken, Task<ImageLoadNativeResult>>? OnLoad { get; set; }
+        public void RaiseTerminated() => Terminated?.Invoke();
         public void Start() => Registered = true;
         public SessionState ObserveState() => ObservedState;
         public void Terminate() { }
@@ -291,13 +390,16 @@ public sealed class ImageLoadTests
         public int Calls { get; private set; }
         public List<string> Log { get; } = [];
         public ArchiveStageFailure Failure { get; set; }
+        public bool StalePlan { get; set; }
+        public ArchiveCleanupResult? StageCleanup { get; set; }
         public ArchiveCleanupResult CleanupResult { get; set; } = new(ArchiveCleanupState.Succeeded);
 
         public Task<ImageLoadStageResult> StageAsync(
             ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
         {
             Calls++;
-            return Task.FromResult(new ImageLoadStageResult(Failure, new Staged(this)));
+            return Task.FromResult(new ImageLoadStageResult(
+                Failure, StalePlan ? null : new Staged(this), StalePlan, StageCleanup));
         }
 
         private sealed class Staged(FakeStaging owner) : IStagedArchive
