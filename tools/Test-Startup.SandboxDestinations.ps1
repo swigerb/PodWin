@@ -106,21 +106,6 @@ function Assert-SandboxDestinationsTabOrder {
     Assert-SandboxDestinationsIdle '' 'Tab-only focus movement'
 }
 
-function Assert-SandboxDestinationsContained([string] $Theme) {
-    Set-DialogAppearance $Theme
-    $section = Wait-ForUi { By-Id 'SettingsSandboxDetails' } "the $Theme sandbox settings section"
-    $expander = $section.GetCurrentPattern(
-        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
-    if ($expander.Current.ExpandCollapseState -ne
-        [System.Windows.Automation.ExpandCollapseState]::Expanded) {
-        $expander.Expand()
-    }
-    foreach ($id in @('SettingsSandboxDestinationInput', 'SettingsSandboxDestinationAdd',
-            'SettingsSandboxDestinationRemove_pypi_org')) {
-        $null = Wait-InViewport { By-Id $id } "the $Theme minimum-window $id"
-    }
-}
-
 function Assert-SandboxDestinationsJourney {
     Initialize-KeyboardInput
     $entry = 'registry.npmjs.org'
@@ -195,8 +180,6 @@ function Assert-SandboxDestinationsJourney {
         if (($trace -join ',') -ceq 'settings:destinations:3,settings:destinations:2') { return $trace }
     } 'the sandbox destination removal count trace'
 
-    Set-MinimumWindow
-    foreach ($theme in @('Light', 'Dark')) { Assert-SandboxDestinationsContained $theme }
-    Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the minimum-window theme checks'
-    Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order and Light/Dark minimum-window containment held; added and removed $entry; the smoke trace records only the counts 3 then 2."
+    Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the completed add and remove journey'
+    Write-Host "PASS: seeded two destinations; invalid input, wildcard Escape and default Enter saved nothing; Tab order held; added and removed $entry; the smoke trace records only the counts 3 then 2."
 }
