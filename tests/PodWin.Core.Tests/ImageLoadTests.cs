@@ -293,6 +293,7 @@ public sealed class ImageLoadTests
         var staging = new PinnedImageLoadStaging(root);
         var source = temp.Write("source.tar", 10);
         var staged = await staging.StageAsync(new(source, "source.tar", 10), null, CancellationToken.None);
+        Assert.Equal((ArchiveStageFailure.None, false), (staged.Failure, staged.StalePlan));
         using (var archive = Assert.IsAssignableFrom<IStagedArchive>(staged.Staged))
         {
             Assert.StartsWith(root, archive.Path, StringComparison.OrdinalIgnoreCase);
@@ -303,7 +304,11 @@ public sealed class ImageLoadTests
         var junction = Path.Combine(temp.Path, "junction");
         var target = Directory.CreateDirectory(Path.Combine(temp.Path, "target")).FullName;
         try { PrivateSessionStorageTests.CreateJunction(junction, target); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"SKIPPED junction fixture unavailable: {ex.GetType().Name}: {ex.Message}");
+            return;
+        }
         var rejected = await staging.StageAsync(new(junction, "junction", 10), null, CancellationToken.None);
         Assert.Equal(ArchiveStageFailure.ReparsePoint, rejected.Failure);
     }
@@ -442,8 +447,8 @@ public sealed class ImageLoadTests
 
     private sealed class TempDir : IDisposable
     {
-        public string Path { get; } = Directory.CreateDirectory(
-            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podwin-imageload-" + Guid.NewGuid().ToString("N"))).FullName;
+        // Staging requires a user-owned parent; elevated hosts (CI: admin, UAC off) default new folders to Administrators.
+        public string Path { get; } = ArchiveStagerTests.NewWorkspace();
 
         public string Write(string name, int length)
         {
