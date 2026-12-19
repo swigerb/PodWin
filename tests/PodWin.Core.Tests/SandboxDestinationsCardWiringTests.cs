@@ -102,6 +102,34 @@ public sealed class SandboxDestinationsCardWiringTests
     }
 
     [Fact]
+    public void CountChangesRaisePoliteLiveRegionEventOnlyWhileNavigatedTo()
+    {
+        var source = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs").ReplaceLineEndings("\n");
+        var xaml = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml");
+        Assert.Matches(new Regex(@"<TextBlock x:Name=""SandboxDestinationCount""\s+x:Uid=""SandboxDestinationCountText""",
+            RegexOptions.CultureInvariant), xaml);
+        Assert.Contains(
+            "            Destinations.AttachConfirmation(new SandboxDestinationConfirmation(this));\n" +
+            "            Destinations.PropertyChanged -= Destinations_PropertyChanged;\n" +
+            "            Destinations.PropertyChanged += Destinations_PropertyChanged;\n",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "        Destinations?.AttachConfirmation(null);\n" +
+            "        if (Destinations is not null)\n" +
+            "            Destinations.PropertyChanged -= Destinations_PropertyChanged;\n",
+            source, StringComparison.Ordinal);
+        Assert.Contains(
+            "        if (e.PropertyName != nameof(SandboxDestinationsViewModel.CountText))\n" +
+            "            return;\n" +
+            "        // Let the x:Bind update the text first so the announcement reads the new count.\n" +
+            "        DispatcherQueue.TryEnqueue(() =>\n" +
+            "            (FrameworkElementAutomationPeer.FromElement(SandboxDestinationCount)\n" +
+            "                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SandboxDestinationCount))\n" +
+            "                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));\n",
+            source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PageOwnsExactlyOneDestinationConfirmationLifetime()
     {
         var source = SourceTree.Read(@"src\PodWin.App\SettingsPage.xaml.cs");

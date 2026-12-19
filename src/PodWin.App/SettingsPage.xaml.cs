@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Input;
@@ -50,6 +51,8 @@ public sealed partial class SettingsPage : Page
         if (Destinations is not null)
         {
             Destinations.AttachConfirmation(new SandboxDestinationConfirmation(this));
+            Destinations.PropertyChanged -= Destinations_PropertyChanged;
+            Destinations.PropertyChanged += Destinations_PropertyChanged;
             Destinations.Refresh();
         }
         if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)
@@ -72,7 +75,19 @@ public sealed partial class SettingsPage : Page
     {
         ready = false;
         Destinations?.AttachConfirmation(null);
+        if (Destinations is not null)
+            Destinations.PropertyChanged -= Destinations_PropertyChanged;
         CancelAboutExpansionReveal();
+    }
+    private void Destinations_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(SandboxDestinationsViewModel.CountText))
+            return;
+        // Let the x:Bind update the text first so the announcement reads the new count.
+        DispatcherQueue.TryEnqueue(() =>
+            (FrameworkElementAutomationPeer.FromElement(SandboxDestinationCount)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SandboxDestinationCount))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged));
     }
     private async void OpenLogsFolder_Click(object sender, RoutedEventArgs e) => await pages.OpenLogsFolderAsync();
     private async void Theme_SelectionChanged(object sender, SelectionChangedEventArgs e)

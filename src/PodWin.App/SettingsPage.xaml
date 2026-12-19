@@ -164,7 +164,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock x:Uid="SandboxDestinationCountText"
+                                <TextBlock x:Name="SandboxDestinationCount"
+                                           x:Uid="SandboxDestinationCountText"
                                            Text="{x:Bind Destinations.CountText, Mode=OneWay}"
                                            Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
                                            AutomationProperties.LiveSetting="Polite"
