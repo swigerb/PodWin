@@ -1522,8 +1522,15 @@ internal sealed class NativeSmokeRuntime(
         Changed?.Invoke();
     }
 
-    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner
+    private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
     {
+        public Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
+            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
+        {
+            fixture.Record("owned:image-load");
+            return Task.FromResult(ImageLoadNativeResult.Succeeded());
+        }
+
         public Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
             fixture.RunSyntheticContainerAsync(plan, cancellationToken);

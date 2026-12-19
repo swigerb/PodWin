@@ -1,0 +1,109 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using PodWin.Core.Archives;
+
+namespace PodWin.Core;
+
+public sealed record ImageLoadRequest(string SourcePath, string FileName, long Length);
+
+public enum ImageLoadPhase { Staging, Loading }
+
+public sealed record ImageLoadProgress(
+    ImageLoadPhase Phase, long CopiedBytes, long TotalBytes, ImagePullProgress? Native);
+
+public enum ImageLoadOutcome { Succeeded, Failed, Canceled, Refused }
+
+public enum ImageLoadRefusal { None, StalePlan, OwnerBusy, Unavailable }
+
+public sealed record ImageLoadResult(
+    ImageLoadOutcome Outcome,
+    ImageLoadRefusal Refusal,
+    ArchiveStageFailure StageFailure,
+    int? HResult,
+    ArchiveCleanupResult Cleanup);
+
+public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResult = null)
+{
+    public static ImageLoadNativeResult Succeeded() => new(ImageLoadOutcome.Succeeded);
+    public static ImageLoadNativeResult Canceled(int? hResult = null) => new(ImageLoadOutcome.Canceled, hResult);
+    public static ImageLoadNativeResult Failed(int hResult) => new(ImageLoadOutcome.Failed, hResult);
+}
+
+public interface IImageLoadOwner
+{
+    /// <summary>Retain the native operation until it settles, including after cancellation.</summary>
+    Task<ImageLoadNativeResult> LoadImageAsync(
+        string stagedPath, IProgress<ImagePullProgress> progress, CancellationToken cancellationToken);
+}
+
+public sealed record ImageLoadStageResult(
+    ArchiveStageFailure Failure,
+    IStagedArchive? Staged = null,
+    bool StalePlan = false,
+    ArchiveCleanupResult? Cleanup = null);
+
+public interface IImageLoadStaging
+{
+    Task<ImageLoadStageResult> StageAsync(
+        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken);
+}
+
+public static class ImageLoadLimits
+{
+    public const long MaximumArchiveBytes = 16L * 1024 * 1024 * 1024;
+}
+
+public static class ImageLoadQualification
+{
+    public static bool IsQualified => false;
+
+    public static bool IsAvailable(bool qualified, Architecture process) =>
+        qualified && process == Architecture.X64;
+}
+
+/// <summary>Cancellation is a request; a known native success is never downgraded by a late cancel.</summary>
+public static class ImageLoadCompletion
+{
+    public static async Task<ImageLoadNativeResult> SettleAsync(
+        Task native, Action cancel, CancellationToken cancellationToken)
+    {
+        using var registration = cancellationToken.Register(() =>
+        {
+            try { cancel(); }
+            catch (Exception) { /* The native task still settles and decides the outcome. */ }
+        });
+        try
+        {
+            await native.ConfigureAwait(false);
+            return ImageLoadNativeResult.Succeeded();
+        }
+        catch (Exception ex)
+        {
+            return cancellationToken.IsCancellationRequested
+                ? ImageLoadNativeResult.Canceled(ex.HResult)
+                : ImageLoadNativeResult.Failed(ex.HResult);
+        }
+    }
+}
+
+/// <summary>Copies the user's picked archive into PodWin-owned private staging; WSLc never sees the source path.</summary>
+[SupportedOSPlatform("windows")]
+public sealed class PinnedImageLoadStaging(string stagingRoot) : IImageLoadStaging
+{
+    public async Task<ImageLoadStageResult> StageAsync(
+        ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        using var source = ArchiveSourceHandle.Open(request.SourcePath);
+        if (source.PinnedSource is not { } pinned)
+            return new(source.Failure);
+        long length;
+        using (var stream = pinned.OpenReadStream())
+            length = stream.Length;
+        if (length != request.Length)
+            return new(ArchiveStageFailure.None, StalePlan: true);
+        var result = await new ArchiveStager(stagingRoot, ImageLoadLimits.MaximumArchiveBytes, progress)
+            .StageAsync(pinned, cancellationToken).ConfigureAwait(false);
+        return new(result.Failure, result.StagedArchive, Cleanup: result.CleanupResult);
+    }
+}

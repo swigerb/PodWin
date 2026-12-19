@@ -279,7 +279,7 @@ public sealed class StoreReadinessTests
             SourceTree.Read(@"src\PodWin.App\AppServices.cs"), "PODWIN_STORE");
 
         Assert.Contains(
-            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun));",
+            "services.AddSingleton(new PodWinChannelCapabilities(DistributionChannel, SupportsImageTag, SupportsContainerRun, SupportsImageLoad));",
             storeServices,
             StringComparison.Ordinal);
         Assert.DoesNotContain(

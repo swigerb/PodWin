@@ -76,7 +76,7 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         }
     }
 
-    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner
+    private sealed class Owner : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
     {
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
@@ -116,6 +116,21 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception ex) { throw new ImagePullException(ex.HResult); }
+        }
+
+        public async Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
+            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
+        {
+            var operation = session.LoadImageAsync(stagedPath);
+            try
+            {
+                operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
+                    (int)update.Status, update.CurrentBytes, update.TotalBytes));
+                // Never pass the token to AsTask: the owner stays held until native settlement.
+                return await ImageLoadCompletion.SettleAsync(operation.AsTask(), operation.Cancel, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            finally { operation.Close(); }
         }
 
         public async Task<OrdinaryContainerRunResult> RunContainerAsync(

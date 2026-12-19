@@ -1,0 +1,298 @@
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using PodWin.Core.Archives;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
+public sealed class ImageLoadTests
+{
+    private static readonly SessionCreationRequest session = new("PodWin Direct & exact", 1, 1024);
+    private static readonly ImageLoadRequest request = new(@"C:\picked\source.tar", "source.tar", 10);
+    private static readonly IProgress<ImageLoadProgress> noProgress = new Progress<ImageLoadProgress>();
+    private const string stagedPath = @"C:\staging\archive";
+
+    [Fact]
+    public async Task LoadDispatchesTheStagedPathNeverTheSourcePath()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var result = await rig.LoadAsync();
+        Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
+        Assert.Equal([stagedPath], rig.Owner.Paths);
+    }
+
+    [Theory]
+    [InlineData(ImageLoadOutcome.Succeeded)]
+    [InlineData(ImageLoadOutcome.Failed)]
+    [InlineData(ImageLoadOutcome.Canceled)]
+    public async Task StagedArchiveIsCleanedUpAfterSuccessFailureAndCancel(ImageLoadOutcome outcome)
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Owner.OnLoad = (_, _) => Task.FromResult(new ImageLoadNativeResult(outcome, 5));
+        var result = await rig.LoadAsync();
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(5, result.HResult);
+        Assert.Equal(["cleanup"], rig.Log);
+        Assert.Equal(ArchiveCleanupState.Succeeded, result.Cleanup.State);
+    }
+
+    [Fact]
+    public async Task CleanupRunsOnlyAfterNativeSettles()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cts = new CancellationTokenSource();
+        rig.Owner.OnLoad = async (_, _) =>
+        {
+            entered.SetResult();
+            await release.Task;
+            rig.Log.Add("settled");
+            return ImageLoadNativeResult.Canceled();
+        };
+        var pending = rig.LoadAsync(token: cts.Token);
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await cts.CancelAsync();
+        Assert.Empty(rig.Log);
+        release.SetResult();
+        Assert.Equal(ImageLoadOutcome.Canceled, (await pending).Outcome);
+        Assert.Equal(["settled", "cleanup"], rig.Log);
+    }
+
+    [Fact]
+    public async Task LateCancelAfterNativeSuccessReportsSucceeded()
+    {
+        var native = new TaskCompletionSource();
+        using var cts = new CancellationTokenSource();
+        var settled = ImageLoadCompletion.SettleAsync(native.Task, () => { }, cts.Token);
+        await cts.CancelAsync();
+        native.SetResult();
+        Assert.Equal(ImageLoadOutcome.Succeeded, (await settled).Outcome);
+    }
+
+    [Fact]
+    public async Task CancelDuringLoadCallsNativeCancelAndWaitsForSettlement()
+    {
+        var native = new TaskCompletionSource();
+        var cancelCalls = 0;
+        using var cts = new CancellationTokenSource();
+        var settled = ImageLoadCompletion.SettleAsync(native.Task, () => cancelCalls++, cts.Token);
+        await cts.CancelAsync();
+        await Task.Delay(50);
+        Assert.Equal(1, cancelCalls);
+        Assert.False(settled.IsCompleted);
+        native.SetCanceled();
+        Assert.Equal(ImageLoadOutcome.Canceled, (await settled).Outcome);
+    }
+
+    [Fact]
+    public async Task NativeFailureMapsHResultAndIsNotCanceled()
+    {
+        var hr = unchecked((int)0x80070057);
+        var failed = await ImageLoadCompletion.SettleAsync(
+            Task.FromException(new HrException(hr)), () => { }, CancellationToken.None);
+        Assert.Equal(ImageLoadNativeResult.Failed(hr), failed);
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var canceled = await ImageLoadCompletion.SettleAsync(
+            Task.FromException(new HrException(hr)), () => { }, cts.Token);
+        Assert.Equal(ImageLoadNativeResult.Canceled(hr), canceled);
+    }
+
+    [Fact]
+    public async Task BusyGateRefusesWithoutQueuing()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.Owner.OnLoad = async (_, _) =>
+        {
+            entered.SetResult();
+            await release.Task;
+            return ImageLoadNativeResult.Succeeded();
+        };
+        var first = rig.LoadAsync();
+        try
+        {
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            var second = await rig.LoadAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.OwnerBusy), (second.Outcome, second.Refusal));
+            Assert.Equal(1, rig.Staging.Calls);
+        }
+        finally { release.TrySetResult(); }
+        Assert.Equal(ImageLoadOutcome.Succeeded, (await first).Outcome);
+    }
+
+    [Fact]
+    public async Task TargetChangedAfterConsentRefusesStalePlanWithoutStaging()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var result = await rig.LoadAsync(target: new(rig.Target.Id + 1, rig.Target.Name));
+        Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
+        Assert.Equal(0, rig.Staging.Calls);
+    }
+
+    [Fact]
+    public async Task RequestMismatchRefusesStalePlan()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var result = await rig.LoadAsync(confirmed: request with { Length = 11 });
+        Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
+        Assert.Equal(0, rig.Staging.Calls);
+    }
+
+    [Fact]
+    public async Task NullStagingRefusesUnavailableAndNeverCallsOwner()
+    {
+        await using var rig = await Rig.CreateAsync();
+        var result = await rig.Service.LoadImageAsync(
+            request, request, rig.Target, null, noProgress, CancellationToken.None);
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable), (result.Outcome, result.Refusal));
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Theory]
+    [InlineData(ArchiveStageFailure.ReparsePoint)]
+    [InlineData(ArchiveStageFailure.NotDisk)]
+    [InlineData(ArchiveStageFailure.TooLarge)]
+    [InlineData(ArchiveStageFailure.AccessDenied)]
+    public async Task StageFailurePropagatesAndSkipsDispatch(ArchiveStageFailure failure)
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.Failure = failure;
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Failed, failure), (result.Outcome, result.StageFailure));
+        Assert.Empty(rig.Owner.Paths);
+    }
+
+    [Fact]
+    public async Task CleanupFailureIsReportedAlongsideSuccess()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.CleanupResult = new(ArchiveCleanupState.Failed, 32);
+        var result = await rig.LoadAsync();
+        Assert.Equal(ImageLoadOutcome.Succeeded, result.Outcome);
+        Assert.Equal(new ArchiveCleanupResult(ArchiveCleanupState.Failed, 32), result.Cleanup);
+    }
+
+    private sealed class Rig : IAsyncDisposable
+    {
+        public OwnedSessionService Service { get; private init; } = null!;
+        public RuntimeSession Target { get; private init; } = null!;
+        public FakeOwner Owner { get; private init; } = null!;
+        public FakeStaging Staging { get; } = new();
+        public List<string> Log => Staging.Log;
+
+        public static async Task<Rig> CreateAsync()
+        {
+            var owner = new FakeOwner { ObservedState = SessionState.Running };
+            var service = new OwnedSessionService(new FakeStorage(), new FakeFactory(owner), new(new FakeRunner(owner)));
+            var lifecycle = await service.CreateAsync(session, session, CancellationToken.None);
+            await lifecycle.ObserveAsync(CancellationToken.None);
+            return new() { Service = service, Target = lifecycle.Target, Owner = owner };
+        }
+
+        public Task<ImageLoadResult> LoadAsync(
+            RuntimeSession? target = null, ImageLoadRequest? confirmed = null, CancellationToken token = default) =>
+            Service.LoadImageAsync(request, confirmed ?? request, target ?? Target, Staging, noProgress, token);
+
+        public ValueTask DisposeAsync() => Service.DisposeAsync();
+    }
+
+    private sealed class HrException : Exception
+    {
+        public HrException(int hr) : base("native") { HResult = hr; }
+    }
+
+    private sealed class FakeOwner : ISessionOwner, IImageLoadOwner
+    {
+        public event Action? Terminated { add { } remove { } }
+        public bool Registered { get; private set; }
+        public SessionState ObservedState { get; init; }
+        public List<string> Paths { get; } = [];
+        public Func<string, CancellationToken, Task<ImageLoadNativeResult>>? OnLoad { get; set; }
+        public void Start() => Registered = true;
+        public SessionState ObserveState() => ObservedState;
+        public void Terminate() { }
+        public void Dispose() { }
+
+        public Task<ImageLoadNativeResult> LoadImageAsync(
+            string stagedPath, IProgress<ImagePullProgress> progress, CancellationToken token)
+        {
+            Paths.Add(stagedPath);
+            return OnLoad?.Invoke(stagedPath, token) ?? Task.FromResult(ImageLoadNativeResult.Succeeded());
+        }
+    }
+
+    private sealed class FakeStaging : IImageLoadStaging
+    {
+        public int Calls { get; private set; }
+        public List<string> Log { get; } = [];
+        public ArchiveStageFailure Failure { get; set; }
+        public ArchiveCleanupResult CleanupResult { get; set; } = new(ArchiveCleanupState.Succeeded);
+
+        public Task<ImageLoadStageResult> StageAsync(
+            ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+        {
+            Calls++;
+            return Task.FromResult(new ImageLoadStageResult(Failure, new Staged(this)));
+        }
+
+        private sealed class Staged(FakeStaging owner) : IStagedArchive
+        {
+            public string Path => stagedPath;
+            public ArchiveCleanupResult CleanupResult => owner.CleanupResult;
+            public ArchiveCleanupResult Cleanup() { owner.Log.Add("cleanup"); return owner.CleanupResult; }
+            public void Dispose() { }
+        }
+    }
+
+    private sealed class FakeFactory(FakeOwner owner) : ISessionOwnerFactory
+    {
+        public ISessionOwner Create(SessionCreationRequest request, string storagePath) => owner;
+    }
+
+    private sealed class FakeRunner(FakeOwner owner) : ICommandRunner
+    {
+        public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)
+        {
+            if (!arguments.SequenceEqual(["info", "--format", "json"]))
+                return Task.FromResult(new CommandResult(0, "", ""));
+            var sessions = owner.Registered ? "[{\"ID\":29,\"Name\":\"PodWin Direct & exact\"}]" : "[]";
+            return Task.FromResult(new CommandResult(0,
+                "{\"Client\":{\"Version\":\"3.0.4\"},\"Server\":{\"SessionManagerVersion\":\"3.0.3\",\"Sessions\":" +
+                sessions + "}}", ""));
+        }
+    }
+
+    private sealed class FakeStorage : ISessionStorage, ISessionStorageLease
+    {
+        public string StoragePath => "private-storage";
+        public RuntimeSession? ExpectedSession { get; private set; }
+        public ISessionStorageLease CreateNew(SessionCreationRequest request) => this;
+        public ISessionStorageLease OpenExisting(SessionCreationRequest request) => this;
+        public void MarkReady(RuntimeSession session) => ExpectedSession = session;
+        public void Rebind(RuntimeSession session) => ExpectedSession = session;
+        public void Dispose() { }
+    }
+
+    private sealed class TempDir : IDisposable
+    {
+        public string Path { get; } = Directory.CreateDirectory(
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), "podwin-imageload-" + Guid.NewGuid().ToString("N"))).FullName;
+
+        public string Write(string name, int length)
+        {
+            var path = System.IO.Path.Combine(Path, name);
+            File.WriteAllBytes(path, new byte[length]);
+            return path;
+        }
+
+        public void Dispose()
+        {
+            try { Directory.Delete(Path, recursive: true); }
+            catch (IOException) { /* Best-effort temp cleanup. */ }
+        }
+    }
+}
