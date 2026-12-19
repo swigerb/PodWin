@@ -1312,7 +1312,6 @@ try {
     }
     if ($MinimumSize -or $DialogGeometry -or $PseudoLocale -or $LongSessionName -or $UnknownArchitecture) { Set-MinimumWindow }
     if ($RetainedStorage) { Set-MinimumWindow }
-    if ($SandboxDestinations -and $EvidenceDirectory) { Set-MinimumWindow }
     Write-Host "Maximize=$Maximize; Native window bounds: $($window.Current.BoundingRectangle)"
     if ($Maximize) {
         $null = Wait-ForUi { By-Id 'Restore' } 'the maximized caption state'

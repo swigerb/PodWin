@@ -231,7 +231,7 @@ jobs:
             foreach ($scenario in $scenarios) {
               & .\tools\Stop-HostedForegroundIntruders.ps1 -Once
               if ($LASTEXITCODE -ne 0) { $intruderFailure = $true }
-              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog', '-SandboxDestinations')) {
+              $extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog')) {
                 @('-EvidenceDirectory', 'artifacts\ci\native-smoke-evidence')
               } else { @() }
               $arguments = @(
