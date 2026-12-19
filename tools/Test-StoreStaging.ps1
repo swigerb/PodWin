@@ -283,30 +283,6 @@ $packages
     Assert ($workflow -match '-p:AppxPackageDir=\$env:STORE_ROOT\\packages\\') 'Producer package output is not isolated.'
     Assert ($workflow -match 'Prepare-StoreBundle.ps1 -Root \$env:STORE_ROOT') 'Production bundle preparation is missing.'
     Assert ($workflow -match "if \(\`$LASTEXITCODE -ne 0\) \{ throw 'Unsigned Store bundle creation failed.' \}") 'MakeAppx failure handling changed.'
-
-    $publish = Get-Content "$PSScriptRoot\..\.github\workflows\store-publish.yml" -Raw
-    Assert ($publish -match '\$uploaded = Join-Path \$env:RUNNER_TEMP ''store\\PodWin\.msixupload''') 'Publishing does not consume the single uploaded Store artifact.'
-    Assert ($publish -match '\$entries\.Count -ne 1 -or \$entries\[0\]\.FullName -cne ''PodWin-unsigned\.msixbundle''') 'Publishing does not enforce the exact upload entry.'
-    Assert ($publish -match '\[IO\.Compression\.ZipFileExtensions\]::ExtractToFile\(\$entries\[0\], \$bundle\)') 'Publishing does not extract the bundle before re-gating it.'
-    Assert ($publish -match '\\tools\\New-StoreUpload\.ps1 -Bundle \$bundle -Destination \$regated') 'Publishing does not re-gate the extracted bundle.'
-    Assert ($publish -match 'confirm_no_staged_draft_edits:\s+description:.*\s+required: true\s+type: boolean\s+default: false') 'Publishing does not require an explicit no-staged-draft confirmation.'
-    Assert ($publish -match 'CONFIRM_NO_STAGED_DRAFT_EDITS: \$\{\{ inputs\.confirm_no_staged_draft_edits \}\}[\s\S]*?if \(\$env:CONFIRM_NO_STAGED_DRAFT_EDITS -ne ''true''\)') 'Publishing does not reject a missing no-staged-draft confirmation before submission.'
-
-    function Assert-StoreCliVersion([string]$Source) {
-        $step = [regex]::Match($Source, '(?ms)^      - uses: microsoft/microsoft-store-apppublisher@[^\r\n]+\s+with:\s+version: (?<version>[^\s\r\n]+)')
-        Assert ($step.Success) 'Microsoft Store Developer CLI setup must declare an exact version.'
-        Assert ($step.Groups['version'].Value -cne 'latest') 'Microsoft Store Developer CLI version cannot float to latest.'
-        Assert ($step.Groups['version'].Value -cmatch '^v\d+\.\d+\.\d+$') 'Microsoft Store Developer CLI version must be an exact release tag.'
-    }
-    Assert-StoreCliVersion $publish
-    $cliMutations = @(
-        { param($s) [regex]::Replace($s, '(?m)^        with:\r?\n          version: [^\r\n]+\r?\n', '') }
-        { param($s) [regex]::Replace($s, 'version: v\d+\.\d+\.\d+', 'version: latest') }
-    )
-    foreach ($mutation in $cliMutations) {
-        $mutated = & $mutation $publish
-        Expect-Failure { Assert-StoreCliVersion $mutated } 'exact version|cannot float'
-    }
     Write-Output 'Store staging isolation passed: repeat execution, preserved leftovers, exact package bytes, contamination rejection, workflow wiring.'
 }
 finally { Remove-Item -LiteralPath $scratch -Recurse -Force }

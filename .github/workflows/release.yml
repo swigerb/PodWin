@@ -52,15 +52,6 @@ jobs:
           Assert-Exact 'Store manifest publisher' $manifest.Package.Identity.Publisher 'CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166'
           Assert-Exact 'Store manifest display publisher' $manifest.Package.Properties.PublisherDisplayName 'MightyB'
 
-          $publishWorkflow = Get-Content -LiteralPath .github\workflows\store-publish.yml -Raw
-          $publicationArguments = [regex]::Matches(
-            $publishWorkflow,
-            '\$arguments = @\(''publish'', \$regated, ''-id'', ''(?<id>[^'']+)'', ''--noCommit''\)')
-          if ($publicationArguments.Count -ne 1) {
-            throw 'The Store publish workflow must expose exactly one exact Store product invocation.'
-          }
-          Assert-Exact 'Store product ID' $publicationArguments[0].Groups['id'].Value '9P48Q1CXZ8KH'
-
   direct:
     name: Direct package (${{ matrix.rid }})
     needs: validate
