@@ -8,12 +8,7 @@
     })
 }
 
-function Assert-SandboxDestinationsJourney {
-    Initialize-KeyboardInput
-    $entry = 'registry.npmjs.org'
-    $removeId = 'SettingsSandboxDestinationRemove_registry_npmjs_org'
-    Select-Navigation 'NavigateSettings' 'Settings for the sandbox destinations journey'
-
+function Expand-SandboxDestinationsSection {
     $section = Wait-InViewport { By-Id 'SettingsSandboxDetails' } 'the sandbox settings section'
     $expander = $section.GetCurrentPattern(
         [System.Windows.Automation.ExpandCollapsePattern]::Pattern)
@@ -21,6 +16,26 @@ function Assert-SandboxDestinationsJourney {
         [System.Windows.Automation.ExpandCollapseState]::Expanded) {
         $expander.Expand()
     }
+}
+
+function Save-SandboxDestinationsCardEvidence([string] $RemoveId) {
+    if (-not $EvidenceDirectory) { return }
+    foreach ($theme in @('Light', 'Dark')) {
+        Set-DialogAppearance $theme
+        Expand-SandboxDestinationsSection
+        $null = Wait-InViewport { By-Id 'SettingsSandboxDestinationsList' } "the $theme sandbox destinations list"
+        $null = Wait-InViewport { By-Id $RemoveId } "the $theme populated sandbox destination row"
+        Save-DetailsScreenshot ('sandbox-destinations-card-{0}' -f $theme.ToLowerInvariant())
+    }
+}
+
+function Assert-SandboxDestinationsJourney {
+    Initialize-KeyboardInput
+    $entry = 'registry.npmjs.org'
+    $removeId = 'SettingsSandboxDestinationRemove_registry_npmjs_org'
+    Select-Navigation 'NavigateSettings' 'Settings for the sandbox destinations journey'
+
+    Expand-SandboxDestinationsSection
     $destinationInput = Wait-InViewport {
         By-Id 'SettingsSandboxDestinationInput'
     } 'the sandbox destination input'
@@ -43,7 +58,7 @@ function Assert-SandboxDestinationsJourney {
     } 'the sandbox destination confirmation buttons'
     Invoke-Button 'PrimaryButton'
 
-    $item = Wait-ForUi { By-Id $removeId } 'the confirmed sandbox destination row'
+    $item = Wait-InViewport { By-Id $removeId } 'the confirmed sandbox destination row' -PreserveFocus
     $list = Wait-ForUi { By-Id 'SettingsSandboxDestinationsList' } 'the sandbox destinations list'
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
@@ -61,6 +76,7 @@ function Assert-SandboxDestinationsJourney {
         if ($trace -contains $confirmed) { return $trace }
     } 'the confirmed sandbox destination trace'
 
+    Save-SandboxDestinationsCardEvidence $removeId
     Invoke-Button $removeId
     $null = Wait-ForUi {
         -not (By-Id $removeId)

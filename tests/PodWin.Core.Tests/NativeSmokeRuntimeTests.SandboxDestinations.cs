@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.App;
 using PodWin.Core.Contracts;
@@ -133,5 +133,99 @@ public sealed partial class NativeSmokeRuntimeTests
         }
         Assert.Contains("registry.npmjs.org", journey, StringComparison.Ordinal);
         Assert.Contains("Get-SandboxDestinationsTrace", journey, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SandboxDestinationsEvidenceRunsAtMinimumSizeOnlyWhenCapturingEvidence()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        var minimum = script.IndexOf(
+            "if ($SandboxDestinations -and $EvidenceDirectory) { Set-MinimumWindow }",
+            StringComparison.Ordinal);
+        var dispatch = script.IndexOf("Assert-SandboxDestinationsJourney\n", minimum, StringComparison.Ordinal);
+        Assert.True(minimum > 0 && dispatch > minimum,
+            "The destinations evidence capture must resize to the minimum window before the journey.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SandboxDestinationsJourneyCapturesLightThenDarkCardOnlyWhilePopulated(bool withEvidence)
+    {
+        var evidenceDirectory = withEvidence ? "'C:\\evidence'" : "$null";
+        var run = await RunExtractedHarnessFunctionsAsync(
+            [
+                "Expand-SandboxDestinationsSection",
+                "Save-SandboxDestinationsCardEvidence",
+                "Assert-SandboxDestinationsJourney"
+            ],
+            $$"""
+            $EvidenceDirectory = {{evidenceDirectory}}
+            $script:log = [Collections.Generic.List[string]]::new()
+            $script:populated = $false
+            $script:removed = $false
+            $removeId = 'SettingsSandboxDestinationRemove_registry_npmjs_org'
+
+            function Initialize-KeyboardInput {}
+            function Select-Navigation($Id, $Description) {}
+            function Wait-InViewport([scriptblock] $Condition, [string] $Description, [switch] $PreserveFocus) { & $Condition }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) { & $Condition }
+            function Set-UiValue($Id, $Value, $Description) {}
+            function Assert-FocusedId($Id, $Description) {}
+            function Visible-Name($Name) { [pscustomobject]@{ Name = $Name } }
+            function Get-ResourceValue($Key) { '{0}' }
+            function Get-ExpectedUiText($Text) { $Text }
+            function Set-DialogAppearance($Theme) { $script:log.Add("theme:$Theme") }
+            function Save-DetailsScreenshot($Name) {
+                $script:log.Add("shot:${Name};populated=$($script:populated)")
+            }
+            function Invoke-Button($Id) {
+                $script:log.Add("invoke:$Id")
+                if ($Id -ceq 'PrimaryButton') { $script:populated = $true }
+                if ($Id -ceq $removeId) { $script:populated = $false; $script:removed = $true }
+            }
+            function Get-SandboxDestinationsTrace {
+                $trace = @()
+                if ($script:populated -or $script:removed) { $trace += 'destinations:confirmed:registry.npmjs.org' }
+                if ($script:removed) { $trace += 'destinations:removed:registry.npmjs.org' }
+                $trace
+            }
+            function By-Id([string] $Id) {
+                $enabled = [pscustomobject]@{ Current = [pscustomobject]@{ IsEnabled = $true; IsOffscreen = $false } }
+                switch -CaseSensitive ($Id) {
+                    'SettingsSandboxDetails' {
+                        $section = [pscustomobject]@{}
+                        $section | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value {
+                            param($Pattern)
+                            [pscustomobject]@{ Current = [pscustomobject]@{
+                                ExpandCollapseState = [System.Windows.Automation.ExpandCollapseState]::Expanded } }
+                        }
+                        return $section
+                    }
+                    'SettingsSandboxDestinationsList' {
+                        $text = [pscustomobject]@{ Current = [pscustomobject]@{ Name = 'registry.npmjs.org' } }
+                        $list = [pscustomobject]@{}
+                        $list | Add-Member -MemberType ScriptMethod -Name FindAll -Value {
+                            param($Scope, $Condition)
+                            @($text)
+                        }.GetNewClosure()
+                        return $list
+                    }
+                    $removeId { if ($script:populated) { return $enabled } return $null }
+                    default { return $enabled }
+                }
+            }
+
+            Assert-SandboxDestinationsJourney
+            Write-Output ('LOG=' + ($script:log -join '|'))
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Journey behavior fake failed: {run.Output}\n{run.Error}");
+        const string removeId = "SettingsSandboxDestinationRemove_registry_npmjs_org";
+        var expected = withEvidence
+            ? "invoke:SettingsSandboxDestinationAdd|invoke:PrimaryButton|theme:Light|shot:sandbox-destinations-card-light;populated=True|" +
+              "theme:Dark|shot:sandbox-destinations-card-dark;populated=True|invoke:" + removeId
+            : "invoke:SettingsSandboxDestinationAdd|invoke:PrimaryButton|invoke:" + removeId;
+        Assert.True(run.Output.Contains("LOG=" + expected, StringComparison.Ordinal), run.Output);
     }
 }

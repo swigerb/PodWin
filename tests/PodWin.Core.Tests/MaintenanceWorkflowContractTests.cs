@@ -158,7 +158,7 @@ public sealed class MaintenanceWorkflowContractTests
     }
 
     [Fact]
-    public void NativeSmokePerScenarioListIncludesSandboxDestinationsWithoutEvidence()
+    public void NativeSmokePerScenarioListPassesEvidenceDirectoryToSandboxDestinations()
     {
         var smoke = NativeSmokeJob(ReadBuildWorkflow());
         var list = Regex.Match(
@@ -190,10 +190,16 @@ public sealed class MaintenanceWorkflowContractTests
             scenarioStart,
             StringComparison.Ordinal);
         Assert.True(evidenceExtra >= 0);
-        Assert.DoesNotContain(
-            "-SandboxDestinations', '-EvidenceDirectory",
-            smoke,
-            StringComparison.Ordinal);
+        var evidenceScenarios = Regex.Match(
+            smoke[evidenceExtra..],
+            @"^\$extra = if \(\$scenario -in @\((?<list>[^)]*)\)\) \{\s*" +
+            @"@\('-EvidenceDirectory', 'artifacts\\ci\\native-smoke-evidence'\)\s*\} else \{ @\(\) \}",
+            RegexOptions.CultureInvariant);
+        Assert.True(evidenceScenarios.Success, "The evidence argument block was not found.");
+        Assert.Equal(
+            ["-RetainedStorage", "-OwnedSession", "-Volumes", "-UpdateRestartFailure", "-CloseWithDialog", "-SandboxDestinations"],
+            Regex.Matches(evidenceScenarios.Groups["list"].Value, "'(?<name>-[A-Za-z0-9]+)'")
+                .Select(match => match.Groups["name"].Value));
     }
 
     [Theory]
@@ -1066,7 +1072,7 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.Contains("'-PrerequisiteRetry'", scenarioList, StringComparison.Ordinal);
         Assert.Contains("'-UnknownArchitecture'", scenarioList, StringComparison.Ordinal);
         Assert.Contains(
-            "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog'))",
+            "$extra = if ($scenario -in @('-RetainedStorage', '-OwnedSession', '-Volumes', '-UpdateRestartFailure', '-CloseWithDialog', '-SandboxDestinations'))",
             smoke, StringComparison.Ordinal);
         var core = Assert.Single(steps, step => step.StartsWith("      - name: Core and presentation contracts and bounded process behavior\n", StringComparison.Ordinal));
         Assert.Contains("if ($LASTEXITCODE -ne 0) { throw \"Core tests failed with exit code $LASTEXITCODE.\" }", core);
