@@ -14,11 +14,11 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
-    public void AllNineWorkflowsAreLinked() =>
+    public void AllEightWorkflowsAreLinked() =>
         Assert.Equal(
             ["artifact-retention.yml", "build-and-test.yml", "release.yml",
              "squad-heartbeat.yml", "squad-issue-assign.yml", "squad-triage.yml",
-             "store-publish.yml", "sync-squad-labels.yml", "wack.yml"],
+             "sync-squad-labels.yml", "wack.yml"],
             WorkflowText.Files);
 
     [Theory]
@@ -839,54 +839,6 @@ public sealed class WorkflowHardeningContractTests
     }
 
     [Fact]
-    public void StorePublisherPinsCliReleaseVersion()
-        => AssertStorePublisherPinsCliReleaseVersion(WorkflowText.Load("store-publish.yml"));
-
-    [Theory]
-    [InlineData("missing")]
-    [InlineData("latest")]
-    public void StorePublisherCliPinRejectsUnsafeVersion(string mutation)
-    {
-        var text = WorkflowText.Load("store-publish.yml");
-        var setup = Assert.Single(
-            WorkflowText.Steps(text),
-            step => step.Contains("microsoft/microsoft-store-apppublisher@", StringComparison.Ordinal));
-        var mutatedSetup = mutation switch
-        {
-            "missing" => Regex.Replace(setup, @"(?m)^ +version:[^\n]*\n", ""),
-            "latest" => Regex.Replace(setup, @"(?m)^( +version: *)\S+", "${1}latest"),
-            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
-        };
-        Assert.NotEqual(setup, mutatedSetup);
-        Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-            () => AssertStorePublisherPinsCliReleaseVersion(text.Replace(setup, mutatedSetup)));
-    }
-
-    [Fact]
-    public void StorePublisherRequiresDraftDiscardConfirmation()
-    {
-        var text = WorkflowText.Load("store-publish.yml");
-        var input = Regex.Match(
-            text,
-            @"(?m)^      confirm_no_staged_draft_edits:\n(?<body>(?:        .*(?:\n|$))+)");
-        Assert.True(input.Success, "store-publish.yml must require a no-staged-draft confirmation input.");
-        Assert.Contains("required: true", input.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Contains("type: boolean", input.Groups["body"].Value, StringComparison.Ordinal);
-        Assert.Contains("default: false", input.Groups["body"].Value, StringComparison.Ordinal);
-        var guard = Assert.Single(
-            WorkflowText.Steps(text),
-            step => step.Contains("- name: Confirm no staged draft edits", StringComparison.Ordinal));
-        Assert.Contains(
-            "CONFIRM_NO_STAGED_DRAFT_EDITS: ${{ inputs.confirm_no_staged_draft_edits }}",
-            guard);
-        Assert.Contains("if ($env:CONFIRM_NO_STAGED_DRAFT_EDITS -ne 'true')", guard);
-        Assert.True(
-            text.IndexOf("- name: Confirm no staged draft edits", StringComparison.Ordinal)
-                < text.IndexOf("- name: Create Partner Center draft", StringComparison.Ordinal),
-            "The staged-draft guard must run before the Partner Center draft is created.");
-    }
-
-    [Fact]
     public void PinCheckRejectsAFloatingTag()
     {
         var mutated = WorkflowText.Load("build-and-test.yml")
@@ -1095,20 +1047,6 @@ public sealed class WorkflowHardeningContractTests
     }
 
     private sealed record PowerShellResult(int ExitCode, string Output, string Error);
-
-    private static void AssertStorePublisherPinsCliReleaseVersion(string text)
-    {
-        var setup = Assert.Single(
-            WorkflowText.Steps(text),
-            step => step.Contains("microsoft/microsoft-store-apppublisher@", StringComparison.Ordinal));
-        var version = Regex.Match(
-            setup,
-            @"(?m)^ +version: *(?<value>'?[^'\s#]+'?) *(?:#[^\n]*)?$");
-        Assert.True(version.Success, "Microsoft Store Developer CLI setup must declare an exact version.");
-        var value = version.Groups["value"].Value.Trim('\'', '"');
-        Assert.NotEqual("latest", value);
-        Assert.Matches(@"^v\d+\.\d+\.\d+$", value);
-    }
 
     [Fact]
     public void PullRequestBuildsCannotSaveTheNuGetCache() => AssertCacheIsolation(WorkflowText.Load("build-and-test.yml"));

@@ -2693,8 +2693,8 @@ public sealed class DocsContractTests
         Assert.Contains("Restore Actions artifact storage", checklist, StringComparison.Ordinal);
         Assert.Contains("runner isolation", checklist, StringComparison.Ordinal);
         Assert.Contains("PR routing", checklist, StringComparison.Ordinal);
-        Assert.Contains("microsoft-store", checklist, StringComparison.Ordinal);
-        Assert.Contains("AZURE_AD_TENANT_ID", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("microsoft-store", checklist, StringComparison.Ordinal);
+        Assert.DoesNotContain("AZURE_AD_TENANT_ID", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-manifest verification", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned update manifests", checklist, StringComparison.Ordinal);
         Assert.DoesNotContain("unsigned-package SmartScreen observations", checklist, StringComparison.Ordinal);
@@ -2836,14 +2836,6 @@ public sealed class DocsContractTests
         Assert.Contains("Run ``tools\\Test-StoreUpload.ps1``", runbook);
         Assert.Contains("physical-release-validation.rst", runbook);
         Assert.Contains("For historical packages, pass the package source commit as ``-SourceRoot``.", runbook);
-        Assert.Contains("version ``v0.4.4`` is checked on the owner's first publishing run", runbook);
-        Assert.Contains("updated only through a reviewed change", runbook);
-        Assert.Contains("If ``store-publish.yml`` is used outside the release process, run it before staging any Partner Center listing or release-note edits.", runbook);
-        Assert.Contains("``msstore publish`` discards the pending draft", runbook);
-        Assert.Contains(
-            "Store credentials are not stored in GitHub unless the owner completes the optional update setup, and even then the workflow can only create drafts.",
-            runbook);
-        Assert.Contains("The ``microsoft-store`` GitHub environment already exists.", runbook);
         Assert.Contains(
             "Both ``tools\\Test-StorePayload.ps1`` and ``tools\\New-StoreUpload.ps1`` pin",
             runbook);
@@ -2854,12 +2846,6 @@ public sealed class DocsContractTests
         Assert.Contains("``tests\\PodWin.Core.Tests\\DocsContractTests.cs``", runbook);
         Assert.Contains("``docs\\distribution\\store-listing.md``", runbook);
         Assert.Contains(
-            "``store-publish.yml`` is not part of the release process until #296 aligns it with the release asset and its WACK evidence",
-            runbook);
-        Assert.Contains(
-            "The owner must not use ``store-publish.yml`` for a release",
-            runbook);
-        Assert.Contains(
             "``wack.yml`` cannot validate that build because its run-ID mode expects the ``release-store-upload`` and ``release-store-package-*`` artifacts",
             runbook);
         Assert.Contains(
@@ -2867,9 +2853,6 @@ public sealed class DocsContractTests
             runbook);
         Assert.Contains(
             "rerun ``release.yml`` and its ``wack`` job, then stage the manual upload of the release asset",
-            runbook);
-        Assert.DoesNotContain(
-            "dispatch ``store-publish.yml`` or stage the manual upload",
             runbook);
         Assert.DoesNotContain(
             "Before using that route, dispatch ``wack.yml`` for the same",
@@ -2889,174 +2872,28 @@ public sealed class DocsContractTests
             Read("tools", "New-StoreUpload.ps1"), StringComparison.Ordinal);
         Assert.Contains("$identity.Version -cne '1.6.0.0'",
             Read("tools", "Test-StorePayload.ps1"), StringComparison.Ordinal);
-        Assert.Contains("The workflow only creates a draft, and the owner reviews and submits it in Partner Center.", runbook);
-        foreach (var workflow in new DirectoryInfo(Path.Combine(Root(), ".github", "workflows")).GetFiles("*.yml"))
-        {
-            if (workflow.Name != "store-publish.yml")
-                Assert.DoesNotContain("msstore", File.ReadAllText(workflow.FullName), StringComparison.OrdinalIgnoreCase);
-        }
-
-        var publish = Read(".github", "workflows", "store-publish.yml");
-        Assert.Matches(@"(?m)^on:\r?\n  workflow_dispatch:\r?\n    inputs:", publish);
-        Assert.Matches(@"(?m)^permissions: \{\}$", publish);
-        Assert.Contains("environment: microsoft-store", publish);
-        Assert.Contains("if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner", publish);
-        Assert.Contains("if ($env:CONFIRM -cne '9P48Q1CXZ8KH')", publish);
-        AssertExactStoreRunLines(publish);
-        AssertStorePublisherAlwaysCreatesDraft(publish);
-        Assert.DoesNotContain("${{ secrets.", publish.Split("Configure Microsoft Store Developer CLI")[0]);
-
-        var commandMutations = new[]
-        {
-            ("Start-Process", "Start-Process -FilePath msstore -ArgumentList 'publish', $regated -Wait",
-                "Start-Process -FilePath msstore -ArgumentList 'publish', $regated -Wait"),
-            ("path-qualified", @"& 'C:\Program Files\Microsoft\msstore.exe' @arguments",
-                @"& 'C:\Program Files\Microsoft\msstore.exe' @arguments"),
-            ("Get-Command", "& (Get-Command msstore) @arguments",
-                "& (Get-Command msstore) @arguments"),
-            ("variable", "$cli = 'msstore'\n          & $cli @arguments",
-                "$cli = 'msstore'"),
-            ("cmd", "cmd /c msstore publish $regated -id 9P48Q1CXZ8KH --noCommit",
-                "cmd /c msstore publish $regated -id 9P48Q1CXZ8KH --noCommit"),
-            ("Invoke-Expression", "Invoke-Expression 'msstore publish $regated -id 9P48Q1CXZ8KH --noCommit'",
-                "Invoke-Expression 'msstore publish $regated -id 9P48Q1CXZ8KH --noCommit'")
-        };
-        foreach (var (name, insertion, unexpected) in commandMutations)
-        {
-            var mutated = publish.Replace(
-                "& msstore @arguments",
-                "& msstore @arguments\n          " + insertion,
-                StringComparison.Ordinal);
-            Assert.NotEqual(publish, mutated);
-            var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-                () => AssertExactStoreRunLines(mutated, name));
-            Assert.Contains(
-                $"Unexpected msstore line in {name} mutation: {NormalizeWhitespace(unexpected)}",
-                error.Message,
-                StringComparison.Ordinal);
-        }
-
-        var yamlMutations = new[]
-        {
-            ("literal-comment",
-                "      - name: Add a commented literal publish\n"
-                + "        run: | # note\n"
-                + "          msstore publish $regated -id 9P48Q1CXZ8KH\n",
-                "msstore publish $regated -id 9P48Q1CXZ8KH"),
-            ("keep-literal",
-                "      - name: Add a keep-literal publish\n"
-                + "        run: |+\n"
-                + "          msstore publish $regated -id 9P48Q1CXZ8KH\n",
-                "msstore publish $regated -id 9P48Q1CXZ8KH"),
-            ("literal-indent",
-                "      - name: Add an indentation-indicated publish\n"
-                + "        run: |2\n"
-                + "          msstore publish $regated -id 9P48Q1CXZ8KH\n",
-                "msstore publish $regated -id 9P48Q1CXZ8KH"),
-            ("keep-folded",
-                "      - name: Add a keep-folded publish\n"
-                + "        run: >+\n"
-                + "          msstore publish $regated -id 9P48Q1CXZ8KH\n",
-                "msstore publish $regated -id 9P48Q1CXZ8KH"),
-            ("plain-multiline",
-                "      - name: Add a multiline plain publish\n"
-                + "        run: Write-Output before\n"
-                + "          msstore publish $regated -id 9P48Q1CXZ8KH\n",
-                "msstore publish $regated -id 9P48Q1CXZ8KH"),
-            ("flow-mapping",
-                "      - { name: Add a flow-mapping publish, run: "
-                + "\"msstore publish $regated -id 9P48Q1CXZ8KH\" }\n",
-                "- { name: Add a flow-mapping publish, run: "
-                + "\"msstore publish $regated -id 9P48Q1CXZ8KH\" }")
-        };
-        foreach (var (name, step, unexpected) in yamlMutations)
-        {
-            var mutated = publish + "\n" + step;
-            Assert.NotEqual(publish, mutated);
-            var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-                () => AssertExactStoreRunLines(mutated, name));
-            Assert.Contains(
-                $"Unexpected msstore line in {name} mutation: {NormalizeWhitespace(unexpected)}",
-                error.Message,
-                StringComparison.Ordinal);
-        }
-
-        var duplicated = publish.Replace(
-            "& msstore @arguments",
-            "& msstore @arguments\n          & msstore @arguments",
-            StringComparison.Ordinal);
-        var duplicateError = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-            () => AssertExactStoreRunLines(duplicated, "duplicate"));
-        Assert.Contains(
-            "Duplicate msstore line in duplicate mutation: & msstore @arguments",
-            duplicateError.Message,
-            StringComparison.Ordinal);
-
-        void AssertExactStoreRunLines(string value, string mutation = "inventory")
-        {
-            string[] expected =
-            [
-                "msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID " +
-                    "--clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET",
-                "if ($LASTEXITCODE -ne 0) { throw 'msstore reconfigure failed.' }",
-                "& msstore @arguments",
-                "if ($LASTEXITCODE -ne 0) { throw 'msstore publish failed.' }"
-            ];
-            var actual = value.ReplaceLineEndings("\n")
-                .Split('\n')
-                .Select(NormalizeWhitespace)
-                .Where(line => line.Contains("msstore", StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (actual.SequenceEqual(expected, StringComparer.Ordinal))
-                return;
-
-            var duplicate = actual
-                .GroupBy(line => line, StringComparer.Ordinal)
-                .FirstOrDefault(group => group.Count() > 1);
-            if (duplicate is not null)
-            {
-                Assert.Fail(
-                    "store-publish.yml must contain exactly the four approved msstore lines.\n" +
-                    $"Duplicate msstore line in {mutation} mutation: {duplicate.Key}");
-            }
-
-            var unexpected = actual.FirstOrDefault(
-                line => !expected.Contains(line, StringComparer.Ordinal));
-            if (unexpected is null)
-            {
-                var missing = expected.FirstOrDefault(
-                    line => !actual.Contains(line, StringComparer.Ordinal));
-                Assert.Fail(
-                    "store-publish.yml must contain exactly the four approved msstore lines.\n" +
-                    $"Missing approved msstore line in {mutation} mutation: {missing ?? "<unknown>"}");
-            }
-
-            Assert.Fail(
-                "store-publish.yml must contain exactly the four approved msstore lines.\n" +
-                $"Unexpected msstore line in {mutation} mutation: {unexpected}");
-        }
-
-        static string NormalizeWhitespace(string line) =>
-            Regex.Replace(line.Trim(), @"\s+", " ");
     }
 
     [Fact]
-    public void StorePublishAssertionsStayInOwnerOnlyRunbookContract()
+    public void StorePublishWorkflowIsRetired()
     {
-        var source = Read("tests", "PodWin.Core.Tests", "DocsContractTests.cs");
-        var ownerStart = source.IndexOf(
-            "public void StoreRunbookIsOwnerOnly()",
-            StringComparison.Ordinal);
-        var wackStart = source.IndexOf(
-            "public void ReleaseAndDevelopmentDocsDistinguishAutomatedAndPhysicalWackEvidence()",
-            ownerStart,
-            StringComparison.Ordinal);
+        var workflows = new DirectoryInfo(Path.Combine(Root(), ".github", "workflows"));
+        Assert.False(
+            File.Exists(Path.Combine(workflows.FullName, "store-publish.yml")),
+            "store-publish.yml is retired; Store submission is a manual owner step in Partner Center.");
+        foreach (var workflow in workflows.GetFiles("*.yml"))
+        {
+            var text = File.ReadAllText(workflow.FullName);
+            foreach (var forbidden in new[] { "msstore", "store-publish", "microsoft-store-apppublisher", "devcenter.microsoft.com" })
+                Assert.DoesNotContain(forbidden, text, StringComparison.OrdinalIgnoreCase);
+        }
 
-        Assert.True(ownerStart >= 0 && wackStart > ownerStart);
-        Assert.Contains(
-            "var publish = Read(\".github\", \"workflows\", \"store-publish.yml\");",
-            source[ownerStart..wackStart],
-            StringComparison.Ordinal);
+        var runbook = Flat(Read("docs", "distribution", "store-submission-runbook.rst"));
+        Assert.Contains("Store submission is a manual owner step in Partner Center.", runbook);
+        Assert.Contains("No workflow in this repository publishes to the Store", runbook);
+        Assert.Contains("the Store submission API is not used", runbook);
+        Assert.Contains("microsoft/CsWinRT#2562", runbook);
+        Assert.Contains("Builds are not claimed to be bit-identical.", runbook);
     }
 
     [Fact]
@@ -3122,164 +2959,6 @@ public sealed class DocsContractTests
             "With an older published release, the push-mode run tests that release's upload",
             store);
         Assert.DoesNotContain("published or draft release tag", store);
-    }
-
-    [Theory]
-    [InlineData("extra-publish", "must not contain another certification path")]
-    [InlineData("bypass-arguments", "must invoke the Store draft publish as '& msstore @arguments'")]
-    [InlineData("strip-noCommit", "must not be modified, filtered, or reassigned")]
-    [InlineData("conditional-noCommit", "must include '--noCommit'")]
-    [InlineData("list-run-publish", "must invoke the Store draft publish as '& msstore @arguments'")]
-    [InlineData("quoted-msstore", "must invoke the Store draft publish as '& msstore @arguments'")]
-    [InlineData("start-process", "must invoke the Store draft publish as '& msstore @arguments'")]
-    [InlineData("publish-option", "must not contain another certification path")]
-    public void StorePublisherRejectsCertificationBypasses(string mutation, string failure)
-    {
-        var publish = Read(".github", "workflows", "store-publish.yml");
-        const string assignment =
-            "$arguments = @('publish', $regated, '-id', '9P48Q1CXZ8KH', '--noCommit')";
-        var mutated = mutation switch
-        {
-            "extra-publish" => publish + "\n" +
-                "      - name: Add another certification path\n" +
-                "        run: msstore submission publish 9P48Q1CXZ8KH\n",
-            "bypass-arguments" => publish.Replace(
-                "& msstore @arguments",
-                "& msstore publish $regated -id 9P48Q1CXZ8KH",
-                StringComparison.Ordinal),
-            "strip-noCommit" => publish.Replace(
-                assignment,
-                assignment + "\n          $arguments = @($arguments | Where-Object { $_ -ne '--noCommit' })",
-                StringComparison.Ordinal),
-            "conditional-noCommit" => publish.Replace(
-                assignment,
-                "          $arguments = @('publish', $regated, '-id', '9P48Q1CXZ8KH')\n" +
-                    "          if ($env:CREATE_DRAFT -eq 'true') { $arguments += '--noCommit' }",
-                StringComparison.Ordinal),
-            "list-run-publish" => publish + "\n" +
-                "      - run: msstore publish $env:RUNNER_TEMP\\regate\\PodWin.msixupload -id 9P48Q1CXZ8KH\n",
-            "quoted-msstore" => publish.Replace(
-                "& msstore @arguments",
-                "& msstore @arguments\n          & 'msstore' publish $regated -id 9P48Q1CXZ8KH",
-                StringComparison.Ordinal),
-            "start-process" => publish.Replace(
-                "& msstore @arguments",
-                "& msstore @arguments\n" +
-                    "          Start-Process msstore -ArgumentList 'publish', $regated, '-id', '9P48Q1CXZ8KH' -Wait",
-                StringComparison.Ordinal),
-            "publish-option" => publish.Replace(
-                "on:\n",
-                "# The CLI's --publish option is forbidden.\non:\n",
-                StringComparison.Ordinal),
-            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
-        };
-        Assert.NotEqual(publish, mutated);
-
-        var error = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
-            () => AssertStorePublisherAlwaysCreatesDraft(mutated));
-        Assert.Contains(failure, error.Message);
-    }
-
-    private static void AssertStorePublisherAlwaysCreatesDraft(string publish)
-    {
-        var runBlocks = WorkflowRunBlocks(publish);
-        Assert.NotEmpty(runBlocks);
-        Assert.False(
-            Regex.IsMatch(
-                publish,
-                @"(?im)\b(?:flights\s+)?submission\s+(?:publish|commit)\b|(?<!\w)--publish\b|\bcommit_submission\b"),
-            "store-publish.yml must not contain another certification path.");
-
-        var commands = runBlocks.SelectMany(StoreCommands).ToArray();
-        var reconfigure = commands
-            .Where(command => command.StartsWith("msstore reconfigure", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        Assert.True(reconfigure.Length == 1, "store-publish.yml must invoke msstore reconfigure exactly once.");
-        var publishCommands = commands.Except(reconfigure, StringComparer.Ordinal).ToArray();
-        Assert.True(
-            publishCommands.Length == 1
-                && publishCommands[0].Equals("& msstore @arguments", StringComparison.Ordinal),
-            "store-publish.yml must invoke the Store draft publish as '& msstore @arguments'.");
-
-        const string expectedArguments =
-            "$arguments = @('publish', $regated, '-id', '9P48Q1CXZ8KH', '--noCommit')";
-        var lines = runBlocks.SelectMany(block => block.Split('\n'))
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0)
-            .ToArray();
-        var assignments = lines
-            .Where(line => Regex.IsMatch(line, @"(?:^|[;{}])\s*\$arguments\s*=", RegexOptions.CultureInvariant))
-            .ToArray();
-        Assert.True(
-            assignments.Length == 1,
-            "The $arguments array must not be modified, filtered, or reassigned after it is created.");
-        Assert.True(
-            assignments[0] == expectedArguments,
-            "The single $arguments assignment must include '--noCommit'.");
-
-        var assignmentIndex = Array.IndexOf(lines, assignments[0]);
-        var laterArgumentUses = lines.Skip(assignmentIndex + 1)
-            .Where(line => Regex.IsMatch(
-                line,
-                @"\barguments\b",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            .ToArray();
-        Assert.True(
-            laterArgumentUses.SequenceEqual(["& msstore @arguments"], StringComparer.Ordinal),
-            "The $arguments array must not be modified, filtered, or reassigned after it is created.");
-    }
-
-    private static string[] WorkflowRunBlocks(string workflow)
-    {
-        var runBlocks = new List<string>();
-        foreach (var step in WorkflowText.Steps(workflow))
-        {
-            var lines = step.Split('\n');
-            var runIndex = Array.FindIndex(
-                lines,
-                line => Regex.IsMatch(line, @"^[ ]+(?:- )?run:\s*"));
-            if (runIndex < 0)
-                continue;
-
-            var run = Regex.Match(lines[runIndex], @"^(?<indent>[ ]+)(?:- )?run:\s*(?<value>.*)$");
-            var value = run.Groups["value"].Value.Trim();
-            if (value is not ("|" or "|-" or ">" or ">-"))
-            {
-                runBlocks.Add(value);
-                continue;
-            }
-
-            var indentation = lines[runIndex].IndexOf("run:", StringComparison.Ordinal) + 2;
-            var body = new List<string>();
-            for (var index = runIndex + 1; index < lines.Length; index++)
-            {
-                var line = lines[index];
-                if (line.Length == 0)
-                {
-                    body.Add(string.Empty);
-                    continue;
-                }
-
-                var lineIndentation = line.Length - line.TrimStart(' ').Length;
-                if (lineIndentation < indentation)
-                    break;
-                body.Add(line.Substring(indentation));
-            }
-            runBlocks.Add(string.Join('\n', body));
-        }
-        return runBlocks.ToArray();
-    }
-
-    private static string[] StoreCommands(string runBlock)
-    {
-        return Regex.Matches(
-                runBlock,
-                @"(?im)(?:^|[;{}])[ \t]*(?<command>(?:" +
-                    @"(?:&[ \t]*)?(?:msstore(?:\.exe)?|'msstore(?:\.exe)?'|""msstore(?:\.exe)?"")[^\r\n;}]*|" +
-                    @"Start-Process[ \t]+(?:msstore(?:\.exe)?|'msstore(?:\.exe)?'|""msstore(?:\.exe)?"")[^\r\n;}]*))" +
-                @"[ \t]*(?=[;}]|$)")
-            .Select(match => match.Groups["command"].Value.Trim())
-            .ToArray();
     }
 
     private static void AssertS311aFacts(string readme, string guide, string design)

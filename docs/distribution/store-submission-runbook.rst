@@ -5,16 +5,13 @@ Status
 ------
 
 Every Store submission is owner-only. No agent submits, signs in to Partner
-Center, dispatches the publishing workflow, or handles Store credentials.
-Store credentials are not stored in GitHub unless the owner completes the
-optional update setup, and even then the workflow can only create drafts. The
-gate is the owner's Partner Center sign-in.
+Center, or handles Store credentials. The gate is the owner's Partner Center
+sign-in.
 
-The first submission is made manually in Partner Center. The Store submission
-API, and therefore ``store-publish.yml``, can only update a product that is
-already live. ``store-publish.yml`` is not part of the release process until
-#296 aligns it with the release asset and its WACK evidence. The owner must
-not use ``store-publish.yml`` for a release.
+Store submission is a manual owner step in Partner Center. No workflow in this
+repository publishes to the Store, and the Store submission API is not used.
+The first submission is made manually in Partner Center. Every update is
+manual too. The ``store-publish.yml`` workflow was retired under #296 and #12.
 
 Reserved identity
 -----------------
@@ -291,37 +288,24 @@ Owner checklist: first submission
 - [ ] Record explicit approval in #80, then submit for certification.
 - [ ] Record the outcome in #80 without credentials.
 
-Automated updates
------------------
+Manual updates
+--------------
 
-Until the prerequisites exist, the owner uploads each update manually in
-Partner Center.
+The owner uploads each update manually in Partner Center. The Store upload for
+a release is the manual upload in Partner Center of the ``PodWin.msixupload``
+release asset, and it is the only file uploaded. The ``store-msixbundle``
+artifact of ``build-and-test.yml`` is a different build and is not a qualified
+release route. ``wack.yml`` cannot validate that build because its run-ID mode
+expects the ``release-store-upload`` and ``release-store-package-*`` artifacts
+of a ``release.yml`` run.
 
-``store-publish.yml`` publishes the ``store-msixbundle`` artifact of a
-``build-and-test.yml`` run on ``main``. This is a different build from the
-release asset (#296), and the workflow has no WACK gate. ``wack.yml`` cannot
-validate that build because its run-ID mode expects the ``release-store-upload``
-and ``release-store-package-*`` artifacts of a ``release.yml`` run. The
-``build-and-test.yml`` ``store-package-*`` inputs also expire after one day.
-The Store upload for a release is the manual upload in Partner Center of the
-``PodWin.msixupload`` release asset. Aligning ``store-publish.yml`` with that
-asset and its WACK evidence is tracked in #296.
-
-When used outside the release process, ``store-publish.yml`` creates a draft
-with the Microsoft Store Developer CLI (``msstore``). One-time setup:
-
-1. Confirm the prerequisites. A private repository needs GitHub Pro or higher
-   for environments (GitHub Free ignores them), and required reviewers need
-   GitHub Enterprise Cloud, so no GitHub approval step gates this workflow.
-   Keep the gate in Partner Center: the workflow always creates a draft for
-   the owner to review and submit.
-2. In Partner Center, under **Account settings > User management > Microsoft
-   Entra applications**, add an Entra application with the **Manager** role.
-3. The ``microsoft-store`` GitHub environment already exists. Its ``main``-only
-   deployment-branch rule is already configured; confirm it remains enforced
-   after the step 1 upgrade.
-4. Add the environment secrets ``AZURE_AD_TENANT_ID``, ``SELLER_ID``,
-   ``AZURE_AD_APPLICATION_CLIENT_ID``, and ``AZURE_AD_APPLICATION_SECRET``.
+Accepted build non-determinism (#296, #12): two builds of the same commit can
+produce a different ``PodWin.dll``. The cause is upstream, in
+``microsoft/CsWinRT#2562``: the AOT optimizer emits the ``WinRTTypeDetails``
+vtable classes in a randomized order. PodWin accepts this and does not disable
+the optimizer. Builds are not claimed to be bit-identical. A tested package is
+tied to its commit by the release run's recorded SHA-256 values
+(``SHA256SUMS``) and the same-run WACK evidence, not by rebuilding.
 
 Both ``tools\Test-StorePayload.ps1`` and ``tools\New-StoreUpload.ps1`` pin
 the product identity version to ``1.6.0.0``. The
@@ -359,31 +343,8 @@ Change every pin together. For every update:
 Revision must remain ``0``.
 
 After changing those versions, merge to ``main`` and build the release through
-``release.yml``. The selected ``build-and-test.yml`` ``store-msixbundle``
-artifact remains a different build, not the release asset, and is not a
-qualified release route.
-
-Outside the release process, ``store-publish.yml`` accepts a ``main`` branch
-build run's ID and the Store ID. It verifies the run, extracts the single
-bundle from that run's ``store-msixbundle`` artifact, re-gates the bundle
-identity, version, and x64/ARM64 application contract, and uploads it as a
-draft. The pinned Microsoft Store Developer CLI
-(``msstore``) version ``v0.4.4`` is checked on the owner's first publishing
-run and is updated only through a reviewed change.
-
-.. warning::
-
-   If ``store-publish.yml`` is used outside the release process, run it before
-   staging any Partner Center listing or release-note edits. When a published
-   submission exists, ``msstore publish`` discards the pending draft and
-   creates a new one from the last published submission, so staged edits are
-   lost. The required **confirm_no_staged_draft_edits** input guards against
-   that loss.
-
-The workflow only creates a draft, and the owner reviews and submits it in
-Partner Center.
+``release.yml``. The ``build-and-test.yml`` ``store-msixbundle`` artifact is a
+different build, not the release asset.
 
 * Developer account:
   https://learn.microsoft.com/windows/apps/publish/partner-center/open-a-developer-account
-* Store Developer CLI:
-  https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/overview
