@@ -18,11 +18,12 @@ param(
     [switch] $DryRun
 )
 
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 $watched = @('wsl', 'WindowsTerminal')
 
-# Output allowlist (#320 N1): a line that does not match is replaced, never printed.
-$allowedLine = '^(WslLauncher|WslIfeo); [A-Za-z0-9=;_ .:\-]*$'
+# Output allowlist (#320 N1): fixed keys and bounded values; a line that does not match is replaced, never printed.
+# Errors stop into Step, which prints only the exception type name.
+$allowedLine = '^(?!.*(gh[pousr]_|github_pat_))(WslLauncher|WslIfeo)(; (DryRun|SampleSeconds|PostSampleSeconds|HostedArm64|Step|Failed|Service|State|StartMode|Task|RunKey|Value|Start|Parent|Grandparent|SvchostGroup|WouldDisableService|WouldDisableTask|WouldStop|WouldCompile|WouldRegisterDebugger|DisabledService|DisabledTask|Stopped|StopFailed|Dropped|Skipped|Registered|PostMitigation|Seconds|WslStarts|StubLaunches|Utc|PodWinAncestor|Launches|Rejected)(=[A-Za-z0-9_.:\-]{1,64})?)+$'
 
 function Emit([string] $Line) {
     if ($Line -cmatch $allowedLine) { Write-Host $Line } else { Write-Host 'WslLauncher; Dropped=NonAllowlisted' }
@@ -108,22 +109,26 @@ Step 'Mitigate' {
     foreach ($s in @(Get-WslServices)) {
         if ($DryRun) { Emit "WslLauncher; DryRun; WouldDisableService=$(Safe $s.Name)"; continue }
         Step "StopService-$($s.Name)" { Stop-Service -Name $s.Name -Force -ErrorAction Stop }
-        Step "DisableService-$($s.Name)" { Set-Service -Name $s.Name -StartupType Disabled -ErrorAction Stop }
-        Emit "WslLauncher; Disabled service=$(Safe $s.Name)"
+        Step "DisableService-$($s.Name)" {
+            Set-Service -Name $s.Name -StartupType Disabled -ErrorAction Stop
+            Emit "WslLauncher; DisabledService=$(Safe $s.Name)"
+        }
     }
     foreach ($t in @(Get-WslTasks)) {
         if ($DryRun) { Emit "WslLauncher; DryRun; WouldDisableTask=$(Safe $t.TaskName)"; continue }
         Step "DisableTask-$($t.TaskName)" {
             Disable-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName -ErrorAction Stop | Out-Null
-            Emit "WslLauncher; Disabled task=$(Safe $t.TaskName)"
+            Emit "WslLauncher; DisabledTask=$(Safe $t.TaskName)"
         }
     }
     $procs = @(Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) +
         @(Get-Process -Name 'WindowsTerminal' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'wsl' })
     foreach ($p in $procs) {
         if ($DryRun) { Emit "WslLauncher; DryRun; WouldStop=$(Safe $p.ProcessName)"; continue }
-        Step "StopProcess-$($p.ProcessName)" { Stop-Process -Id $p.Id -Force -ErrorAction Stop }
-        Emit "WslLauncher; Stopped=$(Safe $p.ProcessName)"
+        Step "StopProcess-$($p.ProcessName)" {
+            Stop-Process -Id $p.Id -Force -ErrorAction Stop
+            Emit "WslLauncher; Stopped=$(Safe $p.ProcessName)"
+        }
     }
 }
 

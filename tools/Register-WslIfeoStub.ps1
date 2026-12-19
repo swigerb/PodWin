@@ -7,7 +7,10 @@
     the Image File Execution Options Debugger for wsl.exe, and stops any wsl or wsl-titled terminal once.
     The stub logs one names-only line per launch and exits 1; it records no command lines, arguments,
     paths, environment values or user names. Run with Windows PowerShell 5.1 (Add-Type -OutputType).
-    Failures are logged and swallowed. -DryRun prints what would happen and changes nothing.
+    It changes nothing unless GITHUB_ACTIONS=true, RUNNER_ENVIRONMENT=github-hosted, RUNNER_ARCH=ARM64
+    and the process architecture is ARM64, so a developer PC or self-hosted runner keeps a working
+    wsl.exe. Every line passes the output allowlist; failures print only the exception type name and
+    are swallowed. -DryRun prints what would happen and changes nothing.
 .PARAMETER PostSampleSeconds
     Window that counts new wsl starts and stub launches after registration. 0 skips it.
 #>
@@ -21,21 +24,33 @@ param(
     [switch] $DryRun
 )
 
-$ErrorActionPreference = 'Continue'
-$allowedLine = '^(WslLauncher|WslIfeo); [A-Za-z0-9=;_ .:\-]*$'
+$ErrorActionPreference = 'Stop'
+$allowedLine = '^(?!.*(gh[pousr]_|github_pat_))(WslLauncher|WslIfeo)(; (DryRun|SampleSeconds|PostSampleSeconds|HostedArm64|Step|Failed|Service|State|StartMode|Task|RunKey|Value|Start|Parent|Grandparent|SvchostGroup|WouldDisableService|WouldDisableTask|WouldStop|WouldCompile|WouldRegisterDebugger|DisabledService|DisabledTask|Stopped|StopFailed|Dropped|Skipped|Registered|PostMitigation|Seconds|WslStarts|StubLaunches|Utc|PodWinAncestor|Launches|Rejected)(=[A-Za-z0-9_.:\-]{1,64})?)+$'
 $ifeoKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
 
 function Emit([string] $Line) {
     if ($Line -cmatch $allowedLine) { Write-Host $Line } else { Write-Host 'WslIfeo; Dropped=NonAllowlisted' }
 }
 
+function TypeName($ErrorRecord) {
+    return ($ErrorRecord.Exception.GetType().Name -replace '[^A-Za-z0-9_.\-]', '_')
+}
+
+function Test-HostedArm64 {
+    $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+    return ($env:GITHUB_ACTIONS -ceq 'true') -and ($env:RUNNER_ENVIRONMENT -ceq 'github-hosted') -and
+        ($env:RUNNER_ARCH -ceq 'ARM64') -and ($arch -ceq 'ARM64')
+}
+
 $stubSource = @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 public static class WslIfeoStub
 {
@@ -68,17 +83,23 @@ public static class WslIfeoStub
 
     public static int Main()
     {
+        var state = "Unknown";
+        var chain = new List<string>();
         try
         {
             var parents = new Dictionary<uint, uint>();
             var names = new Dictionary<uint, string>();
             var snap = CreateToolhelp32Snapshot(2, 0);
-            var e = new ProcessEntry { Size = (uint)Marshal.SizeOf(typeof(ProcessEntry)) };
-            for (var ok = First(snap, ref e); ok; ok = Next(snap, ref e)) { parents[e.Pid] = e.ParentPid; names[e.Pid] = e.Exe; }
-            CloseHandle(snap);
+            if (snap == IntPtr.Zero || snap == new IntPtr(-1)) throw new InvalidOperationException();
+            try
+            {
+                var e = new ProcessEntry { Size = (uint)Marshal.SizeOf(typeof(ProcessEntry)) };
+                for (var ok = First(snap, ref e); ok; ok = Next(snap, ref e)) { parents[e.Pid] = e.ParentPid; names[e.Pid] = e.Exe; }
+            }
+            finally { CloseHandle(snap); }
 
-            var chain = new List<string>();
             var cur = (uint)Process.GetCurrentProcess().Id;
+            if (!parents.ContainsKey(cur)) throw new InvalidOperationException();
             var podwin = false;
             for (var i = 0; i < 8; i++)
             {
@@ -92,21 +113,28 @@ public static class WslIfeoStub
                 cur = parent;
             }
 
-            var line = "WslIfeo; Utc=" + DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ") +
-                "; Parent=" + (chain.Count > 0 ? chain[0] : "unknown") +
-                "; Grandparent=" + (chain.Count > 1 ? chain[1] : "unknown") +
-                "; PodWinAncestor=" + (podwin ? "True" : "False");
-            File.AppendAllText(@"__LOG__", line + "\r\n");
+            state = podwin ? "True" : "False";
         }
-        catch { }
+        catch { state = "Unknown"; }
+
+        var line = "WslIfeo; Utc=" + DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH':'mm':'ss'Z'", CultureInfo.InvariantCulture) +
+            "; Parent=" + (chain.Count > 0 ? chain[0] : "unknown") +
+            "; Grandparent=" + (chain.Count > 1 ? chain[1] : "unknown") +
+            "; PodWinAncestor=" + state;
+        for (var attempt = 0; attempt < 40; attempt++)
+        {
+            try { File.AppendAllText(@"__LOG__", line + "\r\n"); break; }
+            catch { Thread.Sleep(50); }
+        }
+
         return 1;
     }
 }
 '@
 
-$stubPath = Join-Path "$StubDirectory" 'wsl-ifeo-stub.exe'
-$logPath = Join-Path "$StubDirectory" 'wsl-ifeo.log'
-Emit "WslIfeo; DryRun=$($DryRun.IsPresent); PostSampleSeconds=$PostSampleSeconds"
+$hosted = $false
+try { $hosted = Test-HostedArm64 } catch { $hosted = $false }
+Emit "WslIfeo; DryRun=$($DryRun.IsPresent); PostSampleSeconds=$PostSampleSeconds; HostedArm64=$hosted"
 
 if ($DryRun) {
     Emit 'WslIfeo; DryRun; WouldCompile=WindowsApplication'
@@ -115,36 +143,65 @@ if ($DryRun) {
     exit 0
 }
 
+if (-not $hosted) {
+    Emit 'WslIfeo; Skipped=NotHostedArm64'
+    exit 0
+}
+
 try {
-    if (-not $StubDirectory) { throw 'RUNNER_TEMP is not set.' }
-    Add-Type -TypeDefinition $stubSource.Replace('__LOG__', $logPath) -OutputAssembly $stubPath -OutputType WindowsApplication -Language CSharp
-    New-Item -Path $ifeoKey -Force | Out-Null
-    New-ItemProperty -Path $ifeoKey -Name Debugger -Value "`"$stubPath`"" -PropertyType String -Force | Out-Null
+    if ([string]::IsNullOrWhiteSpace($StubDirectory) -or -not (Test-Path -LiteralPath $StubDirectory -PathType Container)) {
+        Emit 'WslIfeo; Registered=False; Failed=NoStubDirectory'
+        exit 0
+    }
+
+    $stubPath = [IO.Path]::Combine($StubDirectory, 'wsl-ifeo-stub.exe')
+    $logPath = [IO.Path]::Combine($StubDirectory, 'wsl-ifeo.log')
+    $debugger = "`"$stubPath`""
+    Add-Type -TypeDefinition $stubSource.Replace('__LOG__', $logPath) -OutputAssembly $stubPath -OutputType WindowsApplication -Language CSharp -ErrorAction Stop -WarningAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $stubPath -PathType Leaf)) {
+        Emit 'WslIfeo; Registered=False; Failed=NoStub'
+        exit 0
+    }
+
+    if (-not (Test-Path -LiteralPath $ifeoKey)) { New-Item -Path $ifeoKey -ErrorAction Stop | Out-Null }
+    New-ItemProperty -LiteralPath $ifeoKey -Name Debugger -Value $debugger -PropertyType String -Force -ErrorAction Stop | Out-Null
+    $readBack = (Get-ItemProperty -LiteralPath $ifeoKey -Name Debugger -ErrorAction Stop).Debugger
+    if ($readBack -cne $debugger) {
+        Emit 'WslIfeo; Registered=False; Failed=ReadBackMismatch'
+        exit 0
+    }
+
     Emit 'WslIfeo; Registered=True'
 }
 catch {
-    Emit "WslIfeo; Registered=False; Failed=$($_.Exception.GetType().Name -replace '[^A-Za-z0-9_.\-]', '_')"
+    Emit "WslIfeo; Registered=False; Failed=$(TypeName $_)"
     exit 0
 }
 
 try {
     foreach ($p in @(Get-Process -Name 'wsl' -ErrorAction SilentlyContinue) +
             @(Get-Process -Name 'WindowsTerminal' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -match 'wsl' })) {
-        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
-        Emit "WslIfeo; Stopped=$($p.ProcessName -replace '[^A-Za-z0-9_.\-]', '_')"
+        $name = $p.ProcessName -replace '[^A-Za-z0-9_.\-]', '_'
+        try {
+            Stop-Process -Id $p.Id -Force -ErrorAction Stop
+            Emit "WslIfeo; Stopped=$name"
+        }
+        catch { Emit "WslIfeo; StopFailed=$name; Failed=$(TypeName $_)" }
     }
 
     $seen = @{}
     $deadline = (Get-Date).AddSeconds($PostSampleSeconds)
     while ((Get-Date) -lt $deadline) {
-        foreach ($p in @(Get-Process -Name 'wsl' -ErrorAction SilentlyContinue)) { $seen["$($p.Id):$($p.StartTime.Ticks)"] = $true }
+        foreach ($p in @(Get-Process -Name 'wsl' -ErrorAction SilentlyContinue)) {
+            try { $seen["$($p.Id):$($p.StartTime.Ticks)"] = $true } catch { $seen["$($p.Id)"] = $true }
+        }
         Start-Sleep -Milliseconds 500
     }
-    $stubLaunches = if (Test-Path -LiteralPath $logPath) { @(Get-Content -LiteralPath $logPath).Count } else { 0 }
+    $stubLaunches = if (Test-Path -LiteralPath $logPath) { @(Get-Content -LiteralPath $logPath -ErrorAction Stop).Count } else { 0 }
     Emit "WslIfeo; PostMitigation; Seconds=$PostSampleSeconds; WslStarts=$($seen.Count); StubLaunches=$stubLaunches"
 }
 catch {
-    Emit "WslIfeo; PostMitigation; Failed=$($_.Exception.GetType().Name -replace '[^A-Za-z0-9_.\-]', '_')"
+    Emit "WslIfeo; PostMitigation; Failed=$(TypeName $_)"
 }
 
 exit 0
