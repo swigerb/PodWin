@@ -70,20 +70,32 @@ public sealed class ImageLoadUiContractTests
             Result(ImageLoadOutcome.Refused, ImageLoadRefusal.Unavailable)));
     }
 
-    [Fact]
-    public async Task CleanupFailureShowsWarningWithoutChangingSucceeded()
+    [Theory]
+    [InlineData(ImageLoadOutcome.Succeeded, ImageLoadViewOutcome.Succeeded)]
+    [InlineData(ImageLoadOutcome.Failed, ImageLoadViewOutcome.Failed)]
+    [InlineData(ImageLoadOutcome.Canceled, ImageLoadViewOutcome.Canceled)]
+    [InlineData(ImageLoadOutcome.Refused, ImageLoadViewOutcome.Failed)]
+    public async Task CleanupFailureOpensBoundWarningWithoutChangingOutcome(
+        ImageLoadOutcome outcome, ImageLoadViewOutcome expected)
     {
         var model = Create();
-        await model.RunAsync((_, _) => Task.FromResult(
-            Result(ImageLoadOutcome.Succeeded, cleanup: ArchiveCleanupState.Failed)), default);
+        var boundWarning = model.CleanupWarningVisible;
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is null or "" or nameof(model.CleanupWarningVisible))
+                boundWarning = model.CleanupWarningVisible;
+        };
+        var refusal = outcome == ImageLoadOutcome.Refused ? ImageLoadRefusal.StalePlan : ImageLoadRefusal.None;
+        await model.RunAsync((_, _) => Task.FromResult(Result(outcome, refusal, cleanup: ArchiveCleanupState.Failed)), default);
 
-        Assert.Equal(ImageLoadViewOutcome.Succeeded, model.Outcome);
-        Assert.True(model.CleanupWarningVisible);
-        Assert.Equal(Strings("en-US")["ImageLoadSucceeded"], model.Status);
+        Assert.Equal(expected, model.Outcome);
+        Assert.True(boundWarning);
+        model.DismissOutcome();
+        Assert.False(boundWarning);
     }
 
     [Fact]
-    public async Task RefreshFailureDoesNotChangeLoadOutcome()
+    public async Task LateProgressAndCancelDoNotChangeSettledLoadOutcome()
     {
         var model = Create();
         await model.RunAsync((_, _) => Task.FromResult(Result(ImageLoadOutcome.Succeeded)), default);
@@ -94,10 +106,32 @@ public sealed class ImageLoadUiContractTests
 
         Assert.Equal(ImageLoadViewOutcome.Succeeded, model.Outcome);
         Assert.Equal(Strings("en-US")["ImageLoadSucceeded"], model.Status);
-        var block = Flat(Read("src", "PodWin.App", "MainWindow.xaml.cs"));
-        Assert.Contains(
-            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); }, validation: false);",
-            block, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UnexpectedLoadFailureShowsOnlyLocalizedTextAndHResult()
+    {
+        var model = Create();
+        var error = new IOException("private archive details", unchecked((int)0x80070005));
+        await model.RunAsync((_, _) => throw error, default);
+
+        Assert.Equal(ImageLoadViewOutcome.Failed, model.Outcome);
+        Assert.Equal(string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            Strings("en-US")["ImageLoadFailed"], "0x80070005"), model.Status);
+    }
+
+    [Fact]
+    public async Task LifetimeCancellationPropagatesAfterUpdatingStatus()
+    {
+        using var lifetime = new CancellationTokenSource();
+        var model = Create();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.RunAsync((_, token) =>
+        {
+            lifetime.Cancel();
+            return Task.FromCanceled<ImageLoadResult>(token);
+        }, lifetime.Token));
+        Assert.Equal(ImageLoadViewOutcome.Canceled, model.Outcome);
+        Assert.True(model.IsIdle);
     }
 
     [Fact]
@@ -125,14 +159,31 @@ public sealed class ImageLoadUiContractTests
     {
         var model = Create();
         var gate = new TaskCompletionSource<ImageLoadResult>();
-        var run = model.RunAsync((_, _) => gate.Task, default);
+        IProgress<ImageLoadProgress>? reporter = null;
+        var run = model.RunAsync((progress, _) => { reporter = progress; return gate.Task; }, default);
         model.CancelCommand.Execute(null);
+        Assert.NotNull(reporter);
+        reporter.Report(new(ImageLoadPhase.Loading, 1024, 1024, null));
         model.UpdateProgress();
         Assert.True(model.IsLoading);
         Assert.Equal(Strings("en-US")["ImageLoadCanceling"], model.Status);
         gate.SetResult(Result(ImageLoadOutcome.Canceled));
         await run;
         Assert.Equal(Strings("en-US")["ImageLoadCanceled"], model.Status);
+    }
+
+    [Fact]
+    public void RefusalReplacesInventoryStatusUntilDisconnect()
+    {
+        var images = new ImagesViewModel(LocalizationTests.English);
+        images.Apply([new ImageSummary("id", "example/web", "latest", "2 MB")]);
+        Assert.True(images.IsToolbarStatusVisible);
+        images.Load.ShowRefusal(images.Load.TooLargeMessage);
+        Assert.Equal(Strings("en-US")["ImageLoadTooLarge"], images.Load.Status);
+        Assert.True(images.Load.IsOutcomeBannerVisible);
+        Assert.False(images.IsToolbarStatusVisible);
+        images.Apply(null);
+        Assert.False(images.Load.IsActivityVisible);
     }
 
     [Fact]
@@ -166,15 +217,28 @@ public sealed class ImageLoadUiContractTests
     [Fact]
     public void LoadRereadsLifecycleAfterConsent()
     {
-        var source = Flat(Read("src", "PodWin.App", "MainWindow.xaml.cs"));
-        Assert.Contains(
+        var source = Flat(Assert.Single(Regex.Matches(Read("src", "PodWin.App", "MainWindow.xaml.cs"),
+            @"(?ms)^    private async Task LoadImageAsync\(\).*?^    \}")).Value);
+        string[] steps =
+        [
+            "var lifecycle = ownedSession.Lifecycle; " +
+            "if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession) " +
+            "{ model.ShowRefusal(model.UnavailableMessage); return; }",
+            "var target = lifecycle.Target;",
+            "if (await picker.PickAsync(token) is not { } pick) return;",
+            "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage); return; }",
+            "var dialog = new ContentDialog",
             "if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary) return; " +
-            "token.ThrowIfCancellationRequested(); " +
-            "// Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused. " +
+            "token.ThrowIfCancellationRequested();",
             "if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed || " +
             "confirmed.Target != target || target != connectedSession) " +
-            "{ model.ShowRefusal(model.UnavailableMessage); return; }",
-            source, StringComparison.Ordinal);
+            "{ model.ShowRefusal(model.StaleMessage); return; }",
+            "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
+            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); }, validation: false);"
+        ];
+        AssertInOrder(source, steps);
+        Assert.Equal(Strings("en-US")["ImageLoadRefusedStale"], Create().StaleMessage);
+        Assert.Equal(Strings("en-US")["ImageLoadUnavailable"], Create().UnavailableMessage);
     }
 
     [Fact]
@@ -185,13 +249,16 @@ public sealed class ImageLoadUiContractTests
         var index = lines.IndexOf("<Compile Remove=\"WindowImageArchivePicker.cs\" />");
         Assert.True(index >= 0, "The real picker must be removed from the NativeSmoke compile set.");
         Assert.Contains("NativeSmoke", string.Join('\n', lines.Take(index).TakeLast(6)), StringComparison.Ordinal);
+        Assert.Contains("picker.FileTypeFilter.Add(\".tar\");",
+            Read("src", "PodWin.App", "WindowImageArchivePicker.cs"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void EveryImageLoadKeyHasTextInEveryLocale()
     {
         var english = Strings("en-US").Keys.Where(k => k.StartsWith("ImageLoad", StringComparison.Ordinal) ||
-            k.StartsWith("ImagesLoad", StringComparison.Ordinal) || k == "ImagesStaleAfterLoad").ToArray();
+            k.StartsWith("ImagesLoad", StringComparison.Ordinal) ||
+            k is "ImagesStaleAfterLoad" or "ShellSnapshotStaleAfterLoad" or "ContainersStaleSnapshotAfterLoad").ToArray();
         Assert.NotEmpty(english);
         foreach (var locale in locales)
         {
@@ -220,20 +287,37 @@ public sealed class ImageLoadUiContractTests
         Assert.NotEmpty(body);
         string[] steps =
         [
+            "Wait-ForUi { By-Id 'ImagesEmptyStateTitle' }",
             "Open-ImageLoadConsent 'smoke-load-ok.tar'\n    Invoke-Button 'CloseButton'",
             "Open-ImageLoadConsent 'smoke-load-fail.tar'\n    Invoke-Button 'PrimaryButton'",
             "Open-ImageLoadConsent 'smoke-load-cancel.tar'\n    Invoke-Button 'PrimaryButton'",
             "Invoke-Button 'ImageLoadCancel'",
             "Open-ImageLoadConsent 'smoke-load-ok.tar'\n    Invoke-Button 'PrimaryButton'",
+            "Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded'))",
+            "Get-ResourceValue 'ShellSnapshotStaleAfterLoad'",
+            "$snapshot = By-Id 'SnapshotText'",
+            "$snapshot.Current.Name.Contains($stale[0])",
+            "$snapshot.Current.Name.Contains($stale[1])",
+            "$repository = 'example.invalid/podwin/pulled'",
+            "if (By-Name $repository) { throw",
+            "Invoke-Button 'ImagesRefreshButton'",
+            "$imageList = Assert-InventoryViewport 'ImageInventory'",
+            "$element = By-Name $repository",
+            "Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'",
         ];
+        AssertInOrder(body, steps);
+        Assert.Equal(4, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
+    }
+
+    private static void AssertInOrder(string body, string[] steps)
+    {
         var position = -1;
         foreach (var step in steps)
         {
             var next = body.IndexOf(step, position + 1, StringComparison.Ordinal);
-            Assert.True(next > position, $"Missing or misordered journey step: {step}");
+            Assert.True(next > position, $"Missing or misordered step: {step}");
             position = next;
         }
-        Assert.Equal(4, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
     }
 
     [Fact]

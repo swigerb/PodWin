@@ -1231,7 +1231,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 return;
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
+            {
+                model.ShowRefusal(model.UnavailableMessage);
                 return;
+            }
             var target = lifecycle.Target;
             if (await picker.PickAsync(token) is not { } pick)
                 return;
@@ -1258,7 +1261,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
                 confirmed.Target != target || target != connectedSession)
             {
-                model.ShowRefusal(model.UnavailableMessage);
+                model.ShowRefusal(model.StaleMessage);
                 return;
             }
             viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);

@@ -28,6 +28,21 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="ImagesLayoutStates">
+                <VisualState x:Name="NarrowImages">
+                    <VisualState.Setters>
+                        <Setter Target="ImagesToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
+                        <Setter Target="ImagesSearch.(Grid.ColumnSpan)" Value="3" />
+                        <Setter Target="RefreshButton.(Grid.Column)" Value="3" />
+                        <Setter Target="ImagesPruneButton.(Grid.Column)" Value="4" />
+                        <Setter Target="ImagesPullOpenButton.(Grid.Row)" Value="1" />
+                        <Setter Target="ImagesLoadOpenButton.(Grid.Row)" Value="1" />
+                    </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="WideImages" />
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
         <ScrollViewer x:Name="ImagesControlsViewport" Grid.Row="0"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
@@ -35,6 +50,10 @@
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
                 <Grid x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                       Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -55,7 +74,7 @@
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button Grid.Column="2" x:Uid="ImagesPrune"
+                    <Button Grid.Column="2" x:Name="ImagesPruneButton" x:Uid="ImagesPrune"
                             Style="{ThemeResource SubtleButtonStyle}"
                             IsEnabled="{x:Bind ViewModel.CanPruneImages, Mode=OneWay}"
                             ToolTipService.ToolTip="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"

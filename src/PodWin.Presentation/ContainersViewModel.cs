@@ -207,9 +207,12 @@ public sealed partial class ContainersViewModel : ObservableObject
                 return strings.GetString("ContainersSessionStoppedNoRows");
             var warningKey = IsSessionStopped
                 ? "ContainersStaleSnapshotWarning"
-                : StaleReason == InventoryStaleReason.ImagePull
-                    ? "ContainersStaleSnapshotAfterPull"
-                    : "ContainersStaleSnapshotNotice";
+                : StaleReason switch
+                {
+                    InventoryStaleReason.ImagePull => "ContainersStaleSnapshotAfterPull",
+                    InventoryStaleReason.ImageLoad => "ContainersStaleSnapshotAfterLoad",
+                    _ => "ContainersStaleSnapshotNotice"
+                };
             return CapturedAt is { } time
                 ? Format(warningKey,
                     time.ToLocalTime().ToString("g", CultureInfo.CurrentCulture))

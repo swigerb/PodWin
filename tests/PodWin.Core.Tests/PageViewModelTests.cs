@@ -784,8 +784,10 @@ public sealed class PageViewModelTests
         Assert.False(model.CanReadLogs);
     }
 
-    [Fact]
-    public async Task StaleInventoryUsesAfterPullCopyUntilARefreshFails()
+    [Theory]
+    [InlineData(InventoryStaleReason.ImagePull, "pull")]
+    [InlineData(InventoryStaleReason.ImageLoad, "load")]
+    public async Task StaleInventoryUsesImageOperationCopyUntilARefreshFails(InventoryStaleReason reason, string operation)
     {
         var captured = new DateTimeOffset(2026, 5, 4, 13, 30, 0, TimeSpan.Zero);
         var inventory = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
@@ -794,14 +796,17 @@ public sealed class PageViewModelTests
         inventory.Apply([web], captured);
         images.Apply([image], [web], captured);
 
-        inventory.Invalidate(InventoryStaleReason.ImagePull);
+        inventory.Invalidate(reason);
 
-        Assert.Equal(InventoryStaleReason.ImagePull, inventory.StaleReason);
+        Assert.Equal(reason, inventory.StaleReason);
         Assert.Equal(ContainerInventoryState.Stale, inventory.InventoryState);
         Assert.Empty(inventory.InventoryStatus);
         Assert.False(inventory.IsStatusVisible);
-        Assert.Equal("An image pull may have changed this inventory. Refresh to see current images.",
-            images.InventoryStatus);
+        var message = $"An image {operation} may have changed this inventory";
+        Assert.DoesNotContain("Last refresh failed", inventory.StaleSnapshotMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith(message, inventory.StaleSnapshotMessage, StringComparison.Ordinal);
+        Assert.Contains(captured.ToLocalTime().ToString("g", CultureInfo.CurrentCulture), inventory.StaleSnapshotMessage);
+        Assert.Equal(message + ". Refresh to see current images.", images.InventoryStatus);
         Assert.DoesNotContain("read failed", inventory.InventoryStatus, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("read failed", images.InventoryStatus, StringComparison.OrdinalIgnoreCase);
 

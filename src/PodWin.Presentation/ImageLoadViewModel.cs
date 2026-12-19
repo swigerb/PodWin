@@ -17,6 +17,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
     [NotifyPropertyChangedFor(nameof(IsIdle))]
     [NotifyPropertyChangedFor(nameof(CanCancel))]
     [NotifyPropertyChangedFor(nameof(IsActivityVisible))]
+    [NotifyPropertyChangedFor(nameof(CleanupWarningVisible))]
     public partial bool IsLoading { get; private set; }
 
     [ObservableProperty]
@@ -46,6 +47,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
     public string CancelButton => strings.GetString("ImageLoadCancelButton");
     public string TooLargeMessage => strings.GetString("ImageLoadTooLarge");
     public string UnavailableMessage => strings.GetString("ImageLoadUnavailable");
+    public string StaleMessage => strings.GetString("ImageLoadRefusedStale");
 
     public void ShowRefusal(string message)
     {

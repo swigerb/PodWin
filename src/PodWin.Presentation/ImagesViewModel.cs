@@ -125,7 +125,7 @@ public sealed partial class ImagesViewModel : ObservableObject
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
-    public bool IsPullInventoryStatusVisible => IsStatusVisible && (Pull.IsPulling || Load.IsLoading);
+    public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.

@@ -11,6 +11,7 @@
     $script:phase = 'pseudo image details environment'
     Select-Navigation 'NavigateImages' 'pseudo-localized Images navigation'
     $null = Wait-ForUi { By-Id 'ImagesPageReady' } 'pseudo image inventory'
+    $null = Wait-InViewport { By-Id 'ImagesLoadOpenButton' } 'pseudo-localized Load archive button' -PreserveFocus
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'pseudo image inventory list'
     Assert-ImageRealizedRowMinimum $imageList 1 'Pseudo-locale Images at minimum window size'
     $smokeImage = Wait-ForUi {

@@ -5935,6 +5935,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin konnte diese Datei nicht lesen. Prüfen Sie, ob sie existiert, nicht in Verwendung ist und Sie sie öffnen dürfen.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin konnte die temporäre Kopie des Archivs nicht löschen. Sie liegt im privaten Cacheordner von PodWin und kann manuell gelöscht werden.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert. Aktualisieren Sie, um die aktuellen Images anzuzeigen.</value></data>
+  <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Ein Image-Ladevorgang hat dieses Inventar möglicherweise geändert — der zuletzt bekannte Snapshot von {0} wird angezeigt. Aktualisieren Sie die Ansicht, um die aktuellen Containerzustände zu sehen.</value></data>
+  <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Zuletzt bekannter Snapshot: {0:g}. Aktualisieren Sie die Ansicht, um Änderungen durch das Laden von Images zu sehen.</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Archiv wird kopiert… {0} kopiert</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Images werden in die Sitzung geladen…</value></data>
 </root>

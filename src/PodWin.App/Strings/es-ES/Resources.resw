@@ -5967,6 +5967,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin no pudo leer este fichero. Compruebe que existe, que no está en uso y que puede abrirlo.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin no pudo eliminar la copia temporal del archivo. Está en la carpeta de caché privada de PodWin y puede eliminarse manualmente.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario. Actualice para ver las imágenes actuales.</value></data>
+  <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Una carga de imágenes puede haber cambiado este inventario; se muestra la última instantánea conocida de {0}. Actualice para ver el estado actual de los contenedores.</value></data>
+  <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Última instantánea conocida: {0:g}. Actualice para incluir los cambios de la carga de imágenes.</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copiando archivo… {0} copiados</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Cargando imágenes en la sesión…</value></data>
 </root>

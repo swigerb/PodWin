@@ -14,6 +14,7 @@ namespace PodWin.App;
 
 public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 {
+    private const double wideContentWidth = 880;
     private ShellPages pages = null!;
     private bool synchronizingRows;
     private readonly HumanSandboxTrialEntryPoint trialEntryPoint = new();
@@ -66,6 +67,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             hostHeight => imagesControlsCap.TryApply(
                 hostHeight, uiSettings.TextScaleFactor));
         InventoryColumnHeaders.Attach(ImageInventoryHeader, ImageList);
+        ImagesLayout.SizeChanged += (_, _) => UpdateToolbarLayout();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -102,11 +104,20 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private void UpdateImagesControlsCap()
     {
+        UpdateToolbarLayout();
         var cap = imagesControlsCap.TryApply(
             ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
         if (cap is { } appliedCap)
             ImagesControlsViewport.MaxHeight = appliedCap;
     }
+
+    private void UpdateToolbarLayout()
+    {
+        var narrow = ShowsImageLoad &&
+            ImagesLayout.ActualWidth < wideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
+        VisualStateManager.GoToState(this, narrow ? nameof(NarrowImages) : nameof(WideImages), false);
+    }
+
     public static string EmptyStateActionAutomationId(EmptyStateActionKind action) => action switch
     {
         EmptyStateActionKind.Connect => "ImagesConnectSession",

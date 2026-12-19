@@ -55,7 +55,8 @@ function Assert-ImageLoadJourney {
     Assert-RunningOwnedSessionFlyout 'image-load owned session' 'Connected · PodWin session'
     Close-SessionFlyout
     Select-Navigation 'NavigateImages' 'Images for image load journey'
-    $null = Wait-ForUi { By-Id 'ImageInventory' } 'image load image inventory'
+    $null = Wait-ForUi { By-Id 'ImagesEmptyStateTitle' } 'initially empty owned image inventory'
+    $null = Wait-InViewport { By-Id 'ImagesLoadOpenButton' } 'Load archive button'
 
     # Decline: the first fake pick is the OK archive, but Close must dispatch nothing.
     $loads = Get-ImageLoadTraceCount 'owned:image-load'
@@ -96,5 +97,22 @@ function Assert-ImageLoadJourney {
     Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) 'successful load'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'successful load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'successful load'
-    Write-Host 'PASS: image load decline, failure, cancellation, and success journeys completed with one cleanup per dispatched load.'
+    $stale = (Get-ExpectedUiText (Get-ResourceValue 'ShellSnapshotStaleAfterLoad')) -split '\{0:g\}', 2
+    $null = Wait-ForUi {
+        $snapshot = By-Id 'SnapshotText'
+        $snapshot -and $snapshot.Current.Name.Contains($stale[0]) -and
+            $snapshot.Current.Name.Contains($stale[1]) -and -not $snapshot.Current.Name.Contains('failed operation')
+    } 'the shell snapshot marked stale after the successful load without claiming failure'
+
+    # The fake owner shares its synthetic image with the Pull fixture.
+    $repository = 'example.invalid/podwin/pulled'
+    if (By-Name $repository) { throw 'The loaded image appeared before inventory was refreshed.' }
+    Invoke-Button 'ImagesRefreshButton'
+    $imageList = Assert-InventoryViewport 'ImageInventory'
+    $row = Wait-ForUi {
+        $element = By-Name $repository
+        if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
+    } 'loaded image row inside the refreshed inventory'
+    Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'
+    Write-Host 'PASS: image load decline, failure, cancellation, and success with one cleanup per dispatch, truthful stale status, and a new image after refresh.'
 }

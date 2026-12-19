@@ -2515,6 +2515,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin could not read this file. Check that it exists, is not in use, and that you can open it.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin could not delete the temporary copy of the archive. It is in PodWin's private cache folder and can be deleted manually.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory. Refresh to see current images.</value></data>
+  <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
+  <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image load.</value></data>
   <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copying archive… {0} copied</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Loading images into the session…</value></data>
 </root>

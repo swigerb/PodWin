@@ -50,17 +50,19 @@ public sealed partial class NativeSmokeRuntimeTests
         var load = Assert.IsAssignableFrom<IImageLoadOwner>(owner);
         var picker = NativeSmokeRuntime.CreateImageArchivePicker();
         var staging = fake.CreateImageLoadStaging();
-        var outcomes = new List<ImageLoadOutcome>();
         using var cancel = new CancellationTokenSource();
         foreach (var expected in new[] { ImageLoadOutcome.Succeeded, ImageLoadOutcome.Failed, ImageLoadOutcome.Canceled })
         {
             var pick = (await picker.PickAsync(default))!;
-            if (pick.FileName.EndsWith("cancel.tar", StringComparison.Ordinal))
-                cancel.CancelAfter(50);
             var staged = await staging.StageAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
-            var result = await load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), cancel.Token);
+            var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), cancel.Token);
+            if (expected == ImageLoadOutcome.Canceled)
+            {
+                Assert.False(pending.IsCompleted);
+                cancel.Cancel();
+            }
+            var result = await pending.WaitAsync(TimeSpan.FromSeconds(5));
             staged.Staged.Cleanup();
-            outcomes.Add(result.Outcome);
             Assert.Equal(expected, result.Outcome);
         }
 

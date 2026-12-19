@@ -139,10 +139,12 @@ public sealed partial class NativeSmokeRuntimeTests
     public void Hct200MinimumSizeImagesCheckIsWiredToNativeScale()
     {
         var source = HarnessSource.ReadSource().ReplaceLineEndings("\n");
-        Assert.Contains(
-            "$null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast",
-            source,
-            StringComparison.Ordinal);
+        var connected = source.IndexOf("\n        Assert-MinimumSizeContainerToolbar\n", StringComparison.Ordinal);
+        var images = source.IndexOf("Select-Navigation 'NavigateImages' 'minimum-size connected Images toolbar'", StringComparison.Ordinal);
+        var check = source.IndexOf("$null = Assert-MinimumSizeImagesScaleAware $scale.Text $scale.HighContrast", StringComparison.Ordinal);
+        Assert.True(connected >= 0 && images > connected && check > images,
+            "The Images toolbar is hidden until the minimum-size fixture connects.");
+        Assert.Contains("Wait-InViewport { By-Id 'ImagesLoadOpenButton' }", source[images..check], StringComparison.Ordinal);
         Assert.DoesNotContain("$script:hct200Images", source, StringComparison.Ordinal);
     }
 
