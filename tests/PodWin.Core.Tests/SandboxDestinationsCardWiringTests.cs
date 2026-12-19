@@ -17,6 +17,9 @@ public sealed class SandboxDestinationsCardWiringTests
         "SandboxDestinationsAdd.Content",
         "SandboxDestinationsAdd.AutomationProperties.Name",
         "SandboxDestinationEntry.Text",
+        "SandboxDestinationWildcardPill.Text",
+        "SandboxDestinationCountText.Text",
+        "SandboxDestinationWildcardPill.AutomationProperties.Name",
         "SandboxDestinationInputError.Text",
         "SandboxDestinationStatus.Text",
         "SandboxDestinationRemove.Content",
@@ -70,6 +73,29 @@ public sealed class SandboxDestinationsCardWiringTests
         var remove = Assert.Single(card.Descendants(presentation + "Button"),
             element => (string?)element.Attribute("AutomationProperties.Name") ==
                 "{x:Bind RemoveName}");
+        var entry = Assert.Single(card.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute(xaml + "Uid") == "SandboxDestinationEntry");
+        Assert.Equal("{x:Bind EntryName}", (string?)entry.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind presentation:SandboxDestinationItemViewModel.EntryAutomationId(Entry)}",
+            (string?)entry.Attribute("AutomationProperties.AutomationId"));
+        var pillText = Assert.Single(card.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute(xaml + "Uid") == "SandboxDestinationWildcardPill");
+        Assert.Equal("{x:Bind presentation:SandboxDestinationItemViewModel.WildcardAutomationId(Entry)}",
+            (string?)pillText.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)pillText.Attribute("Style"));
+        var pill = Assert.IsType<XElement>(pillText.Parent);
+        Assert.Equal("Border", pill.Name.LocalName);
+        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)pill.Attribute("Style"));
+        Assert.Equal("{x:Bind IsWildcard}", (string?)pill.Attribute("Visibility"));
+        var count = Assert.Single(card.Descendants(presentation + "TextBlock"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId") ==
+                "SettingsSandboxDestinationCount");
+        Assert.Equal("{x:Bind Destinations.CountText, Mode=OneWay}", (string?)count.Attribute("Text"));
+        Assert.Equal("Polite", (string?)count.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Wrap", (string?)count.Attribute("TextWrapping"));
+        // A Collapsed count leaves the UIA tree, so the native smoke could never see it.
+        Assert.Null(count.Attribute("Visibility"));
+        Assert.Equal("1", (string?)pill.Attribute("Grid.Column"));
         Assert.Equal("{x:Bind RemoveCommand}", (string?)remove.Attribute("Command"));
         Assert.Equal("{x:Bind presentation:SandboxDestinationItemViewModel.RemoveAutomationId(Entry)}",
             (string?)remove.Attribute("AutomationProperties.AutomationId"));

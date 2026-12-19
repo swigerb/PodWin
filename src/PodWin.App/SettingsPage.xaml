@@ -139,9 +139,20 @@
                                         <DataTemplate x:DataType="presentation:SandboxDestinationItemViewModel">
                                             <Grid ColumnDefinitions="*,Auto"
                                                   ColumnSpacing="{StaticResource PodWinSpaceSmall}">
-                                                <TextBlock x:Uid="SandboxDestinationEntry"
-                                                           Text="{x:Bind Entry}" VerticalAlignment="Center"
-                                                           Style="{StaticResource PodWinCaptionStyle}" />
+                                                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center"
+                                                      ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                    <TextBlock x:Uid="SandboxDestinationEntry"
+                                                               Text="{x:Bind Entry}" VerticalAlignment="Center"
+                                                               AutomationProperties.Name="{x:Bind EntryName}"
+                                                               AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationItemViewModel.EntryAutomationId(Entry)}"
+                                                               Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+                                                    <Border Grid.Column="1" Style="{StaticResource PodWinPillStyle}"
+                                                            Visibility="{x:Bind IsWildcard}">
+                                                        <TextBlock x:Uid="SandboxDestinationWildcardPill"
+                                                                   Style="{StaticResource PodWinCaptionStyle}"
+                                                                   AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationItemViewModel.WildcardAutomationId(Entry)}" />
+                                                    </Border>
+                                                </Grid>
                                                 <Button x:Name="SandboxDestinationRemove"
                                                         x:Uid="SandboxDestinationRemove"
                                                         Grid.Column="1" Command="{x:Bind RemoveCommand}"
@@ -153,6 +164,11 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBlock x:Uid="SandboxDestinationCountText"
+                                           Text="{x:Bind Destinations.CountText, Mode=OneWay}"
+                                           Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           AutomationProperties.AutomationId="SettingsSandboxDestinationCount" />
                                 <TextBlock x:Uid="SandboxDestinationInputError"
                                            Text="{x:Bind Destinations.InputError, Mode=OneWay}"
                                            Visibility="{x:Bind Destinations.HasInputError, Mode=OneWay}"

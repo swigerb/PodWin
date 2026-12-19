@@ -5658,6 +5658,15 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>Destination autorisée</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>Générique</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>Destination générique</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>Nombre de destinations</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>Erreur lors de la saisie de la destination</value>
   </data>

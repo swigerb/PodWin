@@ -5626,6 +5626,15 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>Zulässiges Ziel</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>Platzhalter</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>Platzhalter-Ziel</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>Anzahl der Ziele</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>Fehler bei der Zieleingabe</value>
   </data>

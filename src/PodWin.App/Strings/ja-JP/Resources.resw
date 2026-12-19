@@ -5657,6 +5657,15 @@ ID: {1}
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>許可された接続先</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>ワイルドカード</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>ワイルドカードの接続先</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>接続先の数</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>接続先入力エラー</value>
   </data>

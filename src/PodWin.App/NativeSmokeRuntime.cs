@@ -291,7 +291,9 @@ internal sealed class NativeSmokeRuntime(
     private readonly TaskCompletionSource? lateTerminationGate = lateTerminationGateOverride;
     private readonly Action<string> updateApplyOutput =
         updateApplyDiagnostic ?? (message => Console.Error.WriteLine(message));
-    private AppSettings settings = offscreenPlacement ? new(Placement: OffscreenPlacement) : new();
+    private AppSettings settings = offscreenPlacement
+        ? new(Placement: OffscreenPlacement)
+        : sandboxDestinations ? SeededDestinationsSettings() : new();
     private NativeSmokeAgentSandboxSnapshot agentSandbox = AgentSandboxSnapshotFor(agentSandboxScenario);
     internal int InventoryReads => Volatile.Read(ref inventoryReads);
     internal int ImageMutations => Volatile.Read(ref imageMutations);
@@ -1362,6 +1364,15 @@ internal sealed class NativeSmokeRuntime(
         Record($"retained:{action}:{id:N}");
     }
 
+    // The destinations scenario opens on two fake rows: an exact host, then a wildcard.
+    private static AppSettings SeededDestinationsSettings()
+    {
+        var defaults = AgentSandboxSettings.DisabledDefaults;
+        return new(AgentSandboxes: new AgentSandboxSettings(
+            defaults.Enabled, new NetworkPolicy(["pypi.org", "*.githubusercontent.com"]),
+            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB));
+    }
+
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -1398,14 +1409,9 @@ internal sealed class NativeSmokeRuntime(
             this.settings = settings;
             if (sandboxDestinationsMode)
             {
-                foreach (var entry in nextDestinations.Except(previousDestinations, StringComparer.Ordinal))
+                if (!nextDestinations.SequenceEqual(previousDestinations, StringComparer.Ordinal))
                 {
-                    trace.Add($"destinations:confirmed:{entry}");
-                    changed = true;
-                }
-                foreach (var entry in previousDestinations.Except(nextDestinations, StringComparer.Ordinal))
-                {
-                    trace.Add($"destinations:removed:{entry}");
+                    trace.Add($"settings:destinations:{nextDestinations.Length}");
                     changed = true;
                 }
             }

@@ -2206,6 +2206,15 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxDestinationEntry.Text" xml:space="preserve">
     <value>Allowed destination</value>
   </data>
+  <data name="SandboxDestinationWildcardPill.Text" xml:space="preserve">
+    <value>Wildcard</value>
+  </data>
+  <data name="SandboxDestinationWildcardPill.AutomationProperties.Name" xml:space="preserve">
+    <value>Wildcard destination</value>
+  </data>
+  <data name="SandboxDestinationCountText.Text" xml:space="preserve">
+    <value>Destination count</value>
+  </data>
   <data name="SandboxDestinationInputError.Text" xml:space="preserve">
     <value>Destination input error</value>
   </data>
