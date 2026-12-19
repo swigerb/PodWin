@@ -66,7 +66,6 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("destinations:", dark.Trace, StringComparison.Ordinal);
     }
 
-
     [Fact]
     public void ProductionBoundaryCannotExposeSandboxDestinationsFromTheSmokeArgument()
     {
@@ -204,6 +203,98 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("destinations:removed", script, StringComparison.Ordinal);
         Assert.Contains("'settings:destinations:'", FunctionBody(script, "function Get-SandboxDestinationsTrace {"),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SandboxDestinationsHarnessPinsNegativePathsTabOrderAndMinimumWindowContainment()
+    {
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
+        static string Block(params string[] lines) => string.Join("\n", lines) + "\n";
+
+        var idle = FunctionBody(script, "function Assert-SandboxDestinationsIdle(");
+        Assert.Contains(Block(
+            "    if ((By-Id 'CloseButton') -or (By-Id 'PrimaryButton')) {",
+            "        throw \"A dialog was open after $Description.\"",
+            "    }",
+            "    Wait-SandboxDestinationCount 2",
+            "    $trace = (@(Get-SandboxDestinationsTrace)) -join ','",
+            "    if ($trace -cne $ExpectedTrace) {",
+            "        throw \"$Description changed the destinations trace to '$trace'.\"",
+            "    }"), idle, StringComparison.Ordinal);
+
+        var rejected = FunctionBody(script, "function Assert-SandboxDestinationRejected(");
+        Assert.Contains(Block(
+            "    Set-UiValue 'SettingsSandboxDestinationInput' $Entry 'the invalid sandbox destination'",
+            "    Invoke-Button 'SettingsSandboxDestinationAdd'",
+            "    $expectedError = Get-ExpectedUiText (Get-ResourceValue $ErrorKey)",
+            "    $null = Wait-ForUi {",
+            "        $element = By-Id 'SettingsSandboxDestinationInputError'",
+            "        if ($element -and $element.Current.Name -ceq $expectedError) { return $element }",
+            "    } \"the $ErrorKey message\"",
+            "    Assert-SandboxDestinationsIdle '' \"the invalid entry $Entry\""), rejected, StringComparison.Ordinal);
+
+        var canceled = FunctionBody(script, "function Assert-SandboxDestinationCanceled(");
+        Assert.Contains(Block(
+            "    Set-UiValue 'SettingsSandboxDestinationInput' $Entry 'the cancelable sandbox destination'",
+            "    Invoke-Button 'SettingsSandboxDestinationAdd'",
+            "    $title = (Get-ExpectedUiText (Get-ResourceValue $TitleKey)) -f $TitleEntry",
+            "    $null = Wait-ForUi { Visible-Name $title } \"the $TitleKey confirmation\"",
+            "    Assert-FocusedId 'CloseButton' \"the $TitleKey default focus\"",
+            "    Send-Chord @() $Key",
+            "    $null = Wait-ForUi { -not (Visible-Name $title) } \"the $TitleKey confirmation to close\"",
+            "    Assert-SandboxDestinationsIdle '' \"canceling $Entry\""), canceled, StringComparison.Ordinal);
+
+        var tabs = FunctionBody(script, "function Assert-SandboxDestinationsTabOrder {");
+        Assert.Contains(Block(
+            "            if ($edit) { $edit.SetFocus() }",
+            "            $focused = [System.Windows.Automation.AutomationElement]::FocusedElement",
+            "            if ($edit -and $focused -and [System.Windows.Automation.Automation]::Compare($focused, $edit)) {",
+            "                return $focused",
+            "            }"), tabs, StringComparison.Ordinal);
+        Assert.Contains(Block(
+            "    Send-Chord @() ([uint16] 0x09)",
+            "    Assert-FocusedId 'SettingsSandboxDestinationAdd' 'Tab from the destination input'",
+            "    Send-Chord @() ([uint16] 0x09)",
+            "    Assert-FocusedId 'SettingsSandboxDestinationRemove_pypi_org' 'Tab from Add to the first row Remove'",
+            "    Assert-SandboxDestinationsIdle '' 'Tab-only focus movement'"), tabs, StringComparison.Ordinal);
+        Assert.DoesNotContain("Invoke-Button", tabs, StringComparison.Ordinal);
+
+        var contained = FunctionBody(script, "function Assert-SandboxDestinationsContained(");
+        Assert.Contains(Block(
+            "    Set-DialogAppearance $Theme",
+            "    $section = Wait-ForUi { By-Id 'SettingsSandboxDetails' } \"the $Theme sandbox settings section\"",
+            "    $expander = $section.GetCurrentPattern(",
+            "        [System.Windows.Automation.ExpandCollapsePattern]::Pattern)",
+            "    if ($expander.Current.ExpandCollapseState -ne",
+            "        [System.Windows.Automation.ExpandCollapseState]::Expanded) {",
+            "        $expander.Expand()",
+            "    }",
+            "    foreach ($id in @('SettingsSandboxDestinationInput', 'SettingsSandboxDestinationAdd',",
+            "            'SettingsSandboxDestinationRemove_pypi_org')) {",
+            "        $null = Wait-InViewport { By-Id $id } \"the $Theme minimum-window $id\"",
+            "    }"), contained, StringComparison.Ordinal);
+
+        var journey = FunctionBody(script, "function Assert-SandboxDestinationsJourney {");
+        var negatives = Block(
+            "    Assert-SandboxDestinationRejected 'https://pypi.org/simple' 'SandboxDestinationErrorUrl'",
+            "    Assert-SandboxDestinationRejected '192.0.2.1' 'SandboxDestinationErrorIpAddress'",
+            "    Assert-SandboxDestinationRejected '2001:db8::1' 'SandboxDestinationErrorIpAddress'",
+            "    Assert-SandboxDestinationCanceled '*.example.test' 'SandboxDestinationAddWildcardTitle' 'example.test' ([uint16] 0x1B)",
+            "    Assert-SandboxDestinationCanceled 'crates.io' 'SandboxDestinationAddTitle' 'crates.io' ([uint16] 0x0D)",
+            "    Assert-SandboxDestinationsTabOrder");
+        var minimum = Block(
+            "    Set-MinimumWindow",
+            "    foreach ($theme in @('Light', 'Dark')) { Assert-SandboxDestinationsContained $theme }",
+            "    Assert-SandboxDestinationsIdle 'settings:destinations:3,settings:destinations:2' 'the minimum-window theme checks'");
+        AssertOrdered(journey,
+        [
+            "    Wait-SandboxDestinationCount 2\n",
+            negatives,
+            "    Add-SandboxDestinationViaUi $entry\n",
+            "        if (($trace -join ',') -ceq 'settings:destinations:3,settings:destinations:2') { return $trace }\n",
+            minimum,
+            "    Write-Host \"PASS:",
+        ], "the destinations journey");
     }
 
     private static void AssertOrdered(string body, string[] ordered, string what)
