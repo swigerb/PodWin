@@ -53,16 +53,11 @@ public sealed class ReleaseWorkflowContractTests
     public void ReleaseWorkflowGatesTheSmokeFixture() => AssertSmokeGateBeforePack(Release());
 
     [Fact]
-    public void ReleaseWorkflowUsesVersionedCuratedNotesForVelopackAndDraft()
+    public void ReleaseWorkflowUsesVersionedCuratedNotesForTheStoreDraft()
     {
         var text = Release();
 
         AssertCuratedReleaseNotesContract(text);
-        Assert.Contains("--releaseNotes artifacts\\release-notes.md", text, StringComparison.Ordinal);
-        Assert.Contains(
-            "-InputNotesFile (Join-Path $root 'release-notes-win-x64.md')",
-            text,
-            StringComparison.Ordinal);
         Assert.DoesNotContain("## Recent changes", text, StringComparison.Ordinal);
         Assert.DoesNotContain("release candidate", text, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("git --no-pager log", text, StringComparison.Ordinal);
@@ -71,7 +66,7 @@ public sealed class ReleaseWorkflowContractTests
     [Theory]
     [InlineData("missing")]
     [InlineData("empty")]
-    [InlineData("copy")]
+    [InlineData("wrong-input")]
     public void ReleaseNotesContractRejectsMissingCuratedNotesGuards(string mutation)
     {
         var text = Release();
@@ -85,9 +80,9 @@ public sealed class ReleaseWorkflowContractTests
                 "if ([string]::IsNullOrWhiteSpace($curatedNotes))",
                 "if ($false)",
                 StringComparison.Ordinal),
-            "copy" => text.Replace(
-                "Copy-Item -LiteralPath $curatedNotesPath -Destination artifacts\\release-notes.md",
-                "Write-Output 'generated notes'",
+            "wrong-input" => text.Replace(
+                "-InputNotesFile \"release-notes\\$env:VERSION.md\"",
+                "-InputNotesFile 'generated.md'",
                 StringComparison.Ordinal),
             _ => throw new ArgumentOutOfRangeException(nameof(mutation)),
         };
@@ -113,22 +108,82 @@ public sealed class ReleaseWorkflowContractTests
     }
 
     [Fact]
-    public void ReleaseBuildsNativeDirectAndStoreOutputs()
+    public void ReleaseBuildsAndAttestsOnlyTheTwoStorePackagesAndTheirUpload()
     {
         var text = Release();
-        Assert.Contains("- rid: win-x64", text, StringComparison.Ordinal);
-        Assert.Contains("- rid: win-arm64", text, StringComparison.Ordinal);
-        Assert.Contains("- architecture: x64", text, StringComparison.Ordinal);
-        Assert.Contains("- architecture: arm64", text, StringComparison.Ordinal);
-        Assert.Contains("runner: windows-11-vs2026-arm", text, StringComparison.Ordinal);
-        Assert.Contains("PodWin.msixupload", text, StringComparison.Ordinal);
-        Assert.Contains("SHA256SUMS-$env:RID.txt", text, StringComparison.Ordinal);
+        Assert.Equal(["validate", "store", "store-upload", "wack", "provenance", "draft"],
+            Regex.Matches(text.Split("\njobs:\n")[1], @"(?m)^  ([\w-]+):$")
+                .Select(match => match.Groups[1].Value).ToArray());
+        Assert.DoesNotMatch(@"(?i)\b(?:direct|vpk|velopack)\b|Sign-UpdateManifest|PODWIN_UPDATE_|\.nupkg|update-manifests", text);
+        Assert.Contains("- architecture: x64\n            runner: windows-2025", text);
+        Assert.Contains("- architecture: arm64\n            runner: windows-11-vs2026-arm", text);
+        var commands = Regex.Matches(Regex.Replace(text, @"`\n +", " "), @"(?m)^ +dotnet (?:restore|build|publish)\b.*$");
+        Assert.Equal(2, commands.Count);
+        Assert.All(commands, command => Assert.Contains("-p:PodWinChannel=Store", command.Value));
+        Assert.DoesNotContain("merge-multiple:", text);
+        Assert.DoesNotContain("pattern:", text);
+        foreach (var job in new[] { "provenance", "draft" })
+        {
+            var block = Regex.Match(text, $@"(?ms)^  {job}:\n.*?(?=^  [\w-]+:|\z)").Value;
+            foreach (var artifact in new[] { "release-store-package-x64", "release-store-package-arm64", "release-store-upload" })
+                Assert.Contains("name: " + artifact, block);
+        }
+        Assert.Contains("github.event.repository.private == true && needs.provenance.result == 'skipped'", text);
+        Assert.Contains("SHA256SUMS-store.txt", text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReleaseMetadataRequiresTheTaggedProductVersion(bool mismatch)
+    {
+        var root = SourceTree.Root();
+        var props = System.Xml.Linq.XDocument.Load(Path.Combine(root, "Directory.Build.props"));
+        var version = Assert.Single(props.Descendants("Version")).Value;
+        var step = Assert.Single(WorkflowText.Steps(Release()), item => item.Contains("id: metadata", StringComparison.Ordinal));
+        var script = step.Split("run: |\n", StringSplitOptions.None)[1];
+        var output = Path.GetTempFileName();
+        try
+        {
+            var start = new ProcessStartInfo("pwsh")
+            {
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                ArgumentList = { "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script }
+            };
+            start.Environment["GITHUB_OUTPUT"] = output;
+            start.Environment["GITHUB_REF_TYPE"] = "tag";
+            start.Environment["GITHUB_REF_NAME"] = mismatch ? "v99.98.97" : "v" + version;
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("pwsh did not start.");
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            var stderr = process.StandardError.ReadToEndAsync();
+            await process.WaitForExitAsync();
+            var message = await stdout + await stderr;
+            if (mismatch)
+            {
+                Assert.NotEqual(0, process.ExitCode);
+                Assert.Contains("Product version mismatch", message);
+                Assert.Empty(await File.ReadAllTextAsync(output));
+            }
+            else
+            {
+                Assert.True(process.ExitCode == 0, message);
+                Assert.Equal(["version=" + version, "store_version=" + version + ".0"], await File.ReadAllLinesAsync(output));
+            }
+        }
+        finally
+        {
+            File.Delete(output);
+        }
     }
 
     private static void AssertCuratedReleaseNotesContract(string text)
     {
         Assert.Contains(
-            "$curatedNotesPath = \"release-notes\\$env:VERSION.md\"",
+            "$curatedNotesPath = \"release-notes\\$version.md\"",
             text,
             StringComparison.Ordinal);
         Assert.Contains(
@@ -146,7 +201,7 @@ public sealed class ReleaseWorkflowContractTests
             StringComparison.Ordinal);
         Assert.Contains("Curated release notes are empty:", text, StringComparison.Ordinal);
         Assert.Contains(
-            "Copy-Item -LiteralPath $curatedNotesPath -Destination artifacts\\release-notes.md",
+            "-InputNotesFile \"release-notes\\$env:VERSION.md\"",
             text,
             StringComparison.Ordinal);
     }
@@ -187,6 +242,13 @@ public sealed class ReleaseWorkflowContractTests
         Assert.Contains("-EvidenceDirectory artifacts\\wack-evidence", draft);
         Assert.Contains("-StorePackageDirectory $root", draft);
         Assert.Contains("GITHUB_RUN_URL", draft, StringComparison.Ordinal);
+        var verify = draft.IndexOf(@".\tools\Test-StoreUpload.ps1", StringComparison.Ordinal);
+        var evidence = draft.IndexOf(@".\tools\Test-WackEvidence.ps1", StringComparison.Ordinal);
+        var mutate = draft.IndexOf(@".\tools\Publish-GuardedDraft.ps1", StringComparison.Ordinal);
+        Assert.True(verify >= 0 && verify < evidence && evidence < mutate);
+        Assert.Contains("-ReleaseAssetsDirectory $root", draft[verify..evidence]);
+        Assert.Contains("-ChecksumsFile $checksums", draft[verify..evidence]);
+        Assert.Contains("-ExpectedCommit", draft[mutate..]);
     }
 
     [Fact]
@@ -211,7 +273,9 @@ public sealed class ReleaseWorkflowContractTests
         Assert.Contains("CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166", text, StringComparison.Ordinal);
         Assert.Contains("mismatch: expected", text, StringComparison.Ordinal);
         Assert.Contains("if: github.event.repository.private == false", text, StringComparison.Ordinal);
-        Assert.Contains("subject-path: artifacts/attestation/*", text, StringComparison.Ordinal);
+        Assert.Contains("artifacts/attestation/PodWin.msixupload", text, StringComparison.Ordinal);
+        Assert.Contains("artifacts/attestation/PodWin.App_${{ needs.validate.outputs.store_version }}_x64.msix", text);
+        Assert.Contains("artifacts/attestation/PodWin.App_${{ needs.validate.outputs.store_version }}_arm64.msix", text);
         Assert.DoesNotContain("PRIVATE_ATTESTATIONS_SUPPORTED", text, StringComparison.Ordinal);
     }
 
@@ -226,16 +290,17 @@ public sealed class ReleaseWorkflowContractTests
     public void SmokeGateCheckRejectsMissingOrLateGate()
     {
         var text = Release();
-        var gate = "          .\\tools\\Test-UiSmokePayload.ps1 -Assembly artifacts\\publish\\PodWin.dll -Mode Production\n";
+        var gate = "          .\\tools\\Test-UiSmokePayload.ps1 -Assembly $assembly -Mode Production\n";
         Assert.Contains(gate, text);
         Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertSmokeGateBeforePack(text.Replace(gate, "")));
+        Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => AssertSmokeGateBeforePack(text.Replace(gate, "") + gate));
     }
 
     [Fact]
-    public void SelfContainedReleasePublishDoesNotFlowIntoTheMcpLibraryReference()
+    public void SelfContainedStoreBuildDoesNotFlowIntoTheMcpLibraryReference()
     {
-        Assert.Contains("--self-contained true", Release());
         var project = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
+        Assert.Equal("true", Assert.Single(project.Descendants("SelfContained")).Value);
         var reference = Assert.Single(project.Descendants("ProjectReference"),
             element => (string?)element.Attribute("Include") == @"..\PodWin.McpServer\PodWin.McpServer.csproj");
         Assert.Contains("SelfContained", ((string?)reference.Attribute("GlobalPropertiesToRemove") ?? "").Split(';'));
@@ -577,6 +642,20 @@ public sealed class ReleaseWorkflowContractTests
             "-X POST repos/swigerb/PodWin/releases -f", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("changed-tag-commit", "does not point to the checked-out commit")]
+    [InlineData("stale-body", "draft body differs")]
+    [InlineData("foreign-asset", "unexpected asset")]
+    public async Task GuardedDraftRejectsMixedReleaseEvidenceBeforeMutation(string scenario, string error)
+    {
+        using var fixture = await GuardedDraftFixture.CreateAsync(scenario);
+        var result = await fixture.RunAsync();
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains(error, result.Output, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(fixture.Calls(), call =>
+            call.Contains("-X POST", StringComparison.Ordinal) || call.Contains("-X DELETE", StringComparison.Ordinal));
+    }
+
     private static void AssertDraftOnly(string text)
     {
         Assert.Contains("Publish-GuardedDraft.ps1", text);
@@ -592,11 +671,7 @@ public sealed class ReleaseWorkflowContractTests
 
     private static void AssertNoSecrets(string text)
     {
-        const string authorizedSigningSecret = "secrets.PODWIN_UPDATE_SIGNING_KEY";
-        Assert.Single(Regex.Matches(text, Regex.Escape(authorizedSigningSecret)));
-        Assert.DoesNotContain("secrets.", text.Replace(
-            authorizedSigningSecret, string.Empty, StringComparison.Ordinal),
-            StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?i)\bsecrets\s*[.\[]", text);
         Assert.DoesNotContain("::set-output", text, StringComparison.Ordinal);
     }
 
@@ -618,10 +693,13 @@ public sealed class ReleaseWorkflowContractTests
 
     private static void AssertSmokeGateBeforePack(string text)
     {
-        var gate = text.IndexOf("Test-UiSmokePayload.ps1 -Assembly artifacts\\publish\\PodWin.dll -Mode Production", StringComparison.Ordinal);
-        var publish = text.IndexOf("dotnet publish src\\PodWin.App\\PodWin.App.csproj -c Release", StringComparison.Ordinal);
-        var pack = text.IndexOf("dotnet tool run vpk -- pack", StringComparison.Ordinal);
-        Assert.True(publish > 0 && gate > publish && gate < pack, "The smoke boundary gate must run after publish and before vpk pack.");
+        var build = text.IndexOf(@"dotnet build src\PodWin.App\PodWin.App.csproj -c Release", StringComparison.Ordinal);
+        var payload = text.IndexOf(@"Test-StorePayload.ps1 -Package $packages[0].FullName", StringComparison.Ordinal);
+        var gate = text.IndexOf("Test-UiSmokePayload.ps1 -Assembly $assembly -Mode Production", StringComparison.Ordinal);
+        var upload = text.IndexOf("uses: actions/upload-artifact@", StringComparison.Ordinal);
+        Assert.True(build > 0 && build < payload && payload < gate && gate < upload,
+            "Gate the production DLL from the actual Store package before uploading it.");
+        Assert.Contains("GetEntry('PodWin.dll')", text[payload..gate]);
     }
 
     private static void AssertReleaseDraftNeedsWack(string text)
@@ -684,6 +762,7 @@ public sealed class ReleaseWorkflowContractTests
                          Path.Combine(SourceTree.Root(), "tools", "Publish-GuardedDraft.ps1"),
                          "-Repository", "swigerb/PodWin",
                          "-Tag", "v1.3.0-rc.1",
+                         "-ExpectedCommit", new string('a', 40),
                          "-AssetDirectory", assets,
                          "-NotesFile", Path.Combine(directory, "notes.md"),
                          "-GhCommand", fake,
@@ -744,13 +823,22 @@ public sealed class ReleaseWorkflowContractTests
                 if ($scenario -in @('missing-tag-ref', 'gh-tag-failure')) {
                     exit 7
                 }
-                '{"ref":"refs/tags/v1.3.0-rc.1"}'
+                $target = if ($scenario -eq 'changed-tag-commit') { 'b' * 40 } else { 'a' * 40 }
+                if ($scenario -eq 'reused') {
+                    @{ref='refs/tags/v1.3.0-rc.1';object=@{type='tag';sha=('c' * 40)}} | ConvertTo-Json -Compress
+                }
+                else {
+                    @{ref='refs/tags/v1.3.0-rc.1';object=@{type='commit';sha=$target}} | ConvertTo-Json -Compress
+                }
+            }
+            elseif ($joined -like '*git/tags/*') {
+                @{object=@{type='commit';sha=('a' * 40)}} | ConvertTo-Json -Compress
             }
             elseif ($scenario -eq 'gh-rest-list-failure' -and $joined -like '*releases?per_page=100*') {
                 exit 7
             }
             elseif ($joined -like '*releases?per_page=100*') {
-                if ($scenario -in @('reused', 'bad-draft', 'bad-tag', 'id-mismatch', 'get-id-mismatch', 'reused-with-assets', 'graphql-draft-disagreement')) {
+                if ($scenario -in @('reused', 'bad-draft', 'bad-tag', 'id-mismatch', 'get-id-mismatch', 'reused-with-assets', 'graphql-draft-disagreement', 'foreign-asset', 'stale-body')) {
                     '{"id":701,"tag_name":"v1.3.0-rc.1","draft":true}'
                 }
                 if ($scenario -eq 'published') {
@@ -814,11 +902,12 @@ public sealed class ReleaseWorkflowContractTests
                 if ($scenario -eq 'get-id-mismatch') {
                     "{`"id`":702,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[]}"
                 }
-                elseif ($scenario -eq 'reused-with-assets') {
-                    "{`"id`":701,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[{`"id`":9001,`"name`":`"a.txt`"},{`"id`":9002,`"name`":`"other.txt`"}]}"
-                }
                 else {
-                    "{`"id`":701,`"tag_name`":`"$tag`",`"draft`":$draft,`"assets`":[]}"
+                    $body = if ($scenario -eq 'stale-body') { 'Earlier validation' } else { 'Release notes' }
+                    $assets = @()
+                    if ($scenario -in 'reused-with-assets','foreign-asset') { $assets += @{id=9001;name='a.txt'} }
+                    if ($scenario -eq 'foreign-asset') { $assets += @{id=9002;name='other.txt'} }
+                    @{id=701;tag_name=$tag;draft=($draft -eq 'true');body=$body;assets=$assets} | ConvertTo-Json -Compress
                 }
             }
             elseif ($joined -like '*uploads.github.com*') {

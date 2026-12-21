@@ -35,7 +35,7 @@ Contributing and releasing
 * `rc-qualification.rst <distribution/rc-qualification.rst>`_: release candidate qualification.
 * `release-runbook.rst <distribution/release-runbook.rst>`_: release steps and checks.
 * `physical-release-validation.rst <distribution/physical-release-validation.rst>`_: Microsoft Scout physical x64 and ARM64 release validation.
-* `direct-release-runbook.rst <distribution/direct-release-runbook.rst>`_: optional unsigned Direct release and Store follow-up.
+* `direct-release-runbook.rst <distribution/direct-release-runbook.rst>`_: historical Direct release process and the Store transition.
 * `arm64-results-template.rst <distribution/arm64-results-template.rst>`_: template for native ARM64 results.
 * `wack-evidence-template.rst <distribution/wack-evidence-template.rst>`_: template for Windows App Certification Kit evidence.
 * `store-listing.md <distribution/store-listing.md>`_: Microsoft Store listing content.

@@ -12,8 +12,9 @@ Nothing is configured. This is a design for #73, not a working pipeline.
 
 * ``tools\Package-Direct.ps1`` refuses to package unless
   ``-AllowUnsignedPreview`` is passed; its packages are local previews only.
-* ``.github\workflows\release.yml`` drafts unsigned review packages. Its only
-  ``id-token: write`` grant belongs to the provenance job, not to signing.
+* ``.github\workflows\release.yml`` drafts Store files only, not the optional
+  GitHub installers described above. Its only ``id-token: write`` grant
+  belongs to the provenance job, not to signing.
 * No signing account, certificate, secret, or protected environment exists.
 
 Scope
