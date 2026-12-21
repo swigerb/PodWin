@@ -33,7 +33,7 @@ Contributing and releasing
 * `update-authenticity.rst <distribution/update-authenticity.rst>`_: update package authenticity checks.
 * `signing-design.rst <distribution/signing-design.rst>`_: code signing design (superseded).
 * `rc-qualification.rst <distribution/rc-qualification.rst>`_: release candidate qualification.
-* `release-runbook.rst <distribution/release-runbook.rst>`_: release steps and checks.
+* `release-runbook.rst <distribution/release-runbook.rst>`_: step-by-step Store release from another PC, from the approved commit to certification.
 * `physical-release-validation.rst <distribution/physical-release-validation.rst>`_: Microsoft Scout physical x64 and ARM64 release validation.
 * `direct-release-runbook.rst <distribution/direct-release-runbook.rst>`_: historical Direct release process and the Store transition.
 * `arm64-results-template.rst <distribution/arm64-results-template.rst>`_: template for native ARM64 results.
