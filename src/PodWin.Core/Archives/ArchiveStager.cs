@@ -11,6 +11,9 @@ public sealed class ArchiveStager : IArchiveStager
 {
     internal const string ActiveLockName = ".podwin-stage-active";
     internal const string StagedFileName = "archive";
+    internal const string StorePackageFamilyName = "MightyB.PodWin_d0y5j9g26c5nc";
+    private const FileSystemRights genericWrite = (FileSystemRights)0x40000000;
+    private const FileSystemRights genericAll = (FileSystemRights)0x10000000;
     private readonly string root;
     private readonly long maximumArchiveBytes;
     private readonly IProgress<ArchiveCopyProgress>? progress;
@@ -19,6 +22,9 @@ public sealed class ArchiveStager : IArchiveStager
     private readonly Action<string, SecurityIdentifier, SecurityIdentifier> validatePrivateRoot;
     private static readonly SemaphoreSlim gate = new(1, 1);
     internal bool ProvisionPrivateCache { get; init; }
+
+    // Test seam: runs immediately before the stale sweep deletes a staged file, while its active lock is held.
+    internal Action<string>? BeforeStaleStagedFileDelete { get; init; }
 
     public ArchiveStager(
         string stagingRoot,
@@ -272,7 +278,7 @@ public sealed class ArchiveStager : IArchiveStager
             // Store: verify the OS-provided LocalCache before creating its dedicated child.
             var packageCache = Directory.GetParent(parent)?.FullName
                 ?? throw new IOException("Missing package cache.");
-            ValidatePrivateParent(packageCache, user);
+            ValidatePrivateParent(packageCache, user, PackageFamilyCapability(StorePackageFamilyName));
             if (!Directory.Exists(parent))
                 createPrivateDirectory(parent, PrivateSecurity(user, system));
             EnsureOperationDirectory(parent);
@@ -311,7 +317,22 @@ public sealed class ArchiveStager : IArchiveStager
         return security;
     }
 
-    private static void ValidatePrivateParent(string parentPath, SecurityIdentifier user)
+    // The package-family capability SID is S-1-15-3 plus the first seven little-endian UInt32 values
+    // of the SHA-256 of the lowercase UTF-16LE family name.
+    internal static SecurityIdentifier PackageFamilyCapability(string packageFamilyName)
+    {
+        byte[] hash = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.Unicode.GetBytes(packageFamilyName.ToLowerInvariant()));
+        var text = new System.Text.StringBuilder("S-1-15-3");
+        for (int index = 0; index < 7; index++)
+            text.Append('-').Append(BitConverter.ToUInt32(hash, index * 4));
+        return new SecurityIdentifier(text.ToString());
+    }
+
+    private static void ValidatePrivateParent(
+        string parentPath,
+        SecurityIdentifier user,
+        SecurityIdentifier? trustedCapability = null)
     {
         if (!Directory.Exists(parentPath) ||
             (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
@@ -319,10 +340,13 @@ public sealed class ArchiveStager : IArchiveStager
             throw new IOException("Archive staging root requires an ordinary private parent.");
         }
 
-        ValidateParentPermissions(new DirectoryInfo(parentPath).GetAccessControl(), user);
+        ValidateParentPermissions(new DirectoryInfo(parentPath).GetAccessControl(), user, trustedCapability);
     }
 
-    internal static void ValidateParentPermissions(DirectorySecurity security, SecurityIdentifier user)
+    internal static void ValidateParentPermissions(
+        DirectorySecurity security,
+        SecurityIdentifier user,
+        SecurityIdentifier? trustedCapability = null)
     {
         if (!user.Equals(security.GetOwner(typeof(SecurityIdentifier))))
             throw new IOException("Archive staging parent is not owned by the current user.");
@@ -335,7 +359,9 @@ public sealed class ArchiveStager : IArchiveStager
             FileSystemRights.Delete |
             FileSystemRights.DeleteSubdirectoriesAndFiles |
             FileSystemRights.ChangePermissions |
-            FileSystemRights.TakeOwnership;
+            FileSystemRights.TakeOwnership |
+            genericWrite |
+            genericAll;
         bool hasPrivateWriteAccess = security
             .GetAccessRules(true, true, typeof(SecurityIdentifier))
             .Cast<FileSystemAccessRule>()
@@ -345,9 +371,27 @@ public sealed class ArchiveStager : IArchiveStager
                 (rule.FileSystemRights & mutationRights) != 0 &&
                 !identity.Equals(user) &&
                 !identity.Equals(system) &&
-                !identity.Equals(administrators));
+                !identity.Equals(administrators) &&
+                !IsObservedFamilyCapabilityRule(rule, identity, trustedCapability));
         if (hasPrivateWriteAccess)
             throw new IOException("Archive staging parent permits mutation by another identity.");
+    }
+
+    // Exactly the two explicit ACEs the OS places on the package LocalCache for its own family capability.
+    private static bool IsObservedFamilyCapabilityRule(
+        FileSystemAccessRule rule,
+        SecurityIdentifier identity,
+        SecurityIdentifier? trustedCapability)
+    {
+        if (trustedCapability is null || !trustedCapability.Equals(identity) || rule.IsInherited)
+            return false;
+        const InheritanceFlags both = InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit;
+        return (rule.FileSystemRights == FileSystemRights.FullControl &&
+                rule.InheritanceFlags == InheritanceFlags.None &&
+                rule.PropagationFlags == PropagationFlags.None) ||
+            (rule.FileSystemRights == genericAll &&
+                rule.InheritanceFlags == both &&
+                rule.PropagationFlags == PropagationFlags.InheritOnly);
     }
 
     private static void ValidatePrivateRoot(
@@ -439,7 +483,7 @@ public sealed class ArchiveStager : IArchiveStager
                         }
                     }
 
-                    var stagedFileCleanup = DeleteStagedFile(operationPath);
+                    var stagedFileCleanup =                     DeleteStagedFile(operationPath, BeforeStaleStagedFileDelete);
                     active?.Dispose();
                     active = null;
                     if (stagedFileCleanup is not null)
@@ -549,13 +593,18 @@ public sealed class ArchiveStager : IArchiveStager
         }
     }
 
-    private static ArchiveCleanupResult? DeleteStagedFile(string operationPath)
+    private static ArchiveCleanupResult?     DeleteStagedFile(
+            string operationPath,
+            Action<string>? beforeDelete = null)
     {
         try
         {
             string stagedPath = Path.Combine(operationPath, StagedFileName);
             if (File.Exists(stagedPath))
+                {
+                    beforeDelete?.Invoke(operationPath);
                 File.Delete(stagedPath);
+                }
             return null;
         }
         catch (Exception exception) when (

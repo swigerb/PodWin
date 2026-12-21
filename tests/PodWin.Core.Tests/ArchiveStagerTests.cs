@@ -118,6 +118,193 @@ public sealed class ArchiveStagerTests
         finally { DeleteWorkspace(workspace); }
     }
 
+    [Fact]
+    public void FamilyCapabilitySidMatchesTheIndependentFixtureAndTheStoreIdentity()
+    {
+        Assert.Equal(PodWin.McpServer.StoreMcpIdentity.PackageFamilyName, ArchiveStager.StorePackageFamilyName);
+        Assert.Equal(
+            familySid,
+            ArchiveStager.PackageFamilyCapability(ArchiveStager.StorePackageFamilyName).Value);
+    }
+
+    [Fact]
+    public async Task StoreStagingAcceptsTheObservedFamilyCapabilityAcesOnLocalCache()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            AddFamilyAces(workspace, new SecurityIdentifier(familySid), observedShape: true);
+            var source = Path.Combine(workspace, "fixture.tar");
+            await File.WriteAllBytesAsync(source, [1]);
+
+            var result = await PinnedImageLoadStaging.ForStore(workspace)
+                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+            using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
+
+            Assert.Equal(ArchiveStageFailure.None, result.Failure);
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    public async Task StoreStagingRefusesAnyOtherCapabilityOrShapeOnLocalCache(
+        bool trustedFamily,
+        bool wrongShape,
+        bool inheritedUsersWrite)
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var localCache = workspace;
+            var sid = trustedFamily
+                ? new SecurityIdentifier(familySid)
+                : ArchiveStager.PackageFamilyCapability("Other.Package_d0y5j9g26c5nc");
+            if (inheritedUsersWrite)
+            {
+                var directory = new DirectoryInfo(workspace);
+                var acl = directory.GetAccessControl();
+                acl.AddAccessRule(new FileSystemAccessRule(
+                    new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null), FileSystemRights.Write,
+                    InheritanceFlags.ContainerInherit, PropagationFlags.InheritOnly, AccessControlType.Allow));
+                directory.SetAccessControl(acl);
+                var nested = directory.CreateSubdirectory("LocalCache");
+                SetCurrentUserOwner(nested.FullName);
+                localCache = nested.FullName;
+            }
+            AddFamilyAces(localCache, sid, observedShape: !wrongShape);
+            var source = Path.Combine(workspace, "fixture.tar");
+            await File.WriteAllBytesAsync(source, [1]);
+
+            var result = await PinnedImageLoadStaging.ForStore(localCache)
+                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.False(Directory.Exists(Path.Combine(localCache, "cache")));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public void FamilyCapabilityIsNotTrustedUnlessTheCallerNamesIt()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            AddFamilyAces(workspace, new SecurityIdentifier(familySid), observedShape: true);
+            using var identity = WindowsIdentity.GetCurrent();
+            var security = new DirectoryInfo(workspace).GetAccessControl();
+
+            Assert.Throws<IOException>(() => ArchiveStager.ValidateParentPermissions(security, identity.User!));
+            ArchiveStager.ValidateParentPermissions(
+                security, identity.User!, new SecurityIdentifier(familySid));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Theory]
+    [InlineData(PropagationFlags.NoPropagateInherit)]
+    [InlineData(PropagationFlags.InheritOnly)]
+    public async Task StoreStagingRefusesARootWhoseRulesDoNotPropagateToChildren(PropagationFlags propagation)
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var staging = PinnedImageLoadStaging.ForStore(workspace);
+            var source = Path.Combine(workspace, "fixture.tar");
+            var request = new ImageLoadRequest(source, "fixture.tar", 3);
+            await File.WriteAllBytesAsync(source, [1, 2, 3]);
+            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
+                Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
+
+            var root = new DirectoryInfo(Path.Combine(workspace, "cache", "ImageLoadStaging"));
+            using var identity = WindowsIdentity.GetCurrent();
+            var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var weak = new DirectorySecurity();
+            weak.SetOwner(identity.User!);
+            weak.SetAccessRuleProtection(true, false);
+            foreach (var sid in new[] { identity.User!, system })
+                weak.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    propagation, AccessControlType.Allow));
+            root.SetAccessControl(weak);
+
+            var second = await staging.StageAsync(request, null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
+        }
+        finally
+        {
+            // InheritOnly rules leave no access to the root itself; the owner restores it for cleanup.
+            var restore = new DirectorySecurity();
+            restore.SetAccessRuleProtection(false, false);
+            var cache = Path.Combine(workspace, "cache", "ImageLoadStaging");
+            if (Directory.Exists(cache))
+                new DirectoryInfo(cache).SetAccessControl(restore);
+            DeleteWorkspace(workspace);
+        }
+    }
+
+    [Fact]
+    public async Task StaleSweepHoldsTheActiveLockWhenItDeletesTheStagedFile()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string root = Path.Combine(workspace, "staging");
+            using var opened = OpenSource(workspace, [4, 5, 6]);
+            string stalePath = Path.Combine(root, "stale");
+            Directory.CreateDirectory(stalePath);
+            string lockPath = Path.Combine(stalePath, ArchiveStager.ActiveLockName);
+            await File.WriteAllTextAsync(lockPath, "released");
+            await File.WriteAllTextAsync(Path.Combine(stalePath, ArchiveStager.StagedFileName), "partial");
+            var observed = new List<bool>();
+            var stager = new ArchiveStager(root, maximumArchiveBytes: 1024)
+            {
+                BeforeStaleStagedFileDelete = operation =>
+                {
+                    Assert.Equal(stalePath, operation);
+                    try
+                    {
+                        using var competing = new FileStream(
+                            lockPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                        observed.Add(false);
+                    }
+                    catch (IOException exception) when ((exception.HResult & 0xffff) is 32 or 33)
+                    {
+                        observed.Add(true);
+                    }
+                }
+            };
+
+            var result = await stager.StageAsync(opened.PinnedSource!, CancellationToken.None);
+            using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
+
+            Assert.Equal(ArchiveStageFailure.None, result.Failure);
+            Assert.Equal([true], observed);
+            Assert.False(Directory.Exists(stalePath));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    private const string familySid =
+        "S-1-15-3-4081533370-4280459025-3873091705-2967492570-4273976460-2122881566-668642536";
+
+    private static void AddFamilyAces(string path, SecurityIdentifier sid, bool observedShape)
+    {
+        var directory = new DirectoryInfo(path);
+        var acl = directory.GetAccessControl();
+        // GENERIC_ALL cannot be built through FileSystemAccessRule, so the ACEs are appended as SDDL.
+        string first = observedShape ? $"(A;;FA;;;{sid.Value})" : $"(A;OICI;FA;;;{sid.Value})";
+        acl.SetSecurityDescriptorSddlForm(
+            acl.GetSecurityDescriptorSddlForm(AccessControlSections.Access) + first + $"(A;OICIIO;GA;;;{sid.Value})",
+            AccessControlSections.Access);
+        directory.SetAccessControl(acl);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
