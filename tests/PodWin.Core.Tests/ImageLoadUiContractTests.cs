@@ -43,6 +43,20 @@ public sealed class ImageLoadUiContractTests
         Assert.DoesNotContain("{", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void LoadOpenTooltipUsesLocalizedPlainKeysInEveryShippedLocale()
+    {
+        var source = Read("src", "PodWin.App", "ImageRowText.cs");
+        Assert.Contains("ownerRunning ? \"ImagesLoadOpenAvailableTooltip\" : \"EnvironmentCapabilityReasonOwner\"",
+            source, StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var strings = Strings(locale);
+            Assert.False(string.IsNullOrWhiteSpace(strings["ImagesLoadOpenAvailableTooltip"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["EnvironmentCapabilityReasonOwner"]));
+        }
+    }
+
     public static TheoryData<ArchiveStageFailure> StageFailures() =>
         new(Enum.GetValues<ArchiveStageFailure>().Where(f => f != ArchiveStageFailure.None));
 
@@ -194,6 +208,8 @@ public sealed class ImageLoadUiContractTests
             "<Button Grid.Column=\"4\" x:Name=\"ImagesLoadOpenButton\" x:Uid=\"ImagesLoadOpenButton\" VerticalAlignment=\"Center\" " +
             "IsEnabled=\"{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}\" " +
             "Visibility=\"{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImageLoad, ViewModel.EmptyStateAction), Mode=OneWay}\" " +
+            "ToolTipService.ToolTip=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
+            "AutomationProperties.HelpText=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
             "AutomationProperties.AutomationId=\"ImagesLoadOpenButton\" Click=\"Load_Click\" />",
             xaml, StringComparison.Ordinal);
         Assert.Contains(

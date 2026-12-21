@@ -5945,6 +5945,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin no agregó ningún espacio aislado activo a la lista Espacios aislados de agentes.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Cargar archivo…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Cargar archivo… de imágenes desde un fichero</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Cargar archivo… de imágenes desde un fichero</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Estado de la carga de imágenes</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Cancelar carga</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancelar carga: solicitar la cancelación de la carga de imágenes</value></data>

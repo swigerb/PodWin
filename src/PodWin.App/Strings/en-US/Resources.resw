@@ -2493,6 +2493,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin did not add an active sandbox to the Agent Sandboxes list.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Load archive…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Load archive… from a file</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Load archive… from a file</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Image load status</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Cancel load</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel load: request cancellation of the image load</value></data>

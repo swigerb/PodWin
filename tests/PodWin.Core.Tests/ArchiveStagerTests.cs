@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
+using PodWin.Core;
 using PodWin.Core.Archives;
 
 namespace PodWin.Core.Tests;
@@ -9,6 +10,145 @@ namespace PodWin.Core.Tests;
 [SupportedOSPlatform("windows")]
 public sealed class ArchiveStagerTests
 {
+    [Fact]
+    public async Task StoreStagingProvisionsPrivateCacheOnlyAfterValidSourceAndReusesIt()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var cache = Path.Combine(workspace, "cache");
+            var staging = PinnedImageLoadStaging.ForStore(workspace);
+            var source = Path.Combine(workspace, "fixture.tar");
+            var request = new ImageLoadRequest(source, "fixture.tar", 3);
+            var missing = await staging.StageAsync(request, null, CancellationToken.None);
+            Assert.Equal(ArchiveStageFailure.Missing, missing.Failure);
+            await File.WriteAllBytesAsync(source, [1, 2, 3]);
+            var changed = await staging.StageAsync(request with { Length = 4 }, null, CancellationToken.None);
+            Assert.True(changed.StalePlan);
+            Assert.False(Directory.Exists(cache));
+
+            var root = Path.Combine(cache, "ImageLoadStaging");
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var result = await staging.StageAsync(request, null, CancellationToken.None);
+                using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
+                AssertPrivateRoot(cache);
+                AssertPrivateRoot(root);
+                Assert.StartsWith(root + Path.DirectorySeparatorChar, archive.Path, StringComparison.OrdinalIgnoreCase);
+                Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(archive.Path));
+                Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
+                Assert.Empty(Directory.EnumerateFileSystemEntries(root));
+            }
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task StoreStagingRefusesAnExistingRootWhoseRulesDoNotInherit()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var staging = PinnedImageLoadStaging.ForStore(workspace);
+            var source = Path.Combine(workspace, "fixture.tar");
+            await File.WriteAllBytesAsync(source, [1]);
+            var request = new ImageLoadRequest(source, "fixture.tar", 1);
+            var first = await staging.StageAsync(request, null, CancellationToken.None);
+            using (var archive = Assert.IsAssignableFrom<IStagedArchive>(first.Staged))
+                Assert.Equal(ArchiveCleanupState.Succeeded, archive.Cleanup().State);
+
+            var root = new DirectoryInfo(Path.Combine(workspace, "cache", "ImageLoadStaging"));
+            using var identity = WindowsIdentity.GetCurrent();
+            var user = identity.User!;
+            var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+            var weak = new DirectorySecurity();
+            weak.SetOwner(user);
+            weak.SetAccessRuleProtection(true, false);
+            foreach (var sid in new[] { user, system })
+                weak.AddAccessRule(new FileSystemAccessRule(sid, FileSystemRights.FullControl,
+                    InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow));
+            root.SetAccessControl(weak);
+
+            var second = await staging.StageAsync(request, null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, second.Failure);
+            Assert.Empty(root.EnumerateFileSystemInfos());
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public void ParentMustBelongToTheExpectedUser()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var security = new DirectoryInfo(workspace).GetAccessControl();
+            var other = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
+            Assert.Throws<IOException>(() => ArchiveStager.ValidateParentPermissions(security, other));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task ParentWithInheritedMutationRightsCannotBeUsedForStoreStaging()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var directory = new DirectoryInfo(workspace);
+            var acl = directory.GetAccessControl();
+            var other = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
+            acl.AddAccessRule(new FileSystemAccessRule(other, FileSystemRights.Write,
+                InheritanceFlags.ContainerInherit, PropagationFlags.InheritOnly, AccessControlType.Allow));
+            directory.SetAccessControl(acl);
+            var localCache = directory.CreateSubdirectory("LocalCache");
+            SetCurrentUserOwner(localCache.FullName);
+            var inherited = localCache.GetAccessControl().GetAccessRules(false, true, typeof(SecurityIdentifier));
+            Assert.Contains(inherited.Cast<FileSystemAccessRule>(), rule => other.Equals(rule.IdentityReference));
+            var source = Path.Combine(workspace, "fixture.tar");
+            await File.WriteAllBytesAsync(source, [1]);
+
+            var result = await PinnedImageLoadStaging.ForStore(localCache.FullName)
+                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Empty(localCache.EnumerateFileSystemInfos());
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StoreCacheRefusesJunctionWithoutChangingTargetPermissions(bool linkPackageRoot)
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            var localCache = Path.Combine(workspace, "LocalCache");
+            if (!linkPackageRoot)
+            {
+                Directory.CreateDirectory(localCache);
+                SetCurrentUserOwner(localCache);
+            }
+            var link = linkPackageRoot ? localCache : Path.Combine(localCache, "cache");
+            var target = Directory.CreateDirectory(Path.Combine(workspace, "target"));
+            var before = target.GetAccessControl().GetSecurityDescriptorBinaryForm();
+            PrivateSessionStorageTests.CreateJunction(link, target.FullName);
+            var source = Path.Combine(workspace, "fixture.tar");
+            await File.WriteAllBytesAsync(source, [1]);
+
+            var result = await PinnedImageLoadStaging.ForStore(localCache)
+                .StageAsync(new(source, "fixture.tar", 1), null, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Empty(target.EnumerateFileSystemInfos());
+            Assert.Equal(before, target.GetAccessControl().GetSecurityDescriptorBinaryForm());
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
     [Fact]
     public async Task StagingRootHasOnlyCurrentUserAndSystemAllowAcesWithoutInheritance()
     {
@@ -312,6 +452,53 @@ public sealed class ArchiveStagerTests
     }
 
     [Fact]
+    public async Task StaleSweepLeavesAnActivelyLockedOperationAlone()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string root = Path.Combine(workspace, "staging");
+            string busy = Path.Combine(root, "busy");
+            Directory.CreateDirectory(busy);
+            using var active = new FileStream(
+                Path.Combine(busy, ArchiveStager.ActiveLockName), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            await File.WriteAllBytesAsync(Path.Combine(busy, ArchiveStager.StagedFileName), [9]);
+            using var opened = OpenSource(workspace, [1]);
+
+            var result = await new ArchiveStager(root, maximumArchiveBytes: 1024)
+                .StageAsync(opened.PinnedSource!, CancellationToken.None);
+            using var staged = Assert.IsAssignableFrom<IStagedArchive>(result.StagedArchive);
+
+            Assert.True(File.Exists(Path.Combine(busy, ArchiveStager.StagedFileName)));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
+    public async Task StaleSweepReportsAnUndeletableStagedFileAndKeepsTheFolder()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            string root = Path.Combine(workspace, "staging");
+            string stale = Path.Combine(root, "stale");
+            Directory.CreateDirectory(stale);
+            string archive = Path.Combine(stale, ArchiveStager.StagedFileName);
+            await File.WriteAllBytesAsync(archive, [9]);
+            using var holder = new FileStream(archive, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            using var opened = OpenSource(workspace, [1]);
+
+            var result = await new ArchiveStager(root, maximumArchiveBytes: 1024)
+                .StageAsync(opened.PinnedSource!, CancellationToken.None);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Equal(ArchiveCleanupState.Failed, result.CleanupResult?.State);
+            Assert.True(File.Exists(archive));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
     public async Task NextStageRemovesAnInactiveOperationFolder()
     {
         var workspace = NewWorkspace();
@@ -383,6 +570,7 @@ public sealed class ArchiveStagerTests
             string root = Path.Combine(workspace, "staging");
             Directory.CreateDirectory(target);
             PrivateSessionStorageTests.CreateJunction(root, target);
+            var before = new DirectoryInfo(target).GetAccessControl().GetSecurityDescriptorBinaryForm();
             using var opened = OpenSource(workspace, [1, 2, 3]);
             var stager = new ArchiveStager(root, maximumArchiveBytes: 1024);
 
@@ -392,6 +580,7 @@ public sealed class ArchiveStagerTests
 
             Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
             Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+            Assert.Equal(before, new DirectoryInfo(target).GetAccessControl().GetSecurityDescriptorBinaryForm());
         }
         finally
         {
@@ -569,6 +758,17 @@ public sealed class ArchiveStagerTests
             AccessControlType.Allow));
         directory.SetAccessControl(security);
         return path;
+    }
+
+    // Elevated hosted runners create nested folders owned by Administrators, which would mask the intended refusal.
+    private static void SetCurrentUserOwner(string path)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        var user = identity.User ?? throw new IOException("A current-user identity is required.");
+        var directory = new DirectoryInfo(path);
+        var security = directory.GetAccessControl(AccessControlSections.Owner);
+        security.SetOwner(user);
+        directory.SetAccessControl(security);
     }
 
     private static void DeleteWorkspace(string path)

@@ -5913,6 +5913,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin hat der Liste Agent-Sandboxes keine aktive Sandbox hinzugefügt.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Archiv laden…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Archiv laden… aus einer Datei</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Archiv laden… aus einer Datei</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Status des Image-Ladevorgangs</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Laden abbrechen</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Laden abbrechen: Abbruch des Image-Ladevorgangs anfordern</value></data>

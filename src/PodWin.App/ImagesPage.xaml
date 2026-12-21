@@ -95,6 +95,8 @@
                             VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImageLoad, ViewModel.EmptyStateAction), Mode=OneWay}"
+                            ToolTipService.ToolTip="{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}"
+                            AutomationProperties.HelpText="{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}"
                             AutomationProperties.AutomationId="ImagesLoadOpenButton"
                             Click="Load_Click" />
                 </Grid>

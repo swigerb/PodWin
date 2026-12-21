@@ -123,6 +123,8 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         {
             try
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                RequireCapability(RuntimeOperation.LoadImage, channelCapabilities);
                 var operation = session.LoadImageAsync(stagedPath);
                 try
                 {

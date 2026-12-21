@@ -97,6 +97,16 @@ public static class ImageLoadCompletion
 [SupportedOSPlatform("windows")]
 public sealed class PinnedImageLoadStaging(string stagingRoot) : IImageLoadStaging
 {
+    private bool IsStoreCache { get; init; }
+
+    public static PinnedImageLoadStaging ForStore(string localCacheFolder)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(localCacheFolder);
+        if (!Path.IsPathFullyQualified(localCacheFolder) || localCacheFolder.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new ArgumentException("The package cache must be a local absolute path.", nameof(localCacheFolder));
+        return new(Path.Combine(localCacheFolder, "cache", "ImageLoadStaging")) { IsStoreCache = true };
+    }
+
     public async Task<ImageLoadStageResult> StageAsync(
         ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken cancellationToken)
     {
@@ -109,7 +119,11 @@ public sealed class PinnedImageLoadStaging(string stagingRoot) : IImageLoadStagi
             length = stream.Length;
         if (length != request.Length)
             return new(ArchiveStageFailure.None, StalePlan: true);
-        var result = await new ArchiveStager(stagingRoot, ImageLoadLimits.MaximumArchiveBytes, progress)
+        var stager = new ArchiveStager(stagingRoot, ImageLoadLimits.MaximumArchiveBytes, progress)
+        {
+            ProvisionPrivateCache = IsStoreCache
+        };
+        var result = await stager
             .StageAsync(pinned, cancellationToken).ConfigureAwait(false);
         return new(result.Failure, result.StagedArchive, Cleanup: result.CleanupResult);
     }

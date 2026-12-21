@@ -18,6 +18,7 @@ public sealed class ArchiveStager : IArchiveStager
     private readonly Action<string, DirectorySecurity> createPrivateDirectory;
     private readonly Action<string, SecurityIdentifier, SecurityIdentifier> validatePrivateRoot;
     private static readonly SemaphoreSlim gate = new(1, 1);
+    internal bool ProvisionPrivateCache { get; init; }
 
     public ArchiveStager(
         string stagingRoot,
@@ -65,12 +66,6 @@ public sealed class ArchiveStager : IArchiveStager
         {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
             acquiredGate = true;
-            if (Directory.Exists(root) &&
-                (File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
-            {
-                return new(ArchiveStageFailure.Failed);
-            }
-
             EnsurePrivateRoot();
             var staleCleanup = CleanupStaleOperations();
             if (staleCleanup.State == ArchiveCleanupState.Failed)
@@ -270,7 +265,33 @@ public sealed class ArchiveStager : IArchiveStager
         var user = identity.User
             ?? throw new IOException("A current-user identity is required for archive staging.");
         var system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
-        ValidatePrivateParent(user);
+        var parent = Directory.GetParent(root)?.FullName
+            ?? throw new IOException("Archive staging requires a parent.");
+        if (ProvisionPrivateCache)
+        {
+            // Store: verify the OS-provided LocalCache before creating its dedicated child.
+            var packageCache = Directory.GetParent(parent)?.FullName
+                ?? throw new IOException("Missing package cache.");
+            ValidatePrivateParent(packageCache, user);
+            if (!Directory.Exists(parent))
+                createPrivateDirectory(parent, PrivateSecurity(user, system));
+            EnsureOperationDirectory(parent);
+            ValidatePrivateRoot(parent, user, system);
+        }
+        ValidatePrivateParent(parent, user);
+        if (!Directory.Exists(root))
+            createPrivateDirectory(root, PrivateSecurity(user, system));
+        else if (!ProvisionPrivateCache)
+        {
+            EnsureOperationDirectory(root);
+            new DirectoryInfo(root).SetAccessControl(PrivateSecurity(user, system));
+        }
+        EnsureOperationDirectory(root);
+        validatePrivateRoot(root, user, system);
+    }
+
+    private static DirectorySecurity PrivateSecurity(SecurityIdentifier user, SecurityIdentifier system)
+    {
         var security = new DirectorySecurity();
         security.SetOwner(user);
         security.SetAccessRuleProtection(true, false);
@@ -287,25 +308,22 @@ public sealed class ArchiveStager : IArchiveStager
             PropagationFlags.None,
             AccessControlType.Allow));
 
-        if (!Directory.Exists(root))
-            createPrivateDirectory(root, security);
-        else
-            new DirectoryInfo(root).SetAccessControl(security);
-
-        validatePrivateRoot(root, user, system);
+        return security;
     }
 
-    private void ValidatePrivateParent(SecurityIdentifier user)
+    private static void ValidatePrivateParent(string parentPath, SecurityIdentifier user)
     {
-        string parentPath = Directory.GetParent(root)?.FullName
-            ?? throw new IOException("Archive staging root requires an existing private parent.");
         if (!Directory.Exists(parentPath) ||
             (File.GetAttributes(parentPath) & FileAttributes.ReparsePoint) != 0)
         {
             throw new IOException("Archive staging root requires an ordinary private parent.");
         }
 
-        var security = new DirectoryInfo(parentPath).GetAccessControl();
+        ValidateParentPermissions(new DirectoryInfo(parentPath).GetAccessControl(), user);
+    }
+
+    internal static void ValidateParentPermissions(DirectorySecurity security, SecurityIdentifier user)
+    {
         if (!user.Equals(security.GetOwner(typeof(SecurityIdentifier))))
             throw new IOException("Archive staging parent is not owned by the current user.");
 
@@ -348,6 +366,8 @@ public sealed class ArchiveStager : IArchiveStager
             rules.Any(rule =>
                 rule.IsInherited ||
                 rule.AccessControlType != AccessControlType.Allow ||
+                rule.InheritanceFlags != (InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit) ||
+                rule.PropagationFlags != PropagationFlags.None ||
                 rule.FileSystemRights != FileSystemRights.FullControl) ||
             !rules.Any(rule => user.Equals(rule.IdentityReference)) ||
             !rules.Any(rule => system.Equals(rule.IdentityReference)))
@@ -583,7 +603,8 @@ public sealed class ArchiveStager : IArchiveStager
                     activeLock.Dispose();
                     activeLock = null;
                 }
-                CleanupResult = CleanupOperation(operationPath);
+                // The archive was already deleted while the operation lock was held.
+                CleanupResult = CleanupOperation(operationPath, ownsStagedFile: false);
                 return CleanupResult;
             }
         }

@@ -5944,6 +5944,7 @@ ID: {1}
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin はエージェント サンドボックスの一覧にアクティブなサンドボックスを追加しませんでした。</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>アーカイブを読み込む…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>アーカイブを読み込む… ファイルからイメージ アーカイブを選択</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>アーカイブを読み込む… ファイルからイメージ アーカイブを選択</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>イメージ読み込みの状態</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>読み込みをキャンセル</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>読み込みをキャンセル: イメージの読み込みの取り消しを要求します</value></data>

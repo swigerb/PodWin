@@ -5945,6 +5945,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Charger une archive…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Charger une archive… d’images depuis un fichier</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Charger une archive… d’images depuis un fichier</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>État du chargement d’images</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Annuler le chargement</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler le chargement : demander l’annulation du chargement d’images</value></data>

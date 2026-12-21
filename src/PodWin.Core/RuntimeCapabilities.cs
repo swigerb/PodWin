@@ -6,7 +6,7 @@ public enum RuntimeOperation
     CreateStartEnvironment, PullImage, ContainerCreateStartStopDelete, NonTtyProcess,
     Gpu, VhdVolumes, RestartPolicies, HostLoopback, SdkNetworkInventory, SdkTty, ExternalTerminal,
     NetworkInventory, NetworkInspect, VolumeRemove, SandboxStreamProcess, NetworkRemove,
-    ImageRemove
+    ImageRemove, LoadImage
 }
 
 public enum RuntimeRoute { None, Cli, SdkOwner }
@@ -151,6 +151,7 @@ public static class RuntimeCapabilities
             RuntimeOperation.SdkNetworkInventory => (RuntimeRoute.None, "Network inventory is absent from SDK 3.0.3."),
             RuntimeOperation.SdkTty => (RuntimeRoute.None, "SDK 3.0.3 has no public TTY allocation or resize API."),
             RuntimeOperation.ExternalTerminal => (RuntimeRoute.None, "External Windows Terminal integration is not implemented."),
+            RuntimeOperation.LoadImage => (RuntimeRoute.None, "Loading saved images has not been qualified."),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         List<string> reasons = [];

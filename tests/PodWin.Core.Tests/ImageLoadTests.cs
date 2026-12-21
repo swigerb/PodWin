@@ -320,6 +320,15 @@ public sealed class ImageLoadTests
         Assert.True(ImageLoadQualification.IsAvailable(true, Architecture.X64));
         Assert.False(ImageLoadQualification.IsAvailable(true, Architecture.Arm64));
         Assert.False(ImageLoadQualification.IsAvailable(false, Architecture.X64));
+
+        foreach (var host in new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64, RuntimeArchitecture.Unknown })
+        {
+            var context = new RuntimeCapabilityContext("3.1.0", "3.1.0", "3.0.3", 26300, host, RuntimeChannel.Store);
+            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, RuntimeOperation.LoadImage).IsAvailable);
+            var result = RuntimeCapabilities.Evaluate(context, RuntimeOperation.LoadImage);
+            Assert.False(result.IsAvailable);
+            Assert.Equal(RuntimeRoute.None, result.Route);
+        }
     }
 
     [Fact]
@@ -336,8 +345,20 @@ public sealed class ImageLoadTests
     {
         var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
         Assert.Matches(new Regex(
-            @"SupportsImageLoad =>\s*#if PODWIN_UI_SMOKE\s*true;\s*#else\s*ImageLoadQualification\.IsAvailable\(" +
+            @"SupportsImageLoad =>\s*#if PODWIN_UI_SMOKE\s*true;\s*#else\s*" +
+            @"DistributionChannel == RuntimeChannel\.Store && HostArchitecture\.Current\(\) == RuntimeArchitecture\.X64 &&\s*" +
+            @"ImageLoadQualification\.IsAvailable\(" +
             @"ImageLoadQualification\.IsQualified, RuntimeInformation\.ProcessArchitecture\);\s*#endif"), services);
+    }
+
+    [Fact]
+    public void RealLoadRequiresItsOwnCapabilityBeforeNativeDispatch()
+    {
+        var source = SourceTree.ReadCode(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
+        var check = source.IndexOf("RequireCapability(RuntimeOperation.LoadImage, channelCapabilities);",
+            StringComparison.Ordinal);
+        Assert.True(check >= 0);
+        Assert.True(check < source.IndexOf("session.LoadImageAsync(stagedPath)", StringComparison.Ordinal));
     }
 
     private sealed class Rig : IAsyncDisposable
