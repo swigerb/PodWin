@@ -268,6 +268,33 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(capability.UnavailableReasons, reason => reason.Contains("architecture", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task RunFormRejectsBlankArgumentLinesAndRunsValidWinUiMultilineArgumentsAgainstTheFixture()
+    {
+        var (fake, owner) = RunFixture();
+        var context = fake.ContainerRunCapabilityContext(RuntimeChannel.Store);
+        var image = new ImageSummary(
+            NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
+            "example.invalid/podwin/run-running", "fixture", "2 MB");
+        var model = new PodWin.Presentation.ContainerRunViewModel(
+            LocalizationTests.English, image, runTarget, context) { Name = "smoke-arguments" };
+
+        foreach (string blank in new[] { "sh\r\r-c", "sh\r\n\r\n-c", "sh\n\n-c", "sh\r\r\n-c" })
+        {
+            model.ArgumentsText = blank;
+            Assert.Null(model.Plan);
+            Assert.False(model.IsRunEnabled);
+            Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
+        }
+
+        model.ArgumentsText = "sh\r-c\r  echo ok  ";
+        Assert.True(model.IsRunEnabled);
+        Assert.Empty(model.ErrorMessages);
+        Assert.Equal(new[] { "sh", "-c", "  echo ok  " }, model.Plan!.Command.ToArray());
+
+        var result = await owner.RunContainerAsync(model.Plan, default);
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+    }
     // Advances its own clock by each requested delay so the executor's observation window completes instantly.
     private sealed class InstantRunTimeProvider : TimeProvider
     {

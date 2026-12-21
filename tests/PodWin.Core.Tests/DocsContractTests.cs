@@ -1185,6 +1185,13 @@ public sealed class DocsContractTests
     }
 
     [Fact]
+    public void OneSixReleaseNotesDescribeRunArgumentLineBoundaries()
+    {
+        var notes = Read("release-notes", "1.6.0.md").Replace("\r\n", "\n");
+        Assert.Contains("a blank line is rejected with an error before Review", notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void LocalizedStoreSubmissionsMatchCanonicalStoreFacts()
     {
         var canonical = Read("docs", "distribution", "store-listing.md");
