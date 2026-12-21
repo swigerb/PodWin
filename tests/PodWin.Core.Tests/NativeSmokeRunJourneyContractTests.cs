@@ -244,6 +244,7 @@ public sealed class NativeSmokeRunJourneyContractTests
             @"Wait-ForUi \{ -not \(By-Id 'ContainerRunReviewDialog'\) \} 'Cancel to close the review without effect'",
             @"Assert-ContainerRunCalls \$baseline 'Cancel on the review'",
             @"Initialize-ContainerRunForm \$scenario \$name",
+            @"if \(\$scenario\.Name -eq 'loopback link'\) \{ Assert-ContainerRunArgumentsField \}",
             @"Send-Chord \(\[uint16\[\]\] @\(\)\) \(\[uint16\] 0x1B\)",
             @"Wait-ForUi \{ -not \(By-Id 'ContainerRunDialog'\) \} 'Esc to close the form without effect'",
             @"Assert-ContainerRunCalls \$baseline 'Esc on the form'",
@@ -755,6 +756,109 @@ public sealed class NativeSmokeRunJourneyContractTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public async Task ArgumentsFieldCheckProvesTheEmptyLineErrorAndRecoveryInWindowsPowerShellAndPwsh()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        Assert.Contains("[System.Windows.Automation.ValuePattern]::Pattern", FunctionBody(script, "Set-ContainerRunArguments"));
+        Assert.Contains("ContainerRunErrorCommandArgumentEmpty", FunctionBody(script, "Assert-ContainerRunArgumentsField"));
+        string functions = string.Join("\n", argumentsFunctions.Select(name => FunctionBody(script, name)));
+        string path = Path.Combine(Path.GetTempPath(), "podwin-run-arguments-" + Guid.NewGuid().ToString("N") + ".ps1");
+        File.WriteAllText(path, argumentsHarness + "\n" + functions + "\n" + argumentsCases, new System.Text.UTF8Encoding(true));
+        try
+        {
+            foreach (string host in PowerShellHosts())
+            {
+                string output = await RunHostAsync(host, path, TimeSpan.FromSeconds(60));
+                Assert.Equal(expectedArguments, ParseResults(output));
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static readonly string[] argumentsFunctions =
+    [
+        "Set-ContainerRunArguments", "Test-ContainerRunErrorShown", "Assert-ContainerRunArgumentsField"
+    ];
+
+    private static readonly Dictionary<string, string> expectedArguments = new(StringComparer.Ordinal)
+    {
+        ["correct"] = "OK",
+        ["review-never-disables"] = "THREW",
+        ["error-never-shown"] = "THREW",
+        ["error-never-clears"] = "THREW",
+        ["review-stays-disabled"] = "THREW",
+        ["wrong-error-text"] = "THREW",
+        ["error-offscreen"] = "THREW",
+        ["error-shown-for-valid"] = "THREW"
+    };
+
+    private const string argumentsHarness = """
+        $ErrorActionPreference = 'Stop'
+        Set-StrictMode -Version Latest
+        Add-Type -AssemblyName UIAutomationClient
+        $script:text = ''
+        $script:mode = 'correct'
+        function Test-UiElementUnavailable($e) { $false }
+        function Get-ResourceValue($key) { "[$key]" }
+        function Wait-ForUi([scriptblock] $Block, [string] $What) {
+            for ($i = 0; $i -lt 3; $i++) { $r = & $Block; if ($r) { return $r } }
+            throw "timeout: $What"
+        }
+        function Test-Blank { $script:text -match '(\r?\n){2}' }
+        function New-Element($current, $pattern, $children) {
+            $e = [pscustomobject] @{ Current = $current; Pattern = $pattern; Children = $children }
+            $e | Add-Member -MemberType ScriptMethod -Name GetCurrentPattern -Value { param($p) $this.Pattern }
+            $e | Add-Member -MemberType ScriptMethod -Name FindAll -Value { param($s, $c) $this.Children }
+            $e
+        }
+        function By-Id($id) {
+            if ($id -eq 'ContainerRunArguments') {
+                $pattern = [pscustomobject] @{}
+                $pattern | Add-Member -MemberType ScriptMethod -Name SetValue -Value { param($v) $script:text = $v }
+                return New-Element ([pscustomobject] @{}) $pattern @()
+            }
+            if ($id -eq 'ContainerRunReview') {
+                $enabled = switch ($script:mode) {
+                    'review-never-disables' { $true }
+                    'review-stays-disabled' { $false }
+                    default { -not (Test-Blank) }
+                }
+                return New-Element ([pscustomobject] @{ IsEnabled = $enabled }) $null @()
+            }
+            if ($id -eq 'ContainerRunErrors') {
+                $shown = switch ($script:mode) {
+                    'error-never-shown' { $false }
+                    'error-never-clears' { $true }
+                    'error-shown-for-valid' { $true }
+                    default { Test-Blank }
+                }
+                $name = if ($script:mode -eq 'wrong-error-text') { 'Something else' } else { '[ContainerRunErrorCommandArgumentEmpty]' }
+                $off = $script:mode -eq 'error-offscreen'
+                $children = @(if ($shown) { New-Element ([pscustomobject] @{ Name = $name; IsOffscreen = $off }) $null @() })
+                return New-Element ([pscustomobject] @{}) $null $children
+            }
+        }
+        """;
+
+    private const string argumentsCases = """
+        function Case($name, $mode) {
+            $script:mode = $mode
+            try { Assert-ContainerRunArgumentsField; Write-Output "$name=OK" } catch { Write-Output "$name=THREW" }
+        }
+        Case 'correct' 'correct'
+        Case 'review-never-disables' 'review-never-disables'
+        Case 'error-never-shown' 'error-never-shown'
+        Case 'error-never-clears' 'error-never-clears'
+        Case 'review-stays-disabled' 'review-stays-disabled'
+        Case 'wrong-error-text' 'wrong-error-text'
+        Case 'error-offscreen' 'error-offscreen'
+        Case 'error-shown-for-valid' 'error-shown-for-valid'
+        """;
 
     private static string[] PowerShellHosts(string? searchPath = null)
     {

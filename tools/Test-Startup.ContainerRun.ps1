@@ -44,6 +44,48 @@ function Set-ContainerRunPort([int] $Port) {
     }
 }
 
+function Set-ContainerRunArguments([string] $Text) {
+    $box = Wait-ForUi { By-Id 'ContainerRunArguments' } 'the Arguments box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
+}
+
+function Test-ContainerRunErrorShown([string] $Message) {
+    $errors = By-Id 'ContainerRunErrors'
+    if (-not $errors) { return $false }
+    try {
+        $items = @($errors.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition))
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        return $false
+    }
+    foreach ($item in $items) {
+        try {
+            if ($item.Current.Name -ceq $Message -and -not $item.Current.IsOffscreen) { return $true }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    }
+    $false
+}
+
+# Runs inside one already-open, baseline-valid form: a blank interior line must disable Review with the exact error, and restoring valid text must clear both.
+function Assert-ContainerRunArgumentsField {
+    $message = Get-ResourceValue 'ContainerRunErrorCommandArgumentEmpty'
+    $valid = "sh`r`n-c`r`necho ok"
+    Set-ContainerRunArguments $valid
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled for valid multi-line Arguments'
+    if (Test-ContainerRunErrorShown $message) { throw 'Valid multi-line Arguments showed the empty-argument error.' }
+    Set-ContainerRunArguments "sh`r`n`r`n-c`r`necho ok"
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } 'Review disabled for an empty Arguments line'
+    $null = Wait-ForUi { Test-ContainerRunErrorShown $message } 'the empty-argument error in the Run settings problems'
+    Set-ContainerRunArguments $valid
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review re-enabled after restoring valid Arguments'
+    $null = Wait-ForUi { -not (Test-ContainerRunErrorShown $message) } 'the empty-argument error to clear'
+}
+
 function Assert-ContainerRunReview($Scenario, [string] $Name) {
     $null = Wait-ForUi { By-Id 'ContainerRunReviewDialog' } 'the Run exact-target review'
     $port = if ($Scenario.ContainsKey('Port')) {
@@ -174,6 +216,7 @@ function Assert-ContainerRun {
         $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review without effect'
         Assert-ContainerRunCalls $baseline 'Cancel on the review'
         Initialize-ContainerRunForm $scenario $name
+        if ($scenario.Name -eq 'loopback link') { Assert-ContainerRunArgumentsField }
         Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
         $null = Wait-ForUi { -not (By-Id 'ContainerRunDialog') } 'Esc to close the form without effect'
         Assert-ContainerRunCalls $baseline 'Esc on the form'
