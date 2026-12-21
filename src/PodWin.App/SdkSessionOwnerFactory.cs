@@ -46,7 +46,9 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         RuntimeOperation operation,
         PodWinChannelCapabilities channelCapabilities)
     {
-        var context = CapabilityContext(channelCapabilities);
+        var context = operation == RuntimeOperation.LoadImage
+            ? AppServices.ReadRuntimeContext()
+            : CapabilityContext(channelCapabilities);
         var beforeRuntimeRead =
             RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, operation);
         if (!beforeRuntimeRead.IsAvailable)
@@ -119,13 +121,19 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         }
 
         public async Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
-            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
+            IProgress<ImagePullProgress> progress, Func<bool> stillCurrent, CancellationToken cancellationToken)
         {
+            if (!channelCapabilities.SupportsImageLoad || channelCapabilities.Channel != RuntimeChannel.Store)
+                return ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
             var dispatched = false;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                RequireCapability(RuntimeOperation.LoadImage, channelCapabilities);
+                if (!IsCapabilityAvailable(RuntimeOperation.LoadImage, channelCapabilities))
+                    return ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!stillCurrent())
+                    return ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
                 var operation = session.LoadImageAsync(stagedPath);
                 dispatched = true;
                 try

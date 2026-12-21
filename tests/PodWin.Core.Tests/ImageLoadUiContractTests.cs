@@ -85,7 +85,8 @@ public sealed class ImageLoadUiContractTests
             ArchiveStageFailure.InvalidPath or ArchiveStageFailure.ReparsePoint or ArchiveStageFailure.NotFile
                 or ArchiveStageFailure.NotDisk => "ImageLoadSourceRejected",
             ArchiveStageFailure.TooLarge => "ImageLoadTooLarge",
-            ArchiveStageFailure.Canceled => "ImageLoadCanceled",
+            ArchiveStageFailure.UnsupportedFormat => "ImageLoadUnsupportedFormat",
+            ArchiveStageFailure.Canceled => "ImageLoadCanceledBeforeDispatch",
             _ => "ImageLoadFailed",
         };
         Assert.Equal(expected, ImageLoadViewModel.FailureMessageKey(
@@ -195,9 +196,20 @@ public sealed class ImageLoadUiContractTests
         model.UpdateProgress();
         Assert.True(model.IsLoading);
         Assert.Equal(Strings("en-US")["ImageLoadCanceling"], model.Status);
-        gate.SetResult(Result(ImageLoadOutcome.Canceled));
+        gate.SetResult(Result(ImageLoadOutcome.Canceled) with { Dispatched = true });
         await run;
         Assert.Equal(Strings("en-US")["ImageLoadCanceled"], model.Status);
+    }
+
+    [Fact]
+    public async Task StagingCancellationDoesNotSuggestAnImageWasAdded()
+    {
+        var model = Create();
+        await model.RunAsync((_, _) => Task.FromResult(
+            Result(ImageLoadOutcome.Canceled, failure: ArchiveStageFailure.Canceled)), default);
+        Assert.False(model.DispatchSettled);
+        Assert.Equal(Strings("en-US")["ImageLoadCanceledBeforeDispatch"], model.Status);
+        Assert.DoesNotContain("added", model.Status, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -221,7 +233,7 @@ public sealed class ImageLoadUiContractTests
         Assert.Contains(
             "<Button Grid.Column=\"4\" x:Name=\"ImagesLoadOpenButton\" x:Uid=\"ImagesLoadOpenButton\" VerticalAlignment=\"Center\" " +
             "IsEnabled=\"{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}\" " +
-            "Visibility=\"{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImageLoad, ViewModel.EmptyStateAction), Mode=OneWay}\" " +
+            "Visibility=\"{x:Bind local:ImagesPage.ImagePullOpenVisibility(ViewModel.IsImageLoadAvailable, ViewModel.EmptyStateAction), Mode=OneWay}\" " +
             "ToolTipService.ToolTip=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
             "AutomationProperties.HelpText=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
             "AutomationProperties.AutomationId=\"ImagesLoadOpenButton\" Click=\"Load_Click\" />",
@@ -230,8 +242,13 @@ public sealed class ImageLoadUiContractTests
             "ShowsImageLoad = pages.ChannelCapabilities.ShowsImageLoad;",
             Read("src", "PodWin.App", "ImagesPage.xaml.cs"), StringComparison.Ordinal);
         Assert.Contains(
-            "private async void Load_Click(object sender, RoutedEventArgs e) { if (!ShowsImageLoad) return;",
+            "private async void Load_Click(object sender, RoutedEventArgs e) { if (!ShowsImageLoad || !ViewModel.IsImageLoadAvailable) return;",
             Flat(Read("src", "PodWin.App", "ImagesPage.xaml.cs")), StringComparison.Ordinal);
+        var shell = Flat(Read("src", "PodWin.App", "MainWindow.xaml.cs"));
+        Assert.Contains("viewModel.Images.IsImageLoadAvailable = ImageLoadAvailable();", shell, StringComparison.Ordinal);
+        Assert.Contains("return channelCapabilities.ShowsImageLoad && " +
+            "RuntimeCapabilities.Evaluate(ContainerCapabilityContext(), RuntimeOperation.LoadImage).IsAvailable;",
+            shell, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -251,22 +268,25 @@ public sealed class ImageLoadUiContractTests
             @"(?ms)^    private async Task LoadImageAsync\(\).*?^    \}")).Value);
         string[] steps =
         [
+            "if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null) return;",
             "var lifecycle = ownedSession.Lifecycle; " +
             "if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession) " +
             "{ model.ShowRefusal(model.UnavailableMessage); return; }",
             "var target = lifecycle.Target;",
             "if (await picker.PickAsync(token) is not { } pick) return;",
+            "if (pick.Length <= 0) { model.ShowRefusal(strings.GetString(\"ImageLoadSourceRejected\")); return; }",
             "if (pick.Length > ImageLoadLimits.MaximumArchiveBytes) { model.ShowRefusal(model.TooLargeMessage); return; }",
             "var dialog = new ContentDialog",
             "if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary) return; " +
             "token.ThrowIfCancellationRequested();",
             "if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed || " +
-            "confirmed.Target != target || target != connectedSession) " +
+            "!ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession || !ImageLoadAvailable()) " +
             "{ model.ShowRefusal(model.StaleMessage); return; }",
-            "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null; " +
-            "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
+            "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;",
             "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); " +
-            "if (model.DispatchSettled) await RefreshAfterLoadAsync(model, confirmed, target, before, token); }, validation: false);"
+            "if (!model.DispatchSettled || connectedSession != target || !ReferenceEquals(confirmed, ownedSession.Lifecycle)) return; " +
+            "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
+            "await RefreshAfterLoadAsync(model, confirmed, target, before, token); }, validation: false);"
         ];
         AssertInOrder(source, steps);
         Assert.Equal(Strings("en-US")["ImageLoadRefusedStale"], Create().StaleMessage);
@@ -281,8 +301,10 @@ public sealed class ImageLoadUiContractTests
         var index = lines.IndexOf("<Compile Remove=\"WindowImageArchivePicker.cs\" />");
         Assert.True(index >= 0, "The real picker must be removed from the NativeSmoke compile set.");
         Assert.Contains("NativeSmoke", string.Join('\n', lines.Take(index).TakeLast(6)), StringComparison.Ordinal);
-        Assert.Contains("picker.FileTypeFilter.Add(\".tar\");",
-            Read("src", "PodWin.App", "WindowImageArchivePicker.cs"), StringComparison.Ordinal);
+        var picker = Read("src", "PodWin.App", "WindowImageArchivePicker.cs");
+        AssertInOrder(picker, ["new FileOpenPicker(windowId())", "picker.FileTypeFilter.Add(\".tar\");",
+            "await picker.PickSingleFileAsync()", "if (string.IsNullOrEmpty(result?.Path))",
+            "if (!StoreImageLoadStaging.IsLocalTarPath(result.Path))", "new FileInfo(result.Path)"]);
     }
 
     [Fact]

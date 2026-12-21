@@ -5962,17 +5962,19 @@ ID: {1}
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>インベントリを更新できなかったため、読み込んだイメージが表示されない可能性があります。インベントリを更新して確認してください。</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>WSLc が要求を確認する前に読み込みをキャンセルしました。</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>キャンセルしています… 読み込みの停止を待っています。</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>セッションは別の操作を実行中です。完了してからもう一度お試しください。</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>このセッションではイメージ アーカイブを読み込めません。</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>アーカイブが 16 GiB の上限を超えています。何も読み込まれていません。</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin はこのファイルを読み込めません。ローカル ドライブ上の通常のアーカイブ ファイルを選択してください。</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>ローカル ドライブ上の空でない .tar ファイルを選択してください。ネットワーク パスとリンクはサポートされていません。</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>アーカイブが破損しているか、形式がサポートされていません。ユーザー ガイドに記載のフラットな .tar 形式を使用してください。Linux/amd64 イメージ、タグ、非圧縮レイヤーが 1 つずつ必要です。</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin はこのファイルを読み取れませんでした。ファイルが存在し、使用中ではなく、開く権限があることを確認してください。</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin はアーカイブの一時コピーを削除できませんでした。コピーは PodWin のプライベート キャッシュ フォルダーにあり、手動で削除できます。</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最新のイメージを表示するには更新してください。</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>イメージの読み込みにより、このインベントリが変更された可能性があります。最終確認時 ({0}) のスナップショットを表示しています。更新して現在のコンテナーの状態を確認してください。</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>前回取得したスナップショット: {0:g}。イメージの読み込みによる変更を反映するには、表示を更新してください。</value></data>
-  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>アーカイブをコピー中… {0} コピー済み</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>アーカイブを準備中… {0} コピー済み</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>イメージをセッションに読み込み中…</value></data>
 </root>

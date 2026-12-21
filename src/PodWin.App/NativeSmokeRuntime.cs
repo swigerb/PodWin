@@ -1622,8 +1622,9 @@ internal sealed class NativeSmokeRuntime(
     private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
     {
         public Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
-            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken) =>
-            fixture.LoadSyntheticImageAsync(stagedPath, cancellationToken);
+            IProgress<ImagePullProgress> progress, Func<bool> stillCurrent, CancellationToken cancellationToken) =>
+            stillCurrent() ? fixture.LoadSyntheticImageAsync(stagedPath, cancellationToken)
+                : Task.FromResult(ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused));
 
         public Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>

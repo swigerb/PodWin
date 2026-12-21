@@ -113,7 +113,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private void UpdateToolbarLayout()
     {
-        var narrow = ShowsImageLoad &&
+        var narrow = ViewModel?.IsImageLoadAvailable == true &&
             ImagesLayout.ActualWidth < wideContentWidth * Math.Max(1, uiSettings.TextScaleFactor);
         VisualStateManager.GoToState(this, narrow ? nameof(NarrowImages) : nameof(WideImages), false);
     }
@@ -159,7 +159,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     // The picker, consent dialog and dispatch all live in pages.LoadImageAsync; this only drives progress and focus.
     private async void Load_Click(object sender, RoutedEventArgs e)
     {
-        if (!ShowsImageLoad)
+        if (!ShowsImageLoad || !ViewModel.IsImageLoadAvailable)
             return;
         var lifetime = pages.AppLifetimeToken;
         pullFocus.Cancel();
@@ -207,6 +207,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     private void Images_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ImagesViewModel.IsImageLoadAvailable))
+            UpdateToolbarLayout();
         if (e.PropertyName == nameof(ImagesViewModel.Items))
             SynchronizeRows();
         else if (e.PropertyName == nameof(ImagesViewModel.SelectedImage))

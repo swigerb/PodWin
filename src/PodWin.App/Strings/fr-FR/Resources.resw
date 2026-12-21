@@ -5963,17 +5963,19 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>L’inventaire n’a pas pu être actualisé et peut ne pas afficher les images chargées. Actualisez l’inventaire pour vérifier.</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}).</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées.</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>Le chargement a été annulé avant que WSLc ne confirme la demande.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Annulation… attente de l’arrêt du chargement.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La session est occupée par une autre opération. Réessayez lorsqu’elle sera terminée.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>Le chargement d’archives d’images n’est pas disponible pour cette session.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>L’archive dépasse la limite de 16 Gio. Rien n’a été chargé.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin ne peut pas charger ce fichier. Choisissez un fichier d’archive ordinaire sur un lecteur local.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choisissez un fichier .tar non vide sur un lecteur local. Les chemins réseau et les liens ne sont pas pris en charge.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>L’archive est endommagée ou incompatible. Utilisez la structure .tar sans sous-dossiers décrite dans le guide de l’utilisateur : une image Linux/amd64, une balise et une couche non compressée.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin n’a pas pu lire ce fichier. Vérifiez qu’il existe, qu’il n’est pas utilisé et que vous pouvez l’ouvrir.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin n’a pas pu supprimer la copie temporaire de l’archive. Elle se trouve dans le dossier de cache privé de PodWin et peut être supprimée manuellement.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Actualisez pour voir les images actuelles.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Affichage du dernier instantané connu de {0}. Actualisez pour mettre à jour les états des conteneurs.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Dernier instantané connu : {0:g}. Actualisez pour inclure les modifications liées au chargement d’images.</value></data>
-  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copie de l’archive… {0} copiés</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Préparation de l’archive… {0} copiés</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Chargement des images dans la session…</value></data>
 </root>

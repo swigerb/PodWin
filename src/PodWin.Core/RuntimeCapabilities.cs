@@ -151,7 +151,10 @@ public static class RuntimeCapabilities
             RuntimeOperation.SdkNetworkInventory => (RuntimeRoute.None, "Network inventory is absent from SDK 3.0.3."),
             RuntimeOperation.SdkTty => (RuntimeRoute.None, "SDK 3.0.3 has no public TTY allocation or resize API."),
             RuntimeOperation.ExternalTerminal => (RuntimeRoute.None, "External Windows Terminal integration is not implemented."),
-            RuntimeOperation.LoadImage => (RuntimeRoute.None, "Loading saved images has not been qualified."),
+            RuntimeOperation.LoadImage when ImageLoadQualification.IsQualified(context, evaluateInstalledRuntime) =>
+                (RuntimeRoute.SdkOwner, null),
+            RuntimeOperation.LoadImage => (RuntimeRoute.None,
+                "Loading saved images requires Store on native x64, Windows build 26300 and WSLc client and runtime 3.1.0."),
             _ => throw new ArgumentOutOfRangeException(nameof(operation))
         };
         List<string> reasons = [];

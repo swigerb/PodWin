@@ -55,7 +55,7 @@ public sealed partial class NativeSmokeRuntimeTests
         {
             var pick = (await picker.PickAsync(default))!;
             var staged = await staging.StageAsync(new(pick.Path, pick.FileName, pick.Length), null, default);
-            var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), cancel.Token);
+            var pending = load.LoadImageAsync(staged.Staged!.Path, new Progress<ImagePullProgress>(), () => true, cancel.Token);
             if (expected == ImageLoadOutcome.Canceled)
             {
                 Assert.False(pending.IsCompleted);
@@ -81,7 +81,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var failPick = (await picker.PickAsync(default))!;
         Assert.Equal(NativeSmokeRuntime.ImageLoadReadFailName, failPick.FileName);
         var readFail = await load.LoadImageAsync(
-            "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), default);
+            "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), () => true, default);
         Assert.Equal(ImageLoadOutcome.Succeeded, readFail.Outcome);
 
         var client = new WslcClient(fake);

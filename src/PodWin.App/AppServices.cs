@@ -23,8 +23,8 @@ internal static partial class AppServices
 #if PODWIN_UI_SMOKE
         true;
 #else
-        DistributionChannel == RuntimeChannel.Store && HostArchitecture.Current() == RuntimeArchitecture.X64 &&
-        ImageLoadQualification.IsAvailable(ImageLoadQualification.IsQualified, RuntimeInformation.ProcessArchitecture);
+        ImageLoadQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current(),
+            Environment.OSVersion.Version.Build);
 #endif
     internal static string WslcExecutable { get; } =
 #if PODWIN_UI_SMOKE
@@ -87,10 +87,10 @@ internal static partial class AppServices
                 NativeSmokeSdkPrerequisiteProbe.SdkPackageVersion),
             TimeProvider.System, TimeSpan.FromSeconds(15)));
 #else
-        // Do not request the package cache, allocate storage or register real staging while gated.
+        // Resolve the package cache only for a confirmed load, never during startup or discovery.
         if (SupportsImageLoad)
-            services.AddSingleton<IImageLoadStaging>(_ => PinnedImageLoadStaging.ForStore(
-                Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
+            services.AddSingleton<IImageLoadStaging>(_ => new StoreImageLoadStaging(
+                () => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => Environment.OSVersion.Version.Build);
@@ -212,7 +212,7 @@ internal static partial class AppServices
     }
 
 #if !PODWIN_UI_SMOKE
-    private static RuntimeCapabilityContext ReadRuntimeContext() => new(
+    internal static RuntimeCapabilityContext ReadRuntimeContext() => new(
         FileVersionInfo.GetVersionInfo(WslcExecutable).FileVersion, null, "3.0.3",
         Environment.OSVersion.Version.Build,
         HostArchitecture.Current(),

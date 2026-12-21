@@ -1044,12 +1044,21 @@ The SDK cancellation source evidence is microsoft/WSL commit
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
 SDK 3.0.3 does not establish prompt remote cancellation.
 
-Saved-image Load has no production route. The qualification target is a
-specifically confirmed local ``docker save`` tar for the connected, running
-PodWin-owned session. The Store adapter uses a private staging tree under
-``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It must
-not repair an unexpected cache or create anything before consent. Synthetic
-Load tests do not replace disposable Store x64 WSLc qualification.
+Saved-image Load is a separate Store SDK-owner operation. It requires native
+x64, Windows build 26300, SDK 3.0.3 and both WSLc versions at 3.1.0 or 3.1.0.0.
+Discovery controls visibility. The SDK adapter checks the versions again and
+rechecks the exact running owner immediately before dispatch. The owner and
+the private archive lease stay held through native settlement, even on cancel.
+
+Only after confirmation, the adapter stages the local file under
+``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It checks
+the three-member Docker-save layout in the user guide without extracting files.
+The manifest (at most 64 KiB) must reference the SHA-256-named image config
+(at most 1 MiB) and the single uncompressed layer. The config must identify
+Linux/amd64 and its root filesystem digest must match the layer. Only plain
+USTAR regular files and directories are supported in the layer (at most 32,768
+entries). A format check is not a trust check. New formats, hosts or runtime
+versions need separate disposable qualification before enabling them.
 
 Networks
 ~~~~~~~~

@@ -232,6 +232,51 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
+    public async Task OwnerLostWhileStagingRefusesDispatchAndReportsCleanup()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Staging.AfterCopy = rig.Owner.RaiseTerminated;
+        rig.Staging.CleanupResult = new(ArchiveCleanupState.Failed, 32);
+        var result = await rig.LoadAsync();
+        Assert.Equal((ImageLoadOutcome.Refused, ImageLoadRefusal.StalePlan, false),
+            (result.Outcome, result.Refusal, result.Dispatched));
+        Assert.Empty(rig.Owner.Paths);
+        Assert.Equal(["cleanup"], rig.Log);
+        Assert.Equal(rig.Staging.CleanupResult, result.Cleanup);
+    }
+
+    [Fact]
+    public async Task OwnerLostDuringNativePreflightIsNotDispatched()
+    {
+        await using var rig = await Rig.CreateAsync();
+        rig.Owner.Preflight = rig.Owner.RaiseTerminated;
+        var result = await rig.LoadAsync();
+        Assert.Equal(ImageLoadRefusal.StalePlan, result.Refusal);
+        Assert.False(result.Dispatched);
+        Assert.Empty(rig.Owner.Paths);
+        Assert.Equal(["cleanup"], rig.Log);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CancellationBeforeDispatchDoesNotCallOwner(bool beforeStaging)
+    {
+        await using var rig = await Rig.CreateAsync();
+        using var cancel = new CancellationTokenSource();
+        if (beforeStaging)
+            await cancel.CancelAsync();
+        else
+            rig.Staging.AfterCopy = cancel.Cancel;
+        var result = await rig.LoadAsync(token: cancel.Token);
+        Assert.Equal(ImageLoadOutcome.Canceled, result.Outcome);
+        Assert.False(result.Dispatched);
+        Assert.Empty(rig.Owner.Paths);
+        Assert.Equal(beforeStaging ? 0 : 1, rig.Staging.Calls);
+        Assert.Equal(beforeStaging ? 0 : 1, rig.Log.Count);
+    }
+
+    [Fact]
     public async Task RequestMismatchRefusesStalePlan()
     {
         await using var rig = await Rig.CreateAsync();
@@ -255,6 +300,7 @@ public sealed class ImageLoadTests
     [InlineData(ArchiveStageFailure.NotDisk)]
     [InlineData(ArchiveStageFailure.TooLarge)]
     [InlineData(ArchiveStageFailure.AccessDenied)]
+    [InlineData(ArchiveStageFailure.UnsupportedFormat)]
     public async Task StageFailurePropagatesAndSkipsDispatch(ArchiveStageFailure failure)
     {
         await using var rig = await Rig.CreateAsync();
@@ -314,51 +360,82 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public void ImageLoadIsUnqualifiedAndArm64NeverAvailable()
+    public void OnlyQualifiedStoreCellAllowsImageLoad()
     {
-        Assert.False(ImageLoadQualification.IsQualified);
-        Assert.True(ImageLoadQualification.IsAvailable(true, Architecture.X64));
-        Assert.False(ImageLoadQualification.IsAvailable(true, Architecture.Arm64));
-        Assert.False(ImageLoadQualification.IsAvailable(false, Architecture.X64));
-
-        foreach (var host in new[] { RuntimeArchitecture.X64, RuntimeArchitecture.Arm64, RuntimeArchitecture.Unknown })
+        var cell = new RuntimeCapabilityContext("3.1.0.0", "3.1.0", "3.0.3", 26300,
+            HostArchitecture.Map(Architecture.X64, Architecture.X64), RuntimeChannel.Store);
+        const RuntimeOperation load = RuntimeOperation.LoadImage;
+        Assert.True(RuntimeCapabilities.EvaluateBeforeRuntimeRead(cell with { InstalledRuntimeVersion = null }, load).IsAvailable);
+        foreach (var client in new[] { "3.1.0", "3.1.0.0" })
+        foreach (var runtime in new[] { "3.1.0", "3.1.0.0" })
         {
-            var context = new RuntimeCapabilityContext("3.1.0", "3.1.0", "3.0.3", 26300, host, RuntimeChannel.Store);
-            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(context, RuntimeOperation.LoadImage).IsAvailable);
-            var result = RuntimeCapabilities.Evaluate(context, RuntimeOperation.LoadImage);
-            Assert.False(result.IsAvailable);
-            Assert.Equal(RuntimeRoute.None, result.Route);
+            var available = RuntimeCapabilities.Evaluate(
+                cell with { ClientVersion = client, InstalledRuntimeVersion = runtime }, load);
+            Assert.Equal(RuntimeRoute.SdkOwner, available.Route);
+            Assert.True(available.IsAvailable);
         }
+        foreach (var unsupported in new[]
+        {
+            cell with { Architecture = HostArchitecture.Map(Architecture.Arm64, Architecture.X64) },
+            cell with { Architecture = RuntimeArchitecture.Unknown }, cell with { Architecture = RuntimeArchitecture.Arm64 },
+            cell with { Channel = RuntimeChannel.Unknown }, cell with { WindowsBuild = null },
+            cell with { WindowsBuild = 26200 }, cell with { WindowsBuild = 26301 }, cell with { WindowsBuild = 28000 },
+            cell with { SdkPackageVersion = "3.0.4" }, cell with { SdkPackageVersion = null }
+        })
+        {
+            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(unsupported, load).IsAvailable);
+            Assert.False(RuntimeCapabilities.Evaluate(unsupported, load).IsAvailable);
+        }
+        foreach (var bad in new string?[] { null, "", "3.0.5", "3.1.0.1", "3.1.1", "3.1.0-preview", "4.0.0" })
+        {
+            Assert.False(RuntimeCapabilities.EvaluateBeforeRuntimeRead(cell with { ClientVersion = bad }, load).IsAvailable);
+            Assert.False(RuntimeCapabilities.Evaluate(cell with { ClientVersion = bad }, load).IsAvailable);
+            Assert.False(RuntimeCapabilities.Evaluate(cell with { InstalledRuntimeVersion = bad }, load).IsAvailable);
+        }
+    }
+
+    [Fact]
+    public void StoreNeedsExplicitImageLoadQualification()
+    {
+        Assert.False(PodWinChannelCapabilities.Store.ShowsImageLoad);
+        Assert.True(new PodWinChannelCapabilities(RuntimeChannel.Store, supportsImageLoad: true).ShowsImageLoad);
+        Assert.False(new PodWinChannelCapabilities(RuntimeChannel.Store, supportsImageLoad: false).ShowsImageLoad);
     }
 
     [Fact]
     public void ChannelCapabilitiesHideImageLoadByDefaultAndWithoutOwnedSessions()
     {
         Assert.False(PodWinChannelCapabilities.Direct.ShowsImageLoad);
-        Assert.False(PodWinChannelCapabilities.Store.ShowsImageLoad);
         Assert.True(new PodWinChannelCapabilities(RuntimeChannel.Direct, supportsImageLoad: true).ShowsImageLoad);
         Assert.False(new PodWinChannelCapabilities(RuntimeChannel.Direct, supportsImageLoad: false).ShowsImageLoad);
     }
 
     [Fact]
-    public void ProductionAppServicesSupportsImageLoadOnlyUnderSmoke()
+    public void ProductionImageLoadUsesTheHostGateAndValidatedStoreStaging()
     {
         var services = SourceTree.Read(@"src\PodWin.App\AppServices.cs");
         Assert.Matches(new Regex(
             @"SupportsImageLoad =>\s*#if PODWIN_UI_SMOKE\s*true;\s*#else\s*" +
-            @"DistributionChannel == RuntimeChannel\.Store && HostArchitecture\.Current\(\) == RuntimeArchitecture\.X64 &&\s*" +
-            @"ImageLoadQualification\.IsAvailable\(" +
-            @"ImageLoadQualification\.IsQualified, RuntimeInformation\.ProcessArchitecture\);\s*#endif"), services);
+            @"ImageLoadQualification\.IsHostQualified\(DistributionChannel, HostArchitecture\.Current\(\),\s*" +
+            @"Environment\.OSVersion\.Version\.Build\);\s*#endif"), services);
+        Assert.Contains("if (SupportsImageLoad)", services, StringComparison.Ordinal);
+        Assert.Contains("new StoreImageLoadStaging(", services, StringComparison.Ordinal);
+        Assert.Contains("() => Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path", services, StringComparison.Ordinal);
     }
 
     [Fact]
     public void RealLoadRequiresItsOwnCapabilityBeforeNativeDispatch()
     {
         var source = SourceTree.ReadCode(@"src\PodWin.App\SdkSessionOwnerFactory.cs");
-        var check = source.IndexOf("RequireCapability(RuntimeOperation.LoadImage, channelCapabilities);",
+        var check = source.IndexOf("if (!IsCapabilityAvailable(RuntimeOperation.LoadImage, channelCapabilities))",
             StringComparison.Ordinal);
         Assert.True(check >= 0);
-        Assert.True(check < source.IndexOf("session.LoadImageAsync(stagedPath)", StringComparison.Ordinal));
+        var canceled = source.IndexOf("cancellationToken.ThrowIfCancellationRequested();", check, StringComparison.Ordinal);
+        var recheck = source.IndexOf("if (!stillCurrent())", check, StringComparison.Ordinal);
+        Assert.True(check < canceled && canceled < recheck &&
+            recheck < source.IndexOf("session.LoadImageAsync(stagedPath)", StringComparison.Ordinal));
+        Assert.Contains("!channelCapabilities.SupportsImageLoad", source, StringComparison.Ordinal);
+        Assert.Contains("AppServices.ReadRuntimeContext()", source, StringComparison.Ordinal);
     }
 
     private sealed class Rig : IAsyncDisposable
@@ -396,6 +473,7 @@ public sealed class ImageLoadTests
         public bool Registered { get; private set; }
         public SessionState ObservedState { get; init; }
         public List<string> Paths { get; } = [];
+        public Action? Preflight { get; set; }
         public Func<string, CancellationToken, Task<ImageLoadNativeResult>>? OnLoad { get; set; }
         public void RaiseTerminated() => Terminated?.Invoke();
         public void Start() => Registered = true;
@@ -404,8 +482,11 @@ public sealed class ImageLoadTests
         public void Dispose() { }
 
         public Task<ImageLoadNativeResult> LoadImageAsync(
-            string stagedPath, IProgress<ImagePullProgress> progress, CancellationToken token)
+            string stagedPath, IProgress<ImagePullProgress> progress, Func<bool> stillCurrent, CancellationToken token)
         {
+            Preflight?.Invoke();
+            if (!stillCurrent())
+                return Task.FromResult(ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused));
             Paths.Add(stagedPath);
             return OnLoad?.Invoke(stagedPath, token) ?? Task.FromResult(ImageLoadNativeResult.Succeeded());
         }
@@ -413,6 +494,7 @@ public sealed class ImageLoadTests
 
     private sealed class FakeStaging : IImageLoadStaging
     {
+        public Action? AfterCopy { get; set; }
         public int Calls { get; private set; }
         public List<string> Log { get; } = [];
         public ArchiveStageFailure Failure { get; set; }
@@ -424,6 +506,7 @@ public sealed class ImageLoadTests
             ImageLoadRequest request, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
         {
             Calls++;
+            AfterCopy?.Invoke();
             return Task.FromResult(new ImageLoadStageResult(
                 Failure, StalePlan ? null : new Staged(this), StalePlan, StageCleanup));
         }

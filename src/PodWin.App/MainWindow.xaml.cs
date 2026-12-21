@@ -1221,13 +1221,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             null, ContainerRunPostRun.NotAttempted);
     }
 
+    private bool ImageLoadAvailable()
+    {
+#if PODWIN_UI_SMOKE
+        return channelCapabilities.ShowsImageLoad;
+#else
+        return channelCapabilities.ShowsImageLoad &&
+            RuntimeCapabilities.Evaluate(ContainerCapabilityContext(), RuntimeOperation.LoadImage).IsAvailable;
+#endif
+    }
+
     private async Task LoadImageAsync()
     {
         await RunOperationAsync(async token =>
         {
             var model = viewModel.Images.Load;
             var picker = imageArchivePicker;
-            if (!channelCapabilities.SupportsImageLoad || picker is null)
+            if (!ImageLoadAvailable() || imageLoadStaging is null || picker is null)
                 return;
             var lifecycle = ownedSession.Lifecycle;
             if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession)
@@ -1238,6 +1248,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             var target = lifecycle.Target;
             if (await picker.PickAsync(token) is not { } pick)
                 return;
+            if (pick.Length <= 0)
+            {
+                model.ShowRefusal(strings.GetString("ImageLoadSourceRejected"));
+                return;
+            }
             if (pick.Length > ImageLoadLimits.MaximumArchiveBytes)
             {
                 model.ShowRefusal(model.TooLargeMessage);
@@ -1259,19 +1274,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             token.ThrowIfCancellationRequested();
             // Consent covers only the file and session shown; re-read the owner so a change while the dialog was open is refused.
             if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
-                confirmed.Target != target || target != connectedSession)
+                !ReferenceEquals(confirmed, lifecycle) || confirmed.Target != target || target != connectedSession ||
+                !ImageLoadAvailable())
             {
                 model.ShowRefusal(model.StaleMessage);
                 return;
             }
             var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
+            await model.RunAsync((progress, cancellation) =>
+                ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
+            if (!model.DispatchSettled || connectedSession != target || !ReferenceEquals(confirmed, ownedSession.Lifecycle))
+                return;
             viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
             viewModel.EnvironmentPage.ApplyInventory(
                 connectedSession, inventory, viewModel.Containers.InventoryState);
-            await model.RunAsync((progress, cancellation) =>
-                ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
-            if (model.DispatchSettled)
-                await RefreshAfterLoadAsync(model, confirmed, target, before, token);
+            await RefreshAfterLoadAsync(model, confirmed, target, before, token);
         }, validation: false);
     }
 
@@ -1839,6 +1856,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;
         viewModel.Images.Pull.HasRunningOwner = canUseRuntime && viewModel.Images.Pull.IsOwnerRunning;
+        viewModel.Images.IsImageLoadAvailable = ImageLoadAvailable();
         UpdateResourceUsageContext();
         BusyRing.IsActive = busy;
         ApplySessionStatus();

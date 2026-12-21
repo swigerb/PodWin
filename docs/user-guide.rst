@@ -401,7 +401,45 @@ changed.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh
-inventory before you retry. Image removal and registry sign-in are not available.
+inventory before you retry. Registry sign-in is not available.
+
+Load a saved image
+~~~~~~~~~~~~~~~~~~
+
+**Load archive…** is available in the Microsoft Store app on native x64 PCs with
+Windows 11 build 26300 and WSLc client and runtime 3.1.0 (including 3.1.0.0).
+Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
+your running PodWin-owned session. If needed, use **Check state** to confirm it
+is running. An external session cannot receive a load.
+
+In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
+Check the file name, size and destination session before selecting **Load**.
+Canceling the picker or declining the confirmation does not read the archive
+contents. After confirmation, PodWin copies the file to a private cache, checks
+the copy and asks WSLc to load it. Allow disk space for both the temporary copy
+and the image. A load can add or replace a tag. PodWin deletes the copy after
+the operation finishes and warns you if cleanup fails.
+
+Ask the sender for a Docker-save-style archive with one Linux/amd64 image, one
+explicit repository tag and one uncompressed layer. The tested layout is the
+flat, uncompressed USTAR format written by go-containerregistry v0.22.1:
+``manifest.json`` (up to 64 KiB), ``sha256:<config hash>`` (up to 1 MiB)
+and ``<layer hash>.tar``. Both hashes are SHA-256. The 16 GiB picker limit
+does not override USTAR's limit of less than 8 GiB per member. The layer
+must contain ordinary files and may include directories, up to 32,768 entries.
+Use relative paths without ``./`` or ``../`` components. Links, extended
+tar headers (PAX or GNU), compression and network paths are not supported.
+
+Do not assume a file produced by ``docker save`` or ``podman save`` will work.
+Per-layer folders, OCI layouts and root filesystem exports do not qualify.
+Load does not contact a registry, pull or run an image, or guarantee offline
+access to that image in a separate sandbox.
+
+**Cancel load** requests a stop, not a rollback. Once WSLc starts the load,
+even a failed or canceled load can leave changes. PodWin waits for WSLc and
+refreshes the inventory if the same session is still connected and running.
+It reports new or changed tags when it can compare the two inventories. If
+the refresh fails, use **Refresh** and check the tags before retrying.
 
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
