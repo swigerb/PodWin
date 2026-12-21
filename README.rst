@@ -60,8 +60,9 @@ Get started
 
 1. Check the requirements:
 
-   * The Microsoft Store bundle contains native x64 and Arm64 packages and
-     requires Windows 11 24H2 (build 26100) or later on both architectures.
+   * The Store bundle contains native x64 and Arm64 packages.
+     PodWin runs natively on both architectures and requires
+     Windows 11 24H2 (build 26100) or later.
    * The Microsoft WSLc runtime, installed separately
      (`setup guidance <https://learn.microsoft.com/windows/wsl/wsl-container>`_).
      PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
