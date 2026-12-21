@@ -483,7 +483,7 @@ public sealed class ArchiveStager : IArchiveStager
                         }
                     }
 
-                    var stagedFileCleanup =                     DeleteStagedFile(operationPath, BeforeStaleStagedFileDelete);
+                    var stagedFileCleanup = DeleteStagedFile(operationPath, BeforeStaleStagedFileDelete);
                     active?.Dispose();
                     active = null;
                     if (stagedFileCleanup is not null)
@@ -593,9 +593,9 @@ public sealed class ArchiveStager : IArchiveStager
         }
     }
 
-    private static ArchiveCleanupResult?     DeleteStagedFile(
-            string operationPath,
-            Action<string>? beforeDelete = null)
+    private static ArchiveCleanupResult? DeleteStagedFile(
+        string operationPath,
+        Action<string>? beforeDelete = null)
     {
         try
         {
