@@ -348,7 +348,8 @@ public sealed class NativeSmokeOwnedSessionTests
         var result = await fake.RunAsync(["info", "--format", "json"], default);
         var environment = WslcJson.ParseEnvironment(result.StandardOutput);
 
-        Assert.Equal("3.1.0", environment.ClientVersion);
+        Assert.Equal("3.1.1", environment.ClientVersion);
+        Assert.True(RuntimeCapabilities.IsNewerThanTested(environment.ClientVersion));
         Assert.True(environment.MeetsBaseline);
         Assert.True((await fake.CheckAsync(RuntimeOperation.Discover, default)).IsReady);
         Assert.Throws<ArgumentException>(() =>

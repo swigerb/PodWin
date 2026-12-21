@@ -244,10 +244,10 @@ Before discovery and connected CLI reads, PodWin checks the Windows build,
 native architecture and distribution channel, the installed CLI file version,
 and ``wsl.exe --version`` using UTF-16 decoding. The WSL package feature minimum
 is 2.9.3; it is separate from the WSLc 3.0.3 or later floor.
-WSLc 3.0.3 or later is the client and runtime floor. PodWin has tested 3.0.3
-through 3.0.5. PodWin does not block newer WSLc versions. After successful
+The minimum client and runtime version is WSLc 3.0.3. Tested versions: 3.0.3,
+3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful
 discovery, it shows the informational "Newer than tested" notice when the WSLc
-client is newer than 3.0.5, and the same notice with a Windows-build sentence when the
+client is newer than 3.1.0, and the same notice with a Windows-build sentence when the
 Windows build is 26100 or later and not a reviewed build (26100, 26200, 26300 or 28000). Missing,
 malformed or older-than-3.0.3 versions fail closed with the reason shown.
 The executable location remains the Microsoft WSL installation under Program

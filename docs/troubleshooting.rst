@@ -67,10 +67,10 @@ elevate or start a session as part of these checks.
   treat this as proof of no sessions.
 * **WSLc discovery failed** or **WSLc readiness is unknown:** Review setup
   guidance and retry. If it persists, use the local diagnostic evidence below.
-* **WSLc version is missing, malformed or older:** PodWin requires WSLc 3.0.3 or later
-  and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
+* **WSLc version is missing, malformed or older:** PodWin requires WSLc 3.0.3 or later.
+  Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions.
   After successful discovery, PodWin shows the informational "Newer than tested"
-  notice when the WSLc client is newer than 3.0.5; it never blocks. It shows the same notice, with a Windows-build sentence, when the Windows build is 26100 or later and not reviewed (26100, 26200, 26300 or 28000). PodWin refuses missing, malformed or older-than-3.0.3
+  notice when the WSLc client is newer than 3.1.0; it never blocks. It shows the same notice, with a Windows-build sentence, when the Windows build is 26100 or later and not reviewed (26100, 26200, 26300 or 28000). PodWin refuses missing, malformed or older-than-3.0.3
   WSLc client and runtime versions, with the reason shown. Host and channel
   gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
   PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.

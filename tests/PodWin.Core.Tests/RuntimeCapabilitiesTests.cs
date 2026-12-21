@@ -1045,9 +1045,10 @@ public sealed class RuntimeCapabilitiesTests
     [Fact]
     public void IsNewerThanTestedIsInformationalOnly()
     {
-        foreach (var version in new[] { "3.0.5.1", "3.0.6", "3.1.0", "3.1.0.0", "4.0.0" })
+        foreach (var version in new[] { "3.1.0.1", "3.1.1", "3.2.0", "4.0.0" })
             Assert.True(RuntimeCapabilities.IsNewerThanTested(version));
-        foreach (var version in new string?[] { "3.0.3", "3.0.4", "3.0.5", "3.0.5.0", "3.0.2", "invalid", null })
+        foreach (var version in new string?[] { "3.0.2", "3.0.3", "3.0.4", "3.0.5", "3.0.5.0",
+                     "3.0.5.1", "3.0.6", "3.1.0", "3.1.0.0", "3.1.1-preview", "invalid", null })
             Assert.False(RuntimeCapabilities.IsNewerThanTested(version));
     }
 

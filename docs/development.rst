@@ -15,9 +15,9 @@ the one the build ships. The .NET 11
 runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
-PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
+PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
 PodWin does not block newer WSLc versions. After successful discovery, PodWin shows
-the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5; it never blocks.
+the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0; it never blocks.
 PodWin shows the same notice, with a separate Windows-build sentence, when the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
 with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
