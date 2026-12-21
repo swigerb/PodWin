@@ -2504,7 +2504,11 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin will copy "{0}" ({1}) to a private temporary folder, load the images it contains into WSLc session "{2}", then delete the temporary copy. Loading can add images and replace existing tags in that session, and uses disk space in the session. Only load archives you trust.</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Load</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>Cancel</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>The image archive was loaded. Refresh inventory to see the images.</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>The image archive was loaded.</value></data>
+  <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>Inventory refreshed. New or changed image tags since the previous inventory: {0}.</value></data>
+  <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventory refreshed. No new or changed image tags were seen.</value></data>
+  <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventory refreshed. Image tag changes could not be compared.</value></data>
+  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>Inventory could not be refreshed, so it may not show the loaded images. Refresh inventory to check.</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>The image archive could not be loaded (error {0}). Refresh inventory before retrying.</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>Load canceled. Some images may already have been added. Refresh inventory before retrying.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Canceling… waiting for the load to stop.</value></data>

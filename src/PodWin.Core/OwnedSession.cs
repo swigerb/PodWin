@@ -386,14 +386,16 @@ public sealed class OwnedSessionService(
             catch (Exception ex) when (IsNonFatal(ex))
             {
                 // An owner must not throw; if one does, keep the cleanup result and surface only the HResult.
-                native = ImageLoadCompletion.FromException(ex, cancellationToken);
+                var failed = ImageLoadCompletion.FromException(ex, cancellationToken);
+                native = ImageLoadNativeResult.NotDispatched(failed.Outcome, failed.HResult);
             }
             finally
             {
                 cleanup = staged.Cleanup();
                 staged.Dispose();
             }
-            return new(native.Outcome, ImageLoadRefusal.None, ArchiveStageFailure.None, native.HResult, cleanup);
+            return new(native.Outcome, ImageLoadRefusal.None, ArchiveStageFailure.None, native.HResult, cleanup,
+                native.Dispatched);
         }
         finally { gate.Release(); }
     }

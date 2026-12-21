@@ -121,11 +121,13 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
         public async Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
             IProgress<ImagePullProgress> progress, CancellationToken cancellationToken)
         {
+            var dispatched = false;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 RequireCapability(RuntimeOperation.LoadImage, channelCapabilities);
                 var operation = session.LoadImageAsync(stagedPath);
+                dispatched = true;
                 try
                 {
                     operation.Progress = (_, update) => progress.Report(ImagePullProgress.FromNative(
@@ -139,7 +141,8 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
             catch (Exception ex) when (ex is not OutOfMemoryException and not AccessViolationException and
                 not StackOverflowException)
             {
-                return ImageLoadCompletion.FromException(ex, cancellationToken);
+                var failed = ImageLoadCompletion.FromException(ex, cancellationToken);
+                return dispatched ? failed : ImageLoadNativeResult.NotDispatched(failed.Outcome, failed.HResult);
             }
         }
 

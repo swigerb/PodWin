@@ -5956,7 +5956,11 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin copiará «{0}» ({1}) a una carpeta temporal privada, cargará las imágenes que contiene en la sesión de WSLc «{2}» y después eliminará la copia temporal. La carga puede añadir imágenes y reemplazar etiquetas existentes en esa sesión, y usa espacio en disco de la sesión. Cargue solo archivos de confianza.</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Cargar</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>Cancelar</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Se cargó el archivo de imágenes. Actualice el inventario para ver las imágenes.</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Se cargó el archivo de imágenes.</value></data>
+  <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>Inventario actualizado. Etiquetas de imagen nuevas o modificadas desde el inventario anterior: {0}.</value></data>
+  <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventario actualizado. No se detectaron etiquetas de imagen nuevas ni modificadas.</value></data>
+  <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventario actualizado. No se pudieron comparar los cambios de etiquetas de imagen.</value></data>
+  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>No se pudo actualizar el inventario, por lo que quizá no muestre las imágenes cargadas. Actualice el inventario para comprobarlo.</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>No se pudo cargar el archivo de imágenes (error {0}). Actualice el inventario antes de reintentar.</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>Carga cancelada. Es posible que ya se hayan añadido algunas imágenes. Actualice el inventario antes de reintentar.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Cancelando… esperando a que la carga se detenga.</value></data>

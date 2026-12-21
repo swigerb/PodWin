@@ -20,10 +20,15 @@ public sealed record ImageLoadResult(
     ImageLoadRefusal Refusal,
     ArchiveStageFailure StageFailure,
     int? HResult,
-    ArchiveCleanupResult Cleanup);
+    ArchiveCleanupResult Cleanup,
+    bool Dispatched = false);
 
-public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResult = null)
+/// <summary>Dispatched is true only once the native load call returned an operation; pre-dispatch results are false.</summary>
+public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResult = null, bool Dispatched = true)
 {
+    public static ImageLoadNativeResult NotDispatched(ImageLoadOutcome outcome, int? hResult = null) =>
+        new(outcome, hResult, false);
+
     public static ImageLoadNativeResult Succeeded() => new(ImageLoadOutcome.Succeeded);
     public static ImageLoadNativeResult Canceled(int? hResult = null) => new(ImageLoadOutcome.Canceled, hResult);
     public static ImageLoadNativeResult Failed(int hResult) => new(ImageLoadOutcome.Failed, hResult);

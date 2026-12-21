@@ -249,8 +249,10 @@ public sealed class ImageLoadUiContractTests
             "if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed || " +
             "confirmed.Target != target || target != connectedSession) " +
             "{ model.ShowRefusal(model.StaleMessage); return; }",
+            "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null; " +
             "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
-            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); }, validation: false);"
+            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); " +
+            "if (model.DispatchSettled) await RefreshAfterLoadAsync(model, confirmed, target, before, token); }, validation: false);"
         ];
         AssertInOrder(source, steps);
         Assert.Equal(Strings("en-US")["ImageLoadRefusedStale"], Create().StaleMessage);
@@ -309,20 +311,20 @@ public sealed class ImageLoadUiContractTests
             "Open-ImageLoadConsent 'smoke-load-cancel.tar'\n    Invoke-Button 'PrimaryButton'",
             "Invoke-Button 'ImageLoadCancel'",
             "Open-ImageLoadConsent 'smoke-load-ok.tar'\n    Invoke-Button 'PrimaryButton'",
-            "Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded'))",
-            "Get-ResourceValue 'ShellSnapshotStaleAfterLoad'",
-            "$snapshot = By-Id 'SnapshotText'",
-            "$snapshot.Current.Name.Contains($stale[0])",
-            "$snapshot.Current.Name.Contains($stale[1])",
+            "(Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) + ' ' +",
+            "(Get-ResourceValue 'ImageLoadRefreshedChanged')) -f 1)",
+            "Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'successful load refresh'",
             "$repository = 'example.invalid/podwin/pulled'",
-            "if (By-Name $repository) { throw",
-            "Invoke-Button 'ImagesRefreshButton'",
             "$imageList = Assert-InventoryViewport 'ImageInventory'",
             "$element = By-Name $repository",
             "Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'",
+            "Open-ImageLoadConsent 'smoke-load-readfail.tar'\n    Invoke-Button 'PrimaryButton'",
+            "(Get-ResourceValue 'ImageLoadRefreshFailed')",
+            "Assert-ImageLoadTraceDelta 'owned:images-fail' 0 1 'read-failure load'",
         ];
         AssertInOrder(body, steps);
-        Assert.Equal(4, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
+        Assert.Equal(5, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
+        Assert.DoesNotContain("Invoke-Button 'ImagesRefreshButton'", body, StringComparison.Ordinal);
     }
 
     private static void AssertInOrder(string body, string[] steps)
