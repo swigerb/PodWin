@@ -290,7 +290,10 @@ public sealed partial class NativeSmokeRuntimeTests
         model.ArgumentsText = "sh\r-c\r  echo ok  ";
         Assert.True(model.IsRunEnabled);
         Assert.Empty(model.ErrorMessages);
-        Assert.Equal(new[] { "sh", "-c", "  echo ok  " }, model.Plan!.Command.ToArray());
+        Assert.Collection(model.Plan!.Command,
+            argument => Assert.Equal("sh", argument),
+            argument => Assert.Equal("-c", argument),
+            argument => Assert.Equal("  echo ok  ", argument));
 
         var result = await owner.RunContainerAsync(model.Plan, default);
         Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
