@@ -11,6 +11,30 @@ namespace PodWin.Core.Tests;
 public sealed class ArchiveStagerTests
 {
     [Fact]
+    public void DeleteWorkspaceRefusesPathsNewWorkspaceDidNotCreate()
+    {
+        var workspace = NewWorkspace();
+        try
+        {
+            // Only synthetic paths inside the owned workspace are used as negative inputs.
+            var child = Path.Combine(workspace, "unrelated-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(child);
+            var missing = Path.Combine(workspace, "missing-" + Guid.NewGuid().ToString("N"));
+            var traversal = Path.Combine(child, "..", Path.GetFileName(child));
+
+            // The pure guard is exercised directly so no negative input can reach a delete call.
+            foreach (var rejected in new[] { child, missing, traversal, child + Path.DirectorySeparatorChar, "relative" })
+                Assert.Throws<InvalidOperationException>(() => EnsureDeletableWorkspace(rejected));
+            Assert.Throws<ArgumentException>(() => EnsureDeletableWorkspace(""));
+            EnsureDeletableWorkspace(workspace);
+
+            Assert.True(Directory.Exists(child));
+            Assert.True(Directory.Exists(workspace));
+        }
+        finally { DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
     public async Task StoreStagingProvisionsPrivateCacheOnlyAfterValidSourceAndReusesIt()
     {
         var workspace = NewWorkspace();
@@ -928,9 +952,10 @@ public sealed class ArchiveStagerTests
     internal static string NewWorkspace()
     {
         var path = Path.Combine(
-            Path.GetTempPath(),
-            "PodWin-archive-stage-" + Guid.NewGuid().ToString("N"));
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
+            workspacePrefix + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(path);
+        createdWorkspaces[path] = 0;
         using var identity = WindowsIdentity.GetCurrent();
         var user = identity.User ?? throw new IOException("A current-user identity is required.");
         var directory = new DirectoryInfo(path);
@@ -958,10 +983,54 @@ public sealed class ArchiveStagerTests
         directory.SetAccessControl(security);
     }
 
-    private static void DeleteWorkspace(string path)
+    private const string workspacePrefix = "PodWin-archive-stage-";
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> createdWorkspaces =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // Fail-closed: only the exact directory NewWorkspace returned in this process may be recursively deleted.
+    internal static void DeleteWorkspace(string path)
     {
-        if (Directory.Exists(path))
-            Directory.Delete(path, recursive: true);
+        EnsureDeletableWorkspace(path);
+        var directory = new DirectoryInfo(path);
+        if (!directory.Exists)
+        {
+            createdWorkspaces.TryRemove(path, out _);
+            return;
+        }
+        if (directory.Attributes.HasFlag(FileAttributes.ReparsePoint) || directory.LinkTarget is not null)
+        {
+            throw new InvalidOperationException("Refusing to delete a workspace that is a reparse point.");
+        }
+
+        Directory.Delete(path, recursive: true);
+        createdWorkspaces.TryRemove(path, out _);
+    }
+
+    // Pure string/registry check; touches no file system state.
+    internal static void EnsureDeletableWorkspace(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!Path.IsPathFullyQualified(path)
+            || !string.Equals(path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)
+            || !createdWorkspaces.ContainsKey(path))
+        {
+            throw new InvalidOperationException(
+                "Refusing to delete a path that NewWorkspace did not create in this process.");
+        }
+
+        var temp = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath()));
+        var parent = Path.GetDirectoryName(path);
+        var name = Path.GetFileName(path);
+        if (parent is null
+            || !string.Equals(parent, temp, StringComparison.OrdinalIgnoreCase)
+            || !name.StartsWith(workspacePrefix, StringComparison.Ordinal)
+            || name.Length != workspacePrefix.Length + 32
+            || !Guid.TryParseExact(name[workspacePrefix.Length..], "N", out _))
+        {
+            throw new InvalidOperationException(
+                "Refusing to delete a path that is not a generated direct child of the temp directory.");
+        }
     }
 
     private sealed class ProgressCollector(List<ArchiveCopyProgress> samples)

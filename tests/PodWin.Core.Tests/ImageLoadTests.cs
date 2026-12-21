@@ -480,7 +480,7 @@ public sealed class ImageLoadTests
 
         public void Dispose()
         {
-            try { Directory.Delete(Path, recursive: true); }
+            try { ArchiveStagerTests.DeleteWorkspace(Path); }
             catch (IOException) { /* Best-effort temp cleanup. */ }
         }
     }
