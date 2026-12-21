@@ -935,7 +935,7 @@ internal sealed class NativeSmokeRuntime(
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
                 if (owned.Entry == "owned:network-remove")
                     Interlocked.Increment(ref networkMutations);
-                injectedFailure = imageLoadReadFailArmed && owned.Entry is "owned:containers" or "owned:images";
+                injectedFailure = imageLoadReadFailArmed && owned.Entry == "owned:images";
                 if (injectedFailure)
                     imageLoadReadFailArmed = false;
                 trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);

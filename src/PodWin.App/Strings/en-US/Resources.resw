@@ -2509,8 +2509,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventory refreshed. No new or changed image tags were seen.</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventory refreshed. Image tag changes could not be compared.</value></data>
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>Inventory could not be refreshed, so it may not show the loaded images. Refresh inventory to check.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>The image archive could not be loaded (error {0}). Refresh inventory before retrying.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Load canceled. Some images may already have been added. Refresh inventory before retrying.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>The image archive could not be loaded (error {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Load canceled. Some images may already have been added.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Canceling… waiting for the load to stop.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>The session is busy with another operation. Try again when it finishes.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>The file or session changed after you confirmed. Nothing was loaded.</value></data>

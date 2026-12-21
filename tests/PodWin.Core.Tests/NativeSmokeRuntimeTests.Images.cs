@@ -83,9 +83,22 @@ public sealed partial class NativeSmokeRuntimeTests
         var readFail = await load.LoadImageAsync(
             "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), default);
         Assert.Equal(ImageLoadOutcome.Succeeded, readFail.Outcome);
-        Assert.Equal(5, (await fake.RunAsync(imageList, default)).ExitCode);
-        Assert.Contains("owned:images-fail", fake.Trace, StringComparison.Ordinal);
-        Assert.Equal(0, (await fake.RunAsync(imageList, default)).ExitCode);
+
+        var client = new WslcClient(fake);
+        var target = new RuntimeSession(70, "PodWin");
+        int before = fake.Trace.Split(',').Length;
+        await Assert.ThrowsAsync<WslcCommandException>(() => client.ReadInventoryAsync(target, default));
+        var failedRead = fake.Trace.Split(',').Skip(before).ToArray();
+        // Only the image read fails, after the container read has already succeeded (a partial read).
+        Assert.Equal("owned:images-fail", failedRead[^1]);
+        Assert.DoesNotContain("owned:containers-fail", failedRead);
+        Assert.Contains("owned:containers", failedRead);
+        Assert.Equal(1, failedRead.Count(e => e.EndsWith("-fail", StringComparison.Ordinal)));
+
+        before = fake.Trace.Split(',').Length;
+        var recovered = await client.ReadInventoryAsync(target, default);
+        Assert.NotNull(recovered);
+        Assert.DoesNotContain(fake.Trace.Split(',').Skip(before), e => e.EndsWith("-fail", StringComparison.Ordinal));
     }
 
     [Fact]

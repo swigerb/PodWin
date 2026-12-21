@@ -5961,8 +5961,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventario actualizado. No se detectaron etiquetas de imagen nuevas ni modificadas.</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventario actualizado. No se pudieron comparar los cambios de etiquetas de imagen.</value></data>
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>No se pudo actualizar el inventario, por lo que quizá no muestre las imágenes cargadas. Actualice el inventario para comprobarlo.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>No se pudo cargar el archivo de imágenes (error {0}). Actualice el inventario antes de reintentar.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Carga cancelada. Es posible que ya se hayan añadido algunas imágenes. Actualice el inventario antes de reintentar.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>No se pudo cargar el archivo de imágenes (error {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Carga cancelada. Es posible que ya se hayan añadido algunas imágenes.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Cancelando… esperando a que la carga se detenga.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La sesión está ocupada con otra operación. Inténtelo de nuevo cuando termine.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>El archivo o la sesión cambiaron después de confirmar. No se cargó nada.</value></data>

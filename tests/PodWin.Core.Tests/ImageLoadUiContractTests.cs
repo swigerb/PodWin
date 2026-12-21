@@ -31,6 +31,20 @@ public sealed class ImageLoadUiContractTests
         int? hresult = null) =>
         new(outcome, refusal, failure, hresult, new ArchiveCleanupResult(cleanup));
 
+    [Theory]
+    [InlineData("en-US", "Refresh inventory")]
+    [InlineData("de-DE", "Aktualisieren Sie das Inventar")]
+    [InlineData("es-ES", "Actualice el inventario")]
+    [InlineData("fr-FR", "Actualisez l’inventaire")]
+    [InlineData("ja-JP", "インベントリを更新してください")]
+    public void FailedAndCanceledDoNotTellTheUserToRefreshWhileTheViewModelRefreshes(string locale, string instruction)
+    {
+        var strings = Strings(locale);
+        foreach (var key in new[] { "ImageLoadFailed", "ImageLoadCanceled" })
+            Assert.DoesNotContain(instruction, strings[key], StringComparison.Ordinal);
+        Assert.Contains("{0}", strings["ImageLoadFailed"], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ConfirmationNamesFileSizeAndSession()
     {

@@ -5961,8 +5961,8 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventaire actualisé. Aucune balise d’image nouvelle ou modifiée n’a été détectée.</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventaire actualisé. Les changements de balises d’image n’ont pas pu être comparés.</value></data>
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>L’inventaire n’a pas pu être actualisé et peut ne pas afficher les images chargées. Actualisez l’inventaire pour vérifier.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}). Actualisez l’inventaire avant de réessayer.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées. Actualisez l’inventaire avant de réessayer.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Annulation… attente de l’arrêt du chargement.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La session est occupée par une autre opération. Réessayez lorsqu’elle sera terminée.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>

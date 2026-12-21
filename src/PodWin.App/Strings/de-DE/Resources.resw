@@ -5929,8 +5929,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventar aktualisiert. Es wurden keine neuen oder geänderten Image-Tags festgestellt.</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventar aktualisiert. Änderungen an Image-Tags konnten nicht verglichen werden.</value></data>
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>Das Inventar konnte nicht aktualisiert werden und zeigt die geladenen Images möglicherweise nicht an. Aktualisieren Sie das Inventar, um dies zu prüfen.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>Das Image-Archiv konnte nicht geladen werden (Fehler {0}). Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Laden abgebrochen. Einige Images wurden möglicherweise bereits hinzugefügt. Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Das Image-Archiv konnte nicht geladen werden (Fehler {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Laden abgebrochen. Einige Images wurden möglicherweise bereits hinzugefügt.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Abbrechen… Warten, bis das Laden beendet ist.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>Die Sitzung ist mit einem anderen Vorgang beschäftigt. Versuchen Sie es nach dessen Abschluss erneut.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Datei oder Sitzung haben sich nach Ihrer Bestätigung geändert. Es wurde nichts geladen.</value></data>

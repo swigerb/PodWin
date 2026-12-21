@@ -5960,8 +5960,8 @@ ID: {1}
   <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>インベントリを更新しました。新規または変更されたイメージ タグは確認されませんでした。</value></data>
   <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>インベントリを更新しました。イメージ タグの変更は比較できませんでした。</value></data>
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>インベントリを更新できなかったため、読み込んだイメージが表示されない可能性があります。インベントリを更新して確認してください。</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。再試行する前にインベントリを更新してください。</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。再試行する前にインベントリを更新してください。</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>キャンセルしています… 読み込みの停止を待っています。</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>セッションは別の操作を実行中です。完了してからもう一度お試しください。</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>
