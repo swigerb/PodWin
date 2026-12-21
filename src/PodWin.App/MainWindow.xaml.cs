@@ -1264,12 +1264,53 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 model.ShowRefusal(model.StaleMessage);
                 return;
             }
+            var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null;
             viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);
             viewModel.EnvironmentPage.ApplyInventory(
                 connectedSession, inventory, viewModel.Containers.InventoryState);
             await model.RunAsync((progress, cancellation) =>
                 ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token);
+            if (model.DispatchSettled)
+                await RefreshAfterLoadAsync(model, confirmed, target, before, token);
         }, validation: false);
+    }
+
+    // Runs inside the load operation (busy is still held) so it never re-enters RunOperationAsync. The read is only
+    // issued and applied while the same running owner is still connected; otherwise the stale state stays as is.
+    private async Task RefreshAfterLoadAsync(
+        ImageLoadViewModel model, SessionLifecycle confirmed, RuntimeSession target, Inventory? before,
+        CancellationToken token)
+    {
+        bool SameOwner() =>
+            !closing && !closePending && !token.IsCancellationRequested &&
+            ReferenceEquals(ownedSession.Lifecycle, confirmed) && confirmed.State == SessionState.Running &&
+            confirmed.Target == target && connectedSession == target;
+        if (!SameOwner())
+            return;
+        Inventory fresh;
+        try
+        {
+            fresh = await connection.RefreshAsync(target, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch
+        {
+            if (SameOwner())
+            {
+                viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed);
+                viewModel.EnvironmentPage.ApplyInventory(
+                    connectedSession, inventory, viewModel.Containers.InventoryState);
+                model.NoteRefreshFailed();
+            }
+            return;
+        }
+        if (!SameOwner())
+            return;
+        ApplyInventory(fresh);
+        model.NoteRefresh(ImageLoadInventoryComparison.Compare(before, fresh));
     }
 
     private async Task PullImageAsync()

@@ -5913,6 +5913,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin hat der Liste Agent-Sandboxes keine aktive Sandbox hinzugefügt.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Archiv laden…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Archiv laden… aus einer Datei</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Archiv laden… aus einer Datei</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>Status des Image-Ladevorgangs</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Laden abbrechen</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Laden abbrechen: Abbruch des Image-Ladevorgangs anfordern</value></data>
@@ -5923,9 +5924,13 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin kopiert „{0}“ ({1}) in einen privaten temporären Ordner, lädt die enthaltenen Images in die WSLc-Sitzung „{2}“ und löscht danach die temporäre Kopie. Beim Laden können Images hinzugefügt und vorhandene Tags in dieser Sitzung ersetzt werden; außerdem wird Speicherplatz in der Sitzung belegt. Laden Sie nur Archive, denen Sie vertrauen.</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Laden</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>Abbrechen</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Das Image-Archiv wurde geladen. Aktualisieren Sie das Inventar, um die Images anzuzeigen.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>Das Image-Archiv konnte nicht geladen werden (Fehler {0}). Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Laden abgebrochen. Einige Images wurden möglicherweise bereits hinzugefügt. Aktualisieren Sie das Inventar, bevor Sie es erneut versuchen.</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>Das Image-Archiv wurde geladen.</value></data>
+  <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>Inventar aktualisiert. Neue oder geänderte Image-Tags seit dem vorherigen Inventar: {0}.</value></data>
+  <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventar aktualisiert. Es wurden keine neuen oder geänderten Image-Tags festgestellt.</value></data>
+  <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventar aktualisiert. Änderungen an Image-Tags konnten nicht verglichen werden.</value></data>
+  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>Das Inventar konnte nicht aktualisiert werden und zeigt die geladenen Images möglicherweise nicht an. Aktualisieren Sie das Inventar, um dies zu prüfen.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Das Image-Archiv konnte nicht geladen werden (Fehler {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Laden abgebrochen. Einige Images wurden möglicherweise bereits hinzugefügt.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Abbrechen… Warten, bis das Laden beendet ist.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>Die Sitzung ist mit einem anderen Vorgang beschäftigt. Versuchen Sie es nach dessen Abschluss erneut.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Datei oder Sitzung haben sich nach Ihrer Bestätigung geändert. Es wurde nichts geladen.</value></data>

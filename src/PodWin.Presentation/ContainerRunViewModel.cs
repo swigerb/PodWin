@@ -141,16 +141,16 @@ public sealed partial class ContainerRunViewModel : ObservableObject
                 continue;
             }
 
-            if (text[index] == '\n')
+            // WinUI multiline TextBox values can use bare CR.
+            if (text[index] is '\r' or '\n')
             {
                 arguments.Add(text[start..index]);
                 start = index + 1;
             }
         }
 
-        arguments.Add(text[start..]);
-        if (text.EndsWith('\n'))
-            arguments.RemoveAt(arguments.Count - 1);
+        if (start < text.Length)
+            arguments.Add(text[start..]);
         return arguments.ToImmutable();
     }
 

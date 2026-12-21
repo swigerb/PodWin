@@ -23,6 +23,7 @@ internal static partial class AppServices
 #if PODWIN_UI_SMOKE
         true;
 #else
+        DistributionChannel == RuntimeChannel.Store && HostArchitecture.Current() == RuntimeArchitecture.X64 &&
         ImageLoadQualification.IsAvailable(ImageLoadQualification.IsQualified, RuntimeInformation.ProcessArchitecture);
 #endif
     internal static string WslcExecutable { get; } =
@@ -86,10 +87,10 @@ internal static partial class AppServices
                 NativeSmokeSdkPrerequisiteProbe.SdkPackageVersion),
             TimeProvider.System, TimeSpan.FromSeconds(15)));
 #else
-        // Registered only when the gate is on; the smoke fake arrives with the UI slice.
+        // Do not request the package cache, allocate storage or register real staging while gated.
         if (SupportsImageLoad)
-            services.AddSingleton<IImageLoadStaging>(
-                new PinnedImageLoadStaging(Path.Combine(storagePaths.CacheDirectory, "ImageLoadStaging")));
+            services.AddSingleton<IImageLoadStaging>(_ => PinnedImageLoadStaging.ForStore(
+                Windows.Storage.ApplicationData.Current.LocalCacheFolder.Path));
         services.AddSingleton<ICommandRunner>(_ => new CommandRunner(WslcExecutable, TimeSpan.FromSeconds(30)));
         services.AddSingleton<ISdkPrerequisiteProbe, SdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => Environment.OSVersion.Version.Build);

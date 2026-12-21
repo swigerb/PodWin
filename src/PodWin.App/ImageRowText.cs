@@ -19,6 +19,9 @@ public static class ImageRowText
     public static string ActionTooltip(string? repository, string? tag) =>
         ImagesViewModel.RowActionTooltip(repository, tag, Strings);
 
+    public static string LoadOpenTooltip(bool ownerRunning) =>
+        Strings.GetString(ownerRunning ? "ImagesLoadOpenAvailableTooltip" : "EnvironmentCapabilityReasonOwner");
+
     public static string PullOpenTooltip(bool ownerRunning) =>
         Strings.GetString(ownerRunning ? "ImagesPullOpenAvailableTooltip" : "ImagesPullOpenUnavailableTooltip");
 }

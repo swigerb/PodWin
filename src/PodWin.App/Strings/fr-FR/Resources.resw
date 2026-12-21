@@ -5945,6 +5945,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin n'a ajouté aucun bac à sable actif à la liste Bacs à sable d'agent.</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>Charger une archive…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>Charger une archive… d’images depuis un fichier</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>Charger une archive… d’images depuis un fichier</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>État du chargement d’images</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>Annuler le chargement</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>Annuler le chargement : demander l’annulation du chargement d’images</value></data>
@@ -5955,9 +5956,13 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin va copier « {0} » ({1}) dans un dossier temporaire privé, charger les images qu’elle contient dans la session WSLc « {2} », puis supprimer la copie temporaire. Le chargement peut ajouter des images et remplacer des balises existantes dans cette session, et utilise de l’espace disque de la session. Ne chargez que des archives de confiance.</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>Charger</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>Annuler</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>L’archive d’images a été chargée. Actualisez l’inventaire pour voir les images.</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}). Actualisez l’inventaire avant de réessayer.</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées. Actualisez l’inventaire avant de réessayer.</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>L’archive d’images a été chargée.</value></data>
+  <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>Inventaire actualisé. Balises d’image nouvelles ou modifiées depuis l’inventaire précédent : {0}.</value></data>
+  <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>Inventaire actualisé. Aucune balise d’image nouvelle ou modifiée n’a été détectée.</value></data>
+  <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>Inventaire actualisé. Les changements de balises d’image n’ont pas pu être comparés.</value></data>
+  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>L’inventaire n’a pas pu être actualisé et peut ne pas afficher les images chargées. Actualisez l’inventaire pour vérifier.</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}).</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Annulation… attente de l’arrêt du chargement.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La session est occupée par une autre opération. Réessayez lorsqu’elle sera terminée.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>

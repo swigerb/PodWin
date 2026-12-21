@@ -299,9 +299,14 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     * **Container name** ``not valid`` with the other fields valid:
       expect **Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).**
       and disabled **Review**.
-    * Insert an empty line between lines 1 and 2 of the three-line Arguments
-      while Name and both ports are valid: expect
-      **An argument can't be an empty line.** and disabled **Review**.
+    * Enter the three Arguments lines by typing them with Enter between lines,
+      then clear the field and paste the same three lines. Each way must keep
+      three separate lines and an enabled **Review**. Then, with Name and both
+      ports valid, press Enter at the end of line 1 to insert an empty line
+      (and separately paste text containing an empty line between lines 1 and
+      2): expect **An argument can't be an empty line.** and disabled
+      **Review**. Remove the empty line and verify the error clears and
+      **Review** is enabled again.
     * Host port 0 while Container port is 80: the NumberBox clamps to 1 and
       **Review** remains enabled because both ports are then valid.
     * Host port 70000 while Container port is 80: the NumberBox clamps to 65535
@@ -593,9 +598,14 @@ Use a physical ARM64 Windows PC. Create
    * **Container name** ``not valid`` while other fields are valid: expect
      **Start the name with a letter or digit. Use only letters, digits, underscores (_), periods (.) or hyphens (-).**
      and disabled **Review**.
-   * Insert an empty line between lines 1 and 2 of the three-line Arguments
-     while Name and ports are valid: expect
-     **An argument can't be an empty line.** and disabled **Review**.
+   * Enter the three Arguments lines by typing them with Enter between lines,
+     then clear the field and paste the same three lines. Each way must keep
+     three separate lines and an enabled **Review**. Then, with Name and ports
+     valid, press Enter at the end of line 1 to insert an empty line (and
+     separately paste text containing an empty line between lines 1 and 2):
+     expect **An argument can't be an empty line.** and disabled **Review**.
+     Remove the empty line and verify the error clears and **Review** is
+     enabled again.
    * Host port 0 while Container port is 80: expect the box clamps to 1 and
      **Review** remains enabled because both ports are then valid.
    * Host port 70000 while Container port is 80: expect the box clamps to 65535

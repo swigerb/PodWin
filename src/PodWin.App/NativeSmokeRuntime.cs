@@ -928,16 +928,22 @@ internal sealed class NativeSmokeRuntime(
         }
         if (OwnedRead(arguments) is { } owned)
         {
+            var injectedFailure = false;
             lock (gate)
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
                 if (owned.Entry == "owned:network-remove")
                     Interlocked.Increment(ref networkMutations);
-                trace.Add(owned.Entry);
+                injectedFailure = imageLoadReadFailArmed && owned.Entry == "owned:images";
+                if (injectedFailure)
+                    imageLoadReadFailArmed = false;
+                trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);
             }
             Changed?.Invoke();
-            return Task.FromResult(new CommandResult(0, owned.Output, ""));
+            return Task.FromResult(injectedFailure
+                ? new CommandResult(5, "", "Synthetic inventory failure.")
+                : new CommandResult(0, owned.Output, ""));
         }
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "container", "inspect", "--format", "json",
@@ -1533,15 +1539,25 @@ internal sealed class NativeSmokeRuntime(
                 return ImageLoadNativeResult.Canceled(unchecked((int)0x800704C7));
             }
         }
+        if (stagedPath.EndsWith(ImageLoadReadFailName, StringComparison.Ordinal))
+        {
+            // The native load succeeds; the inventory read that follows it fails once.
+            lock (gate)
+                imageLoadReadFailArmed = true;
+            return ImageLoadNativeResult.Succeeded();
+        }
         lock (gate)
             ownedImagePulled = true;
         Changed?.Invoke();
         return ImageLoadNativeResult.Succeeded();
     }
 
+    private bool imageLoadReadFailArmed;
+
     internal const string ImageLoadOkName = "smoke-load-ok.tar";
     internal const string ImageLoadFailName = "smoke-load-fail.tar";
     internal const string ImageLoadCancelName = "smoke-load-cancel.tar";
+    internal const string ImageLoadReadFailName = "smoke-load-readfail.tar";
 
     // Never shows a real picker or touches disk: each pick yields the next synthetic archive name.
     internal static IImageArchivePicker CreateImageArchivePicker() => new ImageLoadPicker();
@@ -1550,7 +1566,9 @@ internal sealed class NativeSmokeRuntime(
 
     private sealed class ImageLoadPicker : IImageArchivePicker
     {
-        private static readonly string[] names = [ImageLoadOkName, ImageLoadFailName, ImageLoadCancelName];
+        // Journey order: decline, fail, cancel, success (new tag), success whose follow-up read fails.
+        private static readonly string[] names =
+            [ImageLoadOkName, ImageLoadFailName, ImageLoadCancelName, ImageLoadOkName, ImageLoadReadFailName];
         private int next;
 
         public Task<ImageArchivePick?> PickAsync(CancellationToken cancellationToken) =>

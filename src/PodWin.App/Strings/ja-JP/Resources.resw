@@ -5944,6 +5944,7 @@ ID: {1}
   <data name="AgentSandboxesCreateFailedDetail" xml:space="preserve"><value>PodWin はエージェント サンドボックスの一覧にアクティブなサンドボックスを追加しませんでした。</value></data>
   <data name="ImagesLoadOpenButton.Content" xml:space="preserve"><value>アーカイブを読み込む…</value></data>
   <data name="ImagesLoadOpenButton.AutomationProperties.Name" xml:space="preserve"><value>アーカイブを読み込む… ファイルからイメージ アーカイブを選択</value></data>
+  <data name="ImagesLoadOpenAvailableTooltip" xml:space="preserve"><value>アーカイブを読み込む… ファイルからイメージ アーカイブを選択</value></data>
   <data name="ImagesLoadSection.AutomationProperties.Name" xml:space="preserve"><value>イメージ読み込みの状態</value></data>
   <data name="ImageLoadCancel.Content" xml:space="preserve"><value>読み込みをキャンセル</value></data>
   <data name="ImageLoadCancel.AutomationProperties.Name" xml:space="preserve"><value>読み込みをキャンセル: イメージの読み込みの取り消しを要求します</value></data>
@@ -5954,9 +5955,13 @@ ID: {1}
   <data name="ImageLoadConfirmMessage" xml:space="preserve"><value>PodWin は「{0}」({1}) をプライベートな一時フォルダーにコピーし、含まれるイメージを WSLc セッション「{2}」に読み込んでから、一時コピーを削除します。読み込みにより、そのセッションにイメージが追加されたり既存のタグが置き換えられたりすることがあり、セッションのディスク領域を使用します。信頼できるアーカイブのみを読み込んでください。</value></data>
   <data name="ImageLoadConfirmButton" xml:space="preserve"><value>読み込む</value></data>
   <data name="ImageLoadCancelButton" xml:space="preserve"><value>キャンセル</value></data>
-  <data name="ImageLoadSucceeded" xml:space="preserve"><value>イメージ アーカイブを読み込みました。インベントリを更新してイメージを確認してください。</value></data>
-  <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。再試行する前にインベントリを更新してください。</value></data>
-  <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。再試行する前にインベントリを更新してください。</value></data>
+  <data name="ImageLoadSucceeded" xml:space="preserve"><value>イメージ アーカイブを読み込みました。</value></data>
+  <data name="ImageLoadRefreshedChanged" xml:space="preserve"><value>インベントリを更新しました。前回のインベントリから新規または変更されたイメージ タグ: {0}。</value></data>
+  <data name="ImageLoadRefreshedNoChange" xml:space="preserve"><value>インベントリを更新しました。新規または変更されたイメージ タグは確認されませんでした。</value></data>
+  <data name="ImageLoadRefreshedUnverified" xml:space="preserve"><value>インベントリを更新しました。イメージ タグの変更は比較できませんでした。</value></data>
+  <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>インベントリを更新できなかったため、読み込んだイメージが表示されない可能性があります。インベントリを更新して確認してください。</value></data>
+  <data name="ImageLoadFailed" xml:space="preserve"><value>イメージ アーカイブを読み込めませんでした (エラー {0})。</value></data>
+  <data name="ImageLoadCanceled" xml:space="preserve"><value>読み込みをキャンセルしました。一部のイメージはすでに追加されている可能性があります。</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>キャンセルしています… 読み込みの停止を待っています。</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>セッションは別の操作を実行中です。完了してからもう一度お試しください。</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>確認後にファイルまたはセッションが変更されました。何も読み込まれていません。</value></data>

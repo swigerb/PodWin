@@ -70,49 +70,65 @@ function Assert-ImageLoadJourney {
     # Failure: the staged copy is cleaned up and the exact failure text appears.
     $loads = Get-ImageLoadTraceCount 'owned:image-load'
     $cleanups = Get-ImageLoadTraceCount 'owned:image-load-cleanup'
+    $imageReads = Get-ImageLoadTraceCount 'owned:images'
     Open-ImageLoadConsent 'smoke-load-fail.tar'
     Invoke-Button 'PrimaryButton'
-    Wait-ImageLoadOutcome ((Get-ExpectedUiText (Get-ResourceValue 'ImageLoadFailed')) -f '0x80004005') 'failed load'
+    Wait-ImageLoadOutcome (
+        ((Get-ExpectedUiText (Get-ResourceValue 'ImageLoadFailed')) -f '0x80004005') + ' ' +
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadRefreshedNoChange'))) 'failed load with automatic refresh'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'failed load'
     Assert-ImageLoadTraceDelta 'owned:image-load-fail' 0 1 'failed load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'failed load'
+    Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'failed load refresh'
 
     # Cancel: the native load waits until Cancel load is invoked.
     $loads = Get-ImageLoadTraceCount 'owned:image-load'
     $cleanups = Get-ImageLoadTraceCount 'owned:image-load-cleanup'
+    $imageReads = Get-ImageLoadTraceCount 'owned:images'
     Open-ImageLoadConsent 'smoke-load-cancel.tar'
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { By-Id 'ImageLoadProgress' } 'the non-blocking image load progress'
     Invoke-Button 'ImageLoadCancel'
-    Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadCanceled')) 'canceled load'
+    Wait-ImageLoadOutcome (
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadCanceled')) + ' ' +
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadRefreshedNoChange'))) 'canceled load with automatic refresh'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'canceled load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cancel' 0 1 'canceled load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'canceled load'
+    Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'canceled load refresh'
 
-    # Success.
+    # Success: the automatic read shows the new tag without a manual Refresh.
     $loads = Get-ImageLoadTraceCount 'owned:image-load'
     $cleanups = Get-ImageLoadTraceCount 'owned:image-load-cleanup'
+    $imageReads = Get-ImageLoadTraceCount 'owned:images'
     Open-ImageLoadConsent 'smoke-load-ok.tar'
     Invoke-Button 'PrimaryButton'
-    Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) 'successful load'
+    Wait-ImageLoadOutcome (
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) + ' ' +
+        ((Get-ExpectedUiText (Get-ResourceValue 'ImageLoadRefreshedChanged')) -f 1)) 'successful load with automatic refresh'
     Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'successful load'
     Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'successful load'
-    $stale = (Get-ExpectedUiText (Get-ResourceValue 'ShellSnapshotStaleAfterLoad')) -split '\{0:g\}', 2
-    $null = Wait-ForUi {
-        $snapshot = By-Id 'SnapshotText'
-        $snapshot -and $snapshot.Current.Name.Contains($stale[0]) -and
-            $snapshot.Current.Name.Contains($stale[1]) -and -not $snapshot.Current.Name.Contains('failed operation')
-    } 'the shell snapshot marked stale after the successful load without claiming failure'
+    Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'successful load refresh'
 
     # The fake owner shares its synthetic image with the Pull fixture.
     $repository = 'example.invalid/podwin/pulled'
-    if (By-Name $repository) { throw 'The loaded image appeared before inventory was refreshed.' }
-    Invoke-Button 'ImagesRefreshButton'
     $imageList = Assert-InventoryViewport 'ImageInventory'
     $row = Wait-ForUi {
         $element = By-Name $repository
         if ($element -and (Test-VisibleBounds $element $imageList.Current.BoundingRectangle)) { $element }
-    } 'loaded image row inside the refreshed inventory'
+    } 'loaded image row inside the automatically refreshed inventory'
     Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'
-    Write-Host 'PASS: image load decline, failure, cancellation, and success with one cleanup per dispatch, truthful stale status, and a new image after refresh.'
+
+    # A successful load whose follow-up read fails keeps the load outcome and reports the read failure separately.
+    $loads = Get-ImageLoadTraceCount 'owned:image-load'
+    $cleanups = Get-ImageLoadTraceCount 'owned:image-load-cleanup'
+    Open-ImageLoadConsent 'smoke-load-readfail.tar'
+    Invoke-Button 'PrimaryButton'
+    Wait-ImageLoadOutcome (
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) + ' ' +
+        (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadRefreshFailed'))) 'successful load with failed refresh'
+    Assert-ImageLoadTraceDelta 'owned:image-load' $loads 1 'read-failure load'
+    Assert-ImageLoadTraceDelta 'owned:image-load-cleanup' $cleanups 1 'read-failure load'
+    Assert-ImageLoadTraceDelta 'owned:images-fail' 0 1 'read-failure load'
+    Write-Host 'PASS: image load decline, failure, cancellation, success, and failed refresh with one cleanup per dispatch, one automatic inventory read per settled dispatch, and honest separate refresh status.'
 }

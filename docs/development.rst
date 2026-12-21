@@ -1044,6 +1044,13 @@ The SDK cancellation source evidence is microsoft/WSL commit
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
 SDK 3.0.3 does not establish prompt remote cancellation.
 
+Saved-image Load has no production route. The qualification target is a
+specifically confirmed local ``docker save`` tar for the connected, running
+PodWin-owned session. The Store adapter uses a private staging tree under
+``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It must
+not repair an unexpected cache or create anything before consent. Synthetic
+Load tests do not replace disposable Store x64 WSLc qualification.
+
 Networks
 ~~~~~~~~
 

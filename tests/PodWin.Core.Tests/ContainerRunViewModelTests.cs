@@ -43,24 +43,37 @@ public sealed class ContainerRunViewModelTests
     [InlineData("first\n\nthird")]
     [InlineData("\n")]
     [InlineData("first\n\n")]
+    [InlineData("sh\r\r-c\recho ok")]
+    [InlineData("\r")]
+    [InlineData("first\r\r")]
+    [InlineData("first\r\r\nthird")]
     public void ParserRejectsInteriorOrEmptyArgumentLines(string value)
     {
-        var model = Create();
+        var model = new ContainerRunViewModel(LocalizationTests.English, image, target,
+            capabilities with { Channel = RuntimeChannel.Store });
         model.Name = "demo";
 
         model.ArgumentsText = value;
 
         Assert.Null(model.Plan);
         Assert.False(model.IsRunEnabled);
-        Assert.NotEmpty(model.Errors);
+        Assert.Null(model.ReviewContent);
+        Assert.Contains(model.Errors, error => error.Code == RunConfigurationErrorCode.CommandArgumentEmpty);
+        Assert.Contains("An argument can't be an empty line.", model.ErrorMessages);
     }
 
     [Fact]
-    public void ParserSplitsOnlyOnLfOrCrLfAndNeverOnSpaces()
+    public void ParserSplitsOnLineBreaksAndNeverOnSpaces()
     {
         Assert.Collection(
             ContainerRunViewModel.ParseArguments("left\rright"),
-            argument => Assert.Equal("left\rright", argument));
+            argument => Assert.Equal("left", argument),
+            argument => Assert.Equal("right", argument));
+        Assert.Collection(
+            ContainerRunViewModel.ParseArguments("sh\r-c\r  echo ok  \r"),
+            argument => Assert.Equal("sh", argument),
+            argument => Assert.Equal("-c", argument),
+            argument => Assert.Equal("  echo ok  ", argument));
         Assert.Collection(
             ContainerRunViewModel.ParseArguments("left right\ntwo"),
             argument => Assert.Equal("left right", argument),

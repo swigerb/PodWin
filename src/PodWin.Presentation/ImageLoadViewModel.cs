@@ -37,6 +37,9 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
     public partial string Status { get; private set; } = "";
 
     public bool IsIdle => !IsLoading;
+    // True only when the native load was provably dispatched; refusals, staging failures and teardown stay false.
+    public bool DispatchSettled { get; private set; }
+    private bool refreshNoted;
     public bool IsOutcomeBannerVisible => Outcome != ImageLoadViewOutcome.None;
     public bool IsActivityVisible => IsLoading || IsOutcomeBannerVisible;
     public bool CanCancel => IsLoading && !IsCancelRequested;
@@ -74,6 +77,8 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
         Outcome = ImageLoadViewOutcome.None;
         HasCleanupFailure = false;
         IsCancelRequested = false;
+        DispatchSettled = false;
+        refreshNoted = false;
         IsLoading = true;
         Status = CopyingText(0);
         // Callbacks only replace one slot; the UI samples it so a fast native reporter cannot flood the dispatcher.
@@ -82,6 +87,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
         {
             var result = await operation(progress, source.Token);
             Status = Message(result);
+            DispatchSettled = result.Dispatched;
             HasCleanupFailure = result.Cleanup.State == ArchiveCleanupState.Failed;
             Outcome = result.Outcome switch
             {
@@ -148,10 +154,35 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
             return;
         Outcome = ImageLoadViewOutcome.None;
         HasCleanupFailure = false;
+        DispatchSettled = false;
+        refreshNoted = false;
         Status = "";
     }
 
     public void DismissOutcome() => ResetIfIdle();
+
+    /// <summary>Appends the separate post-settlement inventory read result; it never changes the load outcome or cleanup state.</summary>
+    public void NoteRefresh(ImageTagComparison comparison)
+    {
+        if (IsLoading || Outcome == ImageLoadViewOutcome.None || refreshNoted)
+            return;
+        refreshNoted = true;
+        Status += " " + (comparison.Kind switch
+        {
+            ImageTagComparisonKind.Changed => string.Format(CultureInfo.CurrentCulture,
+                strings.GetString("ImageLoadRefreshedChanged"), comparison.Count),
+            ImageTagComparisonKind.NoChange => strings.GetString("ImageLoadRefreshedNoChange"),
+            _ => strings.GetString("ImageLoadRefreshedUnverified"),
+        });
+    }
+
+    public void NoteRefreshFailed()
+    {
+        if (IsLoading || Outcome == ImageLoadViewOutcome.None || refreshNoted)
+            return;
+        refreshNoted = true;
+        Status += " " + strings.GetString("ImageLoadRefreshFailed");
+    }
 
     public void UpdateProgress()
     {

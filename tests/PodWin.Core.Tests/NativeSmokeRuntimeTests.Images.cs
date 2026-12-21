@@ -70,6 +70,35 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(3, fake.Trace.Split(',').Count(e => e == "owned:image-load-cleanup"));
         Assert.Contains("owned:image-load-fail", fake.Trace, StringComparison.Ordinal);
         Assert.Contains("owned:image-load-cancel", fake.Trace, StringComparison.Ordinal);
+
+        string[] imageList = ["--session", "PodWin", "image", "list", "--all", "--no-trunc", "--format", "json"];
+        Assert.Equal(0, (await fake.RunAsync(imageList, default)).ExitCode);
+        var loaded = Assert.Single(fake.Trace.Split(','), e => e == "owned:images");
+        Assert.NotNull(loaded);
+
+        var okPick = (await picker.PickAsync(default))!;
+        Assert.Equal(NativeSmokeRuntime.ImageLoadOkName, okPick.FileName);
+        var failPick = (await picker.PickAsync(default))!;
+        Assert.Equal(NativeSmokeRuntime.ImageLoadReadFailName, failPick.FileName);
+        var readFail = await load.LoadImageAsync(
+            "smoke://staged/" + failPick.FileName, new Progress<ImagePullProgress>(), default);
+        Assert.Equal(ImageLoadOutcome.Succeeded, readFail.Outcome);
+
+        var client = new WslcClient(fake);
+        var target = new RuntimeSession(70, "PodWin");
+        int before = fake.Trace.Split(',').Length;
+        await Assert.ThrowsAsync<WslcCommandException>(() => client.ReadInventoryAsync(target, default));
+        var failedRead = fake.Trace.Split(',').Skip(before).ToArray();
+        // Only the image read fails, after the container read has already succeeded (a partial read).
+        Assert.Equal("owned:images-fail", failedRead[^1]);
+        Assert.DoesNotContain("owned:containers-fail", failedRead);
+        Assert.Contains("owned:containers", failedRead);
+        Assert.Equal(1, failedRead.Count(e => e.EndsWith("-fail", StringComparison.Ordinal)));
+
+        before = fake.Trace.Split(',').Length;
+        var recovered = await client.ReadInventoryAsync(target, default);
+        Assert.NotNull(recovered);
+        Assert.DoesNotContain(fake.Trace.Split(',').Skip(before), e => e.EndsWith("-fail", StringComparison.Ordinal));
     }
 
     [Fact]

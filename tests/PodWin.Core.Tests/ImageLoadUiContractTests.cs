@@ -31,6 +31,20 @@ public sealed class ImageLoadUiContractTests
         int? hresult = null) =>
         new(outcome, refusal, failure, hresult, new ArchiveCleanupResult(cleanup));
 
+    [Theory]
+    [InlineData("en-US", "Refresh inventory")]
+    [InlineData("de-DE", "Aktualisieren Sie das Inventar")]
+    [InlineData("es-ES", "Actualice el inventario")]
+    [InlineData("fr-FR", "Actualisez l’inventaire")]
+    [InlineData("ja-JP", "インベントリを更新してください")]
+    public void FailedAndCanceledDoNotTellTheUserToRefreshWhileTheViewModelRefreshes(string locale, string instruction)
+    {
+        var strings = Strings(locale);
+        foreach (var key in new[] { "ImageLoadFailed", "ImageLoadCanceled" })
+            Assert.DoesNotContain(instruction, strings[key], StringComparison.Ordinal);
+        Assert.Contains("{0}", strings["ImageLoadFailed"], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ConfirmationNamesFileSizeAndSession()
     {
@@ -41,6 +55,20 @@ public sealed class ImageLoadUiContractTests
         Assert.Contains("(3 MB)", text, StringComparison.Ordinal);
         Assert.Contains("\"PodWin-Alpha\"", text, StringComparison.Ordinal);
         Assert.DoesNotContain("{", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoadOpenTooltipUsesLocalizedPlainKeysInEveryShippedLocale()
+    {
+        var source = Read("src", "PodWin.App", "ImageRowText.cs");
+        Assert.Contains("ownerRunning ? \"ImagesLoadOpenAvailableTooltip\" : \"EnvironmentCapabilityReasonOwner\"",
+            source, StringComparison.Ordinal);
+        foreach (var locale in locales)
+        {
+            var strings = Strings(locale);
+            Assert.False(string.IsNullOrWhiteSpace(strings["ImagesLoadOpenAvailableTooltip"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["EnvironmentCapabilityReasonOwner"]));
+        }
     }
 
     public static TheoryData<ArchiveStageFailure> StageFailures() =>
@@ -194,6 +222,8 @@ public sealed class ImageLoadUiContractTests
             "<Button Grid.Column=\"4\" x:Name=\"ImagesLoadOpenButton\" x:Uid=\"ImagesLoadOpenButton\" VerticalAlignment=\"Center\" " +
             "IsEnabled=\"{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}\" " +
             "Visibility=\"{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImageLoad, ViewModel.EmptyStateAction), Mode=OneWay}\" " +
+            "ToolTipService.ToolTip=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
+            "AutomationProperties.HelpText=\"{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}\" " +
             "AutomationProperties.AutomationId=\"ImagesLoadOpenButton\" Click=\"Load_Click\" />",
             xaml, StringComparison.Ordinal);
         Assert.Contains(
@@ -233,8 +263,10 @@ public sealed class ImageLoadUiContractTests
             "if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed || " +
             "confirmed.Target != target || target != connectedSession) " +
             "{ model.ShowRefusal(model.StaleMessage); return; }",
+            "var before = viewModel.Containers.InventoryState == ContainerInventoryState.Ready ? inventory : null; " +
             "viewModel.Containers.Invalidate(InventoryStaleReason.ImageLoad);",
-            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); }, validation: false);"
+            "await model.RunAsync((progress, cancellation) => ownedSession.LoadImageAsync(request, request, target, imageLoadStaging, progress, cancellation), token); " +
+            "if (model.DispatchSettled) await RefreshAfterLoadAsync(model, confirmed, target, before, token); }, validation: false);"
         ];
         AssertInOrder(source, steps);
         Assert.Equal(Strings("en-US")["ImageLoadRefusedStale"], Create().StaleMessage);
@@ -293,20 +325,20 @@ public sealed class ImageLoadUiContractTests
             "Open-ImageLoadConsent 'smoke-load-cancel.tar'\n    Invoke-Button 'PrimaryButton'",
             "Invoke-Button 'ImageLoadCancel'",
             "Open-ImageLoadConsent 'smoke-load-ok.tar'\n    Invoke-Button 'PrimaryButton'",
-            "Wait-ImageLoadOutcome (Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded'))",
-            "Get-ResourceValue 'ShellSnapshotStaleAfterLoad'",
-            "$snapshot = By-Id 'SnapshotText'",
-            "$snapshot.Current.Name.Contains($stale[0])",
-            "$snapshot.Current.Name.Contains($stale[1])",
+            "(Get-ExpectedUiText (Get-ResourceValue 'ImageLoadSucceeded')) + ' ' +",
+            "(Get-ResourceValue 'ImageLoadRefreshedChanged')) -f 1)",
+            "Assert-ImageLoadTraceDelta 'owned:images' $imageReads 1 'successful load refresh'",
             "$repository = 'example.invalid/podwin/pulled'",
-            "if (By-Name $repository) { throw",
-            "Invoke-Button 'ImagesRefreshButton'",
             "$imageList = Assert-InventoryViewport 'ImageInventory'",
             "$element = By-Name $repository",
             "Assert-VisibleBounds $row $imageList.Current.BoundingRectangle 'loaded image row'",
+            "Open-ImageLoadConsent 'smoke-load-readfail.tar'\n    Invoke-Button 'PrimaryButton'",
+            "(Get-ResourceValue 'ImageLoadRefreshFailed')",
+            "Assert-ImageLoadTraceDelta 'owned:images-fail' 0 1 'read-failure load'",
         ];
         AssertInOrder(body, steps);
-        Assert.Equal(4, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
+        Assert.Equal(5, Regex.Count(body, @"Assert-ImageLoadTraceDelta 'owned:image-load-cleanup'"));
+        Assert.DoesNotContain("Invoke-Button 'ImagesRefreshButton'", body, StringComparison.Ordinal);
     }
 
     private static void AssertInOrder(string body, string[] steps)
