@@ -60,7 +60,8 @@ public static class ImageLoadLimits
 public static class ImageLoadQualification
 {
     public static bool IsHostQualified(RuntimeChannel channel, RuntimeArchitecture architecture, int? build) =>
-        channel == RuntimeChannel.Store && architecture == RuntimeArchitecture.X64 && build == 26300;
+        channel == RuntimeChannel.Store && architecture == RuntimeArchitecture.X64 &&
+        build == RuntimeCapabilities.ImageLoadWindowsBuild;
 
     internal static bool IsQualified(RuntimeCapabilityContext context, bool evaluateInstalledRuntime) =>
         IsHostQualified(context.Channel, context.Architecture, context.WindowsBuild) &&

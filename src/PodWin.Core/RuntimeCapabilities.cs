@@ -44,6 +44,7 @@ public static class RuntimeCapabilities
     private static readonly Version streamAndSdkBuildMinimumVersion = new(3, 0, 5, 0);
     private static readonly Version newestTestedWslcVersion = new(3, 1, 0, 0);
     private const int firstSdkWindowsBuild = 26100;
+    internal const int ImageLoadWindowsBuild = 26300;
     private static readonly HashSet<int> reviewedWslc305WindowsBuilds =
         new HashSet<int> { 26100, 26200, 26300, 28000 };
     private static readonly HashSet<int> wslc305OnlySdkWindowsBuilds =
