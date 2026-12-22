@@ -105,24 +105,25 @@ What you do next
    German, Spanish (Spain), French and Japanese. Save **Export listing** as
    ``export.csv`` beside ``START-HERE.txt`` at the displayed path.
    Do not resave it in Excel.
-5. **Listings.** Press **Windows key + R**, paste the full path to
-   ``Check-StoreRelease.cmd`` from the guide, and press **Enter**. Press **O**
-   when prompted. If the exported text already matches all five languages,
-   the checker says **No import needed**. Review the previews without
-   importing an older file. Otherwise choose **Import listings > Import .csv** and select
-   ``PodWin-<version>-listing-import.csv`` beside ``START-HERE.txt``.
-   Check **View errors**,
-   Description, What's new and features in every language. If anything
-   changes, export again before preparing another import. After acceptance and privacy review,
-   copy the exact accepted file to ``store-submission\listing-imports\<version>\``
-   in a clean ``dev`` checkout. Verify and record its SHA-256 from ``issue-317.txt``
-   in the reviewed commit. Stop on private content or a mismatch.
-6. **Screenshots.** The CSV updates text, not images. In **Store listings**,
-   open each incomplete language, choose **Screenshots > Desktop** and add
-   PNGs 01 through 06 from the matching ``Screenshots\<locale>`` folder.
-   Each language needs at least one screenshot. Save and confirm **Complete**
-   for each listing. An export describes the listings when you downloaded
-   it, not their live state. Don't reimport a CSV to add screenshots.
+5. **Import all five listings once.** To refresh screenshots, first follow
+   `Prepare localized screenshots`_ below. Run ``Check-StoreRelease.cmd``
+   and press **O**. Choose **Store listings > Import listings > Import folder**.
+   Select **ListingImport** beside ``START-HERE.txt`` and click **Select folder**.
+   This updates listing text and replaces Desktop screenshots 01-06 and
+   their captions in **all five languages**, including English. Do not rename
+   the folder or select the CSV, the release root or ``Screenshots``.
+   If you changed other listing fields after exporting, export again and
+   rerun first. For a text-only release without caption files, follow
+   ``START-HERE.txt``: use **Import .csv** only if the text differs.
+6. **Review.** Check **View errors** if needed. Preview each language's
+   Description, What's new, features, six images in order and captions.
+   Confirm all five listings say **Complete**. A fresh export contains
+   image URLs, not the image bytes. If captions and text match, check the
+   previews before deciding whether to replace the images again.
+   After acceptance and privacy review, copy the exact accepted CSV to
+   ``store-submission\listing-imports\<version>\`` in a clean ``dev`` checkout.
+   Verify and record its SHA-256 from ``issue-317.txt`` in the reviewed commit.
+   Stop on private content or a mismatch.
 7. **Certification.** Review the `Store listing <store-listing.md>`_, pricing,
    availability, age ratings, privacy URL, screenshots, certification notes
    and ``runFullTrust`` justification. Submit manually and record the outcome.
@@ -164,9 +165,15 @@ real WSLc. From the repository root, set the output folder to the one beside
        if ($LASTEXITCODE) { throw "Capture failed for $language." }
    }
 
-Review all six PNGs per language for legibility, correct language and privacy
-before uploading. For an existing submission, keep its approved images unless
-you intend to replace them. See the `screenshot plan <store-listing.md>`_.
+Each capture copies ``store-submission\screenshot-captions\<locale>.txt``
+to ``Screenshots\<locale>\CAPTIONS.txt`` unless it already exists. Review
+the six PNGs and captions per language for accuracy, legibility and privacy.
+Keep each numbered filename on its own line followed by one caption of
+1-200 characters. Once any caption file is present, the checker requires
+all five sets. It stages only the 30 PNGs and one UTF-8 CSV in ``ListingImport``.
+Keep other files out of that folder. See Microsoft's
+`folder import instructions <https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/import-and-export-store-listings>`_
+and the `screenshot plan <store-listing.md>`_.
 
 What the workflow does
 ----------------------

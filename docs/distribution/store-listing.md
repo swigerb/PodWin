@@ -296,12 +296,13 @@ files; the compatibility note is in Settings > About PodWin > Release notes.
   4. images-light.png
   5. networks-light.png
   6. agentsandboxes-dark.png
-- Each listing language needs at least one Desktop screenshot. The text
-  import preserves existing image references; it doesn't add screenshots.
+- Each listing language needs at least one Desktop screenshot. To refresh all
+  five languages, including English, use **Import listings > Import folder**.
   Follow [Prepare localized screenshots](release-runbook.rst#prepare-localized-screenshots)
-  to create six numbered PNGs in each of `Screenshots\en-US`, `Screenshots\de-DE`,
-  `Screenshots\es-ES`, `Screenshots\fr-FR`, and `Screenshots\ja-JP`.
-  Upload the matching set in order, save, and check that each listing is Complete.
+  to create six numbered PNGs and `CAPTIONS.txt` per language. Review the
+  captions (at most 200 characters each), then run `Check-StoreRelease.cmd`.
+  Select `ListingImport` once. Check the images and captions in slots 01-06
+  and confirm each listing is Complete. A text-only CSV cannot upload PNGs.
 - The Store logo upload is optional for desktop. Package logos come from the
   package manifest.
 - Optional 16:9 promotional art is 1920 × 1080 or 3840 × 2160 with no text.

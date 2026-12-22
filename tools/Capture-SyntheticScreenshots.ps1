@@ -25,7 +25,8 @@ cap, and the 50 MB PNG ceiling. The exact minimum dimensions keep the default
 capture compatible with a 1366x768 display at 100% scale.
 .PARAMETER Language
 With -Store, check the displayed language and save just the six listing
-screenshots in upload order in a language subfolder.
+screenshots in upload order in a language subfolder. Include the localized
+CAPTIONS.txt for the release checker without replacing local edits.
 .PARAMETER Executable
 NativeSmoke PodWin.exe to launch.
 .PARAMETER OutputDirectory
@@ -520,6 +521,13 @@ try {
         $null = Wait-ForUi { Find-SessionFlyoutChild 'DisconnectButton' } 'connected session flyout actions'
         Save-Shot "session-flyout-$($theme.ToLowerInvariant())" (Get-SessionFlyoutHandle)
         Close-SessionFlyout
+    }
+    if ($Language) {
+        $phase = "prepare captions for $Language"
+        $captions = Join-Path $OutputDirectory 'CAPTIONS.txt'
+        if (!(Test-Path -LiteralPath $captions -PathType Leaf)) {
+            [IO.File]::Copy((Join-Path $PSScriptRoot "..\store-submission\screenshot-captions\$Language.txt"), $captions)
+        }
     }
     Write-Host 'PASS: all synthetic screenshots captured.'
 }

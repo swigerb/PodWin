@@ -5,7 +5,8 @@ Checks the current PodWin Store release and prints the next owner action.
 .DESCRIPTION
 Run again after tagging, publishing and exporting the listings. Git and GitHub
 are read-only. The standalone launcher keeps the handoff beside the launcher.
-Private verification evidence stays under LocalAppData.
+With localized CAPTIONS.txt files, prepare one Partner Center folder import.
+Private verification evidence stays under LocalAppData. Nothing is submitted.
 .PARAMETER Checkout
 Clean main checkout to verify when running the checker beside a tagged release.
 .PARAMETER CommandWindow
@@ -26,6 +27,8 @@ $site = "https://github.com/$repo"
 $source = (Resolve-Path -LiteralPath $Checkout).Path
 $tools = Join-Path $source 'tools'
 $locales = 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'ja-JP'
+$shots = '01-containers-light.png', '02-container-logs-dark.png', '03-session-flyout-light.png',
+    '04-images-light.png', '05-networks-light.png', '06-agentsandboxes-dark.png'
 
 function Get-Api([string]$Route) {
     $json = gh api --hostname github.com --method GET "repos/$repo/$Route"
@@ -362,6 +365,67 @@ function Write-ReportTemplates([string]$Directory, [string]$Version, $Proof) {
     }
 }
 
+function Get-DesktopRow($Rows, [string]$Field, [int]$Id, [string]$Type) {
+    $row = @($Rows | Where-Object { $_.Field -eq $Field -or $_.ID -eq "$Id" })
+    if ($row.Count -ne 1 -or $row[0].Field -cne $Field -or $row[0].ID -cne "$Id" -or
+        $row[0].'Type (Type)' -cne $Type) {
+        throw "Expected exactly one $Field row with ID $Id and type '$Type'. Check the Partner Center export."
+    }
+    $row[0]
+}
+
+function New-ListingFolder([string]$Screenshots, [string]$Folder, [string]$Name, $Rows) {
+    $images = foreach ($slot in 1..$shots.Count) {
+        Get-DesktopRow $Rows "DesktopScreenshot$slot" (99 + $slot) 'Relative path (or URL to file in Partner Center)'
+    }
+    $captions = foreach ($slot in 1..$shots.Count) {
+        Get-DesktopRow $Rows "DesktopScreenshotCaption$slot" (149 + $slot) 'Text'
+    }
+    [void][IO.Directory]::CreateDirectory($Folder)
+    $matching = $true
+    foreach ($locale in $locales) {
+        $column = if ($images[0].PSObject.Properties[$locale]) { $locale } else { $locale.Split('-')[0] }
+        $path = "$Screenshots\$locale\CAPTIONS.txt"
+        foreach ($item in $Screenshots, "$Screenshots\$locale", $path) {
+            if ((Get-Item -LiteralPath $item -Force).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+                throw "Use local screenshot files, not links: $item"
+            }
+        }
+        $lines = @([IO.File]::ReadAllLines($path, [Text.UTF8Encoding]::new($false, $true)) |
+            Where-Object { ![string]::IsNullOrWhiteSpace($_) })
+        if ($lines.Count -ne 2 * $shots.Count) { throw "Expected six PNG names and six captions in $path." }
+        for ($i = 0; $i -lt $shots.Count; $i++) {
+            $file = $shots[$i]
+            $caption = $lines[2 * $i + 1].Trim()
+            if ($lines[2 * $i] -cne $file -or $caption.Length -gt 200 -or $caption -match '\p{Cc}') {
+                throw "Check $file in $path. Use the numbered filename and one caption of 1-200 characters."
+            }
+            $png = Get-Item -LiteralPath "$Screenshots\$locale\$file" -Force
+            if ($png.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or $png.Length -gt 50000000) {
+                throw "Expected a local PNG of at most 50 MB: $($png.FullName)"
+            }
+            $copy = Join-Path $Folder "$locale-$file"
+            [IO.File]::Copy($png.FullName, $copy)
+            $image = [Drawing.Image]::FromFile($copy)
+            try {
+                if ($image.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Png.Guid -or
+                    $image.Width -lt 1366 -or $image.Height -lt 768) {
+                    throw "Expected a PNG of at least 1366 x 768: $($png.FullName)"
+                }
+            }
+            finally { $image.Dispose() }
+            # Partner Center exports URLs, not image hashes. Only the owner can confirm the previews.
+            if ($images[$i].$column -notmatch '^https://' -or $captions[$i].$column -cne $caption) { $matching = $false }
+            # The portal expects a slash-separated path including the selected root folder.
+            $images[$i].$column = "ListingImport/$locale-$file"
+            $captions[$i].$column = $caption
+        }
+    }
+    $csv = ($Rows | ConvertTo-Csv -UseQuotes AsNeeded) -join "`r`n"
+    [IO.File]::WriteAllText((Join-Path $Folder $Name), $csv, [Text.UTF8Encoding]::new($true))
+    $matching
+}
+
 function New-Listing([string]$Directory, [string]$Stage, [string]$Version, [datetimeoffset]$Published) {
     $export = Join-Path $Directory 'export.csv'
     if (!(Test-Path -LiteralPath $export -PathType Leaf)) { return }
@@ -375,8 +439,21 @@ function New-Listing([string]$Directory, [string]$Stage, [string]$Version, [date
     & "$tools\New-StoreListingImport.ps1" -ExportPath $export -SubmissionDirectory (Join-Path $source 'store-submission') `
         -RequiredLocales $locales -OutputPath $pending | Out-Null
     $hash = Get-Sha256 $pending
+    $rows = @(ConvertFrom-Csv -InputObject ([IO.File]::ReadAllText($pending)))
+    $screenshots = Join-Path $Directory 'Screenshots'
+    if ($locales | Where-Object { Test-Path -LiteralPath "$screenshots\$_\CAPTIONS.txt" }) {
+        $matching = New-ListingFolder $screenshots "$Stage\ListingImport" $name $rows
+        [IO.File]::Delete($pending)
+        return [pscustomobject]@{
+            Folder = $true
+            Path = Join-Path $Directory 'ListingImport'
+            Hash = Get-Sha256 "$Stage\ListingImport\$name"
+            ExportHash = $exportHash
+            ReviewOnly = $matching -and $hash -ceq $exportHash
+        }
+    }
     # The text generator preserves image references. Captions alone aren't screenshots.
-    $screens = @(Import-Csv -LiteralPath $pending | Where-Object Field -match '^DesktopScreenshot[0-9]+$')
+    $screens = @($rows | Where-Object Field -match '^DesktopScreenshot[0-9]+$')
     $missing = foreach ($locale in $locales) {
         $language = $locale.Split('-')[0]
         if (!($screens | Where-Object {
@@ -389,6 +466,7 @@ function New-Listing([string]$Directory, [string]$Stage, [string]$Version, [date
     if ((Get-Sha256 $export) -cne $exportHash) { throw 'export.csv changed. Run the checker again.' }
     if ($hash -ceq $exportHash) { [IO.File]::Delete($pending) }
     [pscustomobject]@{
+        Folder = $false
         Path = if ($hash -cne $exportHash) { Join-Path $Directory $name }
         Hash = $hash
         ExportHash = $exportHash
@@ -406,7 +484,20 @@ $export
    Run this file, press O and reopen START-HERE.txt:
 $launcher
 "@
-    $listings = if ($Listing -and !$Listing.Path) {
+    $listings = if ($Listing -and $Listing.Folder) {
+        if ($Listing.ReviewOnly) {
+            '3. The text and captions match. All 30 images have links. Check the previews.'
+            '   Skip the import if the images are current. To replace them, use:'
+        }
+        else {
+            '3. This replaces Desktop images 01-06 and captions in all five languages.'
+        }
+        '   If you edited other fields since exporting, export again and rerun first.'
+        '   Store listings > Import listings > Import folder'
+        '   Select this folder, not the CSV inside it:'
+        $Listing.Path
+    }
+    elseif ($Listing -and !$Listing.Path) {
         '3. No import needed. All five listing texts match the export.'
     }
     elseif ($Listing) {
@@ -424,7 +515,11 @@ $($Listing.Path)
 $rerun
 "@
     }
-    $screens = if ($Listing -and $Listing.Missing.Count) {
+    $screens = if ($Listing -and $Listing.Folder) {
+        '   Preview all five languages, including English. Use View errors if needed.'
+        "   Check images 01-06, captions, descriptions, features and What's new."
+    }
+    elseif ($Listing -and $Listing.Missing.Count) {
         "   No Desktop screenshots in the export: $($Listing.Missing -join ', ')."
         '   Each listing needs at least one image. Add PNGs 01-06 in order and save.'
         foreach ($locale in $Listing.Missing) { "$Directory\Screenshots\$locale" }
@@ -457,9 +552,9 @@ $Directory\Phase-A
 $Directory\public\PodWin.msixupload
    Confirm MightyB.PodWin $Version.0, x64 and ARM64. Select Save.
 
-$listings
+$($listings -join "`r`n")
 
-4. Store listings > select a language > Screenshots > Desktop
+4. Review Store listings > Screenshots > Desktop
 $($screens -join "`r`n")
    Check that all five listings say Complete.
 
@@ -513,6 +608,31 @@ function Publish-HandoffFile([string]$Stage, [string]$Directory, [string]$Cache,
         }
     }
     if ([IO.File]::Exists($pending)) { [IO.File]::Move($pending, $target, $true) }
+}
+
+function Publish-ListingFolder([string]$Stage, [string]$Directory, [string]$Cache, [string]$Name) {
+    $target = Join-Path $Directory 'ListingImport'
+    $ready = [IO.Directory]::Exists("$Stage\ListingImport")
+    $files = foreach ($locale in $locales) { foreach ($file in $shots) { "$locale-$file" } }
+    if (Test-Path -LiteralPath $target) {
+        # Import folder sends every file. Never include or discard unrelated owner files.
+        $folder = Get-Item -LiteralPath $target -Force
+        if (!$folder.PSIsContainer -or $folder.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+            throw "Expected a local folder: $target"
+        }
+        foreach ($item in Get-ChildItem -LiteralPath $target -Force) {
+            if ($item.PSIsContainer -or $item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or
+                ($item.Name -cne $Name -and $item.Name -cnotin $files)) {
+                throw "Move the unexpected item out of ListingImport before continuing: $($item.Name)"
+            }
+        }
+    }
+    elseif (!$ready) { return }
+    else { [void][IO.Directory]::CreateDirectory($target) }
+    foreach ($file in $files + $Name) {
+        Publish-HandoffFile $Stage $Directory $Cache "ListingImport\$file"
+    }
+    if (!$ready) { [IO.Directory]::Delete($target) }
 }
 
 function Invoke-StoreReleaseCheck {
@@ -616,7 +736,8 @@ function Invoke-StoreReleaseCheck {
                 "Verified PodWin.msixupload SHA-256: $($proof.upload.sha256)"
                 foreach ($package in $proof.packages) { "$($package.architecture) WACK PASS; MSIX SHA-256: $($package.sha256)" }
                 'ARM64 WACK is static on x64. Physical checks, listing acceptance and Store certification require separate evidence.'
-                if ($listing -and $listing.Path) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
+                if ($listing -and $listing.Folder) { "Prepared ListingImport CSV for 30 PNGs (not proof of acceptance): SHA-256 $($listing.Hash)" }
+                elseif ($listing -and $listing.Path) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
                 elseif ($listing) { 'Exported listing text matches all five languages. No new import prepared.' }
             ) | Out-File -LiteralPath $receipt -Encoding utf8NoBOM -NoClobber
             [void][IO.Directory]::CreateDirectory((Join-Path $stage 'public'))
@@ -626,6 +747,7 @@ function Invoke-StoreReleaseCheck {
             if ($listing -and (Get-Sha256 "$directory\export.csv") -cne $listing.ExportHash) {
                 throw 'export.csv changed. Run the checker again.'
             }
+            Publish-ListingFolder $stage $directory $cache "PodWin-$version-listing-import.csv"
             foreach ($name in 'public\RELEASE-NOTES.md', 'issue-317.txt', "PodWin-$version-listing-import.csv",
                 'public\PARTNER-CENTER.txt', 'START-HERE.txt') {
                 Publish-HandoffFile $stage $directory $cache $name
@@ -653,7 +775,18 @@ function Invoke-StoreReleaseCheck {
     Write-Host 'Open START-HERE.txt in this folder for full paths:'
     Write-Host $directory
     Write-Host
-    if ($listing -and !$listing.Path) {
+    if ($listing -and $listing.Folder) {
+        if ($listing.ReviewOnly) {
+            Write-Host 'All 30 image links and matching captions found. Check the previews.'
+            Write-Host 'Skip the import if the images are current.'
+        }
+        else {
+            Write-Host 'Ready: 30 Desktop screenshots and captions, including English.'
+            Write-Host 'Store listings > Import listings > Import folder'
+            Write-Host $listing.Path
+        }
+    }
+    elseif ($listing -and !$listing.Path) {
         Write-Host 'No import needed. The listing text matches in all five languages.'
     }
     elseif ($listing) {
@@ -666,7 +799,10 @@ function Invoke-StoreReleaseCheck {
         Write-Host 'Release notes: public\RELEASE-NOTES.md'
         Write-Host 'Save export.csv beside START-HERE.txt, then run the checker again.'
     }
-    if ($listing -and $listing.Missing.Count) {
+    if ($listing -and $listing.Folder) {
+        Write-Host 'Review all five listings before submitting for certification.'
+    }
+    elseif ($listing -and $listing.Missing.Count) {
         Write-Host "No Desktop screenshots in export: $($listing.Missing -join ', ')"
         $needed = @($listing.Missing | Where-Object {
             ![IO.Directory]::Exists("$directory\Screenshots\$_") -or

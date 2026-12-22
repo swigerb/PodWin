@@ -307,6 +307,81 @@ $complete = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
 if ($complete.Contains('No Desktop screenshots') -or (Read-Guide $first).Contains('No Desktop screenshots')) {
     throw 'Every language has a Desktop screenshot, including languages using short column names.'
 }
+
+# Exercise a fresh export with the real slot IDs, mixed language aliases and existing assets.
+$export = "$first\export.csv"
+$folder = "$first\ListingImport"
+$rows = @($rows | Where-Object { $_ -notmatch '^DesktopScreenshot' })
+$rows += 'Trailer1,1000,Relative path (or URL to file in Partner Center),,https://example.org/trailer,,,,'
+foreach ($slot in 1..6) {
+    $rows += "DesktopScreenshot$slot,$(99+$slot),Relative path (or URL to file in Partner Center),,https://example.org/old$slot,,,,"
+    $rows += "DesktopScreenshotCaption$slot,$(149+$slot),Text,Default,Old caption,,,,"
+}
+$rows | Set-Content -LiteralPath $export -Encoding utf8BOM
+$exportHash = Get-Sha256 $export
+$bitmap = [Drawing.Bitmap]::new(1366,768)
+try {
+    foreach ($locale in $locales) {
+        $inputDir = [IO.Directory]::CreateDirectory("$first\Screenshots\$locale").FullName
+        Copy-Item -LiteralPath "$root\store-submission\screenshot-captions\$locale.txt" -Destination "$inputDir\CAPTIONS.txt"
+        foreach ($line in Get-Content "$inputDir\CAPTIONS.txt" | Where-Object { $_ -like '*.png' }) {
+            $bitmap.SetPixel(0, 0, [Drawing.Color]::FromArgb(255, $locale[0], $line[1], 0))
+            $bitmap.Save("$inputDir\$line", [Drawing.Imaging.ImageFormat]::Png)
+        }
+    }
+}
+finally { $bitmap.Dispose() }
+$bulk = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+$guide = Read-Guide $first
+$csv = "$folder\$($listing.Name)"
+$import = @(Import-Csv -LiteralPath $csv)
+if ($bulk -notmatch 'Import listings > Import folder' -or !$bulk.Contains($folder) -or !$guide.Contains($folder) -or
+    "$bulk`n$guide" -match 'Import \.csv|No import needed|Add PNGs' -or (Test-Path -LiteralPath $listing.FullName) -or
+    @(Get-ChildItem -LiteralPath $folder -Force).Count -ne 31 -or (Get-Sha256 $export) -cne $exportHash -or
+    ($import | Where-Object Field -eq 'Trailer1').'en-us' -cne 'https://example.org/trailer' -or
+    ($import | Where-Object Field -eq 'Description').'en-us' -ceq 'a') {
+    throw 'Offer one folder with the updated text, preserved trailer and exactly 30 PNGs and one CSV.'
+}
+$columns = @{'en-US'='en-us';'de-DE'='de';'es-ES'='es-ES';'fr-FR'='fr-FR';'ja-JP'='ja'}
+foreach ($locale in $columns.Keys) {
+    $column = $columns[$locale]
+    $lines = @(Get-Content "$first\Screenshots\$locale\CAPTIONS.txt" | Where-Object { $_ })
+    foreach ($slot in 1..6) {
+        $image = $import | Where-Object Field -ceq "DesktopScreenshot$slot"
+        $caption = $import | Where-Object Field -ceq "DesktopScreenshotCaption$slot"
+        $png = $lines[2*$slot-2]
+        if ($image.$column -cne "ListingImport/$locale-$png" -or $caption.$column -cne $lines[2*$slot-1] -or
+            $caption.default -cne 'Default' -or
+            (Get-Sha256 "$folder\$locale-$png") -cne (Get-Sha256 "$first\Screenshots\$locale\$png")) {
+            throw "Wrong folder, image or caption for $locale slot $slot."
+        }
+        $image.$column = "https://example.org/$locale/$slot"
+    }
+}
+$priorCsv = Get-Sha256 $csv
+$small = "$first\Screenshots\en-US\01-containers-light.png"
+$icon = [Drawing.Bitmap]::new(32,32)
+try { $icon.Save($small, [Drawing.Imaging.ImageFormat]::Png) }
+finally { $icon.Dispose() }
+Check-Stop 'small-image' 'at least 1366 x 768'
+Copy-Item -LiteralPath "$folder\en-US-01-containers-light.png" -Destination $small -Force
+$bad = "$first\Screenshots\ja-JP\CAPTIONS.txt"
+$original = [IO.File]::ReadAllText($bad)
+[IO.File]::WriteAllText($bad, $original.Replace($original.Split("`n")[1].Trim(), ('x' * 201)))
+Check-Stop 'long-caption' '1-200 characters'
+[IO.File]::WriteAllText($bad, $original)
+$rows[0..($rows.Count-2)] | Set-Content -LiteralPath $export
+Check-Stop 'missing-row' 'DesktopScreenshotCaption6'
+if ((Get-Sha256 $csv) -cne $priorCsv -or (Read-Guide $first) -cne $guide) { throw 'Bad inputs replaced the valid folder.' }
+($import | ConvertTo-Csv -UseQuotes AsNeeded) | Set-Content -LiteralPath $export
+'Do not upload' | Set-Content -LiteralPath "$folder\notes.txt"
+Check-Stop 'extra-file' 'unexpected item'
+[IO.File]::Delete("$folder\notes.txt")
+$again = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
+if (!$again.Contains('Skip the import') -or !(Read-Guide $first).Contains('Skip the import') -or
+    (Get-Sha256 $csv) -cne $priorCsv -or (Get-Sha256 $report) -cne $reportHash) {
+    throw 'Re-exported URLs and matching captions should prompt preview, not another upload.'
+}
 Add-Content -LiteralPath "$cache\wack-evidence.zip" -Value 'changed'
 Check-Stop 'gone' 'Existing file differs'
 Add-Content -LiteralPath "$cache\assets\PodWin.msixupload" -Value 'changed'
