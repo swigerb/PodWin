@@ -1,38 +1,115 @@
 Release runbook
 ===============
 
-This runbook is the owner's procedure for the first tag-driven draft run of
-``.github\workflows\release.yml`` and the log and artifact secret review that
-follows it. Every step is an **Owner action**. Agents must not create tags,
-publish releases, or change repository visibility.
+Every step is an **Owner action**. Agents must not create tags, publish
+releases, change repository visibility, or submit to Partner Center.
 
-Purpose and status
-------------------
+Release from another PC
+-----------------------
 
-The workflow ``.github\workflows\release.yml`` has run for ``v1.2.0-rc.1``,
-``v1.2.0``, ``v1.2.1``, and ``v1.2.2``; outcomes include successes and
-failures. The guarded-draft lag handling from ``#106`` is proven only with a
-fake ``gh`` harness. No live release-candidate dry run or real tagged release
-has run since that change.
+**Double-click** ``tools\Check-StoreRelease.cmd`` in File Explorer. Use the
+same file after each owner action. You can close the window between checks.
+No run ID, hash or filename list to type, and no local build, WACK installation
+or signing certificate. The checker never tags, pushes, publishes, submits,
+posts comments or touches WSL.
 
-What the workflow does (verified)
----------------------------------
+**Before you start:** Use Git for Windows, PowerShell 7.4 or later and a
+current GitHub CLI signed in as the repository owner. Use a clean Windows
+checkout of ``main`` from ``https://github.com/swigerb/PodWin.git`` outside
+OneDrive, with Windows line endings. For a new copy, use
+``git clone -c core.autocrlf=true --branch main https://github.com/swigerb/PodWin.git``.
+Do not use a review branch or a ZIP.
+If you prefer a terminal, the equivalent command from that checkout is:
 
-The workflow triggers only on ``v*`` tags. It builds the ``win-x64`` and
-``win-arm64`` packages with the pinned vpk and Velopack 1.2.161. The packages
-are unsigned. For each RID it writes ``SHA256SUMS-<rid>.txt``. The provenance
-job runs only if the repository is public. The ``draft`` job runs
-``tools\Publish-GuardedDraft.ps1``. The script first requires the pushed tag
-to exist (``GET repos/{repo}/git/ref/tags/<tag>``) and stops before any
-discovery, creation, or upload if it does not. The script creates the draft
+.. code-block:: powershell
+
+   pwsh -NoProfile -File .\tools\Invoke-StoreReleaseCheck.ps1
+
+**Stop on any error.** Before tagging, the checker requires identical source
+trees on live ``dev`` and ``main`` and the reviewed versions of all three
+workflows. **Build and test** uses unpackaged binaries for native smoke tests;
+none of its outputs enter **Release**, which builds only Store packages.
+Review these boundaries before updating a workflow pin. Use **Actions >
+Build and test > Run workflow** on the promoted ``main`` if that commit
+has no successful hosted smoke run. The checker cannot approve a promotion.
+
+What you do next
+~~~~~~~~~~~~~~~~
+
+1. **No tag yet.** Compare the displayed commit and promotion with the
+   independent approval. Review the release scope, including
+   `saved-image Load <https://github.com/swigerb/PodWin/issues/150>`_, the
+   five listing texts and language review status. Check the project tagger
+   identity and remaining owner gates. Only after lifting the hold, run the
+   single printed tag command in PowerShell 7 at the repository root.
+   This starts **Actions > Release**. Never recreate an existing tag.
+2. **Draft.** Once Release succeeds, double-click again. The checker finds
+   the exact tag push and attempt, downloads all six assets and same-run WACK
+   evidence, and checks the hashes, provenance, upload, XML reports and draft
+   notes. Review the logs and optional findings. If everything agrees, choose
+   **Publish release** on GitHub yourself. Never publish to clear an error.
+3. **Published.** Double-click again. The checker downloads a separate public
+   copy of the upload and compares it with the verified release. Complete
+   **Phase A** of `physical validation <physical-release-validation.rst>`_
+   on both PCs before submission. Give each watcher the matching MSIX, report
+   template, expected Windows and WSLc versions and the procedure. Every
+   result starts at **Not run**. Keep the fresh baseline, consent and cleanup
+   checks. An earlier preflight does not count.
+4. **Partner Center.** In `Partner Center <https://partner.microsoft.com/dashboard>`_,
+   open **Apps and games > PodWin > Packages** (Store ID ``9P48Q1CXZ8KH``).
+   Upload only the printed ``public\PodWin.msixupload``, never a CI artifact,
+   individual MSIX or local rebuild. After processing, check the identity,
+   version and architectures. Add any missing listings for English (US),
+   German, Spanish (Spain), French and Japanese. Save **Export listings** as
+   ``export.csv`` at the exact path the checker printed. Do not resave it
+   in Excel.
+5. **Listings.** Double-click again. Choose **Import listings > Import .csv**
+   and select the generated import, not the export. Check **View errors**,
+   Description, What's new and features in every language. If anything
+   changes, export again and repeat. After acceptance and privacy review,
+   copy the exact generated ``store-submission\listing-imports\<version>\``
+   file to a clean ``dev`` checkout. Verify and record its printed SHA-256
+   in the reviewed commit. Stop on private content or a mismatch.
+6. **Certification.** Review the `Store listing <store-listing.md>`_, pricing,
+   availability, age ratings, privacy URL, screenshots, certification notes
+   and ``runFullTrust`` justification. Submit manually and record the outcome.
+   Once live, complete **Phase B** on both architectures from the Microsoft
+   Store. Check installed identity, version, architecture, update, Reset,
+   uninstall and retention, not the unsigned hash.
+
+Keep the printed folder under ``%LOCALAPPDATA%\PodWin-Release`` private.
+Run the draft check within GitHub's 14-day retention window. Keep this
+checkout at the tagged commit. After publication the checker can recheck
+the saved WACK ZIP against its verified record even after expiry. Each check
+writes fresh results without replacing earlier reports. Never commit the
+export, packages or raw reports.
+
+Review ``issue-317.txt`` before posting. Add the independent approval,
+separate physical reports, accepted CSV commit and hash, submission and
+certification results, failures, skips and retries to
+`issue 317 <https://github.com/swigerb/PodWin/issues/317>`_. Leave unproven
+items open.
+
+What the workflow does
+----------------------
+
+``.github\workflows\release.yml`` builds only unsigned Microsoft Store MSIX
+packages on native x64 and ARM64 runners. It checks the production payload and
+five languages, bundles the two packages and requires WACK on that upload.
+In a public repository, provenance for those three files is mandatory. Only a
+private repository can skip provenance. No updater key or installer is needed.
+
+The ``draft`` job runs ``tools\Publish-GuardedDraft.ps1``. It requires the
+live tag to resolve to the checked-out commit before discovery and rechecks
+it before each mutation. The script creates the draft
 with ``POST repos/{repo}/releases`` (``draft=true`` and ``prerelease=true``
 when the tag before any ``+`` contains ``-``). It finds earlier releases for
 the tag through both the REST release list and GraphQL. If either source,
 or both with the same ID, shows a draft for the tag (the other source may lag
 and show nothing), the script reuses that draft only after
 ``GET repos/{repo}/releases/{id}`` confirms the ID, that it is still a draft,
-and that it has the exact tag. Rerunning the ``draft`` job therefore reuses the
-existing draft instead of creating a second one. IDs from both sources that
+and that it has the exact tag, matching notes and no unexpected assets.
+IDs from both sources that
 conflict fail closed; more than one release for the tag in either source and
 any published release for the tag also fail closed. Before each upload, the
 script re-confirms the draft by ID and deletes only an existing asset with the
@@ -46,40 +123,35 @@ Preflight
 
 Owner action. Confirm dev is reviewed and promoted to ``main``. The tag must be
 a strict v-prefixed SemVer 2.0 tag, ``v<major>.<minor>.<patch>`` with an
-optional ``-prerelease`` and ``+build`` suffix; the workflow validates it and
-fails otherwise. Confirm that ``release-notes\<version>.md`` exists at the
+optional ``-prerelease`` and ``+build`` suffix. The numeric portion must match
+``Directory.Build.props`` and the manifest must add a zero revision.
+Confirm that ``release-notes\<version>.md`` exists at the
 tagged commit and is not empty. The file is the curated user-facing release
-body; the workflow fails with a clear error when it is missing or empty. A tag
-with ``-`` before any ``+`` creates a GitHub
-prerelease. The Direct updater uses the GitHub ``latest`` release endpoint, so
-it does not consume prereleases as an in-app update. The product version and
-Direct release tag must match. The workflow passes that tag's version to
-``dotnet publish`` and
-Velopack rather than relying on the default project version. ARM64 packages
-remain cross-built only and are not qualified (#75). Hosted runners must be
-available.
+body. The workflow rejects missing or empty notes and a prewritten Store
+validation block. Check the full version including any suffix. A tag with
+``-`` before any ``+`` creates a GitHub prerelease. Check the remaining
+owner gates in ``rc-qualification.rst`` before tagging.
 
 Create the tag
 --------------
 
-Owner action only; agents must not. The owner types ``git tag`` and
-``git push`` for the tag on the intended commit. There is no unattended
-command here; the owner types it.
+Owner action only; agents must not. Follow step 1 above. Never push all
+local tags, force a tag update or use a review branch as the release source.
 
 Review the draft
 ----------------
 
-Owner action. For each RID, confirm the expected assets:
-``PodWin-<rid>-Setup.exe``, ``PodWin-<rid>-Portable.zip``,
-``PodWin-*-<rid>-full.nupkg``, ``podwin-update.<rid>.json``,
-``SHA256SUMS-<rid>.txt``, and ``release-notes-<rid>.md``. If the provenance
-job ran, also confirm ``provenance.sigstore.json`` and
-``SHA256SUMS-provenance.txt``. The workflow verifies every checksum line
-before uploading; verify the checksums again yourself. Confirm the release is
-a draft and that the pre-release flag matches the tag.
+Owner action. Confirm the draft has only these assets:
 
-The release also carries the ``PodWin.msixupload`` made from this run's exact
-x64 and ARM64 Store packages, plus ``SHA256SUMS-store.txt``. The mandatory
+* ``PodWin.App_<Store version>_x64.msix`` and
+  ``PodWin.App_<Store version>_arm64.msix``;
+* ``PodWin.msixupload`` and ``SHA256SUMS-store.txt``;
+* for a public repository, ``provenance.sigstore.json`` and
+  ``SHA256SUMS-provenance.txt``.
+
+Verify both checksum files where applicable, the provenance subjects and the
+prerelease flag. The draft job runs ``tools\Test-StoreUpload.ps1`` to compare
+the two MSIX files byte for byte with the upload and check its hash. The mandatory
 ``wack`` job must have passed before the draft job runs. In the release body,
 confirm the curated notes from ``release-notes\<version>.md``, then confirm the
 generated Store validation block's upload SHA-256, both architecture verdicts
@@ -95,20 +167,22 @@ the release assets and checks the summary's per-package ``overallResult``,
 ``failedTestNames``, ``cleanupErrors``, and the presence of both XML reports.
 It does not re-parse the XML reports.
 
-Re-run all jobs for a failed release run, or delete the draft first.
+Re-run all jobs for a failed release run, or delete the draft first
+if you have reviewed it and confirmed it is obsolete.
 Re-running only the failed ``wack`` job can collide with the existing
 ``wack-evidence`` artifact name because upload-artifact v4 does not overwrite
 an artifact. ``Publish-GuardedDraft.ps1`` sets the draft body only when it
-creates the draft, so rerunning against an existing draft keeps the old notes.
+creates the draft. If the body differs (including the WACK run URL or hashes)
+or an asset is unexpected, it stops instead of mixing evidence or deleting
+unrelated files. Review the existing draft before starting over.
 
 Secret and log review
 ---------------------
 
 Owner action. Read every job log for tokens or paths that contain user names.
 Confirm the artifacts contain no secrets. The draft job uses only the built-in
-``github.token`` (as ``GH_TOKEN``). The protected signing job is the sole
-repository-secret consumer and receives ``PODWIN_UPDATE_SIGNING_KEY`` only
-inside the ``direct-release`` environment.
+``github.token`` (as ``GH_TOKEN``) for the guarded upload. The release workflow
+uses no repository secrets. Only provenance has an OIDC grant.
 
 Publish or abort
 ----------------
@@ -117,12 +191,9 @@ Owner action. Publishing is manual in the GitHub UI and is the only
 publication path. To abort, the owner deletes the draft and the tag. The
 workflow refuses to modify a published release.
 
-Not covered
------------
+Related procedures
+------------------
 
-Authenticode signing (#73) is out of scope. Microsoft Store certification (#80)
-remains separate. Microsoft Store physical x64 and ARM64 qualification remains a
-post-release owner gate and is documented in
-``physical-release-validation.rst``.
-Update authenticity is covered by ``update-authenticity.rst`` and is required
-before a Direct release is published.
+Only the release asset ``PodWin.msixupload`` goes to Partner Center. See
+the `submission reference <store-submission-runbook.rst>`_ for the
+reserved publisher, listing import and certification requirements.

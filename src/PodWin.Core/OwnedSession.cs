@@ -354,14 +354,20 @@ public sealed class OwnedSessionService(
         ArgumentNullException.ThrowIfNull(progress);
         if (staging is null)
             return Refused(ImageLoadRefusal.Unavailable);
-        if (request != confirmedRequest || confirmedTarget is null || confirmedTarget != Lifecycle?.Target)
+        var lifecycle = Lifecycle;
+        if (request != confirmedRequest || confirmedTarget is null || lifecycle?.Target != confirmedTarget)
             return Refused(ImageLoadRefusal.StalePlan);
+        if (cancellationToken.IsCancellationRequested)
+            return new(ImageLoadOutcome.Canceled, ImageLoadRefusal.None, ArchiveStageFailure.Canceled, null,
+                new(ArchiveCleanupState.NotNeeded));
         if (!await gate.WaitAsync(0, CancellationToken.None).ConfigureAwait(false))
             return Refused(ImageLoadRefusal.OwnerBusy);
         try
         {
-            if (disposed || shuttingDown || confirmedTarget != Lifecycle?.Target ||
-                Lifecycle.State != SessionState.Running)
+            bool StillCurrent() =>
+                !disposed && !shuttingDown && ReferenceEquals(lifecycle, Lifecycle) &&
+                lifecycle.Target == confirmedTarget && lifecycle.State == SessionState.Running;
+            if (!StillCurrent())
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
@@ -379,9 +385,15 @@ public sealed class OwnedSessionService(
             ImageLoadNativeResult native;
             try
             {
-                native = await loadOwner.LoadImageAsync(staged.Path,
-                    new InlineProgress<ImagePullProgress>(p => progress.Report(
-                        new(ImageLoadPhase.Loading, 0, 0, p))), cancellationToken).ConfigureAwait(false);
+                // Staging can take minutes. The gate excludes competing owners but not a native Terminated event.
+                if (cancellationToken.IsCancellationRequested)
+                    native = ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Canceled);
+                else if (!StillCurrent())
+                    native = ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused);
+                else
+                    native = await loadOwner.LoadImageAsync(staged.Path,
+                        new InlineProgress<ImagePullProgress>(p => progress.Report(
+                            new(ImageLoadPhase.Loading, 0, 0, p))), StillCurrent, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (IsNonFatal(ex))
             {
@@ -394,6 +406,9 @@ public sealed class OwnedSessionService(
                 cleanup = staged.Cleanup();
                 staged.Dispose();
             }
+            if (native is { Outcome: ImageLoadOutcome.Refused, Dispatched: false })
+                return Refused(StillCurrent() ? ImageLoadRefusal.Unavailable : ImageLoadRefusal.StalePlan)
+                    with { Cleanup = cleanup };
             return new(native.Outcome, ImageLoadRefusal.None, ArchiveStageFailure.None, native.HResult, cleanup,
                 native.Dispatched);
         }

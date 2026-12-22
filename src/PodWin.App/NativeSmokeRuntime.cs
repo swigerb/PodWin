@@ -275,7 +275,7 @@ internal sealed class NativeSmokeRuntime(
     internal bool IsImageLoadScenario { get; } = imageLoad;
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
-    private readonly string smokeClientVersion = newerWslc ? "3.1.0" : "3.0.4";
+    private readonly string smokeClientVersion = newerWslc ? "3.1.1" : "3.0.4";
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
@@ -1066,7 +1066,7 @@ internal sealed class NativeSmokeRuntime(
     private readonly IReadOnlyList<string> ownedNetworkRemoveArguments =
         NetworkMutationCommandBuilder.BuildRemove(
             new(70, "PodWin"), OwnedDeletableNetworkId,
-            new(newerWslc ? "3.1.0" : "3.0.4", null, null, 26300,
+            new(newerWslc ? "3.1.1" : "3.0.4", null, null, 26300,
                 RuntimeArchitecture.X64, RuntimeChannel.Direct));
 
     private const string ownedNetworkList = """
@@ -1622,8 +1622,9 @@ internal sealed class NativeSmokeRuntime(
     private sealed class OwnedOwner(NativeSmokeRuntime fixture) : ISessionOwner, IImagePullOwner, IContainerRunOwner, IImageLoadOwner
     {
         public Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath,
-            IProgress<ImagePullProgress> progress, CancellationToken cancellationToken) =>
-            fixture.LoadSyntheticImageAsync(stagedPath, cancellationToken);
+            IProgress<ImagePullProgress> progress, Func<bool> stillCurrent, CancellationToken cancellationToken) =>
+            stillCurrent() ? fixture.LoadSyntheticImageAsync(stagedPath, cancellationToken)
+                : Task.FromResult(ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Refused));
 
         public Task<OrdinaryContainerRunResult> RunContainerAsync(
             OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>

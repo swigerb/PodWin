@@ -54,5 +54,6 @@ public enum ArchiveStageFailure
     NotDisk,
     Canceled,
     TooLarge,
-    Failed
+    Failed,
+    UnsupportedFormat
 }

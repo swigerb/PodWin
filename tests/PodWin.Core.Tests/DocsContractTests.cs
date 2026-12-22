@@ -1134,27 +1134,27 @@ public sealed class DocsContractTests
             ],
             CharacterCountSummaryLabels(summary));
         Assert.Contains(
-            "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
 
         AssertSummaryMutationRejected(
             "extra summary row",
             raw.Replace(
-                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
+                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "renamed summary label",
             raw.Replace(
-                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification summary | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification summary | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "certification limit cell changed",
             raw.Replace(
-                "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3984 | 10,000 characters |",
+                "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3972 | 10,000 characters |",
                 StringComparison.Ordinal));
     }
 
@@ -1241,7 +1241,7 @@ public sealed class DocsContractTests
             Assert.Contains(closeFocusFact, whatsNew, StringComparison.Ordinal);
             Assert.DoesNotContain(staleLabel, whatsNew, StringComparison.Ordinal);
             foreach (var fact in new[] { "x64", "Arm64", "24H2", "26100", "26200", "26300",
-                         "3.0.3", "3.0.4", "3.0.5" })
+                         "3.0.3", "3.0.4", "3.0.5", "3.1.0" })
             {
                 Assert.Contains(fact, description);
             }
@@ -2065,7 +2065,7 @@ public sealed class DocsContractTests
             "| Short description | 243 | 270 recommended; 1,000 allowed |",
             summary,
             StringComparison.Ordinal);
-        Assert.Contains("| Description | 4513 | 10,000 |", summary,
+        Assert.Contains("| Description | 4497 | 10,000 |", summary,
             StringComparison.Ordinal);
         Assert.Contains(
             "| Product features | 20 entries; 1,473 characters without newlines |",
@@ -2090,7 +2090,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Certification notes | 3984 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
         foreach (var duplicateLabel in summaryLabels
@@ -2131,7 +2131,7 @@ public sealed class DocsContractTests
             TextLines(keywords));
 
         var firstParagraph = description.Split("\n\n", 2)[0];
-        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later and has tested with WSLc 3.0.3, 3.0.4 and 3.0.5. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"Newer than tested\" notice and never blocks, including when the Windows build is newer than the builds PodWin reviewed. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
+        const string requirements = "Requirements: PodWin requires Microsoft WSLc client 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. Newer WSLc versions are not blocked. After successful discovery, PodWin shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin runs on x64 and Arm64 PCs with Windows 11 24H2 (build 26100) or later. Install Microsoft WSL 2.9.3 or later and the WSLc client and installed runtime separately. PodWin-owned sessions, image pull and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming also requires installed WSLc runtime 3.0.5 or later on every build. CLI-route reads and image, network and volume removal require Windows 11 24H2 (build 26100) or later, and WSLc client 3.0.3 or later.";
         Assert.Equal(requirements, firstParagraph);
         Assert.Contains("wslVersion < new Version(2, 9, 3)",
             Read("src", "PodWin.Core", "RuntimePrerequisites.cs"), StringComparison.Ordinal);
@@ -2266,7 +2266,7 @@ public sealed class DocsContractTests
         Assert.Contains("View bounded container logs", features, StringComparison.Ordinal);
         Assert.Contains("Open published loopback ports", features, StringComparison.Ordinal);
         Assert.Contains(
-            "| Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.0.5 or an unreviewed Windows build shows the informational " +
+            "| Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational " +
             "notice after successful discovery | Describe bounded logs and Follow |",
             Flat(HeadingSection(raw, "## Accuracy review")), StringComparison.Ordinal);
         Assert.Contains(
@@ -2355,7 +2355,7 @@ public sealed class DocsContractTests
     {
         var notes = FirstTextBlock(raw, "### Notes for certification");
         var firstParagraph = notes.Split("\n\n", 2)[0];
-        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.0.5 or the Windows build is newer than the reviewed builds; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
+        const string scope = "The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands-on verification covers x64 and one Arm64 device (build 28000, WSLc 3.1.0). PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions. After successful discovery, it shows the informational \"Newer than tested\" notice when the WSLc client is newer than 3.1.0 or the Windows build is unreviewed; it never blocks. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. PodWin-owned sessions, image pull, Run and Agent Sandboxes are SDK-owner routes that require Windows 11 build 26100 or later, and installed WSLc runtime 3.0.5 or later on builds 26100 and 26200. On build 26300 and later, installed runtime 3.0.3 or later is required. The exact SDK package remains pinned to 3.0.3. PodWin never installs WSL or WSLc and never changes Windows features.";
         Assert.Equal(scope, firstParagraph);
         Assert.Contains(
             "On a host without a qualified WSLc runtime, launch PodWin",

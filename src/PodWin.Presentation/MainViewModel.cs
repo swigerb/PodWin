@@ -81,6 +81,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Environment = null;
         IsRuntimeVersionNoticeOpen = false;
+        RuntimeVersionNoticeMessage = "";
         Discovery = DiscoveryNotice.Checking(strings);
         try
         {

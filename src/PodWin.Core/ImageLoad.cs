@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using PodWin.Core.Archives;
 
@@ -36,9 +35,9 @@ public sealed record ImageLoadNativeResult(ImageLoadOutcome Outcome, int? HResul
 
 public interface IImageLoadOwner
 {
-    /// <summary>Retain the native operation until it settles, including after cancellation.</summary>
+    /// <summary>Recheck the owner after native preflight and retain the operation until it settles, even on cancellation.</summary>
     Task<ImageLoadNativeResult> LoadImageAsync(
-        string stagedPath, IProgress<ImagePullProgress> progress, CancellationToken cancellationToken);
+        string stagedPath, IProgress<ImagePullProgress> progress, Func<bool> stillCurrent, CancellationToken cancellationToken);
 }
 
 public sealed record ImageLoadStageResult(
@@ -60,10 +59,14 @@ public static class ImageLoadLimits
 
 public static class ImageLoadQualification
 {
-    public static bool IsQualified => false;
+    public static bool IsHostQualified(RuntimeChannel channel, RuntimeArchitecture architecture, int? build) =>
+        channel == RuntimeChannel.Store && architecture == RuntimeArchitecture.X64 &&
+        build == RuntimeCapabilities.ImageLoadWindowsBuild;
 
-    public static bool IsAvailable(bool qualified, Architecture process) =>
-        qualified && process == Architecture.X64;
+    internal static bool IsQualified(RuntimeCapabilityContext context, bool evaluateInstalledRuntime) =>
+        IsHostQualified(context.Channel, context.Architecture, context.WindowsBuild) &&
+        context.ClientVersion is "3.1.0" or "3.1.0.0" &&
+        (!evaluateInstalledRuntime || context.InstalledRuntimeVersion is "3.1.0" or "3.1.0.0");
 }
 
 /// <summary>Cancellation is a request; a known native success is never downgraded by a late cancel.</summary>

@@ -567,7 +567,7 @@ public sealed class UserGuideTests
         Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", source);
         foreach (var phrase in new[] { "first slice", "Remaining:", "not yet natively", "qualification" })
             Assert.DoesNotContain(phrase, source, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(source, Regex.Escape("PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.")));
+        Assert.Single(Regex.Matches(source, Regex.Escape("PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("manage a PodWin-owned session on qualified hosts in both Direct and Store builds. PodWin can read one on-demand")));
             Assert.Single(Regex.Matches(source, Regex.Escape("Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.")));
             Assert.Single(Regex.Matches(source, Regex.Escape("Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.")));

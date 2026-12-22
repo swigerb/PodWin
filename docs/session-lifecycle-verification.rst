@@ -36,10 +36,10 @@ Prerequisites
   On builds 26100 and 26200, the owned-session and agent-sandbox SDK routes
   require installed WSLc runtime 3.0.5 or later.
 * WSL version 2.9.3 or later (the minimum in ``RuntimePrerequisites``).
-* WSLc 3.0.3 or later is supported; PodWin has tested 3.0.3 through 3.0.5.
+* PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
   PodWin does not block newer WSLc versions. After successful discovery, it
   shows the informational "Newer than tested" notice when the WSLc
-  client is newer than 3.0.5 or the Windows build is 26100 or later and not reviewed.
+  client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed.
   Missing, malformed or older-than-3.0.3 versions fail closed. The SDK is pinned
   at 3.0.3. On builds 26100 and 26200, SDK routes require installed runtime
   3.0.5 or later; on build 26300, installed runtimes 3.0.3 or later work.

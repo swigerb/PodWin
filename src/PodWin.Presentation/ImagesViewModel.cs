@@ -60,6 +60,9 @@ public sealed partial class ImagesViewModel : ObservableObject
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
+    public partial bool IsImageLoadAvailable { get; set; }
+
+    [ObservableProperty]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]

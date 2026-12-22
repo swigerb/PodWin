@@ -117,12 +117,12 @@ public sealed class ImageLoadRefreshTests
         Assert.False(ImageLoadNativeResult.NotDispatched(ImageLoadOutcome.Failed, 1).Dispatched);
         Assert.True(ImageLoadNativeResult.Succeeded().Dispatched);
         Assert.True(ImageLoadNativeResult.Canceled(1).Dispatched);
-        await Assert.ThrowsAsync<IOException>(() => owner.LoadImageAsync("x", new Progress<ImagePullProgress>(), default));
+        await Assert.ThrowsAsync<IOException>(() => owner.LoadImageAsync("x", new Progress<ImagePullProgress>(), () => true, default));
     }
 
     private sealed class ThrowingOwner : IImageLoadOwner
     {
         public Task<ImageLoadNativeResult> LoadImageAsync(string stagedPath, IProgress<ImagePullProgress> progress,
-            CancellationToken cancellationToken) => throw new IOException("x");
+            Func<bool> stillCurrent, CancellationToken cancellationToken) => throw new IOException("x");
     }
 }

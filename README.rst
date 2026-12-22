@@ -60,17 +60,13 @@ Get started
 
 1. Check the requirements:
 
-   * **Direct:** optional unsigned Velopack Setup and Portable assets are
-     published for x64 and Arm64. They require Windows 11 22H2 (build 22621) or
-     later. No hands-on verification of the Arm64 Direct package is recorded.
-     See the `installer lifecycle <docs/distribution/installer-lifecycle.rst>`_
-     for what the repository has and has not verified for Direct. The Microsoft
-     Store bundle contains native x64 and Arm64 packages and requires Windows 11
-     24H2 (build 26100) or later on both architectures.
+   * The Store bundle contains native x64 and Arm64 packages.
+     PodWin runs natively on both architectures and requires
+     Windows 11 24H2 (build 26100) or later.
    * The Microsoft WSLc runtime, installed separately
      (`setup guidance <https://learn.microsoft.com/windows/wsl/wsl-container>`_).
-     PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions.
-     After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5 or the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
+     PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions.
+     After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0 or the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
      PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown.
      Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
      PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
@@ -79,21 +75,15 @@ Get started
      The exact SDK package remains pinned to 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires runtime 3.0.5 or later on every build.
      CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 
-2. Choose an install channel:
+2. Install PodWin from the Microsoft Store:
 
-   * **Direct:** download optional unsigned Velopack Setup or Portable assets
-     from `GitHub Releases
-     <https://github.com/swigerb/PodWin/releases>`_. Setup and Portable assets
-     are published for x64 and Arm64. They are not Authenticode-signed, so
-     Windows SmartScreen may warn. Direct updates occur only after you choose
-     **Check for updates** in Settings and consent. The Store build is the
-     supported channel.
-   * **Store:** install PodWin from `Microsoft Store
-     <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_. It requires Windows 11
-     24H2 (build 26100) or later. The Store bundle contains native x64 and Arm64
-     packages. PodWin runs natively on both.
-     The Store command that works today is
+   * Open the `Microsoft Store listing
+     <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_ or run
      ``winget install --id 9P48Q1CXZ8KH --source msstore``.
+   * The Store manages updates. Earlier releases included optional unsigned Velopack
+     packages (Windows SmartScreen may warn). The current release workflow does
+     not produce those packages. See the
+     `installer lifecycle <docs/distribution/installer-lifecycle.rst>`_ for older installations.
 
 3. Open PodWin. It checks prerequisites and discovers sessions.
 4. Choose a session and select **Connect**. PodWin asks first, because reading

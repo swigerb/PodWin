@@ -24,6 +24,22 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(expected, RuntimePrerequisites.ParseWslVersion(text)?.ToString());
 
     [Theory]
+    [InlineData("3.1.0.0", 26300, "3.1.0", 1, true)]
+    [InlineData("3.1.0", 26300, "3.1.0.1", 1, false)]
+    [InlineData("3.1.1", 26300, "3.1.0", 0, false)]
+    [InlineData("3.1.0", 28000, "3.1.0", 0, false)]
+    public async Task StoreLoadDefersOnlyTheInstalledRuntimeCheck(
+        string client, int build, string runtime, int expectedProbes, bool expectedReady)
+    {
+        var context = new RuntimeCapabilityContext(client, null, "3.0.3", build, RuntimeArchitecture.X64, RuntimeChannel.Store);
+        var sdk = new FakeSdk { Version = runtime };
+        var report = await new RuntimePrerequisites(() => context, new FakeWsl(), sdk)
+            .CheckAsync(RuntimeOperation.LoadImage, default);
+        Assert.Equal(expectedProbes, sdk.Calls);
+        Assert.Equal(expectedReady, report.IsReady);
+    }
+
+    [Theory]
     [InlineData("2.9.2", PrerequisiteFailure.WslTooOld)]
     [InlineData("unknown", PrerequisiteFailure.WslVersionUnknown)]
     public async Task WslFeatureMinimumIsSeparateFromReviewedRuntime(string version, PrerequisiteFailure failure)

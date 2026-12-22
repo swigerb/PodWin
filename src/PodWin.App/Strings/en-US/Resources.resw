@@ -462,7 +462,7 @@
   <data name="ShellSettingsNotice.Title" xml:space="preserve"><value>Settings</value></data>
   <data name="RuntimeVersionNotice.Title" xml:space="preserve"><value>Newer than tested</value><comment>Title of the informational notice shown when the WSLc client or the Windows build is newer than the versions PodWin was tested with.</comment></data>
   <data name="RuntimeWindowsBuildNewerThanTestedMessage" xml:space="preserve"><value>PodWin has not been tested on Windows build {0}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment></data>
-  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve"><value>WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
+  <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve"><value>WSLc {0} is newer than 3.1.0, the latest version tested with PodWin. You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.</value><comment>{0} is the WSLc client version, for example 3.1.1. Keep WSLc, PodWin and the version numbers unchanged.</comment></data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve"><value>Discovery only</value></data>
   <data name="ShellDiscoveryNotice.Message" xml:space="preserve"><value>Discover checks WSLc without opening a session. No inventory has been read.</value></data>
   <data name="DiscoveryNoticeDiscover" xml:space="preserve"><value>Discover</value></data>
@@ -1010,20 +1010,20 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
-    <value>PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. Newer WSLc versions work.</value>
+    <value>PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions.</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
     <value>Qualified SDK routes</value>
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>After successful discovery, PodWin shows the informational "Newer than tested" notice for a WSLc client newer than 3.0.5 and for a Windows build from 26100 on that PodWin has not reviewed (reviewed builds are 26100, 26200, 26300 and 28000). It never blocks newer WSLc versions or newer Windows builds. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host and channel gates apply. PodWin runs on x64 and ARM64 PCs. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both Direct and Store builds can manage their PodWin-owned session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. The exact SDK package remains 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.</value>
+    <value>After successful discovery, PodWin shows the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed (reviewed builds are 26100, 26200, 26300 and 28000). It never blocks newer WSLc versions or newer Windows builds. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions, with the reason shown. Host and channel gates apply. PodWin runs on x64 and ARM64 PCs. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete. Both Direct and Store builds can manage their PodWin-owned session, pull images and use the Agent Sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running. PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes. The exact SDK package remains 3.0.3. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. CLI-route reads and image, network and volume removal need Windows 11 build 22621 or later, and WSLc client 3.0.3 or later.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Missing, malformed or older WSLc versions</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>Only missing, malformed or older-than-3.0.3 WSLc versions are refused, with the reason shown. Newer versions work.</value>
+    <value>PodWin explains why it can't use a WSLc client or runtime if the version is missing, malformed or older than 3.0.3.</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>System requirements</value>
@@ -2511,17 +2511,19 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>Inventory could not be refreshed, so it may not show the loaded images. Refresh inventory to check.</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>The image archive could not be loaded (error {0}).</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>Load canceled. Some images may already have been added.</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>Load canceled before WSLc confirmed the request.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Canceling… waiting for the load to stop.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>The session is busy with another operation. Try again when it finishes.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>The file or session changed after you confirmed. Nothing was loaded.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>Loading image archives is not available for this session.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>The archive is larger than the 16 GiB limit. Nothing was loaded.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin cannot load this file. Choose a regular archive file on a local drive.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choose a nonempty .tar file on a local drive. Network paths and links are not supported.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>The archive is damaged or unsupported. Use the flat .tar layout in the user guide: one Linux/amd64 image, one tag and one uncompressed layer.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin could not read this file. Check that it exists, is not in use, and that you can open it.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin could not delete the temporary copy of the archive. It is in PodWin's private cache folder and can be deleted manually.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory. Refresh to see current images.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>An image load may have changed this inventory — showing last-known snapshot from {0}. Refresh to update container states.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Last known snapshot: {0:g}. Refresh to include changes from the image load.</value></data>
-  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copying archive… {0} copied</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Preparing archive… {0} copied</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Loading images into the session…</value></data>
 </root>

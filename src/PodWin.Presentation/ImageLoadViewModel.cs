@@ -119,7 +119,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
     public static string FailureMessageKey(ImageLoadResult result) => result.Outcome switch
     {
         ImageLoadOutcome.Succeeded => "ImageLoadSucceeded",
-        ImageLoadOutcome.Canceled => "ImageLoadCanceled",
+        ImageLoadOutcome.Canceled => result.Dispatched ? "ImageLoadCanceled" : "ImageLoadCanceledBeforeDispatch",
         ImageLoadOutcome.Refused => result.Refusal switch
         {
             ImageLoadRefusal.OwnerBusy => "ImageLoadRefusedBusy",
@@ -133,7 +133,8 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings) : ObservableO
             ArchiveStageFailure.InvalidPath or ArchiveStageFailure.ReparsePoint or
                 ArchiveStageFailure.NotFile or ArchiveStageFailure.NotDisk => "ImageLoadSourceRejected",
             ArchiveStageFailure.TooLarge => "ImageLoadTooLarge",
-            ArchiveStageFailure.Canceled => "ImageLoadCanceled",
+            ArchiveStageFailure.UnsupportedFormat => "ImageLoadUnsupportedFormat",
+            ArchiveStageFailure.Canceled => "ImageLoadCanceledBeforeDispatch",
             _ => "ImageLoadFailed",
         },
     };

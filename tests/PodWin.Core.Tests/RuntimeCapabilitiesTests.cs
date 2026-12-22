@@ -839,7 +839,7 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void DirectAndStoreHaveIdenticalDecisionsForEveryOperationAndHostMatrixCell()
+    public void ChannelParityExceptForQualifiedStoreImageLoad()
     {
         RuntimeCapabilityContext[] directCells =
         [
@@ -858,6 +858,7 @@ public sealed class RuntimeCapabilitiesTests
             Known with { Architecture = RuntimeArchitecture.Arm64 },
             Known with { Architecture = RuntimeArchitecture.Unknown },
             Known with { ClientVersion = "3.0.6", InstalledRuntimeVersion = "3.0.6" },
+            Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" },
             Known with { InstalledRuntimeVersion = null, SdkPackageVersion = null }
         ];
 
@@ -868,6 +869,14 @@ public sealed class RuntimeCapabilitiesTests
             {
                 var directResult = RuntimeCapabilities.Evaluate(direct, operation);
                 var storeResult = RuntimeCapabilities.Evaluate(store, operation);
+                if (operation == RuntimeOperation.LoadImage && store.ClientVersion == "3.1.0")
+                {
+                    Assert.False(directResult.IsAvailable);
+                    Assert.Equal(RuntimeRoute.None, directResult.Route);
+                    Assert.True(storeResult.IsAvailable);
+                    Assert.Equal(RuntimeRoute.SdkOwner, storeResult.Route);
+                    continue;
+                }
                 Assert.Equal(directResult.Route, storeResult.Route);
                 Assert.Equal(directResult.IsAvailable, storeResult.IsAvailable);
                 Assert.Equal(directResult.UnavailableReasons, storeResult.UnavailableReasons);
@@ -1045,9 +1054,10 @@ public sealed class RuntimeCapabilitiesTests
     [Fact]
     public void IsNewerThanTestedIsInformationalOnly()
     {
-        foreach (var version in new[] { "3.0.5.1", "3.0.6", "3.1.0", "3.1.0.0", "4.0.0" })
+        foreach (var version in new[] { "3.1.0.1", "3.1.1", "3.2.0", "4.0.0" })
             Assert.True(RuntimeCapabilities.IsNewerThanTested(version));
-        foreach (var version in new string?[] { "3.0.3", "3.0.4", "3.0.5", "3.0.5.0", "3.0.2", "invalid", null })
+        foreach (var version in new string?[] { "3.0.2", "3.0.3", "3.0.4", "3.0.5", "3.0.5.0",
+                     "3.0.5.1", "3.0.6", "3.1.0", "3.1.0.0", "3.1.1-preview", "invalid", null })
             Assert.False(RuntimeCapabilities.IsNewerThanTested(version));
     }
 
@@ -1080,7 +1090,14 @@ public sealed class RuntimeCapabilitiesTests
     }
 
     [Fact]
-    public void CapabilityAvailabilityIsMonotonicInVersion()
+    public void StoreCapabilityAvailabilityIsMonotonicExceptForExactImageLoadQualification() =>
+        AssertVersionGrid(RuntimeChannel.Store);
+
+    [Fact]
+    public void DirectCapabilityAvailabilityIsMonotonic() =>
+        AssertVersionGrid(RuntimeChannel.Direct);
+
+    private static void AssertVersionGrid(RuntimeChannel channel)
     {
         string[] versionGrid =
             ["3.0.2", "3.0.3", "3.0.4", "3.0.5", "3.0.5.1", "3.0.6",
@@ -1094,7 +1111,6 @@ public sealed class RuntimeCapabilitiesTests
         string[] axes = ["client", "runtime", "both"];
 
         foreach (var build in builds)
-        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
         foreach (var operation in Enum.GetValues<RuntimeOperation>())
         {
             var entryPoints = new List<(string Name, Func<RuntimeCapabilityContext, RuntimeCapability>)>
@@ -1122,7 +1138,12 @@ public sealed class RuntimeCapabilitiesTests
                 foreach (var left in results)
                 foreach (var right in results.Where(right => right.Version >= left.Version))
                 {
-                    if (left.Result.IsAvailable)
+                    if (operation == RuntimeOperation.LoadImage)
+                    {
+                        Assert.Equal(build == 26300 && channel == RuntimeChannel.Store && axis == "both" &&
+                            left.Version == new Version(3, 1, 0, 0), left.Result.IsAvailable);
+                    }
+                    else if (left.Result.IsAvailable)
                         Assert.True(right.Result.IsAvailable,
                             $"{operation} {entryPoint.Name} build {build} channel {channel} axis {axis} {left.Text} -> {right.Text}");
                     if (left.Version == right.Version)
@@ -1135,26 +1156,22 @@ public sealed class RuntimeCapabilitiesTests
         }
 
         foreach (var build in builds)
-        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
         foreach (var operation in Enum.GetValues<RuntimeOperation>())
             Assert.False(RuntimeCapabilities.Evaluate(Known with
             {
                 ClientVersion = "3.0.2", InstalledRuntimeVersion = "3.0.2",
                 WindowsBuild = build, Channel = channel
             }, operation).IsAvailable, $"{operation} {build} {channel} is below the floor.");
-        foreach (var channel in new[] { RuntimeChannel.Direct, RuntimeChannel.Store })
+        Assert.True(RuntimeCapabilities.Evaluate(Known with
         {
-            Assert.True(RuntimeCapabilities.Evaluate(Known with
-            {
-                ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
-                WindowsBuild = 26300, Channel = channel
-            }, RuntimeOperation.Discover).IsAvailable);
-            Assert.True(RuntimeCapabilities.Evaluate(Known with
-            {
-                ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
-                WindowsBuild = 26100, Channel = channel
-            }, RuntimeOperation.PullImage).IsAvailable);
-        }
+            ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
+            WindowsBuild = 26300, Channel = channel
+        }, RuntimeOperation.Discover).IsAvailable);
+        Assert.True(RuntimeCapabilities.Evaluate(Known with
+        {
+            ClientVersion = "10.2.7", InstalledRuntimeVersion = "10.2.7",
+            WindowsBuild = 26100, Channel = channel
+        }, RuntimeOperation.PullImage).IsAvailable);
     }
 
     private static Version NormalizeForTest(string value)

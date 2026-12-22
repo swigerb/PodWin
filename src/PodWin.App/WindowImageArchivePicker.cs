@@ -1,5 +1,6 @@
 using Microsoft.UI;
 using Microsoft.Windows.Storage.Pickers;
+using PodWin.Core;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -15,8 +16,12 @@ internal sealed class WindowImageArchivePicker(Func<WindowId> windowId) : IImage
         PickFileResult? result = await picker.PickSingleFileAsync();
         if (string.IsNullOrEmpty(result?.Path))
             return null;
-        // Only the name and size reach the UI; the file is not opened here.
+        cancellationToken.ThrowIfCancellationRequested();
+        // Reject shares before asking the file system for size. Only metadata is needed for consent.
+        if (!StoreImageLoadStaging.IsLocalTarPath(result.Path))
+            return new ImageArchivePick("", "", 0);
         var info = new FileInfo(result.Path);
-        return new ImageArchivePick(result.Path, info.Name, info.Exists ? info.Length : 0);
+        return new ImageArchivePick(result.Path, info.Name,
+            info.Exists && !info.Attributes.HasFlag(FileAttributes.ReparsePoint) ? info.Length : 0);
     }
 }

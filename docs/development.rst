@@ -15,9 +15,9 @@ the one the build ships. The .NET 11
 runtime and Microsoft.Extensions 11 dependencies do not widen native WSLc,
 Store, or ARM64 qualification. See the `official .NET 11.0 release notes
 <https://github.com/dotnet/core/blob/main/release-notes/11.0/11.0.0/11.0.0.md>`_.
-PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5.
+PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
 PodWin does not block newer WSLc versions. After successful discovery, PodWin shows
-the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5; it never blocks.
+the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0; it never blocks.
 PodWin shows the same notice, with a separate Windows-build sentence, when the Windows build is 26100 or later and not one of the reviewed builds (26100, 26200, 26300 and 28000); it never blocks.
 PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and runtime versions,
 with the reason shown. Host and Direct/Store channel gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
@@ -1044,12 +1044,21 @@ The SDK cancellation source evidence is microsoft/WSL commit
 and ``Helpers.h``: `commit 42efa52 <https://github.com/microsoft/WSL/commit/42efa52b4cb21c10c9fb05b9e26d53d72e80c2d0>`_.
 SDK 3.0.3 does not establish prompt remote cancellation.
 
-Saved-image Load has no production route. The qualification target is a
-specifically confirmed local ``docker save`` tar for the connected, running
-PodWin-owned session. The Store adapter uses a private staging tree under
-``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It must
-not repair an unexpected cache or create anything before consent. Synthetic
-Load tests do not replace disposable Store x64 WSLc qualification.
+Saved-image Load is a separate Store SDK-owner operation. It requires native
+x64, Windows build 26300, SDK 3.0.3 and both WSLc versions at 3.1.0 or 3.1.0.0.
+Discovery controls visibility. The SDK adapter checks the versions again and
+rechecks the exact running owner immediately before dispatch. The owner and
+the private archive lease stay held through native settlement, even on cancel.
+
+Only after confirmation, the adapter stages the local file under
+``LocalCacheFolder\cache\ImageLoadStaging``, not the settings folder. It checks
+the three-member Docker-save layout in the user guide without extracting files.
+The manifest (at most 64 KiB) must reference the SHA-256-named image config
+(at most 1 MiB) and the single uncompressed layer. The config must identify
+Linux/amd64 and its root filesystem digest must match the layer. Only plain
+USTAR regular files and directories are supported in the layer (at most 32,768
+entries). A format check is not a trust check. New formats, hosts or runtime
+versions need separate disposable qualification before enabling them.
 
 Networks
 ~~~~~~~~

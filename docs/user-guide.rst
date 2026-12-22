@@ -29,7 +29,9 @@ Getting started
   `official WSLc setup guide
   <https://learn.microsoft.com/windows/wsl/wsl-container>`_ for prerequisites. PodWin
   does not bundle, install, or update WSL or WSLc, and it does not elevate permissions.
-* **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later and has tested WSLc 3.0.3 through 3.0.5. PodWin does not block newer WSLc versions, and successful discovery shows the informational "Newer than tested" notice when the WSLc client is newer than 3.0.5, and the same notice with a Windows-build sentence when the Windows build is 26100 or later and not reviewed (26100, 26200, 26300 or 28000). Neither notice blocks anything.
+* **Supported WSLc clients:** PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.
+  PodWin does not block newer WSLc versions. After successful discovery, you see the informational "Newer than tested" notice when the WSLc client is newer than 3.1.0.
+  A separate message appears in the same notice for Windows builds at or above 26100 outside the reviewed set (26100, 26200, 26300 and 28000).
 * **Qualified WSLc versions:** PodWin can discover sessions, read inventory, inspect container and image details, follow bounded container logs, read network and volume data, and manage a PodWin-owned session on qualified hosts in both Direct and Store builds. PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
 * **PodWin-owned sessions and SDK routes:** Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route. Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.
 * **Ordinary container actions:** Ordinary container actions use the SDK-owner route and keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package 3.0.3, and the installed-runtime floor.
@@ -399,7 +401,45 @@ changed.
 
 **Cancel pull** (Alt+X) is disabled after one request. The pull continues until the native
 operation settles. Partial layers, or even a completed image, may remain, so refresh
-inventory before you retry. Image removal and registry sign-in are not available.
+inventory before you retry. Registry sign-in is not available.
+
+Load a saved image
+~~~~~~~~~~~~~~~~~~
+
+**Load archive…** is available in the Microsoft Store app on native x64 PCs with
+Windows 11 build 26300 and WSLc client and runtime 3.1.0 (including 3.1.0.0).
+Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
+your running PodWin-owned session. If needed, use **Check state** to confirm it
+is running. An external session cannot receive a load.
+
+In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
+Check the file name, size and destination session before selecting **Load**.
+Canceling the picker or declining the confirmation does not read the archive
+contents. After confirmation, PodWin copies the file to a private cache, checks
+the copy and asks WSLc to load it. Allow disk space for both the temporary copy
+and the image. A load can add or replace a tag. PodWin deletes the copy after
+the operation finishes and warns you if cleanup fails.
+
+Ask the sender for a Docker-save-style archive with one Linux/amd64 image, one
+explicit repository tag and one uncompressed layer. The tested layout is the
+flat, uncompressed USTAR format written by go-containerregistry v0.22.1:
+``manifest.json`` (up to 64 KiB), ``sha256:<config hash>`` (up to 1 MiB)
+and ``<layer hash>.tar``. Both hashes are SHA-256. The 16 GiB picker limit
+does not override USTAR's limit of less than 8 GiB per member. The layer
+must contain ordinary files and may include directories, up to 32,768 entries.
+Use relative paths without ``./`` or ``../`` components. Links, extended
+tar headers (PAX or GNU), compression and network paths are not supported.
+
+Do not assume a file produced by ``docker save`` or ``podman save`` will work.
+Per-layer folders, OCI layouts and root filesystem exports do not qualify.
+Load does not contact a registry, pull or run an image, or guarantee offline
+access to that image in a separate sandbox.
+
+**Cancel load** requests a stop, not a rollback. Once WSLc starts the load,
+even a failed or canceled load can leave changes. PodWin waits for WSLc and
+refreshes the inventory if the same session is still connected and running.
+It reports new or changed tags when it can compare the two inventories. If
+the refresh fails, use **Refresh** and check the tags before retrying.
 
 Try an image in a sandbox
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -930,9 +970,9 @@ Limits
   in-use volumes, force removal, pruning, and VHDX or disk reclamation are
   unavailable. Networks support separately gated reads and exact-name-confirmed
   Delete for unused, non-reserved networks with WSLc CLI 3.0.3 or later.
-* WSLc 3.0.3 or later is supported; 3.0.3 through 3.0.5 has been tested. PodWin
-  does not block newer WSLc versions or newer Windows builds and shows an informational notice after
-  successful discovery when the WSLc client is newer than 3.0.5 or the Windows build is 26100 or later and not reviewed.
+* WSLc 3.1.0 is the latest version tested with PodWin. PodWin does not block newer
+  WSLc versions or newer Windows builds. After successful discovery, a notice appears
+  when the WSLc client is newer than 3.1.0 or the Windows build is 26100 or later and not reviewed.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

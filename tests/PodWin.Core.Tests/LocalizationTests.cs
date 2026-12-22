@@ -2820,11 +2820,30 @@ public sealed class LocalizationTests
     {
         Assert.Equal("Newer than tested", resources["RuntimeVersionNotice.Title"]);
         Assert.Equal(
-            "WSLc {0} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
+            "WSLc {0} is newer than 3.1.0, the latest version tested with PodWin. You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
             resources["RuntimeVersionNewerThanTestedMessage"]);
         Assert.Equal(
             "PodWin has not been tested on Windows build {0}. You can keep using PodWin, but some features may behave differently. If something doesn't work as expected, check for a PodWin update.",
             resources["RuntimeWindowsBuildNewerThanTestedMessage"]);
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void ClientVersionNoticeAndAboutAgreeOnLatestTestedClient(string locale)
+    {
+        var values = ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var message = string.Format(CultureInfo.InvariantCulture,
+            values["RuntimeVersionNewerThanTestedMessage"], "3.1.1");
+        Assert.Contains("WSLc 3.1.1", message, StringComparison.Ordinal);
+        Assert.Contains("3.1.0", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("3.0.5", message, StringComparison.Ordinal);
+        Assert.Contains("3.1.0", values["AboutNotesSupportedBody.Text"], StringComparison.Ordinal);
+        Assert.Contains("3.1.0", values["AboutNotesQualifiedBody.Text"], StringComparison.Ordinal);
     }
 
     [Theory]

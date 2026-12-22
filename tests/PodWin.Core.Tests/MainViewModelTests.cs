@@ -190,9 +190,11 @@ public sealed class MainViewModelTests
     }
 
     [Theory]
-    [InlineData("3.1.0")]
-    [InlineData("3.1.0.0")]
-    public async Task ReportedStoreHostOnWslc310IsReadyMeetsBaselineAndOpensTheNotice(string clientVersion)
+    [InlineData("3.1.0", false)]
+    [InlineData("3.1.0.0", false)]
+    [InlineData("3.1.0.1", true)]
+    [InlineData("3.1.1", true)]
+    public async Task StoreDiscoveryOnlyNotifiesForClientsNewerThan310(string clientVersion, bool notify)
     {
         var wsl = new FakeRunner(_ => Task.FromResult(
             new CommandResult(0, "WSL version: 3.1.0.0\r\nKernel version: 6.6.0", "")));
@@ -216,10 +218,10 @@ public sealed class MainViewModelTests
         await model.DiscoverCommand.ExecuteAsync(null);
 
         Assert.True(model.Environment!.MeetsBaseline);
-        Assert.True(model.IsRuntimeVersionNoticeOpen);
-        Assert.Equal(
-            $"WSLc {clientVersion} is newer than the versions PodWin was tested with (3.0.3 through 3.0.5). You can keep using PodWin. If something doesn't work as expected, check for a PodWin update.",
-            model.RuntimeVersionNoticeMessage);
+        Assert.Equal(notify, model.IsRuntimeVersionNoticeOpen);
+        Assert.Equal(notify
+            ? $"WSLc {clientVersion} is newer than 3.1.0, the latest version tested with PodWin. You can keep using PodWin. If something doesn't work as expected, check for a PodWin update."
+            : "", model.RuntimeVersionNoticeMessage);
         Assert.Equal("Choose an existing session", model.Discovery.Title);
         Assert.False(model.Discovery.IsError);
         Assert.Equal(DiscoveryNotice.FromEnvironment(LocalizationTests.English, parsed), model.Discovery);
@@ -229,9 +231,10 @@ public sealed class MainViewModelTests
     [InlineData("3.0.3")]
     [InlineData("3.0.4")]
     [InlineData("3.0.5")]
-    public async Task TestedClientDoesNotOpenTheNotice(string version)
+    [InlineData("3.1.0")]
+    public async Task TestedClientDoesNotOpenTheNoticeEvenWithANewerSessionManager(string version)
     {
-        var json = $$$"""{"Client":{"Version":"{{{version}}}"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var json = $$$"""{"Client":{"Version":"{{{version}}}"},"Server":{"SessionManagerVersion":"3.1.1","Sessions":[]}}""";
         var model = new MainViewModel(
             new(new FakeRunner(_ => Task.FromResult(new CommandResult(0, json, "")))),
             new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites());
@@ -244,7 +247,7 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task NoticeIsClearedOnRediscoveryAndNeverSetOnFailure()
     {
-        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var newer = """{"Client":{"Version":"3.1.1"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
         var responses = new Queue<CommandResult>([new(0, newer, ""), new(0, "not json", "")]);
         var model = new MainViewModel(
             new(new FakeRunner(_ => Task.FromResult(responses.Dequeue()))),
@@ -283,7 +286,7 @@ public sealed class MainViewModelTests
     [InlineData(null, false)]
     public async Task WindowsBuildNoticeShowsOnlyForUnreviewedBuildsAtOrAbove26100(int? build, bool shown)
     {
-        var json = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
+        var json = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
         var model = new MainViewModel(
             new(new FakeRunner(_ => Task.FromResult(new CommandResult(0, json, "")))),
             new RecordingLogger(), LocalizationTests.English, new FakeRuntimePrerequisites(),
@@ -301,9 +304,9 @@ public sealed class MainViewModelTests
     [Fact]
     public async Task WindowsBuildAndClientVersionNoticesShowTogetherAndClearOnRediscovery()
     {
-        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
-        var older = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
-        var responses = new Queue<CommandResult>([new(0, newer, ""), new(0, older, "")]);
+        var newer = """{"Client":{"Version":"3.1.1"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var tested = """{"Client":{"Version":"3.1.0.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var responses = new Queue<CommandResult>([new(0, newer, ""), new(0, tested, "")]);
         int? build = 28100;
         var model = new MainViewModel(
             new(new FakeRunner(_ => Task.FromResult(responses.Dequeue()))),
@@ -313,18 +316,19 @@ public sealed class MainViewModelTests
         await model.DiscoverCommand.ExecuteAsync(null);
 
         Assert.True(model.IsRuntimeVersionNoticeOpen);
-        Assert.Contains("WSLc 3.1.0 is newer than the versions PodWin was tested with", model.RuntimeVersionNoticeMessage);
+        Assert.Contains("WSLc 3.1.1 is newer than 3.1.0", model.RuntimeVersionNoticeMessage);
         Assert.Contains("PodWin has not been tested on Windows build 28100.", model.RuntimeVersionNoticeMessage);
 
         build = 26300;
         await model.DiscoverCommand.ExecuteAsync(null);
         Assert.False(model.IsRuntimeVersionNoticeOpen);
+        Assert.Empty(model.RuntimeVersionNoticeMessage);
     }
 
     [Fact]
     public async Task WindowsBuildNoticeAloneReplacesAClientNoticeOnRediscoveryAndOrderIsClientThenBuild()
     {
-        var newer = """{"Client":{"Version":"3.1.0"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
+        var newer = """{"Client":{"Version":"3.1.1"},"Server":{"SessionManagerVersion":"3.1.0","Sessions":[]}}""";
         var older = """{"Client":{"Version":"3.0.5"},"Server":{"SessionManagerVersion":"3.0.5","Sessions":[]}}""";
         var responses = new Queue<CommandResult>([new(0, older, ""), new(0, newer, ""), new(0, newer, "")]);
         int? build = 28100;
@@ -341,14 +345,14 @@ public sealed class MainViewModelTests
         build = 26300;
         await model.DiscoverCommand.ExecuteAsync(null);
         Assert.True(model.IsRuntimeVersionNoticeOpen);
-        Assert.StartsWith("WSLc 3.1.0 is newer", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
+        Assert.StartsWith("WSLc 3.1.1 is newer", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("Windows build", model.RuntimeVersionNoticeMessage, StringComparison.Ordinal);
 
         build = 28100;
         await model.DiscoverCommand.ExecuteAsync(null);
         var message = model.RuntimeVersionNoticeMessage;
-        Assert.True(message.IndexOf("WSLc 3.1.0", StringComparison.Ordinal) <
-            message.IndexOf("Windows build 28100", StringComparison.Ordinal));
+        Assert.StartsWith("WSLc 3.1.1 is newer", message, StringComparison.Ordinal);
+        Assert.Contains("Windows build 28100", message, StringComparison.Ordinal);
     }
 
     [Fact]

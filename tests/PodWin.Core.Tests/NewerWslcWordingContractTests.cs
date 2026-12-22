@@ -32,7 +32,7 @@ public sealed class NewerWslcWordingContractTests
         ("store-submission/ja-JP.md", "新しいWSLcバージョンは動作します", "新しいWSLcバージョンはブロックされません"),
     ];
 
-    // Only the English title is packaged; localized drafts must not quote an unpackaged translation.
+    // Store listings describe the notice without quoting a localized title.
     private static readonly (string File, string QuotedTitle)[] unpackagedTitles =
     [
         ("store-submission/de-DE.md", "„Neuer als getestet“"),
@@ -44,6 +44,7 @@ public sealed class NewerWslcWordingContractTests
     [Fact]
     public void NewerWslcWordingIsAcceptingAndNamesBothNoticeTriggers()
     {
+        const string trigger = "when the WSLc client is newer than 3.1.0";
         foreach (var file in englishFiles)
         {
             var text = Flat(SourceTree.Read(file));
@@ -51,11 +52,10 @@ public sealed class NewerWslcWordingContractTests
             Assert.DoesNotContain("client and runtime versions work", text, StringComparison.OrdinalIgnoreCase);
             Assert.True(text.Contains("does not block newer WSLc versions", StringComparison.Ordinal),
                 $"{file} must say PodWin does not block newer WSLc versions.");
-            Assert.True(text.Contains("when the WSLc client is newer than 3.0.5", StringComparison.Ordinal),
+            Assert.True(text.Contains(trigger, StringComparison.Ordinal),
                 $"{file} must say the notice is shown for a newer WSLc client.");
             if (file == "docs/user-guide.rst")
-                Assert.True(Regex.Count(text,
-                    @"when the WSLc client is newer than 3\.0\.5") >= 2,
+                Assert.True(Regex.Count(text, Regex.Escape(trigger)) >= 2,
                     "The user guide must name the notice trigger at required sections.");
             Assert.DoesNotMatch(noticeNamesRuntimeGuard, text);
             Assert.DoesNotMatch(overclaimGuard, text);
@@ -85,14 +85,10 @@ public sealed class NewerWslcWordingContractTests
                         $"{file} must not quote a localized notice title or span containing WSLc.");
             }
         }
-
-        var userGuide = Flat(SourceTree.Read("docs/user-guide.rst"));
-        Assert.True(Regex.Count(userGuide, @"when the WSLc client is newer than 3\.0\.5") >= 2,
-            "Removing one user-guide notice trigger must fail.");
     }
 
     [Theory]
-    [InlineData("The WSLc client is newer than 3.0.5.", false, false, false)]
+    [InlineData("The WSLc client is newer than 3.1.0.", false, false, false)]
     [InlineData("The notice applies when the runtime or session manager is newer.", false, true, false)]
     [InlineData("Newer runtime versions are supported.", true, false, false)]
     [InlineData("A quoted span says 「newer WSLc support」", false, false, true)]

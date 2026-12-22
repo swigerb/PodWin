@@ -1303,8 +1303,8 @@
     <comment>{0} is the Windows build number, for example 28100. Keep PodWin and the number unchanged.</comment>
   </data>
   <data name="RuntimeVersionNewerThanTestedMessage" xml:space="preserve">
-    <value>WSLc {0} est plus récent que les versions avec lesquelles PodWin a été testé (3.0.3 à 3.0.5). Vous pouvez continuer à utiliser PodWin. Si quelque chose ne fonctionne pas comme prévu, recherchez une mise à jour de PodWin.</value>
-    <comment>{0} is the WSLc client version, for example 3.1.0. Keep WSLc, PodWin and the version numbers unchanged.</comment>
+    <value>WSLc {0} est plus récent que la dernière version testée avec PodWin (3.1.0). Vous pouvez continuer à utiliser PodWin. Si quelque chose ne fonctionne pas comme prévu, recherchez une mise à jour de PodWin.</value>
+    <comment>{0} is the WSLc client version, for example 3.1.1. Keep WSLc, PodWin and the version numbers unchanged.</comment>
   </data>
   <data name="ShellDiscoveryNotice.Title" xml:space="preserve">
     <value>Découverte uniquement</value>
@@ -2779,20 +2779,20 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title; version numbers must stay unchanged.</comment>
   </data>
   <data name="AboutNotesSupportedBody.Text" xml:space="preserve">
-    <value>PodWin nécessite WSLc 3.0.3 ou ultérieur et a été testé avec WSLc 3.0.3 à 3.0.5. Les versions WSLc plus récentes fonctionnent.</value>
+    <value>PodWin nécessite WSLc 3.0.3 ou une version ultérieure. Versions testées : 3.0.3, 3.0.4, 3.0.5 et 3.1.0. Les versions WSLc plus récentes ne sont pas bloquées.</value>
   </data>
   <data name="AboutNotesQualifiedHeader.Text" xml:space="preserve">
     <value>Routes SDK prises en charge</value>
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.0.5 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. Les builds Direct et Store peuvent gérer la session détenue par PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge dans les deux builds après confirmation que cette session détenue par le canal est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent Windows 11 build 22621 ou ultérieur et le client WSLc 3.0.3 ou ultérieur.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. Les builds Direct et Store peuvent gérer la session détenue par PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge dans les deux builds après confirmation que cette session détenue par le canal est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent Windows 11 build 22621 ou ultérieur et le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versions WSLc absentes, mal formées ou anciennes</value>
   </data>
   <data name="AboutNotesUnsupportedBody.Text" xml:space="preserve">
-    <value>Seules les versions WSLc absentes, mal formées ou antérieures à 3.0.3 sont refusées par PodWin, avec le motif affiché. Les versions plus récentes fonctionnent.</value>
+    <value>PodWin explique pourquoi il ne peut pas utiliser le client ou le runtime WSLc si la version est absente, mal formée ou antérieure à 3.0.3.</value>
   </data>
   <data name="AboutNotesArchitectureHeader.Text" xml:space="preserve">
     <value>Configuration système requise</value>
@@ -5963,17 +5963,19 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ImageLoadRefreshFailed" xml:space="preserve"><value>L’inventaire n’a pas pu être actualisé et peut ne pas afficher les images chargées. Actualisez l’inventaire pour vérifier.</value></data>
   <data name="ImageLoadFailed" xml:space="preserve"><value>Impossible de charger l’archive d’images (erreur {0}).</value></data>
   <data name="ImageLoadCanceled" xml:space="preserve"><value>Chargement annulé. Certaines images ont peut-être déjà été ajoutées.</value></data>
+  <data name="ImageLoadCanceledBeforeDispatch" xml:space="preserve"><value>Le chargement a été annulé avant que WSLc ne confirme la demande.</value></data>
   <data name="ImageLoadCanceling" xml:space="preserve"><value>Annulation… attente de l’arrêt du chargement.</value></data>
   <data name="ImageLoadRefusedBusy" xml:space="preserve"><value>La session est occupée par une autre opération. Réessayez lorsqu’elle sera terminée.</value></data>
   <data name="ImageLoadRefusedStale" xml:space="preserve"><value>Le fichier ou la session a changé après votre confirmation. Rien n’a été chargé.</value></data>
   <data name="ImageLoadUnavailable" xml:space="preserve"><value>Le chargement d’archives d’images n’est pas disponible pour cette session.</value></data>
   <data name="ImageLoadTooLarge" xml:space="preserve"><value>L’archive dépasse la limite de 16 Gio. Rien n’a été chargé.</value></data>
-  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>PodWin ne peut pas charger ce fichier. Choisissez un fichier d’archive ordinaire sur un lecteur local.</value></data>
+  <data name="ImageLoadSourceRejected" xml:space="preserve"><value>Choisissez un fichier .tar non vide sur un lecteur local. Les chemins réseau et les liens ne sont pas pris en charge.</value></data>
+  <data name="ImageLoadUnsupportedFormat" xml:space="preserve"><value>L’archive est endommagée ou incompatible. Utilisez la structure .tar sans sous-dossiers décrite dans le guide de l’utilisateur : une image Linux/amd64, une balise et une couche non compressée.</value></data>
   <data name="ImageLoadSourceUnreadable" xml:space="preserve"><value>PodWin n’a pas pu lire ce fichier. Vérifiez qu’il existe, qu’il n’est pas utilisé et que vous pouvez l’ouvrir.</value></data>
   <data name="ImageLoadCleanupFailed" xml:space="preserve"><value>PodWin n’a pas pu supprimer la copie temporaire de l’archive. Elle se trouve dans le dossier de cache privé de PodWin et peut être supprimée manuellement.</value></data>
   <data name="ImagesStaleAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Actualisez pour voir les images actuelles.</value></data>
   <data name="ContainersStaleSnapshotAfterLoad" xml:space="preserve"><value>Un chargement d’images a peut-être modifié cet inventaire. Affichage du dernier instantané connu de {0}. Actualisez pour mettre à jour les états des conteneurs.</value></data>
   <data name="ShellSnapshotStaleAfterLoad" xml:space="preserve"><value>Dernier instantané connu : {0:g}. Actualisez pour inclure les modifications liées au chargement d’images.</value></data>
-  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Copie de l’archive… {0} copiés</value></data>
+  <data name="ImageLoadProgressCopying" xml:space="preserve"><value>Préparation de l’archive… {0} copiés</value></data>
   <data name="ImageLoadProgressLoading" xml:space="preserve"><value>Chargement des images dans la session…</value></data>
 </root>
