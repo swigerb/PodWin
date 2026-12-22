@@ -7,7 +7,9 @@ param(
     [string]$SubmissionDirectory,
 
     [Parameter(Mandatory)]
-    [string]$OutputPath
+    [string]$OutputPath,
+
+    [string[]]$RequiredLocales
 )
 
 $ErrorActionPreference = 'Stop'
@@ -247,6 +249,7 @@ for ($recordIndex = 1; $recordIndex -lt $records.Count; $recordIndex++) {
 
 $localeFiles = @(Get-ChildItem -LiteralPath $SubmissionDirectory -File -Filter '*.md')
 $columnContent = @{}
+$resolvedLocales = @()
 for ($columnIndex = 4; $columnIndex -lt $header.Count; $columnIndex++) {
     $column = $header[$columnIndex].Value
     $normalized = $column.ToLowerInvariant()
@@ -259,7 +262,11 @@ for ($columnIndex = 4; $columnIndex -lt $header.Count; $columnIndex++) {
         throw "Store listing language column '$column' must match exactly one file in $SubmissionDirectory; found $($matches.Count). Add the language in Partner Center before exporting."
     }
 
+    $resolvedLocales += $matches[0].BaseName
     $columnContent[$columnIndex] = Get-LanguageContent -Path $matches[0].FullName
+}
+if ($RequiredLocales -and (Compare-Object $RequiredLocales $resolvedLocales)) {
+    throw "Export exactly one column for each Store listing: $($RequiredLocales -join ', ')."
 }
 
 $expectedRows = @(

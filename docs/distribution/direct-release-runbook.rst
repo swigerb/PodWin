@@ -1,10 +1,12 @@
-Unsigned Velopack GitHub release
+Earlier unsigned GitHub releases
 ================================
 
-This runbook prepares optional unsigned Velopack Setup and Portable assets for
-x64 and ARM64 on GitHub Releases. Every release, tag, visibility, and Store
-submission action is owner-only. No agent performs those actions. The
-Microsoft Store remains the supported public channel.
+.. warning::
+
+   Historical reference only. Do not use the old commands below for a new
+   release. ``release.yml`` now builds only Store files and does not provide
+   a Direct update. Use `the Store release runbook <release-runbook.rst>`_.
+   Tags, publication and Store submission are owner-only.
 
 Choose the public host
 ----------------------
@@ -16,7 +18,7 @@ then publish the GitHub release and assets at:
 
 ``https://github.com/swigerb/PodWin/releases/download/v<version>/<asset>``
 
-For ``release.yml``, ``PODWIN_UPDATE_REPOSITORY_URL`` defaults to
+In the former release workflow, ``PODWIN_UPDATE_REPOSITORY_URL`` defaulted to
 ``https://github.com/swigerb/PodWin``. Do not override it for a release without
 a separate owner decision and reviewed build evidence. Repository URLs require
 the exact ``https://github.com/<owner>/<repo>`` form. Builds reject other
@@ -32,16 +34,15 @@ from the reStructuredText documentation under ``docs``. The tagged commit must
 contain that exact version file and it must not be empty. The release workflow
 fails clearly when either check fails.
 
-``release.yml`` copies the curated file without rewriting it to the Velopack
-release-notes input, so the per-RID notes artifacts and Direct package metadata
-match the checked-in text. The draft job reuses that text and appends the
+The former workflow also used these notes as the Velopack release-notes
+input. The Store draft job reads the tagged text directly and appends the
 generated Store package validation evidence.
 
 Update-manifest signing and SmartScreen
 ---------------------------------------
 
-Update-manifest signing is mandatory. ``sign-update-manifests`` uses the protected
-``direct-release`` environment and signs one whole-package manifest per
+Update-manifest signing was mandatory. ``sign-update-manifests`` used the protected
+``direct-release`` environment and signed one whole-package manifest per
 architecture with the pinned P-256 trust authority. Only public keys are stored
 in this repository.
 
@@ -74,7 +75,7 @@ Run these owner-only commands from PowerShell after the source commit is on
 
 .. code-block:: powershell
 
-   $version = '1.6.0'
+   $version = '<historical-version>'
    $root = Join-Path (Get-Location).Path "artifacts\release-$version"
    @(
        Get-Content "$root\release-notes-win-x64.md"
@@ -111,22 +112,6 @@ Review the draft, verify all asset names in the GitHub UI, and confirm that the
 pasted ``SHA256SUMS`` block contains the two ``Setup.exe`` and two full-package
 hashes before publishing the release.
 
-Tag-driven alternative
-----------------------
-
-The owner can also use ``.github\workflows\release.yml``. Create and push the
-version tag on the reviewed ``main`` commit. The workflow derives the version
-from the tag, passes the optional
-``PODWIN_UPDATE_REPOSITORY_URL`` variable, builds both RIDs, runs vpk 1.2.161,
-checks ``PodWin.pri``, writes per-RID ``SHA256SUMS``, signs and re-verifies both
-channel manifests, and creates one draft release. It never publishes.
-
-Review the draft, its checksums, signed manifests, notes, provenance state, and
-both architectures. The draft body starts with ``release-notes\<version>.md``
-and then contains the generated Store package validation block. Then publish it
-manually in the GitHub UI. Do not rerun or upload over an already-published
-release.
-
 Verify the download and updater
 -------------------------------
 
@@ -135,7 +120,7 @@ hash:
 
 .. code-block:: powershell
 
-   $version = '1.6.0'
+   $version = '<historical-version>'
    $repository = (Get-Location).Path
    $download = Join-Path (Get-Location).Path "artifacts\download-$version"
    New-Item -ItemType Directory -Force $download | Out-Null
@@ -176,19 +161,13 @@ Install the supported Microsoft Store build through the Store source:
 
 ``winget search PodWin --source msstore`` lists ``PodWin 9P48Q1CXZ8KH``, and
 ``winget show --id 9P48Q1CXZ8KH --source msstore`` shows publisher MightyB.
-This route serves the current Store-certified version. The optional unsigned
-Velopack ``Setup.exe`` and Portable assets for x64 and ARM64 are available
-separately on GitHub Releases; Windows SmartScreen may warn.
+This route serves the current Store-certified version.
 
 Microsoft Store 1.6.0
 ----------------------
 
-The Store remains a separate channel and its 1.0.0 listing is already live
-under Store ID ``9P48Q1CXZ8KH``. The next submission uses ``1.6.0.0`` in
-``Package.appxmanifest`` and a product ``Version`` of ``1.6.0``. Build x64 and
-ARM64 Store packages, gate them, rerun WACK on the final package architectures,
-bundle and wrap them as ``PodWin.msixupload``, and follow
-``store-submission-runbook.rst``. In Partner Center, create the 1.6.0 submission,
-replace the package, review the listing and release notes, and submit manually.
-Microsoft signs the Store package after certification, separately from Direct
-update-manifest signing.
+The submission for Store ID ``9P48Q1CXZ8KH`` uses ``1.6.0.0`` in
+``Package.appxmanifest`` and a product ``Version`` of ``1.6.0``. Use only
+the ``PodWin.msixupload`` release asset whose two packages passed WACK in
+that release run. Follow ``store-submission-runbook.rst``. Microsoft signs
+the Store package after certification.

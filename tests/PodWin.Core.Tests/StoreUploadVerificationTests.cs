@@ -8,6 +8,20 @@ namespace PodWin.Core.Tests;
 public sealed class StoreUploadVerificationTests
 {
     [Fact]
+    public async Task ReleaseCheckRehearsesTheOwnerHandoffWithoutLiveServices()
+    {
+        using var fixture = UploadFixture.Create();
+        var result = await fixture.RunScriptAsync(
+            Path.Combine(SourceTree.Root(), "tests", "PodWin.Core.Tests", "StoreReleaseCheck.Tests.ps1"),
+            ["-FixtureRoot", Path.GetDirectoryName(fixture.Upload)!]);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("Offline release handoff complete", result.Output, StringComparison.Ordinal);
+        Assert.Contains(fixture.PayloadCalls(), line => line.StartsWith("x64|", StringComparison.Ordinal));
+        Assert.Contains(fixture.PayloadCalls(), line => line.StartsWith("arm64|", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task VerifierExtractsAndProvesTheUploadAndCallsPayloadValidationForBothArchitectures()
     {
         using var fixture = UploadFixture.Create();
@@ -198,9 +212,19 @@ public sealed class StoreUploadVerificationTests
             return fixture;
         }
 
-        public async Task<PowerShellResult> RunAsync(
+        public Task<PowerShellResult> RunAsync(
             bool includeReleaseAssets = false,
             bool includeChecksums = false)
+        {
+            List<string> arguments = ["-Upload", Upload, "-Version", version, "-OutputDirectory", OutputDirectory];
+            if (includeReleaseAssets)
+                arguments.AddRange(["-ReleaseAssetsDirectory", ReleaseAssetsDirectory]);
+            if (includeChecksums)
+                arguments.AddRange(["-ChecksumsFile", ChecksumsFile]);
+            return RunScriptAsync(Script, arguments);
+        }
+
+        public async Task<PowerShellResult> RunScriptAsync(string script, List<string> arguments)
         {
             var start = new ProcessStartInfo("pwsh")
             {
@@ -209,26 +233,10 @@ public sealed class StoreUploadVerificationTests
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
             };
-            foreach (string argument in new[]
-                     {
-                         "-NoLogo", "-NoProfile", "-NonInteractive", "-File", Script,
-                         "-Upload", Upload,
-                         "-Version", version,
-                         "-OutputDirectory", OutputDirectory
-                     })
-            {
+            foreach (string argument in new[] { "-NoLogo", "-NoProfile", "-NonInteractive", "-File", script })
                 start.ArgumentList.Add(argument);
-            }
-            if (includeReleaseAssets)
-            {
-                start.ArgumentList.Add("-ReleaseAssetsDirectory");
-                start.ArgumentList.Add(ReleaseAssetsDirectory);
-            }
-            if (includeChecksums)
-            {
-                start.ArgumentList.Add("-ChecksumsFile");
-                start.ArgumentList.Add(ChecksumsFile);
-            }
+            foreach (var argument in arguments)
+                start.ArgumentList.Add(argument);
             start.Environment["PAYLOAD_CALLS"] = PayloadCallsFile;
 
             using Process process = Process.Start(start) ??

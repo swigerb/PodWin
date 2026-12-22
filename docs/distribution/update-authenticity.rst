@@ -5,8 +5,9 @@ Direct update authenticity (decision record)
 
    **Status: APPROVED DIRECTION.** PodWin implements fail-closed Direct update
    authentication with signed whole-package metadata and a pinned trust root.
-   The public feed is authenticated; an unsigned or invalid manifest cannot
-   become an available or restartable update.
+   An unsigned or invalid manifest cannot become an available or restartable
+   update. This record covers existing Direct clients. The Store-only
+   ``release.yml`` does not produce updater packages or signed manifests.
 
 Current behavior
 ----------------
@@ -23,8 +24,8 @@ and keeps the update-ready state false.
 The public release no longer includes a Velopack ``releases.<channel>.json``
 feed. The signed whole-package manifest identifies exactly one full package,
 channel, version, size, and digest. ``MaximumDeltasBeforeFallback = -1`` keeps
-the client on full packages, and ``release.yml`` and ``Package-Direct.ps1``
-pass ``--delta None`` so packaging does not generate deltas.
+the client on full packages, and ``Package-Direct.ps1`` passes
+``--delta None`` so packaging does not generate deltas.
 
 Approved direction
 ------------------
@@ -41,9 +42,9 @@ Approved direction
 D5a: trust authority and custody
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-* The primary signing key exists only in the protected ``direct-release``
-  GitHub environment secret ``PODWIN_UPDATE_SIGNING_KEY``. Required reviewer
-  ``@swigerb`` must approve the ``v*`` release job.
+* The former release workflow used the protected ``direct-release``
+  environment with owner approval. The Store workflow has no access to
+  its signing key.
 * The recovery key is offline.
 * Both public keys are pinned, primary first, in ``Directory.Build.props`` and
   embedded as assembly metadata for Direct builds.
@@ -101,5 +102,4 @@ References
 
 * ``src\PodWin.App\DirectUpdates\VelopackUpdateBackend.cs``.
 * ``src\PodWin.App\DirectUpdates\UpdateViewModel.cs``.
-* ``.github\workflows\release.yml``.
 * ``tools\Sign-UpdateManifest.ps1``.

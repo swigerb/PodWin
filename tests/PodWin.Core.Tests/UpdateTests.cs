@@ -1081,40 +1081,11 @@ public sealed class UpdateTests
         Assert.DoesNotMatch(keyList, "a");
         Assert.DoesNotMatch(keyList, "abcde");
         Assert.DoesNotMatch(keyList, string.Join(',', Enumerable.Repeat("YWJjZA==", 5)));
-
-        var workflow = SourceTree.Read(@".github\workflows\release.yml");
-        Assert.Contains(
-            "PODWIN_UPDATE_REPOSITORY_URL: ${{ vars.PODWIN_UPDATE_REPOSITORY_URL || 'https://github.com/swigerb/PodWin' }}",
-            workflow);
-        Assert.Contains(
-            @"""-p:PodWinUpdateRepositoryUrl=$env:PODWIN_UPDATE_REPOSITORY_URL""", workflow);
     }
-
-    [Theory]
-    [InlineData(@".github\workflows\release.yml")]
-    [InlineData(@"tools\Package-Direct.ps1")]
-    public void DirectPackagingDisablesDeltaGeneration(string path)
-        => Assert.Contains("--delta None", SourceTree.Read(path));
 
     [Fact]
-    public void DirectReleaseWorkflowShipsOnlyAuthenticatedManifests()
-    {
-        string workflow = SourceTree.Read(@".github\workflows\release.yml");
-        int signingStart = workflow.IndexOf("  sign-update-manifests:", StringComparison.Ordinal);
-        int storeStart = workflow.IndexOf("\n  store:", signingStart, StringComparison.Ordinal);
-        Assert.True(signingStart >= 0 && storeStart > signingStart);
-        string signingJob = workflow[signingStart..storeStart];
-        Assert.Contains("environment: direct-release", signingJob);
-        Assert.Contains("PODWIN_UPDATE_SIGNING_KEY: ${{ secrets.PODWIN_UPDATE_SIGNING_KEY }}", signingJob);
-        Assert.Equal(1, workflow.Split(
-            "secrets.PODWIN_UPDATE_SIGNING_KEY", StringSplitOptions.None).Length - 1);
-        Assert.DoesNotContain("releases.$env:RID.json", workflow);
-        Assert.DoesNotContain("\"releases.$rid.json\"", workflow);
-        Assert.Contains("\"podwin-update.$rid.json\"", workflow);
-        Assert.Contains("name: update-manifests", workflow);
-        Assert.Contains("needs: [validate, direct]", signingJob);
-        Assert.Contains("--delta None", workflow);
-    }
+    public void DirectPackagingDisablesDeltaGeneration()
+        => Assert.Contains("--delta None", SourceTree.Read(@"tools\Package-Direct.ps1"));
 
     private static string ExtractMethodBody(string source, string signature)
     {
