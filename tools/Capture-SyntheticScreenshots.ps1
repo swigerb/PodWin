@@ -7,7 +7,7 @@ the NativeSmoke payload. They are NOT real WSLc output and show no real
 containers, images, sessions, or paths.
 
 The script refuses to run while any PodWin process exists, launches only
--Executable with the default fake runtime (no launch argument, no real WSLc),
+-Executable with the default fake runtime (no real WSLc),
 resizes that window, connects the fake session through its consent dialog, and
 saves each destination in Light and Dark as
 <OutputDirectory>\<destination>-<light|dark>.png. A container logs view and a
@@ -23,6 +23,9 @@ artifacts\store-screenshots, and every saved PNG must be at least 1366x768.
 Unless explicitly supplied, Store mode uses a 1366x768 DIP window, no width
 cap, and the 50 MB PNG ceiling. The exact minimum dimensions keep the default
 capture compatible with a 1366x768 display at 100% scale.
+.PARAMETER Language
+With -Store, check the displayed language and save just the six listing
+screenshots in upload order in a language subfolder.
 .PARAMETER Executable
 NativeSmoke PodWin.exe to launch.
 .PARAMETER OutputDirectory
@@ -46,10 +49,14 @@ Maximum PNG size in bytes. Defaults to 300,000 in documentation mode and
 powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1
 .EXAMPLE
 powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1 -Store
+.EXAMPLE
+powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Capture-SyntheticScreenshots.ps1 -Store -Language de-DE
 #>
 [CmdletBinding()]
 param(
     [switch] $Store,
+    [ValidateSet('en-US', 'de-DE', 'es-ES', 'fr-FR', 'ja-JP')]
+    [string] $Language,
     [string] $Executable,
     [string] $OutputDirectory,
     [ValidateRange(5, 120)]
@@ -68,6 +75,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 
+if ($Language -and !$Store) { throw '-Language requires -Store.' }
 if ($Store) {
     # Exact Store minimums are sufficient at 100% scale without requiring a larger display.
     if (-not $PSBoundParameters.ContainsKey('WindowWidth')) { $WindowWidth = 1366 }
@@ -106,6 +114,13 @@ if ($Store) {
     if ($outputPath.Equals($docsImagesPath, [StringComparison]::OrdinalIgnoreCase) -or
             $outputPath.StartsWith($docsImagesPrefix, [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Store screenshot capture cannot write under docs\images.'
+    }
+    if ($Language) {
+        . (Join-Path $PSScriptRoot 'Test-Startup.ConsentUpdate.ps1')
+        . (Join-Path $PSScriptRoot 'Test-Startup.MinimumSize.ps1')
+        $OutputDirectory = Join-Path $OutputDirectory $Language
+        $listingShots = @('containers-light', 'container-logs-dark', 'session-flyout-light',
+            'images-light', 'networks-light', 'agentsandboxes-dark')
     }
 }
 $process = $null
@@ -238,18 +253,13 @@ function Open-SessionFlyout {
 function Close-SessionFlyout {
     $flyout = Find-SessionFlyoutElement
     if (-not $flyout) { return }
-    Add-Type -AssemblyName System.Windows.Forms
-    # UIA Expand does not always move keyboard focus into the popup, so focus it before sending Escape.
-    try { $flyout.SetFocus() } catch { }
-    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
-    for ($i = 0; $i -lt 15 -and (Find-SessionFlyoutElement); $i++) { Start-Sleep -Milliseconds 200 }
-    if (Find-SessionFlyoutElement) {
-        # Fallback: collapse the DropDownButton through its ExpandCollapse pattern.
-        $button = By-Id 'SessionStatusButton'
-        $expand = $null
-        if ($button.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref] $expand)) {
-            $expand.Collapse()
-        }
+    $button = By-Id 'SessionStatusButton'
+    $expand = $null
+    if ($button.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref] $expand)) {
+        $expand.Collapse()
+    }
+    else {
+        Select-Item (By-Id 'NavigateContainers')
     }
     $null = Wait-ForUi { -not (Find-SessionFlyoutElement) } 'the session flyout to close'
 }
@@ -302,6 +312,24 @@ function Test-NotUniform([Drawing.Bitmap] $Bitmap) {
 }
 
 function Save-Shot([string] $Name, [IntPtr] $Handle = [IntPtr]::Zero) {
+    if ($Language) {
+        $index = [array]::IndexOf($listingShots, $Name)
+        if ($index -lt 0) { return }
+        $Name = '{0:D2}-{1}' -f ($index + 1), $Name
+        if ($Name -eq '06-agentsandboxes-dark') {
+            # Frame the sample sandbox cards rather than the fixture's client configuration.
+            $refresh = Wait-ForUi { By-Id 'AgentSandboxesRefresh' } 'sandbox registry header'
+            $viewer = Get-ScrollViewport $refresh
+            $scroll = $viewer.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+            if ($scroll.Current.VerticallyScrollable) {
+                $bounds = $viewer.Current.BoundingRectangle
+                $range = $bounds.Height * (100 / $scroll.Current.VerticalViewSize - 1)
+                $offset = $refresh.Current.BoundingRectangle.Top - $bounds.Top - 12
+                $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll,
+                    [math]::Min(100.0, [math]::Max(0.0, $offset * 100 / $range)))
+            }
+        }
+    }
     Start-Sleep -Milliseconds 800
     Assert-Running
     if ($Handle -eq [IntPtr]::Zero) { $Handle = $process.MainWindowHandle }
@@ -391,6 +419,9 @@ try {
     $phase = 'launch'
     $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
     $startInfo.FileName = $path
+    if ($Language) {
+        $startInfo.Arguments = "--native-smoke-language=$Language --native-smoke-agent-sandboxes-populated"
+    }
     $startInfo.WorkingDirectory = Split-Path -Parent $path
     $startInfo.UseShellExecute = $false
     $startInfo.RedirectStandardError = $true
@@ -404,6 +435,7 @@ try {
             [System.Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
         }
     } 'the native window'
+    if ($Language) { Assert-LanguageResources $Language }
 
     $phase = 'window sizing'
     $handle = $process.MainWindowHandle
@@ -437,7 +469,12 @@ try {
     # Consent hides the flyout, so connect happens through the dialog and the flyout is only closed if it is still open.
     Invoke-Enabled 'PrimaryButton'
     Close-SessionFlyout
-    $null = Wait-ForUi { By-Name 'smoke-web' } 'synthetic container inventory'
+    $sampleContainer = if ($Language) { 'sandbox-a' } else { 'smoke-web' }
+    $null = Wait-ForUi { By-Name $sampleContainer } 'synthetic container inventory'
+    if ($Language) {
+        # Use the compact rail so long translated menu labels aren't truncated.
+        Invoke-Enabled 'PART_PaneToggleButton'
+    }
 
     # Stable readiness ids on every page; the Environment card and empty-state hosts have their own ids.
     $destinations = [ordered]@{
@@ -454,7 +491,7 @@ try {
         Set-Theme $theme
         foreach ($name in $destinations.Keys) {
             Open-Destination $name $destinations[$name]
-            if ($name -eq 'Containers') { $null = Wait-ForUi { By-Name 'smoke-web' } 'synthetic container rows' }
+            if ($name -eq 'Containers') { $null = Wait-ForUi { By-Name $sampleContainer } 'synthetic container rows' }
             $phase = "capture $name $theme"
             Save-Shot "$($name.ToLowerInvariant())-$($theme.ToLowerInvariant())"
         }

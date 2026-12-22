@@ -296,8 +296,12 @@ files; the compatibility note is in Settings > About PodWin > Release notes.
   4. images-light.png
   5. networks-light.png
   6. agentsandboxes-dark.png
-- Submit 1 to 10 desktop screenshots for the first submission. Six files are
-  listed here for the planned submission set.
+- Each listing language needs at least one Desktop screenshot. The text
+  import preserves existing image references; it doesn't add screenshots.
+  Follow [Prepare localized screenshots](release-runbook.rst#prepare-localized-screenshots)
+  to create six numbered PNGs in each of `Screenshots\en-US`, `Screenshots\de-DE`,
+  `Screenshots\es-ES`, `Screenshots\fr-FR`, and `Screenshots\ja-JP`.
+  Upload the matching set in order, save, and check that each listing is Complete.
 - The Store logo upload is optional for desktop. Package logos come from the
   package manifest.
 - Optional 16:9 promotional art is 1920 × 1080 or 3840 × 2160 with no text.

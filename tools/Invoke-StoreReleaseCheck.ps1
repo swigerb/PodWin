@@ -4,7 +4,8 @@
 Checks the current PodWin Store release and prints the next owner action.
 .DESCRIPTION
 Run again after tagging, publishing and exporting the listings. Git and GitHub
-are read-only. Private downloads and generated files stay under LocalAppData.
+are read-only. The standalone launcher keeps the handoff beside the launcher.
+Private verification evidence stays under LocalAppData.
 .PARAMETER Checkout
 Clean main checkout to verify when running the checker beside a tagged release.
 .PARAMETER CommandWindow
@@ -275,7 +276,7 @@ function Get-WackEvidence($Run, $Job, [string]$Cache, [string]$Check, [string]$S
     $item
 }
 
-function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cache) {
+function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cache, [string]$Check) {
     $assets = Join-Path $Cache 'assets'
     $names = @("PodWin.App_$Version.0_x64.msix", "PodWin.App_$Version.0_arm64.msix", 'PodWin.msixupload')
     $all = $names + 'SHA256SUMS-store.txt', 'provenance.sigstore.json', 'SHA256SUMS-provenance.txt'
@@ -300,7 +301,6 @@ function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cach
             --source-ref "refs/tags/$($Run.head_branch)" --source-digest $Run.head_sha --deny-self-hosted-runners | Out-Null
     }
 
-    $check = (New-Item -ItemType Directory -Path (Join-Path $Cache (Get-Date -Format 'yyyyMMdd-HHmmssfff'))).FullName
     $upload = Join-Path $assets 'PodWin.msixupload'
     $artifact = Get-WackEvidence $Run $Job $Cache $check "$Version.0" $Release
     $notes = Join-Path $check 'expected-notes.md'
@@ -328,7 +328,7 @@ function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cach
         $hosted.version -cne "$Version.0" -or (Compare-Object $hosted.packages $proof.packages -Property architecture,sha256 -CaseSensitive)) {
         throw 'Hosted and local upload verification do not agree.'
     }
-    [pscustomobject]@{ Proof = $proof; Directory = $check; Artifact = $artifact }
+    [pscustomobject]@{ Proof = $proof; Artifact = $artifact }
 }
 
 function Write-ReportTemplates([string]$Directory, [string]$Version, $Proof) {
@@ -354,114 +354,130 @@ function Write-ReportTemplates([string]$Directory, [string]$Version, $Proof) {
                 Replace('<public-release-url>', "$site/releases/tag/v$Version").Replace('<A or B>', $phase).
                 Replace('<A unsigned Store package or B Store>', $phase).Replace('* Asset or Store package:', "* Asset or Store package: $asset").
                 Replace('* Expected SHA-256:', "* Expected SHA-256: $hash").Replace('| 1 | Not run | |', ($rows -join "`n"))
-            $text | Set-Content -LiteralPath (Join-Path $folder.FullName "scout-$arch-$Version-report.md") -Encoding utf8NoBOM
+            $report = Join-Path $folder.FullName "scout-$arch-$Version-report.md"
+            if (!(Test-Path -LiteralPath $report -PathType Leaf)) {
+                $text | Out-File -LiteralPath $report -Encoding utf8NoBOM -NoClobber
+            }
         }
     }
 }
 
-function New-Listing([string]$Cache, [string]$Directory, [string]$Version, [datetimeoffset]$Published) {
-    $export = Join-Path $Cache 'export.csv'
+function New-Listing([string]$Directory, [string]$Stage, [string]$Version, [datetimeoffset]$Published) {
+    $export = Join-Path $Directory 'export.csv'
     if (!(Test-Path -LiteralPath $export -PathType Leaf)) { return }
     $file = Get-Item -LiteralPath $export
     if ($file.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or $file.LastWriteTimeUtc -lt $Published.UtcDateTime) {
         throw 'Use a fresh, local export from the published submission. Do not use a link or an earlier export.'
     }
-    $csv = Join-Path $Directory "store-submission\listing-imports\$Version\PodWin-$Version-listing-import.csv"
+    $exportHash = Get-Sha256 $export
+    $name = "PodWin-$Version-listing-import.csv"
+    $pending = Join-Path $Stage $name
     & "$tools\New-StoreListingImport.ps1" -ExportPath $export -SubmissionDirectory (Join-Path $source 'store-submission') `
-        -RequiredLocales $locales -OutputPath $csv | Out-Null
-    [pscustomobject]@{ Path = $csv; Hash = Get-Sha256 $csv }
+        -RequiredLocales $locales -OutputPath $pending | Out-Null
+    $hash = Get-Sha256 $pending
+    # The text generator preserves image references. Captions alone aren't screenshots.
+    $screens = @(Import-Csv -LiteralPath $pending | Where-Object Field -match '^DesktopScreenshot[0-9]+$')
+    $missing = foreach ($locale in $locales) {
+        $language = $locale.Split('-')[0]
+        if (!($screens | Where-Object {
+            $column = $_.PSObject.Properties[$locale] ?? $_.PSObject.Properties[$language]
+            ![string]::IsNullOrWhiteSpace($column.Value)
+        })) {
+            $locale
+        }
+    }
+    if ((Get-Sha256 $export) -cne $exportHash) { throw 'export.csv changed. Run the checker again.' }
+    if ($hash -ceq $exportHash) { [IO.File]::Delete($pending) }
+    [pscustomobject]@{
+        Path = if ($hash -cne $exportHash) { Join-Path $Directory $name }
+        Hash = $hash
+        ExportHash = $exportHash
+        Missing = @($missing)
+    }
 }
 
-function Write-PartnerCenterGuide([string]$Directory, [string]$Version, [string]$UploadHash, $Listing) {
-    $public = Join-Path $Directory 'public'
-    [IO.File]::Copy((Join-Path $Directory 'expected-notes.md'), (Join-Path $public 'RELEASE-NOTES.md'))
-    $docs = "$site/blob/v$Version/docs/distribution"
-    $listings = if ($Listing) {
+function Write-PartnerCenterGuide([string]$Stage, [string]$Directory, [string]$Version, $Listing) {
+    $launcher = Join-Path $PSScriptRoot 'Check-StoreRelease.cmd'
+    $export = Join-Path $Directory 'export.csv'
+    $rerun = @"
+   Save the untouched export beside START-HERE.txt:
+$export
+
+   Run this file, press O and reopen START-HERE.txt:
+$launcher
+"@
+    $listings = if ($Listing -and !$Listing.Path) {
+        '3. No import needed. All five listing texts match the export.'
+    }
+    elseif ($Listing) {
         @"
-4. Check the prepared listing file
-   Use this file only if the export is still current for this submission.
-   In the results folder, open:
-   $([IO.Path]::GetRelativePath($Directory, $Listing.Path))
-   CSV SHA-256:
-   $($Listing.Hash)
+3. Store listings > Import listings > Import .csv
+   If the export is current, paste this path into File name and select Open:
+$($Listing.Path)
+   Check all five previews, including What's new.
 "@
     }
     else {
         @"
-4. Store listings > Export listing
-   Check the languages: $($locales -join ', ').
-   Use Add/remove languages for missing listings, then export all of them.
-   Save the untouched file as export.csv one level ABOVE results, beside
-   assets. Do not resave it in Excel.
-   Rerun Check-StoreRelease.cmd and press O. Keep your completed reports;
-   each run makes blank ones. In the NEW START-HERE.txt, find the generated
-   CSV path under step 4 and continue at step 5. Do not upload again.
+3. Store listings > Export listing
+   Check $($locales -join ', ').
+$rerun
 "@
     }
+    $screens = if ($Listing -and $Listing.Missing.Count) {
+        "   No Desktop screenshots in the export: $($Listing.Missing -join ', ')."
+        '   Each listing needs at least one image. Add PNGs 01-06 in order and save.'
+        foreach ($locale in $Listing.Missing) { "$Directory\Screenshots\$locale" }
+    }
+    else {
+        '   Each language needs at least one Desktop screenshot.'
+        '   Use the matching language folder for any missing images:'
+        "$Directory\Screenshots"
+    }
+    $certification = "$site/blob/v$Version/docs/distribution/store-listing.md"
+    $fields = "$Directory\paste-ready\runFullTrust.txt", "$Directory\paste-ready\certification-notes.txt"
+    if ([IO.File]::Exists($fields[0]) -and [IO.File]::Exists($fields[1])) {
+        $reference = [IO.File]::ReadAllText("$source\docs\distribution\store-listing.md").ReplaceLineEndings()
+        foreach ($field in $fields) {
+            $text = [IO.File]::ReadAllText($field).ReplaceLineEndings().Trim()
+            if (!$text -or !$reference.Contains($text)) { throw "Check $field against the tagged Store listing." }
+        }
+        $certification = $fields -join "`r`n"
+    }
     $guide = @"
-PodWin $Version | Microsoft Store update
-=======================================
-GitHub release: $site/releases/tag/v$Version
-This check does not submit to Microsoft or confirm Store certification.
-Do not upload anything until both physical PCs pass Phase A.
+PodWin $Version | Partner Center > Apps and games > PodWin
+https://partner.microsoft.com/dashboard
+Package already validated? Skip to step 3.
 
-Press O in the checker to open the results folder. If you are reading
-this in public, go up one folder to reach the results.
-Open public\RELEASE-NOTES.md for the verified GitHub notes and WACK
-results. The listing CSV supplies the localized What's new text instead.
+1. Before uploading, pass both Phase A checks (x64 and ARM64) with a watcher.
+$Directory\Phase-A
 
-1. Before uploading: complete Phase A
-   Open Phase-A in the results. Complete the x64 and ARM64 reports with a
-   human watcher. For the matching test MSIX files, go up one level from
-   results and open assets. WACK does not replace these tests.
-   Read the full procedure before you start:
-   $docs/physical-release-validation.rst
-
-2. Open the existing product
-   Sign in at https://partner.microsoft.com/dashboard
-   Choose Apps and games > PodWin (Store ID 9P48Q1CXZ8KH).
-   Under Product release, select Start update or resume the existing draft.
-   Do not create a new product.
-
-3. Packages
-   Browse to results > public and upload only PodWin.msixupload.
-   Never upload individual MSIX files, preflight builds, ZIPs or documents.
-   Verified upload SHA-256:
-   $UploadHash
-   Wait for processing. Confirm the package name MightyB.PodWin, publisher
-   display name MightyB, version $Version.0 and both x64 and ARM64.
-   Stop on errors or a mismatch.
-   Save and return to the submission overview.
+2. Product release > Start update > Packages
+   ONLY UPLOAD THE FILE ENDING IN ".msixupload" FROM THE PUBLIC FOLDER.
+$Directory\public\PodWin.msixupload
+   Confirm MightyB.PodWin $Version.0, x64 and ARM64. Select Save.
 
 $listings
 
-5. Store listings > Import listings > Import .csv
-   Select the generated CSV, never export.csv. Choose Open. If the import
-   fails, select View errors. After any listing change, save a fresh export
-   beside assets as export.csv and run the checker again.
-   Check Description, What's new and features in every language preview.
-   After acceptance and privacy review, record the exact CSV and SHA-256
-   in a reviewed dev change. Never commit the export or raw reports.
+4. Store listings > select a language > Screenshots > Desktop
+$($screens -join "`r`n")
+   Check that all five listings say Complete.
 
-6. Review and save each section
-   Store listings: upload six current, privacy-reviewed screenshots.
-   Pricing and availability: confirm Free, markets and schedule.
-   Properties: confirm Developer tools, https://podwin.app and
-   support@podwin.app. Verify https://podwin.app/privacy/ is live and
-   explains how to remove retained data. Complete Age ratings (IARC).
-   Paste the full runFullTrust justification where requested. Under
-   Submission options, paste Notes for certification and review the
-   publishing hold. Use the two labeled text blocks in the tagged listing:
-   $docs/store-listing.md
+5. Confirm Phase A passed, then check pricing, availability, privacy and ratings.
+   Copy the runFullTrust justification and Notes for certification from:
+$certification
+   Check Submission options, then select Submit for certification.
 
-7. Submit and follow up
-   Resolve all errors first. Only the owner selects Submit for certification
-   on the app overview page. Record the submission ID, upload hash and result.
-   Once live in the Store, complete Phase-B on both PCs using the Store
-   install. Review issue-317.txt before sharing any evidence.
+6. Once the update is live, check both Store installs using Phase-B:
+$Directory\Phase-B
 "@
-    $guide | Out-File -LiteralPath (Join-Path $public 'PARTNER-CENTER.txt') -Encoding utf8NoBOM -NoClobber
-    [IO.File]::Copy((Join-Path $public 'PARTNER-CENTER.txt'), (Join-Path $Directory 'START-HERE.txt'))
+    if ($Listing) {
+        $guide += "`r`n`r`nTo refresh this check, export the current listings again.`r`n$rerun"
+    }
+    $guide | Out-File -LiteralPath (Join-Path $Stage 'START-HERE.txt') -Encoding utf8NoBOM -NoClobber
+    # Keep the owner's profile name out of the public copy. Windows expands these paths in file dialogs.
+    $guide.Replace($env:LOCALAPPDATA, '%LOCALAPPDATA%').Replace($env:USERPROFILE, '%USERPROFILE%') |
+        Out-File -LiteralPath (Join-Path $Stage 'public\PARTNER-CENTER.txt') -Encoding utf8NoBOM -NoClobber
 }
 
 function Wait-ForOwner([string]$Directory) {
@@ -472,10 +488,31 @@ function Wait-ForOwner([string]$Directory) {
         [void][Console]::ReadKey($true)
         return
     }
-    Write-Host '[O] Open results in File Explorer    [Any other key] Close'
+    Write-Host '[O] Open this folder in File Explorer    [Any other key] Close'
     if ([Console]::ReadKey($true).Key -eq 'O') {
         Invoke-Item -LiteralPath $Directory
     }
+}
+
+function Publish-HandoffFile([string]$Stage, [string]$Directory, [string]$Cache, [string]$Name) {
+    $pending = Join-Path $Stage $Name
+    $target = Join-Path $Directory $Name
+    if (Test-Path -LiteralPath $target -PathType Leaf) {
+        $hash = Get-Sha256 $target
+        if ([IO.File]::Exists($pending) -and (Get-Sha256 $pending) -ceq $hash) { return }
+        # Keep earlier imports and annotated copies private, not selectable as the current CSV.
+        $archive = [IO.Directory]::CreateDirectory((Join-Path $Cache 'History'))
+        $copy = Join-Path $archive.FullName "$hash-$([IO.Path]::GetFileName($target))"
+        if (![IO.File]::Exists($copy)) { [IO.File]::Copy($target, $copy) }
+        if ((Get-Sha256 $copy) -cne $hash -or (Get-Sha256 $target) -cne $hash) {
+            throw "The previous file changed. Review $target before retrying."
+        }
+        if (![IO.File]::Exists($pending)) {
+            [IO.File]::Delete($target)
+            return
+        }
+    }
+    if ([IO.File]::Exists($pending)) { [IO.File]::Move($pending, $target, $true) }
 }
 
 function Invoke-StoreReleaseCheck {
@@ -532,84 +569,121 @@ function Invoke-StoreReleaseCheck {
     Write-Host "  Release       $($run.html_url)"
     Write-Host
     Write-Host "Checking files and WACK reports (attempt $($run.run_attempt))..."
-    $result = Test-ReleaseFiles $release $run ($jobs | Where-Object name -ceq $wack) $version $cache
-    $proof = $result.Proof
-    $directory = $result.Directory
-    if (!$release.draft) {
-        if (!$release.published_at) { throw 'No publication date. Inspect the release on GitHub.' }
-        $public = Join-Path $directory 'public\PodWin.msixupload'
-        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $public))
-        Receive-File "$site/releases/download/$tag/PodWin.msixupload" $public "sha256:$($proof.upload.sha256)"
+    $directory = if ($source -eq (Join-Path $PSScriptRoot 'PodWin')) { $PSScriptRoot } else { $cache }
+    [void][IO.Directory]::CreateDirectory($cache)
+    $lock = [IO.File]::Open((Join-Path $cache 'checker.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    $saved = Join-Path $cache 'Evidence'
+    $stage = $null
+    try {
+        $stage = (New-Item -ItemType Directory -Path (Join-Path $cache ([guid]::NewGuid().ToString('N')))).FullName
+        $evidence = [IO.Directory]::CreateDirectory((Join-Path $stage 'Evidence')).FullName
+        $result = Test-ReleaseFiles $release $run ($jobs | Where-Object name -ceq $wack) $version $cache $evidence
+        $proof = $result.Proof
+        if (!$release.draft) {
+            if (!$release.published_at) { throw 'No publication date. Inspect the release on GitHub.' }
+            $public = Join-Path $directory 'public\PodWin.msixupload'
+            [void][IO.Directory]::CreateDirectory((Split-Path -Parent $public))
+            Receive-File "$site/releases/download/$tag/PodWin.msixupload" $public "sha256:$($proof.upload.sha256)"
+        }
+        Assert-Checkout $commit
+        $current = Get-Run 'release.yml' 'push' $tag $commit
+        if ($current.id -ne $run.id -or $current.run_attempt -ne $run.run_attempt -or
+            (Get-TagObject $tag $commit) -cne $tagId -or
+            ((Get-Release $tag) | ConvertTo-Json -Depth 5) -cne ($release | ConvertTo-Json -Depth 5)) {
+            throw 'Release state changed during verification. Do not use these files. Rerun the check.'
+        }
+        # Save only the binding used for rechecking the ZIP, never a reusable pass flag.
+        $record = Join-Path $cache 'verified-wack.json'
+        if (!(Test-Path -LiteralPath $record)) {
+            $metadata = $result.Artifact | Select-Object id,name,digest,expired,created_at,expires_at,workflow_run
+            @{releaseId=$release.id;attempt=$run.run_attempt;artifact=$metadata} |
+                ConvertTo-Json -Depth 6 | Out-File -LiteralPath $record -NoClobber -Encoding utf8NoBOM
+        }
+        if (![IO.Directory]::Exists($saved)) { [IO.Directory]::Move($evidence, $saved) }
+        else {
+            foreach ($file in Get-ChildItem -LiteralPath $evidence -File) {
+                if ((Get-Sha256 (Join-Path $saved $file.Name)) -cne (Get-Sha256 $file.FullName)) {
+                    throw "Saved evidence differs: $($file.Name). Review $saved before retrying."
+                }
+            }
+        }
+        if (!$release.draft) {
+            $listing = New-Listing $directory $stage $version $release.published_at
+            $receipt = Join-Path $stage 'issue-317.txt'
+            @(
+                "PodWin $tag | $site/releases/tag/$tag | $commit | $promotion"
+                "Hosted smoke: $($smoke.html_url) | Release and WACK: $($run.html_url) attempt $($run.run_attempt)"
+                "Verified PodWin.msixupload SHA-256: $($proof.upload.sha256)"
+                foreach ($package in $proof.packages) { "$($package.architecture) WACK PASS; MSIX SHA-256: $($package.sha256)" }
+                'ARM64 WACK is static on x64. Physical checks, listing acceptance and Store certification require separate evidence.'
+                if ($listing -and $listing.Path) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
+                elseif ($listing) { 'Exported listing text matches all five languages. No new import prepared.' }
+            ) | Out-File -LiteralPath $receipt -Encoding utf8NoBOM -NoClobber
+            [void][IO.Directory]::CreateDirectory((Join-Path $stage 'public'))
+            [IO.File]::Copy((Join-Path $saved 'expected-notes.md'), (Join-Path $stage 'public\RELEASE-NOTES.md'))
+            Write-PartnerCenterGuide $stage $directory $version $listing
+            Write-ReportTemplates $directory $version $proof
+            if ($listing -and (Get-Sha256 "$directory\export.csv") -cne $listing.ExportHash) {
+                throw 'export.csv changed. Run the checker again.'
+            }
+            foreach ($name in 'public\RELEASE-NOTES.md', 'issue-317.txt', "PodWin-$version-listing-import.csv",
+                'public\PARTNER-CENTER.txt', 'START-HERE.txt') {
+                Publish-HandoffFile $stage $directory $cache $name
+            }
+        }
     }
-    Assert-Checkout $commit
-    $current = Get-Run 'release.yml' 'push' $tag $commit
-    if ($current.id -ne $run.id -or $current.run_attempt -ne $run.run_attempt -or
-        (Get-TagObject $tag $commit) -cne $tagId -or
-        ((Get-Release $tag) | ConvertTo-Json -Depth 5) -cne ($release | ConvertTo-Json -Depth 5)) {
-        throw 'Release state changed during verification. Do not use these files. Rerun the check.'
-    }
-    # Save only the binding used for rechecking the ZIP, never a reusable pass flag.
-    $record = Join-Path $cache 'verified-wack.json'
-    if (!(Test-Path -LiteralPath $record)) {
-        $metadata = $result.Artifact | Select-Object id,name,digest,expired,created_at,expires_at,workflow_run
-        @{releaseId=$release.id;attempt=$run.run_attempt;artifact=$metadata} |
-            ConvertTo-Json -Depth 6 | Out-File -LiteralPath $record -NoClobber -Encoding utf8NoBOM
+    finally {
+        $lock.Dispose()
+        if ($stage) { [IO.Directory]::Delete($stage, $true) }
     }
     if ($release.draft) {
         Write-Host
         Write-Host 'DRAFT ONLY - Files verified. Do not upload to Partner Center.'
         Write-Host 'Review the logs, release notes and private evidence:'
-        Write-Host $directory
+        Write-Host $saved
         Write-Host
         Write-Host 'Owner: publish on GitHub after review, then rerun this check.'
         Write-Host "$site/releases"
-        Wait-ForOwner $directory
+        Wait-ForOwner $saved
         return
     }
-    Write-ReportTemplates $directory $version $proof
-    $listing = New-Listing $cache $directory $version $release.published_at
-    $receipt = Join-Path $directory 'issue-317.txt'
-    @(
-        "PodWin $tag | $site/releases/tag/$tag | $commit | $promotion"
-        "Hosted smoke: $($smoke.html_url) | Release and WACK: $($run.html_url) attempt $($run.run_attempt)"
-        "Verified PodWin.msixupload SHA-256: $($proof.upload.sha256)"
-        foreach ($package in $proof.packages) { "$($package.architecture) WACK PASS; MSIX SHA-256: $($package.sha256)" }
-        'ARM64 WACK is static on x64. Physical checks, listing acceptance and Store certification require separate evidence.'
-        if ($listing) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
-    ) | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
-    Write-PartnerCenterGuide $directory $version $proof.upload.sha256 $listing
 
     Write-Host
     Write-Host 'PUBLISHED ON GITHUB - Packages, upload, provenance and notes verified'
-    Write-Host 'Private results folder (.. means one folder up):'
+    Write-Host 'Open START-HERE.txt in this folder for full paths:'
     Write-Host $directory
-    Write-Host 'Open START-HERE.txt for the Partner Center steps.'
-    Write-Host 'In public: PARTNER-CENTER.txt and RELEASE-NOTES.md are for reference.'
     Write-Host
-    Write-Host '1. Phase A - Check both physical PCs with a watcher before upload'
-    Write-Host '   Checklists start at Not run. ARM64 WACK is static on x64.'
-    foreach ($package in $proof.packages | Sort-Object architecture -Descending) {
-        $arch = $package.architecture
-        Write-Host ('   {0,-6} Checklist   Phase-A\scout-{0}-{1}-report.md' -f $arch, $version)
-        Write-Host "          Test MSIX   $([IO.Path]::GetRelativePath($directory, $package.releaseAsset.path))"
+    if ($listing -and !$listing.Path) {
+        Write-Host 'No import needed. The listing text matches in all five languages.'
     }
-    Write-Host
-    Write-Host '2. Partner Center - Only after Phase A passes on both PCs'
-    Write-Host "   Upload only: $([IO.Path]::GetRelativePath($directory, $public))"
-    if ($listing) {
-        Write-Host '   Review and import this CSV, not the export:'
-        Write-Host "   $([IO.Path]::GetRelativePath($directory, $listing.Path))"
-        Write-Host '   After acceptance and privacy review, record the exact CSV and SHA-256:'
-        Write-Host "   $($listing.Hash)"
+    elseif ($listing) {
+        Write-Host 'Listing CSV ready. In Partner Center, choose Import listings > Import .csv.'
+        Write-Host "Select $([IO.Path]::GetFileName($listing.Path)) beside START-HERE.txt."
     }
     else {
-        Write-Host '   After processing, save a fresh five-language export one folder up'
-        Write-Host '   as ..\export.csv and rerun this check.'
+        Write-Host 'Before upload: pass both Phase-A checks (x64 and ARM64).'
+        Write-Host 'Upload only: public\PodWin.msixupload'
+        Write-Host 'Release notes: public\RELEASE-NOTES.md'
+        Write-Host 'Save export.csv beside START-HERE.txt, then run the checker again.'
     }
-    Write-Host
-    Write-Host '3. Phase B - After Store certification and publication'
-    Write-Host '   Checklists: Phase-B\  (same filenames as Phase A)'
-    Write-Host '   Review issue-317.txt before posting.'
+    if ($listing -and $listing.Missing.Count) {
+        Write-Host "No Desktop screenshots in export: $($listing.Missing -join ', ')"
+        $needed = @($listing.Missing | Where-Object {
+            ![IO.Directory]::Exists("$directory\Screenshots\$_") -or
+                !(Get-ChildItem -LiteralPath "$directory\Screenshots\$_" -File -Filter '*.png')
+        })
+        if ($needed.Count) {
+            Write-Host "No local PNGs for: $($needed -join ', ')."
+            Write-Host 'Prepare screenshots first. See docs\distribution\release-runbook.rst.'
+        }
+        else {
+            Write-Host 'Add the matching PNGs from Screenshots to each missing listing and save.'
+        }
+    }
+    else {
+        Write-Host 'Check Desktop screenshots for every language in Store listings.'
+    }
+    Write-Host 'After Store publication: complete Phase-B on both PCs.'
     Wait-ForOwner $directory
 }
 
