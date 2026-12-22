@@ -3,68 +3,78 @@
 ## Short description
 
 ```text
-PodWin est une application gratuite pour Windows 11 destinée aux conteneurs Microsoft WSLc. Utilisez des sessions dédiées; parcourez, filtrez, triez et inspectez les conteneurs, les images et les inventaires en lecture seule; examinez les journaux et exécutez des Agent Sandboxes MCP locaux soumis au consentement, avec zéro télémétrie.
+Exécutez et gérez des conteneurs Linux sous Windows 11 sans saisir de commandes. Extrayez des images, suivez les journaux, ouvrez des applications web dans le navigateur ou confiez à un agent de codage IA local un bac à sable que vous contrôlez. Gratuit, natif et sans télémétrie. Nécessite WSL.
 ```
 
 ## Description
 
 ```text
-Configuration requise : PodWin nécessite le client Microsoft WSLc 3.0.3 ou ultérieur et a été testé avec WSLc 3.0.3, 3.0.4, 3.0.5 et 3.1.0. Les versions WSLc plus récentes ne sont pas bloquées. Après une découverte réussie, PodWin affiche un avis informatif si le client WSLc est plus récent que la version 3.1.0 ou si le build Windows n’a pas été examiné. Seules les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 sont refusées par PodWin, avec le motif affiché. PodWin fonctionne sur les PC x64 et Arm64 avec Windows 11 24H2 (build 26100) ou ultérieur. Installez séparément Microsoft WSL 2.9.3 ou ultérieur, ainsi que le client WSLc et le runtime installé. Les sessions détenues, l’extraction d’images et les Agent Sandboxes sont des parcours SDK propriétaires qui nécessitent Windows 11 build 26100 ou ultérieur et le runtime WSLc 3.0.5 ou ultérieur installé sur les builds 26100 et 26200. À partir du build 26300, le runtime installé 3.0.3 ou ultérieur est requis. Le package SDK exact reste fixé à 3.0.3. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Le streaming des Agent Sandboxes nécessite aussi le runtime WSLc 3.0.5 ou ultérieur installé sur tous les builds. Les lectures via les parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent Windows 11 24H2 (build 26100) ou ultérieur et le client WSLc 3.0.3 ou ultérieur.
+PodWin est une application gratuite et native pour Windows 11 qui permet d'exécuter et de gérer des conteneurs Linux avec WSLc, la fonctionnalité de conteneurs du Sous-système Windows pour Linux (WSL). WSL est fourni par Microsoft et s'installe séparément.
 
-PodWin est une application gratuite et native pour Windows 11 avec une conception Fluent 2 destinée aux conteneurs Microsoft WSLc.
+Extrayez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre navigateur sans saisir une seule commande. PodWin vous montre exactement ce qu'il va faire et demande votre accord avant de télécharger, d'exécuter, de modifier ou de supprimer quoi que ce soit.
 
-DÉMARRAGE ET SESSIONS DÉTENUES
-Au démarrage, PodWin vérifie les prérequis WSLc et fournit des conseils de configuration si WSLc est absent. Il découvre les sessions WSLc existantes et ne s'y connecte qu'après confirmation.
+EXÉCUTER ET GÉRER DES CONTENEURS
+• Extraire des images publiques et les exécuter avec un nom, des arguments et un port local
+• Démarrer, arrêter, redémarrer et supprimer des conteneurs
+• Ouvrir la page web d'un conteneur dans le navigateur
+• Essayer une image dans un bac à sable sans réseau (PC x64 uniquement)
+• Supprimer les images, les volumes et les réseaux devenus inutiles
 
-Avec consentement, PodWin peut créer, reconnecter, vérifier l'état de et terminer une session WSLc dédiée détenue par PodWin.
+TROUVER LES PROBLÈMES PLUS VITE
+• Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
+• Afficher un instantané de l'utilisation du processeur et de la mémoire
+• Observer les événements de la session en temps réel
+• Vérifier les ports, les montages et les réseaux. Les valeurs des variables d'environnement restent masquées tant que vous ne les affichez pas
 
-CONTENEURS ET IMAGES
-Parcourez, filtrez et triez les conteneurs, inspectez les détails des conteneurs et consultez des journaux limités avec Follow, y compris WSLc 3.0.5. Ouvrez les ports loopback publiés dans le navigateur par défaut.
+BACS À SABLE POUR AGENTS DE CODAGE IA
+• Connecter un agent de codage local avec le Model Context Protocol (MCP)
+• Chaque bac à sable est un conteneur Linux distinct dont le réseau est désactivé
+• Vous approuvez chaque bac à sable et chaque commande. La demande d'un agent ne vaut jamais consentement de votre part
+• Arrêter un bac à sable en un clic, sans autre confirmation
+• L'accès des agents est désactivé par défaut. Vous l'activez pour un seul lancement à la fois
 
-Parcourez l'inventaire local des images OCI et leurs détails. Extrayez une image dans la session détenue par PodWin uniquement après consentement explicite.
+L'isolement des bacs à sable n'a pas été vérifié de manière indépendante.
 
-Depuis la page Images, démarrez un conteneur à partir d'une image locale. Run ouvre un formulaire puis demande de vérifier et confirmer avant tout démarrage.
+CONFIDENTIALITÉ PAR DÉFAUT
+PodWin ne demande aucun compte, n'envoie aucune télémétrie et ne surveille pas vos conteneurs en arrière-plan. Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
 
-RÉSEAUX ET VOLUMES
-Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement. Parcourez les inventaires et les détails des volumes et supprimez les volumes inutilisés avec consentement; les valeurs sont expurgées par défaut. Volume Delete utilise la route CLI et nécessite Windows 11 24H2 (build 26100) ou ultérieur, ainsi que le client WSLc 3.0.3 ou ultérieur. PodWin ne peut pas créer de volumes, supprimer des volumes en cours d'utilisation, supprimer de force des volumes, nettoyer les volumes ni récupérer l'espace VHDX ou disque.
+CONÇU POUR WINDOWS 11
+Design Fluent en mode clair, sombre ou à contraste élevé. Raccourcis clavier, palette de commandes (Ctrl+K) et prise en charge des lecteurs d'écran. Disponible en anglais, allemand, espagnol, français et japonais.
 
-AGENT SANDBOXES
-Un serveur MCP local intégré expose quatre outils pour les agents locaux de programmation assistée par IA. Les Agent Sandboxes utilisent des conteneurs privés de session WSLc dont le réseau est désactivé. L'écouteur MCP est désactivé par défaut. Sélectionnez Enable MCP for this launch; PodWin demande alors "Enable agent MCP for this launch?" et exige "Enable for this launch"; l'activation ne s'applique qu'à cette exécution. Chaque demande de création, d'exécution ou de destruction nécessite une nouvelle confirmation. PodWin ne traite jamais une demande d'agent comme le consentement de l'utilisateur et n'effectue aucune interrogation en arrière-plan. Un sidecar exécuté sous un autre compte Windows ou avec une autre élévation est refusé avec "PodWin refused this MCP sidecar." Kill Switch arrête une sandbox précise d'un clic, sans boîte de dialogue de confirmation. L'isolation n'a pas fait l'objet d'une qualification indépendante; aucune isolation sécurisée ni aucun octet récupéré n'est revendiqué.
+BON À SAVOIR
+• Les disques de votre session et de vos bacs à sable restent sur votre PC si vous désinstallez ou réinitialisez PodWin. Le guide de l'utilisateur intégré (en anglais) et le site web de PodWin expliquent comment les supprimer.
+• PodWin n'est pas un client Docker. Il ne prend en charge ni l'API Docker ni Kubernetes.
 
-INTERFACE ET CONFIDENTIALITÉ
-Ctrl+K ouvre la palette de commandes depuis n'importe quel emplacement de la fenêtre principale. Utilisez Ctrl+1–Ctrl+6 et Ctrl+, pour la navigation entre les pages. Ctrl+7 et Ctrl+8 ne sont pas attribués. La navigation au clavier et la prise en charge des lecteurs d'écran sont incluses. Choisissez Light, Dark ou Use Windows setting; l'interface utilise Fluent 2 et Mica. Activez ou désactivez Start at sign-in dans Settings > Updates and startup.
+CONFIGURATION SYSTÈME REQUISE
+• Windows 11 24H2 (build 26100) ou version ultérieure, sur x64 ou Arm64
+• WSL 3.0.5 ou version ultérieure. Pour l'obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations.
 
-PodWin n'envoie aucune télémétrie. Les diagnostics restent locaux, expurgés et limités en taille. Le disque et l'enregistrement de propriété de la session détenue, ainsi que les disques et enregistrements de propriété des Agent Sandboxes, sont conservés hors du paquet. Les données de session détenue survivent à l'arrêt de la session, à la désinstallation et à Reset; les données de sandbox survivent à Destroy, à la désinstallation et à Reset. PodWin ne les supprime jamais, et les inscriptions WSLc peuvent rester. Les étapes de suppression figurent dans le User Guide intégré et sur le site web de PodWin.
-
-À PROPOS ET COMPATIBILITÉ
-PodWin est développé par Brian Swiger et publié par MightyB. Il ne s'agit pas d'un client Docker : PodWin ne revendique aucune compatibilité Docker API, Kubernetes ni Docker.
-
-Microsoft Store gère les mises à jour.
+PodWin est développé par Brian Swiger et publié par MightyB.
 ```
 
 ## Feature bullets
 
 ```text
-Découvrir les prérequis et les sessions WSLc existantes; se connecter uniquement après confirmation explicite
-Créer, reconnecter, vérifier l'état et terminer avec consentement une session WSLc dédiée détenue par PodWin
-Conserver les disques et enregistrements de propriété des sessions détenues et des sandboxes après arrêt ou Destroy, désinstallation et Reset
-Filtrer, trier et inspecter les conteneurs et leurs détails
-Afficher les journaux de conteneurs limités avec Follow, y compris WSLc 3.0.5
-Ouvrir les ports loopback publiés dans le navigateur par défaut
-Parcourir les inventaires et détails locaux des images OCI, les extraire avec consentement ou démarrer une image locale après vérification et confirmation
-Parcourez et supprimez les réseaux inutilisés dans une session détenue par PodWin en cours d'exécution, avec consentement
-Parcourir les inventaires et détails des volumes et supprimer les volumes inutilisés avec consentement
-Ne pas proposer la création de volumes, la suppression de volumes en cours d'utilisation, la suppression forcée, le nettoyage ni la récupération d'espace
-Exposer quatre outils MCP pour des Agent Sandboxes privés dont le réseau est désactivé
-Maintenir l'écouteur MCP désactivé par défaut et exiger le consentement
-Exiger une nouvelle confirmation pour les actions MCP create, execute et destroy; les demandes d'agents n'accordent jamais la permission
-Naviguer avec Ctrl+K, Ctrl+1–Ctrl+6 et Ctrl+,
-Prendre en charge le clavier et les lecteurs d'écran avec les thèmes Light, Dark et Windows setting
-Utiliser Fluent 2 et Mica dans une interface Windows
-Ne pas envoyer de télémétrie et conserver les diagnostics locaux, expurgés et limités en taille
-Ouvrir le User Guide intégré
-Trouver les étapes de suppression dans le User Guide et sur le site web de PodWin
-Utiliser des parcours clairs centrés sur WSLc pour les sessions, inventaires et conteneurs
+Extraire des images de conteneurs publiques
+Exécuter une image avec un nom, des arguments et un port local
+Démarrer, arrêter, redémarrer et supprimer des conteneurs
+Ouvrir la page web d'un conteneur dans le navigateur
+Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
+Afficher un instantané de l'utilisation du processeur et de la mémoire
+Observer les événements de la session en temps réel
+Vérifier les ports, les montages et les réseaux
+Les valeurs des variables d'environnement restent masquées tant que vous ne les affichez pas
+Supprimer les images, volumes et réseaux inutilisés
+Essayer une image dans un bac à sable sans réseau (PC x64)
+Donner un bac à sable à un agent de codage IA local avec MCP
+Approuver vous-même chaque bac à sable et chaque commande d'un agent
+Arrêter le bac à sable d'un agent en un clic
+Vérifier la modification exacte avant de la confirmer
+Aucun compte et aucune télémétrie
+Design natif de Windows 11 en mode clair, sombre ou à contraste élevé
+Raccourcis clavier et palette de commandes (Ctrl+K)
+Disponible en anglais, allemand, espagnol, français et japonais
+Guide de l'utilisateur intégré, utilisable hors connexion (en anglais)
 ```
 
 ## What's new

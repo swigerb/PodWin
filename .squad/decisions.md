@@ -1043,6 +1043,18 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
   5. Is a temporary sandbox shell acceptable when PodWin can't enforce an output limit on it (#345)?
 - **Evidence boundary.** Based on repository source at `dev` `593fd59b`, the 1.6.0 audit set, `wslc` 3.1.0.0 help text on one x64 PC, SDK package metadata, and public registry metadata and documentation. No WSLc session, container, image or network was read or changed. No product code, XAML or test changed.
 
+### 2026-12-22: README and Store description lead with what PodWin does
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session that made the change
+**Status:** Accepted
+
+- **Owner direction.** "This is a mess and the README should be clear, concise, and straightforward. The store package description was also poorly written with requirements being the first item which is poor."
+- **Rule.** Both open with what PodWin does for people. Requirements are a few lines: near the top of the README, at the end of the Store description. Version rules, internal names, unavailable operations and test evidence stay in the user guide and the certification notes. `docs/distribution/store-listing.md` has the writing rules.
+- **Store policy 10.2.4** requires the WSL dependency to be disclosed at the beginning of the description. One sentence in the opening paragraph does that. The policy asks for no version details there.
+- **One version.** Both texts say "WSL 3.0.5 or later". WSL and WSLc share one version number, and 3.0.5 is the first version that enables every general feature on every reviewed Windows build. A test ties the number to `RuntimeCapabilities`.
+- **Tests.** Sentence-by-sentence pins became checks on structure, length and safety facts in all five languages. They fail on the old text.
+- **Evidence boundary.** Core 9,125/9,125 locally. The German, Spanish, French and Japanese text has no native-speaker review. The live Store listing changes only when the owner submits it.
+
 ## Governance
 
 - All meaningful changes require team consensus
