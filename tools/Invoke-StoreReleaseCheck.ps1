@@ -5,9 +5,16 @@ Checks the current PodWin Store release and prints the next owner action.
 .DESCRIPTION
 Run again after tagging, publishing and exporting the listings. Git and GitHub
 are read-only. Private downloads and generated files stay under LocalAppData.
+.PARAMETER Checkout
+Clean main checkout to verify when running the checker beside a tagged release.
+.PARAMETER CommandWindow
+Wait for a key in the double-click launcher and offer to open verified results.
 #>
 [CmdletBinding()]
-param()
+param(
+    [string]$Checkout = (Split-Path -Parent $PSScriptRoot),
+    [switch]$CommandWindow
+)
 
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
@@ -15,7 +22,8 @@ Set-StrictMode -Version Latest
 
 $repo = 'swigerb/PodWin'
 $site = "https://github.com/$repo"
-$source = Split-Path -Parent $PSScriptRoot
+$source = (Resolve-Path -LiteralPath $Checkout).Path
+$tools = Join-Path $source 'tools'
 $locales = 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'ja-JP'
 
 function Get-Api([string]$Route) {
@@ -223,11 +231,12 @@ function Get-WackEvidence($Run, $Job, [string]$Cache, [string]$Check, [string]$S
             ($page.artifacts.Count -and ($page.artifacts[0].id -ne $item.id -or $page.artifacts[0].digest -cne $item.digest))) {
             throw 'The local WACK record does not match this release and attempt.'
         }
-        Write-Host 'GitHub retention ended. Rechecking the previously verified private WACK archive.'
+        Write-Host '  WACK source   Rechecking the previously verified private archive.'
     }
     else {
         $item = $page.artifacts[0]
-        Write-Host "Keep this folder. GitHub WACK evidence expires: $($item.expires_at)."
+        $expiry = ([datetimeoffset]$item.expires_at).UtcDateTime.ToString('yyyy-MM-dd HH:mm')
+        Write-Host "  WACK archive  Keep your copy. GitHub retention ends $expiry UTC."
     }
     if ($item.name -cne 'wack-evidence' -or $item.id -notmatch '^[1-9][0-9]*$' -or
         $item.expired -isnot [bool] -or $item.expired -or
@@ -249,7 +258,7 @@ function Get-WackEvidence($Run, $Job, [string]$Cache, [string]$Check, [string]$S
     finally { $zip.Dispose() }
 
     # Dot-sourcing imports the repository's report parser, never its kit entry point.
-    . "$PSScriptRoot\Invoke-WackValidation.ps1"
+    . "$tools\Invoke-WackValidation.ps1"
     $summary = Get-Content -LiteralPath (Join-Path $Check 'wack-summary.json') -Raw | ConvertFrom-Json
     foreach ($arch in 'x64', 'arm64') {
         $parsed = ConvertFrom-WackReport -Path (Join-Path $Check "$arch-wack.xml") -ExpectedVersion $StoreVersion
@@ -260,7 +269,8 @@ function Get-WackEvidence($Run, $Job, [string]$Cache, [string]$Check, [string]$S
             (Compare-Object $checks $package[0].checksRan -Property index,name,result,optional,executionTime -CaseSensitive)) {
             throw "The $arch WACK report failed or differs from the summary."
         }
-        Write-Host "WACK $arch`: $($checks.Count) checks. Optional findings: $($parsed.InformationalTestNames.Count)."
+        Write-Host ('  WACK {0,-8} PASS   {1} checks, {2} optional findings' -f
+            $arch, $checks.Count, $parsed.InformationalTestNames.Count)
     }
     $item
 }
@@ -296,7 +306,7 @@ function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cach
     $notes = Join-Path $check 'expected-notes.md'
     $verified = Join-Path $check 'verified'
     try {
-        & "$PSScriptRoot\Test-StoreUpload.ps1" -Upload $upload -Version "$Version.0" -OutputDirectory $verified `
+        & "$tools\Test-StoreUpload.ps1" -Upload $upload -Version "$Version.0" -OutputDirectory $verified `
             -SourceRoot $source -ReleaseAssetsDirectory $assets -ChecksumsFile (Join-Path $assets $sums) | Out-Null
     }
     finally {
@@ -305,7 +315,7 @@ function Test-ReleaseFiles($Release, $Run, $Job, [string]$Version, [string]$Cach
             if (Test-Path -LiteralPath $extracted -PathType Leaf) { [IO.File]::Delete($extracted) }
         }
     }
-    & "$PSScriptRoot\Test-WackEvidence.ps1" -EvidenceDirectory $check -UploadPath $upload `
+    & "$tools\Test-WackEvidence.ps1" -EvidenceDirectory $check -UploadPath $upload `
         -StorePackageDirectory $assets -RunUrl $Run.html_url `
         -InputNotesFile (Join-Path $source "release-notes\$Version.md") -OutputNotesFile $notes
     if ($Release.body.ReplaceLineEndings().TrimEnd("`r","`n") -cne
@@ -351,21 +361,29 @@ function Write-ReportTemplates([string]$Directory, [string]$Version, $Proof) {
 
 function New-Listing([string]$Cache, [string]$Directory, [string]$Version, [datetimeoffset]$Published) {
     $export = Join-Path $Cache 'export.csv'
-    if (!(Test-Path -LiteralPath $export -PathType Leaf)) {
-        Write-Host "After package processing, save a fresh five-language export as $export and rerun this command."
-        return
-    }
+    if (!(Test-Path -LiteralPath $export -PathType Leaf)) { return }
     $file = Get-Item -LiteralPath $export
     if ($file.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or $file.LastWriteTimeUtc -lt $Published.UtcDateTime) {
         throw 'Use a fresh, local export from the published submission. Do not use a link or an earlier export.'
     }
     $csv = Join-Path $Directory "store-submission\listing-imports\$Version\PodWin-$Version-listing-import.csv"
-    & "$PSScriptRoot\New-StoreListingImport.ps1" -ExportPath $export -SubmissionDirectory (Join-Path $source 'store-submission') `
+    & "$tools\New-StoreListingImport.ps1" -ExportPath $export -SubmissionDirectory (Join-Path $source 'store-submission') `
         -RequiredLocales $locales -OutputPath $csv | Out-Null
-    $hash = Get-Sha256 $csv
-    Write-Host "Owner: review and import only this CSV, not the export: $csv"
-    Write-Host "After acceptance and privacy review, record these exact bytes and SHA-256: $hash"
-    "Prepared listing CSV (not proof of acceptance): SHA-256 $hash"
+    [pscustomobject]@{ Path = $csv; Hash = Get-Sha256 $csv }
+}
+
+function Wait-ForOwner([string]$Directory) {
+    if (!$CommandWindow -or [Console]::IsInputRedirected) { return }
+    Write-Host
+    if (!$Directory) {
+        Write-Host 'Press any key to close.'
+        [void][Console]::ReadKey($true)
+        return
+    }
+    Write-Host '[O] Open results in File Explorer    [Any other key] Close'
+    if ([Console]::ReadKey($true).Key -eq 'O') {
+        Invoke-Item -LiteralPath $Directory
+    }
 }
 
 function Invoke-StoreReleaseCheck {
@@ -380,7 +398,10 @@ function Invoke-StoreReleaseCheck {
     $promotion = Get-Promotion $commit
     $smoke = Get-Run 'build-and-test.yml' 'workflow_dispatch' 'main' $commit
     $null = Get-CheckedJobs $smoke @('Native UI smoke (x64)', 'Native UI smoke (arm64)')
-    Write-Host "PodWin $tag | main $commit | Promotion: $promotion | Hosted smoke: $($smoke.html_url)"
+    Write-Host "PodWin $tag - Microsoft Store"
+    Write-Host "  Main          $commit"
+    Write-Host "  Promotion     $promotion"
+    Write-Host "  Hosted smoke  $($smoke.html_url)"
     $tagId = Get-TagObject $tag $commit
     $release = Get-Release $tag
     if (!$tagId) {
@@ -397,9 +418,14 @@ function Invoke-StoreReleaseCheck {
         if ($release -or (git --no-pager for-each-ref '--format=%(refname)' "refs/tags/$tag")) {
             throw 'Release or local tag exists without the remote tag. Inspect it; do not recreate it.'
         }
-        Write-Host 'HOLD: confirm the exact review, release scope, language review, tagger and owner approval. No tag was created.'
-        Write-Host 'Owner only, after approval, from PowerShell 7 in this checkout:'
+        Write-Host
+        Write-Host 'HOLD - No tag was created.'
+        Write-Host 'Confirm the exact review, scope, language review and tagger identity.'
+        Write-Host 'Owner only: after approval, run in PowerShell 7 from this checkout:'
+        Write-Host $source
+        Write-Host
         Write-Host "git tag -a $tag $commit -m `"PodWin $tag`" && git push --no-follow-tags origin refs/tags/${tag}:refs/tags/$tag"
+        Wait-ForOwner
         return
     }
     $run = Get-Run 'release.yml' 'push' $tag $commit
@@ -411,7 +437,9 @@ function Invoke-StoreReleaseCheck {
     if ([IO.Path]::GetFullPath($cache).StartsWith("$source\", [StringComparison]::OrdinalIgnoreCase)) {
         throw 'Release evidence must stay outside the checkout.'
     }
-    Write-Host "Checking $($run.html_url) attempt $($run.run_attempt). Downloads stay in $cache."
+    Write-Host "  Release       $($run.html_url)"
+    Write-Host
+    Write-Host "Checking files and WACK reports (attempt $($run.run_attempt))..."
     $result = Test-ReleaseFiles $release $run ($jobs | Where-Object name -ceq $wack) $version $cache
     $proof = $result.Proof
     $directory = $result.Directory
@@ -435,14 +463,18 @@ function Invoke-StoreReleaseCheck {
         @{releaseId=$release.id;attempt=$run.run_attempt;artifact=$metadata} |
             ConvertTo-Json -Depth 6 | Out-File -LiteralPath $record -NoClobber -Encoding utf8NoBOM
     }
-    Write-Host "Verified both packages, upload, provenance, WACK reports and release notes. Private evidence: $directory"
     if ($release.draft) {
-        Write-Host "DRAFT ONLY. Owner: review logs, notes and evidence, then publish in $site/releases and rerun this check."
+        Write-Host
+        Write-Host 'DRAFT ONLY - Files verified. Do not upload to Partner Center.'
+        Write-Host 'Review the logs, release notes and private evidence:'
+        Write-Host $directory
+        Write-Host
+        Write-Host 'Owner: publish on GitHub after review, then rerun this check.'
+        Write-Host "$site/releases"
+        Wait-ForOwner $directory
         return
     }
     Write-ReportTemplates $directory $version $proof
-    foreach ($package in $proof.packages) { Write-Host "Phase A $($package.architecture): $($package.releaseAsset.path)" }
-    Write-Host "Owner: complete watched Phase A on both PCs before uploading this file to Partner Center: $public"
     $listing = New-Listing $cache $directory $version $release.published_at
     $receipt = Join-Path $directory 'issue-317.txt'
     @(
@@ -451,9 +483,39 @@ function Invoke-StoreReleaseCheck {
         "Verified PodWin.msixupload SHA-256: $($proof.upload.sha256)"
         foreach ($package in $proof.packages) { "$($package.architecture) WACK PASS; MSIX SHA-256: $($package.sha256)" }
         'ARM64 WACK is static on x64. Physical checks, listing acceptance and Store certification require separate evidence.'
-        $listing
+        if ($listing) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
     ) | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
-    Write-Host "Review before posting: $receipt. The Phase-A and Phase-B templates start at Not run."
+
+    Write-Host
+    Write-Host 'PUBLISHED ON GITHUB - Packages, upload, provenance and notes verified'
+    Write-Host 'Private results folder (.. means one folder up):'
+    Write-Host $directory
+    Write-Host
+    Write-Host '1. Phase A - Check both physical PCs with a watcher before upload'
+    Write-Host '   Checklists start at Not run. ARM64 WACK is static on x64.'
+    foreach ($package in $proof.packages | Sort-Object architecture -Descending) {
+        $arch = $package.architecture
+        Write-Host ('   {0,-6} Checklist   Phase-A\scout-{0}-{1}-report.md' -f $arch, $version)
+        Write-Host "          Test MSIX   $([IO.Path]::GetRelativePath($directory, $package.releaseAsset.path))"
+    }
+    Write-Host
+    Write-Host '2. Partner Center - Only after Phase A passes on both PCs'
+    Write-Host "   Upload only: $([IO.Path]::GetRelativePath($directory, $public))"
+    if ($listing) {
+        Write-Host '   Review and import this CSV, not the export:'
+        Write-Host "   $([IO.Path]::GetRelativePath($directory, $listing.Path))"
+        Write-Host '   After acceptance and privacy review, record the exact CSV and SHA-256:'
+        Write-Host "   $($listing.Hash)"
+    }
+    else {
+        Write-Host '   After processing, save a fresh five-language export one folder up'
+        Write-Host '   as ..\export.csv and rerun this check.'
+    }
+    Write-Host
+    Write-Host '3. Phase B - After Store certification and publication'
+    Write-Host '   Checklists: Phase-B\  (same filenames as Phase A)'
+    Write-Host '   Review issue-317.txt before posting.'
+    Wait-ForOwner $directory
 }
 
 if ($MyInvocation.InvocationName -ne '.') {

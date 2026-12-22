@@ -13,6 +13,10 @@ No run ID, hash or filename list to type, and no local build, WACK installation
 or signing certificate. The checker never tags, pushes, publishes, submits,
 posts comments or touches WSL.
 
+When the command window offers **O**, press it to open this check's results
+in File Explorer. Any other key closes the window. The terminal command below
+prints the same folder without waiting for a key.
+
 **Before you start:** Use Git for Windows, PowerShell 7.4 or later and a
 current GitHub CLI signed in as the repository owner. Use a clean Windows
 checkout of ``main`` from ``https://github.com/swigerb/PodWin.git`` outside
@@ -49,7 +53,10 @@ What you do next
    notes. Review the logs and optional findings. If everything agrees, choose
    **Publish release** on GitHub yourself. Never publish to clear an error.
 3. **Published.** Double-click again. The checker downloads a separate public
-   copy of the upload and compares it with the verified release. Complete
+   copy of the upload and compares it with the verified release. In the
+   results folder, open ``Phase-A`` for the x64 and ARM64 checklists.
+   Go up one folder and open ``assets`` for the matching test packages.
+   Keep ``Phase-B`` for the certified Store installations. Complete
    **Phase A** of `physical validation <physical-release-validation.rst>`_
    on both PCs before submission. Give each watcher the matching MSIX, report
    template, expected Windows and WSLc versions and the procedure. Every
@@ -61,8 +68,8 @@ What you do next
    individual MSIX or local rebuild. After processing, check the identity,
    version and architectures. Add any missing listings for English (US),
    German, Spanish (Spain), French and Japanese. Save **Export listings** as
-   ``export.csv`` at the exact path the checker printed. Do not resave it
-   in Excel.
+   ``export.csv`` one folder above the results, beside ``assets``.
+   Do not resave it in Excel.
 5. **Listings.** Double-click again. Choose **Import listings > Import .csv**
    and select the generated import, not the export. Check **View errors**,
    Description, What's new and features in every language. If anything

@@ -182,7 +182,8 @@ Check-Stop 'stale-notes' 'Release body differs'
 $mock.body = Get-Content -Raw -LiteralPath "$work\notes.md"
 $attested.Clear()
 $message = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
-if (!$message.Contains('DRAFT ONLY') -or $attested.Count -ne 3 -or (Compare-Object $storeNames $attested) -or
+if (!$message.Contains('DRAFT ONLY') -or $message.Contains('public\PodWin.msixupload') -or
+    $message.Contains('git tag -a') -or $attested.Count -ne 3 -or (Compare-Object $storeNames $attested) -or
     (Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt')) { throw 'Incorrect draft handoff.' }
 $mock.draft = $false
 $mock.published_at = '2020-01-01T11:00:00Z'
@@ -198,17 +199,36 @@ if (!$beforeExport.Contains('export.csv') -or !$beforeExport.Contains('previousl
 }
 $prior = Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt'
 if (!$prior -or (Get-Content $prior.FullName -Raw).Contains('listing CSV')) { throw 'Missing or premature receipt.' }
+$lines = $beforeExport -split '\r?\n'
+if ($lines -cnotcontains $prior.DirectoryName -or @($lines | Where-Object { $_.Contains($cache) }).Count -ne 1) {
+    throw 'Print the results folder once, on its own line.'
+}
+if ($lines | Where-Object { $_ -cne $prior.DirectoryName -and $_.Length -gt 80 }) {
+    throw 'Release instructions wrap in an 80-column command window.'
+}
+foreach ($path in 'public\PodWin.msixupload','Phase-A\scout-x64-9.4.2-report.md','Phase-A\scout-arm64-9.4.2-report.md',
+    '..\assets\PodWin.App_9.4.2.0_x64.msix','..\assets\PodWin.App_9.4.2.0_arm64.msix','Phase-B\','issue-317.txt') {
+    if (!$beforeExport.Contains($path) -or !(Test-Path -LiteralPath (Join-Path $prior.DirectoryName $path))) {
+        throw "Missing or incorrect path in the release instructions: $path"
+    }
+}
+if ($beforeExport -notmatch '(?s)Phase A.*before upload.*Partner Center.*Upload only: public\\PodWin\.msixupload' -or
+    !$beforeExport.Contains('..\export.csv')) { throw 'Missing Phase A gate or export location.' }
 $scenario = 'gone'
 $rows = @('Field,ID,Type (Type),default,en-us,de,es-ES,fr-FR,ja'; 'Description,2,Text,,a,b,c,d,e'
     'ReleaseNotes,3,Text,,a,b,c,d,e'; 1..20 | ForEach-Object { "Feature$_,$(699+$_),Text,,a,b,c,d,e" })
 $rows -replace 'fr-FR,ja','fr-FR,en' | Set-Content "$cache\export.csv"
 Check-Stop 'locale-alias' 'exactly one column'
 $rows | Set-Content "$cache\export.csv"
-Invoke-StoreReleaseCheck
+$afterExport = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
 $result = @(Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt' | Where-Object FullName -ne $prior.FullName)
 if ($result.Count -ne 1) { throw 'Only the completed public check may generate an issue draft.' }
 $dir = $result[0].DirectoryName
 $listing = Get-ChildItem -LiteralPath "$dir\store-submission" -Recurse -Filter '*.csv'
+if (!$afterExport.Contains([IO.Path]::GetRelativePath($dir, $listing.FullName)) -or
+    !$afterExport.Contains((Get-Sha256 $listing.FullName)) -or $afterExport.Contains('..\export.csv')) {
+    throw 'The listing step must identify the generated import and hash, not the export.'
+}
 if (!(Get-Content -LiteralPath $result[0].FullName -Raw).Contains((Get-Sha256 $listing.FullName)) -or
     (Get-Sha256 "$dir\public\PodWin.msixupload") -ne $summary.upload.sha256) { throw 'Wrong handoff hashes.' }
 foreach ($arch in 'x64','arm64') {
