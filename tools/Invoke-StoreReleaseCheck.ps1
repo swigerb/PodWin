@@ -64,17 +64,6 @@ function Get-TagObject([string]$Tag, [string]$Commit) {
     $id
 }
 
-function Assert-StoreCI([string]$Workflow) {
-    # Unqualified app commands currently fall back to the unsupported channel.
-    $commands = [regex]::Matches(($Workflow -replace '`\r?\n\s*', ' '),
-        '(?im)\bdotnet\s+(?:build|publish|restore)\b[^\n#]*\bPodWin\.App\.csproj\b[^\n#]*')
-    if (!$commands.Count -or @($commands | Where-Object {
-        $_.Value -notmatch '\s-p:PodWinChannel=Store(?:\s|$)' -or $_.Value -match 'PodWinChannel=Direct'
-    }).Count) {
-        throw 'STOP: build-and-test.yml has unqualified or unrecognized app commands. Review Store-only CI before dispatch or tagging.'
-    }
-}
-
 function Assert-Checkout([string]$Commit) {
     if ($Commit -cnotmatch '^[0-9a-f]{40}$' -or (git --no-pager branch --show-current) -cne 'main') {
         throw 'STOP: use the main checkout, not a review branch.'
@@ -94,7 +83,11 @@ function Assert-Checkout([string]$Commit) {
         (git --no-pager rev-parse 'HEAD:.github/workflows/wack.yml') -cne '53f11292054c265e3cfc278cedb60b957532aea5') {
         throw 'STOP: the reviewed Store-only release and WACK workflows are not both present. Do not tag.'
     }
-    Assert-StoreCI (Get-Content -LiteralPath '.github\workflows\build-and-test.yml' -Raw)
+    # NativeSmoke requires unpackaged test binaries. Pin the entire validation workflow,
+    # not just its Store commands, so changes to jobs or artifact boundaries need review.
+    if ((Get-Sha256 '.github\workflows\build-and-test.yml') -cne '0e6faf2b22c0fc2d627508a20f95a8ac8b17834fbe36e9b75efd80aba33240d4') {
+        throw 'STOP: build-and-test.yml changed. Review native smoke and Store artifact isolation before tagging.'
+    }
 }
 
 function Get-Promotion([string]$Commit) {
@@ -144,7 +137,7 @@ function Get-Run([string]$Workflow, [string]$Event, [string]$Ref, [string]$Commi
         $_.head_sha -ceq $Commit -and $_.event -ceq $Event
     } | Sort-Object id -Descending)
     if (!$runs.Count -and $Event -eq 'workflow_dispatch') {
-        throw 'Missing hosted smoke for this commit. After Store-only CI approval, owner: Actions > Build and test > Run workflow on main.'
+        throw 'Missing hosted smoke for this commit. Owner: Actions > Build and test > Run workflow on main.'
     }
     if (!$runs.Count -or ($Event -eq 'push' -and $runs.Count -ne 1)) {
         throw "Missing or ambiguous $Workflow run for $Ref at $Commit. Inspect Actions and rerun this check."
@@ -393,6 +386,10 @@ function Invoke-StoreReleaseCheck {
     if (!$tagId) {
         if ((Get-Api 'git/ref/heads/main').object.sha -cne $commit) {
             throw 'The local commit differs from live main. Recheck the promotion before tagging.'
+        }
+        $dev = (Get-Api 'git/ref/heads/dev').object.sha
+        if ((Get-Api "git/commits/$dev").tree.sha -cne (git --no-pager rev-parse 'HEAD^{tree}')) {
+            throw 'Live dev and main have different source trees. Review outstanding work before tagging.'
         }
         $previous = @(gh api --hostname github.com --method GET "repos/$repo/actions/workflows/release.yml/runs?event=push&per_page=100" `
             --paginate --jq ".workflow_runs[] | select(.head_branch == `"$tag`") | .id")

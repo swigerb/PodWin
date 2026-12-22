@@ -25,11 +25,13 @@ If you prefer a terminal, the equivalent command from that checkout is:
 
    pwsh -NoProfile -File .\tools\Invoke-StoreReleaseCheck.ps1
 
-**Stop on any error.** Do not tag until the reviewed Store-only workflow is
-on ``main`` and ordinary CI also respects the Store-only restriction. The
-checker rejects the old workflows. It cannot approve a promotion for you.
-Only after CI is approved for Store, use **Actions > Build and test > Run
-workflow** on the promoted ``main`` if that commit has no hosted smoke run.
+**Stop on any error.** Before tagging, the checker requires identical source
+trees on live ``dev`` and ``main`` and the reviewed versions of all three
+workflows. **Build and test** uses unpackaged binaries for native smoke tests;
+none of its outputs enter **Release**, which builds only Store packages.
+Review these boundaries before updating a workflow pin. Use **Actions >
+Build and test > Run workflow** on the promoted ``main`` if that commit
+has no successful hosted smoke run. The checker cannot approve a promotion.
 
 What you do next
 ~~~~~~~~~~~~~~~~

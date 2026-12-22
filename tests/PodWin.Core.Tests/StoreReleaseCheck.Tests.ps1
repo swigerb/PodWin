@@ -24,7 +24,7 @@ foreach ($locale in $locales) { Copy-Item -LiteralPath "$root\store-submission\$
 <Package><Identity Name="MightyB.PodWin" Publisher="CN=6B570D4D-EF69-4FE4-A790-CF092F7A9166" Version="9.4.2.0"/>
 <Properties><PublisherDisplayName>MightyB</PublisherDisplayName></Properties></Package>
 '@ | Set-Content .\src\PodWin.App\Package.appxmanifest
-'dotnet build src\PodWin.App\PodWin.App.csproj -p:PodWinChannel=Store' | Set-Content .\.github\workflows\build-and-test.yml
+Copy-Item -LiteralPath "$root\.github\workflows\build-and-test.yml" -Destination .\.github\workflows
 'Synthetic release' | Set-Content .\release-notes\9.4.2.md
 
 $sha = 'a' * 40
@@ -96,7 +96,7 @@ function gh {
         if ($args -match '/actions/workflows/release.yml/runs') {
             if ($scenario -eq 'aborted') { '42' }
         }
-        elseif ($scenario -notin 'no-tag','aborted') { '77' }
+        elseif ($scenario -notin 'no-tag','aborted','dev-ahead') { '77' }
         return
     }
     throw "Unexpected GitHub command: $args"
@@ -108,14 +108,18 @@ function Save-Download([string]$Route, [string]$Path) {
 function Get-Api([string]$Route) {
     switch -Wildcard ($Route) {
         'git/ref/heads/main' { return @{object=@{sha=$sha}} }
+        'git/ref/heads/dev' { return @{object=@{sha='f'*40}} }
         'git/matching-refs/*' {
-            if ($scenario -in 'no-tag','aborted') { return ,@() }
+            if ($scenario -in 'no-tag','aborted','dev-ahead') { return ,@() }
             return ,@([pscustomobject]@{ref="refs/tags/$tagName";object=@{type='tag';sha='c'*40}})
         }
         'git/tags/*' { return @{tag=$tagName;object=@{type='commit';sha=$(if ($scenario -eq 'moved') { 'd'*40 } else { $sha })}} }
         'commits/*/pulls*' { return ,@(@{number=1;merged_at='2020-01-01';merge_commit_sha=$sha;base=@{ref='main'}
                 head=@{ref='dev';sha='e'*40;repo=@{full_name=$repo}}}) }
-        'git/commits/*' { return @{tree=@{sha='b'*40}} }
+        'git/commits/*' {
+            if ($scenario -eq 'dev-ahead' -and $Route -eq "git/commits/$('f'*40)") { return @{tree=@{sha='c'*40}} }
+            return @{tree=@{sha='b'*40}}
+        }
         'actions/workflows/*' {
             $workflow = $Route.Split('/')[2]
             $isSmoke = $workflow -eq 'build-and-test.yml'
@@ -154,6 +158,11 @@ if (!$message.Contains('No tag was created') -or (Test-Path $cache)) { throw 'Pr
 $scenario = 'normal'
 Check-Stop 'dirty' 'clean main'
 Check-Stop 'lf' 'Windows line endings'
+Check-Stop 'dev-ahead' 'different source trees'
+$ci = '.\.github\workflows\build-and-test.yml'
+(Get-Content $ci -Raw).Replace('PodWinChannel=Store', 'PodWinChannel=Direct') | Set-Content $ci -NoNewline
+Check-Stop 'changed-ci' 'build-and-test.yml changed'
+Copy-Item -LiteralPath "$root\.github\workflows\build-and-test.yml" -Destination $ci -Force
 Check-Stop 'aborted' 'aborted tag'
 Check-Stop 'moved' 'does not resolve'
 Check-Stop 'wrong-run' 'ambiguous release.yml'
