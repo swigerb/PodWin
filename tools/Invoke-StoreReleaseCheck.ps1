@@ -372,6 +372,98 @@ function New-Listing([string]$Cache, [string]$Directory, [string]$Version, [date
     [pscustomobject]@{ Path = $csv; Hash = Get-Sha256 $csv }
 }
 
+function Write-PartnerCenterGuide([string]$Directory, [string]$Version, [string]$UploadHash, $Listing) {
+    $public = Join-Path $Directory 'public'
+    [IO.File]::Copy((Join-Path $Directory 'expected-notes.md'), (Join-Path $public 'RELEASE-NOTES.md'))
+    $docs = "$site/blob/v$Version/docs/distribution"
+    $listings = if ($Listing) {
+        @"
+4. Check the prepared listing file
+   Use this file only if the export is still current for this submission.
+   In the results folder, open:
+   $([IO.Path]::GetRelativePath($Directory, $Listing.Path))
+   CSV SHA-256:
+   $($Listing.Hash)
+"@
+    }
+    else {
+        @"
+4. Store listings > Export listing
+   Check the languages: $($locales -join ', ').
+   Use Add/remove languages for missing listings, then export all of them.
+   Save the untouched file as export.csv one level ABOVE results, beside
+   assets. Do not resave it in Excel.
+   Rerun Check-StoreRelease.cmd and press O. Keep your completed reports;
+   each run makes blank ones. In the NEW START-HERE.txt, find the generated
+   CSV path under step 4 and continue at step 5. Do not upload again.
+"@
+    }
+    $guide = @"
+PodWin $Version | Microsoft Store update
+=======================================
+GitHub release: $site/releases/tag/v$Version
+This check does not submit to Microsoft or confirm Store certification.
+Do not upload anything until both physical PCs pass Phase A.
+
+Press O in the checker to open the results folder. If you are reading
+this in public, go up one folder to reach the results.
+Open public\RELEASE-NOTES.md for the verified GitHub notes and WACK
+results. The listing CSV supplies the localized What's new text instead.
+
+1. Before uploading: complete Phase A
+   Open Phase-A in the results. Complete the x64 and ARM64 reports with a
+   human watcher. For the matching test MSIX files, go up one level from
+   results and open assets. WACK does not replace these tests.
+   Read the full procedure before you start:
+   $docs/physical-release-validation.rst
+
+2. Open the existing product
+   Sign in at https://partner.microsoft.com/dashboard
+   Choose Apps and games > PodWin (Store ID 9P48Q1CXZ8KH).
+   Under Product release, select Start update or resume the existing draft.
+   Do not create a new product.
+
+3. Packages
+   Browse to results > public and upload only PodWin.msixupload.
+   Never upload individual MSIX files, preflight builds, ZIPs or documents.
+   Verified upload SHA-256:
+   $UploadHash
+   Wait for processing. Confirm the package name MightyB.PodWin, publisher
+   display name MightyB, version $Version.0 and both x64 and ARM64.
+   Stop on errors or a mismatch.
+   Save and return to the submission overview.
+
+$listings
+
+5. Store listings > Import listings > Import .csv
+   Select the generated CSV, never export.csv. Choose Open. If the import
+   fails, select View errors. After any listing change, save a fresh export
+   beside assets as export.csv and run the checker again.
+   Check Description, What's new and features in every language preview.
+   After acceptance and privacy review, record the exact CSV and SHA-256
+   in a reviewed dev change. Never commit the export or raw reports.
+
+6. Review and save each section
+   Store listings: upload six current, privacy-reviewed screenshots.
+   Pricing and availability: confirm Free, markets and schedule.
+   Properties: confirm Developer tools, https://podwin.app and
+   support@podwin.app. Verify https://podwin.app/privacy/ is live and
+   explains how to remove retained data. Complete Age ratings (IARC).
+   Paste the full runFullTrust justification where requested. Under
+   Submission options, paste Notes for certification and review the
+   publishing hold. Use the two labeled text blocks in the tagged listing:
+   $docs/store-listing.md
+
+7. Submit and follow up
+   Resolve all errors first. Only the owner selects Submit for certification
+   on the app overview page. Record the submission ID, upload hash and result.
+   Once live in the Store, complete Phase-B on both PCs using the Store
+   install. Review issue-317.txt before sharing any evidence.
+"@
+    $guide | Out-File -LiteralPath (Join-Path $public 'PARTNER-CENTER.txt') -Encoding utf8NoBOM -NoClobber
+    [IO.File]::Copy((Join-Path $public 'PARTNER-CENTER.txt'), (Join-Path $Directory 'START-HERE.txt'))
+}
+
 function Wait-ForOwner([string]$Directory) {
     if (!$CommandWindow -or [Console]::IsInputRedirected) { return }
     Write-Host
@@ -485,11 +577,14 @@ function Invoke-StoreReleaseCheck {
         'ARM64 WACK is static on x64. Physical checks, listing acceptance and Store certification require separate evidence.'
         if ($listing) { "Prepared listing CSV (not proof of acceptance): SHA-256 $($listing.Hash)" }
     ) | Set-Content -LiteralPath $receipt -Encoding utf8NoBOM
+    Write-PartnerCenterGuide $directory $version $proof.upload.sha256 $listing
 
     Write-Host
     Write-Host 'PUBLISHED ON GITHUB - Packages, upload, provenance and notes verified'
     Write-Host 'Private results folder (.. means one folder up):'
     Write-Host $directory
+    Write-Host 'Open START-HERE.txt for the Partner Center steps.'
+    Write-Host 'In public: PARTNER-CENTER.txt and RELEASE-NOTES.md are for reference.'
     Write-Host
     Write-Host '1. Phase A - Check both physical PCs with a watcher before upload'
     Write-Host '   Checklists start at Not run. ARM64 WACK is static on x64.'

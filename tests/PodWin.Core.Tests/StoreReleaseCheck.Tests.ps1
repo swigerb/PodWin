@@ -188,6 +188,9 @@ if (!$message.Contains('DRAFT ONLY') -or $message.Contains('public\PodWin.msixup
 $mock.draft = $false
 $mock.published_at = '2020-01-01T11:00:00Z'
 Check-Stop 'public-mismatch' 'Download SHA-256 mismatch'
+if (Get-ChildItem -LiteralPath $cache -Recurse -File | Where-Object Name -in 'START-HERE.txt','PARTNER-CENTER.txt','RELEASE-NOTES.md') {
+    throw 'A draft or failed download must not produce submission instructions or public notes.'
+}
 
 $artifact.expired = $true
 $artifact.id = 64
@@ -206,7 +209,7 @@ if ($lines -cnotcontains $prior.DirectoryName -or @($lines | Where-Object { $_.C
 if ($lines | Where-Object { $_ -cne $prior.DirectoryName -and $_.Length -gt 80 }) {
     throw 'Release instructions wrap in an 80-column command window.'
 }
-foreach ($path in 'public\PodWin.msixupload','Phase-A\scout-x64-9.4.2-report.md','Phase-A\scout-arm64-9.4.2-report.md',
+foreach ($path in 'public\PodWin.msixupload','START-HERE.txt','Phase-A\scout-x64-9.4.2-report.md','Phase-A\scout-arm64-9.4.2-report.md',
     '..\assets\PodWin.App_9.4.2.0_x64.msix','..\assets\PodWin.App_9.4.2.0_arm64.msix','Phase-B\','issue-317.txt') {
     if (!$beforeExport.Contains($path) -or !(Test-Path -LiteralPath (Join-Path $prior.DirectoryName $path))) {
         throw "Missing or incorrect path in the release instructions: $path"
@@ -214,17 +217,37 @@ foreach ($path in 'public\PodWin.msixupload','Phase-A\scout-x64-9.4.2-report.md'
 }
 if ($beforeExport -notmatch '(?s)Phase A.*before upload.*Partner Center.*Upload only: public\\PodWin\.msixupload' -or
     !$beforeExport.Contains('..\export.csv')) { throw 'Missing Phase A gate or export location.' }
+$first = $prior.DirectoryName
+if ((Get-Sha256 "$first\public\RELEASE-NOTES.md") -cne (Get-Sha256 "$work\notes.md")) {
+    throw 'Public release notes must match the verified release body, including WACK.'
+}
+$guide = Get-Content -LiteralPath "$first\public\PARTNER-CENTER.txt" -Raw
+if ($guide -cne (Get-Content -LiteralPath "$first\START-HERE.txt" -Raw) -or
+    !$guide.Contains($summary.upload.sha256) -or !$guide.Contains("$site/releases/tag/$tagName") -or
+    !$guide.Contains("$site/blob/$tagName/docs/distribution/store-listing.md") -or
+    $guide -notmatch '(?s)complete Phase A.*Start update.*upload only PodWin\.msixupload.*version 9\.4\.2\.0' -or
+    $guide -notmatch '(?s)Export listing.*export\.csv.*Check-StoreRelease\.cmd.*step 5.*Import \.csv.*Submit for certification.*Phase-B' -or
+    $guide.Contains($work)) { throw 'Wrong release, owner steps or private path in the public guide.' }
 $scenario = 'gone'
 $rows = @('Field,ID,Type (Type),default,en-us,de,es-ES,fr-FR,ja'; 'Description,2,Text,,a,b,c,d,e'
     'ReleaseNotes,3,Text,,a,b,c,d,e'; 1..20 | ForEach-Object { "Feature$_,$(699+$_),Text,,a,b,c,d,e" })
 $rows -replace 'fr-FR,ja','fr-FR,en' | Set-Content "$cache\export.csv"
 Check-Stop 'locale-alias' 'exactly one column'
+if (@(Get-ChildItem -LiteralPath $cache -Recurse -Filter 'PARTNER-CENTER.txt').Count -ne 1) {
+    throw 'A failed listing export must not create another Partner Center guide.'
+}
 $rows | Set-Content "$cache\export.csv"
 $afterExport = (Invoke-StoreReleaseCheck 6>&1) -join "`n"
 $result = @(Get-ChildItem -LiteralPath $cache -Recurse -Filter 'issue-317.txt' | Where-Object FullName -ne $prior.FullName)
 if ($result.Count -ne 1) { throw 'Only the completed public check may generate an issue draft.' }
 $dir = $result[0].DirectoryName
 $listing = Get-ChildItem -LiteralPath "$dir\store-submission" -Recurse -Filter '*.csv'
+$updated = Get-Content -LiteralPath "$dir\public\PARTNER-CENTER.txt" -Raw
+if (!$updated.Contains([IO.Path]::GetRelativePath($dir, $listing.FullName)) -or
+    !$updated.Contains((Get-Sha256 $listing.FullName)) -or $updated.Contains('Rerun Check-StoreRelease.cmd') -or
+    $updated.Contains($work) -or $guide -cne (Get-Content -LiteralPath "$first\START-HERE.txt" -Raw)) {
+    throw 'The new guide must identify the exact generated import without changing earlier results.'
+}
 if (!$afterExport.Contains([IO.Path]::GetRelativePath($dir, $listing.FullName)) -or
     !$afterExport.Contains((Get-Sha256 $listing.FullName)) -or $afterExport.Contains('..\export.csv')) {
     throw 'The listing step must identify the generated import and hash, not the export.'

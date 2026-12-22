@@ -29,6 +29,27 @@ If you prefer a terminal, the equivalent command from that checkout is:
 
    pwsh -NoProfile -File .\tools\Invoke-StoreReleaseCheck.ps1
 
+**Recreate the standalone launcher.** No build or script edits are needed.
+Use the tracked ``tools\Check-StoreRelease.cmd`` and
+``tools\Invoke-StoreReleaseCheck.ps1`` from the same revision. To use a
+newer checker with a previously published release, keep the clean ``main``
+checkout at the tagged commit in a folder named ``PodWin``. From the
+repository containing the updated tools, copy the pair **beside**, not
+inside, that folder. For example, for an existing 1.6.0 release checkout:
+
+.. code-block:: powershell
+
+   $folder = 'C:\PodWinRelease\1.6.0'
+   git -C "$folder\PodWin" status --short --branch
+   git -C "$folder\PodWin" rev-parse HEAD
+   # Check the branch, clean status and exact release commit before copying.
+   Copy-Item .\tools\Check-StoreRelease.cmd, .\tools\Invoke-StoreReleaseCheck.ps1 -Destination $folder
+   & "$folder\Check-StoreRelease.cmd"
+
+The standalone launcher selects its adjacent ``PodWin`` checkout. The
+in-repository launcher uses the parent of ``tools``. Both use the release
+checkout's validation scripts, listing sources and notes.
+
 **Stop on any error.** Before tagging, the checker requires identical source
 trees on live ``dev`` and ``main`` and the reviewed versions of all three
 workflows. **Build and test** uses unpackaged binaries for native smoke tests;
@@ -53,8 +74,13 @@ What you do next
    notes. Review the logs and optional findings. If everything agrees, choose
    **Publish release** on GitHub yourself. Never publish to clear an error.
 3. **Published.** Double-click again. The checker downloads a separate public
-   copy of the upload and compares it with the verified release. In the
-   results folder, open ``Phase-A`` for the x64 and ARM64 checklists.
+   copy of the upload and compares it with the verified release. Press **O**
+   and open ``START-HERE.txt``. The same guide is in
+   ``public\PARTNER-CENTER.txt`` beside ``public\RELEASE-NOTES.md``, the
+   verified GitHub notes including WACK results. These are local reference
+   files, not extra GitHub assets or uploads. The localized **What's new**
+   text comes from the listing import, not the GitHub release notes.
+   In the results folder, open ``Phase-A`` for the x64 and ARM64 checklists.
    Go up one folder and open ``assets`` for the matching test packages.
    Keep ``Phase-B`` for the certified Store installations. Complete
    **Phase A** of `physical validation <physical-release-validation.rst>`_
@@ -63,7 +89,9 @@ What you do next
    result starts at **Not run**. Keep the fresh baseline, consent and cleanup
    checks. An earlier preflight does not count.
 4. **Partner Center.** In `Partner Center <https://partner.microsoft.com/dashboard>`_,
-   open **Apps and games > PodWin > Packages** (Store ID ``9P48Q1CXZ8KH``).
+   open **Apps and games > PodWin** (Store ID ``9P48Q1CXZ8KH``). Under
+   **Product release**, choose **Start update** or resume the existing
+   submission, then select **Packages**.
    Upload only the printed ``public\PodWin.msixupload``, never a CI artifact,
    individual MSIX or local rebuild. After processing, check the identity,
    version and architectures. Add any missing listings for English (US),
