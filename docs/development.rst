@@ -662,6 +662,24 @@ seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
 smoke scenario times out waiting for a result to be in view, it prints what its
 last reading saw and where the viewer was scrolled to.
 
+A person who takes over ends the window. So does a key, a click or the wheel in
+the viewer, and so does a focus move into it that an input device makes, such as
+Tab or Shift+Tab from the navigation pane or an access key: WinUI scrolls the
+element that gets the focus into view, and the bar must not scroll it away again.
+The bar listens to GettingFocus on the viewer, which bubbles, and asks
+ScrollRevealGuard.IsPersonsFocusMove (src\PodWin.Presentation) with what the event
+says. A programmatic move is never the person's. The app's own moves that ask for
+a keyboard or pointer state report an input device too, such as the focus that
+FocusRestorer.Restore gives back to the opener of a dialog, which keeps the
+keyboard state. They run inside AppFocus.Moving (AppFocusMoves in
+src\PodWin.Presentation), so a result that opens while the focus returns is still
+revealed, and a test fails when other code moves the focus with such a state
+outside it. Focus that Narrator, Voice Access or another tool moves through UI
+Automation is programmatic and reports no input device, like the Focus() calls
+that the app makes with FocusState.Programmatic. Nothing in the event tells the two
+apart, so those moves keep the reveal until the window runs out
+(``docs\accessibility.rst``).
+
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result
 raises ResultChanged, and the Images page measures the result again and gives

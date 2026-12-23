@@ -184,6 +184,20 @@ uses the helper nor raises the event itself, and when code raises the event for 
 element that sets no ``LiveSetting``, because a screen reader does not treat that
 element as a live region.
 
+A result banner scrolls itself into view when it opens, and keeps correcting the
+view for a moment while the page around it settles (``OutcomeBar``, see
+``development.rst``): 1.5 seconds on an idle PC, and up to 10 seconds on a slow PC
+whose layout keeps changing. The correction ends when a person takes over: a key,
+a click or the wheel in the scroll viewer, or a focus move that an input device
+makes into it, such as Tab or Shift+Tab from the navigation pane, or an access
+key. It does not end for focus that assistive technology moves through UI
+Automation. That focus is programmatic and reports no input device, like the
+page's own programmatic focus moves, and the app cannot tell the two apart. So
+while a result is being shown, an element that Narrator or Voice Access focuses
+inside the viewer can be scrolled out of view again by the correction, until the
+window runs out or a key, a click or the wheel in the viewer ends it. No automated
+check covers Narrator.
+
 Contributor review checklist
 ----------------------------
 
