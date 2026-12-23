@@ -68,4 +68,22 @@ public sealed class OpenShellDocsTests
         Assert.Contains("because another program has it open. " + heldByAShell, guide, StringComparison.Ordinal);
         Assert.Contains("another program still has the session open after PodWin closed. " + heldByAShell, troubleshooting, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TheDeveloperNotesSayWhichLineChangesForACheckOnARealPcAndThatSuchABuildIsNeverShipped()
+    {
+        var notes = Page(@"docs\development.rst");
+        var section = Between(
+            notes, "Turning Open shell on for a check on a real PC ~~~~", "Navigation, keyboard, and localization");
+        var qualification = SourceTree.Read(@"src\PodWin.Core\Shells\ShellQualification.cs");
+
+        Assert.Contains(@"``src\PodWin.Core\Shells\ShellQualification.cs``", section, StringComparison.Ordinal);
+        Assert.Contains("``provenArchitectures = [];``", section, StringComparison.Ordinal);
+        Assert.Contains("**Shell. Off until checked.**", section, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", section);
+        Assert.Contains("Such a build is never shipped.", section, StringComparison.Ordinal);
+        Assert.Equal(NothingIsProven, qualification.Contains("provenArchitectures = [];", StringComparison.Ordinal));
+        Assert.Contains("Turning Open shell on for a check on a real PC", qualification, StringComparison.Ordinal);
+        Assert.Contains(@"docs\development.rst", qualification, StringComparison.Ordinal);
+    }
 }

@@ -14,8 +14,10 @@ public readonly record struct ShellCounts(int Open, int Opening)
 }
 
 /// <summary>
-/// One shell that PodWin has started or is starting: the container, when it started, and how far it is. It holds names
-/// for the questions that PodWin asks, and nothing else: no pipe, no window and no process.
+/// One shell that PodWin has started or is starting: its session and container, the name of the container, when it started,
+/// and how far it is. It holds no pipe, no window and no process. The questions that PodWin asks give counts
+/// (<see cref="ShellCounts"/>), which come from the session and the container ID. No question reads the name or the start
+/// time.
 /// </summary>
 public sealed record OpenShell(
     long Number, RuntimeSession Session, string ContainerId, string ContainerName, DateTimeOffset StartedAt,

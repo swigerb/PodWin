@@ -1216,6 +1216,41 @@ back through the page's banner, and only while PodWin is still connected to the 
 shell. A pending shell counts as open in every question that asks about shells. Every end state
 removes the shell from the list.
 
+Turning Open shell on for a check on a real PC
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+No build that people can get shows Open shell. The checks on a real PC (the item **Shell. Off
+until checked.** in the list of checks on real PCs before the release) need a build that does.
+The owner makes it for the PC under test:
+
+#. In ``src\PodWin.Core\Shells\ShellQualification.cs``, change the one line
+   ``provenArchitectures = [];`` to the architecture of that PC, for example
+   ``provenArchitectures = [RuntimeArchitecture.X64];`` (or ``Arm64``). Only the Store channel
+   qualifies, because 2.0.0 is Store only.
+#. Build the Store configuration locally (``-p:PodWinChannel=Store``) and install that package
+   on that PC.
+#. Work through that item there: ``sh`` in Alpine and ``bash`` in Ubuntu, typing, Ctrl+C,
+   resizing, Unicode, a full-screen program, closing the window while the container keeps
+   running, and an image without a shell.
+
+Such a build is never shipped. Don't commit the changed line, push it, tag it, upload the package or
+give it to anyone. Put the line back when the check is done. While it is changed,
+``ShellQualificationTests.NoArchitectureIsProvenYetSoTheActionStaysHiddenInProduction`` fails.
+That is its job: it keeps the change out of the repository.
+
+When the result for an architecture is in, the change is made for good, in one pull request:
+
+* the line in ``ShellQualification.cs`` gets that architecture;
+* in ``NoArchitectureIsProvenYetSoTheActionStaysHiddenInProduction``, the ``(Store, X64)`` or
+  ``(Store, Arm64)`` row goes, and the test asserts that ``IsHostQualified`` is true for it, and
+  false for Direct and for the other architecture;
+* the guide (*Open a shell* and *Limits*) and the troubleshooting page replace the sentence that
+  Open shell is turned off with the kind of PC where it is on;
+* the Store texts change at the release.
+
+Nothing else changes: ``AppServices.SupportsOpenShell`` reads the qualification, and both menus
+and the view model follow it.
+
 Navigation, keyboard, and localization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
