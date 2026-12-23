@@ -433,6 +433,15 @@ function Invoke-PointerDoubleClick([int] $X, [int] $Y) {
     }
 }
 
+function Invoke-PointerWheel([int] $X, [int] $Y, [int] $Notches) {
+    Assert-ForegroundWindow
+    Set-PointerPosition $X $Y
+    # A negative amount scrolls down. mouse_event takes the same bits as an unsigned value.
+    $amount = [BitConverter]::ToUInt32([BitConverter]::GetBytes([int] (120 * $Notches)), 0)
+    [PodWinSmoke.Pointer]::mouse_event(0x0800, 0, 0, $amount, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+}
+
 function Get-RowBodyPointerPoint($Bounds) {
     # The trailing actions column mirrors to the visual left under RightToLeft, so aim at the leading edge.
     $x = if ($RightToLeft) { $Bounds.Left + $Bounds.Width - 12 } else { $Bounds.Left + 12 }

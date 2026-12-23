@@ -590,12 +590,62 @@ function Get-AgentOperationCount {
     }).Count
 }
 
+function Get-ConsentScroll {
+    foreach ($id in 'ConsentContentScroll', 'ContentScrollViewer') {
+        $viewer = By-Id $id
+        $pattern = $null
+        if ($viewer -and $viewer.TryGetCurrentPattern(
+                [System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern) -and
+            $pattern.Current.VerticallyScrollable) {
+            return [pscustomobject]@{ Bounds = $viewer.Current.BoundingRectangle; Pattern = $pattern }
+        }
+    }
+}
+
+# Scrolls the approval the way a person does. UI Automation focuses an element before it scrolls it, so its scroll
+# pattern can't show whether focus stays on Cancel.
+function Scroll-ConsentTextWithWheel([string] $Label) {
+    $scroll = Get-ConsentScroll
+    if (-not $scroll) { return }
+    $x = [int] ($scroll.Bounds.Left + $scroll.Bounds.Width / 2)
+    $y = [int] ($scroll.Bounds.Top + $scroll.Bounds.Height / 2)
+    for ($notch = 0; $notch -lt 60 -and $scroll.Pattern.Current.VerticalScrollPercent -lt 99; $notch++) {
+        Invoke-PointerWheel $x $y -1
+    }
+    if ($scroll.Pattern.Current.VerticalScrollPercent -lt 99) {
+        throw "$Label did not reach its end with the mouse wheel."
+    }
+    Write-Host "PASS: $Label scrolled to its end with the mouse wheel."
+}
+
+# Reads the approval with the keyboard and leaves focus on its text. The caller's Enter must still cancel.
+function Read-ConsentTextWithKeyboard([string] $Label) {
+    for ($tab = 0; $tab -lt 4; $tab++) {
+        Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+        Start-Sleep -Milliseconds 150
+        $text = By-Id 'ConsentContentScroll'
+        if ($text -and $text.Current.HasKeyboardFocus) { break }
+    }
+    Assert-FocusedId 'ConsentContentScroll' "$Label text after Tab"
+    foreach ($end in @(@{ Key = 0x24; Name = 'Home'; Percent = 0 }, @{ Key = 0x23; Name = 'End'; Percent = 100 })) {
+        Send-Chord ([uint16[]] @()) ([uint16] $end.Key)
+        if (Get-ConsentScroll) {
+            $null = Wait-ForUi {
+                $scroll = Get-ConsentScroll
+                if ($scroll -and [Math]::Abs($scroll.Pattern.Current.VerticalScrollPercent - $end.Percent) -lt 1) { $scroll }
+            } "$Label text to follow the $($end.Name) key"
+        }
+    }
+    Assert-FocusedId 'ConsentContentScroll' "$Label text after reading it with the keyboard"
+    Write-Host "PASS: $Label was read to its end with the keyboard."
+}
+
 function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
-    [string] $Command = '') {
+    [string] $Command = '', [switch] $ReadWithKeyboard) {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button before scrolling consent"
-    Scroll-ConsentContentToEnd "$Title consent"
+    Scroll-ConsentTextWithWheel "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button after scrolling consent"
     $resources = (Get-ResourceValue 'AgentSandboxValueResources') -f `
         '2', (Get-ResourceValue 'ConsentFieldCpus'), ((Get-ResourceValue 'ConsentValueMemory') -f '1024')
@@ -634,10 +684,12 @@ function Assert-AgentOperationDialog(
         throw "$Title Cancel is not enabled."
     }
     Write-Host "PASS: $Title showed the exact synthetic sandbox summary and focused the Cancel default."
+    if ($ReadWithKeyboard) { Read-ConsentTextWithKeyboard "$Title consent" }
 }
 
 function Assert-AgentOperationConsentJourney {
     Initialize-KeyboardInput
+    Initialize-PointerInput
     $createId = '95a95a95-0000-0000-0000-000000000001'
     $existingId = '95a95a95-0000-0000-0000-000000000002'
     $containerId = [string]::new([char] 'd', 64)
@@ -649,7 +701,7 @@ function Assert-AgentOperationConsentJourney {
 
     Assert-AgentOperationDialog `
         (Get-ResourceValue 'AgentSandboxAuthorizeExecuteTitle') $existingId $containerId `
-        (Get-ResourceValue 'AgentSandboxAuthorizeExecutePrimary') $argv
+        (Get-ResourceValue 'AgentSandboxAuthorizeExecutePrimary') $argv -ReadWithKeyboard
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `

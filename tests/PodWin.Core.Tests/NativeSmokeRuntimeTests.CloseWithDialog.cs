@@ -59,7 +59,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "[Math]::Ceiling($innerViewportRect.Height / $rowScale.Rasterization)",
             body, StringComparison.Ordinal);
         Assert.Contains(
-            "$inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' }",
+            "$inspectorTopElement = Wait-InViewport { By-Id 'ContainerInspectorId' }",
             body, StringComparison.Ordinal);
         Assert.DoesNotContain(
             "$inspector = Wait-ForUi { By-Id 'ContainerInspector' }",

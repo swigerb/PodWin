@@ -771,6 +771,11 @@ public sealed partial class NativeSmokeRuntimeTests
         var dialog = FunctionBody(harness, "function Assert-AgentOperationDialog(");
         Assert.Equal(3, Regex.Count(dialog,
             @"Assert-ConsentFocusedId\s+'CloseButton'"));
+        // UI Automation focuses what it scrolls. Only real input can show that Cancel keeps focus and that Enter cancels.
+        Assert.DoesNotContain("Scroll-ConsentContentToEnd", dialog, StringComparison.Ordinal);
+        Assert.Contains("Scroll-ConsentTextWithWheel \"$Title consent\"", dialog, StringComparison.Ordinal);
+        Assert.Contains("$argv -ReadWithKeyboard\n    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)", journey,
+            StringComparison.Ordinal);
         Assert.Contains("$argv = '[\"/usr/bin/printf\",\"%s\",\"native-smoke-execute\"]'", journey,
             StringComparison.Ordinal);
         Assert.Contains("Get-AgentOperationCount) -ne 0", journey, StringComparison.Ordinal);

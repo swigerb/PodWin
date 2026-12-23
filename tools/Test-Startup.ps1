@@ -1113,7 +1113,8 @@ $assertSelectionBesideList = {
         $scale = Get-NativeScale
         if ($scale.Text -ge 2) {
             $inspectorViewport = Wait-ForUi { By-Id 'ContainerSelectionViewport' } 'the Text200 narrow selection viewport'
-            $inspectorTopElement = Wait-ForUi { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
+            # The checks above scrolled to the pane's last item. An element that is scrolled away has no bounds.
+            $inspectorTopElement = Wait-InViewport { By-Id 'ContainerInspectorId' } 'the Text200 narrow container inspector top row'
             $viewportRect = $inspectorViewport.Current.BoundingRectangle
             $inspectorTopRect = $inspectorTopElement.Current.BoundingRectangle
             $visibleTop = [Math]::Max($viewportRect.Top, $inspectorTopRect.Top)
@@ -1860,7 +1861,13 @@ try {
                     $null = Wait-ForUi { By-Id 'EnvironmentPageReady' } "the $envTheme Environment inventory card is visible"
                     Start-Sleep -Milliseconds 300
                     foreach ($value in 'Not reported', '3.0.4', 'Not read yet') {
-                        Assert-VisibleBounds (Visible-Name $value) $window.Current.BoundingRectangle "Environment value '$value' ($envTheme)"
+                        # Every value fits on screen at 100% text. At larger text the page scrolls to it.
+                        if ((Get-NativeScale).Text -gt 1) {
+                            $null = Wait-InViewport { By-Name $value } "Environment value '$value' ($envTheme)"
+                        }
+                        else {
+                            Assert-VisibleBounds (Visible-Name $value) $window.Current.BoundingRectangle "Environment value '$value' ($envTheme)"
+                        }
                     }
                     Save-DetailsScreenshot "environment-disconnected-$envTheme"
                 }

@@ -102,6 +102,12 @@ function Wait-VisiblePageContent(
     $sentinelDeadline = $discoveryDeadline
     $cardDeadline = $discoveryDeadline
     $sentinelStability = [pscustomobject]@{ Previous = $null; StableCount = 0 }
+    # The setup card replaces the Containers content. On a PC that can't run containers, the support card is the only
+    # content on every inventory page.
+    $shellCardIds = @(switch ($Destination) {
+        'Containers' { 'FirstRunSetupCard', 'RuntimeUnavailableActions' }
+        { $_ -in 'Images', 'Volumes', 'Networks' } { 'RuntimeUnavailableActions' }
+    })
     while (($null -ne $Clock -and [DateTime] (& $Clock) -lt $sentinelDeadline) -or
         ($null -eq $Clock -and [DateTime]::UtcNow -lt $sentinelDeadline)) {
         Assert-Running
@@ -113,7 +119,7 @@ function Wait-VisiblePageContent(
             }
             $attemptNow = if ($Clock) { [DateTime] (& $Clock) } else { [DateTime]::UtcNow }
             $attemptDeadline = $sentinelDeadline
-            if ($Destination -eq 'Containers') {
+            if ($Destination -eq 'Containers' -or ($shellCardIds -and (By-Id 'RuntimeUnavailableActions'))) {
                 $remainingMilliseconds = [Math]::Max(
                     0, ($sentinelDeadline - $attemptNow).TotalMilliseconds)
                 $attemptMilliseconds = [Math]::Min(300, [Math]::Min($remainingMilliseconds,
@@ -136,10 +142,10 @@ function Wait-VisiblePageContent(
             $sentinelStability.Previous = $null
             $sentinelStability.StableCount = 0
         }
-        if (-not $element -and $Destination -eq 'Containers' -and
+        if (-not $element -and $shellCardIds -and
             (($null -ne $Clock -and [DateTime] (& $Clock) -lt $cardDeadline) -or
             ($null -eq $Clock -and [DateTime]::UtcNow -lt $cardDeadline))) {
-            foreach ($shellCardId in 'FirstRunSetupCard', 'RuntimeUnavailableActions') {
+            foreach ($shellCardId in $shellCardIds) {
                 $shellCard = By-Id $shellCardId
                 if ($shellCard) {
                     Scroll-ElementIntoView $shellCard "$Description $shellCardId"
