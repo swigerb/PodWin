@@ -11,12 +11,17 @@ public enum AgentMcpState { Disabled, Serving, Unavailable }
 // Wording for the agent MCP enable and per-operation consent dialogs and the listener status.
 public static class AgentMcpText
 {
-    public static ConsentContent Enable(IUiStrings strings) => new(
+    public static ConsentContent Enable(IUiStrings strings, bool destinations = false) => new(
         strings.GetString("AgentSandboxesEnableDialogTitle"),
         [new ConsentField(strings.GetString("AgentSandboxFieldScope"), strings.GetString("AgentSandboxValueThisLaunch"))],
-        Format(strings, "AgentSandboxesEnableDialogContent", strings.GetString("AgentSandboxesCapability")),
+        Format(strings, "AgentSandboxesEnableDialogContent", Capability(strings, destinations)),
         strings.GetString("AgentSandboxesEnableDialogPrimary"),
         strings.GetString("AgentSandboxConsentCancel"));
+
+    // With destinations a sandbox can reach the hosts that the person allowed, so the sentence that says that networking is
+    // disabled would be false. The other claims in it stay.
+    private static string Capability(IUiStrings strings, bool destinations) =>
+        strings.GetString(destinations ? "AgentSandboxesCapabilityDestinations" : "AgentSandboxesCapability");
 
     // With destinations, a Create dialog lists the requested hosts before every other detail, marks each as allowed by the
     // person or not, and keeps its primary button off until the list was seen to its end. Every other dialog and every
@@ -27,7 +32,7 @@ public static class AgentMcpText
         if (channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             throw new ArgumentOutOfRangeException(nameof(channel));
         var hostsFirst = destinations && operation is SandboxOperation.Create;
-        var capability = strings.GetString("AgentSandboxesCapability");
+        var capability = Capability(strings, destinations);
         var note = operation switch
         {
             SandboxOperation.Create => Format(strings,

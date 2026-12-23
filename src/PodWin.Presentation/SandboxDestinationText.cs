@@ -9,13 +9,15 @@ public static class SandboxDestinationText
 {
     internal const string CustomKey = "Custom";
 
-    internal static string PresetName(IUiStrings strings, string name) => strings.GetString(name switch
+    internal static string PresetNameKey(string name) => name switch
     {
         SandboxDestinationPresets.DenyAllName => "SandboxPresetNameDenyAll",
         SandboxDestinationPresets.PackageRegistriesName => "SandboxPresetNamePackageRegistries",
         SandboxDestinationPresets.GitHubDocsName => "SandboxPresetNameGitHubDocs",
         _ => "SandboxPresetNameCustom"
-    });
+    };
+
+    internal static string PresetName(IUiStrings strings, string name) => strings.GetString(PresetNameKey(name));
 
     internal static string PresetDescription(IUiStrings strings, SandboxDestinationPreset? preset) => preset?.Name switch
     {

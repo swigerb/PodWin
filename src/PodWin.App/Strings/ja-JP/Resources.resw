@@ -6071,6 +6071,7 @@ ID: {1}
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>新しい一覧を許可</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>「{0}」を使うには、このテキストを最後までスクロールしてください。キャンセルはいつでも使えます。</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>テキストの最後まで到達しました。「{0}」を使えます。</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。新しいサンドボックスは、下で許可した接続先にのみ接続できます。</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>ネットワークの接続先</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>ユーザーが許可</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>許可されていません</value></data>
@@ -6090,7 +6091,7 @@ ID: {1}
   <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>拒否された接続 1 件</value></data>
   <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>拒否された接続 {0} 件</value></data>
   <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>拒否された接続数は不明</value></data>
-  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>接続先を表示</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>接続先を表示</value></data>
   <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>接続先を表示: サンドボックス {0}</value></data>
   <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>このサンドボックスの接続先</value></data>
   <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>この一覧は、サンドボックスの実行中は変わりません。設定での変更は新しいサンドボックスに適用されます。</value></data>

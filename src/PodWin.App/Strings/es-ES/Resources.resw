@@ -6072,6 +6072,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Permitir la nueva lista</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>Desplácese hasta el final de este texto para activar «{0}». Cancelar siempre está disponible.</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>Ha llegado al final del texto. «{0}» ya está disponible.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Habilite MCP en cada ejecución en Espacios aislados de agentes (Ctrl+6); las preferencias guardadas nunca inician un agente de escucha ni conceden consentimiento. Los nuevos espacios aislados solo pueden llegar a los destinos que usted permita abajo.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinos de red</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Permitido por usted</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>No permitido</value></data>
@@ -6091,7 +6092,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 conexión rechazada</value></data>
   <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} conexiones rechazadas</value></data>
   <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>conexiones rechazadas: desconocido</value></data>
-  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Mostrar destinos</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Mostrar destinos</value></data>
   <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Mostrar destinos: espacio aislado {0}</value></data>
   <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinos de este espacio aislado</value></data>
   <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Esta lista no cambia mientras el espacio aislado se ejecuta. Los cambios en Configuración se aplican a los nuevos espacios aislados.</value></data>

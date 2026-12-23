@@ -99,7 +99,10 @@
                         <Border Style="{StaticResource PodWinCardStyle}">
                             <StackPanel>
                                 <TextBlock x:Uid="AgentSandboxSettingsScopeHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
-                                <TextBlock x:Uid="AgentSandboxSettingsDisclosure" Style="{StaticResource PodWinCaptionStyle}" />
+                                <TextBlock x:Uid="AgentSandboxSettingsDisclosure" Style="{StaticResource PodWinCaptionStyle}"
+                                           Visibility="{x:Bind LegacyDisclosureVisibility, Mode=OneWay}" />
+                                <TextBlock x:Uid="AgentSandboxSettingsDisclosureDestinations" Style="{StaticResource PodWinCaptionStyle}"
+                                           Visibility="{x:Bind DestinationCardVisibility, Mode=OneWay}" />
                             </StackPanel>
                         </Border>
                         <Border x:Name="SandboxDestinationsCard" Style="{StaticResource PodWinCardStyle}"

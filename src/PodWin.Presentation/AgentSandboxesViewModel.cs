@@ -38,6 +38,8 @@ public sealed partial class AgentSandboxesViewModel(
     internal TimeZoneInfo LocalTimeZone => clock.LocalTimeZone;
     public RetainedSandboxStorageViewModel? RetainedStorage => retainedStorage;
     public SandboxDestinationsViewModel? Destinations => destinations;
+    // The card shows a network row, and drops the request-only caption fact, where destinations are available.
+    public bool ShowsNetworkRow => destinations is not null;
     public bool HasRetainedStorage => RetainedStorage is not null;
     public string ScopeCaption { get; } = string.Format(
         CultureInfo.CurrentCulture, strings.GetString("AgentSandboxesScopeCaption"), strings.GetString("AgentSandboxKillTag"));

@@ -2453,6 +2453,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Allow the new list</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scroll to the end of this text to turn on {0}. Cancel is always available.</value><comment>{0} is the text of the primary button.</comment></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>You reached the end of the text. {0} is now available.</value><comment>{0} is the text of the primary button.</comment></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Enable MCP for each launch in Agent Sandboxes (Ctrl+6); saved preferences never start a listener or grant consent. New sandboxes can reach only the destinations that you allow below.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Network destinations</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Allowed by you</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Not allowed</value></data>
@@ -2472,7 +2473,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 connection refused</value></data>
   <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} connections refused</value></data>
   <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>refused connections unknown</value></data>
-  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Show destinations</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Show destinations</value></data>
   <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Show destinations of sandbox {0}</value><comment>{0} is the full ID of the sandbox.</comment></data>
   <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinations of this sandbox</value></data>
   <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>This list stays fixed while the sandbox runs. Changes in Settings apply to new sandboxes.</value></data>

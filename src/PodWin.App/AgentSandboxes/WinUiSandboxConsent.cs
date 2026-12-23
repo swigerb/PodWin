@@ -21,11 +21,14 @@ public sealed class WinUiSandboxConsent(
     private Func<XamlRoot?>? root;
     internal void Attach(Func<XamlRoot?> getRoot) => root = getRoot;
 
-    // Decides when a Create dialog lists the requested hosts first. It is asked for every dialog, so that the answer is
-    // the one in force when the person is asked.
+    // Decides when the dialogs list the requested hosts first and drop the sentence that networking is disabled. It is asked
+    // for every dialog, so that the answer is the one in force when the person is asked.
     public Func<bool>? DestinationsAvailable { get; init; }
 
-    public Task<bool> ConfirmEnableAsync(CancellationToken token) => ConfirmAsync(AgentMcpText.Enable(strings), token);
+    private bool Destinations => DestinationsAvailable?.Invoke() == true;
+
+    public Task<bool> ConfirmEnableAsync(CancellationToken token) =>
+        ConfirmAsync(AgentMcpText.Enable(strings, Destinations), token);
 
     public async Task<HumanSandboxTrialProposal?> ConfirmAsync(
         HumanSandboxTrialProposal proposal, CancellationToken token)
@@ -59,7 +62,7 @@ public sealed class WinUiSandboxConsent(
         return await ConfirmAsync(
             AgentMcpText.Operation(
                 strings, operation, config, id, existing?.ContainerId, argv, channelCapabilities.Channel,
-                DestinationsAvailable?.Invoke() == true),
+                Destinations),
             token);
     }
 

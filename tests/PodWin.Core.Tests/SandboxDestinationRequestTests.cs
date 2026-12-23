@@ -112,7 +112,8 @@ public sealed class SandboxDestinationRequestTests
     [InlineData(SandboxOperation.Execute)]
     [InlineData(SandboxOperation.Destroy)]
     [InlineData(SandboxOperation.Kill)]
-    public void OtherDialogsKeepTheirLayoutWhetherOrNotDestinationsAreAvailable(SandboxOperation operation)
+    public void OtherDialogsKeepTheirLayoutButStopSayingThatNetworkingIsDisabledWhenDestinationsAreAvailable(
+        SandboxOperation operation)
     {
         var config = new SandboxConfig("alpine:3.20", new NetworkPolicy(["api.github.com"]), limits, 2, 1024);
         var id = Guid.NewGuid();
@@ -122,9 +123,24 @@ public sealed class SandboxDestinationRequestTests
         var without = AgentMcpText.Operation(
             LocalizationTests.English, operation, config, id, "container", ["/bin/true"], RuntimeChannel.Direct, false);
 
-        Assert.Equal(without, withDestinations);
+        Assert.Equal(without with { Explanation = withDestinations.Explanation }, withDestinations);
         Assert.Null(withDestinations.HostList);
         Assert.False(withDestinations.RequiresReadingToEnd);
+        Assert.Contains("networking disabled", without.Explanation, StringComparison.Ordinal);
+        Assert.DoesNotContain("networking disabled", withDestinations.Explanation, StringComparison.Ordinal);
+        Assert.Contains(LocalizationTests.English.GetString("AgentSandboxesCapabilityDestinations"),
+            withDestinations.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheEnableDialogStopsSayingThatNetworkingIsDisabledWhenDestinationsAreAvailable()
+    {
+        var legacy = AgentMcpText.Enable(LocalizationTests.English);
+        var withDestinations = AgentMcpText.Enable(LocalizationTests.English, destinations: true);
+
+        Assert.Contains("networking disabled", legacy.Explanation, StringComparison.Ordinal);
+        Assert.DoesNotContain("networking disabled", withDestinations.Explanation, StringComparison.Ordinal);
+        Assert.Equal(legacy with { Explanation = withDestinations.Explanation }, withDestinations);
     }
 
     [Fact]

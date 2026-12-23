@@ -14,7 +14,7 @@ internal enum NativeSmokeOwnedScenario { Refuse, Succeed, StartFails, LateTermin
 
 internal enum NativeSmokeAgentSandboxScenario
 {
-    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent
+    Unavailable, Disabled, Serving, ServingPopulated, Kill, McpEnable, OperationConsent, Destinations
 }
 
 internal enum NativeSmokeHumanSandboxTrialScenario
@@ -28,7 +28,8 @@ internal sealed record NativeSmokeAgentSandboxSnapshot(
     AgentMcpState State, bool IsEnabled, string Status, string ClientConfiguration,
     ImmutableArray<SandboxInstance> Sandboxes = default,
     ImmutableDictionary<Guid, SandboxConfig>? Configurations = null,
-    ImmutableDictionary<Guid, long>? OutputBytesUsed = null)
+    ImmutableDictionary<Guid, long>? OutputBytesUsed = null,
+    ImmutableDictionary<Guid, SandboxNetworkStatus>? NetworkStatuses = null)
 {
     internal ImmutableArray<SandboxInstance> SandboxList => Sandboxes.IsDefault ? [] : Sandboxes;
 }
@@ -564,7 +565,9 @@ internal sealed partial class NativeSmokeRuntime(
             : agentKill ? NativeSmokeAgentSandboxScenario.Kill
             : agentPopulated ? NativeSmokeAgentSandboxScenario.ServingPopulated
             : agentServing ? NativeSmokeAgentSandboxScenario.Serving
-            : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled : NativeSmokeAgentSandboxScenario.Unavailable,
+            : agentDisabled ? NativeSmokeAgentSandboxScenario.Disabled
+            : sandboxDestinationsScenario ? NativeSmokeAgentSandboxScenario.Destinations
+            : NativeSmokeAgentSandboxScenario.Unavailable,
             retainedReusable: retainedReusableScenario, updateRestart: updateRestart,
             updateRestartFailure: updateRestartFailure, updateApplyDiagnostic: updateApplyDiagnostic, retainedSandboxStorage: retainedStorageScenario,
             unknownArchitecture: unknownArchitecture, containerActions: containerActions, imageRemove: imageRemove,
@@ -620,6 +623,7 @@ internal sealed partial class NativeSmokeRuntime(
             NativeSmokeAgentSandboxScenario.Kill => KillSnapshot(DateTimeOffset.UtcNow, channel),
             NativeSmokeAgentSandboxScenario.McpEnable => DisabledSnapshot(),
             NativeSmokeAgentSandboxScenario.OperationConsent => OperationConsentSnapshot(DateTimeOffset.UtcNow, channel),
+            NativeSmokeAgentSandboxScenario.Destinations => DestinationsSnapshot(DateTimeOffset.UtcNow, channel),
             _ => new(AgentMcpState.Unavailable, false, "NativeSmoke: listener unavailable (fake only).", "")
         };
 
@@ -652,6 +656,33 @@ internal sealed partial class NativeSmokeRuntime(
                 .Add(first, 786432)
                 .Add(second, 0)
                 .Add(third, 33554432)
+        };
+    }
+
+    // The destinations scenario also shows the network row of the cards. The first sandbox runs with the Package Registries
+    // hosts and has refused three connections, the second runs with a custom list and has stopped, and the third has no
+    // configuration, so the card says that its network is unknown.
+    internal static readonly string[] DestinationsCardCustomHosts = ["pypi.org", "*.githubusercontent.com"];
+
+    private static NativeSmokeAgentSandboxSnapshot DestinationsSnapshot(DateTimeOffset now, RuntimeChannel channel)
+    {
+        var populated = PopulatedSnapshot(now, channel);
+        var first = AgentSandboxKillSuccessId;
+        var second = AgentSandboxKillFailureId;
+        var registries = SandboxDestinationPresets.PackageRegistries;
+        return populated with
+        {
+            Configurations = ImmutableDictionary<Guid, SandboxConfig>.Empty
+                .Add(first, new SandboxConfig("ubuntu:24.04", registries.Policy, new SandboxLimits()))
+                .Add(second, new SandboxConfig(
+                    "ubuntu:24.04", new NetworkPolicy(DestinationsCardCustomHosts), new SandboxLimits())),
+            NetworkStatuses = ImmutableDictionary<Guid, SandboxNetworkStatus>.Empty
+                .Add(first, new SandboxNetworkStatus(
+                    SandboxNetworkState.Active, registries.Hosts, 8080,
+                    new SandboxNetworkCounts(40, 2, 1, 0, 0, 0), SandboxEgressFailure.None, false))
+                .Add(second, new SandboxNetworkStatus(
+                    SandboxNetworkState.Stopped, [.. DestinationsCardCustomHosts], null,
+                    new SandboxNetworkCounts(5, 0, 0, 1, 0, 0), SandboxEgressFailure.None, false))
         };
     }
 
@@ -1499,13 +1530,15 @@ internal sealed partial class NativeSmokeRuntime(
         Record($"retained:{action}:{id:N}");
     }
 
-    // The destinations scenario opens on two fake rows: an exact host, then a wildcard.
+    // The destinations scenario opens on two fake rows: an exact host, then a wildcard. The saved choice is Package
+    // Registries Only from an older list, so that Settings opens with the notice that the list changed.
     private static AppSettings SeededDestinationsSettings()
     {
         var defaults = AgentSandboxSettings.DisabledDefaults;
         return new(AgentSandboxes: new AgentSandboxSettings(
             defaults.Enabled, new NetworkPolicy(["pypi.org", "*.githubusercontent.com"]),
-            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB));
+            defaults.Limits, defaults.CpuCount, defaults.MemorySizeInMB,
+            new SandboxDestinationSelection(SandboxDestinationPresets.PackageRegistriesName, 1)));
     }
 
     public Task<SettingsLoadResult> LoadAsync(CancellationToken cancellationToken)

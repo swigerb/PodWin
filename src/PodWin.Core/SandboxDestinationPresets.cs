@@ -91,6 +91,18 @@ public static class SandboxDestinationPresets
     internal static ImmutableArray<SandboxDestinationPreset> ListedFor(bool showGitHubDocs) =>
         showGitHubDocs ? [DenyAll, PackageRegistries, GitHubDocs] : [DenyAll, PackageRegistries];
 
+    /// <summary>
+    /// The listed preset whose hosts are exactly these hosts, in any order. A sandbox keeps only its hosts, so its card names
+    /// the preset by comparing them. Deny All and a list that matches no preset have no match.
+    /// </summary>
+    public static SandboxDestinationPreset? Match(IEnumerable<string> hosts)
+    {
+        ArgumentNullException.ThrowIfNull(hosts);
+        var set = new HashSet<string>(hosts, StringComparer.Ordinal);
+        return Listed.FirstOrDefault(preset => !preset.Hosts.IsEmpty && preset.Hosts.Length == set.Count &&
+            set.SetEquals(preset.Hosts));
+    }
+
     /// <summary>Finds a built preset by its saved name, listed or not. Custom Approved Hosts is not a preset.</summary>
     public static SandboxDestinationPreset? Find(string? name) => name switch
     {

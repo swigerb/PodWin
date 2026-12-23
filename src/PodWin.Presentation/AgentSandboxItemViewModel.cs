@@ -30,6 +30,7 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
         long? outputBytesUsed = null, SandboxNetworkStatus? networkStatus = null)
     {
         var strings = parent.Strings;
+        var showsNetwork = parent.ShowsNetworkRow;
         expiresAt = instance.ExpiresAt;
         State = instance.State.ToString();
         StateText = strings.GetString(instance.State switch
@@ -54,19 +55,20 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
         if (config is null)
         {
             Policy = strings.GetString("AgentSandboxPolicyUnavailable");
-            CaptionToolTip = QualifierHelp;
+            CaptionToolTip = showsNetwork ? "" : QualifierHelp;
         }
         else
         {
             Policy = FormatPolicy(strings, config.NetworkPolicy.AllowedHosts, truncateHosts: false);
-            CaptionToolTip = Policy;
+            CaptionToolTip = showsNetwork ? "" : Policy;
         }
         NetworkStatus = networkStatus;
 
         var facts = new List<string>(4);
         if (isExecuting == true)
             facts.Add(strings.GetString("AgentSandboxExecuting"));
-        if (config is not null)
+        // The network row says what the sandbox can reach, so the caption does not repeat it as a request.
+        if (config is not null && !showsNetwork)
             facts.Add(FormatPolicy(strings, config.NetworkPolicy.AllowedHosts));
         facts.Add(FormatOutput(strings, outputBytesUsed, config?.Limits.CumulativeOutputBudgetBytes));
         if (instance.TokensUsed is { } tokens)
@@ -74,8 +76,54 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
                 tokens.ToString("N0", CultureInfo.CurrentCulture)));
         captionFacts = facts;
         HasCaption = true;
+        HasNetworkRow = showsNetwork;
+        if (showsNetwork)
+        {
+            var hosts = config?.NetworkPolicy.AllowedHosts ?? [];
+            DestinationHosts = hosts.IsDefault ? [] : [.. hosts];
+            HasDestinations = DestinationHosts.Count > 0;
+            NetworkText = FormatNetwork(strings, config, networkStatus);
+        }
 
         UpdateRemaining(parent.Now);
+    }
+
+    /// <summary>
+    /// The one network row of a card: "Network: off", or the name of the preset (or Custom Approved Hosts) with the number of
+    /// destinations, the state if the network is not simply active, and how many connections were refused. Only counts and
+    /// fixed words are shown here. An unknown fact says so instead of reading as zero.
+    /// </summary>
+    public static string FormatNetwork(IUiStrings strings, SandboxConfig? config, SandboxNetworkStatus? status)
+    {
+        if (config is null)
+            return strings.GetString("AgentSandboxNetworkUnknown");
+        var hosts = config.NetworkPolicy.AllowedHosts;
+        if (hosts.IsDefaultOrEmpty)
+            return strings.GetString("AgentSandboxNetworkOff");
+
+        var name = strings.GetString(SandboxDestinationPresets.Match(hosts) is { } preset
+            ? SandboxDestinationText.PresetNameKey(preset.Name)
+            : SandboxDestinationText.PresetNameKey(SandboxDestinationText.CustomKey));
+        var destinations = hosts.Length == 1
+            ? string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsSingular"), name)
+            : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkHostsPlural"), name, hosts.Length);
+        var stateKey = status?.State switch
+        {
+            SandboxNetworkState.Starting => "AgentSandboxNetworkStarting",
+            SandboxNetworkState.Stopped => "AgentSandboxNetworkStopped",
+            SandboxNetworkState.Failed => "AgentSandboxNetworkFailed",
+            _ => null
+        };
+        if (stateKey is not null)
+            destinations = string.Format(CultureInfo.CurrentCulture, strings.GetString(stateKey), destinations);
+
+        var refused = status is null
+            ? strings.GetString("AgentSandboxNetworkRefusedUnknown")
+            : status.Counts.Blocked == 1
+                ? strings.GetString("AgentSandboxNetworkRefusedSingular")
+                : string.Format(CultureInfo.CurrentCulture, strings.GetString("AgentSandboxNetworkRefusedPlural"),
+                    status.Counts.Blocked.ToString("N0", CultureInfo.CurrentCulture));
+        return destinations + strings.GetString("AgentSandboxCaptionSeparator") + refused;
     }
 
     // Recomputes the TTL badge from the stored deadline on every snapshot, activation, and tick.
@@ -183,6 +231,19 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public partial string Busy { get; private set; } = "";
     [ObservableProperty]
     public partial SandboxNetworkStatus? NetworkStatus { get; private set; }
+    // The network row and the list behind it exist only where destinations are available. They keep the card of 1.6.0 as it was.
+    [ObservableProperty]
+    public partial bool HasNetworkRow { get; private set; }
+    [ObservableProperty]
+    public partial string NetworkText { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool HasDestinations { get; private set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<string> DestinationHosts { get; private set; } = [];
+    public string ShowDestinationsName => string.Format(
+        CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxNetworkShowName"), ShortIdText);
+    public string DestinationsTitle => parent.Strings.GetString("AgentSandboxNetworkListTitle");
+    public string DestinationsNote => parent.Strings.GetString("AgentSandboxNetworkListNote");
     [ObservableProperty]
     public partial string Policy { get; private set; } = "";
     [ObservableProperty]

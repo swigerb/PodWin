@@ -6072,6 +6072,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Autoriser la nouvelle liste</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>Faites défiler ce texte jusqu'à la fin pour activer « {0} ». Annuler est toujours disponible.</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>Vous avez atteint la fin du texte. « {0} » est maintenant disponible.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Activez MCP à chaque lancement dans Bacs à sable d'agent (Ctrl+6) ; les préférences enregistrées ne démarrent jamais un écouteur et n'accordent jamais de consentement. Les nouveaux bacs à sable ne peuvent joindre que les destinations que vous autorisez ci-dessous.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinations réseau</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Autorisé par vous</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Non autorisé</value></data>
@@ -6091,7 +6092,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 connexion refusée</value></data>
   <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} connexions refusées</value></data>
   <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>connexions refusées : inconnu</value></data>
-  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Afficher les destinations</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Afficher les destinations</value></data>
   <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Afficher les destinations : bac à sable {0}</value></data>
   <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinations de ce bac à sable</value></data>
   <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Cette liste reste inchangée tant que le bac à sable s'exécute. Les modifications dans Paramètres s'appliquent aux nouveaux bacs à sable.</value></data>

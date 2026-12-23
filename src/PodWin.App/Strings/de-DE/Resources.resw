@@ -6038,6 +6038,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Neue Liste zulassen</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scrollen Sie zum Ende dieses Textes, um „{0}“ zu aktivieren. „Abbrechen“ steht immer zur Verfügung.</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>Sie haben das Ende des Textes erreicht. „{0}“ ist jetzt verfügbar.</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>Aktivieren Sie MCP für jeden Start in „Agent-Sandboxes“ (Strg+6); gespeicherte Einstellungen starten niemals einen Listener und erteilen keine Zustimmung. Neue Sandboxes erreichen nur die Ziele, die Sie unten zulassen.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Netzwerkziele</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Von Ihnen zugelassen</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Nicht zugelassen</value></data>
@@ -6057,7 +6058,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 Verbindung abgelehnt</value></data>
   <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} Verbindungen abgelehnt</value></data>
   <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>abgelehnte Verbindungen unbekannt</value></data>
-  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Ziele anzeigen</value></data>
+  <data name="AgentSandboxNetworkShow.Header" xml:space="preserve"><value>Ziele anzeigen</value></data>
   <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Ziele anzeigen: Sandbox {0}</value></data>
   <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Ziele dieser Sandbox</value></data>
   <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Diese Liste bleibt unverändert, solange die Sandbox läuft. Änderungen in den Einstellungen gelten für neue Sandboxes.</value></data>

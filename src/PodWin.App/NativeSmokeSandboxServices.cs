@@ -75,6 +75,9 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     public SandboxConfig? GetConfiguration(Guid id) =>
         runtime.AgentSandbox.Configurations is { } configurations &&
             configurations.TryGetValue(id, out var config) ? config : null;
+    public SandboxNetworkStatus? GetNetworkStatus(Guid id) =>
+        runtime.AgentSandbox.NetworkStatuses is { } statuses &&
+            statuses.TryGetValue(id, out var status) ? status : null;
     public long? GetOutputBytesUsed(Guid id) =>
         runtime.AgentSandbox.OutputBytesUsed is { } usage &&
             usage.TryGetValue(id, out var bytes) ? bytes : null;
