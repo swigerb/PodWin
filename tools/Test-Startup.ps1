@@ -540,6 +540,8 @@ $missingGuideDirectory = $null
 $missingGuideOwned = $false
 # Set from the running app once the shell is ready.
 $script:NativeSmokeChannel = $null
+# Set by a journey that puts a value on screen that must not be saved, until the value is gone (Suspend-FailureCapture).
+$script:failureCaptureHold = $null
 function Assert-Running {
     $process.Refresh()
     if ($process.HasExited) {
@@ -2397,6 +2399,8 @@ catch {
         try { Save-DetailsScreenshot 'details-failure' }
         catch { [Console]::Error.WriteLine('Synthetic window failure capture unavailable.') }
     }
+    # The window as it was when the journey failed, for every journey. It never hides the failure that follows.
+    try { Save-FailureCapture } catch { [Console]::Error.WriteLine('Failure capture unavailable.') }
     [Console]::Error.WriteLine("Startup smoke failed during ${phase}; exception details were withheld.")
     $innermostException = $failure.Exception
     while ($innermostException.InnerException) {

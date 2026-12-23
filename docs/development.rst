@@ -615,6 +615,14 @@ runner is a Windows Server. The test VM proves those. Once the workflow file is 
     gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
 
 Each job uploads the captures and failure records of its journeys.
+A journey that fails saves the window as it was, as ``failure.png`` beside its ``failure.json``
+(in the evidence directory when the run has no record path), so that a failure such as
+"not in view" can be seen. The capture is made in the one catch of ``Test-Startup.ps1`` where a
+failure ends, before the line that reports it. It never raises: a capture that fails says only
+its type and does not hide the failure. It is left out while a value that must not be saved could
+be on screen, and then says ``FailureCaptureSkipped``. ``-ContainerRun`` holds the capture
+(``Suspend-FailureCapture``) when it types its hidden value, and gives it back
+(``Resume-FailureCapture``) when the form and its review are gone.
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:

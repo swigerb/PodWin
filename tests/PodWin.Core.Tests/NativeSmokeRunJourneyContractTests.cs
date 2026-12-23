@@ -906,6 +906,31 @@ public sealed class NativeSmokeRunJourneyContractTests
             $"The hidden value of the journey is used in a way that is not allowed: {line.Trim()}"));
     }
 
+    // A failure saves the window as it was, except while the hidden value can be on screen: from the moment that it is typed until
+    // the form that holds it is gone. The preset form types it again, and holds the capture again.
+    [Fact]
+    public void TheJourneyHoldsTheFailureCaptureFromTheTypingOfTheHiddenValueUntilItsFormIsGone()
+    {
+        string script = Script().Replace("\r\n", "\n");
+        string code = CodeOnly(script);
+        string send = FunctionBody(script, "Send-ContainerRunHiddenValue");
+        string groups = FunctionBody(script, "Assert-ContainerRunFormGroups");
+        string preset = FunctionBody(script, "Assert-ContainerRunFormPreset");
+
+        // Only the one function that types the value holds the capture, and it does so before any key is sent.
+        Assert.Equal(1, Regex.Count(code, @"Suspend-FailureCapture "));
+        Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) > 0);
+        Assert.True(send.IndexOf("Suspend-FailureCapture '", StringComparison.Ordinal) < send.IndexOf("Send-Text $Secret", StringComparison.Ordinal));
+        // The capture comes back where the form is gone: after the Run, and after Cancel on the review of the applied preset.
+        Assert.Equal(1, Regex.Count(groups, @"Resume-FailureCapture"));
+        Assert.True(groups.IndexOf("Assert-NoSecretInWindow $secret 'after the Run'", StringComparison.Ordinal) <
+            groups.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
+        Assert.Equal(1, Regex.Count(preset, @"Resume-FailureCapture"));
+        Assert.True(preset.IndexOf("Assert-ContainerRunCalls $Baseline 'Cancel on the review of the applied preset'", StringComparison.Ordinal) <
+            preset.IndexOf("Resume-FailureCapture", StringComparison.Ordinal));
+        Assert.Equal(2, Regex.Count(code, @"Resume-FailureCapture"));
+    }
+
     [Fact]
     public async Task EveryCommandTheRunJourneyCallsIsDefinedByTheHarnessOrByPowerShell()
     {
@@ -976,7 +1001,9 @@ public sealed class NativeSmokeRunJourneyContractTests
         ["hidden-value-typed-after-focus"] = "sent=hidden",
         ["hidden-value-not-typed-when-focus-is-elsewhere"] = "THREW;sent=",
         ["hidden-value-not-typed-into-a-plain-box"] = "THREW;sent=",
-        ["hidden-value-not-typed-into-a-box-that-cannot-take-the-focus"] = "THREW;sent=;focus=0"
+        ["hidden-value-not-typed-into-a-box-that-cannot-take-the-focus"] = "THREW;sent=;focus=0",
+        ["hidden-value-holds-the-failure-capture-before-it-is-typed"] = "sent=hidden;held=a hidden value is typed in the Run form",
+        ["nothing-is-held-when-nothing-was-typed"] = "THREW;sent=;held="
     };
 
     private const string formHarness = """
@@ -989,6 +1016,8 @@ public sealed class NativeSmokeRunJourneyContractTests
         $script:boxIsPassword = $true
         $script:boxIsFocusable = $true
         $script:focusCalls = 0
+        $script:held = $null
+        $script:heldWhenSent = $null
         function Test-UiElementUnavailable($e) {
             for ($c = $e; $c; $c = $c.InnerException) { if ($c.Message -eq 'unavailable') { return $true } }
             $false
@@ -998,7 +1027,8 @@ public sealed class NativeSmokeRunJourneyContractTests
             for ($i = 0; $i -lt 3; $i++) { $r = & $Block; if ($r) { return $r } }
             throw "timeout: $What"
         }
-        function Send-Text([string] $Text) { $script:sent += $Text }
+        function Send-Text([string] $Text) { $script:sent += $Text; $script:heldWhenSent = $script:held }
+        function Suspend-FailureCapture([string] $Reason) { $script:held = $Reason }
         function New-Element($name, $id = '', $help = '', $status = '', $value = $null, [bool] $password = $false) {
             $e = [pscustomobject] @{
                 Current = [pscustomobject] @{
@@ -1085,6 +1115,17 @@ public sealed class NativeSmokeRunJourneyContractTests
         Case 'hidden-value-not-typed-into-a-box-that-cannot-take-the-focus' {
             $script:sent = @(); $script:boxIsPassword = $true; $script:boxIsFocusable = $false; $script:focusCalls = 0; $script:focusedId = 'ContainerRunEnvValue2'
             try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|');focus=$($script:focusCalls)" }
+        }
+        Case 'hidden-value-holds-the-failure-capture-before-it-is-typed' {
+            $script:sent = @(); $script:held = $null; $script:heldWhenSent = $null
+            $script:boxIsPassword = $true; $script:boxIsFocusable = $true; $script:focusedId = 'ContainerRunEnvValue2'
+            Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'
+            "sent=$($script:sent -join '|');held=$($script:heldWhenSent)"
+        }
+        Case 'nothing-is-held-when-nothing-was-typed' {
+            $script:sent = @(); $script:held = $null
+            $script:boxIsPassword = $true; $script:boxIsFocusable = $true; $script:focusedId = 'ContainerRunName'
+            try { Send-ContainerRunHiddenValue 'ContainerRunEnvValue2' 'hidden'; 'typed' } catch { "THREW;sent=$($script:sent -join '|');held=$($script:held)" }
         }
         """;
 
