@@ -1040,8 +1040,56 @@ public sealed class ImagePickerLookupTests
         Assert.Empty(live.Quay.Calls);
     }
 
+    // A registry's text is untrusted. A tag whose reference PodWin's own validator refuses is listed, and it can't be chosen: the
+    // reference of the pull stays as it was, empty or typed, and the review stays as it was.
+    public static TheoryData<string> TagsThatPodWinRefuses() =>
+        new() { new string('t', 129), "-leading-dash", ".leading-dot", "plus+sign", "with space", "Ünïcode" };
+
+    [Theory]
+    [MemberData(nameof(TagsThatPodWinRefuses))]
+    public async Task ATagThatThePullValidatorRefusesIsListedButNeverChosenAndTheReferenceStaysAsItWas(string tag)
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "prometheus/prometheus"));
+        live.Quay.OnTags = (_, _, _, _) => Task.FromResult(
+            LiveFixture.Tags(false, LiveFixture.NotReported(tag), LiveFixture.NotReported("latest")));
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        live.Picker.LiveQuery = "prom";
+        await live.Picker.SearchAsync();
+        await live.Picker.OpenRepositoryAsync(live.Picker.Live.Repositories[0]);
+        var refused = live.Picker.Live.Tags[0];
+        var fine = live.Picker.Live.Tags[1];
+        Assert.False(ImageReferenceValidator.IsValid(refused.Reference), "The tag of this test must be one that the validator refuses.");
+
+        Assert.False(refused.CanChoose);
+        Assert.False(live.Picker.ChooseTag(refused));
+
+        Assert.Equal("", live.Pull.Reference);
+        Assert.False(live.Picker.CanReview);
+        Assert.Equal("Choose an image to continue.", live.Picker.ReviewReason);
+        Assert.False(refused.IsChosen);
+        Assert.Null(live.Pull.ChosenFacts);
+
+        // A reference that the person typed before stays as it is as well.
+        live.Pull.Reference = "alpine:latest";
+
+        Assert.False(live.Picker.ChooseTag(refused));
+
+        Assert.Equal("alpine:latest", live.Pull.Reference);
+        Assert.Equal("alpine:latest", live.Picker.ReviewReference);
+        Assert.True(live.Picker.CanReview);
+        Assert.False(refused.IsChosen);
+
+        // The row beside it is not affected: a refused tag is the only thing that can't be chosen.
+        Assert.True(fine.CanChoose);
+        Assert.True(live.Picker.ChooseTag(fine));
+        Assert.Equal("quay.io/prometheus/prometheus:latest", live.Pull.Reference);
+    }
+
+    // The longest tag that the validator accepts is 128 characters, so the same row is chosen with it.
     [Fact]
-    public async Task ChoosingATagThatFailsTheValidatorFillsInNothing()
+    public async Task TheLongestTagThatThePullValidatorAcceptsIsChosen()
     {
         var live = await LiveFixture.OpenAsync();
         live.Quay.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "prometheus/prometheus"));
@@ -1051,12 +1099,13 @@ public sealed class ImagePickerLookupTests
         live.Picker.LiveQuery = "prom";
         await live.Picker.SearchAsync();
         await live.Picker.OpenRepositoryAsync(live.Picker.Live.Repositories[0]);
-
         var row = live.Picker.Live.Tags[0];
 
-        Assert.Equal($"quay.io/prometheus/prometheus:{new string('t', 128)}", row.Reference);
-        Assert.Equal(ImageReferenceValidator.IsValid(row.Reference), row.CanChoose);
-        Assert.Equal(row.CanChoose, live.Picker.ChooseTag(row));
-        Assert.Equal(row.CanChoose ? row.Reference : "", live.Pull.Reference);
+        Assert.True(ImageReferenceValidator.IsValid(row.Reference));
+        Assert.True(row.CanChoose);
+        Assert.True(live.Picker.ChooseTag(row));
+
+        Assert.Equal($"quay.io/prometheus/prometheus:{new string('t', 128)}", live.Pull.Reference);
+        Assert.True(row.IsChosen);
     }
 }
