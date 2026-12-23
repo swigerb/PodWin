@@ -551,6 +551,7 @@ function Assert-ImagePickerJourney {
     Open-ImagePickerDialog
     Invoke-Button 'ImagePickerStartNewList'
     $null = Wait-ForUi { -not (By-Id 'ImagePickerListsNotice') } 'the lists notice gone after Start a new list'
+    Assert-FocusedId 'ImagePickerFilter' 'the filter box takes the focus back when the notice and its button are gone'
     $pinName = (Get-ResourceValue 'ImagePickerPinName') -f $nginx.displayName
     $unpinName = (Get-ResourceValue 'ImagePickerUnpinName') -f $nginx.displayName
     $pin = Wait-ForUi {
@@ -639,7 +640,7 @@ function Assert-ImagePickerJourney {
 
     Select-ImagePickerSource 'ImagePickerSourceQuay'
     $null = Wait-ForUi { By-Id 'ImagePickerLiveBlocked' } 'the notice that policy blocks quay.io'
-    $null = Wait-ForUi { Find-ImagePickerTextContaining ((Get-ResourceValue 'ImagePickerBlockedReason') -f 'quay.io') } 'the reason that quay.io is blocked'
+    $null = Wait-ForUi { Find-ImagePickerTextContaining ((Get-ResourceValue 'ImagePickerLiveBlockedReason') -f 'quay.io') } 'the reason that quay.io is blocked'
     if ((By-Id 'ImagePickerLiveQuery') -or (By-Id 'ImagePickerLiveSearch')) { throw 'A registry that policy blocks offered a search.' }
     Assert-ImagePickerNoDispatch $liveTrace 'a registry that policy blocks'
 
