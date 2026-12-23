@@ -15,13 +15,8 @@ public enum LiveStopReason
     DialogClosed,
     WindowMinimized,
     SessionChanged,
-    Inactive
-}
-
-public enum LivePauseReason
-{
-    Person,
-    Failures
+    Inactive,
+    ReadingFailed
 }
 
 public enum LiveRunState
@@ -31,14 +26,14 @@ public enum LiveRunState
     Stopped
 }
 
-public sealed record LiveStatsTransition(LiveRunState State, LivePauseReason? PauseReason, LiveStopReason? StopReason);
+public sealed record LiveStatsTransition(LiveRunState State, LiveStopReason? StopReason);
 
 /// <summary>
 /// Repeats one read for live resource usage. It is the only timer of the feature. The next read starts one interval
 /// after the previous one ended, so readings never overlap and a slow one delays the next. A turn that finds PodWin
-/// busy is skipped, which is neither a success nor a failure. Three failures in a row pause the run, and nothing
-/// reads again until the person resumes. A run also stops when the person says so, the dialog closes, the window is
-/// minimized, the session changes, or ten minutes pass without input.
+/// busy is skipped, which is neither a success nor a failure. A failed reading ends the run: Core no longer confirms
+/// that the session runs after a failed reading, so another one could not get in. A run also stops when the person
+/// says so, the dialog closes, the window is minimized, the session changes, or ten minutes pass without input.
 /// </summary>
 /// <remarks>
 /// The loop keeps the synchronization context it starts on, so a run started on the UI thread reports there.
@@ -46,7 +41,6 @@ public sealed record LiveStatsTransition(LiveRunState State, LivePauseReason? Pa
 /// </remarks>
 public sealed class LiveStatsSession : IAsyncDisposable
 {
-    public const int FailureLimit = 3;
     public static readonly TimeSpan InactivityLimit = TimeSpan.FromMinutes(10);
 
     private static readonly TimeSpan minimumWait = TimeSpan.FromMilliseconds(1);
@@ -60,17 +54,16 @@ public sealed class LiveStatsSession : IAsyncDisposable
     private CancellationTokenSource? currentWake;
     private Task? loop;
     private LiveRunState state = LiveRunState.Stopped;
-    private LivePauseReason? pauseReason;
     private LiveStopReason? stopReason;
     private DateTimeOffset nextReadAt;
     private long lastInputTicks;
-    private int failures;
     private int skipped;
     private int completed;
 
     /// <param name="read">
     /// One reading. It reports its outcome, and an exception it throws is a failed reading. Its token is canceled only
-    /// when the session is disposed: a stop lets a reading in flight finish and drops what it read.
+    /// when the session is disposed or a stop asks for it: an ordinary stop lets a reading in flight finish and drops
+    /// what it read.
     /// </param>
     /// <param name="externalStop">Asked before every turn: a reason to stop now, such as a changed session.</param>
     public LiveStatsSession(
@@ -94,19 +87,9 @@ public sealed class LiveStatsSession : IAsyncDisposable
         get { lock (gate) return state; }
     }
 
-    public LivePauseReason? PauseReason
-    {
-        get { lock (gate) return pauseReason; }
-    }
-
     public LiveStopReason? StopReason
     {
         get { lock (gate) return stopReason; }
-    }
-
-    public int ConsecutiveFailures
-    {
-        get { lock (gate) return failures; }
     }
 
     public int SkippedTurns
@@ -145,13 +128,12 @@ public sealed class LiveStatsSession : IAsyncDisposable
             if (state != LiveRunState.Running)
                 return;
             state = LiveRunState.Paused;
-            pauseReason = LivePauseReason.Person;
             currentWake?.Cancel();
         }
         Raise();
     }
 
-    /// <summary>Resumes after any pause. The failure run starts over and the next reading comes at once.</summary>
+    /// <summary>Resumes after a pause. The next reading comes at once.</summary>
     public void Resume()
     {
         lock (gate)
@@ -159,8 +141,6 @@ public sealed class LiveStatsSession : IAsyncDisposable
             if (state != LiveRunState.Paused)
                 return;
             state = LiveRunState.Running;
-            pauseReason = null;
-            failures = 0;
             nextReadAt = time.GetUtcNow();
             currentWake?.Cancel();
         }
@@ -168,20 +148,19 @@ public sealed class LiveStatsSession : IAsyncDisposable
     }
 
     /// <summary>
-    /// Ends the run. The first reason wins. A reading in flight is not canceled: it ends by itself and its result is
-    /// dropped. Canceling it would make Core forget that the session is running, so a stop would leave the session
-    /// unknown.
+    /// Ends the run. The first reason wins. A reading in flight is not canceled, unless the caller says that nothing
+    /// is left to protect: it ends by itself and its result is dropped. Canceling an admitted reading makes Core forget
+    /// that the session is running, so an ordinary stop would leave the session unknown. When PodWin closes or the
+    /// session no longer runs, that proof does not matter, and waiting for a reading that may hang would only hold
+    /// up the person.
     /// </summary>
-    public void Stop(LiveStopReason reason)
+    /// <param name="cancelReading">Cancel the reading in flight instead of letting it end by itself.</param>
+    public void Stop(LiveStopReason reason, bool cancelReading = false)
     {
         Finish(reason);
-        try
-        {
-            stopSource.Cancel();
-        }
-        catch (ObjectDisposedException)
-        {
-        }
+        Cancel(stopSource);
+        if (cancelReading)
+            Cancel(readSource);
     }
 
     public async Task StopAsync(LiveStopReason reason)
@@ -191,11 +170,10 @@ public sealed class LiveStatsSession : IAsyncDisposable
             await running.ConfigureAwait(false);
     }
 
-    /// <summary>The only thing that cancels a reading: tearing the session down.</summary>
+    /// <summary>Tearing the session down also cancels a reading in flight.</summary>
     public async ValueTask DisposeAsync()
     {
-        Stop(LiveStopReason.DialogClosed);
-        await readSource.CancelAsync().ConfigureAwait(false);
+        Stop(LiveStopReason.DialogClosed, cancelReading: true);
         if (loop is { } running)
             await running.ConfigureAwait(false);
         stopSource.Dispose();
@@ -281,7 +259,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
             outcome = LiveReadOutcome.Failed;
         }
 
-        var pausedByFailures = false;
+        var failed = false;
         lock (gate)
         {
             // A run that ended while the reading was in flight takes nothing from it.
@@ -291,25 +269,20 @@ public sealed class LiveStatsSession : IAsyncDisposable
             switch (outcome)
             {
                 case LiveReadOutcome.Succeeded:
-                    failures = 0;
                     completed++;
                     break;
                 case LiveReadOutcome.Failed:
-                    failures++;
+                    failed = true;
                     break;
                 default:
                     skipped++;
                     break;
             }
-            if (state == LiveRunState.Running && failures >= FailureLimit)
-            {
-                state = LiveRunState.Paused;
-                pauseReason = LivePauseReason.Failures;
-                pausedByFailures = true;
-            }
         }
-        if (pausedByFailures)
-            Raise();
+        // Core no longer confirms the session after a failed reading, so the run ends instead of trying again, also
+        // when the person paused it while the reading was in flight.
+        if (failed)
+            Finish(LiveStopReason.ReadingFailed);
     }
 
     private void Finish(LiveStopReason reason)
@@ -322,7 +295,6 @@ public sealed class LiveStatsSession : IAsyncDisposable
             {
                 state = LiveRunState.Stopped;
                 stopReason = reason;
-                pauseReason = null;
             }
         }
         if (changed)
@@ -333,7 +305,22 @@ public sealed class LiveStatsSession : IAsyncDisposable
     {
         LiveStatsTransition transition;
         lock (gate)
-            transition = new(state, pauseReason, stopReason);
+            transition = new(state, stopReason);
         Transitioned?.Invoke(transition);
+    }
+
+    private static void Cancel(CancellationTokenSource source)
+    {
+        try
+        {
+            source.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        catch (AggregateException)
+        {
+            // A callback of what was canceled failed. That belongs to the reading, which reports its own end.
+        }
     }
 }

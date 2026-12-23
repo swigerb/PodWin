@@ -384,6 +384,63 @@ public sealed class OwnedRuntimeTelemetryTests
     }
 
     [Fact]
+    public async Task AFailedLiveReadingEndsTheRunWithItsOwnReasonBecauseTheRealCoreNoLongerConfirmsTheSession()
+    {
+        await using var harness = await Harness.CreateAsync();
+        // The first reading works. The second one fails, as a WSLc does that stops answering. Each run is counted.
+        harness.Script(
+            $"$runs = @(if (Test-Path -LiteralPath {Quote(harness.OutputStarted)}) {{ Get-Content -LiteralPath {Quote(harness.OutputStarted)} }}).Count\n" +
+            $"Add-Content -LiteralPath {Quote(harness.OutputStarted)} -Value 'run'\n" +
+            "if ($runs -ge 1) { exit 7 }\n" +
+            $"[Console]::Write({Quote(Fixture(false))})");
+        var english = LocalizationTests.English;
+        var clock = new LiveClock(DateTimeOffset.UnixEpoch);
+        var model = new PodWin.Presentation.ContainerResourceUsageViewModel(
+            english, (session, token) => harness.Telemetry.ReadStatsSnapshotAsync(session, token), clock);
+        // As the window does after a failed reading, and whenever the person acts: it looks at the owner again.
+        void Look()
+        {
+            var lifecycle = harness.Owner.Lifecycle!;
+            model.UpdateContext(new(harness.Target, lifecycle.Target, lifecycle.State, true));
+        }
+        model.RefreshContext = Look;
+        Look();
+        Assert.True(model.CanRead);
+        var firstReading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(PodWin.Presentation.ContainerResourceUsageViewModel.HasLiveRows) && model.HasLiveRows)
+                firstReading.TrySetResult();
+        };
+
+        Assert.True(await Task.Run(() => model.StartLive(harness.Target)));
+        await firstReading.Task.WaitAsync(startupBound);
+        await clock.WhenPendingAsync(1);
+        // The end is awaited from here on: the switch also notifies, while it is still off, as the run begins.
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(PodWin.Presentation.ContainerResourceUsageViewModel.IsLive) && !model.IsLive)
+                ended.TrySetResult();
+        };
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await ended.Task.WaitAsync(startupBound);
+
+        // Core dropped its proof for the failed reading that got in, as the fakes of the other tests do.
+        Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+        // The run says why it ended, and the reason is the failed reading, not the session that Core lost with it.
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
+        Assert.False(model.CanRead);
+        Assert.True(model.IsLiveValuesOld);
+        Assert.Equal(["synthetic-a", "synthetic-b"], model.Rows.Select(row => row.Id));
+        // Nothing tries again.
+        clock.Advance(TimeSpan.FromMinutes(15));
+        Assert.Equal(2, File.ReadAllLines(harness.OutputStarted).Length);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
     public async Task SuccessfulStatsSnapshotCanBeEmpty()
     {
         await using var harness = await Harness.CreateAsync();

@@ -336,20 +336,18 @@ finite read.
   stops leaves the list.
 * **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
   the screen.
-* If a reading fails, or takes longer than 30 seconds, the last values stay on the screen and an
-  **Old values** bar says that they are old. A failed reading normally makes PodWin lose track of
-  whether the session is running, so live usage then stops and says so (see `Troubleshooting
-  <troubleshooting.rst#resource-usage-and-live-usage>`_). If PodWin still knows that the session
-  is running, it tries again after the interval, and after three failed readings in a row live
-  usage pauses and says so. **Resume** tries again.
+* If a reading fails, or takes longer than 30 seconds, live usage ends. The last values stay on the
+  screen, and an **Old values** bar says that they are old. PodWin does not try again by itself: a
+  failed reading also makes it lose track of whether the session is running. The status line says
+  how to go on (see `Troubleshooting <troubleshooting.rst#resource-usage-and-live-usage>`_).
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
-  minimize the window, change or lose the session, or give no input for 10 minutes. The last
-  values stay on the screen until you read again. **Refresh** and **Interval** are off while live
-  usage is on.
+  minimize the window, a reading fails, you change or lose the session, or you give no input for
+  10 minutes. The last values stay on the screen until you read again. **Refresh** and
+  **Interval** are off while live usage is on.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
 of the current run. The status line tells a screen reader when live usage starts, pauses, resumes,
-fails for the first time, recovers, or stops. It does not read out the values or the charts as
+or stops, and why it stopped. It does not read out the values or the charts as
 they change. The values and the chart texts are ordinary text in each row, so you can read them
 when you want.
 

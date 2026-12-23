@@ -17,7 +17,6 @@ public sealed partial class ContainerResourceUsageViewModel
     private int? consentedIntervalSeconds;
     private string liveStatus = "";
     private bool liveStatusShown;
-    private bool liveFailureShown;
     private bool lastTurnSkipped;
 
     /// <summary>The containers of the live run. The rows are updated in place and never rebuilt for a reading.</summary>
@@ -41,7 +40,8 @@ public sealed partial class ContainerResourceUsageViewModel
 
     /// <summary>
     /// Asked after a failed reading, so that the window looks at the session again. Core does not confirm a session as
-    /// running after a failed read, and a run for such a session stops with the session as its reason.
+    /// running after a failed reading, so the session may have changed for the person too. The run that had the failed
+    /// reading has already ended with that reason, which is the cause that the person is told.
     /// </summary>
     public Action? RefreshContext { get; set; }
 
@@ -114,7 +114,6 @@ public sealed partial class ContainerResourceUsageViewModel
             return false;
 
         ClearLiveRows();
-        liveFailureShown = false;
         lastTurnSkipped = false;
         // A reading asks which run began it, so the closure names the session that is created in this statement.
         LiveStatsSession session = null!;
@@ -185,8 +184,13 @@ public sealed partial class ContainerResourceUsageViewModel
         return StartLive(target);
     }
 
-    /// <summary>Ends live usage and says why. The last values stay on screen until the person reads again.</summary>
-    public void StopLive(LiveStopReason reason) => live?.Stop(reason);
+    /// <summary>
+    /// Ends live usage and says why. The last values stay on screen until the person reads again. A reading in flight
+    /// ends by itself and its values are dropped, because canceling it would make Core forget that the session runs.
+    /// Pass <paramref name="cancelReading"/> only when that proof no longer matters, because PodWin is closing or the
+    /// session no longer runs: then a reading that may hang is canceled and nobody waits for it.
+    /// </summary>
+    public void StopLive(LiveStopReason reason, bool cancelReading = false) => live?.Stop(reason, cancelReading);
 
     /// <summary>Tells the live run that the person used PodWin, which keeps the ten-minute limit from ending it.</summary>
     public void NoteLiveInput() => live?.NoteInput();
@@ -202,11 +206,8 @@ public sealed partial class ContainerResourceUsageViewModel
             live = null;
             lastTurnSkipped = false;
         }
-        liveFailureShown = false;
         SetLiveStatus(transition.State switch
         {
-            LiveRunState.Paused when transition.PauseReason == LivePauseReason.Failures => string.Format(
-                CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLivePausedFailures"), LiveStatsSession.FailureLimit),
             LiveRunState.Paused => strings.GetString("ResourceUsageLivePaused"),
             LiveRunState.Stopped => string.Format(CultureInfo.CurrentCulture, strings.GetString(transition.StopReason switch
             {
@@ -214,6 +215,7 @@ public sealed partial class ContainerResourceUsageViewModel
                 LiveStopReason.WindowMinimized => "ResourceUsageLiveStoppedMinimized",
                 LiveStopReason.SessionChanged => "ResourceUsageLiveStoppedSessionChanged",
                 LiveStopReason.Inactive => "ResourceUsageLiveStoppedInactive",
+                LiveStopReason.ReadingFailed => "ResourceUsageLiveStoppedFailed",
                 _ => "ResourceUsageLiveStoppedPerson"
             }), (int)LiveStatsSession.InactivityLimit.TotalMinutes),
             _ => string.Format(CultureInfo.CurrentCulture, strings.GetString(
@@ -241,12 +243,6 @@ public sealed partial class ContainerResourceUsageViewModel
                 return LiveReadOutcome.Skipped;
             ApplyLiveSamples(samples);
             SetTurnSkipped(false);
-            if (liveFailureShown)
-            {
-                liveFailureShown = false;
-                SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
-                    strings.GetString("ResourceUsageLiveRecovered"), liveIntervalSeconds));
-            }
             return LiveReadOutcome.Succeeded;
         }
         catch (OperationCanceledException)
@@ -261,11 +257,15 @@ public sealed partial class ContainerResourceUsageViewModel
         }
         catch (Exception)
         {
-            // Core no longer confirms the session as running after a failed read, whichever run began it, so the
-            // window looks again. A failure of an earlier run changes nothing in the run that is going.
-            RefreshContext?.Invoke();
+            // Core no longer confirms the session after a failed reading, whichever run began it, so the window looks
+            // again. The run of this reading ends first, with its own reason, so that the person is told the cause
+            // and not that the session changed. A reading of an earlier run changes nothing in the run that is going.
             if (IsCurrent(session))
-                MarkLiveReadingFailed();
+            {
+                MarkLiveValuesOld();
+                session.Stop(LiveStopReason.ReadingFailed);
+            }
+            RefreshContext?.Invoke();
             return LiveReadOutcome.Failed;
         }
     }
@@ -276,19 +276,19 @@ public sealed partial class ContainerResourceUsageViewModel
     private bool IsReading(LiveStatsSession session) =>
         ReferenceEquals(live, session) && session.State == LiveRunState.Running;
 
-    /// <summary>The last values stay, marked old. The first failure of a run is said once.</summary>
-    private void MarkLiveReadingFailed()
+    /// <summary>
+    /// The last values stay, marked old. The status line says why the run ended, so the bar that marks them is silent.
+    /// With no values, nothing is old.
+    /// </summary>
+    private void MarkLiveValuesOld()
     {
         SetTurnSkipped(false);
+        if (!HasRows && CaptureTime is null)
+            return;
         IsStale = true;
         OnPropertyChanged(nameof(IsStale));
         OnPropertyChanged(nameof(IsSnapshotStale));
         OnPropertyChanged(nameof(IsLiveValuesOld));
-        if (liveFailureShown)
-            return;
-        liveFailureShown = true;
-        SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
-            strings.GetString("ResourceUsageLiveFailing"), liveIntervalSeconds));
     }
 
     private void ApplyLiveSamples(IReadOnlyList<ContainerStatsSample> samples)

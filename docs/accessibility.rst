@@ -160,8 +160,8 @@ Live resource usage (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The Resource usage dialog's status line is the only live text of a live run. It changes when
-the run starts, pauses, resumes, fails for the first time, recovers, or stops, and it names the
-reason. It never changes for a reading. The values, the chart texts, the row names and the
+the run starts, pauses, resumes, or stops, and it names the reason. A failed reading stops the
+run, so a failure is one change of the status line like any other stop. It never changes for a reading. The values, the chart texts, the row names and the
 **Old values** bar are not live regions, and a row keeps the same name, so Narrator does not read
 them again for every reading. Each chart is hidden from UI Automation, because the text under it
 gives the current, lowest, and highest value and the scale. Charts use theme colors and never

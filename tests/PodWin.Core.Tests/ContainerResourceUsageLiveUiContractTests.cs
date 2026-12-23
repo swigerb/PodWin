@@ -192,6 +192,8 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Contains("AppWindow.Changed += AppWindow_Changed;", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.WindowMinimized)", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.DialogClosed)", window);
+        // PodWin closing cancels a reading that may hang, when the person confirmed the close and when the window is gone.
+        Assert.Equal(2, window.Split("resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true)").Length - 1);
         Assert.Contains("IsWindowMinimized", window);
         // A failed reading leaves the owner unconfirmed in Core. The window looks again, and the run stops for that.
         Assert.Contains("RefreshContext = UpdateResourceUsageContext", window);

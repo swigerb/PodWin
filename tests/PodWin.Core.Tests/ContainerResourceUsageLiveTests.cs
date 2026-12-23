@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -71,6 +72,7 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Contains("uses CPU and can keep the session's VM awake", consent.Explanation);
         Assert.Contains("close this dialog", consent.Explanation);
         Assert.Contains("minimized", consent.Explanation);
+        Assert.Contains("when a reading fails", consent.Explanation);
         Assert.Contains("after 10 minutes without input", consent.Explanation);
         Assert.Equal("Start live usage", consent.PrimaryButton);
         Assert.Equal("Cancel", consent.CloseButton);
@@ -369,16 +371,19 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task AFailureKeepsTheLastValuesMarksThemOldAndSaysSoOnce()
+    public async Task AFailedReadingEndsLiveUsageKeepsTheLastValuesMarkedOldAndTellsTheRealCauseOnce()
     {
         var clock = new LiveClock(start);
         var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
         var model = Create(reads, clock);
         Eligible(model);
+        var looks = CountLooks(model);
         var spoken = new List<string>();
         model.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.Status))
+            // What a live region sees: a change of the text, not a repeated notification of the same text.
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.Status) &&
+                (spoken.Count == 0 || spoken[^1] != model.Status))
                 spoken.Add(model.Status);
         };
 
@@ -386,84 +391,84 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.False(model.IsStale);
         var captured = model.CaptureTime;
         await clock.WhenPendingAsync(1);
-        await StepAsync(clock, reads, 2);
+        var ended = WhenLiveEndsAsync(model);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await ended;
 
+        // The values stay, marked old by the silent bar. The status line names the real cause once, and the cause is
+        // the failed reading, not a changed session, although Core no longer confirms the session either.
+        Assert.False(model.IsLive);
         Assert.True(model.IsStale);
         Assert.True(model.IsLiveValuesOld);
         Assert.False(model.IsSnapshotStale);
         Assert.Equal(captured, model.CaptureTime);
         Assert.Equal("web", Assert.Single(model.LiveRows).Name);
         Assert.Equal("12.50%", model.LiveRows[0].Cpu);
-        Assert.Equal(model.Rows.Single().Cpu, model.LiveRows[0].Cpu);
         Assert.Equal(
-            [Format("ResourceUsageLiveStarted", 2), Format("ResourceUsageLiveFailing", 2)], spoken);
-
-        await StepAsync(clock, reads, 3);
-        Assert.Equal(2, spoken.Count);
-        model.StopLive(LiveStopReason.Person);
+            [Format("ResourceUsageLiveStarted", 2), english.GetString("ResourceUsageLiveStoppedFailed")], spoken);
+        // As in Core: the session is no longer confirmed, the window looked again once, and Refresh and the switch are off.
+        Assert.Equal(SessionState.Unknown, reads.Owner.State);
+        Assert.Equal(1, looks.Value);
+        Assert.False(model.CanRead);
+        Assert.False(model.CanToggleLive);
+        // Nothing tries again, by itself or on a timer.
+        clock.Advance(TimeSpan.FromMinutes(15));
+        Assert.Equal(2, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Fact]
-    public async Task ThreeFailuresInARowPauseWithAWayForwardAndResumeTriesAgainWithoutANewConfirmation()
+    public async Task AFailedReadingEndsTheRunAlsoWhenThePersonCanStillSeeTheSessionRunningAndTheSwitchWorksAgain()
     {
         var clock = new LiveClock(start);
-        var failing = true;
-        var reads = new CountingReads { Respond = call => failing && call >= 2 ? throw new IOException("failed") : Rows(call) };
-        var model = Create(reads, clock);
-        Eligible(model);
-        model.StartLive(target);
-        await clock.WhenPendingAsync(1);
-        await StepAsync(clock, reads, 2);
-        await StepAsync(clock, reads, 3);
-        await StepAsync(clock, reads, 4);
-
-        Assert.True(model.IsLive);
-        Assert.True(model.IsLivePaused);
-        Assert.Equal("Resume", model.LivePauseButtonText);
-        Assert.Equal(Format("ResourceUsageLivePausedFailures", 3), model.Status);
-        Assert.Contains("Resume", model.Status);
-        Assert.True(model.IsLiveValuesOld);
-        clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.Equal(4, reads.Calls);
-
-        failing = false;
-        model.ResumeLive();
-        await reads.CalledAsync(5);
-        await clock.WhenPendingAsync(1);
-
-        Assert.False(model.IsLivePaused);
-        Assert.False(model.IsStale);
-        // The resume is the one message: the failure run is over, so there is no separate recovery message.
-        Assert.Equal(Format("ResourceUsageLiveResumed", 2), model.Status);
-        Assert.Equal("Pause", model.LivePauseButtonText);
-        model.StopLive(LiveStopReason.Person);
-    }
-
-    [Fact]
-    public async Task ARecoveryIsSaidOnceAndTheOldMarkGoes()
-    {
-        var clock = new LiveClock(start);
-        var reads = new CountingReads { Respond = call => call == 2 ? throw new IOException("failed") : Rows(call) };
-        var model = Create(reads, clock);
-        Eligible(model);
-        var spoken = new List<string>();
-        model.PropertyChanged += (_, args) =>
+        var reads = new CountingReads
         {
-            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.Status))
-                spoken.Add(model.Status);
+            Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call),
+            FailureDropsProof = false
         };
+        var model = Create(reads, clock);
+        Eligible(model);
         model.StartLive(target);
         await clock.WhenPendingAsync(1);
-        await StepAsync(clock, reads, 2);
-        await StepAsync(clock, reads, 3);
-        await StepAsync(clock, reads, 4);
+        var ended = WhenLiveEndsAsync(model);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await ended;
 
+        // The decision does not depend on what Core remembers: a failed reading ends the run, and there is no retry.
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
+        clock.Advance(TimeSpan.FromMinutes(15));
+        Assert.Equal(2, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
+
+        // The session is still confirmed, so the person can turn live usage on again. That is a new run.
+        Assert.True(model.CanToggleLive);
+        reads.Respond = Rows;
+        Assert.True(model.StartLive(target));
+        Assert.Equal(3, reads.Calls);
         Assert.False(model.IsStale);
-        Assert.Equal(
-            [Format("ResourceUsageLiveStarted", 2), Format("ResourceUsageLiveFailing", 2),
-             Format("ResourceUsageLiveRecovered", 2)],
-            spoken);
+        Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
+        await clock.WhenPendingAsync(1);
         model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
+    public void AFirstReadingThatFailsEndsTheRunWithNoValuesAndNothingIsCalledOld()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads { Respond = _ => throw new IOException("failed") };
+        var model = Create(reads, clock);
+        Eligible(model);
+
+        model.StartLive(target);
+
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
+        Assert.False(model.HasRows);
+        Assert.False(model.IsStale);
+        Assert.False(model.IsLiveValuesOld);
+        Assert.Equal(1, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Fact]
@@ -488,7 +493,7 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task ABusyOwnerForThreeTurnsNeverPausesTheRun()
+    public async Task ABusyOwnerForManyTurnsNeverEndsTheRun()
     {
         var clock = new LiveClock(start);
         var reads = new CountingReads { Respond = _ => throw new SessionOperationBusyException() };
@@ -496,12 +501,15 @@ public sealed class ContainerResourceUsageLiveTests
         Eligible(model);
         model.StartLive(target);
         await clock.WhenPendingAsync(1);
-        for (var read = 2; read <= 5; read++)
+        for (var read = 2; read <= 8; read++)
             await StepAsync(clock, reads, read);
 
+        // A turn that finds PodWin busy is no failure: the proof stays, nothing is old, and nothing ends.
         Assert.True(model.IsLive);
         Assert.False(model.IsLivePaused);
         Assert.False(model.IsStale);
+        Assert.Equal(SessionState.Running, reads.Owner.State);
+        Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
         model.StopLive(LiveStopReason.Person);
     }
 
@@ -543,15 +551,19 @@ public sealed class ContainerResourceUsageLiveTests
         };
         model.StartLive(target);
         await clock.WhenPendingAsync(1);
-        await StepAsync(clock, reads, 2);
-        model.StopLive(LiveStopReason.Person);
+        var ended = WhenLiveEndsAsync(model);
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await ended;
 
-        // A failed reading and the stop that followed were told by the status line alone.
+        // A failed reading and the end that it caused were told by the status line alone.
         Assert.True(model.IsStale);
         Assert.True(model.IsLiveValuesOld);
         Assert.DoesNotContain(true, speaking);
 
-        // A snapshot read takes the status line back, and the warning is the snapshot's again.
+        // The person checks the session, as the text says, and Core confirms it again. A snapshot read then takes the
+        // status line back, and the warning is the snapshot's again.
+        reads.Owner.Recover();
+        Eligible(model);
         Assert.False(await model.ReadWithConsentAsync((_, _) => Task.FromResult(false), default));
         Assert.True(model.IsSnapshotStale);
         Assert.False(model.IsLiveValuesOld);
@@ -561,36 +573,87 @@ public sealed class ContainerResourceUsageLiveTests
     [InlineData(LiveStopReason.Person)]
     [InlineData(LiveStopReason.DialogClosed)]
     [InlineData(LiveStopReason.WindowMinimized)]
-    [InlineData(LiveStopReason.SessionChanged)]
     public async Task AStopDuringAReadLeavesTheReadAloneAndKeepsItsValuesOut(LiveStopReason reason)
     {
         var clock = new LiveClock(start);
-        // The run starts off the test's context and the source completes inline, so the run has handled the end of
-        // the read when TrySetResult returns.
-        var pending = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>();
-        CancellationToken readToken = default;
-        var model = new ContainerResourceUsageViewModel(english, (_, token) =>
-        {
-            readToken = token;
-            return pending.Task.WaitAsync(token);
-        }, clock);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
         Eligible(model);
         await Task.Run(() => model.StartLive(target));
 
-        if (reason == LiveStopReason.SessionChanged)
-            model.UpdateContext(new(target, target, SessionState.Stopped, true));
-        else
-            model.StopLive(reason);
+        model.StopLive(reason);
 
         // Canceling a read would make Core forget that the session is running. The read ends by itself.
-        Assert.False(readToken.IsCancellationRequested);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
         Assert.Empty(model.LiveRows);
         Assert.False(model.IsLive);
         var status = model.Status;
-        pending.TrySetResult(Rows(1));
+        reads.Complete(1, Rows(1));
         Assert.Empty(model.LiveRows);
         Assert.False(model.HasRows);
         Assert.Equal(status, model.Status);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Theory]
+    [InlineData(SessionState.Stopped)]
+    [InlineData(SessionState.Unknown)]
+    public async Task ASessionThatNoLongerRunsCancelsTheReadingSoNobodyWaitsForIt(SessionState now)
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+
+        model.UpdateContext(new(target, target, now, true));
+
+        // A hung reading would otherwise hold up whatever waits for the session. The proof that it runs is gone anyway.
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedSessionChanged"), model.Status);
+        Assert.Empty(model.LiveRows);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task ASessionThatStillRunsKeepsItsReadingWhenOnlyTheConnectionChanged()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+
+        // The person disconnected. The owner still runs, and canceling its reading would make Core forget that.
+        model.UpdateContext(new(null, target, SessionState.Running, true));
+
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedSessionChanged"), model.Status);
+        reads.Complete(1, Rows(1));
+        Assert.Empty(model.LiveRows);
+    }
+
+    [Fact]
+    public async Task ClosingPodWinCancelsTheReadingAndEveryOtherStopLeavesItAlone()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        model.StopLive(LiveStopReason.DialogClosed);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        reads.Complete(1, Rows(1));
+
+        await Task.Run(() => model.StartLive(target));
+        model.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
+
+        // The window says that PodWin is closing, and nobody waits for a reading that may hang.
+        Assert.True(reads.TokenOf(2).IsCancellationRequested);
+        Assert.False(model.IsLive);
+        Assert.Empty(model.LiveRows);
         Assert.Equal(0, clock.PendingTimers);
     }
 
@@ -599,7 +662,7 @@ public sealed class ContainerResourceUsageLiveTests
     {
         var clock = new LiveClock(start);
         var reads = new ManualReads();
-        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        var model = CreateManual(reads, clock);
         Eligible(model);
         await Task.Run(() => model.StartLive(target));
         Assert.False(model.SwitchMoved(false));
@@ -629,27 +692,46 @@ public sealed class ContainerResourceUsageLiveTests
     {
         var clock = new LiveClock(start);
         var reads = new ManualReads();
-        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        var model = CreateManual(reads, clock);
         Eligible(model);
-        var looks = 0;
-        model.RefreshContext = () => looks++;
+        var looks = CountLooks(model);
         await Task.Run(() => model.StartLive(target));
         model.StopLive(LiveStopReason.Person);
         await Task.Run(() => model.StartLive(target));
         reads.Complete(2, Rows(2));
 
-        // The failure belongs to the first run, and nothing in the second run shows it.
-        reads.Fail(1);
+        // This failure did not drop the proof in Core. It belongs to the first run, and nothing in the second shows it.
+        reads.Fail(1, dropProof: false);
 
         Assert.True(model.IsLive);
         Assert.False(model.IsStale);
         Assert.False(model.IsLiveValuesOld);
         Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
         Assert.Equal("web", Assert.Single(model.LiveRows).Name);
-        // The session is the same for both runs, so the window still looks at it again.
-        Assert.Equal(1, looks);
+        // Core's state is not about a run, so the window still looks again.
+        Assert.Equal(1, looks.Value);
         await clock.WhenPendingAsync(1);
         model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
+    public async Task AReadingOfAnEarlierRunThatFailsAndDropsTheProofEndsTheNewRunForTheSessionNotForAFailure()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        model.StopLive(LiveStopReason.Person);
+        await Task.Run(() => model.StartLive(target));
+        reads.Complete(2, Rows(2));
+
+        // This one did drop the proof, as Core does. The new run really lost its session, and it says that.
+        reads.Fail(1, dropProof: true);
+
+        Assert.False(model.IsLive);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedSessionChanged"), model.Status);
+        Assert.NotEqual(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
     }
 
     [Fact]
@@ -657,7 +739,7 @@ public sealed class ContainerResourceUsageLiveTests
     {
         var clock = new LiveClock(start);
         var reads = new ManualReads();
-        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        var model = CreateManual(reads, clock);
         Eligible(model);
         await Task.Run(() => model.StartLive(target));
 
@@ -679,65 +761,20 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task AFailedReadingAsksTheWindowToLookAgainAndARunWhoseSessionIsGoneStopsWithThatReasonAlone()
+    public async Task AReadingThatFailsWhileLiveUsageIsPausedStillEndsTheRun()
     {
         var clock = new LiveClock(start);
-        var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
-        var model = Create(reads, clock);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
         Eligible(model);
-        var looks = 0;
-        // As in the window: after a failed read Core no longer confirms the owner as running.
-        model.RefreshContext = () =>
-        {
-            looks++;
-            model.UpdateContext(new(target, target, SessionState.Unknown, true));
-        };
-        var spoken = new List<string>();
-        model.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.Status) &&
-                (spoken.Count == 0 || spoken[^1] != model.Status))
-                spoken.Add(model.Status);
-        };
-        model.StartLive(target);
-        await clock.WhenPendingAsync(1);
-        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        model.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !model.IsLive)
-                ended.TrySetResult();
-        };
+        await Task.Run(() => model.StartLive(target));
 
-        clock.Advance(TimeSpan.FromSeconds(2));
-        await ended.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        model.PauseLive();
+        reads.Fail(1, dropProof: true);
 
-        Assert.Equal(1, looks);
         Assert.False(model.IsLive);
-        Assert.Equal(
-            [Format("ResourceUsageLiveStarted", 2), english.GetString("ResourceUsageLiveStoppedSessionChanged")], spoken);
-        clock.Advance(TimeSpan.FromMinutes(15));
-        Assert.Equal(2, reads.Calls);
-    }
-
-    [Fact]
-    public async Task AFailedReadingOfASessionThatIsStillConfirmedKeepsTheRunAndSaysSoOnce()
-    {
-        var clock = new LiveClock(start);
-        var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
-        var model = Create(reads, clock);
-        Eligible(model);
-        var looks = 0;
-        model.RefreshContext = () => looks++;
-        model.StartLive(target);
-        await clock.WhenPendingAsync(1);
-
-        await StepAsync(clock, reads, 2);
-
-        Assert.Equal(1, looks);
-        Assert.True(model.IsLive);
-        Assert.True(model.IsLiveValuesOld);
-        Assert.Equal(Format("ResourceUsageLiveFailing", 2), model.Status);
-        model.StopLive(LiveStopReason.Person);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedFailed"), model.Status);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Theory]
@@ -746,6 +783,7 @@ public sealed class ContainerResourceUsageLiveTests
     [InlineData(LiveStopReason.WindowMinimized, "ResourceUsageLiveStoppedMinimized")]
     [InlineData(LiveStopReason.SessionChanged, "ResourceUsageLiveStoppedSessionChanged")]
     [InlineData(LiveStopReason.Inactive, "ResourceUsageLiveStoppedInactive")]
+    [InlineData(LiveStopReason.ReadingFailed, "ResourceUsageLiveStoppedFailed")]
     public async Task EachStopReasonHasItsOwnWordsAndTheLastValuesStayOnScreen(LiveStopReason reason, string key)
     {
         var clock = new LiveClock(start);
@@ -773,7 +811,12 @@ public sealed class ContainerResourceUsageLiveTests
                      "ResourceUsageLiveStoppedInactive", "ResourceUsageLiveStoppedSessionChanged"
                  })
             Assert.Matches("(?i)(turn it on again|connect)", english.GetString(key));
-        Assert.Contains("Resume", english.GetString("ResourceUsageLivePausedFailures"));
+        // A failed reading also loses the session in Core, so the way forward is the way back through the session.
+        var failed = english.GetString("ResourceUsageLiveStoppedFailed");
+        Assert.StartsWith("Live usage stopped because a reading failed.", failed);
+        Assert.Contains("check the session", failed);
+        Assert.Contains("Read resource usage", failed);
+        Assert.Contains("turn live usage on again", failed);
         Assert.Contains("only when you ask", english.GetString("ResourceUsageLiveStoppedPerson"));
     }
 
@@ -1030,8 +1073,44 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Equal("", model.LiveEmptyNote);
     }
 
-    private static ContainerResourceUsageViewModel Create(CountingReads reads, LiveClock clock) =>
-        new(english, reads.ReadAsync, clock);
+    private static ContainerResourceUsageViewModel Create(CountingReads reads, LiveClock clock)
+    {
+        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        // As the window does after a failed reading: it looks at the owner again.
+        model.RefreshContext = () => model.UpdateContext(new(target, target, reads.Owner.State, true));
+        return model;
+    }
+
+    private static ContainerResourceUsageViewModel CreateManual(ManualReads reads, LiveClock clock)
+    {
+        var model = new ContainerResourceUsageViewModel(english, reads.ReadAsync, clock);
+        model.RefreshContext = () => model.UpdateContext(new(target, target, reads.Owner.State, true));
+        return model;
+    }
+
+    private static StrongBox<int> CountLooks(ContainerResourceUsageViewModel model)
+    {
+        var looks = new StrongBox<int>();
+        var refresh = model.RefreshContext!;
+        model.RefreshContext = () =>
+        {
+            looks.Value++;
+            refresh();
+        };
+        return looks;
+    }
+
+    // Ends when live usage is no longer on. A run that never ends fails the test after ten seconds.
+    private static Task WhenLiveEndsAsync(ContainerResourceUsageViewModel model)
+    {
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !model.IsLive)
+                ended.TrySetResult();
+        };
+        return ended.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
 
     private static void Eligible(ContainerResourceUsageViewModel model) =>
         model.UpdateContext(new(target, target, SessionState.Running, true));
@@ -1063,14 +1142,33 @@ public sealed class ContainerResourceUsageLiveTests
         };
 
     /// <summary>
-    /// A read that stays in flight until the test completes or fails it. Its task completes inline, so the view model
-    /// has handled the end of a reading when the call returns.
+    /// The owner as Core keeps it. A reading that got in and then fails, or is canceled, drops the proof that the
+    /// session runs. A reading that is refused as busy never got in, so the proof stays.
+    /// </summary>
+    private sealed class CoreOwner
+    {
+        private int state = (int)SessionState.Running;
+
+        public SessionState State => (SessionState)Volatile.Read(ref state);
+
+        public void DropProof() => Volatile.Write(ref state, (int)SessionState.Unknown);
+
+        /// <summary>The person checked the session, and Core confirmed that it runs.</summary>
+        public void Recover() => Volatile.Write(ref state, (int)SessionState.Running);
+    }
+
+    /// <summary>
+    /// A read that stays in flight until the test completes or fails it, or its token is canceled. Its task completes
+    /// inline, so the view model has handled the end of a reading when the call returns. A canceled or failed reading
+    /// drops the proof in Core, unless the test says that this failure did not.
     /// </summary>
     private sealed class ManualReads
     {
         private readonly object sync = new();
-        private readonly List<TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>> calls = [];
+        private readonly List<(TaskCompletionSource<IReadOnlyList<ContainerStatsSample>> Result, CancellationToken Token)> calls = [];
         private TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public CoreOwner Owner { get; } = new();
 
         public int Calls
         {
@@ -1081,22 +1179,38 @@ public sealed class ContainerResourceUsageLiveTests
             }
         }
 
+        public CancellationToken TokenOf(int call)
+        {
+            lock (sync)
+                return calls[call - 1].Token;
+        }
+
         public Task<IReadOnlyList<ContainerStatsSample>> ReadAsync(RuntimeSession session, CancellationToken token)
         {
             var result = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>();
             lock (sync)
             {
-                calls.Add(result);
+                calls.Add((result, token));
                 var previous = started;
                 started = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 previous.TrySetResult();
             }
+            token.Register(() =>
+            {
+                Owner.DropProof();
+                result.TrySetCanceled(token);
+            });
             return result.Task;
         }
 
         public void Complete(int call, IReadOnlyList<ContainerStatsSample> rows) => Result(call).TrySetResult(rows);
 
-        public void Fail(int call) => Result(call).TrySetException(new IOException("The reading failed."));
+        public void Fail(int call, bool dropProof)
+        {
+            if (dropProof)
+                Owner.DropProof();
+            Result(call).TrySetException(new IOException("The reading failed."));
+        }
 
         public async Task StartedAsync(int count)
         {
@@ -1116,7 +1230,7 @@ public sealed class ContainerResourceUsageLiveTests
         private TaskCompletionSource<IReadOnlyList<ContainerStatsSample>> Result(int call)
         {
             lock (sync)
-                return calls[call - 1];
+                return calls[call - 1].Result;
         }
     }
 
@@ -1136,6 +1250,11 @@ public sealed class ContainerResourceUsageLiveTests
             }
         }
 
+        public CoreOwner Owner { get; } = new();
+
+        /// <summary>True as in Core: a failed reading that got in drops the proof. False for a failure that did not.</summary>
+        public bool FailureDropsProof { get; set; } = true;
+
         public Func<int, IReadOnlyList<ContainerStatsSample>> Respond { get; set; } = Rows;
 
         public Task<IReadOnlyList<ContainerStatsSample>> ReadAsync(RuntimeSession session, CancellationToken token)
@@ -1148,7 +1267,21 @@ public sealed class ContainerResourceUsageLiveTests
                 called = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 previous.TrySetResult();
             }
-            return Task.FromResult(Respond(call));
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                return Task.FromResult(Respond(call));
+            }
+            catch (SessionOperationBusyException)
+            {
+                throw;
+            }
+            catch
+            {
+                if (FailureDropsProof)
+                    Owner.DropProof();
+                throw;
+            }
         }
 
         public async Task CalledAsync(int call)

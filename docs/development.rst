@@ -40,7 +40,7 @@ dialog, minimize the window, change the session or give no input for 10 minutes;
 runtime metrics that are not reported are shown as "Not reported". WSLc has no
 stats stream, so live usage repeats the finite read: the next one starts one
 interval after the previous one ended, a turn that finds another owner operation
-running is skipped, and three failed readings in a row pause it. A reading that
+running is skipped, and a failed reading ends it. A reading that
 takes longer than 30 seconds fails. Open Watch
 session events from the session status flyout in the title bar. Choose Start
 watching in the dialog to start the stream; events from before Start are not
@@ -1114,17 +1114,27 @@ Live resource usage
 ``LiveStatsSession`` in ``PodWin.Presentation`` is the only timer of live usage. It
 takes a ``TimeProvider``, one read function and the stop signals, so the tests move
 time by hand and never sleep. The next reading starts one interval after the previous
-one ended, a turn that finds the owner busy is skipped, three failed readings in a row
-pause the run, and ten minutes without input stop it. A stop never cancels a reading
-in flight: Core drops its Running evidence for a failed or canceled admitted read, so
-the reading ends by itself and its result is dropped.
+one ended, a turn that finds the owner busy is skipped, a failed reading ends the run,
+and ten minutes without input stop it. Core drops its Running evidence for a failed or
+canceled admitted read, so after a failed reading the session is no longer confirmed
+and another reading could not get in. For the same reason an ordinary stop never
+cancels a reading in flight: the reading ends by itself and its result is dropped. Only
+when the person has confirmed closing PodWin, or the session no longer runs, is the
+reading canceled, so that one that hangs does not hold up what follows.
+A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
+the session into the reading, and a reading that ends after its run stopped, after a
+newer run began, or while its run is paused is dropped.
 ``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
 confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
-60 readings of each chart. ``-OwnedSession`` proves the journey against a scripted
-fake: run 1 has three busy turns, run 2 three failed readings, run 3 is stopped by a
-minimized window and run 4 by closing the dialog. The fake does not drop Running
-evidence after a failed reading, as Core does, so the real host decides what a failed
-reading does to the session.
+60 readings of each chart. The fake owner of the unit tests does what Core does: a
+failed reading drops its Running evidence, and the window-like refresh finds the session
+unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease and a
+harmless child process. ``-OwnedSession`` proves the journey against a scripted
+fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
+that says how to go on, run 3 is stopped by a
+minimized window and run 4 by closing the dialog. That fake does not drop Running
+evidence after a failed reading, as Core does, so that the journey can go on with the
+next run. The real host decides what a failed reading does to the session.
 
 Images and pull
 ~~~~~~~~~~~~~~~

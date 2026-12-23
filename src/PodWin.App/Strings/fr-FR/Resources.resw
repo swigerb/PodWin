@@ -3333,7 +3333,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Toutes les {0} secondes</value>
   </data>
   <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
-    <value>PodWin lira le CPU et la mémoire de tous les conteneurs en cours d'exécution dans cette session exacte appartenant à PodWin, toutes les {0} secondes, jusqu'à ce que vous l'arrêtiez. Chaque lecture utilise du CPU et peut garder la VM de la session éveillée. L'utilisation en temps réel s'arrête aussi lorsque vous fermez cette boîte de dialogue, lorsque la fenêtre est réduite, lorsque la session change ou se termine, et après {1} minutes sans saisie. PodWin retient votre choix d'intervalle tant qu'il s'exécute, mais pas cette confirmation.</value>
+    <value>PodWin lira le CPU et la mémoire de tous les conteneurs en cours d'exécution dans cette session exacte appartenant à PodWin, toutes les {0} secondes, jusqu'à ce que vous l'arrêtiez. Chaque lecture utilise du CPU et peut garder la VM de la session éveillée. L'utilisation en temps réel s'arrête aussi lorsque vous fermez cette boîte de dialogue, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {1} minutes sans saisie. PodWin retient votre choix d'intervalle tant qu'il s'exécute, mais pas cette confirmation.</value>
   </data>
   <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
     <value>Démarrer l'utilisation en temps réel</value>
@@ -3347,15 +3347,6 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ResourceUsageLivePaused" xml:space="preserve">
     <value>L'utilisation en temps réel est en pause. PodWin ne lit rien tant que vous ne reprenez pas.</value>
   </data>
-  <data name="ResourceUsageLivePausedFailures" xml:space="preserve">
-    <value>L'utilisation en temps réel a été mise en pause après {0} lectures échouées d'affilée. Les valeurs affichées sont anciennes. Choisissez Reprendre pour réessayer.</value>
-  </data>
-  <data name="ResourceUsageLiveFailing" xml:space="preserve">
-    <value>Une lecture a échoué. Les valeurs affichées sont anciennes. PodWin réessaiera dans {0} secondes.</value>
-  </data>
-  <data name="ResourceUsageLiveRecovered" xml:space="preserve">
-    <value>Les lectures fonctionnent de nouveau. PodWin lit toutes les {0} secondes.</value>
-  </data>
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
     <value>L'utilisation en temps réel est désactivée. PodWin ne lit à nouveau que sur votre demande.</value>
   </data>
@@ -3367,6 +3358,9 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
     <value>L'utilisation en temps réel s'est arrêtée parce que la session a changé, s'est terminée ou n'est plus confirmée en cours d'exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l'utilisation des ressources.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
+    <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>L'utilisation en temps réel s'est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>

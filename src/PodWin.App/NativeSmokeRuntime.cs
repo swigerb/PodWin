@@ -893,7 +893,8 @@ internal sealed partial class NativeSmokeRuntime(
 
     // The window tells the fake that a live run is about to start, before its first reading. Each run then follows
     // a fixed script, so the -OwnedSession journey needs no timing: run 1 has three busy turns (5 to 7), and run 2
-    // has three failed readings in a row (2 to 4). The CPU of the first container is 10 plus the reading.
+    // has one failed reading, its second, which ends it. The CPU of the first container is 10 plus the reading.
+    // Unlike Core, this fake keeps the owner confirmed after a failed reading, so that the journey can go on.
     internal void NoteLiveUsageStarting()
     {
         lock (gate)
@@ -915,7 +916,7 @@ internal sealed partial class NativeSmokeRuntime(
     {
         if (run == 1 && reading is >= 5 and <= 7)
             throw new SessionOperationBusyException();
-        if (run == 2 && reading is >= 2 and <= 4)
+        if (run == 2 && reading == 2)
             throw new IOException("Native smoke: a scripted failed reading.");
         return
         [

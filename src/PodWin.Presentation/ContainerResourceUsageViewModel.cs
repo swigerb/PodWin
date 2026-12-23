@@ -84,7 +84,9 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         if (changed)
         {
             contextVersion++;
-            StopLive(LiveStopReason.SessionChanged);
+            // A session that no longer runs has no proof left to keep, so a reading in flight is canceled and not
+            // waited for. If it still runs, the person only connected somewhere else, and the reading ends by itself.
+            StopLive(LiveStopReason.SessionChanged, cancelReading: value.OwnerState != SessionState.Running);
             if (State is ContainerResourceUsageState.Ready or ContainerResourceUsageState.Empty or
                 ContainerResourceUsageState.Failed or ContainerResourceUsageState.Canceled)
                 MarkStale();

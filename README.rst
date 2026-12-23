@@ -71,8 +71,8 @@ Privacy and safety
   never contain container output.
 * PodWin reads a session only when you ask, or while you keep live usage on.
   Live usage is off each time PodWin starts and asks before it begins. It
-  stops when you close its dialog, minimize the window, or change session, and
-  after 10 minutes without input.
+  stops when you close its dialog, minimize the window, or change session,
+  when a reading fails, and after 10 minutes without input.
 * PodWin asks before it downloads an image, or runs, changes, or deletes a
   container, image, volume, or network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.

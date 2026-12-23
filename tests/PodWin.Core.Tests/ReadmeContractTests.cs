@@ -77,6 +77,7 @@ public sealed class ReadmeContractTests
             [LiveStopReason.DialogClosed] = "when you close its dialog",
             [LiveStopReason.WindowMinimized] = "minimize the window",
             [LiveStopReason.SessionChanged] = "change session",
+            [LiveStopReason.ReadingFailed] = "when a reading fails",
             [LiveStopReason.Inactive] = $"after {minutes} minutes without input",
         };
 

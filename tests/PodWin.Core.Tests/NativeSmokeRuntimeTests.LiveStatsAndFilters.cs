@@ -67,7 +67,7 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task LiveUsageScriptGivesRunOneBusyTurnsAndRunTwoThreeFailuresThenBackToSnapshots()
+    public async Task LiveUsageScriptGivesRunOneBusyTurnsAndRunTwoOneFailedReadingThenBackToSnapshots()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
         await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
@@ -91,15 +91,18 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.Equal($"{20 + reading}MiB / 1GiB", rows[0].MemUsage);
         }
 
+        // Run 2 reads once, and its second reading fails. That ends the run in the app, so the script needs no more.
         fake.NoteLiveUsageStarting();
         Assert.Equal("11.00%", (await fake.ReadResourceUsageAsync(target, default))[0].CPUPerc);
-        for (var reading = 2; reading <= 4; reading++)
-            Assert.Throws<IOException>(() => { _ = fake.ReadResourceUsageAsync(target, default); });
-        Assert.Equal("15.00%", (await fake.ReadResourceUsageAsync(target, default))[0].CPUPerc);
+        Assert.Throws<IOException>(() => { _ = fake.ReadResourceUsageAsync(target, default); });
+
+        // Run 3 starts from its own first reading.
+        fake.NoteLiveUsageStarting();
+        Assert.Equal("11.00%", (await fake.ReadResourceUsageAsync(target, default))[0].CPUPerc);
 
         fake.NoteLiveUsageEnded();
         Assert.Equal(["smoke-web", "smoke-zero"], (await fake.ReadResourceUsageAsync(target, default)).Select(row => row.Name));
-        Assert.Equal(1 + 8 + 5 + 1, fake.ResourceUsageReads);
+        Assert.Equal(1 + 8 + 2 + 1 + 1, fake.ResourceUsageReads);
     }
 
     [Fact]
@@ -114,7 +117,7 @@ public sealed partial class NativeSmokeRuntimeTests
         foreach (var key in new[]
                  {
                      "ResourceUsageLiveStarted", "ResourceUsageLivePaused", "ResourceUsageLiveResumed",
-                     "ResourceUsageLiveStoppedPerson", "ResourceUsageLiveFailing", "ResourceUsageLivePausedFailures",
+                     "ResourceUsageLiveStoppedPerson", "ResourceUsageLiveStoppedFailed",
                      "ResourceUsageLiveStoppedMinimized", "ResourceUsageLiveConsentTitle", "ResourceUsageChartCpuLabel",
                      "ResourceUsageChartMemoryLabel", "ResourceUsageChartText", "ResourceUsageLiveLockNote",
                      "ResourceUsageLiveBusyNote", "ResourceUsageRead"
@@ -130,7 +133,9 @@ public sealed partial class NativeSmokeRuntimeTests
             "A skipped turn was shown as a failed reading.",
             "Assert-NoLiveUsageReads 'while paused'",
             "Confirm-LiveUsageStart $consentTitle 'run 2'",
-            "the pause after three failed readings in a row",
+            "a failed reading ends live usage and the text says how to go on",
+            "Live usage stayed on after a failed reading.",
+            "Assert-NoLiveUsageReads 'after a failed reading'",
             "Confirm-LiveUsageStart $consentTitle 'run 3'",
             "Assert-NoLiveUsageReads 'after the window was minimized'",
             "Confirm-LiveUsageStart $consentTitle 'run 4'",
@@ -144,6 +149,16 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.True(next > position, $"'{step}' is missing or out of order in the live usage journey.");
             position = next;
         }
+        // The retry and the pause after three failures are gone, and so are their texts.
+        foreach (var retired in new[] { "ResourceUsageLiveFailing", "ResourceUsageLivePausedFailures", "ResourceUsageLiveRecovered" })
+        {
+            Assert.DoesNotContain(retired, journey, StringComparison.Ordinal);
+            Assert.Throws<InvalidOperationException>(() => english.GetString(retired));
+        }
+        // The way forward that the harness waits for is the one that the text gives.
+        var failed = english.GetString("ResourceUsageLiveStoppedFailed");
+        Assert.Contains("check the session", failed, StringComparison.Ordinal);
+        Assert.Contains("Read resource usage", failed, StringComparison.Ordinal);
         Assert.Contains("[System.Windows.Automation.TogglePattern]::Pattern", journey + FunctionBody(script, "function Set-LiveUsageToggle("),
             StringComparison.Ordinal);
         Assert.Contains("Assert-Calls 0 $BaseTrace", journey, StringComparison.Ordinal);

@@ -140,7 +140,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             {
                 State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
             },
-            // A failed reading leaves the owner unconfirmed. Looking again stops a run that has no session left.
+            // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible.
             RefreshContext = UpdateResourceUsageContext
         };
 #if PODWIN_UI_SMOKE
@@ -468,7 +468,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Closed += (_, _) =>
         {
             closing = true;
-            resourceUsage.StopLive(LiveStopReason.DialogClosed);
+            // PodWin is closing, so the proof that the session runs no longer matters: a reading is canceled.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
 #if PODWIN_UI_SMOKE
@@ -551,6 +552,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     async Task IWindowCloseHost.BeginTeardownAsync()
     {
         closing = true;
+        // The person confirmed closing PodWin. A reading that may hang is canceled, not waited for: the proof that
+        // the session runs no longer matters, and the close waits for owner work.
+        resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)

@@ -3332,7 +3332,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>{0} 秒ごと</value>
   </data>
   <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
-    <value>PodWin は、この PodWin 所有セッションで実行中のすべてのコンテナーの CPU とメモリを、停止するまで {0} 秒ごとに読み取ります。読み取りのたびに CPU を使用し、セッションの仮想マシンが起動したままになることがあります。ライブ使用状況は、このダイアログを閉じたとき、ウィンドウを最小化したとき、セッションが変わるか終了したとき、入力がないまま {1} 分たったときにも停止します。PodWin は間隔の選択を実行中は覚えていますが、この確認は覚えていません。</value>
+    <value>PodWin は、この PodWin 所有セッションで実行中のすべてのコンテナーの CPU とメモリを、停止するまで {0} 秒ごとに読み取ります。読み取りのたびに CPU を使用し、セッションの仮想マシンが起動したままになることがあります。ライブ使用状況は、このダイアログを閉じたとき、ウィンドウを最小化したとき、読み取りに失敗したとき、セッションが変わるか終了したとき、入力がないまま {1} 分たったときにも停止します。PodWin は間隔の選択を実行中は覚えていますが、この確認は覚えていません。</value>
   </data>
   <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
     <value>ライブ使用状況を開始</value>
@@ -3346,15 +3346,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ResourceUsageLivePaused" xml:space="preserve">
     <value>ライブ使用状況は一時停止中です。PodWin は、再開するまで読み取りません。</value>
   </data>
-  <data name="ResourceUsageLivePausedFailures" xml:space="preserve">
-    <value>読み取りが {0} 回連続で失敗したため、ライブ使用状況を一時停止しました。表示中の値は古い値です。再試行するには [再開] を選んでください。</value>
-  </data>
-  <data name="ResourceUsageLiveFailing" xml:space="preserve">
-    <value>読み取りに失敗しました。表示中の値は古い値です。PodWin は {0} 秒後に再試行します。</value>
-  </data>
-  <data name="ResourceUsageLiveRecovered" xml:space="preserve">
-    <value>読み取りが正常に戻りました。PodWin は {0} 秒ごとに読み取ります。</value>
-  </data>
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
     <value>ライブ使用状況はオフです。PodWin は、依頼したときだけ読み取ります。</value>
   </data>
@@ -3366,6 +3357,9 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
     <value>セッションが変わった、終了した、または実行中であることを確認できなくなったため、ライブ使用状況を停止しました。このダイアログを閉じ、タイトル バーのセッション ボタンでセッションに接続するか状態を確認してから、もう一度「リソース使用状況を読み取る」を選んでください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
+    <value>読み取りに失敗したため、ライブ使用状況を停止しました。表示中の値は古い値です。このダイアログを閉じ、タイトル バーのセッション ボタンでセッションの状態を確認してから、もう一度「リソース使用状況を読み取る」を選び、ライブ使用状況をオンにしてください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>入力がないまま {0} 分たったため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>

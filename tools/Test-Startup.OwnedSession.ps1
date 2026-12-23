@@ -295,15 +295,14 @@ function Assert-NoLiveUsageReads([string] $Description) {
     if ((Get-CloseConsentOwnerTrace).Trace -cne $before) { throw "Live usage kept reading $Description." }
 }
 
-# The dialog is open on a snapshot. The fake gives run 1 three busy turns (readings 5 to 7) and run 2 three failed
-# readings (2 to 4); every other reading succeeds and the CPU of smoke-live-web is 10 plus the reading.
+# The dialog is open on a snapshot. The fake gives run 1 three busy turns (readings 5 to 7) and run 2 a failed
+# second reading; every other reading succeeds and the CPU of smoke-live-web is 10 plus the reading.
 function Assert-LiveUsageJourney([string] $BaseTrace) {
     $started = (Get-ResourceValue 'ResourceUsageLiveStarted') -f 2
     $paused = Get-ResourceValue 'ResourceUsageLivePaused'
     $resumed = (Get-ResourceValue 'ResourceUsageLiveResumed') -f 2
     $off = Get-ResourceValue 'ResourceUsageLiveStoppedPerson'
-    $failing = (Get-ResourceValue 'ResourceUsageLiveFailing') -f 2
-    $pausedFailures = (Get-ResourceValue 'ResourceUsageLivePausedFailures') -f 3
+    $failed = Get-ResourceValue 'ResourceUsageLiveStoppedFailed'
     $minimized = Get-ResourceValue 'ResourceUsageLiveStoppedMinimized'
     $consentTitle = (Get-ResourceValue 'ResourceUsageLiveConsentTitle') -f 'PodWin', 70
     $cpuLabel = Get-ResourceValue 'ResourceUsageChartCpuLabel'
@@ -385,20 +384,20 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the last values after live usage is off'
     Assert-NoLiveUsageReads 'after it was turned off'
 
-    # Run 2: the first failed reading is said once, three in a row pause with the old values marked.
+    # Run 2: the second reading fails. A failed reading ends live usage, the last values stay marked old, nothing reads
+    # again, and the status line says how to go on. The fake keeps the session confirmed, so run 3 can start.
     Confirm-LiveUsageStart $consentTitle 'run 2'
-    $null = Wait-LiveUsageStatus $started 'live usage start status of run 2'
-    $null = Wait-LiveUsageStatus $failing 'the first failed reading says so once'
-    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values warning after a failed reading'
-    $null = Wait-LiveUsageStatus $pausedFailures 'the pause after three failed readings in a row'
-    $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the old values after the pause'
+    $null = Wait-LiveUsageStatus $failed 'a failed reading ends live usage and the text says how to go on'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values bar after a failed reading'
+    $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the old values after a failed reading'
+    $failedToggle = (Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'live usage switch after a failed reading').
+        GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($failedToggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+        throw 'Live usage stayed on after a failed reading.'
+    }
+    if (By-Id 'ContainerResourceUsageLivePause') { throw 'Pause was offered after a failed reading ended live usage.' }
     Save-DetailsScreenshot 'resource-usage-live-failed'
-    Assert-NoLiveUsageReads 'after three failed readings'
-    Invoke-Button 'ContainerResourceUsageLivePause'
-    $null = Wait-LiveUsageStatus $resumed 'the resume after three failed readings'
-    $null = Wait-ForUi { -not (By-Id 'ContainerResourceUsageLiveOld') } 'the old values warning to go after a working reading'
-    Set-LiveUsageToggle $false
-    $null = Wait-LiveUsageStatus $off 'live usage off status of run 2'
+    Assert-NoLiveUsageReads 'after a failed reading'
 
     # Run 3: minimizing the window ends the run, and the status line says why.
     Confirm-LiveUsageStart $consentTitle 'run 3'
@@ -915,7 +914,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'ContainerResourceUsageClose'
     $networkTrace = $statsTrace
     $terminateTrace = "$networkTrace,owner:terminate"
-    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; live usage was off until confirmed, paused, resumed and stopped, skipped busy turns, paused after three failures, stopped for a minimized window and a closed dialog, and read nothing when it was off; $statsTrace"
+    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; live usage was off until confirmed, paused, resumed and stopped, skipped busy turns, ended at a failed reading with the text that says how to go on, stopped for a minimized window and a closed dialog, and read nothing when it was off; $statsTrace"
 
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'

@@ -3333,7 +3333,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Cada {0} segundos</value>
   </data>
   <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
-    <value>PodWin leerá la CPU y la memoria de todos los contenedores en ejecución de esta sesión exacta propiedad de PodWin cada {0} segundos hasta que lo detenga. Cada lectura consume CPU y puede mantener activa la máquina virtual de la sesión. El uso en vivo también se detiene al cerrar este cuadro de diálogo, al minimizar la ventana, cuando la sesión cambia o termina y tras {1} minutos sin actividad. PodWin recuerda el intervalo que elija mientras se ejecute, pero no esta confirmación.</value>
+    <value>PodWin leerá la CPU y la memoria de todos los contenedores en ejecución de esta sesión exacta propiedad de PodWin cada {0} segundos hasta que lo detenga. Cada lectura consume CPU y puede mantener activa la máquina virtual de la sesión. El uso en vivo también se detiene al cerrar este cuadro de diálogo, al minimizar la ventana, si falla una lectura, cuando la sesión cambia o termina y tras {1} minutos sin actividad. PodWin recuerda el intervalo que elija mientras se ejecute, pero no esta confirmación.</value>
   </data>
   <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
     <value>Iniciar uso en vivo</value>
@@ -3347,15 +3347,6 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ResourceUsageLivePaused" xml:space="preserve">
     <value>El uso en vivo está en pausa. PodWin no lee hasta que lo reanude.</value>
   </data>
-  <data name="ResourceUsageLivePausedFailures" xml:space="preserve">
-    <value>El uso en vivo se pausó tras {0} lecturas fallidas seguidas. Los valores mostrados son antiguos. Elija Reanudar para intentarlo de nuevo.</value>
-  </data>
-  <data name="ResourceUsageLiveFailing" xml:space="preserve">
-    <value>Una lectura falló. Los valores mostrados son antiguos. PodWin lo intentará de nuevo en {0} segundos.</value>
-  </data>
-  <data name="ResourceUsageLiveRecovered" xml:space="preserve">
-    <value>Las lecturas funcionan de nuevo. PodWin lee cada {0} segundos.</value>
-  </data>
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
     <value>El uso en vivo está desactivado. PodWin solo vuelve a leer cuando usted lo pida.</value>
   </data>
@@ -3367,6 +3358,9 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
     <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque falló una lectura. Cualquier valor mostrado es antiguo. Cierre este cuadro de diálogo, compruebe la sesión con el botón de sesión de la barra de título, elija de nuevo Leer el uso de recursos y vuelva a activar el uso en vivo.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>

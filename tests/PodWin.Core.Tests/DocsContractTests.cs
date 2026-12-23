@@ -3157,7 +3157,7 @@ public sealed class DocsContractTests
         {
             "ResourceUsageLiveStoppedDialogClosed", "ResourceUsageLiveStoppedMinimized",
             "ResourceUsageLiveStoppedSessionChanged", "ResourceUsageLiveStoppedInactive",
-            "ResourceUsageLivePausedFailures", "ResourceUsageLiveFailing", "ResourceUsageLiveBusyNote",
+            "ResourceUsageLiveStoppedFailed", "ResourceUsageLiveBusyNote",
             "ResourceUsageLiveRefreshOff"
         };
 
@@ -3165,9 +3165,7 @@ public sealed class DocsContractTests
         {
             var message = string.Format(
                 System.Globalization.CultureInfo.InvariantCulture, LocalizationTests.English.GetString(key),
-                key == "ResourceUsageLiveStoppedInactive"
-                    ? (int)LiveStatsSession.InactivityLimit.TotalMinutes
-                    : LiveStatsSession.FailureLimit);
+                (int)LiveStatsSession.InactivityLimit.TotalMinutes);
             var firstSentence = message[..(message.IndexOf(". ", StringComparison.Ordinal) is var end and >= 0
                 ? end + 1
                 : message.Length)];

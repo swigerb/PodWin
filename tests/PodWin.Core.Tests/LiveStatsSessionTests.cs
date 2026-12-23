@@ -94,74 +94,91 @@ public sealed class LiveStatsSessionTests
         await using var session = await StartedAsync(clock, reads);
         await clock.WhenPendingAsync(1);
 
-        for (var read = 2; read <= 5; read++)
+        for (var read = 2; read <= 8; read++)
             await StepAsync(clock, reads, read);
 
-        Assert.Equal(5, session.SkippedTurns);
-        Assert.Equal(0, session.ConsecutiveFailures);
+        Assert.Equal(8, session.SkippedTurns);
         Assert.Equal(0, session.SucceededReads);
         Assert.Equal(LiveRunState.Running, session.State);
+        Assert.Null(session.StopReason);
     }
 
     [Fact]
-    public async Task ASkippedTurnBetweenFailuresDoesNotBreakTheRunOfThree()
+    public async Task AFailedReadingEndsTheRunAtOnceAndNothingReadsAgain()
     {
         var clock = new LiveClock(start);
-        var reads = ScriptedReads.Sequence(
-            LiveReadOutcome.Failed, LiveReadOutcome.Failed, LiveReadOutcome.Skipped, LiveReadOutcome.Failed);
+        var reads = ScriptedReads.Sequence(LiveReadOutcome.Succeeded, LiveReadOutcome.Failed);
         await using var session = await StartedAsync(clock, reads);
-        await clock.WhenPendingAsync(1);
-        for (var read = 2; read <= 4; read++)
-            await StepAsync(clock, reads, read);
-
-        Assert.Equal(LiveRunState.Paused, session.State);
-        Assert.Equal(LivePauseReason.Failures, session.PauseReason);
-        Assert.Equal(3, session.ConsecutiveFailures);
-        Assert.Equal(1, session.SkippedTurns);
-    }
-
-    [Fact]
-    public async Task ASuccessBetweenFailuresStartsTheCountAgain()
-    {
-        var clock = new LiveClock(start);
-        var reads = ScriptedReads.Sequence(
-            LiveReadOutcome.Failed, LiveReadOutcome.Failed, LiveReadOutcome.Succeeded,
-            LiveReadOutcome.Failed, LiveReadOutcome.Failed, LiveReadOutcome.Succeeded);
-        await using var session = await StartedAsync(clock, reads);
-        await clock.WhenPendingAsync(1);
-        for (var read = 2; read <= 6; read++)
-            await StepAsync(clock, reads, read);
-
-        Assert.Equal(LiveRunState.Running, session.State);
-        Assert.Equal(0, session.ConsecutiveFailures);
-    }
-
-    [Fact]
-    public async Task ThreeFailuresInARowPauseAndNothingReadsAgainUntilTheDialogResumes()
-    {
-        var clock = new LiveClock(start);
-        var reads = ScriptedReads.Sequence(LiveReadOutcome.Failed);
-        await using var session = await StartedAsync(clock, reads);
+        var stopped = StoppedSignal(session);
         var transitions = Record(session);
         await clock.WhenPendingAsync(1);
-        await StepAsync(clock, reads, 2);
-        await StepAsync(clock, reads, 3);
-        await clock.WhenPendingAsync(1);
 
-        Assert.Equal(LiveRunState.Paused, session.State);
-        Assert.Equal(LivePauseReason.Failures, session.PauseReason);
-        clock.Advance(TimeSpan.FromMinutes(5));
-        Assert.Equal(3, reads.Started);
+        clock.Advance(twoSeconds);
 
-        session.Resume();
-        await reads.StartedAsync(4);
-        await clock.WhenPendingAsync(1);
-        Assert.Equal(LiveRunState.Running, session.State);
-        Assert.Equal(1, session.ConsecutiveFailures);
-        // The run started before the recording began, so only the pause and the resume are in it.
+        Assert.Equal(LiveStopReason.ReadingFailed, (await stopped.WaitAsync(TimeSpan.FromSeconds(10))).StopReason);
+        Assert.Equal(LiveRunState.Stopped, session.State);
+        Assert.Equal(LiveStopReason.ReadingFailed, session.StopReason);
+        Assert.Equal(1, session.SucceededReads);
+        // One end, once. A retry would be a second reading, and Core could not admit it.
         Assert.Equal(
-            [LiveRunState.Paused, LiveRunState.Running],
-            transitions.Select(transition => transition.State));
+            [(LiveRunState.Stopped, (LiveStopReason?)LiveStopReason.ReadingFailed)],
+            transitions.Select(transition => (transition.State, transition.StopReason)));
+        await clock.WhenPendingAsync(0);
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(2, reads.Started);
+    }
+
+    [Fact]
+    public async Task AReadThatThrowsEndsTheRunLikeAFailedReading()
+    {
+        var clock = new LiveClock(start);
+        var calls = 0;
+        await using var session = new LiveStatsSession(clock, twoSeconds, _ =>
+        {
+            calls++;
+            throw new InvalidOperationException("The reading failed.");
+        });
+        var stopped = StoppedSignal(session);
+
+        await Task.Run(session.Start);
+
+        Assert.Equal(LiveStopReason.ReadingFailed, (await stopped.WaitAsync(TimeSpan.FromSeconds(10))).StopReason);
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(1, calls);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task ASkippedTurnBeforeAFailureDoesNotHideItAndEndsNothingByItself()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Sequence(LiveReadOutcome.Skipped, LiveReadOutcome.Skipped, LiveReadOutcome.Failed);
+        await using var session = await StartedAsync(clock, reads);
+        var stopped = StoppedSignal(session);
+        await clock.WhenPendingAsync(1);
+        await StepAsync(clock, reads, 2);
+
+        Assert.Equal(LiveRunState.Running, session.State);
+        clock.Advance(twoSeconds);
+
+        Assert.Equal(LiveStopReason.ReadingFailed, (await stopped.WaitAsync(TimeSpan.FromSeconds(10))).StopReason);
+        Assert.Equal(2, session.SkippedTurns);
+    }
+
+    [Fact]
+    public async Task AFailedReadingThatEndsWhileThePersonPausedStillEndsTheRun()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        var stopped = StoppedSignal(session);
+        await reads.StartedAsync(1);
+
+        session.Pause();
+        reads.Complete(1, LiveReadOutcome.Failed);
+
+        Assert.Equal(LiveStopReason.ReadingFailed, (await stopped.WaitAsync(TimeSpan.FromSeconds(10))).StopReason);
+        await clock.WhenPendingAsync(0);
     }
 
     [Fact]
@@ -176,7 +193,7 @@ public sealed class LiveStatsSessionTests
         await clock.WhenPendingAsync(1);
         clock.Advance(TimeSpan.FromMinutes(3));
         Assert.Equal(1, reads.Started);
-        Assert.Equal(LivePauseReason.Person, session.PauseReason);
+        Assert.Equal(LiveRunState.Paused, session.State);
 
         session.Resume();
         await reads.StartedAsync(2);
@@ -285,6 +302,7 @@ public sealed class LiveStatsSessionTests
     [InlineData(LiveStopReason.WindowMinimized)]
     [InlineData(LiveStopReason.SessionChanged)]
     [InlineData(LiveStopReason.Inactive)]
+    [InlineData(LiveStopReason.ReadingFailed)]
     public async Task EachPushedStopReasonEndsTheRunLeavesTheReadAloneAndSchedulesNothing(LiveStopReason reason)
     {
         var clock = new LiveClock(start);
@@ -297,7 +315,7 @@ public sealed class LiveStatsSessionTests
 
         Assert.Equal(LiveRunState.Stopped, session.State);
         Assert.Equal(reason, session.StopReason);
-        // Canceling a read would make Core forget that the session is running, so a stop never cancels one.
+        // Canceling a read would make Core forget that the session is running, so an ordinary stop never cancels one.
         Assert.False(reads.TokenOf(1).IsCancellationRequested);
         var stop = Assert.Single(transitions, transition => transition.State == LiveRunState.Stopped);
         Assert.Equal(reason, stop.StopReason);
@@ -305,6 +323,28 @@ public sealed class LiveStatsSessionTests
         clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(1, reads.Started);
         reads.Complete(1, LiveReadOutcome.Succeeded);
+    }
+
+    [Fact]
+    public async Task AStopThatSaysNothingIsLeftToProtectCancelsTheReadAndTheRunEndsWithoutWaitingForIt()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        var transitions = Record(session);
+        await reads.StartedAsync(1);
+
+        session.Stop(LiveStopReason.SessionChanged, cancelReading: true);
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(LiveRunState.Stopped, session.State);
+        // The read honors its token, so the loop ends by itself. Nothing completes the read, and nothing waits for ever.
+        await session.StopAsync(LiveStopReason.Person).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(LiveStopReason.SessionChanged, session.StopReason);
+        Assert.Equal(0, session.SucceededReads);
+        var stop = Assert.Single(transitions);
+        Assert.Equal(LiveStopReason.SessionChanged, stop.StopReason);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Fact]
@@ -320,7 +360,6 @@ public sealed class LiveStatsSessionTests
         reads.Complete(1, LiveReadOutcome.Failed);
         await session.StopAsync(LiveStopReason.Person);
 
-        Assert.Equal(0, session.ConsecutiveFailures);
         Assert.Equal(0, session.SucceededReads);
         Assert.Equal(0, session.SkippedTurns);
         Assert.Equal(LiveStopReason.DialogClosed, session.StopReason);
@@ -329,7 +368,7 @@ public sealed class LiveStatsSessionTests
     }
 
     [Fact]
-    public async Task TearingTheSessionDownIsTheOnlyThingThatCancelsAReadInFlight()
+    public async Task TearingTheSessionDownAlsoCancelsAReadInFlight()
     {
         var clock = new LiveClock(start);
         var reads = ScriptedReads.Manual();
@@ -400,29 +439,6 @@ public sealed class LiveStatsSessionTests
     }
 
     [Fact]
-    public async Task AReadThatThrowsCountsAsAFailureAndThreeOfThemPause()
-    {
-        var clock = new LiveClock(start);
-        var calls = 0;
-        await using var session = new LiveStatsSession(clock, twoSeconds, _ =>
-        {
-            calls++;
-            throw new InvalidOperationException("The reading failed.");
-        });
-        await Task.Run(session.Start);
-        await clock.WhenPendingAsync(1);
-
-        clock.Advance(twoSeconds);
-        await clock.WhenPendingAsync(1);
-        clock.Advance(twoSeconds);
-        await clock.WhenPendingAsync(1);
-
-        Assert.Equal(3, calls);
-        Assert.Equal(LiveRunState.Paused, session.State);
-        Assert.Equal(LivePauseReason.Failures, session.PauseReason);
-    }
-
-    [Fact]
     public async Task OnlyAStateChangeIsReportedNeverAReading()
     {
         var clock = new LiveClock(start);
@@ -439,27 +455,28 @@ public sealed class LiveStatsSessionTests
         await session.StopAsync(LiveStopReason.Person);
 
         Assert.Equal(
-            [(LiveRunState.Paused, LivePauseReason.Person, (LiveStopReason?)null),
-             (LiveRunState.Running, null, null),
-             (LiveRunState.Stopped, null, LiveStopReason.Person)],
-            transitions.Select(transition => (transition.State, transition.PauseReason, transition.StopReason)));
+            [(LiveRunState.Paused, (LiveStopReason?)null),
+             (LiveRunState.Running, null),
+             (LiveRunState.Stopped, LiveStopReason.Person)],
+            transitions.Select(transition => (transition.State, transition.StopReason)));
     }
 
     [Fact]
-    public async Task TwoRunsOneAfterTheOtherDoNotShareATimerOrACount()
+    public async Task TwoRunsOneAfterTheOtherDoNotShareATimerOrAnEnd()
     {
         var clock = new LiveClock(start);
-        var firstReads = ScriptedReads.Sequence(LiveReadOutcome.Failed);
+        var firstReads = ScriptedReads.Sequence(LiveReadOutcome.Succeeded, LiveReadOutcome.Failed);
         var first = await StartedAsync(clock, firstReads);
+        var firstStopped = StoppedSignal(first);
         await clock.WhenPendingAsync(1);
-        await StepAsync(clock, firstReads, 2);
-        await first.StopAsync(LiveStopReason.DialogClosed);
+        clock.Advance(twoSeconds);
+        Assert.Equal(LiveStopReason.ReadingFailed, (await firstStopped.WaitAsync(TimeSpan.FromSeconds(10))).StopReason);
         await clock.WhenPendingAsync(0);
 
         var secondReads = ScriptedReads.Sequence(LiveReadOutcome.Succeeded);
         await using var second = await StartedAsync(clock, secondReads, TimeSpan.FromSeconds(5));
         await clock.WhenPendingAsync(1);
-        Assert.Equal(0, second.ConsecutiveFailures);
+        Assert.Null(second.StopReason);
         clock.Advance(TimeSpan.FromSeconds(4));
         Assert.Equal(1, secondReads.Started);
         clock.Advance(TimeSpan.FromSeconds(1));
@@ -467,6 +484,7 @@ public sealed class LiveStatsSessionTests
 
         Assert.Equal(2, firstReads.Started);
         Assert.Equal(LiveRunState.Stopped, first.State);
+        Assert.Equal(LiveRunState.Running, second.State);
         await first.DisposeAsync();
     }
 

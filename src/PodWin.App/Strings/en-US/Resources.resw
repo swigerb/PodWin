@@ -1347,18 +1347,16 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageLiveConsentTitle" xml:space="preserve"><value>Turn on live usage for '{0}' (ID {1})?</value></data>
   <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve"><value>Interval</value></data>
   <data name="ResourceUsageLiveIntervalOption" xml:space="preserve"><value>Every {0} seconds</value></data>
-  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve"><value>PodWin will read CPU and memory of every running container in this exact PodWin-owned session every {0} seconds until you stop it. Each reading uses CPU and can keep the session's VM awake. Live usage also stops when you close this dialog, when the window is minimized, when the session changes or ends, and after {1} minutes without input. Your choice of interval is remembered while PodWin runs. This confirmation is not.</value></data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve"><value>PodWin will read CPU and memory of every running container in this exact PodWin-owned session every {0} seconds until you stop it. Each reading uses CPU and can keep the session's VM awake. Live usage also stops when you close this dialog, when the window is minimized, when a reading fails, when the session changes or ends, and after {1} minutes without input. Your choice of interval is remembered while PodWin runs. This confirmation is not.</value></data>
   <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve"><value>Start live usage</value></data>
   <data name="ResourceUsageLiveStarted" xml:space="preserve"><value>Live usage is on. PodWin reads every {0} seconds until you stop it.</value></data>
   <data name="ResourceUsageLiveResumed" xml:space="preserve"><value>Live usage resumed. PodWin reads every {0} seconds.</value></data>
   <data name="ResourceUsageLivePaused" xml:space="preserve"><value>Live usage is paused. PodWin does not read until you resume.</value></data>
-  <data name="ResourceUsageLivePausedFailures" xml:space="preserve"><value>Live usage paused after {0} failed readings in a row. The values shown are old. Choose Resume to try again.</value></data>
-  <data name="ResourceUsageLiveFailing" xml:space="preserve"><value>A reading failed. The values shown are old. PodWin tries again in {0} seconds.</value></data>
-  <data name="ResourceUsageLiveRecovered" xml:space="preserve"><value>Readings work again. PodWin reads every {0} seconds.</value></data>
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Live usage is off. PodWin reads again only when you ask.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Live usage stopped because the dialog was closed. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Live usage stopped because the window was minimized. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed, ended or is no longer confirmed running. Close this dialog, use the session button in the title bar to connect or check the session, then choose Read resource usage again.</value></data>
+  <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve"><value>Live usage stopped because a reading failed. Any values shown are old. Close this dialog, use the session button in the title bar to check the session, then choose Read resource usage and turn live usage on again.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Live usage stopped after {0} minutes without input. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Refresh is off while live usage is on. Turn live usage off to take a snapshot.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>The interval and Refresh are off while live usage is on. Turn it off to change them.</value></data>
