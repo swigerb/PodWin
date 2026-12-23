@@ -1314,8 +1314,10 @@ several layers and several tags, because the private archive can hold both.
 
 **Disk space.** ``ImageLoadDiskSpace`` is a pure function of the unpacked size and the
 two volumes with their free bytes. PodWin's private copy needs the unpacked size on the
-volume of the private folder, and the session needs the same again on the volume of its
-data. When both are on one volume that volume needs both. Each volume also needs 2 GiB
+volume of the private folder. The session needs twice that on the volume of its data,
+because Docker unpacks the archive into a temporary folder before it applies the layers,
+and holds both for a while; the real-host check confirms or corrects this factor. When
+both are on one volume that volume needs all three. Each volume also needs 2 GiB
 that the load does not use. The function returns what each volume needs and has, and
 remembers the unpacked size that it was calculated for. Only ``Calculate`` makes one, so
 there is no result without a drive, and the load compares the size with that of its own

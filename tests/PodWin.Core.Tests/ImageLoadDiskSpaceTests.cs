@@ -14,23 +14,24 @@ public sealed class ImageLoadDiskSpaceTests
     }
 
     [Fact]
-    public void TwoVolumesEachNeedTheUnpackedSizeAndTheHeadroom()
+    public void ThePrivateVolumeNeedsOneCopyAndTheVolumeOfTheSessionTwoAndEachTheHeadroom()
     {
+        // The session unpacks the archive into a temporary folder before it applies the layers, and holds both for a while.
         var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"D:\", 50 * gib));
 
         Assert.Collection(space.Volumes,
             first => Assert.Equal((@"C:\", 12 * gib, 100 * gib), (first.Root, first.NeededBytes, first.FreeBytes)),
-            second => Assert.Equal((@"D:\", 12 * gib, 50 * gib), (second.Root, second.NeededBytes, second.FreeBytes)));
+            second => Assert.Equal((@"D:\", 22 * gib, 50 * gib), (second.Root, second.NeededBytes, second.FreeBytes)));
         Assert.True(space.IsEnough);
     }
 
     [Fact]
-    public void OneVolumeNeedsBothCopiesAndTheHeadroomOnce()
+    public void OneVolumeNeedsAllThreeCopiesAndTheHeadroomOnce()
     {
         var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"C:\", 100 * gib));
 
         var volume = Assert.Single(space.Volumes);
-        Assert.Equal((@"C:\", 22 * gib, 100 * gib), (volume.Root, volume.NeededBytes, volume.FreeBytes));
+        Assert.Equal((@"C:\", 32 * gib, 100 * gib), (volume.Root, volume.NeededBytes, volume.FreeBytes));
         Assert.True(space.IsEnough);
     }
 
@@ -41,7 +42,7 @@ public sealed class ImageLoadDiskSpaceTests
     public void RootsThatDifferOnlyByCaseOrByAClosingBackslashAreOneVolume(string privateRoot, string sessionRoot)
     {
         var space = ImageLoadDiskSpace.Calculate(gib, new(privateRoot, 50 * gib), new(sessionRoot, 50 * gib));
-        Assert.Equal(4 * gib, Assert.Single(space.Volumes).NeededBytes);
+        Assert.Equal(5 * gib, Assert.Single(space.Volumes).NeededBytes);
     }
 
     [Theory]
@@ -57,7 +58,7 @@ public sealed class ImageLoadDiskSpaceTests
         var one = ImageLoadDiskSpace.Calculate(
             10 * gib, new(@"C:\", 100 * gib, "1a2b3c4d"), new(@"X:\data", 100 * gib, "1a2b3c4d"));
         var volume = Assert.Single(one.Volumes);
-        Assert.Equal((@"C:\", 22 * gib), (volume.Root, volume.NeededBytes));
+        Assert.Equal((@"C:\", 32 * gib), (volume.Root, volume.NeededBytes));
 
         // The same text can only mean one volume at one moment, but when the identities differ the volumes do.
         var two = ImageLoadDiskSpace.Calculate(
@@ -72,23 +73,26 @@ public sealed class ImageLoadDiskSpaceTests
     [Fact]
     public void WhatIsFreeIsEnoughWhenItIsAsMuchAsNeededAndNotWhenItIsOneByteLess()
     {
-        var needed = 12 * gib;
-        Assert.True(ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed), new(@"D:\", needed)).IsEnough);
+        // 10 GiB unpacked: the private volume needs one copy and the headroom, the volume of the session two copies and it.
+        var privateNeeded = 12 * gib;
+        var sessionNeeded = 22 * gib;
+        Assert.True(ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", privateNeeded), new(@"D:\", sessionNeeded)).IsEnough);
 
-        var short1 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed - 1), new(@"D:\", needed));
+        var short1 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", privateNeeded - 1), new(@"D:\", sessionNeeded));
         Assert.False(short1.IsEnough);
         Assert.Equal(1, short1.Volumes[0].MissingBytes);
         Assert.Equal(0, short1.Volumes[1].MissingBytes);
 
-        var short2 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed), new(@"D:\", 3 * gib));
+        var short2 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", privateNeeded), new(@"D:\", sessionNeeded - 1));
         Assert.False(short2.IsEnough);
-        Assert.Equal(9 * gib, short2.Volumes[1].MissingBytes);
+        Assert.Equal(0, short2.Volumes[0].MissingBytes);
+        Assert.Equal(1, short2.Volumes[1].MissingBytes);
     }
 
     [Fact]
-    public void OneVolumeThatIsShortForBothCopiesIsNotEnoughEvenIfItWouldHoldOne()
+    public void OneVolumeThatIsShortForAllThreeCopiesIsNotEnoughEvenIfItWouldHoldTwo()
     {
-        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 15 * gib), new(@"C:\", 15 * gib));
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 25 * gib), new(@"C:\", 25 * gib));
         Assert.False(space.IsEnough);
         Assert.Equal(7 * gib, Assert.Single(space.Volumes).MissingBytes);
     }
@@ -115,7 +119,7 @@ public sealed class ImageLoadDiskSpaceTests
     {
         // 32 GiB unpacked, as the limit of the reader allows.
         var limit = ImageLoadDiskSpace.Calculate(32 * gib, new(@"C:\", 1000 * gib), new(@"C:\", 1000 * gib));
-        Assert.Equal(66 * gib, Assert.Single(limit.Volumes).NeededBytes);
+        Assert.Equal(98 * gib, Assert.Single(limit.Volumes).NeededBytes);
 
         var huge = ImageLoadDiskSpace.Calculate(long.MaxValue, new(@"C:\", long.MaxValue), new(@"C:\", long.MaxValue));
         Assert.Equal(long.MaxValue, Assert.Single(huge.Volumes).NeededBytes);

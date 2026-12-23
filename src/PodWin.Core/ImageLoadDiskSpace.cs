@@ -19,14 +19,18 @@ public sealed record VolumeRequirement(string Root, long NeededBytes, long FreeB
 
 /// <summary>
 /// The disk space that a load needs once the check knows the exact unpacked size. PodWin writes a private copy of the image,
-/// and the session unpacks the image again into its own data, and each copy is as large as the layers unpacked. Both can be
-/// on one volume, and then that volume needs both. Each volume also needs <see cref="HeadroomBytes"/> that nothing of the load
-/// uses, so that the load does not fill the volume up. Only <see cref="Calculate"/> makes one, and it remembers the size that
-/// it was calculated for, so that a result for one archive cannot stand for another.
+/// as large as the layers unpacked. The session needs twice that on the volume of its data, because Docker unpacks the archive
+/// into a temporary folder before it applies the layers, and for a while it holds both. When the two folders are on one volume,
+/// that volume needs all three copies. Each volume also needs <see cref="HeadroomBytes"/> that nothing of the load uses, so that
+/// the load does not fill the volume up. Only <see cref="Calculate"/> makes one, and it remembers the size that it was
+/// calculated for, so that a result for one archive cannot stand for another.
 /// </summary>
 public sealed record ImageLoadDiskSpace
 {
     public const long HeadroomBytes = 2L * 1024 * 1024 * 1024;
+
+    private const int privateCopies = 1;
+    private const int sessionCopies = 2;
 
     private ImageLoadDiskSpace(long unpackedBytes, IReadOnlyList<VolumeRequirement> volumes)
     {
@@ -52,11 +56,11 @@ public sealed record ImageLoadDiskSpace
         {
             // The two folders see one volume, and so one number of free bytes: the smaller one is the safe one.
             var free = Math.Min(privateFolder.FreeBytes, sessionData.FreeBytes);
-            return new(unpackedBytes, [new(privateFolder.Root, Needed(unpackedBytes, 2), free)]);
+            return new(unpackedBytes, [new(privateFolder.Root, Needed(unpackedBytes, privateCopies + sessionCopies), free)]);
         }
         return new(unpackedBytes, [
-            new(privateFolder.Root, Needed(unpackedBytes, 1), privateFolder.FreeBytes),
-            new(sessionData.Root, Needed(unpackedBytes, 1), sessionData.FreeBytes)
+            new(privateFolder.Root, Needed(unpackedBytes, privateCopies), privateFolder.FreeBytes),
+            new(sessionData.Root, Needed(unpackedBytes, sessionCopies), sessionData.FreeBytes)
         ]);
     }
 
