@@ -607,7 +607,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         return null;
     }
 
-    // Pull image… opens a dialog that only collects the reference. A pull is dispatched solely by
+    // Pull image… opens a dialog that only chooses the reference. A pull is dispatched solely by
     // pages.PullImageAsync, which shows its own safe-default consent dialog after this one has closed,
     // so accepting the text alone never starts a download and dialogs never stack.
     private async void Pull_Click(object sender, RoutedEventArgs e)
@@ -620,11 +620,14 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
+        using var picker = ViewModel.CreatePicker();
         try
         {
+            // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.
+            await picker.LoadAsync(lifetime);
             var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
-                () => dialog = new ImagePullDialog(ViewModel.Pull) { RequestedTheme = ActualTheme },
-                prepare: null, lifetime);
+                () => dialog = new ImagePullDialog(ViewModel.Pull, picker) { RequestedTheme = ActualTheme },
+                prepare: opened => opened.FitToWindow(), lifetime);
             if (shown && dialog is { Accepted: true })
             {
                 timer.Start();

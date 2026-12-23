@@ -1797,7 +1797,6 @@ Metadata:
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve"><value>Pull unavailable</value><comment>Visible title of the unavailable image-pull warning.</comment></data>
   <data name="ImagePullDialogUnavailable.Message" xml:space="preserve"><value>Pulling needs a confirmed, running PodWin-owned environment. Connecting to an external session does not grant ownership.</value></data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
-  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
   <data name="ImagePullCancel.Content" xml:space="preserve"><value>Cancel pull</value></data>
   <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
@@ -1821,6 +1820,59 @@ Metadata:
   <data name="ImagePullStageVerifying" xml:space="preserve"><value>Verifying</value></data>
   <data name="ImagePullStageExtracting" xml:space="preserve"><value>Extracting</value></data>
   <data name="ImagePullStageComplete" xml:space="preserve"><value>Layer complete</value></data>
+  <data name="ImagePullSourceLabel.Text" xml:space="preserve"><value>From</value></data>
+  <data name="ImagePullSource.AutomationProperties.Name" xml:space="preserve"><value>From</value></data>
+  <data name="ImagePickerSourceStarters" xml:space="preserve"><value>Safe starters</value></data>
+  <data name="ImagePickerSourceDirect" xml:space="preserve"><value>Type a reference</value></data>
+  <data name="ImagePickerFilter.PlaceholderText" xml:space="preserve"><value>Filter starters…</value></data>
+  <data name="ImagePickerFilter.AutomationProperties.Name" xml:space="preserve"><value>Filter starter images</value></data>
+  <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve"><value>Matches the name, summary, or reference</value></data>
+  <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve"><value>Starter categories</value></data>
+  <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve"><value>Starter images</value></data>
+  <data name="ImagePickerListsNotice.Title" xml:space="preserve"><value>Recent and pinned images</value></data>
+  <data name="ImagePickerStartNewList.Content" xml:space="preserve"><value>Start a new list</value></data>
+  <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve"><value>Start a new list of recent and pinned images</value></data>
+  <data name="ImagePickerPillAll" xml:space="preserve"><value>All</value></data>
+  <data name="ImagePickerPillPinned" xml:space="preserve"><value>Pinned</value></data>
+  <data name="ImagePickerPillRecent" xml:space="preserve"><value>Recent</value></data>
+  <data name="CatalogCategory_MicrosoftDotNet" xml:space="preserve"><value>Microsoft &amp; .NET</value></data>
+  <data name="CatalogCategory_WebProxies" xml:space="preserve"><value>Web &amp; proxies</value></data>
+  <data name="CatalogCategory_DatabasesCaches" xml:space="preserve"><value>Databases &amp; caches</value></data>
+  <data name="CatalogCategory_LanguagesTools" xml:space="preserve"><value>Languages &amp; tools</value></data>
+  <data name="CatalogCategory_SandboxesOs" xml:space="preserve"><value>Base OS &amp; agent sandboxes</value></data>
+  <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve"><value>Docker Official Image</value></data>
+  <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve"><value>Docker-Sponsored Open Source</value></data>
+  <data name="ImagePickerBadgePublisher" xml:space="preserve"><value>Published by {0}</value></data>
+  <data name="ImagePickerArchitectures" xml:space="preserve"><value>Architectures: {0}</value></data>
+  <data name="ImagePickerArchBoth" xml:space="preserve"><value>x64 and ARM64</value></data>
+  <data name="ImagePickerArchX64Only" xml:space="preserve"><value>x64 only</value></data>
+  <data name="ImagePickerArchArm64Only" xml:space="preserve"><value>ARM64 only</value></data>
+  <data name="ImagePickerArchNameX64" xml:space="preserve"><value>x64</value></data>
+  <data name="ImagePickerArchNameArm64" xml:space="preserve"><value>ARM64</value></data>
+  <data name="ImagePickerArchitectureNotice" xml:space="preserve"><value>This image supports {0} only. This PC uses {1}, so the image may not run.</value></data>
+  <data name="ImagePickerNoteShell" xml:space="preserve"><value>Starts a shell. PodWin's Run has no terminal, so the container stops at once.</value></data>
+  <data name="ImagePickerNotePullOnly" xml:space="preserve"><value>Needs your files or code before it can run.</value></data>
+  <data name="ImagePickerBlocked" xml:space="preserve"><value>Blocked by your organization</value></data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve"><value>Your organization blocks images from {0}.</value></data>
+  <data name="ImagePickerPulledOn" xml:space="preserve"><value>Pulled {0}</value></data>
+  <data name="ImagePickerPinnedReference" xml:space="preserve"><value>Pinned image</value></data>
+  <data name="ImagePickerPinName" xml:space="preserve"><value>Pin {0}</value></data>
+  <data name="ImagePickerUnpinName" xml:space="preserve"><value>Unpin {0}</value></data>
+  <data name="ImagePickerPinFull" xml:space="preserve"><value>You can pin 50 images. Unpin one to pin another.</value></data>
+  <data name="ImagePickerPinNotSaved" xml:space="preserve"><value>PodWin saves nothing until you start a new list.</value></data>
+  <data name="ImagePickerRowPinned" xml:space="preserve"><value>pinned</value></data>
+  <data name="ImagePickerRowChosen" xml:space="preserve"><value>chosen</value></data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve"><value>No images match your filter.</value></data>
+  <data name="ImagePickerResultCount" xml:space="preserve"><value>Images shown: {0}</value></data>
+  <data name="ImagePickerCatalogUnavailable" xml:space="preserve"><value>PodWin can't read its list of starter images. You can still enter an image reference: choose Type a reference in From.</value></data>
+  <data name="ImagePickerListsUnreadable" xml:space="preserve"><value>PodWin couldn't read your recent and pinned images. It saves nothing until you open this dialog again or start a new list.</value></data>
+  <data name="ImagePickerListsDamaged" xml:space="preserve"><value>PodWin can't read your recent and pinned images, because the file is damaged. It leaves the file as it is and saves nothing until you start a new list.</value></data>
+  <data name="ImagePickerListsNewerVersion" xml:space="preserve"><value>A newer version of PodWin saved your recent and pinned images. This version leaves the file as it is and saves nothing until you start a new list.</value></data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve"><value>PodWin couldn't save your recent and pinned images. They stay until you close PodWin.</value></data>
+  <data name="ImagePickerListsStartFailed" xml:space="preserve"><value>PodWin couldn't start a new list. Try again.</value></data>
+  <data name="ImagePickerChosenLine" xml:space="preserve"><value>Image to pull: {0}</value></data>
+  <data name="ImagePickerReasonChoose" xml:space="preserve"><value>Choose an image to continue.</value></data>
+  <data name="ImagePickerReasonEnter" xml:space="preserve"><value>Enter an image reference to continue.</value></data>
   <data name="PublishedPortLaunching" xml:space="preserve"><value>Requesting browser launch...</value></data>
   <data name="PublishedPortLaunchRequested" xml:space="preserve"><value>Browser launch requested. Service availability has not been verified.</value></data>
   <data name="PublishedPortLaunchRejected" xml:space="preserve"><value>The browser launch request was rejected.</value></data>

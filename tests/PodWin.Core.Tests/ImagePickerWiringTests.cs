@@ -1,0 +1,302 @@
+using System.Runtime.Versioning;
+using System.Xml.Linq;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using PodWin.App;
+using PodWin.Core.Catalog;
+using PodWin.Core.Policy;
+using PodWin.Core.Tests.Catalog;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+// How the Pull image dialog is put together: what the app and the NativeSmoke build give it, what the page gets from the
+// main view model, and what its source may and may not contain. The dialog's behavior is in ImagePickerViewModelTests.
+[SupportedOSPlatform("windows")]
+public sealed class ImagePickerWiringTests
+{
+    private static ImagePickerServices Services(ImageShortListsKeeper keeper, IWslPolicyRegistry? policy = null) => new(
+        keeper,
+        _ => Task.FromResult(ShippedSafeStartersCatalogTests.Shipped()),
+        () => new WslPolicyReader(policy ?? new FakePolicyRegistry(_ => null)).Read(),
+        RuntimeArchitecture.X64);
+
+    [Fact]
+    public async Task TheImagesPageMakesAPickerThatFillsInTheReferenceOfTheItsPullModelAndNothingElse()
+    {
+        var store = new FakeShortListsStore();
+        var images = new ImagesViewModel(LocalizationTests.English, picker: Services(new ImageShortListsKeeper(store)));
+        images.Pull.HasRunningOwner = true;
+
+        using var picker = images.CreatePicker();
+        await picker.LoadAsync(CancellationToken.None);
+        picker.Choose(picker.Rows[0]);
+
+        Assert.Equal(picker.Rows[0].Reference, images.Pull.Reference);
+        Assert.False(images.Pull.IsPulling);
+        Assert.Empty(store.Saved);
+    }
+
+    [Fact]
+    public async Task APullThatFinishesThroughTheImagesPageIsRememberedInTheListsTheDialogShows()
+    {
+        var keeper = new ImageShortListsKeeper(new FakeShortListsStore());
+        var images = new ImagesViewModel(LocalizationTests.English, picker: Services(keeper));
+        images.Pull.HasRunningOwner = true;
+        images.Pull.Reference = "alpine:latest";
+
+        await images.Pull.RunAsync(new RuntimeSession(70, "PodWin"), (_, _) => Task.CompletedTask, CancellationToken.None);
+        await keeper.WhenSavedAsync();
+        using var picker = images.CreatePicker();
+        await picker.LoadAsync(CancellationToken.None);
+        picker.SelectPill(picker.Pills.Single(pill => pill.Id == "recent"));
+
+        Assert.Equal(["alpine:latest"], picker.Rows.Select(row => row.Reference));
+    }
+
+    [Fact]
+    public void AnImagesPageWithoutPickerServicesSaysSoInsteadOfOpeningAnEmptyDialog()
+    {
+        var images = new ImagesViewModel(LocalizationTests.English);
+
+        Assert.Throws<InvalidOperationException>(images.CreatePicker);
+    }
+
+    [Fact]
+    public async Task TheMainViewModelGivesItsImagesPageTheServicesItWasBuiltWith()
+    {
+        var main = new MainViewModel(new WslcClient(new NeverRunnerForPickerTests()), NullLogger<MainViewModel>.Instance,
+            LocalizationTests.English, new FakeRuntimePrerequisites(), imagePicker: Services(new ImageShortListsKeeper(new FakeShortListsStore())));
+
+        using var picker = main.Images.CreatePicker();
+        await picker.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(31, picker.Rows.Count);
+    }
+
+    [Fact]
+    public async Task TheAppRegistersTheCatalogTheListsThePolicyAndThisPcWithoutTouchingAnythingOnOpening()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "PodWinPickerWiring-" + Guid.NewGuid().ToString("N"));
+        using var provider = new ServiceCollection()
+            .AddImagePickerServices(new ChannelStoragePaths(directory, "", "", "", ""))
+            .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+
+        var services = provider.GetRequiredService<ImagePickerServices>();
+        await services.Lists.LoadAsync(CancellationToken.None);
+
+        Assert.IsType<JsonImageShortListsStore>(provider.GetRequiredService<IImageShortListsStore>());
+        Assert.Same(provider.GetRequiredService<ImageShortListsKeeper>(), services.Lists);
+        Assert.Equal(HostArchitecture.Current(), services.Host);
+        Assert.Equal(ImageShortListsNotice.None, services.Lists.Notice);
+        Assert.False(Directory.Exists(directory));
+        Assert.EndsWith(Path.Combine("Assets", "Catalog", "safe-starters.json"), AppServices.SafeStartersCatalogPath, StringComparison.Ordinal);
+        Assert.True(File.Exists(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Assets", "Catalog", "safe-starters.json")));
+    }
+
+    [Fact]
+    public async Task NativeSmokeAnswersEverythingFromMemoryAndAnOrdinaryRunSeesWhatImagePullNeeds()
+    {
+        using var provider = NativeSmokeImagePicker
+            .Register(new ServiceCollection(), ShippedCatalogPath(), [])
+            .BuildServiceProvider();
+        var services = provider.GetRequiredService<ImagePickerServices>();
+
+        var catalog = await services.LoadCatalog(CancellationToken.None);
+        await services.Lists.LoadAsync(CancellationToken.None);
+        var policy = services.ReadPolicy();
+
+        Assert.True(catalog.IsLoaded);
+        Assert.Equal(ImageShortListsNotice.None, services.Lists.Notice);
+        Assert.True(services.Lists.CanSave);
+        Assert.Equal(HostArchitecture.Current(), services.Host);
+        Assert.All(registries,
+            registry => Assert.Equal(RegistryAccess.Allowed, policy.EvaluateRegistry(registry)));
+    }
+
+    [Fact]
+    public async Task TheImagePickerScenarioStartsWithADamagedFileBlocksQuayAndIsAnArm64Pc()
+    {
+        using var provider = NativeSmokeImagePicker
+            .Register(new ServiceCollection(), ShippedCatalogPath(), [NativeSmokeImagePicker.ScenarioArgument])
+            .BuildServiceProvider();
+        var services = provider.GetRequiredService<ImagePickerServices>();
+
+        await services.Lists.LoadAsync(CancellationToken.None);
+        await services.Lists.PinAsync("alpine:latest", CancellationToken.None);
+        var policy = services.ReadPolicy();
+
+        Assert.Equal(ImageShortListsNotice.Damaged, services.Lists.Notice);
+        Assert.False(services.Lists.CanSave);
+        Assert.Empty(services.Lists.Lists.Pinned);
+        Assert.Equal(RuntimeArchitecture.Arm64, services.Host);
+        Assert.Equal(RegistryAccess.Allowed, policy.EvaluateRegistry("mcr.microsoft.com"));
+        Assert.Equal(RegistryAccess.Allowed, policy.EvaluateRegistry("docker.io"));
+        Assert.Equal(RegistryAccess.Blocked, policy.EvaluateRegistry("quay.io"));
+
+        await services.Lists.StartNewListAsync(CancellationToken.None);
+        await services.Lists.PinAsync("alpine:latest", CancellationToken.None);
+        await services.Lists.WhenSavedAsync();
+
+        Assert.Equal(ImageShortListsNotice.None, services.Lists.Notice);
+        Assert.Equal(["alpine:latest"], services.Lists.Lists.Pinned.ToArray());
+    }
+
+    [Fact]
+    public void NothingThatTheDialogOrItsViewModelsUseCanReachTheNetworkOrTheRuntime()
+    {
+        var forbidden = new[]
+        {
+            "HttpClient", "HttpMessageHandler", "System.Net", "Process.Start", "ProcessStartInfo", "ICommandRunner", "CommandRunner",
+            "WslcClient", "RegistryLookup", "Registry.GetValue", "Microsoft.Win32"
+        };
+        var files = new[]
+        {
+            @"src\PodWin.App\ImagePullDialog.xaml.cs", @"src\PodWin.App\ImagePullDialog.xaml",
+            @"src\PodWin.Presentation\ImagePickerViewModel.cs", @"src\PodWin.Presentation\ImagePickerModels.cs",
+            @"src\PodWin.Presentation\ImagePickerServices.cs", @"src\PodWin.Presentation\ImageShortListsKeeper.cs"
+        };
+
+        foreach (var file in files)
+        {
+            var source = SourceTree.Read(file);
+            foreach (var word in forbidden)
+                Assert.False(source.Contains(word, StringComparison.Ordinal), $"{file} mentions {word}");
+        }
+        var constructor = Assert.Single(typeof(ImagePickerViewModel).GetConstructors());
+        Assert.All(constructor.GetParameters(), parameter =>
+            Assert.DoesNotMatch("Http|Runner|Client|Registry", parameter.ParameterType.Name));
+    }
+
+    [Fact]
+    public void OnlyTheProductionRegistrationReadsTheRealFilesAndTheRegistry()
+    {
+        var registration = SourceTree.Read(@"src\PodWin.App\AppServices.ImagePicker.cs").ReplaceLineEndings("\n");
+        var smoke = registration[registration.IndexOf("#if PODWIN_UI_SMOKE", StringComparison.Ordinal)..registration.IndexOf("#else", StringComparison.Ordinal)];
+        var production = registration[registration.IndexOf("#else", StringComparison.Ordinal)..registration.IndexOf("#endif", StringComparison.Ordinal)];
+
+        Assert.Contains("NativeSmokeImagePicker.Register(", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("JsonImageShortListsStore", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("WindowsPolicyRegistry", smoke, StringComparison.Ordinal);
+        Assert.Contains("new JsonImageShortListsStore(storagePaths.SettingsDirectory)", production, StringComparison.Ordinal);
+        Assert.Contains("new WslPolicyReader(new WindowsPolicyRegistry())", production, StringComparison.Ordinal);
+        var smokeSource = SourceTree.Read(@"src\PodWin.App\NativeSmokeImagePicker.cs");
+        Assert.DoesNotContain("JsonImageShortListsStore", smokeSource, StringComparison.Ordinal);
+        Assert.DoesNotContain("WindowsPolicyRegistry", smokeSource, StringComparison.Ordinal);
+        Assert.Contains("services.AddImagePickerServices(storagePaths);",
+            SourceTree.Read(@"src\PodWin.App\AppServices.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSmokeFileIsInTheSmokeBuildOnlyAndTheGateKnowsTheRealAdaptersAndTheSmokeTypes()
+    {
+        var project = SourceTree.Read(@"src\PodWin.App\PodWin.App.csproj");
+        var start = project.IndexOf("<ItemGroup Condition=\"'$(Configuration)' != 'NativeSmoke'\">", StringComparison.Ordinal);
+        Assert.True(start >= 0);
+        var notSmoke = project[start..project.IndexOf("</ItemGroup>", start, StringComparison.Ordinal)];
+        var gate = SourceTree.Read(@"tools\Test-UiSmokePayload.ps1");
+
+        Assert.Contains("<Compile Remove=\"NativeSmokeImagePicker.cs\" />", notSmoke, StringComparison.Ordinal);
+        Assert.Contains("'NativeSmokeImagePicker'", gate, StringComparison.Ordinal);
+        Assert.Contains("'JsonImageShortListsStore'", gate, StringComparison.Ordinal);
+        Assert.Contains("'WindowsPolicyRegistry'", gate, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheDialogKeepsTheReviewLineAndTheButtonsOutsideTheScrollingAreaAndTheListInsideIt()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var scroll = ById(dialog, "ImagePickerScroll");
+        var review = ById(dialog, "ImagePickerReview");
+        var body = dialog.Descendants().Single(element => (string?)element.Attribute(xaml + "Name") == "DialogBody");
+
+        Assert.Contains(scroll, ById(dialog, "ImagePickerList").Ancestors());
+        Assert.Contains(scroll, ById(dialog, "ImagePickerFilter").Ancestors());
+        Assert.Contains(scroll, ById(dialog, "ImagePickerPills").Ancestors());
+        Assert.Contains(scroll, ById(dialog, "ImagePullReference").Ancestors());
+        Assert.DoesNotContain(scroll, review.Ancestors());
+        Assert.DoesNotContain(review, scroll.Descendants());
+        Assert.Equal("2", (string?)review.Attribute("Grid.Row"));
+        Assert.Equal("1", (string?)scroll.Attribute("Grid.Row"));
+        Assert.Equal(body, review.Parent);
+        Assert.Equal("{x:Bind Picker.CanReview, Mode=OneWay}", (string?)dialog.Root!.Attribute("IsPrimaryButtonEnabled"));
+        Assert.Equal("Close", (string?)dialog.Root.Attribute("DefaultButton"));
+    }
+
+    [Fact]
+    public void ThePillsAreOneRadioGroupTheListChoosesOnClickOnlyAndEveryRowHasItsOwnPinButton()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var pill = Assert.Single(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}RadioButton"),
+            element => (string?)element.Attribute("GroupName") == "ImagePickerPills");
+        var list = ById(dialog, "ImagePickerList");
+        var pin = Assert.Single(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}Button"),
+            element => (string?)element.Attribute("AutomationProperties.AutomationId") == "{x:Bind PinAutomationId}");
+
+        Assert.Equal("{x:Bind AutomationId}", (string?)pill.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind PositionInSet, Mode=OneWay}", (string?)pill.Attribute("AutomationProperties.PositionInSet"));
+        Assert.Equal("{x:Bind SizeOfSet, Mode=OneWay}", (string?)pill.Attribute("AutomationProperties.SizeOfSet"));
+        Assert.Equal("Pill_Checked", (string?)pill.Attribute("Checked"));
+        Assert.Equal("None", (string?)list.Attribute("SelectionMode"));
+        Assert.Equal("True", (string?)list.Attribute("IsItemClickEnabled"));
+        Assert.Equal("{x:Bind PinName, Mode=OneWay}", (string?)pin.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind PinName, Mode=OneWay}", (string?)pin.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("Pin_Click", (string?)pin.Attribute("Click"));
+        Assert.Empty(dialog.Descendants("{http://schemas.microsoft.com/winfx/2006/xaml/presentation}ToggleButton"));
+        Assert.Contains(list, pin.Ancestors());
+    }
+
+    [Fact]
+    public void EnterChoosesTheFocusedRowOrDoesNothingAndTheDialogFitsItsBodyToTheWindowLikeTheDetailDialogs()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+        var list = Body(code, "private void StarterList_PreviewKeyDown(");
+        var filter = Body(code, "private void Filter_PreviewKeyDown(");
+        var fit = Body(code, "internal void FitToWindow()");
+        var click = Body(code, "private void Dialog_PrimaryButtonClick(");
+
+        Assert.Contains("VirtualKey.Enter", list, StringComparison.Ordinal);
+        Assert.Contains("args.Handled = true;", list, StringComparison.Ordinal);
+        Assert.Contains("ListViewItem", list, StringComparison.Ordinal);
+        Assert.Contains("case VirtualKey.Enter:", filter, StringComparison.Ordinal);
+        Assert.Contains("args.Handled = true;", filter, StringComparison.Ordinal);
+        Assert.Contains("DialogBodyLayout.Bounds(root.Size.Height, scale)", fit, StringComparison.Ordinal);
+        Assert.Contains("DialogBodyLayout.ChromeAllowance(scale)", fit, StringComparison.Ordinal);
+        Assert.Contains("XamlRoot_Changed", code, StringComparison.Ordinal);
+        Assert.Contains("TextScaleFactorChanged += TextScaleFactor_Changed", code, StringComparison.Ordinal);
+        Assert.Contains("args.Cancel = true;", click, StringComparison.Ordinal);
+        Assert.DoesNotContain("PullImage", click, StringComparison.Ordinal);
+        Assert.DoesNotContain("RunAsync", code, StringComparison.Ordinal);
+    }
+
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly string[] registries = ["mcr.microsoft.com", "docker.io", "quay.io"];
+
+    private static XElement ById(XDocument document, string automationId) =>
+        document.Descendants().Single(element => (string?)element.Attribute("AutomationProperties.AutomationId") == automationId);
+
+    private static string ShippedCatalogPath() =>
+        Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Assets", "Catalog", "safe-starters.json");
+
+    private static string Body(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        var open = source.IndexOf('{', start);
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[open..(index + 1)];
+        }
+        throw new InvalidOperationException(signature);
+    }
+
+    private sealed class NeverRunnerForPickerTests : ICommandRunner
+    {
+        public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The picker makes no runtime call.");
+    }
+}

@@ -4560,9 +4560,6 @@ Puertos: {5}</value>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Extracción no disponible</value>
   </data>
-  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>Problema de referencia de imagen</value>
-  </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>Escriba un repositorio con una etiqueta o un digest sha256 opcionales, sin esquema de URL ni credenciales.</value>
   </data>
@@ -4631,6 +4628,165 @@ Puertos: {5}</value>
   </data>
   <data name="ImagePullStageComplete" xml:space="preserve">
     <value>Capa completa</value>
+  </data>
+  <data name="ImagePullSourceLabel.Text" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="ImagePullSource.AutomationProperties.Name" xml:space="preserve">
+    <value>Origen</value>
+  </data>
+  <data name="ImagePickerSourceStarters" xml:space="preserve">
+    <value>Imágenes iniciales seguras</value>
+  </data>
+  <data name="ImagePickerSourceDirect" xml:space="preserve">
+    <value>Escribir una referencia</value>
+  </data>
+  <data name="ImagePickerFilter.PlaceholderText" xml:space="preserve">
+    <value>Filtrar imágenes iniciales…</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrar imágenes iniciales</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Coincide con el nombre, el resumen o la referencia</value>
+  </data>
+  <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve">
+    <value>Categorías de imágenes iniciales</value>
+  </data>
+  <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve">
+    <value>Imágenes iniciales</value>
+  </data>
+  <data name="ImagePickerListsNotice.Title" xml:space="preserve">
+    <value>Imágenes recientes y fijadas</value>
+  </data>
+  <data name="ImagePickerStartNewList.Content" xml:space="preserve">
+    <value>Empezar una lista nueva</value>
+  </data>
+  <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
+    <value>Empezar una lista nueva de imágenes recientes y fijadas</value>
+  </data>
+  <data name="ImagePickerPillAll" xml:space="preserve">
+    <value>Todas</value>
+  </data>
+  <data name="ImagePickerPillPinned" xml:space="preserve">
+    <value>Fijadas</value>
+  </data>
+  <data name="ImagePickerPillRecent" xml:space="preserve">
+    <value>Recientes</value>
+  </data>
+  <data name="CatalogCategory_MicrosoftDotNet" xml:space="preserve">
+    <value>Microsoft y .NET</value>
+  </data>
+  <data name="CatalogCategory_WebProxies" xml:space="preserve">
+    <value>Web y proxies</value>
+  </data>
+  <data name="CatalogCategory_DatabasesCaches" xml:space="preserve">
+    <value>Bases de datos y cachés</value>
+  </data>
+  <data name="CatalogCategory_LanguagesTools" xml:space="preserve">
+    <value>Lenguajes y herramientas</value>
+  </data>
+  <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
+    <value>SO base y espacios aislados de agentes</value>
+  </data>
+  <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
+    <value>Imagen oficial de Docker</value>
+  </data>
+  <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve">
+    <value>Código abierto patrocinado por Docker</value>
+  </data>
+  <data name="ImagePickerBadgePublisher" xml:space="preserve">
+    <value>Publicada por {0}</value>
+  </data>
+  <data name="ImagePickerArchitectures" xml:space="preserve">
+    <value>Arquitecturas: {0}</value>
+  </data>
+  <data name="ImagePickerArchBoth" xml:space="preserve">
+    <value>x64 y ARM64</value>
+  </data>
+  <data name="ImagePickerArchX64Only" xml:space="preserve">
+    <value>solo x64</value>
+  </data>
+  <data name="ImagePickerArchArm64Only" xml:space="preserve">
+    <value>solo ARM64</value>
+  </data>
+  <data name="ImagePickerArchNameX64" xml:space="preserve">
+    <value>x64</value>
+  </data>
+  <data name="ImagePickerArchNameArm64" xml:space="preserve">
+    <value>ARM64</value>
+  </data>
+  <data name="ImagePickerArchitectureNotice" xml:space="preserve">
+    <value>Esta imagen solo admite {0}. Este PC usa {1}, por lo que es posible que la imagen no se ejecute.</value>
+  </data>
+  <data name="ImagePickerNoteShell" xml:space="preserve">
+    <value>Inicia un shell. La opción Ejecutar de PodWin no tiene terminal, por lo que el contenedor se detiene de inmediato.</value>
+  </data>
+  <data name="ImagePickerNotePullOnly" xml:space="preserve">
+    <value>Necesita sus archivos o su código para poder ejecutarse.</value>
+  </data>
+  <data name="ImagePickerBlocked" xml:space="preserve">
+    <value>Bloqueada por su organización</value>
+  </data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve">
+    <value>Su organización bloquea las imágenes de {0}.</value>
+  </data>
+  <data name="ImagePickerPulledOn" xml:space="preserve">
+    <value>Extraída el {0}</value>
+  </data>
+  <data name="ImagePickerPinnedReference" xml:space="preserve">
+    <value>Imagen fijada</value>
+  </data>
+  <data name="ImagePickerPinName" xml:space="preserve">
+    <value>Fijar {0}</value>
+  </data>
+  <data name="ImagePickerUnpinName" xml:space="preserve">
+    <value>Desfijar {0}</value>
+  </data>
+  <data name="ImagePickerPinFull" xml:space="preserve">
+    <value>Puede fijar 50 imágenes. Desfije una para fijar otra.</value>
+  </data>
+  <data name="ImagePickerPinNotSaved" xml:space="preserve">
+    <value>PodWin no guarda nada hasta que empiece una lista nueva.</value>
+  </data>
+  <data name="ImagePickerRowPinned" xml:space="preserve">
+    <value>fijada</value>
+  </data>
+  <data name="ImagePickerRowChosen" xml:space="preserve">
+    <value>elegida</value>
+  </data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve">
+    <value>Ninguna imagen coincide con el filtro.</value>
+  </data>
+  <data name="ImagePickerResultCount" xml:space="preserve">
+    <value>Imágenes mostradas: {0}</value>
+  </data>
+  <data name="ImagePickerCatalogUnavailable" xml:space="preserve">
+    <value>PodWin no puede leer su lista de imágenes iniciales. Aun así, puede escribir una referencia: elija «Escribir una referencia» en «Origen».</value>
+  </data>
+  <data name="ImagePickerListsUnreadable" xml:space="preserve">
+    <value>PodWin no pudo leer sus imágenes recientes y fijadas. No guarda nada hasta que vuelva a abrir este cuadro de diálogo o empiece una lista nueva.</value>
+  </data>
+  <data name="ImagePickerListsDamaged" xml:space="preserve">
+    <value>PodWin no puede leer sus imágenes recientes y fijadas porque el archivo está dañado. Deja el archivo como está y no guarda nada hasta que empiece una lista nueva.</value>
+  </data>
+  <data name="ImagePickerListsNewerVersion" xml:space="preserve">
+    <value>Una versión más reciente de PodWin guardó sus imágenes recientes y fijadas. Esta versión deja el archivo como está y no guarda nada hasta que empiece una lista nueva.</value>
+  </data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve">
+    <value>PodWin no pudo guardar sus imágenes recientes y fijadas. Se conservan hasta que cierre PodWin.</value>
+  </data>
+  <data name="ImagePickerListsStartFailed" xml:space="preserve">
+    <value>PodWin no pudo empezar una lista nueva. Inténtelo de nuevo.</value>
+  </data>
+  <data name="ImagePickerChosenLine" xml:space="preserve">
+    <value>Imagen que se extraerá: {0}</value>
+  </data>
+  <data name="ImagePickerReasonChoose" xml:space="preserve">
+    <value>Elija una imagen para continuar.</value>
+  </data>
+  <data name="ImagePickerReasonEnter" xml:space="preserve">
+    <value>Escriba una referencia de imagen para continuar.</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>Solicitando la apertura del explorador...</value>

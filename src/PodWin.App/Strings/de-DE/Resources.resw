@@ -4529,9 +4529,6 @@ Ports: {5}</value>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Abruf nicht verfügbar</value>
   </data>
-  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>Imagereferenzproblem</value>
-  </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>Geben Sie ein Repository mit optionalem Tag oder SHA-256-Digest ohne URL-Schema oder Anmeldeinformationen ein.</value>
   </data>
@@ -4600,6 +4597,165 @@ Ports: {5}</value>
   </data>
   <data name="ImagePullStageComplete" xml:space="preserve">
     <value>Schicht vollständig</value>
+  </data>
+  <data name="ImagePullSourceLabel.Text" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="ImagePullSource.AutomationProperties.Name" xml:space="preserve">
+    <value>Quelle</value>
+  </data>
+  <data name="ImagePickerSourceStarters" xml:space="preserve">
+    <value>Sichere Starter</value>
+  </data>
+  <data name="ImagePickerSourceDirect" xml:space="preserve">
+    <value>Referenz eingeben</value>
+  </data>
+  <data name="ImagePickerFilter.PlaceholderText" xml:space="preserve">
+    <value>Starter filtern…</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>Starter-Images filtern</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Findet Name, Zusammenfassung oder Referenz</value>
+  </data>
+  <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve">
+    <value>Kategorien der Starter</value>
+  </data>
+  <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve">
+    <value>Starter-Images</value>
+  </data>
+  <data name="ImagePickerListsNotice.Title" xml:space="preserve">
+    <value>Zuletzt verwendete und angeheftete Images</value>
+  </data>
+  <data name="ImagePickerStartNewList.Content" xml:space="preserve">
+    <value>Neue Liste beginnen</value>
+  </data>
+  <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
+    <value>Neue Liste beginnen für zuletzt verwendete und angeheftete Images</value>
+  </data>
+  <data name="ImagePickerPillAll" xml:space="preserve">
+    <value>Alle</value>
+  </data>
+  <data name="ImagePickerPillPinned" xml:space="preserve">
+    <value>Angeheftet</value>
+  </data>
+  <data name="ImagePickerPillRecent" xml:space="preserve">
+    <value>Zuletzt</value>
+  </data>
+  <data name="CatalogCategory_MicrosoftDotNet" xml:space="preserve">
+    <value>Microsoft und .NET</value>
+  </data>
+  <data name="CatalogCategory_WebProxies" xml:space="preserve">
+    <value>Web und Proxys</value>
+  </data>
+  <data name="CatalogCategory_DatabasesCaches" xml:space="preserve">
+    <value>Datenbanken und Caches</value>
+  </data>
+  <data name="CatalogCategory_LanguagesTools" xml:space="preserve">
+    <value>Sprachen und Tools</value>
+  </data>
+  <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
+    <value>Basis-Betriebssysteme und Agent-Sandboxes</value>
+  </data>
+  <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
+    <value>Offizielles Docker-Image</value>
+  </data>
+  <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve">
+    <value>Von Docker gesponserte Open-Source-Software</value>
+  </data>
+  <data name="ImagePickerBadgePublisher" xml:space="preserve">
+    <value>Veröffentlicht von {0}</value>
+  </data>
+  <data name="ImagePickerArchitectures" xml:space="preserve">
+    <value>Architekturen: {0}</value>
+  </data>
+  <data name="ImagePickerArchBoth" xml:space="preserve">
+    <value>x64 und ARM64</value>
+  </data>
+  <data name="ImagePickerArchX64Only" xml:space="preserve">
+    <value>nur x64</value>
+  </data>
+  <data name="ImagePickerArchArm64Only" xml:space="preserve">
+    <value>nur ARM64</value>
+  </data>
+  <data name="ImagePickerArchNameX64" xml:space="preserve">
+    <value>x64</value>
+  </data>
+  <data name="ImagePickerArchNameArm64" xml:space="preserve">
+    <value>ARM64</value>
+  </data>
+  <data name="ImagePickerArchitectureNotice" xml:space="preserve">
+    <value>Dieses Image unterstützt nur {0}. Dieser PC verwendet {1}, daher wird das Image möglicherweise nicht ausgeführt.</value>
+  </data>
+  <data name="ImagePickerNoteShell" xml:space="preserve">
+    <value>Startet eine Shell. Das Ausführen in PodWin bietet kein Terminal, daher wird der Container sofort beendet.</value>
+  </data>
+  <data name="ImagePickerNotePullOnly" xml:space="preserve">
+    <value>Benötigt Ihre Dateien oder Ihren Code, bevor es ausgeführt werden kann.</value>
+  </data>
+  <data name="ImagePickerBlocked" xml:space="preserve">
+    <value>Von Ihrer Organisation blockiert</value>
+  </data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve">
+    <value>Ihre Organisation blockiert Images von {0}.</value>
+  </data>
+  <data name="ImagePickerPulledOn" xml:space="preserve">
+    <value>Abgerufen: {0}</value>
+  </data>
+  <data name="ImagePickerPinnedReference" xml:space="preserve">
+    <value>Angeheftetes Image</value>
+  </data>
+  <data name="ImagePickerPinName" xml:space="preserve">
+    <value>{0} anheften</value>
+  </data>
+  <data name="ImagePickerUnpinName" xml:space="preserve">
+    <value>Anheftung von {0} aufheben</value>
+  </data>
+  <data name="ImagePickerPinFull" xml:space="preserve">
+    <value>Sie können 50 Images anheften. Heben Sie eine Anheftung auf, um ein weiteres anzuheften.</value>
+  </data>
+  <data name="ImagePickerPinNotSaved" xml:space="preserve">
+    <value>PodWin speichert nichts, bis Sie eine neue Liste beginnen.</value>
+  </data>
+  <data name="ImagePickerRowPinned" xml:space="preserve">
+    <value>angeheftet</value>
+  </data>
+  <data name="ImagePickerRowChosen" xml:space="preserve">
+    <value>ausgewählt</value>
+  </data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve">
+    <value>Keine Images entsprechen Ihrem Filter.</value>
+  </data>
+  <data name="ImagePickerResultCount" xml:space="preserve">
+    <value>Angezeigte Images: {0}</value>
+  </data>
+  <data name="ImagePickerCatalogUnavailable" xml:space="preserve">
+    <value>PodWin kann die Liste der Starter-Images nicht lesen. Sie können trotzdem eine Referenz eingeben: Wählen Sie unter „Quelle“ die Option „Referenz eingeben“.</value>
+  </data>
+  <data name="ImagePickerListsUnreadable" xml:space="preserve">
+    <value>PodWin konnte Ihre zuletzt verwendeten und angehefteten Images nicht lesen. Es speichert nichts, bis Sie dieses Dialogfeld erneut öffnen oder eine neue Liste beginnen.</value>
+  </data>
+  <data name="ImagePickerListsDamaged" xml:space="preserve">
+    <value>PodWin kann Ihre zuletzt verwendeten und angehefteten Images nicht lesen, weil die Datei beschädigt ist. Es lässt die Datei unverändert und speichert nichts, bis Sie eine neue Liste beginnen.</value>
+  </data>
+  <data name="ImagePickerListsNewerVersion" xml:space="preserve">
+    <value>Eine neuere Version von PodWin hat Ihre zuletzt verwendeten und angehefteten Images gespeichert. Diese Version lässt die Datei unverändert und speichert nichts, bis Sie eine neue Liste beginnen.</value>
+  </data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve">
+    <value>PodWin konnte Ihre zuletzt verwendeten und angehefteten Images nicht speichern. Sie bleiben erhalten, bis Sie PodWin schließen.</value>
+  </data>
+  <data name="ImagePickerListsStartFailed" xml:space="preserve">
+    <value>PodWin konnte keine neue Liste beginnen. Versuchen Sie es erneut.</value>
+  </data>
+  <data name="ImagePickerChosenLine" xml:space="preserve">
+    <value>Abzurufendes Image: {0}</value>
+  </data>
+  <data name="ImagePickerReasonChoose" xml:space="preserve">
+    <value>Wählen Sie ein Image aus, um fortzufahren.</value>
+  </data>
+  <data name="ImagePickerReasonEnter" xml:space="preserve">
+    <value>Geben Sie eine Imagereferenz ein, um fortzufahren.</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>Browserstart anfordern...</value>

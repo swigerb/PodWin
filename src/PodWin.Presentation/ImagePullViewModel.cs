@@ -8,13 +8,26 @@ namespace PodWin.Presentation;
 // What is wrong with the reference typed into the pull dialog, before any consent is requested.
 public enum ImagePullDraftIssue { None, InvalidReference }
 
-public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBannerViewModel outcome) : ObservableObject
+/// <summary>
+/// What the pull dialog knows about the reference that it fills in, so the exact-reference review can repeat it. It applies
+/// to that exact reference and to no other.
+/// </summary>
+public sealed record ChosenImageFacts(string Reference, string? ArchitectureNotice);
+
+public sealed partial class ImagePullViewModel(
+    IUiStrings strings, OutcomeBannerViewModel outcome, ImageShortListsKeeper? shortLists = null) : ObservableObject
 {
     private CancellationTokenSource? cancellation;
     private ImagePullProgress? latestProgress;
 
     [ObservableProperty]
     public partial string Reference { get; set; } = "";
+
+    /// <summary>
+    /// Notes of the picker about <see cref="Reference"/>. The review shows them, so a person who typed or chose an image
+    /// that has no build for this PC hears that once more before anything downloads. The dialog is closed by then.
+    /// </summary>
+    public ChosenImageFacts? ChosenFacts { get; set; }
 
     [ObservableProperty]
     public partial bool AllTags { get; set; }
@@ -96,9 +109,15 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
     public string ConfirmButton => strings.GetString("ImagePullConfirmButton");
     public string CancelButton => strings.GetString("ImagePullCancelButton");
 
-    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target) =>
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
+    public string ConfirmationMessage(ImagePullRequest request, RuntimeSession target)
+    {
+        var message = string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullConfirmationMessage"),
             request.Reference, target.Name);
+        return ChosenFacts is { ArchitectureNotice: { Length: > 0 } notice } facts &&
+            string.Equals(facts.Reference, request.Reference, StringComparison.Ordinal)
+            ? message + "\n\n" + notice
+            : message;
+    }
 
     public async Task RunAsync(
         RuntimeSession target,
@@ -116,6 +135,9 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         IsCancelRequested = false;
         IsPulling = true;
         Status = strings.GetString("ImagePullStarting");
+        // The reference that was confirmed, whatever the text box holds when the pull ends.
+        var pulledReference = Reference;
+        var finished = false;
         // Callbacks only replace one slot. The UI samples it, avoiding an unbounded
         // dispatcher queue if the native SDK reports progress faster than rendering.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
@@ -124,6 +146,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         {
             await operation(progress, source.Token);
             source.Token.ThrowIfCancellationRequested();
+            finished = true;
             report = new(OperationResult.Succeeded, strings.GetString("ImagePullOutcomeSucceededTitle"));
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
@@ -146,6 +169,9 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         }
         // The pull never reads the list on its own, so the result asks for that read.
         outcome.Show(report, target);
+        // Only a pull that WSLc reported as finished is remembered. A canceled or failed one is not.
+        if (finished && shortLists is not null)
+            _ = shortLists.RecordPulledAsync(pulledReference, CancellationToken.None);
     }
 
     private OperationReport FailureReport(Exception failure)

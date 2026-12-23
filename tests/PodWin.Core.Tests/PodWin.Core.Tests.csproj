@@ -97,6 +97,8 @@
     <Compile Include="..\..\src\PodWin.App\SessionLifecycleViewModel.cs" Link="SessionLifecycleViewModel.cs" />
     <Compile Include="..\..\src\PodWin.App\SessionLaunchFlowViewModel.cs" Link="SessionLaunchFlowViewModel.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServices.Sessions.cs" Link="AppServices.Sessions.cs" />
+    <Compile Include="..\..\src\PodWin.App\AppServices.ImagePicker.cs" Link="AppServices.ImagePicker.cs" />
+    <Compile Include="..\..\src\PodWin.App\NativeSmokeImagePicker.cs" Link="NativeSmokeImagePicker.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServiceLifetime.cs" Link="AppServiceLifetime.cs" />
     <Compile Include="..\..\src\PodWin.App\WindowCloseCoordinator.cs" Link="WindowCloseCoordinator.cs" />
     <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs;..\..\src\PodWin.App\DirectUpdates\UpdateManifest.cs;..\..\src\PodWin.App\DirectUpdates\UpdateTrustRoot.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateFeed.cs;..\..\src\PodWin.App\DirectUpdates\NativeSmokeUpdateBackend.cs"

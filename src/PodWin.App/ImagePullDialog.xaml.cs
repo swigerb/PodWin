@@ -1,29 +1,95 @@
+using System.ComponentModel;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using PodWin.Presentation;
+using Windows.UI.ViewManagement;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace PodWin.App;
 
-// Collects the image reference only. Reviewing never starts a pull: the page then asks the shell
-// for the separate, safe-default consent dialog, which stays the only place a pull is authorized.
+// Chooses a reference and fills it in. Reviewing never starts a pull: the page then asks the shell for the separate,
+// safe-default consent dialog, which stays the only place a pull is authorized.
 public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 {
-    public ImagePullDialog(ImagePullViewModel viewModel)
+    // The template of a content dialog stops at this height, whatever the window allows. DialogViewport knows it too.
+    private const double templateMaxHeight = 756;
+    private static readonly TimeSpan typingPause = TimeSpan.FromMilliseconds(700);
+
+    private readonly UISettings uiSettings = new();
+    private readonly DispatcherQueueTimer announceTimer;
+    private readonly double bodyAllowance;
+    private string announcedReview;
+    private string announcedResult;
+    private XamlRoot? observedRoot;
+    private bool disposed;
+
+    public ImagePullDialog(ImagePullViewModel viewModel, ImagePickerViewModel picker)
     {
         ViewModel = viewModel;
+        Picker = picker;
         InitializeComponent();
         Bindings.Update();
+        bodyAllowance = DialogBody.MaxHeight;
+        announcedReview = picker.ReviewAnnouncement;
+        announcedResult = picker.ResultAnnouncement;
+        announceTimer = DispatcherQueue.CreateTimer();
+        announceTimer.Interval = typingPause;
+        announceTimer.IsRepeating = false;
+        announceTimer.Tick += AnnounceTimer_Tick;
+        Picker.PropertyChanged += Picker_PropertyChanged;
+        Picker.RowChanged += Picker_RowChanged;
     }
 
     public ImagePullViewModel ViewModel { get; }
+    public ImagePickerViewModel Picker { get; }
     public bool OpenSessionControlsRequested { get; private set; }
 
     // True only when the user chose Review pull with a reference that passed the same validation the
     // shell applies. Closing, Escape and any refused attempt leave it false.
     public bool Accepted { get; private set; }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public static Visibility VisibleWithText(string text) =>
+        text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+    // A blocked row stays readable, so the person can see that it is there and why they can't choose it.
+    public static double RowOpacity(bool blocked) => blocked ? 0.6 : 1;
+
+    public static string PinGlyph(bool pinned) => pinned ? "\uE77A" : "\uE718";
+
+    public ValueTask DisposeAsync()
+    {
+        if (disposed)
+            return ValueTask.CompletedTask;
+        disposed = true;
+        Detach();
+        announceTimer.Stop();
+        announceTimer.Tick -= AnnounceTimer_Tick;
+        Picker.PropertyChanged -= Picker_PropertyChanged;
+        Picker.RowChanged -= Picker_RowChanged;
+        Picker.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    // Sizes the body to the window before the dialog shows and again when the window or the text size changes, so the line
+    // above the buttons stays in view: DialogViewport does the same for the detail dialogs. Safe starters keeps one height
+    // while the filter changes the list; a typed reference needs only what it takes.
+    internal void FitToWindow()
+    {
+        if (disposed || XamlRoot is not { } root)
+            return;
+        var scale = uiSettings.TextScaleFactor;
+        var (_, bounds) = DialogBodyLayout.Bounds(root.Size.Height, scale);
+        var max = Math.Max(0, Math.Min(Math.Min(bounds, bodyAllowance), templateMaxHeight - DialogBodyLayout.ChromeAllowance(scale)));
+        var min = ViewModel.HasRunningOwner && Picker.IsStartersVisible ? max : 0;
+        if (Math.Abs(DialogBody.MaxHeight - max) > 0.0001)
+            DialogBody.MaxHeight = max;
+        if (Math.Abs(DialogBody.MinHeight - min) > 0.0001)
+            DialogBody.MinHeight = min;
+    }
 
     private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
@@ -33,28 +99,68 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             AutomationProperties.SetAutomationId(primary, "ImagePullStart");
             primary.Visibility = ViewModel.HasRunningOwner ? Visibility.Visible : Visibility.Collapsed;
         }
-        if (ReferenceBox.IsEnabled && ViewModel.HasRunningOwner)
+        if (observedRoot is null && XamlRoot is { } root)
+        {
+            observedRoot = root;
+            root.Changed += XamlRoot_Changed;
+            uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
+        }
+        FitToWindow();
+        FocusFirstControl();
+        AnnounceOpeningNotices();
+    }
+
+    private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args)
+    {
+        Detach();
+        announceTimer.Stop();
+    }
+
+    private void Detach()
+    {
+        if (observedRoot is null)
+            return;
+        observedRoot.Changed -= XamlRoot_Changed;
+        uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
+        observedRoot = null;
+    }
+
+    private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => FitToWindow();
+
+    private void TextScaleFactor_Changed(UISettings sender, object args) => DispatcherQueue.TryEnqueue(FitToWindow);
+
+    private void FocusFirstControl()
+    {
+        if (!ViewModel.HasRunningOwner)
+            return;
+        if (!Picker.IsDirectVisible)
+            FilterBox.Focus(FocusState.Programmatic);
+        else if (ReferenceBox.IsEnabled)
         {
             ReferenceBox.Focus(FocusState.Programmatic);
             ReferenceBox.SelectAll();
         }
     }
 
+    // What the dialog says when it opens that the person needs to hear once: a catalog or a list that can't be used.
+    private void AnnounceOpeningNotices()
+    {
+        var notices = new[] { Picker.CatalogMessage, Picker.ListsNotice }.Where(notice => notice.Length > 0).ToArray();
+        if (notices.Length > 0 && ViewModel.HasRunningOwner)
+            Announce(string.Join(' ', notices), "ImagePickerNotice");
+    }
+
     private void Dialog_PrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        var issue = ViewModel.CheckDraft();
-        if (issue != ImagePullDraftIssue.None || !ViewModel.CanPull)
+        // Review is off until the reference is valid, so this only guards a click that raced a change. The line above the
+        // buttons says why. Nothing is dispatched from here.
+        if (ViewModel.CheckDraft() != ImagePullDraftIssue.None || !Picker.CanReview)
         {
-            // Keep the dialog open and explain the problem next to the field; never dispatch.
             args.Cancel = true;
-            if (issue != ImagePullDraftIssue.None)
-                ShowIssue(issue);
             return;
         }
         Accepted = true;
     }
-
-    private void Reference_TextChanged(object sender, TextChangedEventArgs args) => ValidationNotice.IsOpen = false;
 
     private void OpenSessionControls_Click(object sender, RoutedEventArgs args)
     {
@@ -63,10 +169,182 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         Hide();
     }
 
-    private void ShowIssue(ImagePullDraftIssue issue)
+    private void Picker_PropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        ValidationNotice.Message = ViewModel.DraftIssueMessage(issue);
-        ValidationNotice.IsOpen = true;
-        ReferenceBox.Focus(FocusState.Programmatic);
+        switch (args.PropertyName)
+        {
+            case nameof(ImagePickerViewModel.ReviewAnnouncement):
+            case nameof(ImagePickerViewModel.ResultAnnouncement):
+                // Every change restarts the wait, so typing is announced once, after it stops.
+                announceTimer.Stop();
+                announceTimer.Start();
+                break;
+            case nameof(ImagePickerViewModel.ListsNotice):
+                if (Picker.HasListsNotice)
+                    Announce(Picker.ListsNotice, "ImagePickerNotice");
+                break;
+            case nameof(ImagePickerViewModel.SourceIndex):
+                FitToWindow();
+                break;
+        }
     }
+
+    private void AnnounceTimer_Tick(DispatcherQueueTimer sender, object args) => AnnounceChanges();
+
+    private void AnnounceNow()
+    {
+        announceTimer.Stop();
+        AnnounceChanges();
+    }
+
+    private void AnnounceChanges()
+    {
+        var parts = new List<string>(2);
+        if (!string.Equals(Picker.ResultAnnouncement, announcedResult, StringComparison.Ordinal))
+        {
+            announcedResult = Picker.ResultAnnouncement;
+            if (announcedResult.Length > 0)
+                parts.Add(announcedResult);
+        }
+        if (!string.Equals(Picker.ReviewAnnouncement, announcedReview, StringComparison.Ordinal))
+        {
+            announcedReview = Picker.ReviewAnnouncement;
+            if (announcedReview.Length > 0)
+                parts.Add(announcedReview);
+        }
+        if (parts.Count > 0)
+            Announce(string.Join(' ', parts), "ImagePickerStatus");
+    }
+
+    private void Announce(string text, string activityId)
+    {
+        var peer = FrameworkElementAutomationPeer.FromElement(ReviewLine)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(ReviewLine);
+        peer?.RaiseNotificationEvent(
+            AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent, text, activityId);
+    }
+
+    private void Picker_RowChanged(object? sender, ImagePickerRow row)
+    {
+        if (StarterList.ContainerFromItem(row) is { } container)
+            ApplyRowAutomation(container, row);
+    }
+
+    private void StarterList_ContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (disposed)
+            return;
+        if (args.InRecycleQueue || args.Item is not ImagePickerRow row)
+        {
+            AutomationProperties.SetName(args.ItemContainer, "");
+            AutomationProperties.SetAutomationId(args.ItemContainer, "");
+            AutomationProperties.SetFullDescription(args.ItemContainer, "");
+            return;
+        }
+        ApplyRowAutomation(args.ItemContainer, row);
+    }
+
+    // The container is what a screen reader reads, so it carries the name, the identifier and the longer description.
+    private static void ApplyRowAutomation(DependencyObject container, ImagePickerRow row)
+    {
+        AutomationProperties.SetName(container, row.AccessibleName);
+        AutomationProperties.SetAutomationId(container, row.AutomationId);
+        AutomationProperties.SetFullDescription(container, row.Description);
+    }
+
+    private void StarterList_ItemClick(object sender, ItemClickEventArgs args)
+    {
+        if (args.ClickedItem is ImagePickerRow row)
+            ChooseRow(row);
+    }
+
+    // Enter on a row chooses it and nothing else. Handled here, the dialog's default button never sees it.
+    private void StarterList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerRow row })
+            return;
+        args.Handled = true;
+        ChooseRow(row);
+    }
+
+    private void ChooseRow(ImagePickerRow row)
+    {
+        if (Picker.Choose(row))
+            AnnounceNow();
+        else
+            Announce(Picker.BlockedReason(row), "ImagePickerBlocked");
+    }
+
+    private async void Pin_Click(object sender, RoutedEventArgs args)
+    {
+        if (sender is not Button { Tag: ImagePickerRow row } button)
+            return;
+        var keyboard = button.FocusState != FocusState.Unfocused;
+        await Picker.TogglePinAsync(row);
+        // A list that was rebuilt took the focus with it.
+        if (keyboard)
+            RestoreFocusAfterListChange(row.Key);
+    }
+
+    private void RestoreFocusAfterListChange(string key)
+    {
+        StarterList.UpdateLayout();
+        var row = Picker.Rows.FirstOrDefault(candidate => candidate.Key == key);
+        if (row is not null && StarterList.ContainerFromItem(row) is { } container &&
+            FocusManager.FindLastFocusableElement(container) is Control pin && pin.Focus(FocusState.Keyboard))
+            return;
+        if (!Picker.HasRows || !FocusFirstRow())
+            FilterBox.Focus(FocusState.Programmatic);
+    }
+
+    private bool FocusFirstRow() => StarterList.ContainerFromIndex(0) is Control first && first.Focus(FocusState.Keyboard);
+
+    private void Filter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        switch (args.Key)
+        {
+            // The filter chooses nothing, and Enter must not reach the dialog's default button.
+            case VirtualKey.Enter:
+                args.Handled = true;
+                break;
+            case VirtualKey.Down when Picker.HasRows:
+                args.Handled = FocusFirstRow();
+                break;
+        }
+    }
+
+    private void Pill_Checked(object sender, RoutedEventArgs args)
+    {
+        if (sender is FrameworkElement { Tag: ImagePickerPill pill })
+            Picker.SelectPill(pill);
+    }
+
+    // The pills are one group: the arrow keys move to the next pill and choose it, as they do between radio buttons.
+    private void Pills_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (args.OriginalSource is not FrameworkElement { Tag: ImagePickerPill current })
+            return;
+        var pills = Picker.Pills;
+        var index = pills.IndexOf(current);
+        int? target = args.Key switch
+        {
+            VirtualKey.Left or VirtualKey.Up => index - 1,
+            VirtualKey.Right or VirtualKey.Down => index + 1,
+            VirtualKey.Home => 0,
+            VirtualKey.End => pills.Count - 1,
+            _ => null
+        };
+        if (target is not { } next)
+            return;
+        args.Handled = true;
+        next = Math.Clamp(next, 0, pills.Count - 1);
+        if (next == index)
+            return;
+        Picker.SelectPill(pills[next]);
+        if (PillList.ContainerFromItem(pills[next]) is { } container &&
+            FocusManager.FindFirstFocusableElement(container) is Control pill)
+            pill.Focus(FocusState.Keyboard);
+    }
+
+    private async void StartNewList_Click(object sender, RoutedEventArgs args) => await Picker.StartNewListAsync();
 }

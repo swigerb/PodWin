@@ -68,6 +68,7 @@
     <Compile Remove="StoreStartup\NativeSmokeStartupTask.cs" />
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
+    <Compile Remove="NativeSmokeImagePicker.cs" />
   </ItemGroup>
   <PropertyGroup>
     <DefaultItemExcludes>$(DefaultItemExcludes);Strings\qps-ploc\**;Strings\**\*.resw</DefaultItemExcludes>

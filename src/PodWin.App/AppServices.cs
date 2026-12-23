@@ -136,6 +136,7 @@ internal static partial class AppServices
         });
 #endif
         services.AddSessionServices();
+        services.AddImagePickerServices(storagePaths);
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(
             provider.GetRequiredService<OwnedSessionService>(), WslcExecutable,
             provider.GetRequiredService<IRuntimePrerequisites>()));
