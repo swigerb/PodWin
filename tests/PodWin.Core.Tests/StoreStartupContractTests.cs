@@ -28,7 +28,7 @@ public sealed class StoreStartupContractTests
     private static readonly string[] expectedSources =
     [
         "LaunchAtSignInSection.xaml", "LaunchAtSignInSection.xaml.cs", "LaunchAtSignInViewModel.cs",
-        "StartupTaskService.cs", "WindowsStartupTask.cs"
+        "NativeSmokeStartupTask.cs", "StartupTaskService.cs", "WindowsStartupTask.cs"
     ];
 
     [Fact]
@@ -76,13 +76,11 @@ public sealed class StoreStartupContractTests
     public void DirectBuildsRemoveTheStoreOnlySources(string folder)
     {
         var project = XDocument.Parse(Read("Contracts", "PodWin.App.csproj")).Root!;
-        var removals = project.Elements("ItemGroup")
-            .Where(group => group.Elements().Any(item =>
-                ((string?)item.Attribute("Remove"))?.StartsWith(folder + @"\", StringComparison.Ordinal) == true))
-            .ToList();
+        var direct = Assert.Single(project.Elements("ItemGroup"),
+            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Direct'" &&
+                group.Elements("Compile").Any(item =>
+                    ((string?)item.Attribute("Remove"))?.StartsWith(folder + @"\", StringComparison.Ordinal) == true));
 
-        var direct = Assert.Single(removals);
-        Assert.Equal("'$(PodWinChannel)' == 'Direct'", (string?)direct.Attribute("Condition"));
         Assert.Contains(direct.Elements("Compile"), item => (string?)item.Attribute("Remove") == folder + @"\**\*.cs");
         Assert.Contains(direct.Elements("Page"), item => (string?)item.Attribute("Remove") == folder + @"\**\*.xaml");
     }

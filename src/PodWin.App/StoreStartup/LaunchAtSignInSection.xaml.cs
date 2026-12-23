@@ -10,12 +10,19 @@ public sealed partial class LaunchAtSignInSection : UserControl
 
     public LaunchAtSignInSection(IUiStrings strings)
     {
-        ViewModel = new LaunchAtSignInViewModel(
-            strings, new StartupTaskService(new WindowsStartupTaskSource()), new LaunchAtSignInDialog(this, strings));
+        ViewModel = new LaunchAtSignInViewModel(strings, CreateService(), new LaunchAtSignInDialog(this, strings));
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
+
+    // The UI smoke build has no package identity and must not read or change the test user's startup setting.
+    private static StartupTaskService CreateService() =>
+#if PODWIN_UI_SMOKE
+        new(new NativeSmokeStartupTaskSource());
+#else
+        new(new WindowsStartupTaskSource());
+#endif
 
     // The Settings page is cached, so the Windows setting is read again each time it is shown. The view model ties the
     // read to this visit; Unloaded ends the visit, which cancels the read.

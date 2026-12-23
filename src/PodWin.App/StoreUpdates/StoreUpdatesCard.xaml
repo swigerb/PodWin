@@ -3,8 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Border Style="{StaticResource PodWinCardStyle}">
         <StackPanel>
-            <TextBlock x:Uid="StoreUpdatesHeader" Style="{StaticResource PodWinSettingsHeaderStyle}" />
-            <TextBlock x:Uid="StoreUpdatesDescription" Style="{StaticResource PodWinCaptionStyle}" />
+            <TextBlock x:Uid="StoreUpdatesHeader" Style="{StaticResource PodWinSettingsHeaderStyle}"
+                       AutomationProperties.AutomationId="StoreUpdatesHeader" />
+            <TextBlock x:Uid="StoreUpdatesDescription" Style="{StaticResource PodWinCaptionStyle}"
+                       AutomationProperties.AutomationId="StoreUpdatesDescription" />
         </StackPanel>
     </Border>
 </UserControl>

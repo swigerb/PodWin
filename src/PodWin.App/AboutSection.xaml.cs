@@ -158,23 +158,8 @@ internal static class AboutViewModelFactory
         IClipboardTextWriter clipboard)
     {
 #if PODWIN_STORE
-        string? packageVersion;
-        try
-        {
-            var version = Windows.ApplicationModel.Package.Current.Id.Version;
-            packageVersion = AboutVersionFormatter.FromPackageVersion(
-                version.Major, version.Minor, version.Build, version.Revision);
-        }
-        catch (InvalidOperationException)
-        {
-            packageVersion = null;
-        }
-        catch (COMException)
-        {
-            packageVersion = null;
-        }
         return new AboutViewModel(
-            strings, launcher, AboutVersionChannel.Store, null, packageVersion, clipboard);
+            strings, launcher, AboutVersionChannel.Store, null, StorePackage.Version(), clipboard);
 #else
         var informationalVersion = typeof(AboutSection).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

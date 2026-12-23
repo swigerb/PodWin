@@ -28,11 +28,17 @@
     <DefineConstants>$(DefineConstants);PODWIN_DIRECT</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PodWinChannel)' == 'Store'">
+    <DefineConstants>$(DefineConstants);PODWIN_STORE</DefineConstants>
+  </PropertyGroup>
+  <!-- The Store UI smoke build compiles the Store channel but is never packaged or signed. -->
+  <PropertyGroup Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' == 'NativeSmoke'">
+    <WindowsPackageType>None</WindowsPackageType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke'">
     <WindowsPackageType>MSIX</WindowsPackageType>
     <Platform Condition="'$(RuntimeIdentifier)' == 'win-x64'">x64</Platform>
     <Platform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">arm64</Platform>
     <AppxAddDefaultTargetDeviceFamilyItem>false</AppxAddDefaultTargetDeviceFamilyItem>
-    <DefineConstants>$(DefineConstants);PODWIN_STORE</DefineConstants>
     <PublishMcpSidecar>true</PublishMcpSidecar>
     <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
     <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
@@ -42,7 +48,7 @@
     <AppxGenerateTestArtifacts>false</AppxGenerateTestArtifacts>
     <AppxPackageDir>$(MSBuildThisFileDirectory)..\..\artifacts\store\$(RuntimeIdentifier)\</AppxPackageDir>
   </PropertyGroup>
-  <ItemGroup Condition="'$(PodWinChannel)' == 'Store'">
+  <ItemGroup Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke'">
     <TargetDeviceFamily Include="Windows.Desktop">
       <TargetPlatformMinVersion>10.0.26100.0</TargetPlatformMinVersion>
       <TargetPlatformVersion>10.0.26300.0</TargetPlatformVersion>
@@ -58,6 +64,8 @@
     <Compile Remove="NativeSmokeSandboxServices.cs" />
     <Compile Remove="NativeSmokeSdkPrerequisiteProbe.cs" />
     <Compile Remove="DirectStartup\NativeSmokeStartup.cs" />
+    <Compile Remove="DirectUpdates\NativeSmokeUpdateBackend.cs" />
+    <Compile Remove="StoreStartup\NativeSmokeStartupTask.cs" />
     <Compile Remove="NativeSmokePseudoLocale.cs" />
     <Compile Remove="NativeSmokeCrashPreview.cs" />
   </ItemGroup>
@@ -70,6 +78,7 @@
   <ItemGroup Condition="'$(Configuration)' == 'NativeSmoke'">
     <Compile Remove="PrivateSessionStorage.cs;PrivateStorageRepairer.cs;SdkSessionOwnerFactory.cs;SdkPrerequisiteProbe.cs;DirectUpdates\VelopackUpdateBackend.cs;DirectUpdates\VerifiedUpdateSource.cs;DirectUpdates\VerifiedUpdateManager.cs" />
     <Compile Remove="SdkOrdinaryContainerRunner.cs" />
+    <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
     <Compile Include="AgentSandboxes\WinUiSandboxConsent.cs" />
@@ -110,6 +119,7 @@
     <Page Remove="DirectUpdates\**\*.xaml" />
     <Page Remove="DirectStartup\**\*.xaml" />
     <Content Include="..\..\assets\branding\msix\*.png"
+             Condition="'$(Configuration)' != 'NativeSmoke'"
              Link="Assets\%(Filename)%(Extension)"
              TargetPath="Assets\%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest"
@@ -141,29 +151,35 @@
     <Error Condition="'$(PodWinChannel)' == 'Direct' and
                        '$(PodWinUpdatePublicKeysIsValid)' != 'True'"
            Text="PodWinUpdatePublicKeys must be a comma-separated list of 1-4 base64 SubjectPublicKeyInfo keys." />
-    <Error Condition="'$(Configuration)' == 'NativeSmoke' and '$(PodWinChannel)' != 'Direct'"
-           Text="NativeSmoke is test-only and cannot produce Store packages." />
+    <Error Condition="'$(Configuration)' == 'NativeSmoke' and
+                       ('$(WindowsPackageType)' != 'None' or '$(GenerateAppxPackageOnBuild)' == 'true' or
+                        '$(AppxPackageSigningEnabled)' == 'true' or '$(GenerateTemporaryStoreCertificate)' == 'true' or
+                        '$(PublishMcpSidecar)' == 'true' or '$(PackageCertificateKeyFile)' != '' or
+                        '$(PackageCertificateThumbprint)' != '')"
+           Text="NativeSmoke is test-only and cannot package or sign anything: it must stay unpackaged (WindowsPackageType=None) with no MSIX, signature, or MCP sidecar." />
     <Error Condition="'$(PodWinChannel)' != 'Direct' and '$(PodWinChannel)' != 'Store'"
            Text="PodWinChannel must be Direct (default) or Store." />
-    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(AppxPackageSigningEnabled)' != 'false'"
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke' and
+                       '$(AppxPackageSigningEnabled)' != 'false'"
            Text="The Store configuration builds unsigned packages only; Microsoft signs them after certification." />
-    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(GenerateTemporaryStoreCertificate)' != 'false'"
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke' and
+                       '$(GenerateTemporaryStoreCertificate)' != 'false'"
            Text="Temporary certificate generation is not supported by the unsigned Store configuration." />
-    <Error Condition="'$(PodWinChannel)' == 'Store' and
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke' and
                        '$(RuntimeIdentifier)' != 'win-x64' and '$(RuntimeIdentifier)' != 'win-arm64'"
            Text="Store packaging requires RuntimeIdentifier win-x64 or win-arm64." />
-    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(RuntimeIdentifier)' == 'win-x64' and
-                       '$(Platform)' != 'x64'"
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke' and
+                       '$(RuntimeIdentifier)' == 'win-x64' and '$(Platform)' != 'x64'"
            Text="Store packaging for win-x64 must set Platform=x64 so ProcessorArchitecture is never Neutral." />
-    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(RuntimeIdentifier)' == 'win-arm64' and
-                       '$(Platform)' != 'arm64'"
+    <Error Condition="'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke' and
+                       '$(RuntimeIdentifier)' == 'win-arm64' and '$(Platform)' != 'arm64'"
            Text="Store packaging for win-arm64 must set Platform=arm64 so ProcessorArchitecture is never Neutral." />
   </Target>
-  <Target Name="VerifyPodWinPublishResources" AfterTargets="Publish" Condition="'$(PodWinChannel)' == 'Direct'">
+  <Target Name="VerifyPodWinPublishResources" AfterTargets="Publish" Condition="'$(PodWinChannel)' == 'Direct' or '$(Configuration)' == 'NativeSmoke'">
     <Error Condition="!Exists('$(PublishDir)docs\user-guide.rst')"
            Text="PodWin publish is missing its packaged user guide." />
     <Error Condition="!Exists('$(PublishDir)PodWin.pri')"
-           Text="PodWin publish is missing its WinUI resource index. EnableMsixTooling must remain enabled even for the unpackaged direct build." />
+           Text="PodWin publish is missing its WinUI resource index. EnableMsixTooling must remain enabled even for unpackaged builds." />
     <Error Condition="!Exists('$(PublishDir)Assets\PodWin.ico') or !Exists('$(PublishDir)Assets\TitleBarIcon.scale-100.png')"
            Text="PodWin publish is missing its window or title bar branding assets." />
     <Error Condition="!Exists('$(PublishDir)Assets\THIRD_PARTY_NOTICES.txt') or

@@ -369,6 +369,7 @@
             <NavigationView.PaneFooter>
                 <StackPanel x:Name="PaneFooterContent" Margin="16" Spacing="{StaticResource PodWinSpaceCompact}" Visibility="Collapsed">
                     <TextBlock x:Name="PaneFooterContext" x:Uid="ShellPaneFooterFree" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="PaneFooterContext"
                                Style="{StaticResource PodWinCaptionStyle}" />
                 </StackPanel>
             </NavigationView.PaneFooter>

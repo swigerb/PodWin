@@ -680,14 +680,17 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var project = System.Xml.Linq.XDocument.Load(Path.Combine(
             AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj"));
-        foreach (var fake in new[] { "NativeSmokeRuntime.cs", "NativeSmokeSandboxServices.cs", "NativeSmokePseudoLocale.cs", @"DirectStartup\NativeSmokeStartup.cs" })
+        foreach (var fake in new[]
+        {
+            "NativeSmokeRuntime.cs", "NativeSmokeSandboxServices.cs", "NativeSmokePseudoLocale.cs",
+            @"DirectStartup\NativeSmokeStartup.cs", @"DirectUpdates\NativeSmokeUpdateBackend.cs",
+            @"StoreStartup\NativeSmokeStartupTask.cs"
+        })
         {
             var exclusion = Assert.Single(project.Descendants("Compile"),
                 element => (string?)element.Attribute("Remove") == fake);
             Assert.Equal("'$(Configuration)' != 'NativeSmoke'", (string?)exclusion.Parent!.Attribute("Condition"));
         }
-        Assert.Contains(project.Descendants("Error"), element => (string?)element.Attribute("Condition") ==
-            "'$(Configuration)' == 'NativeSmoke' and '$(PodWinChannel)' != 'Direct'");
     }
 
     [Fact]

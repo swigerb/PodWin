@@ -7,6 +7,8 @@ namespace PodWin.Core.Tests;
 public sealed class StoreManifestAssetContractTests
 {
     private const int maxPackageImageBytes = 204_800;
+    private const string storePackagingCondition =
+        "'$(PodWinChannel)' == 'Store' and '$(Configuration)' != 'NativeSmoke'";
 
     private static readonly XNamespace foundation = "http://schemas.microsoft.com/appx/manifest/foundation/windows10";
     private static readonly XNamespace uap = "http://schemas.microsoft.com/appx/manifest/uap/windows10";
@@ -120,10 +122,10 @@ public sealed class StoreManifestAssetContractTests
             group => group.Descendants("TargetPlatformMinVersion").Any() && group.Attribute("Condition") is null);
         Assert.Equal("10.0.22621.0", direct.Element("TargetPlatformMinVersion")!.Value);
         var store = Assert.Single(project.Elements("PropertyGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'");
+            group => (string?)group.Attribute("Condition") == storePackagingCondition);
         Assert.Equal("false", store.Element("AppxAddDefaultTargetDeviceFamilyItem")!.Value);
         var family = Assert.Single(project.Elements("ItemGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'" &&
+            group => (string?)group.Attribute("Condition") == storePackagingCondition &&
                 group.Element("TargetDeviceFamily") is not null)
             .Element("TargetDeviceFamily")!;
         Assert.Equal("Windows.Desktop", (string?)family.Attribute("Include"));
@@ -139,7 +141,8 @@ public sealed class StoreManifestAssetContractTests
     {
         var project = XDocument.Load(Path.Combine(AppContext.BaseDirectory, "Contracts", "PodWin.App.csproj")).Root!;
         var store = Assert.Single(project.Elements("PropertyGroup"),
-            group => (string?)group.Attribute("Condition") == "'$(PodWinChannel)' == 'Store'");
+            group => (string?)group.Attribute("Condition") == storePackagingCondition &&
+                group.Elements("Platform").Any());
         Assert.Equal(
             ["arm64", "x64"],
             store.Elements("Platform")

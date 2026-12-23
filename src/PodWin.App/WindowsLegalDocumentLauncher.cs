@@ -13,7 +13,7 @@ internal sealed class WindowsLegalDocumentLauncher : ILegalDocumentLauncher
         try
         {
 #if PODWIN_STORE
-            var installationDirectory = Windows.ApplicationModel.Package.Current.InstalledLocation.Path;
+            var installationDirectory = StorePackage.InstallationDirectory();
 #else
             var installationDirectory = AppContext.BaseDirectory;
 #endif

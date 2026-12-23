@@ -129,7 +129,8 @@ internal sealed class NativeSmokeSandboxSlot
 }
 
 // Excluded from every configuration except NativeSmoke; arguments only select fake scenarios.
-internal sealed class NativeSmokeRuntime(
+// The Direct-only update feed fake is the other part of this class, in DirectUpdates\NativeSmokeUpdateBackend.cs.
+internal sealed partial class NativeSmokeRuntime(
     bool prerequisiteRetry = false, NativeSmokeOwnedScenario ownedScenario = NativeSmokeOwnedScenario.Refuse,
     bool largeInventory = false, bool volumesScenario = false, bool offscreenPlacement = false,
     bool longSessionName = false, bool consentPreview = false,
@@ -146,7 +147,7 @@ internal sealed class NativeSmokeRuntime(
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
-    DirectUpdates.IUpdateBackend, IPrivateStorageRepairer, IClipboardTextWriter
+    IPrivateStorageRepairer, IClipboardTextWriter
 {
     public Task<PrivateStorageRepairResult> RepairAsync(
         string path, CancellationToken cancellationToken) =>
@@ -255,13 +256,20 @@ internal sealed class NativeSmokeRuntime(
     }
 
     internal static SessionCreationRequest OwnedRequest { get; } = new("PodWin", 2, 2048);
+    // The channel this build compiles. The test project has no channel symbol and keeps the Direct fixture.
+#if PODWIN_STORE
+    internal const RuntimeChannel BuildChannel = RuntimeChannel.Store;
+#else
+    internal const RuntimeChannel BuildChannel = RuntimeChannel.Direct;
+#endif
     // A saved window on a monitor that no longer exists, far outside every virtual-screen coordinate.
     internal static WindowPlacement OffscreenPlacement { get; } = new(1, 20000, 15000, 1200, 800, false,
         new(@"\\.\DISPLAY99", 0, 0, 1920, 1040, 1.0));
     private static readonly JsonSerializerOptions agentConfigJsonOptions = new() { WriteIndented = true };
     internal static readonly TimeSpan OwnedSessionTerminationConfirmationTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan lateTerminationMargin = TimeSpan.FromSeconds(15);
-    internal static NativeSmokeRuntime Instance { get; } = FromArguments(Environment.GetCommandLineArgs());
+    internal static NativeSmokeRuntime Instance { get; } =
+        FromArguments(Environment.GetCommandLineArgs(), channel: BuildChannel);
     private readonly Lock gate = new();
     private readonly List<string> trace = [];
     private int discoveryChecks;
@@ -292,7 +300,7 @@ internal sealed class NativeSmokeRuntime(
     private readonly TimeSpan lateTerminationDelay = lateTerminationDelayOverride
         ?? OwnedSessionTerminationConfirmationTimeout + lateTerminationMargin;
     private readonly TaskCompletionSource? lateTerminationGate = lateTerminationGateOverride;
-    private readonly Action<string> updateApplyOutput =
+    internal Action<string> UpdateApplyOutput { get; } =
         updateApplyDiagnostic ?? (message => Console.Error.WriteLine(message));
     private AppSettings settings = offscreenPlacement
         ? new(Placement: OffscreenPlacement)
@@ -352,7 +360,7 @@ internal sealed class NativeSmokeRuntime(
     internal event Action? AgentSandboxChanged;
 
     internal static NativeSmokeRuntime FromArguments(IReadOnlyCollection<string> arguments,
-        Action<string>? updateApplyDiagnostic = null)
+        Action<string>? updateApplyDiagnostic = null, RuntimeChannel channel = RuntimeChannel.Direct)
     {
         var succeed = arguments.Contains(OwnedSessionArgument, StringComparer.Ordinal);
         var emptyPicker = arguments.Contains(EmptyPickerArgument, StringComparer.Ordinal);
@@ -441,6 +449,10 @@ internal sealed class NativeSmokeRuntime(
             throw new ArgumentException("The retained-reusable native smoke scenario runs alone.", nameof(arguments));
         var updateRestart = arguments.Contains(UpdateRestartArgument, StringComparer.Ordinal);
         var updateRestartFailure = arguments.Contains(UpdateRestartFailureArgument, StringComparer.Ordinal);
+        if (channel == RuntimeChannel.Store && (updateRestart || updateRestartFailure))
+            throw new ArgumentException(
+                "The update-restart native smoke scenarios check the Direct updater, which the Store build does not have.",
+                nameof(arguments));
         if (updateRestart && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || agentDisabled || agentServing || agentPopulated || agentKill ||
                 agentMcpEnable || agentOperationConsent || updateRestartFailure))
@@ -1723,48 +1735,6 @@ internal sealed class NativeSmokeRuntime(
         }
 
         public void Dispose() => fixture.Record("owner:release");
-    }
-
-    public bool IsInstalled => ConsentPreview;
-
-    public Task<string?> CheckAsync(CancellationToken cancellationToken)
-    {
-        if (!ConsentPreview)
-            throw new NotSupportedException("Native smoke cannot contact an update feed.");
-        cancellationToken.ThrowIfCancellationRequested();
-        Record("update:check");
-        return Task.FromResult<string?>("1.2.3");
-    }
-
-    public Task DownloadAsync(IProgress<int> progress, CancellationToken cancellationToken)
-    {
-        if (!ConsentPreview)
-            throw new NotSupportedException("Native smoke cannot download updates.");
-        cancellationToken.ThrowIfCancellationRequested();
-        Record("update:download");
-        progress.Report(100);
-        return Task.CompletedTask;
-    }
-
-    public void VerifyBeforeRestart()
-    {
-        if (!ConsentPreview)
-            throw new NotSupportedException("Native smoke cannot verify downloaded updates.");
-        Record("update:verify");
-    }
-
-    public void ApplyOnExit()
-    {
-        if (!updateRestart && !updateRestartFailure)
-            throw new NotSupportedException("Native smoke cannot apply updates.");
-        if (updateRestartFailure)
-        {
-            Record("update:apply-refused");
-            updateApplyOutput(UpdateApplyRefusedMarker);
-            throw new IOException("Native smoke update apply was refused.");
-        }
-        Record("update:apply");
-        updateApplyOutput(UpdateApplyMarker);
     }
 }
 

@@ -403,7 +403,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? AutomationProperties.GetAutomationId(focused)
                 : "";
             var status = FormattableString.Invariant(
-                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};OpenPaneLength={Navigation.OpenPaneLength};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId};EndpointClipboard={NativeSmokeRuntime.Instance.EndpointClipboardText};EndpointClipboardWrites={NativeSmokeRuntime.Instance.EndpointClipboardWrites}");
+                $"NativeSmoke;Reads={NativeSmokeRuntime.Instance.InventoryReads};Trace={NativeSmokeRuntime.Instance.Trace};Theme={Root.ActualTheme};CaptionTheme={AppWindow.TitleBar.PreferredTheme};Viewport={Root.ActualWidth}x{Root.ActualHeight};RasterizationScale={Root.XamlRoot?.RasterizationScale};TextScale={new Windows.UI.ViewManagement.UISettings().TextScaleFactor};HighContrast={new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast};OpenPaneLength={Navigation.OpenPaneLength};Frame={ContentFrame.ActualWidth}x{ContentFrame.ActualHeight};Scrolls={scrolls};Close={close.NativeSmokeState};PassthroughRegions={passthroughRegions};CaptionRegions={captionRegions};Focus={focusedId};EndpointClipboard={NativeSmokeRuntime.Instance.EndpointClipboardText};EndpointClipboardWrites={NativeSmokeRuntime.Instance.EndpointClipboardWrites};Channel={AppServices.DistributionChannel}");
             if (!string.Equals(AutomationProperties.GetItemStatus(PageTitle), status, StringComparison.Ordinal))
                 AutomationProperties.SetItemStatus(PageTitle, status);
         });
@@ -1626,22 +1626,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private static string CurrentPodWinVersion(RuntimeChannel channel)
     {
 #if PODWIN_STORE
-        string? packageVersion;
-        try
-        {
-            var version = Windows.ApplicationModel.Package.Current.Id.Version;
-            packageVersion = AboutVersionFormatter.FromPackageVersion(
-                version.Major, version.Minor, version.Build, version.Revision);
-        }
-        catch (InvalidOperationException)
-        {
-            packageVersion = null;
-        }
-        catch (COMException)
-        {
-            packageVersion = null;
-        }
-        return AboutVersionFormatter.Format(AboutVersionChannel.Store, null, packageVersion) ?? string.Empty;
+        return AboutVersionFormatter.Format(AboutVersionChannel.Store, null, StorePackage.Version()) ?? string.Empty;
 #else
         var informationalVersion = typeof(MainWindow).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;

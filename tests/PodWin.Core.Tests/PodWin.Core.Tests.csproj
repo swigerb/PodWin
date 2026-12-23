@@ -99,13 +99,13 @@
     <Compile Include="..\..\src\PodWin.App\AppServices.Sessions.cs" Link="AppServices.Sessions.cs" />
     <Compile Include="..\..\src\PodWin.App\AppServiceLifetime.cs" Link="AppServiceLifetime.cs" />
     <Compile Include="..\..\src\PodWin.App\WindowCloseCoordinator.cs" Link="WindowCloseCoordinator.cs" />
-    <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs;..\..\src\PodWin.App\DirectUpdates\UpdateManifest.cs;..\..\src\PodWin.App\DirectUpdates\UpdateTrustRoot.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateFeed.cs"
+    <Compile Include="..\..\src\PodWin.App\DirectUpdates\UpdateViewModel.cs;..\..\src\PodWin.App\DirectUpdates\UpdateRestartPreparation.cs;..\..\src\PodWin.App\DirectUpdates\UpdateManifest.cs;..\..\src\PodWin.App\DirectUpdates\UpdateTrustRoot.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateFeed.cs;..\..\src\PodWin.App\DirectUpdates\NativeSmokeUpdateBackend.cs"
              Link="DirectUpdates\%(Filename)%(Extension)" />
     <None Include="..\..\src\PodWin.App\DirectUpdates\VelopackUpdateBackend.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateSource.cs;..\..\src\PodWin.App\DirectUpdates\VerifiedUpdateManager.cs"
           Link="Contracts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="..\..\src\PodWin.App\DirectStartup\*.cs"
              Link="DirectStartup\%(Filename)%(Extension)" />
-    <Compile Include="..\..\src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs;..\..\src\PodWin.App\StoreStartup\StartupTaskService.cs"
+    <Compile Include="..\..\src\PodWin.App\StoreStartup\LaunchAtSignInViewModel.cs;..\..\src\PodWin.App\StoreStartup\StartupTaskService.cs;..\..\src\PodWin.App\StoreStartup\NativeSmokeStartupTask.cs"
              Link="StoreStartup\%(Filename)%(Extension)" />
     <None Include="..\..\src\PodWin.App\StoreStartup\*.cs;..\..\src\PodWin.App\StoreStartup\*.xaml"
           Link="StoreStartup\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

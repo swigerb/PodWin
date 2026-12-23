@@ -540,6 +540,8 @@ public sealed class NetworkPolicyEnforcerTests
         {
             [@"src\PodWin.App\AboutSection.xaml.cs"] = 1,
             [@"src\PodWin.App\MainWindow.xaml.cs"] = 1,
+            // The unpackaged UI smoke build reports its assembly version instead of calling Package.Current.
+            [@"src\PodWin.App\StorePackage.cs"] = 1,
             [@"src\PodWin.App\DirectUpdates\VelopackUpdateBackend.cs"] = 2
         },
         ["AppDomain"] = new(StringComparer.OrdinalIgnoreCase) { [@"src\PodWin.App\Program.cs"] = 1 }

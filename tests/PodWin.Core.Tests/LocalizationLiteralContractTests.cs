@@ -243,7 +243,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesConnectSession",
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesReadInventory",
             @"src\PodWin.App\VolumesPage.xaml.cs|VolumesClearFilters",
-            @"src\PodWin.App\MainWindow.xaml.cs|NativeSmoke;Reads={};Trace={};Theme={};CaptionTheme={};Viewport={}x{};RasterizationScale={};TextScale={};HighContrast={};OpenPaneLength={};Frame={}x{};Scrolls={};Close={};PassthroughRegions={};CaptionRegions={};Focus={};EndpointClipboard={};EndpointClipboardWrites={}",
+            @"src\PodWin.App\MainWindow.xaml.cs|NativeSmoke;Reads={};Trace={};Theme={};CaptionTheme={};Viewport={}x{};RasterizationScale={};TextScale={};HighContrast={};OpenPaneLength={};Frame={}x{};Scrolls={};Close={};PassthroughRegions={};CaptionRegions={};Focus={};EndpointClipboard={};EndpointClipboardWrites={};Channel={}",
             @"src\PodWin.App\MainWindow.xaml.cs|NativeSmokeAccessKeyToggle",
             @"src\PodWin.App\MainWindow.xaml.cs|ContainerRunReviewDialog",
             @"src\PodWin.App\MainWindow.xaml.cs|CommandPaletteExpanded",
