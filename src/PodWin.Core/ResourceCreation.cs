@@ -14,7 +14,16 @@ public enum ResourceCreateErrorCode
     NameExistsDifferingCase,
     TypeInvalid,
     SizeRequired,
-    SizeOutOfRange
+    SizeOutOfRange,
+    SubnetInvalid,
+    SubnetHostBits,
+    GatewayInvalid,
+    GatewayOutsideSubnet,
+    GatewayNeedsSubnet,
+    Ipv6Required,
+    OptionInvalid,
+    OptionDuplicate,
+    TooManyOptions
 }
 
 public sealed record ResourceCreateError(ResourceCreateErrorCode Code, int? Index = null);

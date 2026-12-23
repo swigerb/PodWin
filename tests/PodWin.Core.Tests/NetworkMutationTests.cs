@@ -238,6 +238,11 @@ public sealed class NetworkMutationTests
                 return Task.FromException<NetworkMutationPortStatus>(RemoveError());
             return Task.FromResult(RemoveStatus);
         }
+
+        public Task<ResourceCreatePortStatus> CreateNetworkAsync(
+            RuntimeSession target, NetworkCreateRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never create one.");
     }
 
     private sealed class FakeRunner(CommandResult result) : ICommandRunner

@@ -173,6 +173,19 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             plan, consent, context, cancellationToken);
     }
 
+    // Like volumes, a network is created with the host gates and the CLI route of removal.
+    public async Task<ResourceCreateExecutionResult> CreateNetworkAsync(
+        NetworkCreatePlan plan, NetworkCreateConsent consent, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new NetworkMutationService(client).CreateAsync(
+            plan, consent, context, cancellationToken);
+    }
+
     public async Task<ContainerLifecycleItemStatus> MutateContainerAsync(
         RuntimeSession session,
         ContainerMutationAction action,

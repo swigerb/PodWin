@@ -44,6 +44,11 @@ public interface INetworkMutationPort
     Task<NetworkMutationPortStatus> RemoveNetworkAsync(
         RuntimeSession session, string exactFullNetworkId, RuntimeCapabilityContext context,
         CancellationToken cancellationToken);
+
+    /// <summary>Runs one <c>network create</c> and reports what its output proves. Nothing runs twice.</summary>
+    Task<ResourceCreatePortStatus> CreateNetworkAsync(
+        RuntimeSession session, NetworkCreateRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken);
 }
 
 public sealed class NetworkMutationConsentRequiredException()

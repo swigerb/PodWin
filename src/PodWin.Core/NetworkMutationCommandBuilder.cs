@@ -30,6 +30,42 @@ public static class NetworkMutationCommandBuilder
             new[] { "--session", session.Name, "network", "remove", exactFullNetworkId });
     }
 
+    /// <summary>
+    /// Builds the one reviewed create argv: <c>--session</c> first, then only the options that were chosen, then the exact
+    /// name. It never includes force or prune. Option names come from microsoft/WSL 3.1.0:
+    /// <see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/commands/NetworkCreateCommand.cpp#L27-L40">NetworkCreateCommand.cpp</see>
+    /// declares the name, <c>--driver</c>, <c>--opt</c>, <c>--label</c>, <c>--gateway</c>, <c>--internal</c>,
+    /// <c>--ipv6</c>, <c>--ip-range</c> and <c>--subnet</c>. PodWin sends none of <c>--driver</c>, <c>--label</c> and
+    /// <c>--ip-range</c>.
+    /// </summary>
+    public static IReadOnlyList<string> BuildCreate(
+        RuntimeSession session, NetworkCreateRequest request, RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ValidateSession(session);
+        if (NetworkCreateValidator.Validate(request).Count != 0)
+            throw new ArgumentException("Select one valid network to create.", nameof(request));
+        var capability = ResourceCreationCapability.Evaluate(capabilities);
+        if (!capability.IsAvailable)
+            throw new NotSupportedException(string.Join(" ", capability.UnavailableReasons));
+
+        List<string> arguments = ["--session", session.Name, "network", "create"];
+        if (request.Subnet.Length > 0)
+            arguments.AddRange(["--subnet", request.Subnet]);
+        if (request.Gateway.Length > 0)
+            arguments.AddRange(["--gateway", request.Gateway]);
+        if (request.Internal)
+            arguments.Add("--internal");
+        if (request.IPv6)
+            arguments.Add("--ipv6");
+        foreach (var option in request.Options)
+            arguments.AddRange(["--opt", option]);
+        arguments.Add(request.Name);
+        return arguments.AsReadOnly();
+    }
+
     internal static void ValidateTarget(string target)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(target);
