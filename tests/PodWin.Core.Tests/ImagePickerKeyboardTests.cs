@@ -1,0 +1,169 @@
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+// The decisions of the Pull image dialog that the window only carries out: what a key does, which pill an arrow key reaches, what
+// the dialog says out loud and how tall its body is. The window code asks these, so a change of any of them fails here.
+public sealed class ImagePickerKeyboardTests
+{
+    private static readonly ImagePickerKeyTarget[] targets = Enum.GetValues<ImagePickerKeyTarget>();
+    private static readonly ImagePickerKey[] keys = Enum.GetValues<ImagePickerKey>();
+    private static readonly bool[] bothWays = [false, true];
+
+    [Fact]
+    public void EveryKeyInEveryPartDoesWhatTheListSaysAndNothingElse()
+    {
+        (ImagePickerKeyTarget Target, ImagePickerKey Key, bool LookupRuns, bool HasRows, ImagePickerKeyAction Action)[] expected =
+        [
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.Swallow),
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.Swallow),
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.Swallow),
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.Swallow),
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down, false, true, ImagePickerKeyAction.FocusFirstRow),
+            (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down, true, true, ImagePickerKeyAction.FocusFirstRow),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down, false, true, ImagePickerKeyAction.FocusFirstRow),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down, true, true, ImagePickerKeyAction.FocusFirstRow),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, true, false, ImagePickerKeyAction.CancelLookup),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, true, true, ImagePickerKeyAction.CancelLookup),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.Search),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.Search),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.Search),
+            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.Search),
+            (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.ChooseRow),
+            (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.OpenRepository),
+            (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.OpenRepository),
+            (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.OpenRepository),
+            (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.OpenRepository),
+            (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.ApplyTagFilter),
+            (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.ApplyTagFilter),
+            (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.ApplyTagFilter),
+            (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.ApplyTagFilter),
+            (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.LookUpTag),
+            (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.LookUpTag),
+            (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.LookUpTag),
+            (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.LookUpTag)
+        ];
+
+        foreach (var target in targets)
+        {
+            foreach (var key in keys)
+            {
+                foreach (var lookupRuns in bothWays)
+                {
+                    foreach (var hasRows in bothWays)
+                    {
+                        var want = expected
+                            .Where(entry => entry.Target == target && entry.Key == key && entry.LookupRuns == lookupRuns && entry.HasRows == hasRows)
+                            .Select(entry => entry.Action)
+                            .SingleOrDefault();
+                        Assert.True(
+                            want == ImagePickerKeyboard.Decide(target, key, lookupRuns, hasRows),
+                            $"{target} {key} lookupRuns={lookupRuns} hasRows={hasRows} should be {want}.");
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void EscapeStopsARunningLookupAndOtherwiseIsLeftToCloseTheDialogAndNoKeyStartsTheReview()
+    {
+        Assert.Equal(ImagePickerKeyAction.CancelLookup, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, lookupRuns: true));
+        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, lookupRuns: false));
+        // Escape belongs to the dialog in every other part, whether or not a lookup runs.
+        Assert.All(targets.Where(target => target != ImagePickerKeyTarget.LiveQuery), target =>
+            Assert.All(bothWays, runs =>
+                Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, runs, hasRows: true))));
+        // Every action that Enter has is the one thing that its button does. None of them is a review.
+        Assert.DoesNotContain(
+            ImagePickerKeyAction.None,
+            targets.Select(target => ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter)));
+    }
+
+    [Theory]
+    [InlineData(0x0D, ImagePickerKey.Enter)]
+    [InlineData(0x1B, ImagePickerKey.Escape)]
+    [InlineData(0x25, ImagePickerKey.Left)]
+    [InlineData(0x26, ImagePickerKey.Up)]
+    [InlineData(0x27, ImagePickerKey.Right)]
+    [InlineData(0x28, ImagePickerKey.Down)]
+    [InlineData(0x24, ImagePickerKey.Home)]
+    [InlineData(0x23, ImagePickerKey.End)]
+    [InlineData(0x09, ImagePickerKey.Other)]
+    [InlineData(0x20, ImagePickerKey.Other)]
+    [InlineData(0x21, ImagePickerKey.Other)]
+    [InlineData(0x22, ImagePickerKey.Other)]
+    [InlineData(0x2E, ImagePickerKey.Other)]
+    [InlineData(0x41, ImagePickerKey.Other)]
+    [InlineData(0x70, ImagePickerKey.Other)]
+    [InlineData(0, ImagePickerKey.Other)]
+    [InlineData(-1, ImagePickerKey.Other)]
+    public void TheCodesThatWindowsReportsBecomeTheKeysOfTheDialog(int code, ImagePickerKey expected) =>
+        Assert.Equal(expected, ImagePickerKeyboard.KeyOf(code));
+
+    [Theory]
+    [InlineData(ImagePickerKey.Left, 2, 5, 1)]
+    [InlineData(ImagePickerKey.Up, 2, 5, 1)]
+    [InlineData(ImagePickerKey.Right, 2, 5, 3)]
+    [InlineData(ImagePickerKey.Down, 2, 5, 3)]
+    [InlineData(ImagePickerKey.Home, 3, 5, 0)]
+    [InlineData(ImagePickerKey.End, 1, 5, 4)]
+    [InlineData(ImagePickerKey.Left, 0, 5, 0)]
+    [InlineData(ImagePickerKey.Up, 0, 5, 0)]
+    [InlineData(ImagePickerKey.Right, 4, 5, 4)]
+    [InlineData(ImagePickerKey.Down, 4, 5, 4)]
+    [InlineData(ImagePickerKey.Right, 0, 1, 0)]
+    [InlineData(ImagePickerKey.Home, 0, 5, 0)]
+    [InlineData(ImagePickerKey.End, 4, 5, 4)]
+    [InlineData(ImagePickerKey.Enter, 2, 5, null)]
+    [InlineData(ImagePickerKey.Escape, 2, 5, null)]
+    [InlineData(ImagePickerKey.Other, 2, 5, null)]
+    [InlineData(ImagePickerKey.Right, 0, 0, null)]
+    [InlineData(ImagePickerKey.Right, -1, 5, null)]
+    [InlineData(ImagePickerKey.Left, 5, 5, null)]
+    public void ThePillsMoveWithTheArrowKeysHomeAndEndAndStayAtTheEndsWithoutWrapping(ImagePickerKey key, int current, int count, int? expected) =>
+        Assert.Equal(expected, ImagePickerKeyboard.MovePill(key, current, count));
+
+    [Fact]
+    public void TheDialogSaysEachChangeOnceTheAnswerBeforeTheReviewAndNothingThatIsEmptyOrTheSame()
+    {
+        var announcer = new ImagePickerAnnouncer("", "Choose an image to continue.");
+
+        Assert.Null(announcer.Take("", "Choose an image to continue."));
+        Assert.Equal("Images shown: 12", announcer.Take("Images shown: 12", "Choose an image to continue."));
+        Assert.Null(announcer.Take("Images shown: 12", "Choose an image to continue."));
+        Assert.Equal("Image to pull: a", announcer.Take("Images shown: 12", "Image to pull: a"));
+        Assert.Equal("Images shown: 3 Image to pull: b", announcer.Take("Images shown: 3", "Image to pull: b"));
+        // A text that became empty says nothing, and it counts as said, so its return is a change again.
+        Assert.Null(announcer.Take("", "Image to pull: b"));
+        Assert.Equal("Images shown: 3", announcer.Take("Images shown: 3", "Image to pull: b"));
+        Assert.Null(announcer.Take("Images shown: 3", ""));
+        Assert.Equal("Image to pull: b", announcer.Take("Images shown: 3", "Image to pull: b"));
+    }
+
+    [Theory]
+    [InlineData(640, 2.0, 560, 756, true, 388, 388)]
+    [InlineData(640, 2.0, 560, 756, false, 0, 388)]
+    [InlineData(1080, 1.0, 560, 756, true, 560, 560)]
+    [InlineData(1080, 1.0, 560, 756, false, 0, 560)]
+    [InlineData(1080, 1.0, 900, 756, true, 580, 580)]
+    [InlineData(900, 4.0, 560, 756, true, 448, 448)]
+    [InlineData(100, 1.0, 560, 756, true, 0, 0)]
+    [InlineData(1080, 1.0, 0, 756, true, 0, 0)]
+    public void TheBodyIsNeverTallerThanTheWindowTheTemplateOrItsOwnBoundAndNeverBelowNothing(
+        double rootHeight, double textScale, double allowance, double templateMaxHeight, bool keepsHeight, double min, double max)
+    {
+        var fit = DialogBodyLayout.Fit(rootHeight, textScale, allowance, templateMaxHeight, keepsHeight);
+
+        Assert.Equal((min, max), fit);
+        Assert.True(fit.Max <= Math.Max(0, rootHeight - DialogBodyLayout.WindowMargin - DialogBodyLayout.ChromeAllowance(textScale)));
+        Assert.True(fit.Max + DialogBodyLayout.ChromeAllowance(textScale) <= templateMaxHeight || fit.Max == 0);
+    }
+}

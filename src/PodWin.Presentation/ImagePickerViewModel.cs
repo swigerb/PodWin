@@ -185,6 +185,12 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial bool CanReview { get; private set; }
 
+    /// <summary>
+    /// Whether Review pull… may close the dialog as accepted right now. The draft must pass the validation that the shell applies
+    /// as well, so a click that raced a change of the reference is refused, and the page never sees a reference that was not shown.
+    /// </summary>
+    public bool CanAccept(ImagePullDraftIssue draftIssue) => draftIssue == ImagePullDraftIssue.None && CanReview;
+
     /// <summary>The label before the reference in the line above the buttons: the text of the format up to its placeholder.</summary>
     public string ReviewReferencePrefix => ChosenLineParts().Prefix;
 
@@ -263,8 +269,11 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         ApplyListChanges();
     }
 
-    /// <summary>The explicit request of the person to replace a file that could not be read. It forgets every list and every permission.</summary>
-    public async Task StartNewListAsync()
+    /// <summary>
+    /// The explicit request of the person to replace a file that could not be read. It forgets every list and every permission.
+    /// Returns true when the new list is in place, so the dialog can say so once.
+    /// </summary>
+    public async Task<bool> StartNewListAsync()
     {
         try
         {
@@ -272,10 +281,14 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
-            return;
+            return false;
         }
         ApplyListChanges();
+        return lists.Notice == ImageShortListsNotice.None;
     }
+
+    /// <summary>What the dialog says once after a new list started: the notice that offered it is gone.</summary>
+    public string ListsStartedText => strings.GetString("ImagePickerListsStarted");
 
     partial void OnFilterChanged(string value)
     {

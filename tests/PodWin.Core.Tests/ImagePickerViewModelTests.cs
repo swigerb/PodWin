@@ -158,7 +158,7 @@ public sealed class ImagePickerViewModelTests
         fixture.Picker.SelectPill(fixture.Pill("category:databases-caches"));
         await fixture.Picker.TogglePinAsync(fixture.Row("redis-7"));
 
-        Assert.Equal(["Images shown: 1", "No images match your filter.", "Images shown: 31", "Images shown: 8"], announced);
+        Assert.Equal(["Images shown: 1", "No images match your filter. Change or clear the filter.", "Images shown: 31", "Images shown: 8"], announced);
     }
 
     [Fact]
@@ -176,7 +176,7 @@ public sealed class ImagePickerViewModelTests
 
         fixture.Picker.Filter = "no such image";
         Assert.Empty(fixture.Picker.Rows);
-        Assert.Equal("No images match your filter.", fixture.Picker.EmptyMessage);
+        Assert.Equal("No images match your filter. Change or clear the filter.", fixture.Picker.EmptyMessage);
 
         fixture.Picker.Filter = "";
         fixture.Picker.SelectPill(fixture.Pill("all"));
@@ -367,7 +367,7 @@ public sealed class ImagePickerViewModelTests
 
         Assert.True(blocked.IsBlocked);
         Assert.False(blocked.CanChoose);
-        Assert.Equal("Your organization blocks images from quay.io.", fixture.Picker.BlockedReason(blocked));
+        Assert.Equal("Your organization blocks images from quay.io. Choose another image.", fixture.Picker.BlockedReason(blocked));
         Assert.Equal("Blocked by your organization", blocked.BlockedText);
         Assert.EndsWith("Blocked by your organization", blocked.AccessibleName, StringComparison.Ordinal);
         Assert.Equal("", fixture.Pull.Reference);
@@ -386,12 +386,39 @@ public sealed class ImagePickerViewModelTests
         fixture.Pull.Reference = "alpine:latest";
 
         Assert.False(fixture.Picker.CanReview);
-        Assert.Equal("Your organization blocks images from docker.io.", fixture.Picker.ReviewReason);
+        Assert.Equal("Your organization blocks images from docker.io. Choose another image.", fixture.Picker.ReviewReason);
         Assert.Equal("", fixture.Picker.ReviewReference);
         Assert.Null(fixture.Pull.ChosenFacts);
 
         fixture.Pull.Reference = aspnet;
         Assert.True(fixture.Picker.CanReview);
+    }
+
+    [Fact]
+    public async Task ReviewAcceptsTheDialogOnlyForAShownValidUnblockedReferenceAndOnlyWhileNothingPulls()
+    {
+        var fixture = await PickerFixture.OpenAsync(policyRegistry: FakePolicyRegistry.Allowing("mcr.microsoft.com"));
+        fixture.Picker.SourceIndex = 1;
+
+        // Nothing is chosen yet.
+        Assert.False(fixture.Picker.CanAccept(ImagePullDraftIssue.None));
+
+        fixture.Pull.Reference = aspnet;
+        Assert.True(fixture.Picker.CanAccept(fixture.Pull.CheckDraft()));
+        // A draft that the shell refuses is refused here too, even when the dialog still shows Review as on.
+        Assert.False(fixture.Picker.CanAccept(ImagePullDraftIssue.InvalidReference));
+
+        fixture.Pull.Reference = "NOT A REFERENCE";
+        Assert.False(fixture.Picker.CanAccept(fixture.Pull.CheckDraft()));
+        Assert.False(fixture.Picker.CanAccept(ImagePullDraftIssue.None));
+
+        fixture.Pull.Reference = "alpine:latest";
+        Assert.False(fixture.Picker.CanAccept(fixture.Pull.CheckDraft()));
+        Assert.False(fixture.Picker.CanAccept(ImagePullDraftIssue.None));
+
+        fixture.Pull.Reference = aspnet;
+        fixture.Pull.HasRunningOwner = false;
+        Assert.False(fixture.Picker.CanAccept(ImagePullDraftIssue.None));
     }
 
     [Fact]
@@ -527,7 +554,7 @@ public sealed class ImagePickerViewModelTests
         await fixture.Picker.TogglePinAsync(fixture.Row("nginx-alpine"));
         await fixture.Keeper.WhenSavedAsync();
 
-        Assert.Equal("PodWin couldn't save your recent and pinned images. They stay until you close PodWin.", fixture.Picker.ListsNotice);
+        Assert.Equal("PodWin couldn't save your recent and pinned images or the registries that you allowed. They stay until you close PodWin.", fixture.Picker.ListsNotice);
         Assert.False(fixture.Picker.CanStartNewList);
         Assert.True(fixture.Row("nginx-alpine").IsPinned);
     }

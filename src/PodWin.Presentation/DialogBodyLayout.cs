@@ -29,4 +29,17 @@ public static class DialogBodyLayout
         return (Math.Min(min, max), max);
     }
 
+    /// <summary>
+    /// The body of a dialog that has a bound of its own, inside a window and inside the template of a content dialog. It is never
+    /// taller than the window leaves room for, than its own bound, or than what the template leaves after its title and buttons.
+    /// A dialog that keeps its height while a list changes gets that height as its least too, so it does not jump.
+    /// </summary>
+    public static (double Min, double Max) Fit(
+        double rootHeight, double textScaleFactor, double allowance, double templateMaxHeight, bool keepsHeight)
+    {
+        var (_, bounds) = Bounds(rootHeight, textScaleFactor);
+        var max = Math.Max(0, Math.Min(Math.Min(bounds, allowance), templateMaxHeight - ChromeAllowance(textScaleFactor)));
+        return (keepsHeight ? max : 0, max);
+    }
+
 }

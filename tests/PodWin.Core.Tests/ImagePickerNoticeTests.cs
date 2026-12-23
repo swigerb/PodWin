@@ -43,6 +43,11 @@ public sealed class ImagePickerNoticeTests
         var urls = lookups.Handler.Requests.Select(request => request.Uri.AbsoluteUri).ToArray();
         Assert.Equal(3, urls.Length);
         Assert.Equal(["mcr.microsoft.com"], lookups.Handler.Requests.Select(request => request.Uri.Host).Distinct());
+        Assert.All(lookups.Handler.Requests, request =>
+        {
+            Assert.Null(request.Authorization);
+            Assert.False(request.HasCookie);
+        });
         Assert.DoesNotContain(urls, url => url.Contains("NET", StringComparison.Ordinal) || url.Contains("ASP", StringComparison.Ordinal));
         Assert.DoesNotContain(urls, url => url.Contains("LATE", StringComparison.Ordinal));
         Assert.Contains("(mcr.microsoft.com)", notice, StringComparison.Ordinal);
@@ -82,6 +87,11 @@ public sealed class ImagePickerNoticeTests
 
         var urls = lookups.Handler.Requests.Select(request => request.Uri.AbsoluteUri).ToArray();
         Assert.Equal(["quay.io"], lookups.Handler.Requests.Select(request => request.Uri.Host).Distinct());
+        Assert.All(lookups.Handler.Requests, request =>
+        {
+            Assert.Null(request.Authorization);
+            Assert.False(request.HasCookie);
+        });
         Assert.Contains(urls, url => url.Contains("query=PROM", StringComparison.Ordinal));
         Assert.Contains(urls, url => url.Contains("like%3AVER", StringComparison.Ordinal));
         Assert.Contains(urls, url => url.Contains("specificTag=v1", StringComparison.Ordinal));
@@ -126,9 +136,19 @@ public sealed class ImagePickerNoticeTests
         Assert.All(requests.Where(request => request.Uri.Host == "hub.docker.com"),
             request => Assert.Contains("/library/repositories/nginx/tags", request.Uri.AbsoluteUri, StringComparison.Ordinal));
         Assert.Equal("87 of 100 anonymous pulls left", picker.Live.AllowanceText);
+        // The only token is the anonymous one that auth.docker.io issued, and it goes to registry-1.docker.io alone. No cookie is
+        // sent, and the program name is all that tells the host who asks.
+        Assert.Equal(["registry-1.docker.io"], requests.Where(request => request.Authorization is not null).Select(request => request.Uri.Host));
+        Assert.Equal("Bearer abc.def", Assert.Single(requests, request => request.Authorization is not null).Authorization);
+        Assert.All(requests, request =>
+        {
+            Assert.False(request.HasCookie);
+            Assert.Equal("PodWin", request.UserAgent);
+        });
         Assert.Contains("Docker Hub (hub.docker.com) receives the exact repository name that you look up, and the name of a tag when you look one up", notice, StringComparison.Ordinal);
         Assert.Contains("also contacts auth.docker.io and registry-1.docker.io", notice, StringComparison.Ordinal);
         Assert.Contains("They receive only a fixed test name and no text of yours.", notice, StringComparison.Ordinal);
+        Assert.Contains("auth.docker.io gives PodWin an anonymous token, and PodWin hands it only to registry-1.docker.io.", notice, StringComparison.Ordinal);
         Assert.Contains("this PC's IP address", notice, StringComparison.Ordinal);
         Assert.Contains("PodWin sends no account and no identifier.", notice, StringComparison.Ordinal);
         Assert.DoesNotContain("quay.io", notice, StringComparison.Ordinal);

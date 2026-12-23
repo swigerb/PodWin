@@ -109,6 +109,9 @@ public sealed partial class ImagePickerViewModel
         current = liveRegistries.GetValueOrDefault(Source);
         OnPropertyChanged(nameof(IsLiveVisible));
         SyncLive();
+        // The reason that a blocked registry can't be searched is said once, as the person arrives.
+        if (Live.IsBlocked)
+            Announce(Live.BlockedText);
     }
 
     // Actions of the person.
@@ -133,7 +136,7 @@ public sealed partial class ImagePickerViewModel
             registry.Status = "";
             registry.IsError = false;
             SyncLive();
-            LiveAnnouncement = string.Join(' ', Live.FirstUseTitle, Live.FirstUseBody, Live.FirstUseSaveNote).Trim();
+            Announce(string.Join(' ', Live.FirstUseTitle, Live.FirstUseBody, Live.FirstUseSaveNote).Trim());
             return;
         }
         await FindAsync(registry, text);
@@ -261,7 +264,7 @@ public sealed partial class ImagePickerViewModel
         registry.Status = RepositoriesStatus(registry);
         registry.IsError = false;
         SyncLive();
-        LiveAnnouncement = registry.Status;
+        Announce(registry.Status);
     }
 
     /// <summary>Fills in the reference of a tag. It never starts the review: the person chooses Review pull… for that.</summary>
@@ -371,7 +374,7 @@ public sealed partial class ImagePickerViewModel
         running = cancellation;
         registry.Working = working;
         SyncLive();
-        LiveAnnouncement = working;
+        Announce(working);
         try
         {
             var value = await call(new Lookups(registry.Lookup, registry.DockerHub), cancellation.Token);
@@ -436,7 +439,7 @@ public sealed partial class ImagePickerViewModel
             case LookupEnd.Stale:
                 return false;
             case LookupEnd.NotAllowed:
-                Say(registry, Format("ImagePickerNotAllowed", registry.Name), error: true);
+                Say(registry, Format("ImagePickerNotAllowed", registry.Name, ActionName(registry)), error: true);
                 return false;
             case LookupEnd.Invalid:
                 Say(registry, strings.GetString(invalidKey), error: true);
@@ -449,7 +452,7 @@ public sealed partial class ImagePickerViewModel
             default:
                 if (clearOnFailure)
                     ForgetResults(registry);
-                Say(registry, Format("ImagePickerFailUnexpected", registry.Name), error: true);
+                Say(registry, Format("ImagePickerFailUnexpected", registry.Name, DirectName), error: true);
                 return false;
         }
     }
@@ -463,7 +466,8 @@ public sealed partial class ImagePickerViewModel
         registry.Allowance = "";
     }
 
-    // Each failure has its own plain message. The name is the registry's name from this app, never a word of the response.
+    // Each failure has its own plain message, and each says what to do next. The name is the registry's name from this app, never a
+    // word of the response. A failure that trying again may not fix points to Type a reference, which needs no lookup.
     private string FailureText(LiveRegistry registry, RegistryLookupException failure, string notFoundKey) => failure.Failure switch
     {
         RegistryFailure.Offline => Format("ImagePickerFailOffline", registry.Name),
@@ -471,11 +475,17 @@ public sealed partial class ImagePickerViewModel
         RegistryFailure.RateLimited when failure.RetryAfter is { } wait =>
             Format("ImagePickerFailRateLimitedAt", registry.Name, RetryTime(wait)),
         RegistryFailure.RateLimited => Format("ImagePickerFailRateLimited", registry.Name),
-        RegistryFailure.NotFound => Format(notFoundKey, registry.Name),
-        RegistryFailure.Refused => Format("ImagePickerFailRefused", registry.Name),
-        RegistryFailure.Redirected => Format("ImagePickerFailRedirected", registry.Name),
-        _ => Format("ImagePickerFailUnexpected", registry.Name)
+        RegistryFailure.NotFound => Format(notFoundKey, registry.Name, DirectName),
+        RegistryFailure.Refused => Format("ImagePickerFailRefused", registry.Name, DirectName),
+        RegistryFailure.Redirected => Format("ImagePickerFailRedirected", registry.Name, DirectName),
+        _ => Format("ImagePickerFailUnexpected", registry.Name, DirectName)
     };
+
+    // The names of two choices of From, so that a message that points to one says it the way the choice does.
+    private string DirectName => strings.GetString("ImagePickerSourceDirect");
+
+    private string ActionName(LiveRegistry registry) =>
+        strings.GetString(registry.CanSearch ? "ImagePickerActionSearch" : "ImagePickerActionLookUp");
 
     // The clock time to try again, so no plural form and no unit has to be translated. A later day names its date too.
     private string RetryTime(TimeSpan wait)
@@ -492,7 +502,16 @@ public sealed partial class ImagePickerViewModel
         registry.Status = text;
         registry.IsError = error;
         SyncLive();
-        LiveAnnouncement = text;
+        Announce(text);
+    }
+
+    // Said once per event. The person pressing the button again is a new event, so the same words are said again.
+    private void Announce(string text)
+    {
+        if (string.Equals(LiveAnnouncement, text, StringComparison.Ordinal))
+            OnPropertyChanged(nameof(LiveAnnouncement));
+        else
+            LiveAnnouncement = text;
     }
 
     private string RepositoriesStatus(LiveRegistry registry) => registry.Repositories.Count == 0
@@ -558,7 +577,7 @@ public sealed partial class ImagePickerViewModel
             ActionText = strings.GetString(search ? "ImagePickerActionSearch" : "ImagePickerActionLookUp"),
             CanSearch = !blocked,
             IsBlocked = blocked,
-            BlockedText = blocked ? Format("ImagePickerBlockedReason", registry.Server) : "",
+            BlockedText = blocked ? Format("ImagePickerLiveBlockedReason", registry.Server) : "",
             IsAllowed = allowed && !blocked,
             AllowedText = allowed && !blocked
                 ? Format(lists.Lists.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedStatus" : "ImagePickerAllowedForNow", registry.Name)

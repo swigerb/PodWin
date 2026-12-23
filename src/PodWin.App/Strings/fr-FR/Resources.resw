@@ -4656,7 +4656,7 @@ Ports : {5}</value>
   <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve">
     <value>Images de départ</value>
   </data>
-  <data name="ImagePickerListsNotice.Title" xml:space="preserve">
+  <data name="ImagePickerListsNoticeTitle.Text" xml:space="preserve">
     <value>Images récentes et épinglées</value>
   </data>
   <data name="ImagePickerStartNewList.Content" xml:space="preserve">
@@ -4729,7 +4729,10 @@ Ports : {5}</value>
     <value>Bloquée par votre organisation</value>
   </data>
   <data name="ImagePickerBlockedReason" xml:space="preserve">
-    <value>Votre organisation bloque les images de {0}.</value>
+    <value>Votre organisation bloque les images de {0}. Choisissez une autre image.</value>
+  </data>
+  <data name="ImagePickerLiveBlockedReason" xml:space="preserve">
+    <value>Votre organisation bloque les images de {0}. Choisissez une autre option sous « Source ».</value>
   </data>
   <data name="ImagePickerPulledOn" xml:space="preserve">
     <value>Extraite le {0}</value>
@@ -4756,7 +4759,7 @@ Ports : {5}</value>
     <value>choisie</value>
   </data>
   <data name="ImagePickerEmptyFilter" xml:space="preserve">
-    <value>Aucune image ne correspond à votre filtre.</value>
+    <value>Aucune image ne correspond à votre filtre. Modifiez ou effacez le filtre.</value>
   </data>
   <data name="ImagePickerResultCount" xml:space="preserve">
     <value>Images affichées : {0}</value>
@@ -4774,10 +4777,13 @@ Ports : {5}</value>
     <value>Une version plus récente de PodWin a enregistré vos images récentes et épinglées. Cette version laisse le fichier tel quel et n'enregistre rien tant que vous ne commencez pas une nouvelle liste. Une nouvelle liste oublie aussi les registres que vous avez autorisés.</value>
   </data>
   <data name="ImagePickerListsSaveFailed" xml:space="preserve">
-    <value>PodWin n'a pas pu enregistrer vos images récentes et épinglées. Elles restent jusqu'à la fermeture de PodWin.</value>
+    <value>PodWin n'a pas pu enregistrer vos images récentes et épinglées ni les registres que vous avez autorisés. Ils restent jusqu'à la fermeture de PodWin.</value>
   </data>
   <data name="ImagePickerListsStartFailed" xml:space="preserve">
     <value>PodWin n'a pas pu commencer une nouvelle liste. Réessayez.</value>
+  </data>
+  <data name="ImagePickerListsStarted" xml:space="preserve">
+    <value>Nouvelle liste commencée.</value>
   </data>
   <data name="ImagePickerChosenLine" xml:space="preserve">
     <value>Image à extraire : {0}</value>
@@ -4798,10 +4804,10 @@ Ports : {5}</value>
     <value>Quay.io</value>
   </data>
   <data name="ImagePickerLiveIntroSearch" xml:space="preserve">
-    <value>Recherchez un référentiel de {0} par son nom. PodWin ne contacte {0} que lorsque vous choisissez « Rechercher ».</value>
+    <value>Recherchez un référentiel de {0} par son nom. PodWin ne contacte {0} que lorsque vous le demandez.</value>
   </data>
   <data name="ImagePickerLiveIntroLookUp" xml:space="preserve">
-    <value>{0} ne publie aucune recherche d'applications. Saisissez le nom exact d'un référentiel, par exemple nginx ou bitnami/redis, puis choisissez « Consulter ». PodWin ne contacte {0} qu'à ce moment-là.</value>
+    <value>{0} ne publie aucune recherche d'applications. Saisissez le nom exact d'un référentiel, par exemple nginx ou bitnami/redis, puis choisissez « Consulter ». PodWin ne contacte {0} que lorsque vous le demandez.</value>
   </data>
   <data name="ImagePickerQuerySearchName" xml:space="preserve">
     <value>Texte de recherche</value>
@@ -4843,13 +4849,13 @@ Ports : {5}</value>
     <value>PodWin lit les listes publiques de Microsoft Artifact Registry (mcr.microsoft.com) et les parcourt sur ce PC : le registre ne reçoit donc ni texte de recherche ni filtre de balises. Il reçoit le nom d'un référentiel quand vous l'ouvrez et le nom d'une balise quand vous la consultez. Comme n'importe quel site web, le registre reçoit aussi l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
   </data>
   <data name="ImagePickerFirstUseDockerHub" xml:space="preserve">
-    <value>Docker Hub (hub.docker.com) reçoit le nom exact du référentiel que vous consultez et le nom d'une balise quand vous la consultez. Pour afficher votre limite d'extractions anonymes, PodWin contacte aussi auth.docker.io et registry-1.docker.io. Ils ne reçoivent qu'un nom de test fixe et aucun texte de votre part. Comme n'importe quel site web, chacun d'eux reçoit l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
+    <value>Docker Hub (hub.docker.com) reçoit le nom exact du référentiel que vous consultez et le nom d'une balise quand vous la consultez. Pour afficher votre limite d'extractions anonymes, PodWin contacte aussi auth.docker.io et registry-1.docker.io. Ils ne reçoivent qu'un nom de test fixe et aucun texte de votre part. auth.docker.io remet à PodWin un jeton anonyme, et PodWin ne le transmet qu'à registry-1.docker.io. Comme n'importe quel site web, chacun d'eux reçoit l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
   </data>
   <data name="ImagePickerFirstUseQuay" xml:space="preserve">
     <value>Quay.io (quay.io) reçoit le texte que vous recherchez, le nom d'un référentiel quand vous l'ouvrez, et le filtre ou le nom de balise que vous saisissez. Comme n'importe quel site web, il reçoit aussi l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
   </data>
   <data name="ImagePickerFirstUseNotSaved" xml:space="preserve">
-    <value>PodWin ne peut pas enregistrer votre choix tant que son fichier de listes est endommagé. Il vous le demandera de nouveau la prochaine fois.</value>
+    <value>PodWin ne peut pas enregistrer votre choix, car il ne peut pas utiliser son fichier de listes. Il vous le demandera de nouveau la prochaine fois.</value>
   </data>
   <data name="ImagePickerAllowSearch" xml:space="preserve">
     <value>Autoriser et rechercher</value>
@@ -4888,10 +4894,10 @@ Ports : {5}</value>
     <value>D'autres sont disponibles.</value>
   </data>
   <data name="ImagePickerNoRepositories" xml:space="preserve">
-    <value>Aucun référentiel ne correspond à cette recherche.</value>
+    <value>Aucun référentiel ne correspond à cette recherche. Essayez d'autres mots.</value>
   </data>
   <data name="ImagePickerNoTags" xml:space="preserve">
-    <value>Aucune balise ne correspond.</value>
+    <value>Aucune balise ne correspond. Modifiez le filtre, ou consultez une balise par son nom exact.</value>
   </data>
   <data name="ImagePickerTagFound" xml:space="preserve">
     <value>Balise {0} trouvée.</value>
@@ -4921,7 +4927,7 @@ Ports : {5}</value>
     <value>Utilisez 128 caractères au maximum, sans caractère de contrôle.</value>
   </data>
   <data name="ImagePickerNotAllowed" xml:space="preserve">
-    <value>Vous n'avez pas autorisé PodWin à contacter {0}.</value>
+    <value>Vous n'avez pas autorisé PodWin à contacter {0}. Choisissez « {1} », et PodWin vous le demandera.</value>
   </data>
   <data name="ImagePickerFailOffline" xml:space="preserve">
     <value>PodWin n'a pas pu joindre {0}. Vérifiez votre connexion réseau, puis réessayez.</value>
@@ -4936,19 +4942,19 @@ Ports : {5}</value>
     <value>{0} limite les requêtes. Réessayez après {1}.</value>
   </data>
   <data name="ImagePickerFailNotFoundRepository" xml:space="preserve">
-    <value>{0} n'a aucun référentiel portant ce nom.</value>
+    <value>{0} n'a aucun référentiel portant ce nom. Vérifiez le nom, puis réessayez.</value>
   </data>
   <data name="ImagePickerFailNotFoundTag" xml:space="preserve">
-    <value>Ce référentiel n'a aucune balise portant ce nom.</value>
+    <value>Ce référentiel n'a aucune balise portant ce nom. Vérifiez le nom, puis réessayez.</value>
   </data>
   <data name="ImagePickerFailRefused" xml:space="preserve">
-    <value>{0} a refusé la requête.</value>
+    <value>{0} a refusé la requête. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
   </data>
   <data name="ImagePickerFailRedirected" xml:space="preserve">
-    <value>{0} a renvoyé PodWin vers une autre adresse. PodWin ne suit pas les redirections.</value>
+    <value>{0} a renvoyé PodWin vers une autre adresse. PodWin ne suit pas les redirections. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
   </data>
   <data name="ImagePickerFailUnexpected" xml:space="preserve">
-    <value>{0} a envoyé une réponse que PodWin ne peut pas utiliser.</value>
+    <value>{0} a envoyé une réponse que PodWin ne peut pas utiliser. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
   </data>
   <data name="ImagePickerTagsHeading" xml:space="preserve">
     <value>Balises de {0}</value>
@@ -5002,10 +5008,10 @@ Ports : {5}</value>
     <value>Cette image n'a aucune build Linux pour {0}, l'architecture de ce PC ; elle risque donc de ne pas s'exécuter.</value>
   </data>
   <data name="ImagePickerDigestNotice" xml:space="preserve">
-    <value>Cette balise pointe maintenant vers {0}. Une balise peut pointer plus tard vers une autre image.</value>
+    <value>Le registre a indiqué {0} pour cette balise lors de votre consultation. Une balise peut changer, et PodWin extrait la balise, pas ce digest.</value>
   </data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve">
-    <value>La balise pointe maintenant vers {0}. Une balise peut pointer plus tard vers une autre image.</value>
+    <value>Le registre a indiqué {0} pour cette balise lors de votre consultation. Une balise peut changer, et PodWin extrait la balise, pas ce digest.</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>Demande de lancement du navigateur...</value>

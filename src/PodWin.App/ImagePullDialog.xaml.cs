@@ -7,7 +7,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
-using VirtualKey = Windows.System.VirtualKey;
 
 namespace PodWin.App;
 
@@ -21,9 +20,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private readonly UISettings uiSettings = new();
     private readonly DispatcherQueueTimer announceTimer;
+    private readonly ImagePickerAnnouncer announcer;
     private readonly double bodyAllowance;
-    private string announcedReview;
-    private string announcedResult;
     private XamlRoot? observedRoot;
     private bool firstUseShown;
     private bool disposed;
@@ -35,8 +33,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         InitializeComponent();
         Bindings.Update();
         bodyAllowance = DialogBody.MaxHeight;
-        announcedReview = picker.ReviewAnnouncement;
-        announcedResult = picker.ResultAnnouncement;
+        announcer = new ImagePickerAnnouncer(picker.ResultAnnouncement, picker.ReviewAnnouncement);
         announceTimer = DispatcherQueue.CreateTimer();
         announceTimer.Interval = typingPause;
         announceTimer.IsRepeating = false;
@@ -84,10 +81,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     {
         if (disposed || XamlRoot is not { } root)
             return;
-        var scale = uiSettings.TextScaleFactor;
-        var (_, bounds) = DialogBodyLayout.Bounds(root.Size.Height, scale);
-        var max = Math.Max(0, Math.Min(Math.Min(bounds, bodyAllowance), templateMaxHeight - DialogBodyLayout.ChromeAllowance(scale)));
-        var min = ViewModel.HasRunningOwner && (Picker.IsStartersVisible || Picker.IsLiveVisible) ? max : 0;
+        var keepsHeight = ViewModel.HasRunningOwner && (Picker.IsStartersVisible || Picker.IsLiveVisible);
+        var (min, max) = DialogBodyLayout.Fit(root.Size.Height, uiSettings.TextScaleFactor, bodyAllowance, templateMaxHeight, keepsHeight);
         if (Math.Abs(DialogBody.MaxHeight - max) > 0.0001)
             DialogBody.MaxHeight = max;
         if (Math.Abs(DialogBody.MinHeight - min) > 0.0001)
@@ -157,12 +152,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     {
         // Review is off until the reference is valid, so this only guards a click that raced a change. The line above the
         // buttons says why. Nothing is dispatched from here.
-        if (ViewModel.CheckDraft() != ImagePullDraftIssue.None || !Picker.CanReview)
-        {
-            args.Cancel = true;
-            return;
-        }
-        Accepted = true;
+        Accepted = Picker.CanAccept(ViewModel.CheckDraft());
+        args.Cancel = !Accepted;
     }
 
     private void OpenSessionControls_Click(object sender, RoutedEventArgs args)
@@ -228,21 +219,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void AnnounceChanges()
     {
-        var parts = new List<string>(2);
-        if (!string.Equals(Picker.ResultAnnouncement, announcedResult, StringComparison.Ordinal))
-        {
-            announcedResult = Picker.ResultAnnouncement;
-            if (announcedResult.Length > 0)
-                parts.Add(announcedResult);
-        }
-        if (!string.Equals(Picker.ReviewAnnouncement, announcedReview, StringComparison.Ordinal))
-        {
-            announcedReview = Picker.ReviewAnnouncement;
-            if (announcedReview.Length > 0)
-                parts.Add(announcedReview);
-        }
-        if (parts.Count > 0)
-            Announce(string.Join(' ', parts), "ImagePickerStatus");
+        if (announcer.Take(Picker.ResultAnnouncement, Picker.ReviewAnnouncement) is { } text)
+            Announce(text, "ImagePickerStatus");
     }
 
     private void Announce(string text, string activityId)
@@ -290,11 +268,15 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // Enter on a row chooses it and nothing else. Handled here, the dialog's default button never sees it.
     private void StarterList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerRow row })
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRow row } ||
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterRow, KeyOf(args)) != ImagePickerKeyAction.ChooseRow)
             return;
         args.Handled = true;
         ChooseRow(row);
     }
+
+    // What the window reports for a key, as the dialog's own decisions know it.
+    private static ImagePickerKey KeyOf(KeyRoutedEventArgs args) => ImagePickerKeyboard.KeyOf((int)args.Key);
 
     private void ChooseRow(ImagePickerRow row)
     {
@@ -330,13 +312,12 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void Filter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        switch (args.Key)
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.StarterFilter, KeyOf(args), hasRows: Picker.HasRows))
         {
-            // The filter chooses nothing, and Enter must not reach the dialog's default button.
-            case VirtualKey.Enter:
+            case ImagePickerKeyAction.Swallow:
                 args.Handled = true;
                 break;
-            case VirtualKey.Down when Picker.HasRows:
+            case ImagePickerKeyAction.FocusFirstRow:
                 args.Handled = FocusFirstRow();
                 break;
         }
@@ -355,18 +336,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             return;
         var pills = Picker.Pills;
         var index = pills.IndexOf(current);
-        int? target = args.Key switch
-        {
-            VirtualKey.Left or VirtualKey.Up => index - 1,
-            VirtualKey.Right or VirtualKey.Down => index + 1,
-            VirtualKey.Home => 0,
-            VirtualKey.End => pills.Count - 1,
-            _ => null
-        };
-        if (target is not { } next)
+        if (ImagePickerKeyboard.MovePill(KeyOf(args), index, pills.Count) is not { } next)
             return;
         args.Handled = true;
-        next = Math.Clamp(next, 0, pills.Count - 1);
         if (next == index)
             return;
         Picker.SelectPill(pills[next]);
@@ -375,7 +347,14 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             pill.Focus(FocusState.Keyboard);
     }
 
-    private async void StartNewList_Click(object sender, RoutedEventArgs args) => await Picker.StartNewListAsync();
+    private async void StartNewList_Click(object sender, RoutedEventArgs args)
+    {
+        if (!await Picker.StartNewListAsync())
+            return;
+        // The button went away with the notice, so the focus goes back to the first control and the dialog says what happened.
+        Announce(Picker.ListsStartedText, "ImagePickerNotice");
+        FocusAfterLayout(FilterBox);
+    }
 
     // The registries: Microsoft Artifact Registry, Docker Hub and Quay.io. Every lookup starts from a button or Enter in a field
     // of this panel, and the view model asks before the first one for a registry. Nothing here starts one on its own.
@@ -401,19 +380,20 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private async void LiveQuery_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        switch (args.Key)
+        var list = ShownLiveList();
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, KeyOf(args), Picker.Live.IsWorking, list is not null))
         {
-            case VirtualKey.Enter:
+            case ImagePickerKeyAction.Search:
                 args.Handled = true;
                 await Picker.SearchAsync();
                 break;
             // Escape stops a running lookup first. It closes the dialog only when nothing runs.
-            case VirtualKey.Escape when Picker.Live.IsWorking:
+            case ImagePickerKeyAction.CancelLookup:
                 args.Handled = true;
                 Picker.CancelLookup();
                 break;
-            case VirtualKey.Down:
-                args.Handled = FocusFirstRowOf(ShownLiveList());
+            case ImagePickerKeyAction.FocusFirstRow:
+                args.Handled = FocusFirstRowOf(list);
                 break;
         }
     }
@@ -435,7 +415,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // Enter on a repository opens it, as a click does. It never reaches the dialog's default button.
     private async void RepositoryList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerRepositoryRow row })
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerRepositoryRow row } ||
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.RepositoryRow, KeyOf(args)) != ImagePickerKeyAction.OpenRepository)
             return;
         args.Handled = true;
         await OpenRepositoryAsync(row);
@@ -517,7 +498,8 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     // Enter on a tag chooses it and nothing else, as it does on a starter.
     private void TagList_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key != VirtualKey.Enter || args.OriginalSource is not ListViewItem { Content: ImagePickerTagRow row })
+        if (args.OriginalSource is not ListViewItem { Content: ImagePickerTagRow row } ||
+            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagRow, KeyOf(args)) != ImagePickerKeyAction.ChooseRow)
             return;
         args.Handled = true;
         ChooseTagRow(row);
@@ -554,7 +536,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private async void TagFilter_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key != VirtualKey.Enter)
+        if (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.TagFilter, KeyOf(args)) != ImagePickerKeyAction.ApplyTagFilter)
             return;
         args.Handled = true;
         await Picker.ApplyTagFilterAsync();
@@ -564,7 +546,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private async void ExactTag_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.Key != VirtualKey.Enter)
+        if (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.ExactTag, KeyOf(args)) != ImagePickerKeyAction.LookUpTag)
             return;
         args.Handled = true;
         await Picker.LookUpTagAsync();

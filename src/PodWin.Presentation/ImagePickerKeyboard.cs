@@ -1,0 +1,112 @@
+namespace PodWin.Presentation;
+
+/// <summary>The keys that the Pull image dialog gives a meaning of its own. Every other key is left to the control that has it.</summary>
+public enum ImagePickerKey
+{
+    Other,
+    Enter,
+    Escape,
+    Left,
+    Up,
+    Right,
+    Down,
+    Home,
+    End
+}
+
+/// <summary>The parts of the dialog that take a key before the dialog's own buttons see it.</summary>
+public enum ImagePickerKeyTarget
+{
+    StarterFilter,
+    StarterRow,
+    LiveQuery,
+    RepositoryRow,
+    TagRow,
+    TagFilter,
+    ExactTag
+}
+
+/// <summary>What the dialog does with a key. Anything but None takes the key, so it never reaches the dialog's default button.</summary>
+public enum ImagePickerKeyAction
+{
+    None,
+    /// <summary>The key is taken and nothing else happens.</summary>
+    Swallow,
+    ChooseRow,
+    OpenRepository,
+    Search,
+    ApplyTagFilter,
+    LookUpTag,
+    CancelLookup,
+    FocusFirstRow
+}
+
+/// <summary>
+/// What a key does in the Pull image dialog, as small decisions that the window only carries out. Enter on a row or in a field
+/// does the one thing that its button does, and it never starts the review: the person chooses Review pull… for that. Escape
+/// stops a running lookup first, and closes the dialog only when nothing runs.
+/// </summary>
+public static class ImagePickerKeyboard
+{
+    // Windows reports these virtual-key codes, and the dialog passes them on as they are.
+    private const int enterCode = 0x0D;
+    private const int escapeCode = 0x1B;
+    private const int endCode = 0x23;
+    private const int homeCode = 0x24;
+    private const int leftCode = 0x25;
+    private const int upCode = 0x26;
+    private const int rightCode = 0x27;
+    private const int downCode = 0x28;
+
+    public static ImagePickerKey KeyOf(int virtualKeyCode) => virtualKeyCode switch
+    {
+        enterCode => ImagePickerKey.Enter,
+        escapeCode => ImagePickerKey.Escape,
+        endCode => ImagePickerKey.End,
+        homeCode => ImagePickerKey.Home,
+        leftCode => ImagePickerKey.Left,
+        upCode => ImagePickerKey.Up,
+        rightCode => ImagePickerKey.Right,
+        downCode => ImagePickerKey.Down,
+        _ => ImagePickerKey.Other
+    };
+
+    /// <param name="lookupRuns">A lookup is waiting for its answer.</param>
+    /// <param name="hasRows">The list below the field has a row to move to.</param>
+    public static ImagePickerKeyAction Decide(
+        ImagePickerKeyTarget target, ImagePickerKey key, bool lookupRuns = false, bool hasRows = false) => (target, key) switch
+    {
+        // The filter chooses nothing, and Enter must not reach the dialog's default button.
+        (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.Swallow,
+        (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
+        (ImagePickerKeyTarget.StarterRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
+        (ImagePickerKeyTarget.TagRow, ImagePickerKey.Enter) => ImagePickerKeyAction.ChooseRow,
+        (ImagePickerKeyTarget.RepositoryRow, ImagePickerKey.Enter) => ImagePickerKeyAction.OpenRepository,
+        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter) => ImagePickerKeyAction.Search,
+        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape) when lookupRuns => ImagePickerKeyAction.CancelLookup,
+        (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down) when hasRows => ImagePickerKeyAction.FocusFirstRow,
+        (ImagePickerKeyTarget.TagFilter, ImagePickerKey.Enter) => ImagePickerKeyAction.ApplyTagFilter,
+        (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter) => ImagePickerKeyAction.LookUpTag,
+        _ => ImagePickerKeyAction.None
+    };
+
+    /// <summary>
+    /// The pill that a key moves to in the group of category pills, or null when the key is not one for the group. The arrow keys
+    /// go to the next or the previous pill, Home and End to the first and the last. The group does not wrap: at an end the key
+    /// is still taken, and the pill stays.
+    /// </summary>
+    public static int? MovePill(ImagePickerKey key, int current, int count)
+    {
+        if (count <= 0 || current < 0 || current >= count)
+            return null;
+        int? target = key switch
+        {
+            ImagePickerKey.Left or ImagePickerKey.Up => current - 1,
+            ImagePickerKey.Right or ImagePickerKey.Down => current + 1,
+            ImagePickerKey.Home => 0,
+            ImagePickerKey.End => count - 1,
+            _ => null
+        };
+        return target is { } next ? Math.Clamp(next, 0, count - 1) : null;
+    }
+}

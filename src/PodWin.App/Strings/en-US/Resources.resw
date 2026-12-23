@@ -1829,7 +1829,7 @@ Metadata:
   <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve"><value>Matches the name, summary, or reference</value></data>
   <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve"><value>Starter categories</value></data>
   <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve"><value>Starter images</value></data>
-  <data name="ImagePickerListsNotice.Title" xml:space="preserve"><value>Recent and pinned images</value></data>
+  <data name="ImagePickerListsNoticeTitle.Text" xml:space="preserve"><value>Recent and pinned images</value></data>
   <data name="ImagePickerStartNewList.Content" xml:space="preserve"><value>Start a new list</value></data>
   <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve"><value>Start a new list of recent and pinned images and allowed registries</value></data>
   <data name="ImagePickerPillAll" xml:space="preserve"><value>All</value></data>
@@ -1853,7 +1853,8 @@ Metadata:
   <data name="ImagePickerNoteShell" xml:space="preserve"><value>Starts a shell. PodWin's Run has no terminal, so the container stops at once.</value></data>
   <data name="ImagePickerNotePullOnly" xml:space="preserve"><value>Needs your files or code before it can run.</value></data>
   <data name="ImagePickerBlocked" xml:space="preserve"><value>Blocked by your organization</value></data>
-  <data name="ImagePickerBlockedReason" xml:space="preserve"><value>Your organization blocks images from {0}.</value></data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve"><value>Your organization blocks images from {0}. Choose another image.</value></data>
+  <data name="ImagePickerLiveBlockedReason" xml:space="preserve"><value>Your organization blocks images from {0}. Choose another option in From.</value></data>
   <data name="ImagePickerPulledOn" xml:space="preserve"><value>Pulled {0}</value></data>
   <data name="ImagePickerPinnedReference" xml:space="preserve"><value>Pinned image</value></data>
   <data name="ImagePickerPinName" xml:space="preserve"><value>Pin {0}</value></data>
@@ -1862,22 +1863,23 @@ Metadata:
   <data name="ImagePickerPinNotSaved" xml:space="preserve"><value>PodWin saves nothing until you start a new list.</value></data>
   <data name="ImagePickerRowPinned" xml:space="preserve"><value>pinned</value></data>
   <data name="ImagePickerRowChosen" xml:space="preserve"><value>chosen</value></data>
-  <data name="ImagePickerEmptyFilter" xml:space="preserve"><value>No images match your filter.</value></data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve"><value>No images match your filter. Change or clear the filter.</value></data>
   <data name="ImagePickerResultCount" xml:space="preserve"><value>Images shown: {0}</value></data>
   <data name="ImagePickerCatalogUnavailable" xml:space="preserve"><value>PodWin can't read its list of starter images. You can still enter an image reference: choose Type a reference in From.</value></data>
   <data name="ImagePickerListsUnreadable" xml:space="preserve"><value>PodWin couldn't read your recent and pinned images. It saves nothing until you open this dialog again or start a new list. A new list also forgets the registries that you allowed.</value></data>
   <data name="ImagePickerListsDamaged" xml:space="preserve"><value>PodWin can't read your recent and pinned images, because the file is damaged. It leaves the file as it is and saves nothing until you start a new list. A new list also forgets the registries that you allowed.</value></data>
   <data name="ImagePickerListsNewerVersion" xml:space="preserve"><value>A newer version of PodWin saved your recent and pinned images. This version leaves the file as it is and saves nothing until you start a new list. A new list also forgets the registries that you allowed.</value></data>
-  <data name="ImagePickerListsSaveFailed" xml:space="preserve"><value>PodWin couldn't save your recent and pinned images. They stay until you close PodWin.</value></data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve"><value>PodWin couldn't save your recent and pinned images or the registries that you allowed. They stay until you close PodWin.</value></data>
   <data name="ImagePickerListsStartFailed" xml:space="preserve"><value>PodWin couldn't start a new list. Try again.</value></data>
+  <data name="ImagePickerListsStarted" xml:space="preserve"><value>Started a new list.</value></data>
   <data name="ImagePickerChosenLine" xml:space="preserve"><value>Image to pull: {0}</value></data>
   <data name="ImagePickerReasonChoose" xml:space="preserve"><value>Choose an image to continue.</value></data>
   <data name="ImagePickerReasonEnter" xml:space="preserve"><value>Enter an image reference to continue.</value></data>
   <data name="ImagePickerSourceMcr" xml:space="preserve"><value>Microsoft Artifact Registry</value></data>
   <data name="ImagePickerSourceDockerHub" xml:space="preserve"><value>Docker Hub</value></data>
   <data name="ImagePickerSourceQuay" xml:space="preserve"><value>Quay.io</value></data>
-  <data name="ImagePickerLiveIntroSearch" xml:space="preserve"><value>Search {0} by repository name. PodWin contacts {0} only when you choose Search.</value></data>
-  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve"><value>{0} publishes no search for apps. Type the exact name of a repository, such as nginx or bitnami/redis, and choose Look up. PodWin contacts {0} only then.</value></data>
+  <data name="ImagePickerLiveIntroSearch" xml:space="preserve"><value>Search {0} by repository name. PodWin contacts {0} only when you ask it to.</value></data>
+  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve"><value>{0} publishes no search for apps. Type the exact name of a repository, such as nginx or bitnami/redis, and choose Look up. PodWin contacts {0} only when you ask it to.</value></data>
   <data name="ImagePickerQuerySearchName" xml:space="preserve"><value>Search text</value></data>
   <data name="ImagePickerQueryLookUpName" xml:space="preserve"><value>Repository name</value></data>
   <data name="ImagePickerQuerySearchPlaceholder" xml:space="preserve"><value>Search repositories…</value></data>
@@ -1891,9 +1893,9 @@ Metadata:
   <data name="ImagePickerTakenBack" xml:space="preserve"><value>PodWin will ask before it contacts {0} again.</value></data>
   <data name="ImagePickerFirstUseTitle" xml:space="preserve"><value>Contact {0}?</value></data>
   <data name="ImagePickerFirstUseMcr" xml:space="preserve"><value>PodWin reads the public lists of Microsoft Artifact Registry (mcr.microsoft.com) and searches them on this PC, so the registry receives no search text and no tag filter. It receives the name of a repository when you open it, and the name of a tag when you look one up. Like any website, the registry also receives this PC's IP address. PodWin sends no account and no identifier.</value></data>
-  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve"><value>Docker Hub (hub.docker.com) receives the exact repository name that you look up, and the name of a tag when you look one up. To show your anonymous pull limit, PodWin also contacts auth.docker.io and registry-1.docker.io. They receive only a fixed test name and no text of yours. Like any website, each of them receives this PC's IP address. PodWin sends no account and no identifier.</value></data>
+  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve"><value>Docker Hub (hub.docker.com) receives the exact repository name that you look up, and the name of a tag when you look one up. To show your anonymous pull limit, PodWin also contacts auth.docker.io and registry-1.docker.io. They receive only a fixed test name and no text of yours. auth.docker.io gives PodWin an anonymous token, and PodWin hands it only to registry-1.docker.io. Like any website, each of them receives this PC's IP address. PodWin sends no account and no identifier.</value></data>
   <data name="ImagePickerFirstUseQuay" xml:space="preserve"><value>Quay.io (quay.io) receives the text that you search for, the name of a repository when you open it, and the tag filter or tag name that you enter. Like any website, it also receives this PC's IP address. PodWin sends no account and no identifier.</value></data>
-  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve"><value>PodWin can't save your choice while its list file is damaged. It will ask again next time.</value></data>
+  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve"><value>PodWin can't save your choice, because it can't use its list file. It will ask again next time.</value></data>
   <data name="ImagePickerAllowSearch" xml:space="preserve"><value>Allow and search</value></data>
   <data name="ImagePickerAllowLookUp" xml:space="preserve"><value>Allow and look up</value></data>
   <data name="ImagePickerNotNow.Content" xml:space="preserve"><value>Not now</value></data>
@@ -1906,8 +1908,8 @@ Metadata:
   <data name="ImagePickerRepositoriesFound" xml:space="preserve"><value>Repositories found: {0}</value></data>
   <data name="ImagePickerTagsFound" xml:space="preserve"><value>Tags shown: {0}</value></data>
   <data name="ImagePickerMoreAvailable" xml:space="preserve"><value>More are available.</value></data>
-  <data name="ImagePickerNoRepositories" xml:space="preserve"><value>No repositories match that search.</value></data>
-  <data name="ImagePickerNoTags" xml:space="preserve"><value>No tags match.</value></data>
+  <data name="ImagePickerNoRepositories" xml:space="preserve"><value>No repositories match that search. Try other words.</value></data>
+  <data name="ImagePickerNoTags" xml:space="preserve"><value>No tags match. Change the filter, or look up a tag by its exact name.</value></data>
   <data name="ImagePickerTagFound" xml:space="preserve"><value>Found the tag {0}.</value></data>
   <data name="ImagePickerAllowanceLeft" xml:space="preserve"><value>{0} of {1} anonymous pulls left</value></data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve"><value>Anonymous pulls left: Not reported</value></data>
@@ -1917,16 +1919,16 @@ Metadata:
   <data name="ImagePickerInvalidRepository" xml:space="preserve"><value>Enter a repository name in lower case, such as nginx or bitnami/redis.</value></data>
   <data name="ImagePickerInvalidTag" xml:space="preserve"><value>Enter a tag name, such as latest or 1.0.</value></data>
   <data name="ImagePickerInvalidFilter" xml:space="preserve"><value>Use up to 128 characters and no control characters.</value></data>
-  <data name="ImagePickerNotAllowed" xml:space="preserve"><value>You haven't allowed PodWin to contact {0}.</value></data>
+  <data name="ImagePickerNotAllowed" xml:space="preserve"><value>You haven't allowed PodWin to contact {0}. Choose {1}, and PodWin will ask.</value></data>
   <data name="ImagePickerFailOffline" xml:space="preserve"><value>PodWin couldn't reach {0}. Check your network connection, then try again.</value></data>
   <data name="ImagePickerFailTimedOut" xml:space="preserve"><value>{0} didn't answer in time. Try again in a moment.</value></data>
   <data name="ImagePickerFailRateLimited" xml:space="preserve"><value>{0} is limiting requests. Try again later.</value></data>
   <data name="ImagePickerFailRateLimitedAt" xml:space="preserve"><value>{0} is limiting requests. Try again after {1}.</value></data>
-  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve"><value>{0} has no repository with that name.</value></data>
-  <data name="ImagePickerFailNotFoundTag" xml:space="preserve"><value>This repository has no tag with that name.</value></data>
-  <data name="ImagePickerFailRefused" xml:space="preserve"><value>{0} refused the request.</value></data>
-  <data name="ImagePickerFailRedirected" xml:space="preserve"><value>{0} sent PodWin to another address. PodWin doesn't follow redirects.</value></data>
-  <data name="ImagePickerFailUnexpected" xml:space="preserve"><value>{0} sent an answer that PodWin can't use.</value></data>
+  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve"><value>{0} has no repository with that name. Check the name and try again.</value></data>
+  <data name="ImagePickerFailNotFoundTag" xml:space="preserve"><value>This repository has no tag with that name. Check the name and try again.</value></data>
+  <data name="ImagePickerFailRefused" xml:space="preserve"><value>{0} refused the request. Try again later, or choose {1} in From.</value></data>
+  <data name="ImagePickerFailRedirected" xml:space="preserve"><value>{0} sent PodWin to another address. PodWin doesn't follow redirects. Try again later, or choose {1} in From.</value></data>
+  <data name="ImagePickerFailUnexpected" xml:space="preserve"><value>{0} sent an answer that PodWin can't use. Try again later, or choose {1} in From.</value></data>
   <data name="ImagePickerTagsHeading" xml:space="preserve"><value>Tags of {0}</value></data>
   <data name="ImagePickerLiveBack.Content" xml:space="preserve"><value>Back to results</value></data>
   <data name="ImagePickerTagFilter.PlaceholderText" xml:space="preserve"><value>Filter tags…</value></data>
@@ -1944,8 +1946,8 @@ Metadata:
   <data name="ImagePickerTagSize" xml:space="preserve"><value>Compressed size: {0}</value></data>
   <data name="ImagePickerTagUpdated" xml:space="preserve"><value>Updated: {0}</value></data>
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve"><value>This image has no Linux build for {0}, the architecture of this PC, so it may not run.</value></data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve"><value>This tag points to {0} now. A tag can move to another image later.</value></data>
-  <data name="ImagePullConfirmationDigest" xml:space="preserve"><value>The tag points to {0} now. A tag can move to another image later.</value></data>
+  <data name="ImagePickerDigestNotice" xml:space="preserve"><value>The registry reported {0} for this tag when you looked it up. A tag can move, and PodWin pulls the tag, not this digest.</value></data>
+  <data name="ImagePullConfirmationDigest" xml:space="preserve"><value>The registry reported {0} for this tag when you looked it up. A tag can move, and PodWin pulls the tag, not this digest.</value></data>
   <data name="PublishedPortLaunching" xml:space="preserve"><value>Requesting browser launch...</value></data>
   <data name="PublishedPortLaunchRequested" xml:space="preserve"><value>Browser launch requested. Service availability has not been verified.</value></data>
   <data name="PublishedPortLaunchRejected" xml:space="preserve"><value>The browser launch request was rejected.</value></data>

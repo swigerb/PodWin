@@ -105,6 +105,10 @@ public sealed class ImagePickerLookupTests
 
     private static string Digest => LiveFixture.Digest;
 
+    // The digest is what the registry reported at the time of the lookup. The pull is by tag, and the line says both.
+    private static string DigestNotice =>
+        $"The registry reported {Digest} for this tag when you looked it up. A tag can move, and PodWin pulls the tag, not this digest.";
+
     [Fact]
     public async Task FromListsTheThreeRegistriesBetweenTheStartersAndTheTypedReferenceAndOnlyWhenThereAreRegistries()
     {
@@ -295,14 +299,14 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(
             [
                 "This image supports x64 only. This PC uses ARM64, so the image may not run.",
-                $"This tag points to {Digest} now. A tag can move to another image later."
+                DigestNotice
             ],
             picker.ReviewNotices);
         Assert.Equal("mcr.microsoft.com/dotnet/aspnet:10.0", picker.ReviewReference);
         Assert.Equal(Digest, live.Pull.ChosenFacts?.Digest);
         var message = live.Pull.ConfirmationMessage(new ImagePullRequest(live.Pull.Reference, AllTags: false), new RuntimeSession(70, "PodWin"));
         Assert.Contains("This image supports x64 only.", message, StringComparison.Ordinal);
-        Assert.Contains($"The tag points to {Digest} now. A tag can move to another image later.", message, StringComparison.Ordinal);
+        Assert.Contains(DigestNotice, message, StringComparison.Ordinal);
 
         var callsBefore = live.Mcr.Calls.Count;
         picker.BackToResults();
@@ -387,11 +391,11 @@ public sealed class ImagePickerLookupTests
     [InlineData(RegistryFailure.Offline, "PodWin couldn't reach Quay.io. Check your network connection, then try again.")]
     [InlineData(RegistryFailure.TimedOut, "Quay.io didn't answer in time. Try again in a moment.")]
     [InlineData(RegistryFailure.RateLimited, "Quay.io is limiting requests. Try again later.")]
-    [InlineData(RegistryFailure.NotFound, "Quay.io sent an answer that PodWin can't use.")]
-    [InlineData(RegistryFailure.Refused, "Quay.io refused the request.")]
-    [InlineData(RegistryFailure.Redirected, "Quay.io sent PodWin to another address. PodWin doesn't follow redirects.")]
-    [InlineData(RegistryFailure.TooLarge, "Quay.io sent an answer that PodWin can't use.")]
-    [InlineData(RegistryFailure.Malformed, "Quay.io sent an answer that PodWin can't use.")]
+    [InlineData(RegistryFailure.NotFound, "Quay.io sent an answer that PodWin can't use. Try again later, or choose Type a reference in From.")]
+    [InlineData(RegistryFailure.Refused, "Quay.io refused the request. Try again later, or choose Type a reference in From.")]
+    [InlineData(RegistryFailure.Redirected, "Quay.io sent PodWin to another address. PodWin doesn't follow redirects. Try again later, or choose Type a reference in From.")]
+    [InlineData(RegistryFailure.TooLarge, "Quay.io sent an answer that PodWin can't use. Try again later, or choose Type a reference in From.")]
+    [InlineData(RegistryFailure.Malformed, "Quay.io sent an answer that PodWin can't use. Try again later, or choose Type a reference in From.")]
     public async Task EachFailureOfASearchHasItsOwnPlainMessageShowsNoRowsAndIsNeverRetried(RegistryFailure failure, string expected)
     {
         var live = await LiveFixture.OpenAsync();
@@ -449,7 +453,7 @@ public sealed class ImagePickerLookupTests
 
         picker.LiveQuery = "nothing";
         await picker.SearchAsync();
-        Assert.Equal("Docker Hub has no repository with that name.", picker.Live.Status);
+        Assert.Equal("Docker Hub has no repository with that name. Check the name and try again.", picker.Live.Status);
         Assert.False(picker.Live.ShowTags);
 
         picker.LiveQuery = "BAD NAME";
@@ -465,7 +469,7 @@ public sealed class ImagePickerLookupTests
         picker.ExactTag = "missing";
         await picker.LookUpTagAsync();
 
-        Assert.Equal("This repository has no tag with that name.", picker.Live.Status);
+        Assert.Equal("This repository has no tag with that name. Check the name and try again.", picker.Live.Status);
         Assert.Equal(["latest"], picker.Live.Tags.Select(row => row.Name));
         Assert.Equal(["tags:nothing::1", "tags:BAD NAME::1", "tags:nginx::1", "allowance", "tag:nginx:missing"], live.Hub.Calls);
     }
@@ -691,7 +695,7 @@ public sealed class ImagePickerLookupTests
         await live.Picker.ShowMoreAsync();
 
         Assert.Equal(calls, live.Mcr.Calls);
-        Assert.Equal("You haven't allowed PodWin to contact Microsoft Artifact Registry.", live.Picker.Live.Status);
+        Assert.Equal("You haven't allowed PodWin to contact Microsoft Artifact Registry. Choose Search, and PodWin will ask.", live.Picker.Live.Status);
         Assert.True(live.Picker.Live.IsError);
 
         await live.Picker.OpenRepositoryAsync(row);
@@ -741,7 +745,7 @@ public sealed class ImagePickerLookupTests
         Assert.False(live.Picker.Live.IsAllowed);
         Assert.False(live.Picker.Live.IsFirstUseVisible);
         Assert.False(live.Picker.Live.IsQueryVisible);
-        Assert.Equal("Your organization blocks images from quay.io.", live.Picker.Live.BlockedText);
+        Assert.Equal("Your organization blocks images from quay.io. Choose another option in From.", live.Picker.Live.BlockedText);
         Assert.Empty(live.Quay.Calls);
 
         live.Mcr.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "dotnet/aspnet"));
@@ -780,7 +784,7 @@ public sealed class ImagePickerLookupTests
         await live.Picker.SearchAsync();
 
         Assert.True(live.Picker.Live.IsFirstUseVisible);
-        Assert.Equal("PodWin can't save your choice while its list file is damaged. It will ask again next time.", live.Picker.Live.FirstUseSaveNote);
+        Assert.Equal("PodWin can't save your choice, because it can't use its list file. It will ask again next time.", live.Picker.Live.FirstUseSaveNote);
 
         await live.Picker.AllowAndSearchAsync();
         await live.Fixture.Keeper.WhenSavedAsync();
@@ -921,6 +925,52 @@ public sealed class ImagePickerLookupTests
         Assert.Equal("Repositories found: 3", live.Picker.Live.Status);
     }
 
+    // One hidden character, with no space beside it, in each place where a registry's words are shown: a name, a description and
+    // the accessible name that joins them. None of these may reach the screen as itself, and none may break the line.
+    [Theory]
+    [InlineData('\u0000')]
+    [InlineData('\u0007')]
+    [InlineData('\u001B')]
+    [InlineData('\u007F')]
+    [InlineData('\u0085')]
+    [InlineData('\u2028')]
+    [InlineData('\u2029')]
+    [InlineData('\u200B')]
+    [InlineData('\u200E')]
+    [InlineData('\u202E')]
+    [InlineData('\u2066')]
+    [InlineData('\uFEFF')]
+    [InlineData('\r')]
+    [InlineData('\n')]
+    [InlineData('\t')]
+    [InlineData('\uD800')]
+    public async Task AHiddenCharacterWithNoSpaceBesideItIsShownAsACodeInEveryTextOfARow(char hidden)
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Quay.OnSearch = (_, _, _) => Task.FromResult(new RegistryPage<RegistryRepositoryResult>(
+            [new($"prom{hidden}etheus/prometheus", $"a{hidden}b")], false));
+        live.Quay.OnTags = (_, _, _, _) => Task.FromResult(LiveFixture.Tags(false, LiveFixture.NotReported($"v{hidden}1")));
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        live.Picker.LiveQuery = "prom";
+
+        await live.Picker.SearchAsync();
+        var row = Assert.Single(live.Picker.Live.Repositories);
+        await live.Picker.OpenRepositoryAsync(row);
+        var tag = Assert.Single(live.Picker.Live.Tags);
+
+        // A lone surrogate is not a character at all, so it shows as the replacement character. The others show as their codes.
+        var shown = char.IsSurrogate(hidden) ? "\uFFFD" : $"\\u{(int)hidden:x4}";
+        Assert.Equal($"a{shown}b", row.Description);
+        Assert.Equal($"prom{shown}etheus/prometheus", row.Name);
+        Assert.Equal($"prom{shown}etheus/prometheus, a{shown}b", row.AccessibleName);
+        Assert.Equal($"v{shown}1", tag.Name);
+        Assert.StartsWith($"v{shown}1, ", tag.AccessibleName, StringComparison.Ordinal);
+        Assert.All(new[] { row.Name, row.Description, row.AccessibleName, tag.Name, tag.AccessibleName, live.Picker.Live.TagsHeading },
+            text => Assert.DoesNotContain(text, character => char.IsControl(character) || char.IsSurrogate(character) ||
+                character is '\u200B' or '\u200E' or '\u202E' or '\u2066' or '\uFEFF' or '\u2028' or '\u2029'));
+    }
+
     [Fact]
     public async Task AnnouncementsComeOncePerEventAndNeverFromTypingOrSwitching()
     {
@@ -940,9 +990,54 @@ public sealed class ImagePickerLookupTests
         await live.Picker.SearchAsync();
         await live.Picker.AllowAndSearchAsync();
 
-        Assert.Equal(3, announcements.Count);
-        Assert.StartsWith("Contact Quay.io? Quay.io (quay.io) receives the text that you search for", announcements[0], StringComparison.Ordinal);
-        Assert.Equal(["Searching Quay.io…", "Repositories found: 2"], announcements.Skip(1));
+        // Asking again after Not now is a new event, so the notice is said again. Typing and switching say nothing.
+        Assert.Equal(4, announcements.Count);
+        Assert.All(announcements.Take(2), text =>
+            Assert.StartsWith("Contact Quay.io? Quay.io (quay.io) receives the text that you search for", text, StringComparison.Ordinal));
+        Assert.Equal(["Searching Quay.io…", "Repositories found: 2"], announcements.Skip(2));
+    }
+
+    [Fact]
+    public async Task ThePersonPressingTheSameButtonAgainHearsTheSameWordsAgain()
+    {
+        var live = await LiveFixture.OpenAsync();
+        await live.AllowAsync(quayHost);
+        live.Select(ImagePickerSource.Quay);
+        var announcements = new List<string>();
+        live.Picker.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ImagePickerViewModel.LiveAnnouncement))
+                announcements.Add(live.Picker.LiveAnnouncement);
+        };
+
+        await live.Picker.SearchAsync();
+        await live.Picker.SearchAsync();
+        live.Picker.LiveQuery = "x";
+        live.Picker.LiveQuery = "";
+
+        Assert.Equal(["Enter the text to search for.", "Enter the text to search for."], announcements);
+        Assert.Empty(live.Quay.Calls);
+    }
+
+    [Fact]
+    public async Task ChoosingARegistryThatPolicyBlocksSaysWhyOnceEachTimeAndTheOtherChoicesSayNothing()
+    {
+        var live = await LiveFixture.OpenAsync(policyRegistry: FakePolicyRegistry.Allowing("mcr.microsoft.com", "docker.io"));
+        var announcements = new List<string>();
+        live.Picker.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ImagePickerViewModel.LiveAnnouncement))
+                announcements.Add(live.Picker.LiveAnnouncement);
+        };
+
+        live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
+        live.Select(ImagePickerSource.Quay);
+        live.Select(ImagePickerSource.DirectReference);
+        live.Select(ImagePickerSource.Quay);
+
+        var reason = "Your organization blocks images from quay.io. Choose another option in From.";
+        Assert.Equal([reason, reason], announcements);
+        Assert.Empty(live.Quay.Calls);
     }
 
     [Fact]

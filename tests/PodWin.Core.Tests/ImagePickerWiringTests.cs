@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.Versioning;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -315,17 +316,23 @@ public sealed class ImagePickerWiringTests
         var buttons = notice.Descendants().Where(element => element.Name.LocalName == "Button").ToArray();
         Assert.Equal(["ImagePickerNotNow", "ImagePickerAllow"], buttons.Select(button => (string?)button.Attribute("AutomationProperties.AutomationId")));
 
+        // The keys are decided in ImagePickerKeyboard, where tests drive them. Every key handler of the dialog asks it, and none
+        // reads the key on its own.
         var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
-        foreach (var handler in new[] { "LiveQuery_PreviewKeyDown", "TagFilter_PreviewKeyDown", "ExactTag_PreviewKeyDown" })
+        var handlers = Regex.Matches(code, @"private (?:async )?void (?<name>\w+_PreviewKeyDown)\(")
+            .Select(match => match.Groups["name"].Value).Order(StringComparer.Ordinal).ToArray();
+        Assert.Equal(
+            [
+                "ExactTag_PreviewKeyDown", "Filter_PreviewKeyDown", "LiveQuery_PreviewKeyDown", "Pills_PreviewKeyDown",
+                "RepositoryList_PreviewKeyDown", "StarterList_PreviewKeyDown", "TagFilter_PreviewKeyDown", "TagList_PreviewKeyDown"
+            ],
+            handlers);
+        Assert.All(handlers, name =>
         {
-            var body = Body(code, $"private async void {handler}(");
-            Assert.Contains("VirtualKey.Enter", body, StringComparison.Ordinal);
-            Assert.Contains("args.Handled = true;", body, StringComparison.Ordinal);
-        }
-        Assert.Contains("case VirtualKey.Escape when Picker.Live.IsWorking:", Body(code, "private async void LiveQuery_PreviewKeyDown("), StringComparison.Ordinal);
-        Assert.Contains("NotNowButton", Body(code, "private void MoveFocusWithTheNotice()"), StringComparison.Ordinal);
-        Assert.Contains("VirtualKey.Enter", Body(code, "private void TagList_PreviewKeyDown("), StringComparison.Ordinal);
-        Assert.Contains("VirtualKey.Enter", Body(code, "private async void RepositoryList_PreviewKeyDown("), StringComparison.Ordinal);
+            var body = Body(code, $"void {name}(");
+            Assert.Contains("ImagePickerKeyboard.", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("args.Key", body, StringComparison.Ordinal);
+        });
     }
 
     [Fact]
@@ -372,25 +379,19 @@ public sealed class ImagePickerWiringTests
         Assert.Contains(list, pin.Ancestors());
     }
 
+    // The window and the text size change while the dialog is open, so the dialog fits its body again each time. How much it
+    // fits is decided in DialogBodyLayout, where tests drive it. A pull is dispatched solely by the page, after the review.
     [Fact]
-    public void EnterChoosesTheFocusedRowOrDoesNothingAndTheDialogFitsItsBodyToTheWindowLikeTheDetailDialogs()
+    public void TheDialogFitsItsBodyAgainWhenTheWindowOrTheTextSizeChangesAndNeverStartsAPull()
     {
         var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
-        var list = Body(code, "private void StarterList_PreviewKeyDown(");
-        var filter = Body(code, "private void Filter_PreviewKeyDown(");
         var fit = Body(code, "internal void FitToWindow()");
         var click = Body(code, "private void Dialog_PrimaryButtonClick(");
 
-        Assert.Contains("VirtualKey.Enter", list, StringComparison.Ordinal);
-        Assert.Contains("args.Handled = true;", list, StringComparison.Ordinal);
-        Assert.Contains("ListViewItem", list, StringComparison.Ordinal);
-        Assert.Contains("case VirtualKey.Enter:", filter, StringComparison.Ordinal);
-        Assert.Contains("args.Handled = true;", filter, StringComparison.Ordinal);
-        Assert.Contains("DialogBodyLayout.Bounds(root.Size.Height, scale)", fit, StringComparison.Ordinal);
-        Assert.Contains("DialogBodyLayout.ChromeAllowance(scale)", fit, StringComparison.Ordinal);
+        Assert.Contains("DialogBodyLayout.Fit(", fit, StringComparison.Ordinal);
+        Assert.DoesNotContain("DialogBodyLayout.Bounds(", fit, StringComparison.Ordinal);
         Assert.Contains("XamlRoot_Changed", code, StringComparison.Ordinal);
         Assert.Contains("TextScaleFactorChanged += TextScaleFactor_Changed", code, StringComparison.Ordinal);
-        Assert.Contains("args.Cancel = true;", click, StringComparison.Ordinal);
         Assert.DoesNotContain("PullImage", click, StringComparison.Ordinal);
         Assert.DoesNotContain("RunAsync", code, StringComparison.Ordinal);
     }
