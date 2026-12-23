@@ -669,6 +669,9 @@ function Assert-VolumesJourney {
                 Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
             }
         Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark
+        # The result is still open and reports that read. A filter is no read, so the count line says what it changed.
+        Assert-FilterCountAnnouncedOnce 'VolumesSearch' 'no-such-volume' 'VolumesInventoryCount' `
+            'the Volumes count that a filter changed while the result is open'
     }
     finally {
         Stop-LiveRegionListener

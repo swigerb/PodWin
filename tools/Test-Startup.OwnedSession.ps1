@@ -708,6 +708,17 @@ function Assert-OwnedSessionJourney {
         }
     if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
 
+    $script:phase = 'network filter while the result is open'
+    # The result is still open and reports that read. A filter is no read, so the status line says what it changed.
+    Start-LiveRegionListener
+    try {
+        Assert-FilterCountAnnouncedOnce 'NetworksSearch' 'no-such-network' 'NetworksStatus' `
+            'the Networks count that a filter changed while the result is open'
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
+
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()

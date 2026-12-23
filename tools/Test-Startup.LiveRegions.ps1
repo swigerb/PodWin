@@ -274,6 +274,22 @@ function Assert-VolumesResultSpeaksAlone([string] $Description, [int] $Since = 0
     Assert-LiveRegionSilent @('VolumesInventoryCount') $Description -Since $Since -QuietMilliseconds 0
 }
 
+# A result is open and reports the read that the Delete ended in. A filter is no read, so the line that shows the count says
+# what the filter changed, once. The check types the filter as a person does, waits for the count to change, and then
+# needs the listener to have heard that exact text, so a listener that hears nothing cannot pass it. It clears the filter.
+function Assert-FilterCountAnnouncedOnce(
+    [string] $FilterId, [string] $FilterText, [string] $CountId, [string] $Description) {
+    $before = (Wait-ForUi { By-Id $CountId } "$Description count before the filter").Current.Name
+    $mark = Get-LiveRegionMark
+    Set-UiValue $FilterId $FilterText "$Description filter"
+    $changed = Wait-ForUi {
+        $line = By-Id $CountId
+        if ($line -and $line.Current.Name.Trim().Length -gt 0 -and $line.Current.Name -cne $before) { $line }
+    } "$Description count after the filter"
+    Assert-LiveRegionAnnouncedOnce $CountId $changed.Current.Name $Description -Since $mark -Final
+    Set-UiValue $FilterId '' "$Description cleared filter"
+}
+
 # Only the tab that is shown speaks. The other two tabs share the same text and stay silent.
 function Assert-ImageDetailsStatusAnnounced([string] $Theme) {
     Assert-LiveRegionAnnouncedOnce 'ImageDetailsOverviewStatus' `

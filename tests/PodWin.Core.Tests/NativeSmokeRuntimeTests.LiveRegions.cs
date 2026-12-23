@@ -170,12 +170,109 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.DoesNotContain("Stop-LiveRegionListener", start, StringComparison.Ordinal);
     }
 
+    // The filter check types the filter as a person does, waits for the count to change, and needs the listener to have
+    // heard that exact text once. A listener that hears nothing, or hears it twice, or hears another text fails it, and
+    // a filter that changes nothing never lets it pass. It always clears the filter again.
+    [Fact]
+    public async Task TheFilterCountCheckNeedsTheChangedCountToBeHeardOnceAndClearsTheFilter()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-LiveRegionListener", "Get-LiveRegionMark", "Get-LiveRegionEvents", "Format-LiveRegionEvents",
+                "Throw-LiveRegionFailure", "Wait-LiveRegionQuiet", "Assert-LiveRegionAnnouncedOnce",
+                "Assert-FilterCountAnnouncedOnce"],
+            """
+            $TimeoutSeconds = 1
+            function Assert-Running { }
+            function Wait-LiveRegionQuiet([int] $Milliseconds) { }
+            function Hear([string] $Id, [string] $Name) {
+                [void] $script:liveRegionListener.Events.Add(
+                    [pscustomobject]@{ Utc = [DateTime]::UtcNow; AutomationId = $Id; Name = $Name })
+            }
+            function By-Id([string] $Id) { [pscustomobject]@{ Current = [pscustomobject]@{ Name = $script:shown } } }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $deadline = [DateTime]::UtcNow.AddMilliseconds(300)
+                while ([DateTime]::UtcNow -lt $deadline) {
+                    $found = & $Condition
+                    if ($found) { return $found }
+                    Start-Sleep -Milliseconds 20
+                }
+                throw "Timed out waiting for $Description."
+            }
+            # The filter changes the count, and the app says what the case says that it says.
+            function Set-UiValue([string] $Id, [string] $Value, [string] $Description) {
+                [void] $script:calls.Add("$Id=$Value")
+                if ($Value.Length -eq 0) { $script:shown = 'Snapshot 2 of 2'; return }
+                if ($script:changes) { $script:shown = 'Snapshot 0 of 2' }
+                foreach ($text in $script:said) { Hear 'Count' $text }
+            }
+            function Try-Case([string] $Name, [bool] $Changes, [string[]] $Said) {
+                $script:liveRegionListener = [pscustomobject]@{ Events = [System.Collections.ArrayList]::new() }
+                $script:liveRegionListener | Add-Member -MemberType ScriptProperty -Name Count -Value { $this.Events.Count }
+                $script:liveRegionListener | Add-Member -MemberType ScriptMethod -Name Since -Value {
+                    param([int] $index)
+                    @($this.Events | Select-Object -Skip $index)
+                }
+                $script:shown = 'Snapshot 2 of 2'
+                $script:calls = [System.Collections.ArrayList]::new()
+                $script:changes = $Changes
+                $script:said = $Said
+                try {
+                    Assert-FilterCountAnnouncedOnce 'Search' 'no-such' 'Count' 'case' *> $null
+                    "$Name=passed;$($script:calls -join ',')"
+                }
+                catch { "$Name=failed: $($_.Exception.Message);$($script:calls -join ',')" }
+            }
+
+            Try-Case 'once' $true @('Snapshot 0 of 2')
+            Try-Case 'never' $true @()
+            Try-Case 'twice' $true @('Snapshot 0 of 2', 'Snapshot 0 of 2')
+            Try-Case 'other-text' $true @('Snapshot 2 of 2')
+            Try-Case 'unchanged' $false @('Snapshot 2 of 2')
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
+        Assert.Equal("passed;Search=no-such,Search=", results["once"]);
+        Assert.Contains("was never announced", results["never"], StringComparison.Ordinal);
+        Assert.Contains("2 times instead of once", results["twice"], StringComparison.Ordinal);
+        Assert.Contains("was never announced", results["other-text"], StringComparison.Ordinal);
+        Assert.Contains("Timed out waiting for", results["unchanged"], StringComparison.Ordinal);
+    }
+
+    // The result has to be open when the filter is typed, so each journey types it after the recovery that leaves the
+    // result open, with a listener that is started after that recovery.
+    [Fact]
+    public void TheFilterCountIsCheckedWhileTheResultIsOpenInTheNetworksAndVolumesJourneys()
+    {
+        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+
+        var session = FunctionBody(harness, "function Assert-OwnedSessionJourney {");
+        var recovered = session.IndexOf("Assert-FailedRefreshRecovery 'NetworksOutcome'", StringComparison.Ordinal);
+        var checkedFilter = session.IndexOf(
+            "Assert-FilterCountAnnouncedOnce 'NetworksSearch' 'no-such-network' 'NetworksStatus'", recovered,
+            StringComparison.Ordinal);
+        Assert.True(recovered > 0 && checkedFilter > recovered);
+        Assert.True(session.LastIndexOf("Start-LiveRegionListener", checkedFilter, StringComparison.Ordinal) > recovered);
+
+        var volumes = FunctionBody(harness, "function Assert-VolumesJourney {");
+        var refreshed = volumes.IndexOf(
+            "Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list'",
+            StringComparison.Ordinal);
+        var volumesFilter = volumes.IndexOf(
+            "Assert-FilterCountAnnouncedOnce 'VolumesSearch' 'no-such-volume' 'VolumesInventoryCount'", refreshed,
+            StringComparison.Ordinal);
+        Assert.True(refreshed > 0 && volumesFilter > refreshed);
+        Assert.True(volumes.LastIndexOf("Start-LiveRegionListener", volumesFilter, StringComparison.Ordinal) > 0);
+        Assert.True(volumesFilter < volumes.IndexOf("Stop-LiveRegionListener", volumesFilter, StringComparison.Ordinal));
+    }
+
     // A listener that never heard anything proves nothing about the silence that it recorded, and one that is left
     // running lets the next journey's checks count this journey's events. Each start is in a try, its stop is in the
     // finally, and the announcement that proves it alive is checked between them.
     [Theory]
     [InlineData("function Assert-VolumesJourney {", "Assert-VolumesSnapshotAnnouncedOnce")]
-    [InlineData("function Assert-OwnedSessionJourney {", "Assert-OwnedNetworkEndpoints")]
+    [InlineData("function Assert-OwnedSessionJourney {", "Assert-OwnedNetworkEndpoints|Assert-FilterCountAnnouncedOnce")]
     [InlineData("function Assert-OwnedNetworkEndpoints(", "Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus'")]
     [InlineData("function Assert-DialogGeometryJourney {", "Assert-ImageDetailsStatusAnnounced")]
     [InlineData("function Assert-SandboxDestinationsJourney {", "Assert-LiveRegionAnnouncedOnce 'SettingsSandboxDestinationInputError'")]
@@ -192,7 +289,10 @@ public sealed partial class NativeSmokeRuntimeTests
         {
             var stopped = Regex.Match(body[start.Index..], @"\}\n\s*finally \{\n\s*Stop-LiveRegionListener\n\s*\}");
             Assert.True(stopped.Success, $"{signature}: a listener is not stopped in a finally.");
-            Assert.Contains(proof, body.Substring(start.Index, stopped.Index), StringComparison.Ordinal);
+            var block = body.Substring(start.Index, stopped.Index);
+            Assert.True(
+                proof.Split('|').Any(candidate => block.Contains(candidate, StringComparison.Ordinal)),
+                $"{signature}: no check in a listener's block proves that it hears.");
         }
     }
 
