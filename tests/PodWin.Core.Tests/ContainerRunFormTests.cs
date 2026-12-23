@@ -76,6 +76,8 @@ internal static class RunFormFixtures
 
 public sealed class ContainerRunFormTests
 {
+    private static readonly string[] restartLabels = ["No restart", "On failure", "Always", "Unless stopped"];
+
     private static ContainerRunViewModel Create(RunFormServices? services = null, string version = "3.1.1") =>
         RunFormFixtures.Create(services, version);
 
@@ -280,7 +282,7 @@ public sealed class ContainerRunFormTests
 
         Assert.Equal(OrdinaryRestartPolicy.Always, model.Restart);
         Assert.Equal(
-            new[] { "No restart", "On failure", "Always", "Unless stopped" },
+            restartLabels,
             new[] { model.RestartNoLabel, model.RestartOnFailureLabel, model.RestartAlwaysLabel, model.RestartUnlessStoppedLabel });
     }
 
@@ -599,7 +601,7 @@ public sealed class ContainerRunFormTests
         var failing = Named(new RunFormServices
         {
             Folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None),
-            FolderPicker = new RunFormFixtures.FakePicker(() => throw new System.Runtime.InteropServices.COMException())
+            FolderPicker = new RunFormFixtures.FakePicker(() => throw new InvalidOperationException())
         });
         var other = failing.AddFolder()!;
         await failing.BrowseAsync(other);

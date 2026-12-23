@@ -301,7 +301,7 @@ public sealed class ContainerRunFormValuesTests
         model.EnvironmentValues[0].Value = "typed";
 
         Assert.NotNull(model.Plan);
-        Assert.Equal(0, store.Saved.Length);
+        Assert.Empty(store.Saved);
     }
 
     [Fact]
