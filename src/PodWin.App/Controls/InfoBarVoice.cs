@@ -8,7 +8,7 @@ namespace PodWin.App.Controls;
 /// message when it opens, but only if its automation peer already exists, and it says nothing when an open bar shows a
 /// new result. Closing the bar and opening it again would say it, but WinUI says "dismissed" in between. So every such
 /// bar gets its peer, which makes a result that opens it heard, and a result that replaces an open one is said through
-/// that peer. The result banner and the three notices of Agent Sandboxes all use this one way.
+/// that peer. The result banner, the three notices of Agent Sandboxes and the shell's notice all use this one way.
 /// </summary>
 /// <remarks>
 /// The peer comes when the bar has loaded, not when it is built. A page that is opened again shows the result that it
@@ -23,6 +23,7 @@ internal static class InfoBarVoice
     public const string AgentSandboxesAction = "PodWinAgentSandboxesAction";
     public const string RetainedStorageNotice = "PodWinRetainedStorageNotice";
     public const string EarlierConfigurationsNotice = "PodWinEarlierConfigurationsNotice";
+    public const string ShellNotice = "PodWinShellNotice";
 
     /// <summary>
     /// Gives the bar its peer once it has loaded, so that what the bar already shows when its page opens is not read, and

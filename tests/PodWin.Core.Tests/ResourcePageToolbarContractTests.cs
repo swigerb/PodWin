@@ -171,7 +171,7 @@ public sealed class ResourcePageToolbarContractTests
             (string?)command.Attribute("AccessKey"));
         Assert.Equal("R", resources["NetworksReadActionAccessKey"]);
         Assert.Equal("Refresh", resources["NetworksRefreshActionText"]);
-        Assert.Equal("Refresh networks of the owned session",
+        Assert.Equal("Refresh networks of the PodWin session",
             resources["NetworksRefreshActionName"]);
         Assert.True(refreshExempt);
         Assert.DoesNotContain(toolbar.Descendants(ui + "Button"), element =>
