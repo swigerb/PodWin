@@ -106,4 +106,16 @@ public sealed class ContainerShellJourneyContractTests
         Assert.Contains("Set-ContainerShellPath \"/usr/bin/zsh`t\"", journey, StringComparison.Ordinal);
         Assert.Contains("Get-ResourceValue 'ContainerShellPathControl'", journey, StringComparison.Ordinal);
     }
+
+    // The UX criterion of Open shell is "a green hosted run at both settings". Only the scenarios of this list run on a push to dev.
+    [Fact]
+    public void TheHostedJourneyListRunsTheContainerShellScenarioOnce()
+    {
+        var workflow = SourceTree.Read(@".github\workflows\ui-journeys.yml");
+        var list = Regex.Match(workflow, @"(?s)\$all = @\((?<items>.*?)\r?\n\s*\)").Groups["items"].Value;
+        var items = Regex.Matches(list, "'(?<item>[^']+)'").Select(match => match.Groups["item"].Value).ToArray();
+
+        Assert.Contains("default", items);
+        Assert.Equal(1, items.Count(item => item == "-ContainerShell"));
+    }
 }
