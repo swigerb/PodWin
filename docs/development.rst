@@ -616,6 +616,13 @@ that was left within the window, or that got its result while the page was
 away, keeps the debt and starts the reveal when it is loaded again, never after
 the window began to close (PendingReveal in src\PodWin.Presentation).
 
+The window of checks lasts at least 1.5 seconds. A PC that is busy lays the page
+out late, and then the layout still changes when that time is over: the window
+goes on until the layout has been quiet for half a second, and ends after ten
+seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
+smoke scenario times out waiting for a result to be in view, it prints what its
+last reading saw and where the viewer was scrolled to.
+
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result
 raises ResultChanged, and the Images page measures the result again and gives
