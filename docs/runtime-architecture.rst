@@ -377,8 +377,11 @@ per line. These are source observations, not installed-runtime equivalence.
 Core now binds ``WslcProcessStreamReader`` to ``OwnedRuntimeTelemetry`` for
 ``RuntimeOperation.JsonStats`` and ``RuntimeOperation.JsonEvents``. The App
 binds the one-shot resource usage snapshot through its consent flow and binds
-the user-started event watch dialog with consent per watch. Continuous stats,
-live/stale inventory refresh driven by events and charts remain unshipped.
+the user-started event watch dialog with consent per watch. Live usage repeats
+the same one-shot read from ``LiveStatsSession`` in ``PodWin.Presentation``, the
+only timer of the feature, after its own consent in the resource usage dialog.
+The adapter itself adds no repeat loop. Live/stale inventory refresh driven by
+events remains unshipped.
 Logs remain on their unrelated text path. The separate ``WslcJsonLineStreamReader`` parses the
 stdout rows using a parser supplied by the caller; choosing an operation does
 not itself choose a typed parser. Its default bounds are 65,536 UTF-16
@@ -448,7 +451,10 @@ test children, not runtime shell invocation.
 The fixed commands are ``--session <name> container stats --no-trunc --format
 json`` and ``--session <name> system events --format json``. Stats never adds a
 follow flag, repeat loop or chart-counter conversion; the complete bounded list
-is returned only after a successful exit. Events remain provisional until
+is returned only after a successful exit. A stats read never waits for another
+owner operation: while one holds the owner gate it refuses with
+``SessionOperationBusyException``, which a live turn counts as skipped, not as
+a failure. Events remain provisional until
 successful completion. The typed adapter turns even one malformed/truncated
 record diagnostic into a content-free failure rather than skipping it.
 A complete final JSON record without a trailing newline is still valid.

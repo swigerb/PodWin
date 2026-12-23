@@ -68,7 +68,7 @@ public sealed class ContainerResourceUsageLiveTests
             [("Session", "PodWin"), ("Session ID", "70"), ("Interval", "Every 5 seconds")],
             consent.Fields.Select(field => (field.Label, field.Value)));
         Assert.Contains("every 5 seconds until you stop it", consent.Explanation);
-        Assert.Contains("uses CPU and keeps the session awake", consent.Explanation);
+        Assert.Contains("uses CPU and can keep the session's VM awake", consent.Explanation);
         Assert.Contains("close this dialog", consent.Explanation);
         Assert.Contains("minimized", consent.Explanation);
         Assert.Contains("after 10 minutes without input", consent.Explanation);

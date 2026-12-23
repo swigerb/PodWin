@@ -190,6 +190,27 @@ PodWin didn't create doesn't enable them.
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+Resource usage and live usage
+-----------------------------
+
+**Live usage stopped because the dialog was closed.**, **Live usage stopped because the window
+was minimized.**, **Live usage stopped because the session changed or ended.** and **Live usage
+stopped after 10 minutes without input.** name why live usage ended. Turn it on again to
+continue. Live usage never starts again by itself, and it reads nothing while it is stopped or
+paused. After a changed or ended session, connect to the session first.
+
+**A reading failed.** means that the last reading did not work. PodWin keeps the last values,
+marks them as old, and tries again after the interval. **Live usage paused after 3 failed
+readings in a row.** means that PodWin stopped reading. Choose **Resume** to try again. If the
+session is no longer running, close the dialog, connect again, and turn live usage on.
+
+**PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
+stop, or another action holds the session. The skipped reading is not a failure, and live usage
+goes on when the action is done.
+
+**Refresh is off while live usage is on.** Turn live usage off to take a snapshot. The interval
+cannot change while live usage is on, either.
+
 Closing PodWin
 --------------
 

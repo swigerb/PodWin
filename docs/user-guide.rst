@@ -225,10 +225,14 @@ Disconnect to use them.
 What PodWin reads, and when
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-PodWin does no background polling. It reads a session when you connect, when you refresh, and
-after an action that changes it. Each list is a snapshot of that moment. **Refresh** on
-Containers or Images reads both lists. Before each read, PodWin checks the prerequisites and
-the exact session again. Moving between pages reads nothing.
+PodWin reads a session only when you ask, or while you keep live usage on. It reads a
+session when you connect, when you refresh, and after an action that changes it. A watch of
+session events and a log **Follow** also read, until you stop them. Each list is a snapshot of
+that moment. **Refresh** on Containers or Images reads both lists. Before each read, PodWin
+checks the prerequisites and the exact session again. Moving between pages reads nothing.
+
+Live usage is the only read that repeats by itself. It is off every time PodWin starts, asks
+before it begins, and stops when you leave it. See `Live resource usage`_.
 
 Watch session events
 ~~~~~~~~~~~~~~~~~~~~
@@ -290,7 +294,7 @@ health.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin-owned session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin-owned session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin-owned session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin-owned session. The dialog keeps that one snapshot until you turn on **Live usage**, which has its own confirmation (see `Live resource usage`_). Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -308,6 +312,43 @@ removes something, one result says what happened and whether the list was read a
   a session that you left.
 * **Result unknown** means that PodWin couldn't confirm what happened. Check the list before you
   continue.
+
+Live resource usage
+~~~~~~~~~~~~~~~~~~~
+
+**Live usage** in the **Read resource usage** dialog repeats the read of CPU and memory, so you
+can watch a container under load. It is a switch, and it is off every time PodWin starts. It is
+the only read that PodWin repeats by itself. WSLc has no stats stream, so PodWin repeats the one
+finite read.
+
+* Choose **Every 2 seconds** or **Every 5 seconds** in **Interval**, then turn on **Live usage**.
+  The dialog steps aside for a confirmation. It names the exact session and the interval, says
+  that each reading uses CPU and can keep the session's VM awake, and lists when live usage
+  stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
+  dialog opens again with the run going. PodWin remembers your interval until you close PodWin.
+  It asks for the confirmation every time.
+* The next reading starts one interval after the previous one ended, so readings never overlap
+  and a slow reading delays the next one. If PodWin is busy with another action on the session,
+  it skips that reading and says so in a note. A skipped reading is not a failure.
+* Each running container has a row with its CPU and memory and a chart for each, with the last 60
+  readings. The text under a chart gives the current, lowest, and highest value and the scale. A
+  value that the runtime does not report is a gap in the line, never a zero. A container that
+  stops leaves the list.
+* **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
+  the screen.
+* If a reading fails, the last values stay on the screen and an **Old values** bar says that they
+  are old. PodWin tries again after the interval. After three failed readings in a row, live
+  usage pauses and says so. **Resume** tries again.
+* Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
+  minimize the window, change or lose the session, or give no input for 10 minutes. The last
+  values stay on the screen until you read again. **Refresh** and **Interval** are off while live
+  usage is on.
+
+Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
+of the current run. A screen reader hears one message when live usage starts, pauses, resumes,
+fails for the first time, recovers, or stops. It does not read out the values or the charts as
+they change. The values and the chart texts are ordinary text in each row, so you can read them
+when you want.
 
 Images
 ------
@@ -919,8 +960,10 @@ Limits
 * Volumes and networks can be listed, inspected, and deleted when they are unused. Creating
   them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
   are unavailable.
-* PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
-  containers when you ask for it.
+* PodWin has no stats stream. **Read resource usage** takes one snapshot of the running
+  containers when you ask, and **Live usage** repeats that read every 2 or 5 seconds while you
+  keep it on. It keeps only the last 60 readings of a run, has no alerts, and cannot export a
+  chart. No list of containers, images, volumes, or networks refreshes on a timer.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

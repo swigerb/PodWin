@@ -33,17 +33,22 @@ has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
 ``RuntimeOperation.VhdVolumes`` is only a route-table entry. Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
-containers in the exact PodWin-owned session after consent. This is a single
-snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
-are not reported are shown as "Not reported". Open Watch session events from the
-session status flyout in the title bar. Choose Start watching in the dialog to
-start the stream; events from before Start are not available. Pause stops showing
-events, not reading them: the stream keeps running, new events are held (the same
-100-event limit applies, and dropped events are counted and named) and counted on
-the Resume button. Stop, a stream that ends, or a changed session ends the pause
-and shows what was read. If the stream ends
-or fails, or the PodWin-owned session or owner changes, the dialog marks the watch
-disconnected and the timeline incomplete.
+containers in the exact PodWin-owned session after consent. Live usage is a
+separate switch in that dialog. It is off by default, asks its own consent, and
+repeats the same read every 2 or 5 seconds only until you stop it, close the
+dialog, minimize the window, change the session or give no input for 10 minutes;
+runtime metrics that are not reported are shown as "Not reported". WSLc has no
+stats stream, so live usage repeats the finite read: the next one starts one
+interval after the previous one ended, a turn that finds another owner operation
+running is skipped, and three failed readings in a row pause it. Open Watch
+session events from the session status flyout in the title bar. Choose Start
+watching in the dialog to start the stream; events from before Start are not
+available. Pause stops showing events, not reading them: the stream keeps
+running, new events are held (the same 100-event limit applies, and dropped
+events are counted and named) and counted on the Resume button. Stop, a stream
+that ends, or a changed session ends the pause and shows what was read. If the
+stream ends or fails, or the PodWin-owned session or owner changes, the dialog
+marks the watch disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
 Core's ``RuntimeCapabilities.Evaluate`` returns operation routes (CLI or SDK owner)
@@ -612,10 +617,11 @@ through an explicitly connected session and consented read because it can start
 the session VM. Environment values are redacted by default; inspect data stays
 in memory and is discarded when the details dialog closes.
 
-No background polling, telemetry, stored registry credentials, automatically
-saved container logs (the Logs tab's Save is an explicit export to a file the
-user chooses), automatic runtime installation, or global WSL configuration
-changes.
+No polling, except live usage in the resource usage dialog: the person turns it on,
+confirms it, and it stops by itself when they leave it. No telemetry, stored
+registry credentials, automatically saved container logs (the Logs tab's Save is
+an explicit export to a file the user chooses), automatic runtime installation,
+or global WSL configuration changes.
 
 Distribution contract
 ---------------------

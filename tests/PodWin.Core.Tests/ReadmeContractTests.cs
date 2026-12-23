@@ -18,6 +18,10 @@ public sealed class ReadmeContractTests
         ("agent access lasts for one launch", "for one launch at a time"),
         ("sandboxes have no network", "networking is off"),
         ("there is no telemetry", "sends no telemetry"),
+        ("PodWin reads only when you ask", "PodWin reads a session only when you ask"),
+        ("live usage is the one read that repeats", "or while you keep live usage on"),
+        ("live usage is off at every start", "Live usage is off each time PodWin starts"),
+        ("live usage asks first", "and asks before it begins"),
         ("sandbox isolation is not verified", "isolation has not been independently verified"),
         ("retained disks survive uninstall", "disks stay on your PC if you uninstall"),
     ];
@@ -41,6 +45,10 @@ public sealed class ReadmeContractTests
                      ("agent access for every launch", "for one launch at a time", "for every launch"),
                      ("sandbox networking on", "networking is off", "networking is on"),
                      ("telemetry sent", "sends no telemetry", "sends telemetry"),
+                     ("reading in the background", "reads a session only when you ask", "reads a session in the background"),
+                     ("a second repeating read", "or while you keep live usage on", "or while you keep live usage and events on"),
+                     ("live usage on at every start", "Live usage is off each time", "Live usage is on each time"),
+                     ("live usage without asking", "and asks before it begins", "and never asks before it begins"),
                      ("PodWin never asks", "PodWin asks before it downloads", "PodWin never asks before it downloads"),
                      ("network consent dropped", "volume, or network", "or volume"),
                      ("an exception the app does not have", "**Stop sandbox**", "**Stop container**"),
@@ -54,6 +62,29 @@ public sealed class ReadmeContractTests
             Assert.NotEqual(readme, mutant);
             Assert.True(Record.Exception(() => AssertSafetyFacts(mutant)) is Xunit.Sdk.XunitException,
                 $"The flipped README fact '{name}' was accepted.");
+        }
+    }
+
+    // Live usage is the one read that PodWin repeats by itself. The README says when it stops, so a new stop reason or
+    // a changed limit fails here until the README says it too.
+    [Fact]
+    public void ReadmeNamesEveryWayLiveUsageStopsByItself()
+    {
+        var readme = Flat(Read("README.rst"));
+        var minutes = (int)LiveStatsSession.InactivityLimit.TotalMinutes;
+        var words = new Dictionary<LiveStopReason, string>
+        {
+            [LiveStopReason.DialogClosed] = "when you close its dialog",
+            [LiveStopReason.WindowMinimized] = "minimize the window",
+            [LiveStopReason.SessionChanged] = "change session",
+            [LiveStopReason.Inactive] = $"after {minutes} minutes without input",
+        };
+
+        // The person's own Stop is not "by itself".
+        foreach (var reason in Enum.GetValues<LiveStopReason>().Where(reason => reason != LiveStopReason.Person))
+        {
+            Assert.True(words.TryGetValue(reason, out var fragment), $"The README must say when {reason} stops live usage.");
+            Assert.Contains(fragment, readme, StringComparison.Ordinal);
         }
     }
 
