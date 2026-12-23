@@ -90,10 +90,28 @@ public static class RunEnvironmentNames
 
 /// <summary>
 /// The one function that decides the route, from the whole request. The SDK is the default. A restart policy needs the WSLc
-/// command line, because the SDK has no such setting.
+/// command line, because the SDK has no such setting, and the command line route needs WSLc 3.1.0 on the client and on the
+/// installed runtime.
 /// </summary>
 public static class OrdinaryRunRouter
 {
+    public static readonly Version CliRouteMinimumVersion = new(3, 1, 0, 0);
+
     public static OrdinaryRunRoute Choose(OrdinaryRestartPolicy restart) =>
         restart == OrdinaryRestartPolicy.No ? OrdinaryRunRoute.Sdk : OrdinaryRunRoute.Cli;
+
+    /// <summary>Why the command line route can't run on this PC. Empty when it can. The texts are for diagnostics only.</summary>
+    public static IReadOnlyList<string> CliRouteUnavailableReasons(RuntimeCapabilityContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        List<string> reasons = [];
+        if (!RuntimeCapabilities.IsAtLeast(context.ClientVersion, CliRouteMinimumVersion))
+            reasons.Add("The WSLc client must be version 3.1.0 or later.");
+        if (!RuntimeCapabilities.IsAtLeast(context.InstalledRuntimeVersion, CliRouteMinimumVersion))
+            reasons.Add("The installed WSLc runtime must be version 3.1.0 or later.");
+        return reasons;
+    }
+
+    public static bool IsCliRouteAvailable(RuntimeCapabilityContext context) => CliRouteUnavailableReasons(context).Count == 0;
 }

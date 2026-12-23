@@ -122,9 +122,12 @@ internal static partial class AppServices
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => path!)));
         services.AddSingleton<IRunFolderChecker>(_ => new WindowsRunFolderChecker(storagePaths.OwnFolders()));
+        services.AddSingleton<IRunEnvironmentFileStore>(_ => new PrivateRunEnvironmentFiles(storagePaths.RunFilesDirectory));
         services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            provider.GetRequiredService<IRunFolderChecker>()));
+            provider.GetRequiredService<IRunFolderChecker>(),
+            provider.GetRequiredService<ICommandRunner>(),
+            provider.GetRequiredService<IRunEnvironmentFileStore>()));
         services.AddSingleton<ISettingsStore>(_ =>
         {
             var store = new JsonSettingsStore(storagePaths.SettingsDirectory);

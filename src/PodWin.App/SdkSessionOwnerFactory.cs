@@ -6,7 +6,9 @@ namespace PodWin.App;
 
 internal sealed class SdkSessionOwnerFactory(
     PodWinChannelCapabilities channelCapabilities,
-    IRunFolderChecker folders) : ISessionOwnerFactory
+    IRunFolderChecker folders,
+    ICommandRunner commandRunner,
+    IRunEnvironmentFileStore environmentFiles) : ISessionOwnerFactory
 {
     public void EnsureCreateCapability()
     {
@@ -29,7 +31,7 @@ internal sealed class SdkSessionOwnerFactory(
             MemorySizeInMB = request.MemorySizeInMB,
             Timeout = TimeSpan.FromSeconds(90),
             EnableGpu = false
-        }), channelCapabilities, folders);
+        }), channelCapabilities, folders, commandRunner, environmentFiles);
     }
 
     private static void RequireCapability(
@@ -85,13 +87,22 @@ internal sealed class SdkSessionOwnerFactory(
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
         private readonly IRunFolderChecker folders;
+        private readonly ICommandRunner commandRunner;
+        private readonly IRunEnvironmentFileStore environmentFiles;
         private readonly SessionTerminationHandler terminationHandler;
 
-        public Owner(Session session, PodWinChannelCapabilities channelCapabilities, IRunFolderChecker folders)
+        public Owner(
+            Session session,
+            PodWinChannelCapabilities channelCapabilities,
+            IRunFolderChecker folders,
+            ICommandRunner commandRunner,
+            IRunEnvironmentFileStore environmentFiles)
         {
             this.session = session;
             this.channelCapabilities = channelCapabilities;
             this.folders = folders;
+            this.commandRunner = commandRunner;
+            this.environmentFiles = environmentFiles;
             terminationHandler = _ => Terminated?.Invoke();
             session.Terminated += terminationHandler;
         }
@@ -168,11 +179,7 @@ internal sealed class SdkSessionOwnerFactory(
                         () => OrdinaryContainerRunExecutor.RunAsync(
                             plan,
                             OrdinaryRunRelease.Production,
-                            () => new SdkOrdinaryRunNativeSession(
-                                session,
-                                () => IsCapabilityAvailable(
-                                    RuntimeOperation.ContainerCreateStartStopDelete,
-                                    channelCapabilities)),
+                            () => CreateRunSession(plan),
                             TimeProvider.System,
                             cancellationToken,
                             folders),
@@ -188,6 +195,30 @@ internal sealed class SdkSessionOwnerFactory(
                     null,
                     exception.HResult);
             }
+        }
+
+        // The SDK is the route unless the Run needs a field that only the WSLc command line has.
+        private IOrdinaryRunNativeSession CreateRunSession(OrdinaryContainerRunPlan plan)
+        {
+            var sdk = new SdkOrdinaryRunNativeSession(
+                session,
+                () => IsCapabilityAvailable(
+                    RuntimeOperation.ContainerCreateStartStopDelete,
+                    channelCapabilities));
+            return plan.Route == OrdinaryRunRoute.Cli
+                ? new CliOrdinaryRunNativeSession(
+                    sdk, sdk.Open, commandRunner, environmentFiles, plan.Target, ReadCommandLineContext)
+                : sdk;
+        }
+
+        // The client is the wslc.exe that PodWin runs, and the runtime is the one that the service reports.
+        private static RuntimeCapabilityContext ReadCommandLineContext()
+        {
+            var version = WslcService.GetVersion();
+            return AppServices.ReadRuntimeContext() with
+            {
+                InstalledRuntimeVersion = $"{version.Major}.{version.Minor}.{version.Revision}"
+            };
         }
 
         public void Dispose()

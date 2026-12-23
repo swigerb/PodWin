@@ -105,6 +105,14 @@ public sealed class RunConfigurationErrorCodeTests
             "Another mount already uses this path.", RunConfigurationErrorCode.MountTargetDuplicate, none),
         new(() => Run(Cfg(mounts: [new() { Kind = ContainerMountKind.Tmpfs, Target = "/t" }]), host: Facts()), "Mounts[0].Kind",
             "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
+        new(() => Run(Cfg(restartPolicy: "always")), "RestartPolicy",
+            "The WSLc client must be version 3.1.0 or later. The installed WSLc runtime must be version 3.1.0 or later.",
+            RunConfigurationErrorCode.RestartPolicyUnavailable, none),
+        new(() => Run(Cfg(restartPolicy: "never"), capabilities: known310), "RestartPolicy",
+            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
+        new(() => Run(Cfg(restartPolicy: "always", environment: [Variable("A", "x\ny")]), capabilities: known310), "Environment[0].Value",
+            "A value with a line break can't be sent with a restart policy.",
+            RunConfigurationErrorCode.EnvironmentValueLineBreak, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -144,6 +152,8 @@ public sealed class RunConfigurationErrorCodeTests
              ("Ports[0].ContainerPort", RunConfigurationErrorCode.PortContainerPortOutOfRange)])
     ];
 
+    private static readonly RuntimeCapabilityContext known310 = known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
+
     private const string canonicalPort =
         "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.";
 
@@ -159,7 +169,8 @@ public sealed class RunConfigurationErrorCodeTests
         bool nullPorts = false,
         string? workingDirectory = null,
         IReadOnlyList<ContainerEnvironmentVariable>? environment = null,
-        IReadOnlyList<ContainerMount>? mounts = null) =>
+        IReadOnlyList<ContainerMount>? mounts = null,
+        string? restartPolicy = null) =>
         new()
         {
             Image = image!,
@@ -169,7 +180,8 @@ public sealed class RunConfigurationErrorCodeTests
             Hostname = hostname,
             WorkingDirectory = workingDirectory,
             Environment = environment ?? [],
-            Mounts = mounts ?? []
+            Mounts = mounts ?? [],
+            RestartPolicy = restartPolicy
         };
 
     private static ContainerMount Folder(string source) =>

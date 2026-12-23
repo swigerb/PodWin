@@ -29,7 +29,9 @@ public enum OrdinaryContainerRunFailure
     SessionLost,
     Unclassified,
     /// <summary>A Windows folder that the review showed was not safe to share right before the run, so nothing was created.</summary>
-    MountRefused
+    MountRefused,
+    /// <summary>The private file for the environment values could not be made, so nothing was created.</summary>
+    PrivateFileUnavailable
 }
 
 public sealed record OrdinaryContainerRunResult(

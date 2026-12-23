@@ -226,6 +226,20 @@ public sealed class SdkOrdinaryContainerSettingsTests
             spec);
     }
 
+    [Theory]
+    [InlineData(OrdinaryRestartPolicy.OnFailure)]
+    [InlineData(OrdinaryRestartPolicy.Always)]
+    [InlineData(OrdinaryRestartPolicy.UnlessStopped)]
+    public void ARestartPolicyIsRefusedHereBecauseTheSdkHasNoSettingForItAndMustNotDropIt(OrdinaryRestartPolicy policy)
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            Restart = policy
+        };
+
+        Assert.Throws<InvalidOperationException>(() => SdkOrdinaryContainerSettings.Build(spec));
+    }
+
     [Fact]
     public void SeveralPortsAreEachPublishedOnLoopbackInTheOrderOfTheForm()
     {

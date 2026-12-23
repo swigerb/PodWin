@@ -6342,6 +6342,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin konnte den Container nicht erstellen.</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Der Containername wird bereits verwendet. Es wurde nichts erstellt.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>Der angeforderte Hostport wird bereits verwendet. Es wurde nichts erstellt.</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin konnte keine private Datei für die Umgebungswerte erstellen. Es wurde nichts erstellt.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container wurde erstellt, konnte aber nicht gestartet werden</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>Der Container wurde erstellt und beibehalten.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container wird ausgeführt</value></data>
@@ -6394,6 +6395,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Dieses Volume ist nicht in der aktuellen Liste. Aktualisieren Sie die Volumes und wählen Sie es erneut aus.</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Geben Sie einen absoluten Linux-Pfad ein, zum Beispiel /data. Der Pfad / allein ist nicht zulässig.</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Ein anderer Mount verwendet diesen Pfad bereits. Geben Sie einen anderen ein.</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Neustartrichtlinien erfordern WSLc 3.1.0 oder höher. Aktualisieren Sie WSLc, oder wählen Sie „Kein Neustart“.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Mit einer Neustartrichtlinie werden Werte in einer Datei gesendet, deshalb darf ein Wert keinen Zeilenumbruch enthalten. Entfernen Sie den Zeilenumbruch, oder wählen Sie „Kein Neustart“.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Image ausführen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Überprüfen</value></data>

@@ -13,6 +13,10 @@ internal static class SdkOrdinaryContainerSettings
     public static ContainerSettings Build(OrdinaryNativeCreateSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
+        // The SDK has no restart policy setting, so a Run that has one takes the command line route. Sending it here would
+        // drop the policy without a word.
+        if (spec.Restart != OrdinaryRestartPolicy.No)
+            throw new InvalidOperationException("The SDK can't carry a restart policy.");
 
         var settings = new ContainerSettings(spec.ImageName)
         {

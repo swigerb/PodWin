@@ -283,8 +283,8 @@ public class NativeSandboxWiringTests
             "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
         Assert.Contains(
             "() => IsCapabilityAvailable(\n" +
-            "                                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
-            "                                    channelCapabilities)",
+            "                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
+            "                    channelCapabilities)",
             owner);
     }
 

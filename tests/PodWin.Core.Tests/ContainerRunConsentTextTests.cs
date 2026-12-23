@@ -181,6 +181,30 @@ public sealed class ContainerRunConsentTextTests
     }
 
     [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void AFailureToMakeThePrivateFileHasItsOwnMessageInEveryLocaleAndSaysNothingWasCreated(string locale)
+    {
+        var values = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!
+            .Elements("data").ToDictionary(
+                element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+        var strings = new ResourceStrings(key => values[key]);
+
+        var report = ContainerRunOutcomePresenter.Report(
+            strings,
+            new(OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.PrivateFileUnavailable, null, null, null));
+
+        Assert.Equal(values["ContainerRunOutcomeCreatePrivateFileMessage"], report.Detail);
+        Assert.NotEqual(values["ContainerRunOutcomeCreateFailedMessage"], report.Detail);
+        Assert.False(report.MayHaveChanged);
+        Assert.Equal(OperationResult.Failed, report.Result);
+    }
+
+    [Theory]
     [InlineData(OrdinaryContainerRunFailure.OwnerBusy, "Another PodWin operation is running")]
     [InlineData(OrdinaryContainerRunFailure.StalePlan, "changed after you reviewed")]
     [InlineData(OrdinaryContainerRunFailure.SessionUnavailable, "session is not running")]

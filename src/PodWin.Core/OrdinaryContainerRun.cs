@@ -50,6 +50,8 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
             throw new ArgumentException("Use a materialized command sequence.", nameof(command));
         if (ports.IsDefault)
             throw new ArgumentException("Use a materialized port sequence.", nameof(ports));
+        if (route != OrdinaryRunRouter.Choose(restart))
+            throw new ArgumentException("Only a restart policy needs the command line route, and it can't use the SDK.", nameof(route));
 
         Target = target;
         ImageReference = imageReference;
@@ -157,7 +159,8 @@ public static class OrdinaryContainerRunPolicy
         nameof(ContainerRunConfiguration.Ports),
         nameof(ContainerRunConfiguration.WorkingDirectory),
         nameof(ContainerRunConfiguration.Environment),
-        nameof(ContainerRunConfiguration.Mounts)
+        nameof(ContainerRunConfiguration.Mounts),
+        nameof(ContainerRunConfiguration.RestartPolicy)
     };
     private static readonly PropertyInfo[] mountProperties =
         typeof(ContainerMount).GetProperties(BindingFlags.Instance | BindingFlags.Public);
@@ -202,7 +205,9 @@ public static class OrdinaryContainerRunPolicy
 
         var validPorts = ValidatePorts(ports, host.Ports, errors);
         var workingDirectory = ValidateWorkingDirectory(configuration.WorkingDirectory, errors);
-        var validEnvironment = ValidateEnvironment(environment, errors);
+        var restart = ValidateRestart(configuration.RestartPolicy, capabilities, errors);
+        var route = OrdinaryRunRouter.Choose(restart);
+        var validEnvironment = ValidateEnvironment(environment, route, errors);
         var validMounts = ValidateMounts(mounts, host, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
@@ -222,12 +227,40 @@ public static class OrdinaryContainerRunPolicy
                 configuration.Name!,
                 command!.ToImmutableArray(),
                 validPorts,
-                workingDirectory: workingDirectory,
-                environment: validEnvironment,
-                mounts: validMounts)
+                route,
+                workingDirectory,
+                validEnvironment,
+                validMounts,
+                restart)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
+    }
+
+    // The builder would report a restart policy as unsupported, because the SDK has no such setting. The Run carries it on
+    // the command line route, so this check decides from the WSLc versions alone.
+    private static OrdinaryRestartPolicy ValidateRestart(
+        string? name,
+        RuntimeCapabilityContext capabilities,
+        List<RunConfigurationError> errors)
+    {
+        const string field = nameof(ContainerRunConfiguration.RestartPolicy);
+        if (name is null)
+            return OrdinaryRestartPolicy.No;
+        if (!OrdinaryRestartPolicyNames.TryParse(name, out var policy))
+        {
+            errors.Add(new(field, "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported));
+            return OrdinaryRestartPolicy.No;
+        }
+
+        if (policy == OrdinaryRestartPolicy.No)
+            return policy;
+        var reasons = OrdinaryRunRouter.CliRouteUnavailableReasons(capabilities);
+        if (reasons.Count == 0)
+            return policy;
+
+        errors.Add(new(field, string.Join(' ', reasons), RunConfigurationErrorCode.RestartPolicyUnavailable));
+        return OrdinaryRestartPolicy.No;
     }
 
     // The preview never holds a mount either: a mount needs the host's folder and volume facts, which the policy reads
@@ -345,6 +378,7 @@ public static class OrdinaryContainerRunPolicy
     // The builder reports a bad name without a code. These checks name each problem beside its own field.
     private static ImmutableArray<OrdinaryRunEnvironmentValue> ValidateEnvironment(
         ContainerEnvironmentVariable[]? variables,
+        OrdinaryRunRoute route,
         List<RunConfigurationError> errors)
     {
         errors.RemoveAll(error =>
@@ -391,6 +425,13 @@ public static class OrdinaryContainerRunPolicy
             {
                 errors.Add(new(field + ".Value", "This value can't be sent.",
                     RunConfigurationErrorCode.EnvironmentValueInvalid) { Index = index });
+                valid = false;
+            }
+            else if (route == OrdinaryRunRoute.Cli && variable.Value.AsSpan().IndexOfAny('\r', '\n') >= 0)
+            {
+                // The command line route sends values in a file that holds one value on each line.
+                errors.Add(new(field + ".Value", "A value with a line break can't be sent with a restart policy.",
+                    RunConfigurationErrorCode.EnvironmentValueLineBreak) { Index = index });
                 valid = false;
             }
             else if (variable.Required && variable.Value.Length == 0 && nameIsUsable)
@@ -473,7 +514,8 @@ public static class OrdinaryContainerRunPolicy
             StopSignal = configuration.StopSignal,
             StopTimeoutSeconds = configuration.StopTimeoutSeconds,
             Ulimits = configuration.Ulimits,
-            RestartPolicy = configuration.RestartPolicy,
+            // The policy checks the restart policy itself, and the preview never carries one.
+            RestartPolicy = null,
             Privileged = configuration.Privileged,
             CapabilitiesToAdd = configuration.CapabilitiesToAdd,
             CapabilitiesToDrop = configuration.CapabilitiesToDrop

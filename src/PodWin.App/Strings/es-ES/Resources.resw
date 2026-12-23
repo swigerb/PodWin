@@ -6376,6 +6376,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin no pudo crear el contenedor.</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>El nombre del contenedor ya está en uso. No se creó nada.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>El puerto de host solicitado ya está en uso. No se creó nada.</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin no pudo crear un archivo privado para los valores de entorno. No se creó nada.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Se creó el contenedor, pero no se pudo iniciar</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>El contenedor se creó y se dejó en su lugar.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>El contenedor se está ejecutando</value></data>
@@ -6428,6 +6429,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Este volumen no está en la lista actual. Actualice los volúmenes y vuelva a elegirlo.</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Escriba una ruta absoluta de Linux, por ejemplo /data. La ruta / sola no se permite.</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Otro montaje ya usa esta ruta. Escriba una distinta.</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Las directivas de reinicio requieren WSLc 3.1.0 o posterior. Actualice WSLc o elija «Sin reinicio».</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Con una directiva de reinicio, los valores se envían en un archivo, por lo que un valor no puede tener saltos de línea. Quite el salto de línea o elija «Sin reinicio».</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>

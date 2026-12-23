@@ -2591,6 +2591,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin could not create the container.</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>The container name is already in use. Nothing was created.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>The requested host port is already in use. Nothing was created.</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin could not make a private file for the environment values. Nothing was created.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Container created but could not start</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>The container was created and left in place.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Container is running</value></data>
@@ -2643,6 +2644,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>This volume isn't in the current list. Refresh Volumes and choose it again.</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Enter an absolute Linux path, such as /data. The path / alone isn't allowed.</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Another mount already uses this path. Enter a different one.</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later. Update WSLc, or choose No restart.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>A restart policy sends values in a file, so a value can't have a line break. Remove the line break, or choose No restart.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Run image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>

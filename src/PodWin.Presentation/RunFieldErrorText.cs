@@ -53,6 +53,8 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.MountVolumeUnknown => "ContainerRunErrorMountVolumeUnknown",
         RunConfigurationErrorCode.MountTargetInvalid => "ContainerRunErrorMountTargetInvalid",
         RunConfigurationErrorCode.MountTargetDuplicate => "ContainerRunErrorMountTargetDuplicate",
+        RunConfigurationErrorCode.RestartPolicyUnavailable => "ContainerRunErrorRestartPolicyUnavailable",
+        RunConfigurationErrorCode.EnvironmentValueLineBreak => "ContainerRunErrorEnvironmentValueLineBreak",
         _ => GenericKey
     };
 

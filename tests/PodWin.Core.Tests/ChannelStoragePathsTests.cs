@@ -28,6 +28,7 @@ public sealed class ChannelStoragePathsTests
             Assert.Equal(Path.Combine(installRoot, "cache"), paths.CacheDirectory);
             Assert.Equal(Path.Combine(installRoot, "exports"), paths.ExportDirectory);
             Assert.Equal(installRoot, paths.LegacySettingsDirectory);
+            Assert.Equal(Path.Combine(localAppData, "PodWin.RunFiles.Direct"), paths.RunFilesDirectory);
             Assert.Null(paths.PrivateStoreDirectory);
         }
         else
@@ -39,6 +40,10 @@ public sealed class ChannelStoragePathsTests
             Assert.Equal(
                 Path.Combine(userProfile, ".podwin", "PodWin.Sandboxes.Store"),
                 paths.SandboxDirectory);
+            // Outside package and AppData storage, like the sessions, so that WSLc reads the same folder as PodWin writes.
+            Assert.Equal(
+                Path.Combine(userProfile, ".podwin", "PodWin.RunFiles.Store"),
+                paths.RunFilesDirectory);
             Assert.Equal(Path.Combine(userProfile, ".podwin"), paths.PrivateStoreDirectory);
             Assert.Equal(Path.Combine(packageLocalFolder, "logs"), paths.DiagnosticsDirectory);
             Assert.Equal(Path.Combine(packageLocalFolder, "cache"), paths.CacheDirectory);
@@ -65,7 +70,7 @@ public sealed class ChannelStoragePathsTests
         foreach (var folder in new[]
                  {
                      paths.SettingsDirectory, paths.DiagnosticsDirectory, paths.SessionDirectory, paths.CacheDirectory,
-                     paths.ExportDirectory, paths.SandboxDirectory
+                     paths.ExportDirectory, paths.SandboxDirectory, paths.RunFilesDirectory
                  })
             Assert.Contains(folder, own);
         // The folder above the logs holds the rest, such as the installed files of the Direct build.
@@ -155,6 +160,8 @@ public sealed class ChannelStoragePathsTests
             packaged ? Path.Combine(root, "PackageLocal") : null, root);
 
         AssertRootsDoNotOverlap(paths.SessionDirectory, paths.SandboxDirectory);
+        AssertRootsDoNotOverlap(paths.SessionDirectory, paths.RunFilesDirectory);
+        AssertRootsDoNotOverlap(paths.SandboxDirectory, paths.RunFilesDirectory);
     }
 
     [Fact]
@@ -168,6 +175,7 @@ public sealed class ChannelStoragePathsTests
 
         Assert.Equal("", paths.SessionDirectory);
         Assert.Equal("", paths.SandboxDirectory);
+        Assert.Equal("", paths.RunFilesDirectory);
         Assert.Null(paths.PrivateStoreDirectory);
         Assert.Equal(
             ChannelStoragePaths.StoreProfileUnavailableResourceKey,

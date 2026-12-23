@@ -133,7 +133,9 @@ public enum RunConfigurationErrorCode
     MountFolderUnreadable,
     MountVolumeUnknown,
     MountTargetInvalid,
-    MountTargetDuplicate
+    MountTargetDuplicate,
+    RestartPolicyUnavailable,
+    EnvironmentValueLineBreak
 }
 
 public sealed record RunConfigurationError(

@@ -6375,6 +6375,7 @@ ID: {1}
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin はコンテナーを作成できませんでした。</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>コンテナー名は既に使用されています。何も作成されませんでした。</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>要求されたホスト ポートは既に使用されています。何も作成されませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin は環境変数の値用の非公開ファイルを作成できませんでした。何も作成されませんでした。</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>コンテナーは作成されましたが開始できませんでした</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>コンテナーは作成された状態で残されています。</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>コンテナーを実行中</value></data>
@@ -6427,6 +6428,8 @@ ID: {1}
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>このボリュームは現在の一覧にありません。ボリュームを更新してから、もう一度選んでください。</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>/data のような Linux の絶対パスを入力してください。/ だけは使用できません。</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>このパスは別のマウントで既に使われています。別のパスを入力してください。</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>再起動ポリシーには WSLc 3.1.0 以降が必要です。WSLc を更新するか、[再起動しない] を選んでください。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>再起動ポリシーを使うと値はファイルで送信されるため、値に改行を含めることはできません。改行を削除するか、[再起動しない] を選んでください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>

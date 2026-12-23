@@ -40,6 +40,15 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
                     Convert.ToHexString(image.Sha256.ToArray()).ToLowerInvariant()))
         ]);
 
+    /// <summary>Opens a container that the command line route created, so the SDK can start and watch it.</summary>
+    public IOrdinaryRunNativeContainer Open(string containerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
+
+        return InvokeNative<IOrdinaryRunNativeContainer>(() =>
+            new SdkOrdinaryRunNativeContainer(session.OpenContainer(containerId, ProcessOutputMode.Discard)));
+    }
+
     public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.Versioning;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using PodWin.App;
@@ -9,20 +10,31 @@ namespace PodWin.Core.Tests;
 // A known marker goes into a hidden environment value. It may reach the request to WSLc and nothing else: not a review, a
 // command line, a log, an exception, a diagnostic, a preset or a display text. Each test searches every surface that exists
 // at this layer, on the success path and on the failure paths.
-public sealed class RunSecretTests
+[SupportedOSPlatform("windows")]
+public sealed class RunSecretTests : IDisposable
 {
     private const string marker = "pw-marker-7c2e91d4-never-print";
     private const string imageId = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string containerId = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
     private static readonly RuntimeSession target = new(7, "owned");
     private static readonly RuntimeCapabilityContext capabilities = new(
         "3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+    private static readonly RuntimeCapabilityContext wslc310 = capabilities with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
     private static readonly ImageSummary image = new(imageId, "synthetic/run", "latest", "1");
+    private readonly string root = Path.Combine(Path.GetTempPath(), "podwin-secret-" + Guid.NewGuid().ToString("N"));
 
     // The only files that may call RunSecretText.Reveal. A new caller needs a reason, and a line here.
     private static readonly string[] revealCallers =
     [
-        @"src\PodWin.App\SdkOrdinaryContainerSettings.cs"
+        @"src\PodWin.App\SdkOrdinaryContainerSettings.cs",
+        @"src\PodWin.Core\RunEnvironmentFiles.cs"
     ];
+
+    public void Dispose()
+    {
+        if (Directory.Exists(root))
+            Directory.Delete(root, recursive: true);
+    }
 
     [Fact]
     public void TheMarkerReachesTheSdkRequestAndNoOtherText()
@@ -88,6 +100,37 @@ public sealed class RunSecretTests
         Assert.DoesNotContain(marker, JsonSerializer.Serialize(result), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("ok")]
+    [InlineData("exit")]
+    [InlineData("timeout")]
+    [InlineData("cancel")]
+    [InlineData("io")]
+    [InlineData("noid")]
+    public async Task OnTheCommandLineRouteTheMarkerIsOnlyInThePrivateFileAndTheFileIsGoneInEveryOutcome(string kind)
+    {
+        var validation = Validate(Configuration(restartPolicy: "always"), wslc310);
+        var plan = Assert.IsType<OrdinaryContainerRunPlan>(validation.Plan);
+        Assert.Equal(OrdinaryRunRoute.Cli, plan.Route);
+        var runner = new MarkerRunner(kind);
+
+        var result = await OrdinaryContainerRunExecutor.RunAsync(
+            plan, OrdinaryRunQualification.Qualified,
+            () => new CliOrdinaryRunNativeSession(
+                new Sdk(), _ => new Container(), runner, new PrivateRunEnvironmentFiles(Path.Combine(root, "run-files")),
+                target, () => wslc310),
+            TimeProvider.System, CancellationToken.None);
+
+        Assert.True(runner.Ran);
+        Assert.Contains(marker, runner.FileAtRun, StringComparison.Ordinal);
+        Assert.DoesNotContain(marker, string.Join('\n', runner.Arguments), StringComparison.Ordinal);
+        Assert.DoesNotContain(marker, result.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(marker, JsonSerializer.Serialize(result), StringComparison.Ordinal);
+        foreach (var (name, text) in Surfaces(validation, plan, null))
+            Assert.False(text.Contains(marker, StringComparison.Ordinal), $"{name} shows the marker.");
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(root, "run-files")));
+    }
+
     [Fact]
     public void ASecretTextNeverShowsItsValueInAnyFormat()
     {
@@ -144,7 +187,7 @@ public sealed class RunSecretTests
     }
 
     private static ContainerRunConfiguration Configuration(
-        string name = "run-337", ContainerEnvironmentVariable[]? variables = null) =>
+        string name = "run-337", ContainerEnvironmentVariable[]? variables = null, string? restartPolicy = null) =>
         new()
         {
             Image = "synthetic/run:latest",
@@ -152,6 +195,7 @@ public sealed class RunSecretTests
             Command = ["sh", "-c", "echo ok"],
             Ports = [new() { HostAddress = "127.0.0.1", HostPort = 8080, ContainerPort = 80 }],
             WorkingDirectory = "/srv",
+            RestartPolicy = restartPolicy,
             Environment = variables ??
             [
                 Variable("DB_PASSWORD", marker, hidden: true),
@@ -163,8 +207,58 @@ public sealed class RunSecretTests
         string name, string value, bool hidden = false, bool required = false, string? license = null) =>
         new() { Name = name, Value = value, Hidden = hidden, Required = required, License = license };
 
-    private static OrdinaryContainerRunValidation Validate(ContainerRunConfiguration configuration) =>
-        OrdinaryContainerRunPolicy.Validate(configuration, image, target, capabilities);
+    private static OrdinaryContainerRunValidation Validate(
+        ContainerRunConfiguration configuration, RuntimeCapabilityContext? context = null) =>
+        OrdinaryContainerRunPolicy.Validate(configuration, image, target, context ?? capabilities);
+
+    private sealed class Sdk : IOrdinaryRunNativeSession
+    {
+        public bool IsCapabilityAvailable() => true;
+
+        public IReadOnlyList<OrdinaryNativeImage> ListImages() => [new("synthetic/run:latest", new string('a', 64))];
+
+        public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec) =>
+            throw new InvalidOperationException("The command line route must never create through the SDK.");
+    }
+
+    private sealed class Container : IOrdinaryRunNativeContainer
+    {
+        public string Id => containerId;
+
+        public void Start()
+        {
+        }
+
+        public OrdinaryNativeObservation Observe() => new(OrdinaryNativeState.Exited, 1);
+
+        public void Dispose()
+        {
+        }
+    }
+
+    // Reads the file while the command "runs", the way WSLc does, then answers or throws with the marker in its text.
+    private sealed class MarkerRunner(string kind) : ICommandRunner
+    {
+        public bool Ran { get; private set; }
+        public IReadOnlyList<string> Arguments { get; private set; } = [];
+        public string FileAtRun { get; private set; } = "";
+
+        public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+        {
+            Ran = true;
+            Arguments = arguments;
+            FileAtRun = File.ReadAllText(arguments[arguments.ToList().IndexOf("--env-file") + 1]);
+            return kind switch
+            {
+                "exit" => Task.FromResult(new CommandResult(1, "out " + marker, "bad line " + marker)),
+                "timeout" => throw new TimeoutException("WSLc did not finish " + marker),
+                "cancel" => throw new OperationCanceledException("canceled " + marker),
+                "io" => throw new IOException("io " + marker),
+                "noid" => Task.FromResult(new CommandResult(0, "created " + marker, "")),
+                _ => Task.FromResult(new CommandResult(0, containerId + "\n", ""))
+            };
+        }
+    }
 
     // Throws an exception whose message holds the marker, the way a native layer could.
     private sealed class ThrowingSession(string stage) : IOrdinaryRunNativeSession

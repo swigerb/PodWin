@@ -12,7 +12,7 @@ public sealed class OrdinaryContainerRunPolicyTests
         [nameof(ContainerRunConfiguration.Image), nameof(ContainerRunConfiguration.Name),
             nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports),
             nameof(ContainerRunConfiguration.WorkingDirectory), nameof(ContainerRunConfiguration.Environment),
-            nameof(ContainerRunConfiguration.Mounts)];
+            nameof(ContainerRunConfiguration.Mounts), nameof(ContainerRunConfiguration.RestartPolicy)];
     private static readonly string[] rejectedPropertyNames =
     [
         nameof(ContainerRunConfiguration.AutoRemove), nameof(ContainerRunConfiguration.Detach),
@@ -30,7 +30,7 @@ public sealed class OrdinaryContainerRunPolicyTests
         nameof(ContainerRunConfiguration.PullPolicy), nameof(ContainerRunConfiguration.ContainerIdFile),
         nameof(ContainerRunConfiguration.SharedMemoryBytes), nameof(ContainerRunConfiguration.StopSignal),
         nameof(ContainerRunConfiguration.StopTimeoutSeconds), nameof(ContainerRunConfiguration.Ulimits),
-        nameof(ContainerRunConfiguration.RestartPolicy), nameof(ContainerRunConfiguration.Privileged),
+        nameof(ContainerRunConfiguration.Privileged),
         nameof(ContainerRunConfiguration.CapabilitiesToAdd), nameof(ContainerRunConfiguration.CapabilitiesToDrop)
     ];
     private static RuntimeCapabilityContext Known => new(
@@ -752,6 +752,109 @@ public sealed class OrdinaryContainerRunPolicyTests
     private static ContainerMount Folder(string source, string target, bool readOnly = true) =>
         new() { Kind = ContainerMountKind.Bind, Source = source, Target = target, ReadOnly = readOnly };
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("no")]
+    public void ARunWithoutARestartPolicyTakesTheSdkRouteEvenOnOlderWslc(string? name)
+    {
+        var plan = AssertPlan(ValidConfiguration(restartPolicy: name));
+
+        Assert.Equal(OrdinaryRunRoute.Sdk, plan.Route);
+        Assert.Equal(OrdinaryRestartPolicy.No, plan.Restart);
+    }
+
+    [Theory]
+    [InlineData("on-failure", OrdinaryRestartPolicy.OnFailure)]
+    [InlineData("always", OrdinaryRestartPolicy.Always)]
+    [InlineData("unless-stopped", OrdinaryRestartPolicy.UnlessStopped)]
+    public void ARestartPolicyMovesTheRunToTheCommandLineRoute(string name, OrdinaryRestartPolicy policy)
+    {
+        var validation = Validate(ValidConfiguration(restartPolicy: name), capabilities: Wslc310);
+
+        Assert.Empty(validation.Errors);
+        Assert.Equal(OrdinaryRunRoute.Cli, validation.Plan!.Route);
+        Assert.Equal(policy, validation.Plan.Restart);
+    }
+
+    [Theory]
+    [InlineData("3.0.4", "3.0.4")]
+    [InlineData("3.0.5", "3.0.5")]
+    [InlineData("3.1.0", "3.0.5")]
+    [InlineData("3.0.5", "3.1.0")]
+    public void ARestartPolicyIsRefusedBesideItsFieldWhenWslcIsOlderThan310(string client, string runtime)
+    {
+        var validation = Validate(
+            ValidConfiguration(restartPolicy: "always"),
+            capabilities: Known with { ClientVersion = client, InstalledRuntimeVersion = runtime });
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("RestartPolicy", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.RestartPolicyUnavailable, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Theory]
+    [InlineData("never")]
+    [InlineData("No")]
+    [InlineData("ALWAYS")]
+    [InlineData("on-failure:3")]
+    [InlineData("")]
+    public void ARestartPolicyThatWslcDoesNotKnowIsRefusedNeverDropped(string name)
+    {
+        var validation = Validate(ValidConfiguration(restartPolicy: name), capabilities: Wslc310);
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("RestartPolicy", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.FieldNotSupported, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void ALineBreakInAValueIsRefusedBesideItsFieldOnlyOnTheCommandLineRoute()
+    {
+        var variables = new[] { Variable("A", "line one\nline two"), Variable("B", "a\rb"), Variable("C", "tab\there") };
+
+        var sdk = Validate(ValidConfiguration(environment: variables));
+        var cli = Validate(ValidConfiguration(environment: variables, restartPolicy: "always"), capabilities: Wslc310);
+
+        Assert.NotNull(sdk.Plan);
+        Assert.Null(cli.Plan);
+        Assert.Equal(["Environment[0].Value", "Environment[1].Value"], cli.Errors.Select(error => error.Field));
+        Assert.All(cli.Errors, error => Assert.Equal(RunConfigurationErrorCode.EnvironmentValueLineBreak, error.Code));
+    }
+
+    [Fact]
+    public void AnUnavailableRestartPolicyDoesNotAlsoFlagTheLineBreaksItWouldHaveCaused()
+    {
+        var validation = Validate(
+            ValidConfiguration(environment: [Variable("A", "line one\nline two")], restartPolicy: "always"));
+
+        Assert.Equal(RunConfigurationErrorCode.RestartPolicyUnavailable, Assert.Single(validation.Errors).Code);
+    }
+
+    [Fact]
+    public void APlanCanNotCarryARestartPolicyOnTheSdkRouteOrTheCommandLineRouteWithoutOne()
+    {
+        var session = new RuntimeSession(7, "owned");
+
+        Assert.Throws<ArgumentException>(() => new OrdinaryContainerRunPlan(
+            session, "synthetic/run:latest", imageId, "run", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty,
+            OrdinaryRunRoute.Sdk, restart: OrdinaryRestartPolicy.Always));
+        Assert.Throws<ArgumentException>(() => new OrdinaryContainerRunPlan(
+            session, "synthetic/run:latest", imageId, "run", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty,
+            OrdinaryRunRoute.Cli, restart: OrdinaryRestartPolicy.No));
+    }
+
+    [Fact]
+    public void APlanWithAnotherRestartPolicyIsAnotherPlanSoAChangeAfterTheReviewIsStale()
+    {
+        var always = Validate(ValidConfiguration(restartPolicy: "always"), capabilities: Wslc310).Plan!;
+
+        Assert.Equal(always, Validate(ValidConfiguration(restartPolicy: "always"), capabilities: Wslc310).Plan);
+        Assert.NotEqual(always, Validate(ValidConfiguration(restartPolicy: "on-failure"), capabilities: Wslc310).Plan);
+        Assert.NotEqual(always, Validate(ValidConfiguration(), capabilities: Wslc310).Plan);
+    }
+
     private static ContainerMount Volume(string name, string target, bool readOnly = false) =>
         new() { Kind = ContainerMountKind.NamedVolume, Source = name, Target = target, ReadOnly = readOnly };
 
@@ -963,7 +1066,8 @@ public sealed class OrdinaryContainerRunPolicyTests
         IReadOnlyList<string>? entrypoint = null,
         string? workingDirectory = null,
         IReadOnlyList<ContainerEnvironmentVariable>? environment = null,
-        IReadOnlyList<ContainerMount>? mounts = null) =>
+        IReadOnlyList<ContainerMount>? mounts = null,
+        string? restartPolicy = null) =>
         new()
         {
             Image = "synthetic/run:latest",
@@ -973,8 +1077,11 @@ public sealed class OrdinaryContainerRunPolicyTests
             Entrypoint = entrypoint,
             WorkingDirectory = workingDirectory,
             Environment = environment ?? [],
-            Mounts = mounts ?? []
+            Mounts = mounts ?? [],
+            RestartPolicy = restartPolicy
         };
+
+    private static RuntimeCapabilityContext Wslc310 => Known with { ClientVersion = "3.1.0", InstalledRuntimeVersion = "3.1.0" };
 
     private static ContainerEnvironmentVariable Variable(
         string name, string value = "", bool hidden = false, bool required = false,
