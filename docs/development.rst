@@ -1208,12 +1208,14 @@ limit. It decodes gzip with its own code, because the library stream reads sever
 as one and shows neither the trailer nor what follows it, and PodWin has to check the CRC-32
 and the length of the member and to require that nothing follows it.
 
-The first pass reads the whole file once. It keeps only small JSON documents in memory,
-records the name, size and SHA-256 of each file, and reads each file that can be a layer as
-a tar archive, through gzip when it is one, to count its entries, check its structure and
-hash the unpacked bytes. A layer that is damaged is not an error of the archive until a
-manifest names it. The outer archive holds regular files and folders (and the layer links
-above), no absolute name, no ``..`` part, no backslash, no colon except in ``sha256:``, and
+The first pass reads the whole file once. It reports how far it got in the file after
+every MiB, or after 250 ms when that comes first, also while it reads one big layer. It
+keeps only small JSON documents in memory, records the name, size and SHA-256 of each
+file, and reads each file that can be a layer as a tar archive, through gzip when it is
+one, to count its entries, check its structure and hash the unpacked bytes. A layer that
+is damaged is not an error of the archive until a manifest names it. The outer archive
+holds regular files and folders (and the layer links above), no absolute name, no ``..``
+part, no backslash, no colon except in ``sha256:``, and
 no two names that differ only by upper and lower case. A name that is a hash has to match
 the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`` is an ID
 and not such a hash. In a layer, links, long names and device entries are normal, as in

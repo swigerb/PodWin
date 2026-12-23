@@ -124,7 +124,7 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 /// </para>
 /// </remarks>
 internal sealed class ImageArchiveScanner(
-    ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
+    ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token, TimeProvider? clock = null)
 {
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
 
@@ -135,8 +135,10 @@ internal sealed class ImageArchiveScanner(
     };
 
     private readonly ScanBudget budget = new(limits);
+    private readonly TimeProvider time = clock ?? TimeProvider.System;
     private long jsonBuffered;
-    private long lastReported = -1;
+    private long lastReported;
+    private long lastReportedAt;
 
     public ArchiveScan Scan(Stream source)
     {
@@ -144,14 +146,17 @@ internal sealed class ImageArchiveScanner(
         if (length > limits.MaxFileBytes)
             throw new ImageArchiveRefusedException(ImageArchiveRefusal.FileTooLarge, detail: ScanBudget.Digits(limits.MaxFileBytes));
         source.Position = 0;
-        var (outer, gzip) = ImageArchiveInput.OpenOuter(source, limits, token);
+        lastReportedAt = time.GetTimestamp();
+        // Progress moves with every read of the source, and not only when a member starts, so it also moves while one layer of
+        // many gigabytes is read.
+        using var reporting = progress is null ? null : new ReportingStream(source, () => Report(source, length));
+        var (outer, gzip) = ImageArchiveInput.OpenOuter(reporting ?? source, limits, token);
         var scan = new ArchiveScan { OuterGzip = gzip };
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         ImageArchiveRefusedException? deferredName = null;
         var reader = new TarHeaderReader(outer, limits, token);
         while (reader.ReadNext() is { } entry)
         {
-            Report(source, length);
             if (entry.Number > limits.MaxOuterMembers)
             {
                 if (scan.LooksLikeRootFilesystem || deferredName is not null)
@@ -375,9 +380,16 @@ internal sealed class ImageArchiveScanner(
         if (progress is null)
             return;
         var position = Math.Min(source.Position, length);
-        if (!force && position - lastReported < 1024 * 1024)
-            return;
+        if (!force)
+        {
+            // Every MiB or every 250 ms, whichever comes first, and only when there is something new to say.
+            if (position <= lastReported)
+                return;
+            if (position - lastReported < 1024 * 1024 && time.GetElapsedTime(lastReportedAt) < TimeSpan.FromMilliseconds(250))
+                return;
+        }
         lastReported = position;
+        lastReportedAt = time.GetTimestamp();
         progress.Report(new(position, length));
     }
 
@@ -411,5 +423,48 @@ internal sealed class ImageArchiveScanner(
         var buffer = new byte[64 * 1024];
         while (stream.Read(buffer, 0, buffer.Length) > 0)
             token.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Gives the bytes of the source through, and says after every read or skip that the position has moved.</summary>
+    private sealed class ReportingStream(Stream inner, Action moved) : Stream
+    {
+        public override bool CanRead => inner.CanRead;
+        public override bool CanSeek => inner.CanSeek;
+        public override bool CanWrite => false;
+        public override long Length => inner.Length;
+
+        public override long Position
+        {
+            get => inner.Position;
+            set => inner.Position = value;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            var read = inner.Read(buffer, offset, count);
+            moved();
+            return read;
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            var read = inner.Read(buffer);
+            moved();
+            return read;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            var position = inner.Seek(offset, origin);
+            moved();
+            return position;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
