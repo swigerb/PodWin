@@ -5,6 +5,102 @@
     return $box
 }
 
+# Where the Images page split its height between the controls and the list. The smoke build reports it on the page
+# (ImagesPage.PublishSplit): the cap that the controls got, the cap that they get at this height with no result open, the
+# page's height, what the list keeps (one whole stacked row and its gap, and half of that), and whether a result is open.
+function Get-ImagesSplit {
+    try {
+        $page = By-Id 'ImagesPageReady'
+        if (-not $page) { return }
+        $match = [regex]::Match([string] $page.Current.ItemStatus,
+            '^NativeSmokeImagesSplit;Cap=(?<Cap>[0-9.]+|Infinity);Usual=(?<Usual>[0-9.]+);Host=(?<Host>[0-9.]+);Room=(?<Room>[0-9.]+);Floor=(?<Floor>[0-9.]+);Result=(?<Result>open|closed)$',
+            [System.Text.RegularExpressions.RegexOptions]::CultureInvariant)
+        if (-not $match.Success) { return }
+        $invariant = [Globalization.CultureInfo]::InvariantCulture
+        [pscustomobject]@{
+            Cap = if ($match.Groups['Cap'].Value -ceq 'Infinity') { [double]::PositiveInfinity } else {
+                [double]::Parse($match.Groups['Cap'].Value, $invariant) }
+            Usual = [double]::Parse($match.Groups['Usual'].Value, $invariant)
+            Host = [double]::Parse($match.Groups['Host'].Value, $invariant)
+            Room = [double]::Parse($match.Groups['Room'].Value, $invariant)
+            Floor = [double]::Parse($match.Groups['Floor'].Value, $invariant)
+            ResultOpen = $match.Groups['Result'].Value -ceq 'open'
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# An open result takes the room that it needs, and never less than the usual split. A result that needs more than the usual
+# split gets it, and the page gives it back when the result closes (Assert-ImagesSplitReturns). One that needs no more
+# leaves the split as it is: a failed pull does at 100% text, where the usual split is far taller than the result. The split
+# has to be the usual one then. The function says so with a NOTE, and it returns $false so that the caller skips the checks
+# that only a larger split can show. It returns $true when the result got more than the usual split.
+function Assert-ImagesSplitGivesTheResultRoom([string] $Label) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen -and $reading.Cap -ge $reading.Usual - 0.6) { $reading }
+    } "the Images page to give the $Label result its room"
+    if ([Math]::Abs($split.Cap - $split.Usual) -le 0.6) {
+        Write-Host ('NOTE: the {0} result needs no more than the usual {1:F1} DIP for the controls, so the split stays the usual one ({2:F1} DIP; the page is {3:F1} DIP high). The checks that the page gives it more room, and takes that back when it closes, are skipped.' -f
+            $Label, $split.Usual, $split.Cap, $split.Host)
+        return $false
+    }
+    Write-Host ('MEASURED: the {0} result has {1:F1} DIP for the controls, which is {2:F1} more than the usual {3:F1}; the page is {4:F1} DIP high.' -f
+        $Label, $split.Cap, ($split.Cap - $split.Usual), $split.Usual, $split.Host)
+    return $true
+}
+
+# The list keeps one whole stacked row wherever the open result leaves the room for it, and half a row at the least, by the
+# rule on ImagesVerticalBudget: the whole result wins over the second half of the row. The cap is an upper bound for the
+# controls, so what is left of the page is the least that the list has. A result that is shown whole tells how much room it
+# leaves, and its padding may be cut by 6 DIP, so only a result that clears that is held to a whole row. A result that is
+# cut off is held to half a row only.
+function Assert-ImagesListKeepsItsRow([string] $Label, [double] $ResultDip) {
+    $split = Wait-ForUi {
+        $reading = Get-ImagesSplit
+        if ($reading -and $reading.ResultOpen) { $reading }
+    } "the Images page to report its split while the $Label result is open"
+    $listDip = $split.Host - $split.Cap
+    $detail = 'the list has {0:F1} DIP of a {1:F1} DIP page; a whole row with its gap is {2:F1}, half of it {3:F1}.' -f
+        $listDip, $split.Host, $split.Room, $split.Floor
+    if ($listDip -lt $split.Floor - 0.6) {
+        [Console]::Error.WriteLine("ImagesListEmptied; Label=$Label; $detail")
+        throw "The $Label result left the list less than half a row: $detail"
+    }
+    $leavesARow = -not [double]::IsNaN($ResultDip) -and $ResultDip + 6 -le $split.Host - $split.Room
+    if ($leavesARow -and $listDip -lt $split.Room - 0.6) {
+        [Console]::Error.WriteLine("ImagesListLostItsRow; Label=$Label; ResultDip=$ResultDip; $detail")
+        throw "The $Label result is $([Math]::Round($ResultDip, 1)) DIP and leaves the room for a whole row, but $detail"
+    }
+    $kept = if ($listDip -ge $split.Room - 0.6) { 'a whole row' } else { 'at least half a row' }
+    Write-Host ('MEASURED: with the {0} result open the list keeps {1}: it has {2:F1} DIP of a {3:F1} DIP page.' -f
+        $Label, $kept, $listDip, $split.Host)
+}
+
+# A bar that closes is collapsed, and a collapsed element is not laid out, so it raises no SizeChanged and the page would
+# keep the larger cap until the next resize. Once the result is closed the controls have the usual split again.
+function Assert-ImagesSplitReturns([string] $Label) {
+    $seen = @{ Last = $null }
+    try {
+        $null = Wait-ForUi {
+            $reading = Get-ImagesSplit
+            if ($reading) { $seen.Last = $reading }
+            if ($reading -and -not $reading.ResultOpen -and [Math]::Abs($reading.Cap - $reading.Usual) -le 0.6) { $reading }
+        } "the Images page to take the usual split back after the $Label result closed"
+    }
+    catch {
+        $last = $seen.Last
+        $text = if ($last) {
+            'Cap={0}; Usual={1}; Host={2}; ResultOpen={3}' -f $last.Cap, $last.Usual, $last.Host, $last.ResultOpen
+        } else { 'no reading' }
+        [Console]::Error.WriteLine("ImagesSplitNotReturned; Label=$Label; Last=$text")
+        throw
+    }
+    Write-Host "PASS: the Images page took the usual split back after the $Label result closed."
+}
+
 function Open-ImageTagDialog([string]$reference) {
     $imageList = Wait-ForUi { By-Id 'ImageInventory' } 'the image inventory list'
     $row = Wait-ForUi {
@@ -460,7 +556,7 @@ function Assert-ImagePullJourney {
     $refreshTrace = "$failedRefreshTrace,gate:Inventory,info,owned:containers,owned:images"
     Assert-FooterReportsFailedRefresh 'pull'
     Assert-FailedRefreshRecovery 'ImagesOutcome' 'ImagePullOutcomeSucceededTitle' '' 'pull' 'image-pull-refresh-failed' `
-        $failedRefreshTrace $refreshTrace 2 2 -Framing $pullFraming
+        $failedRefreshTrace $refreshTrace 2 2 -AtMinimumSize -Framing $pullFraming
 
     $completed = $pullCompleted
     $failTrace = "$refreshTrace,owned:image-pull-fail"
@@ -476,10 +572,13 @@ function Assert-ImagePullJourney {
     Invoke-Button 'PrimaryButton'
     $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
     Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh -Framing $failedPullFraming
-    # This is the longest result of the page. The framing checked it as the room allows. Where the harness checks no
-    # framing, all of it has to show.
+    # This is the longest result of the page. Where it needs more than the usual split for the controls, the page gives it
+    # that, and gives it back when the result closes (below). Where it needs no more, as at 100% text, the split has to be
+    # the usual one and those two checks are skipped. The framing checked the result as the room allows. Where the harness
+    # checks no framing, all of it has to show.
+    $failedPullNeededRoom = Assert-ImagesSplitGivesTheResultRoom 'failed pull'
     if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
-        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull'
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $failedNotice
     }
     $null = Wait-ForUi {
         $status = By-Id 'ImagesInventoryStatus'
@@ -492,6 +591,22 @@ function Assert-ImagePullJourney {
     $script:phase = 'owned image pull cancellation'
     Set-DialogAppearance 'Dark'
     Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
+    # The failed pull result stayed open while Images was away. A page that comes back lays itself out before its result bar
+    # has loaded, and the bar tells the page that it can be measured when it loads. Without that, the controls keep only the
+    # usual split and the result is cut off. So the result is checked as it was before the trip: in view as the room allows,
+    # with the split that gave it that room.
+    $afterTheTrip = 'failed pull (after Settings)'
+    $framingBack = Get-OutcomeFramingNow $failedPullFraming
+    if ($framingBack -ne 'Legacy') {
+        Assert-OutcomeFraming $framingBack 'ImagesOutcome' $operationFailedTitle $failedNotice $afterTheTrip $failedPullFraming $true
+    }
+    elseif (-not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' $afterTheTrip $failedNotice
+    }
+    if ($failedPullNeededRoom -and -not (Assert-ImagesSplitGivesTheResultRoom $afterTheTrip)) {
+        [Console]::Error.WriteLine("ImagesResultLostItsRoom; Label=$afterTheTrip")
+        throw "The $afterTheTrip result lost the room that it had before the trip."
+    }
     $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'
@@ -501,6 +616,7 @@ function Assert-ImagePullJourney {
     $null = Wait-ForUi {
         -not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)
     } 'the declined new pull draft leaves no stale outcome'
+    if ($failedPullNeededRoom) { Assert-ImagesSplitReturns 'failed pull' }
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'

@@ -50,7 +50,7 @@
             <!-- The only live text of a live run. It changes when the run changes, never for a reading. -->
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
                        AutomationProperties.AutomationId="ContainerResourceUsageStatus"
-                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                       controls:LiveText.Announces="Polite" TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind ViewModel.LiveLockNote, Mode=OneWay}"
                        Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap"
                        Visibility="{x:Bind local:ContainerResourceUsageDialog.VisibleText(ViewModel.LiveLockNote), Mode=OneWay}"

@@ -2935,9 +2935,6 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>Cancelar la descarga de la actualización</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de la actualización</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>Solo se buscan actualizaciones cuando se solicita. Se contacta con GitHub Releases sin una cuenta ni un token.</value>
   </data>
@@ -3038,9 +3035,6 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve">
     <value>Detener</value>
   </data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado del flujo de registro</value>
-  </data>
   <data name="ContainerLogsTail.Header" xml:space="preserve">
     <value>Últimas líneas</value>
   </data>
@@ -3127,9 +3121,6 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>Pausar el desplazamiento automático de la salida del registro</value>
-  </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de la acción del registro</value>
   </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>Copiar registros mostrados</value>
@@ -3801,9 +3792,6 @@ Redes: {11}</value>
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve">
     <value>Registros del contenedor</value>
   </data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de la inspección</value>
-  </data>
   <data name="ContainerDetailsLoading" xml:space="preserve">
     <value>Leyendo los datos de inspección. Los valores de entorno están ocultos hasta que los muestre.</value>
   </data>
@@ -3885,9 +3873,6 @@ Redes: {11}</value>
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve">
     <value>Copiar todo</value>
   </data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de la acción del portapapeles</value>
-  </data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve">
     <value>JSON de inspección del contenedor con los valores de entorno ocultos de forma predeterminada</value>
   </data>
@@ -3920,9 +3905,6 @@ Redes: {11}</value>
   </data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve">
     <value>URL del explorador seleccionada</value>
-  </data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de apertura del puerto publicado en el explorador</value>
   </data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve">
     <value>Abrir en el explorador: el puerto publicado seleccionado</value>
@@ -4233,9 +4215,6 @@ Redes: {11}</value>
   </data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve">
     <value>Usada por: contenedores que usan esta imagen</value>
-  </data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Estado de detalles de imagen</value>
   </data>
   <data name="ImageDetailsLoading" xml:space="preserve">
     <value>Leyendo los detalles de la imagen...</value>

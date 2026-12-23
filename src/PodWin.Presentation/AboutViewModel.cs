@@ -118,6 +118,8 @@ public sealed partial class AboutViewModel : ObservableObject
     {
         var copied = clipboard is not null
             && ClipboardCopy.TryCopy(clipboard, () => VersionLine, ClipboardWriteOptions.Private);
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        CopyStatus = null;
         CopyStatus = strings.GetString(copied ? "AboutVersionCopied" : "AboutVersionCopyFailed");
     }
 

@@ -566,12 +566,18 @@ public sealed class AccessibilityPageSourceContractTests
         var code = SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs");
 
         // The cap follows the page, and an open result that opens, closes or wraps differently. The bar is told which
-        // toolbar holds the buttons that made the result.
+        // toolbar holds the buttons that made the result, and says itself when a result opens, closes or changes, because
+        // a bar that closes is collapsed and raises no SizeChanged.
         Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();",
             code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.RevealWith = ImagesToolbar;", code, StringComparison.Ordinal);
+        // The toolbar wraps with the width and the labels, so the line of the buttons that made the result is not always
+        // its last one: the bar is told which buttons start the operations.
+        Assert.Contains(
+            "ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];", code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();",
             code, StringComparison.Ordinal);
+        Assert.Contains("ImagesOutcomeBar.ResultChanged += (_, _) =>", code, StringComparison.Ordinal);
         Assert.DoesNotContain("BoundedViewport", code, StringComparison.Ordinal);
         Assert.Contains(
             "uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;",
@@ -600,10 +606,14 @@ public sealed class AccessibilityPageSourceContractTests
                 UpdateRows();
                 var cap = imagesControlsCap.TryApply(
                     ImagesLayout.ActualHeight, uiSettings.TextScaleFactor, rows.IsStacked, ImagesOutcomeBar.MeasureSpace());
-                if (cap is not { } appliedCap || Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) < 0.5)
-                    return;
-                // The list changes height with the controls. The person's place in it stays.
-                rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
+                if (cap is { } appliedCap && Math.Abs(ImagesControlsViewport.MaxHeight - appliedCap) >= 0.5)
+                {
+                    // The list changes height with the controls. The person's place in it stays.
+                    rows.KeepPlace(() => ImagesControlsViewport.MaxHeight = appliedCap);
+                }
+            #if PODWIN_UI_SMOKE
+                PublishSplit();
+            #endif
             }
             """;
         Assert.Equal(

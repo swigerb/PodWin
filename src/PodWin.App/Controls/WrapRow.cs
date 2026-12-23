@@ -16,12 +16,21 @@ public sealed partial class WrapRow : Panel
     public static readonly DependencyProperty FillFromProperty = DependencyProperty.RegisterAttached(
         "FillFrom", typeof(double), typeof(WrapRow), new PropertyMetadata(double.NaN));
     private readonly List<Item> items = [];
+    private readonly List<double> lineTops = [];
 
     public double ColumnSpacing { get => (double)GetValue(ColumnSpacingProperty); set => SetValue(ColumnSpacingProperty, value); }
     public double RowSpacing { get => (double)GetValue(RowSpacingProperty); set => SetValue(RowSpacingProperty, value); }
 
     /// <summary>Where the last line starts, or null while nothing is arranged.</summary>
     public double? LastLineTop { get; private set; }
+
+    /// <summary>
+    /// Where the first line that holds one of these items starts, or null while nothing is arranged or none of them is
+    /// shown. Items wrap with the width of the toolbar, so the line that holds a button is not always the last one.
+    /// </summary>
+    public double? FirstLineTopOf(IReadOnlyCollection<UIElement> elements) => WrapLayout.FirstLineTop(
+        [.. items.Select(item => item.Line)], lineTops,
+        items.Select((item, index) => (item, index)).Where(pair => elements.Contains(pair.item.Element)).Select(pair => pair.index));
 
     public static double GetFillFrom(DependencyObject element) => (double)element.GetValue(FillFromProperty);
     public static void SetFillFrom(DependencyObject element, double value) => element.SetValue(FillFromProperty, value);
@@ -63,6 +72,7 @@ public sealed partial class WrapRow : Panel
     {
         var top = 0.0;
         double? lastLine = null;
+        lineTops.Clear();
         foreach (var line in items.GroupBy(item => item.Line))
         {
             var height = line.Max(item => item.Element.DesiredSize.Height);
@@ -73,6 +83,7 @@ public sealed partial class WrapRow : Panel
                 left += item.Width + ColumnSpacing;
             }
             lastLine = top;
+            lineTops.Add(top);
             top += height + RowSpacing;
         }
         LastLineTop = lastLine;

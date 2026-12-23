@@ -92,6 +92,6 @@ internal static class ContainerRunResultDialog
                 }
             };
         }
-        await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
+        await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);
     }
 }

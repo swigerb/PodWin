@@ -541,26 +541,38 @@ function Assert-DialogGeometryJourney {
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
-        Invoke-Button 'ImagesRowActions_' -Prefix
-        Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
-        $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
-        $imageTabIds = @('ImageDetailsOverviewTab', 'ImageDetailsConfigurationTab', 'ImageDetailsEnvironmentTab', 'ImageDetailsLayersTab', 'ImageDetailsUsedByTab')
-        Assert-DialogGeometry "Image details/Overview" $theme `
-            -Ids (@('ImageDetailsTabs') + $imageTabIds) -CheckTheme
-        Assert-ReadOnlyDialogCloseIsNeutral 'Image details' $theme $accentButtonFills[$theme]
-        $overviewId = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Id' } 'the full image ID overview value'
-        if ($overviewId.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
-            throw "Image details did not expose the full digest in the ID value."
+        # The listener is stopped in the finally below. The dialog's own status line is the announcement that proves that
+        # it hears, and it must come whichever of ContentDialog.Opened and the content's Loaded event comes first.
+        Start-LiveRegionListener
+        try {
+            Invoke-Button 'ImagesRowActions_' -Prefix
+            Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
+            $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
+            $imageTabIds = @('ImageDetailsOverviewTab', 'ImageDetailsConfigurationTab', 'ImageDetailsEnvironmentTab', 'ImageDetailsLayersTab', 'ImageDetailsUsedByTab')
+            Assert-DialogGeometry "Image details/Overview" $theme `
+                -Ids (@('ImageDetailsTabs') + $imageTabIds) -CheckTheme
+            Assert-ReadOnlyDialogCloseIsNeutral 'Image details' $theme $accentButtonFills[$theme]
+            $overviewId = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Id' } 'the full image ID overview value'
+            if ($overviewId.Current.Name -cne 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210') {
+                throw "Image details did not expose the full digest in the ID value."
+            }
+            $overviewSize = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Size' } 'the image size overview value'
+            if ($overviewSize.Current.Name -cne '1 MB (1,048,576 bytes)') {
+                throw "Image details did not expose the readable image size."
+            }
+            Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
+            Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
+                'ImageDetailsHeaderName' 'ImageDetailsTabs'
+            Assert-ImageDetailsStatusAnnounced $theme
+            $imageTabMark = Get-LiveRegionMark
+            Select-DialogTab 'ImageDetailsConfigurationTab'
+            $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
+            Assert-LiveRegionSilent @('ImageDetailsOverviewStatus', 'ImageDetailsConfigurationStatus', 'ImageDetailsEnvironmentStatus') `
+                "$theme image details after another tab was shown" -Since $imageTabMark
         }
-        $overviewSize = Wait-ForUi { By-Id 'ImageDetailsOverviewValue_Size' } 'the image size overview value'
-        if ($overviewSize.Current.Name -cne '1 MB (1,048,576 bytes)') {
-            throw "Image details did not expose the readable image size."
+        finally {
+            Stop-LiveRegionListener
         }
-        Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
-        Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
-            'ImageDetailsHeaderName' 'ImageDetailsTabs'
-        Select-DialogTab 'ImageDetailsConfigurationTab'
-        $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
         foreach ($tabAndList in @(
                 @('ImageDetailsEnvironmentTab', 'ImageDetailsEnvironmentList'),
                 @('ImageDetailsLayersTab', 'ImageDetailsLayerList'),

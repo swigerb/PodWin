@@ -1,6 +1,7 @@
 <ContentDialog x:Class="PodWin.App.SessionEventsDialog"
                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+               xmlns:controls="using:PodWin.App.Controls"
                xmlns:local="using:PodWin.App"
                xmlns:presentation="using:PodWin.Presentation"
                x:Uid="SessionEventsDialog"
@@ -52,7 +53,7 @@
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
                            VerticalAlignment="Center"
                            AutomationProperties.AutomationId="SessionEventsStatus"
-                           AutomationProperties.LiveSetting="Polite"
+                           controls:LiveText.Announces="Polite"
                            Style="{StaticResource BodyStrongTextBlockStyle}"
                            TextWrapping="Wrap" />
                 <Button x:Name="PauseButton" Grid.Column="1" Click="Pause_Click"
@@ -83,7 +84,6 @@
                        TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind CapNote}"
                        AutomationProperties.AutomationId="SessionEventsCapNotice"
-                       AutomationProperties.LiveSetting="Polite"
                        Style="{StaticResource PodWinCaptionStyle}"
                        Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.DiscardedOlderEvents), Mode=OneWay}"
                        TextWrapping="Wrap" />

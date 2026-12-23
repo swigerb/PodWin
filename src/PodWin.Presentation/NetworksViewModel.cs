@@ -74,7 +74,7 @@ public sealed record NetworkListItem(string Name, string Id, string Kind,
 
 public sealed partial class NetworksViewModel(
     IUiStrings strings, INetworkReader? reader = null, Func<bool>? isSessionConnected = null,
-    Func<DateTimeOffset>? utcNow = null) : ObservableObject
+    Func<DateTimeOffset>? utcNow = null) : ObservableObject, IPageVoices
 {
     private const string copyAutomationIdPrefix = "NetworkCopyId_";
     private const string endpointCopyAutomationIdPrefix = "NetworkEndpointCopyId_";
@@ -87,6 +87,7 @@ public sealed partial class NetworksViewModel(
     private NetworkListItem[]? observedItems;
     private IReadOnlyList<ContainerSummary>? containerInventory;
     private DateTimeOffset? capturedAt;
+    private (NetworkInventoryState State, DateTimeOffset? Snapshot)? filteredAt;
     private NetworkMutationInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private RuntimeSession? connectedSession;
@@ -145,6 +146,8 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(clipboard);
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        CopyStatus = "";
         if (!Items.Any(item => ReferenceEquals(item, row)))
         {
             CopyStatus = strings.GetString("NetworksCopyIdStale");
@@ -223,6 +226,16 @@ public sealed partial class NetworksViewModel(
     public bool IsStatusVisible => !(IsEmpty && State is NetworkInventoryState.NotConnected
         or NetworkInventoryState.ExternalSession or NetworkInventoryState.NotRead);
 
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => State == NetworkInventoryState.Ready;
+    public bool IsListOutOfDate => State == NetworkInventoryState.Failed;
+    public bool IsReadLineShown => IsStatusVisible;
+
+    // The status line shows the count of the filtered list. The person's filter changes it without a read, and only a read
+    // moves the state or the snapshot, so these two tell the two causes apart.
+    public bool CountFollowsFilter => filteredAt is { } basis && basis.State == State && basis.Snapshot == capturedAt;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRead))]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
@@ -252,6 +265,7 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(clipboard);
+        CopyStatus = "";
         if (!Items.SelectMany(row => row.Endpoints).Any(item => ReferenceEquals(item, endpoint)))
         {
             CopyStatus = strings.GetString("NetworksEndpointCopyIdStale");
@@ -439,8 +453,14 @@ public sealed partial class NetworksViewModel(
         ApplyMutation(snapshot, capabilities);
     }
 
-    partial void OnSearchTextChanged(string value) => Filter();
-    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnSearchTextChanged(string value) => FilterByPerson();
+    partial void OnSortIndexChanged(int value) => FilterByPerson();
+
+    private void FilterByPerson()
+    {
+        Filter();
+        filteredAt = (State, capturedAt);
+    }
 
     public async Task<bool> DeleteAsync(
         NetworkListItem row,

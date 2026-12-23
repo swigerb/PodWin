@@ -37,6 +37,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private readonly double paneColumnSpacing;
     private readonly double selectionActionRowSpacing;
     private ShellPages pages = null!;
+    private DateTimeOffset? countSnapshot;
     private bool synchronizingSelection;
     private InventoryRefreshRestore? refreshRestore;
     private StackPanel? emptyStateRoot;
@@ -84,6 +85,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         pages = (ShellPages)e.Parameter;
         ContainerRowText.Use(pages.Strings);
         ViewModel = pages.Main.Containers;
+        countSnapshot = ViewModel.CapturedAt;
         ViewModel.PropertyChanged += Inventory_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
@@ -267,10 +269,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(ItemCount);
+        {
+            // A new snapshot is a read, and the footer says it. The page says only what filtering did to the count.
+            var filtered = VoiceOrder.PageSpeaksForCount(countSnapshot, ViewModel.CapturedAt);
+            countSnapshot = ViewModel.CapturedAt;
+            if (filtered)
+                ScheduleStatusAnnouncement(ItemCount);
+        }
         else if (e.PropertyName == nameof(ViewModel.InventoryStatus) &&
             ViewModel.InventoryState != ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(InventoryStatus);
+            ScheduleStatusAnnouncement(InventoryStatus, VoiceSubject.Read);
         if (e.PropertyName == nameof(ViewModel.Items))
             SynchronizeRows();
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
@@ -634,18 +642,56 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ScheduleStatusAnnouncement(ActionStatus);
     }
 
-    private void ScheduleStatusAnnouncement(TextBlock status) =>
-        DispatcherQueue.TryEnqueue(() =>
+    // The page decides when it speaks at the moment of speaking: a result banner that appeared since the change already
+    // tells the person this, and so does a dialog that reports the read. Any other dialog hides the line, which then
+    // waits for it to close and is said then. A newer change of the same line takes over from an older one that waits.
+    private readonly Dictionary<TextBlock, int> announcementVersions = [];
+
+    private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null)
+    {
+        var version = announcementVersions[status] = announcementVersions.GetValueOrDefault(status) + 1;
+        DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+    }
+
+    // The queue and the wait for a dialog deliver this late, so it is late work: it runs only while the window is open and
+    // the page is in it, and the wait ends with either.
+    private void AnnounceStatus(TextBlock status, int version, string? subject) => AppShutdown.Run(this, () =>
+    {
+        if (announcementVersions[status] != version)
+            return;
+        status.UpdateLayout();
+        if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
+            status.ActualHeight <= 0)
+            return;
+        var cover = VoiceOrder.Cover(
+            subject ?? "", subject is null ? null : ViewModel, ContentDialogPresenter.IsShowing(XamlRoot),
+            ContentDialogPresenter.IsGivingResult(XamlRoot), lineIsInsideDialog: false);
+        if (cover == StatusLineCover.Said)
+            return;
+        if (cover == StatusLineCover.Dialog)
         {
-            status.UpdateLayout();
-            if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
-                status.ActualHeight <= 0)
-                return;
-            status.StartBringIntoView();
-            (FrameworkElementAutomationPeer.FromElement(status)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            AskAgainAfterThePause(status, version, subject);
+            return;
+        }
+        status.StartBringIntoView();
+        (FrameworkElementAutomationPeer.FromElement(status)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    });
+
+    // The pause runs on a pool thread. It takes the queue now, while the page can still say it, and a closing window gets
+    // nothing from it.
+    private void AskAgainAfterThePause(TextBlock status, int version, string? subject)
+    {
+        var queue = DispatcherQueue;
+        _ = Task.Delay(StatusLineAnnouncement.Pause).ContinueWith(
+            _ =>
+            {
+                if (!AppShutdown.HasBegun)
+                    queue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+            },
+            TaskScheduler.Default);
+    }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e)
     {

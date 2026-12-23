@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.UI.ViewManagement;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -175,11 +176,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         root.RemoveHandler(UIElement.KeyDownEvent, keyInput);
     }
 
-    // Focus that someone else put outside this page, such as in the title-bar search, is not this page's to take.
-    private bool FocusIsOutsideThePage() =>
-        XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
-        !VisualTree.IsWithin(focused, this);
-
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
@@ -187,10 +183,22 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await Task.Yield();
         var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
-        // The person may have gone elsewhere while the delete ran. Focus stays where they put it.
+        // The person may have gone elsewhere while the delete ran, and focus stays where they put it. A key or a click in
+        // the window says so, and so does focus that is now outside this page. WinUI moves focus by itself when the list
+        // closes with the focused row, to the title bar control or to nothing, and that says nothing about what they want.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+            NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
+                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
     }
+
+    // Narrator and Voice Access move focus, and a click inside a popup does too, and none of them raises a key or a click
+    // in the window. Focus on nothing, or on the title bar control, is WinUI's doing (FocusRestorer.IsParkedByWinUI).
+    private bool FocusIsElsewhere() =>
+        XamlRoot is { } root &&
+        FocusManager.GetFocusedElement(root) is { } focused &&
+        !FocusRestorer.IsParkedByWinUI(focused) &&
+        focused is DependencyObject element &&
+        !VisualTree.IsWithin(element, this);
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();
 
@@ -212,8 +220,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var context = new RuntimeCapabilityContext(
                 pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
                 HostArchitecture.Current(), AppServices.DistributionChannel);
-            await ViewModel.RefreshAsync(
-                context, this, pages.ReadNetworkInventoryAsync, cancellation.Token);
+            // The person asked for this read, so the line that reports it says it even when it reads the same as the last
+            // one. A read that they refuse in the consent dialog leaves nothing behind.
+            await LiveText.Confirming(
+                () => ViewModel.RefreshAsync(context, this, pages.ReadNetworkInventoryAsync, cancellation.Token),
+                NetworksStatusLine);
         }
         finally { activeRead = null; }
     }

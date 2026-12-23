@@ -1166,9 +1166,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>Cancel download of the update</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Update status</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>Updates are checked only when requested. GitHub Releases is contacted without an account or token.</value>
   </data>
@@ -1249,7 +1246,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerLogsStop.AutomationProperties.Name" xml:space="preserve"><value>Stop following container logs</value></data>
   <data name="ContainerLogsStop.AccessKey" xml:space="preserve"><value>X</value></data>
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve"><value>Stop</value></data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve"><value>Log stream status</value></data>
   <data name="ContainerLogsTail.Header" xml:space="preserve"><value>Tail</value></data>
   <data name="ContainerLogsTail.AutomationProperties.Name" xml:space="preserve"><value>Tail</value></data>
   <data name="ContainerLogsTail.AutomationProperties.HelpText" xml:space="preserve"><value>The selected tail applies on the next Follow.</value></data>
@@ -1279,7 +1275,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerLogsOptions.AccessKey" xml:space="preserve"><value>O</value></data>
   <data name="ContainerLogsExportHeading.Text" xml:space="preserve"><value>Export</value></data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve"><value>Pause automatic scrolling of log output</value></data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve"><value>Log action status</value></data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve"><value>Copy displayed logs</value></data>
   <data name="ContainerLogsCopy.ToolTipService.ToolTip" xml:space="preserve"><value>Select the acknowledgment to export</value></data>
   <data name="ContainerLogsCopy.AccessKey" xml:space="preserve"><value>C</value></data>
@@ -1498,7 +1493,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerDetailsInspectTab.AutomationProperties.Name" xml:space="preserve"><value>Container inspect</value></data>
   <data name="ContainerDetailsLogsTab.Text" xml:space="preserve"><value>Logs</value></data>
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve"><value>Container logs</value></data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve"><value>Inspect status</value></data>
   <data name="ContainerDetailsLoading" xml:space="preserve"><value>Reading inspect data. Environment values are hidden until you reveal them.</value></data>
   <data name="ContainerDetailsReady" xml:space="preserve"><value>Inspect data loaded. Environment values are redacted.</value></data>
   <data name="ContainerDetailsFailed" xml:space="preserve"><value>Container inspect failed or returned invalid data. No inspect result is available.</value></data>
@@ -1526,7 +1520,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerDetailsCopyAll.AutomationProperties.Name" xml:space="preserve"><value>Copy all environment variables</value></data>
   <data name="ContainerDetailsCopyAll.AccessKey" xml:space="preserve"><value>A</value></data>
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve"><value>Copy all</value></data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve"><value>Clipboard action status</value></data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve"><value>Container inspect JSON with environment values redacted by default</value></data>
   <data name="PublishedPortHeading.Text" xml:space="preserve"><value>Published ports</value></data>
   <data name="PublishedPortSchemePicker.Header" xml:space="preserve"><value>Browser URL scheme</value></data>
@@ -1538,7 +1531,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="PublishedPortCandidates.AutomationProperties.Name" xml:space="preserve"><value>Published container port candidates</value></data>
   <data name="PublishedPortCandidateMessage.AutomationProperties.Name" xml:space="preserve"><value>Selected published port status</value></data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve"><value>Selected browser URL</value></data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve"><value>Published port browser launch status</value></data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve"><value>Open in browser: the selected published port</value></data>
   <data name="PublishedPortOpen.AccessKey" xml:space="preserve"><value>B</value></data>
   <data name="PublishedPortOpenLabel.Text" xml:space="preserve"><value>Open in browser</value></data>
@@ -1646,7 +1638,6 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ImageDetailsEnvironmentTab.AutomationProperties.Name" xml:space="preserve"><value>Image environment variables</value></data>
   <data name="ImageDetailsLayersTab.AutomationProperties.Name" xml:space="preserve"><value>Image layers</value></data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve"><value>Used by: containers using this image</value></data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve"><value>Image details status</value></data>
   <data name="ImageDetailsLoading" xml:space="preserve"><value>Reading image details...</value></data>
   <data name="ImageDetailsReady" xml:space="preserve"><value>Image details loaded. Sensitive values are hidden until explicitly revealed.</value></data>
   <data name="ImageDetailsFailed" xml:space="preserve"><value>Image details could not be read. Runtime output was not applied.</value></data>

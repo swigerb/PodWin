@@ -71,7 +71,7 @@ public sealed class DirectStartupUiContractTests
         var status = Assert.Single(root.Descendants(), element => (string?)element.Attribute("AutomationProperties.AutomationId") == "DirectStartupStatus");
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
         Assert.Equal("{x:Bind ViewModel.HasStatus, Mode=OneWay}", (string?)status.Attribute("Visibility"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
         var notice = Assert.Single(root.Descendants(), element => element.Name.LocalName == "InfoBar");
         Assert.Equal("{x:Bind ViewModel.HasNotice, Mode=OneWay}", (string?)notice.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Notice, Mode=OneWay}", (string?)notice.Attribute("Message"));

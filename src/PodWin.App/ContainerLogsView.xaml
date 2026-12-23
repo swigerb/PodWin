@@ -61,8 +61,9 @@
                     <TextBlock x:Uid="ContainerLogsStopLabel" />
                 </StackPanel>
             </Button>
-            <TextBlock x:Name="StateLabel" x:Uid="ContainerLogsStateLabel" Text="{x:Bind StatusText, Mode=OneWay}"
-                       VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="StateLabel" Text="{x:Bind StatusText, Mode=OneWay}"
+                       VerticalAlignment="Center" AutomationProperties.AutomationId="ContainerLogsState"
+                       controls:LiveText.Announces="Polite" />
         </StackPanel>
         <StackPanel Grid.Row="1" Spacing="{StaticResource PodWinSpaceXSmall}">
             <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
@@ -77,7 +78,7 @@
                 <TextBlock Grid.Column="1" x:Uid="ContainerLogsMatchCountLabel"
                            Text="{x:Bind MatchCountText, Mode=OneWay}"
                            Visibility="{x:Bind MatchCountVisibility, Mode=OneWay}"
-                           VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                           VerticalAlignment="Center" />
             </Grid>
             <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                               RowSpacing="{StaticResource PodWinSpaceXSmall}">
@@ -125,7 +126,7 @@
                 </StackPanel>
                 <TextBlock x:Uid="ContainerLogsReadOptionsNextFollowNote"
                            Style="{StaticResource PodWinCaptionStyle}" />
-                <TextBlock x:Name="OptionsStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="OptionsStatus" AutomationProperties.AutomationId="ContainerLogsOptionsStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>
@@ -138,8 +139,7 @@
             <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBlock x:Name="BufferLimit" x:Uid="ContainerLogsBufferLimit"
                            Text="{x:Bind BufferText, Mode=OneWay}"
-                           TextWrapping="Wrap" Visibility="{x:Bind BufferVisibility, Mode=OneWay}"
-                           AutomationProperties.LiveSetting="Polite" />
+                           TextWrapping="Wrap" Visibility="{x:Bind BufferVisibility, Mode=OneWay}" />
                 <TextBlock x:Name="FilterNote" Visibility="Collapsed" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="ContainerLogsFilterNote"
                            AutomationProperties.LiveSetting="Polite" />
@@ -202,7 +202,7 @@
                         </StackPanel>
                     </Grid>
                 </Border>
-                <TextBlock x:Name="ActionStatus" x:Uid="ContainerLogsActionStatus"
+                <TextBlock x:Name="ActionStatus" AutomationProperties.AutomationId="ContainerLogsActionStatus"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            Visibility="Collapsed" />
             </StackPanel>

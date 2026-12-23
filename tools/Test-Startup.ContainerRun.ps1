@@ -148,6 +148,7 @@ function Assert-ContainerRunDispatched([int] $Confirmed, [string] $Step) {
 
 function Assert-ContainerRunOutcome($Scenario) {
     $text = Wait-ForUi { Get-ContainerRunDialogText } "the $($Scenario.Name) outcome dialog"
+    Set-OutcomeSeen
     foreach ($key in $Scenario.Texts) {
         if (-not $text.Contains((Get-ResourceValue $key))) { throw "The $($Scenario.Name) outcome lacked $key." }
     }

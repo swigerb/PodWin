@@ -13,7 +13,8 @@ internal static class FocusRestorer
     public static void Restore(FocusRestoration state, Control target, FocusState focus = FocusState.Keyboard)
     {
         var token = state.Begin();
-        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        // The callback is queued behind other work, so the window can be closing by the time that it runs.
+        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(target, () =>
         {
             var root = target.XamlRoot;
             var loaded = target.IsLoaded && root is not null;
@@ -22,7 +23,7 @@ internal static class FocusRestorer
             var usable = target.IsEnabled && target.IsTabStop && target.Visibility == Visibility.Visible;
             if (state.ShouldRestore(token, loaded, usable, dialogOpen))
                 target.Focus(focus);
-        });
+        }));
     }
 
     public static void RestoreAfterDialog(
@@ -40,10 +41,13 @@ internal static class FocusRestorer
                 root.Content is not FrameworkElement content || content.XamlRoot != root)
                 return;
 
-            // WinUI can park focus on the title bar control when a dialog closes. Nobody tabs to it, so it is not a choice.
-            TryRestoreAfterDialogNow(target, root, static focused => focused is TitleBar, closing);
+            TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);
         });
     }
+
+    // WinUI parks focus on the title bar control itself, or on nothing, when a dialog closes or the focused row goes.
+    // Nobody tabs to the control, so neither is a choice. Whoever needs to tell a parked focus from a chosen one asks here.
+    public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;
 
     public static bool TryRestoreAfterDialogNow(
         Control? target,
