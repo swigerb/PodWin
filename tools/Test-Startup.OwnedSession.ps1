@@ -262,6 +262,172 @@ function Assert-AltF4CloseJourney {
     Write-Host 'PASS: Alt+F4 reached owned-session release consent; Cancel kept PodWin running and Release and close exited cleanly.'
 }
 
+function Get-LiveUsageStatsReads {
+    $trace = (Get-CloseConsentOwnerTrace).Trace
+    @([regex]::Matches($trace, '(?<=^|,)owned:stats(?=,|$)')).Count
+}
+
+function Set-LiveUsageToggle([bool] $On) {
+    $toggle = Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'live usage switch'
+    $pattern = $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $wanted = if ($On) { [System.Windows.Automation.ToggleState]::On } else { [System.Windows.Automation.ToggleState]::Off }
+    if ($pattern.Current.ToggleState -ne $wanted) { $pattern.Toggle() }
+}
+
+function Wait-LiveUsageStatus([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $status = By-Id 'ContainerResourceUsageStatus'
+        if ($status -and (Read-ElementText $status) -ceq $Expected) { $status }
+    } $Description
+}
+
+function Confirm-LiveUsageStart([string] $ConsentTitle, [string] $Description) {
+    Set-LiveUsageToggle $true
+    $null = Wait-ForUi { Visible-Name $ConsentTitle } "live usage consent title for $Description"
+    Invoke-Button 'PrimaryButton'
+}
+
+# Nothing may read while the run is paused, stopped or its dialog closed. Waits are bounded and real.
+function Assert-NoLiveUsageReads([string] $Description) {
+    Start-Sleep -Milliseconds 1000
+    $before = (Get-CloseConsentOwnerTrace).Trace
+    Start-Sleep -Seconds 5
+    if ((Get-CloseConsentOwnerTrace).Trace -cne $before) { throw "Live usage kept reading $Description." }
+}
+
+# The dialog is open on a snapshot. The fake gives run 1 three busy turns (readings 5 to 7) and run 2 three failed
+# readings (2 to 4); every other reading succeeds and the CPU of smoke-live-web is 10 plus the reading.
+function Assert-LiveUsageJourney([string] $BaseTrace) {
+    $started = (Get-ResourceValue 'ResourceUsageLiveStarted') -f 2
+    $paused = Get-ResourceValue 'ResourceUsageLivePaused'
+    $resumed = (Get-ResourceValue 'ResourceUsageLiveResumed') -f 2
+    $off = Get-ResourceValue 'ResourceUsageLiveStoppedPerson'
+    $failing = (Get-ResourceValue 'ResourceUsageLiveFailing') -f 2
+    $pausedFailures = (Get-ResourceValue 'ResourceUsageLivePausedFailures') -f 3
+    $minimized = Get-ResourceValue 'ResourceUsageLiveStoppedMinimized'
+    $consentTitle = (Get-ResourceValue 'ResourceUsageLiveConsentTitle') -f 'PodWin', 70
+    $cpuLabel = Get-ResourceValue 'ResourceUsageChartCpuLabel'
+    $memoryLabel = Get-ResourceValue 'ResourceUsageChartMemoryLabel'
+    $chartText = Get-ResourceValue 'ResourceUsageChartText'
+
+    # Off by default, and declining the confirmation reads nothing.
+    $toggle = (Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'live usage switch').
+        GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    if ($toggle.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) {
+        throw 'Live usage was on before anyone confirmed it.'
+    }
+    if (By-Id 'ContainerResourceUsageLivePause') { throw 'Pause was offered while live usage was off.' }
+    if (-not (By-Id 'ContainerResourceUsageInterval').Current.IsEnabled) { throw 'The interval was locked while live usage was off.' }
+    $toggle.Toggle()
+    $null = Wait-ForUi { Visible-Name $consentTitle } 'live usage consent title'
+    Assert-FocusedId 'CloseButton' 'Cancel is the default live usage action'
+    $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ResourceUsageLiveIntervalOption') -f 2) } 'live usage consent interval'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'resource usage dialog after a declined live confirmation'
+    Assert-Calls 0 $BaseTrace
+    if ((By-Id 'ContainerResourceUsageLiveToggle').GetCurrentPattern(
+            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne
+        [System.Windows.Automation.ToggleState]::Off) { throw 'Declining the confirmation turned live usage on.' }
+
+    # Run 1: start, values, charts, locked controls, busy turns, pause, resume, stop.
+    Confirm-LiveUsageStart $consentTitle 'run 1'
+    $null = Wait-LiveUsageStatus $started 'live usage start status'
+    $null = Wait-ForUi { By-Name 'smoke-live-web' } 'live container row'
+    # The chart text says the newest, lowest and highest value and the scale. The first four readings have no gap.
+    $cpuTexts = @(1..4 | ForEach-Object {
+        $chartText -f $cpuLabel, ('{0}%' -f (10 + $_)), '11%', ('{0}%' -f (10 + $_)), '20%', $_ })
+    $memoryTexts = @(1..4 | ForEach-Object {
+        $chartText -f $memoryLabel, ('{0} MiB' -f (20 + $_)), '21 MiB', ('{0} MiB' -f (20 + $_)), '32 MiB', $_ })
+    $null = Wait-ForUi {
+        foreach ($text in $cpuTexts) { $element = Visible-Name $text; if ($element) { return $element } }
+    } 'the CPU chart text with the newest, lowest and highest value and the scale'
+    $null = Wait-ForUi {
+        foreach ($text in $memoryTexts) { $element = Visible-Name $text; if ($element) { return $element } }
+    } 'the memory chart text with the newest, lowest and highest value and the scale'
+    if ((By-Id 'ContainerResourceUsageInterval').Current.IsEnabled) { throw 'The interval stayed open while live usage was on.' }
+    if ((By-Id 'ContainerResourceUsageRefresh').Current.IsEnabled) { throw 'Refresh stayed on while live usage was on.' }
+    $lock = Wait-ForUi { By-Id 'ContainerResourceUsageLiveLockNote' } 'the note that says why Refresh and the interval are off'
+    if ((Read-ElementText $lock) -cne (Get-ResourceValue 'ResourceUsageLiveLockNote')) { throw 'The lock note had unexpected text.' }
+    Save-DetailsScreenshot 'resource-usage-live-light'
+
+    # Three busy turns are skipped. They are not failures: no warning, no pause, no new status.
+    $busy = Wait-ForUi { By-Id 'ContainerResourceUsageLiveBusyNote' } 'the note for a skipped turn'
+    if ((Read-ElementText $busy) -cne (Get-ResourceValue 'ResourceUsageLiveBusyNote')) { throw 'The busy note had unexpected text.' }
+    if (By-Id 'ContainerResourceUsageLiveOld') { throw 'A skipped turn was shown as a failed reading.' }
+    if ((Read-ElementText (By-Id 'ContainerResourceUsageStatus')) -cne $started) { throw 'A skipped turn changed the status line.' }
+    $null = Wait-ForUi { -not (By-Id 'ContainerResourceUsageLiveBusyNote') } 'the busy note to go when readings work again'
+    if ((Read-ElementText (By-Id 'ContainerResourceUsageStatus')) -cne $started) { throw 'The status line changed after the busy turns.' }
+
+    Invoke-Button 'ContainerResourceUsageLivePause'
+    $null = Wait-LiveUsageStatus $paused 'live usage pause status'
+    $null = Wait-ForUi {
+        $pause = By-Id 'ContainerResourceUsageLivePause'
+        if ($pause -and $pause.Current.Name -ceq (Get-ResourceValue 'ResourceUsageLiveResume')) { $pause }
+    } 'Resume offered while paused'
+    Assert-NoLiveUsageReads 'while paused'
+    $readsBeforeResume = Get-LiveUsageStatsReads
+    Invoke-Button 'ContainerResourceUsageLivePause'
+    $null = Wait-LiveUsageStatus $resumed 'live usage resume status'
+    $null = Wait-ForUi { (Get-LiveUsageStatsReads) -gt $readsBeforeResume } 'a reading after Resume'
+    if ((Read-ElementText (By-Id 'ContainerResourceUsageStatus')) -cne $resumed) { throw 'A reading changed the status line.' }
+
+    Set-LiveUsageToggle $false
+    $null = Wait-LiveUsageStatus $off 'live usage off status'
+    $null = Wait-ForUi {
+        $refresh = By-Id 'ContainerResourceUsageRefresh'
+        if ($refresh -and $refresh.Current.IsEnabled -and (By-Id 'ContainerResourceUsageInterval').Current.IsEnabled -and
+            -not (By-Id 'ContainerResourceUsageLivePause')) { $refresh }
+    } 'Refresh and the interval after live usage is off'
+    $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the last values after live usage is off'
+    Assert-NoLiveUsageReads 'after it was turned off'
+
+    # Run 2: the first failed reading is said once, three in a row pause with the old values marked.
+    Confirm-LiveUsageStart $consentTitle 'run 2'
+    $null = Wait-LiveUsageStatus $started 'live usage start status of run 2'
+    $null = Wait-LiveUsageStatus $failing 'the first failed reading says so once'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values warning after a failed reading'
+    $null = Wait-LiveUsageStatus $pausedFailures 'the pause after three failed readings in a row'
+    $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the old values after the pause'
+    Save-DetailsScreenshot 'resource-usage-live-failed'
+    Assert-NoLiveUsageReads 'after three failed readings'
+    Invoke-Button 'ContainerResourceUsageLivePause'
+    $null = Wait-LiveUsageStatus $resumed 'the resume after three failed readings'
+    $null = Wait-ForUi { -not (By-Id 'ContainerResourceUsageLiveOld') } 'the old values warning to go after a working reading'
+    Set-LiveUsageToggle $false
+    $null = Wait-LiveUsageStatus $off 'live usage off status of run 2'
+
+    # Run 3: minimizing the window ends the run, and the status line says why.
+    Confirm-LiveUsageStart $consentTitle 'run 3'
+    $null = Wait-LiveUsageStatus $started 'live usage start status of run 3'
+    $visualState = $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+    $visualState.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Minimized)
+    Start-Sleep -Seconds 3
+    $visualState.SetWindowVisualState([System.Windows.Automation.WindowVisualState]::Normal)
+    Assert-Running
+    $null = Wait-LiveUsageStatus $minimized 'live usage stopped by a minimized window'
+    Assert-NoLiveUsageReads 'after the window was minimized'
+
+    # Run 4: closing the dialog ends the run. A new confirmed read shows a snapshot again.
+    Confirm-LiveUsageStart $consentTitle 'run 4'
+    $null = Wait-LiveUsageStatus $started 'live usage start status of run 4'
+    Invoke-Button 'ContainerResourceUsageClose'
+    $null = Wait-ForUi { -not (By-Id 'ContainerResourceUsageLiveToggle') } 'the resource usage dialog to close'
+    Assert-NoLiveUsageReads 'after the dialog was closed'
+    Invoke-Button 'ContainerReadResourceUsage'
+    $null = Wait-ForUi { Visible-Name "Read resource usage for 'PodWin' (ID 70)?" } 'resource usage consent after live usage'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'a snapshot after live usage'
+    $null = Wait-ForUi { By-Name 'Not reported' } 'the snapshot rows after live usage'
+    if (By-Id 'ContainerResourceUsageLiveTable') { throw 'The live table was still shown after a snapshot.' }
+    $null = Wait-LiveUsageStatus (Get-ResourceValue 'ResourceUsageRead') 'the snapshot status after live usage'
+
+    $trace = (Get-CloseConsentOwnerTrace).Trace
+    if (-not [regex]::IsMatch($trace, '^' + [regex]::Escape($BaseTrace) + '(,owned:stats)+$')) {
+        throw "Live usage added calls other than stats readings: $trace"
+    }
+    return $trace
+}
+
 function Assert-OwnedSessionJourney {
     Initialize-KeyboardInput
     $viewport = $window.Current.BoundingRectangle
@@ -740,10 +906,12 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { By-Id 'ContainerResourceUsageCapture' } 'refreshed resource usage capture time'
     $statsTrace = "$statsTrace,owned:stats"
     Assert-Calls 0 $statsTrace
+    $statsTrace = Assert-LiveUsageJourney $statsTrace
+    Assert-Calls 0 $statsTrace
     Invoke-Button 'ContainerResourceUsageClose'
     $networkTrace = $statsTrace
     $terminateTrace = "$networkTrace,owner:terminate"
-    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; $statsTrace"
+    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; live usage was off until confirmed, paused, resumed and stopped, skipped busy turns, paused after three failures, stopped for a minimized window and a closed dialog, and read nothing when it was off; $statsTrace"
 
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'

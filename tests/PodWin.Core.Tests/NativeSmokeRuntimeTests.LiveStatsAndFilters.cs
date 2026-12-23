@@ -67,6 +67,95 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
+    public async Task LiveUsageScriptGivesRunOneBusyTurnsAndRunTwoThreeFailuresThenBackToSnapshots()
+    {
+        var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.OwnedSessionArgument]);
+        await using var service = new OwnedSessionService(fake, fake, new WslcClient(fake));
+        await service.CreateAsync(NativeSmokeRuntime.OwnedRequest, NativeSmokeRuntime.OwnedRequest, default);
+        var target = new RuntimeSession(70, "PodWin");
+
+        // Before a run starts, a read is the snapshot of the earlier journey.
+        Assert.Equal(["smoke-web", "smoke-zero"], (await fake.ReadResourceUsageAsync(target, default)).Select(row => row.Name));
+
+        fake.NoteLiveUsageStarting();
+        for (var reading = 1; reading <= 8; reading++)
+        {
+            if (reading is >= 5 and <= 7)
+            {
+                Assert.Throws<SessionOperationBusyException>(() => { _ = fake.ReadResourceUsageAsync(target, default); });
+                continue;
+            }
+            var rows = await fake.ReadResourceUsageAsync(target, default);
+            Assert.Equal(["smoke-live-web", "smoke-live-db"], rows.Select(row => row.Name));
+            Assert.Equal($"{10 + reading}.00%", rows[0].CPUPerc);
+            Assert.Equal($"{20 + reading}MiB / 1GiB", rows[0].MemUsage);
+        }
+
+        fake.NoteLiveUsageStarting();
+        Assert.Equal("11.00%", (await fake.ReadResourceUsageAsync(target, default))[0].CPUPerc);
+        for (var reading = 2; reading <= 4; reading++)
+            Assert.Throws<IOException>(() => { _ = fake.ReadResourceUsageAsync(target, default); });
+        Assert.Equal("15.00%", (await fake.ReadResourceUsageAsync(target, default))[0].CPUPerc);
+
+        fake.NoteLiveUsageEnded();
+        Assert.Equal(["smoke-web", "smoke-zero"], (await fake.ReadResourceUsageAsync(target, default)).Select(row => row.Name));
+        Assert.Equal(1 + 8 + 5 + 1, fake.ResourceUsageReads);
+    }
+
+    [Fact]
+    public void OwnedSessionHarnessProvesLiveUsageIsOffByDefaultAndEveryWayItEnds()
+    {
+        var script = HarnessSource.ReadSource().ReplaceLineEndings("\n");
+        var journey = FunctionBody(script, "function Assert-LiveUsageJourney(");
+        var owned = FunctionBody(script, "function Assert-OwnedSessionJourney {");
+        var english = LocalizationTests.English;
+
+        // The texts come from the resources, so the harness follows a change of wording.
+        foreach (var key in new[]
+                 {
+                     "ResourceUsageLiveStarted", "ResourceUsageLivePaused", "ResourceUsageLiveResumed",
+                     "ResourceUsageLiveStoppedPerson", "ResourceUsageLiveFailing", "ResourceUsageLivePausedFailures",
+                     "ResourceUsageLiveStoppedMinimized", "ResourceUsageLiveConsentTitle", "ResourceUsageChartCpuLabel",
+                     "ResourceUsageChartMemoryLabel", "ResourceUsageChartText", "ResourceUsageLiveLockNote",
+                     "ResourceUsageLiveBusyNote", "ResourceUsageRead"
+                 })
+            Assert.Contains($"Get-ResourceValue '{key}'", journey, StringComparison.Ordinal);
+        Assert.Equal("Resume", english.GetString("ResourceUsageLiveResume"));
+        // Off first, declined without a read, then each way a run ends, in the order the fake's script needs.
+        var order = new[]
+        {
+            "Live usage was on before anyone confirmed it.",
+            "Declining the confirmation turned live usage on.",
+            "Confirm-LiveUsageStart $consentTitle 'run 1'",
+            "A skipped turn was shown as a failed reading.",
+            "Assert-NoLiveUsageReads 'while paused'",
+            "Confirm-LiveUsageStart $consentTitle 'run 2'",
+            "the pause after three failed readings in a row",
+            "Confirm-LiveUsageStart $consentTitle 'run 3'",
+            "Assert-NoLiveUsageReads 'after the window was minimized'",
+            "Confirm-LiveUsageStart $consentTitle 'run 4'",
+            "Assert-NoLiveUsageReads 'after the dialog was closed'",
+            "Live usage added calls other than stats readings"
+        };
+        var position = -1;
+        foreach (var step in order)
+        {
+            var next = journey.IndexOf(step, position + 1, StringComparison.Ordinal);
+            Assert.True(next > position, $"'{step}' is missing or out of order in the live usage journey.");
+            position = next;
+        }
+        Assert.Contains("[System.Windows.Automation.TogglePattern]::Pattern", journey + FunctionBody(script, "function Set-LiveUsageToggle("),
+            StringComparison.Ordinal);
+        Assert.Contains("Assert-Calls 0 $BaseTrace", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'resource-usage-live-light'", journey, StringComparison.Ordinal);
+        Assert.Contains("Save-DetailsScreenshot 'resource-usage-live-failed'", journey, StringComparison.Ordinal);
+        // The journey runs inside the owned session journey, after the two snapshot reads, and closes through them.
+        Assert.Matches(
+            @"\$statsTrace = ""\$statsTrace,owned:stats""\s+Assert-Calls 0 \$statsTrace\s+\$statsTrace = Assert-LiveUsageJourney \$statsTrace\s+Assert-Calls 0 \$statsTrace\s+Invoke-Button 'ContainerResourceUsageClose'",
+            owned);
+    }
+
+    [Fact]
     public async Task EventsScenarioSendsTheHeldBurstsOnlyAfterEachPauseOfTheSecondWatch()
     {
         var fake = NativeSmokeRuntime.FromArguments([NativeSmokeRuntime.EventsArgument]);

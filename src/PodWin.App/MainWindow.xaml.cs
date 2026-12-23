@@ -141,6 +141,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
             }
         };
+#if PODWIN_UI_SMOKE
+        resourceUsage.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !resourceUsage.IsLive)
+                NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
+        };
+#endif
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
@@ -1486,7 +1493,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
         lifetime.Token.ThrowIfCancellationRequested();
         UpdateResourceUsageContext();
+#if PODWIN_UI_SMOKE
+        NativeSmokeRuntime.Instance.NoteLiveUsageStarting();
+        if (!resourceUsage.StartLive(target))
+            NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
+#else
         resourceUsage.StartLive(target);
+#endif
     }
 
     private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)

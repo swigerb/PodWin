@@ -833,6 +833,9 @@ internal sealed partial class NativeSmokeRuntime(
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
     private int resourceUsageReads;
+    private int liveRun;
+    private int liveRead;
+    private bool liveActive;
     internal int ResourceUsageReads => Volatile.Read(ref resourceUsageReads);
 
     private const string volumeInspectJson = """
@@ -856,14 +859,20 @@ internal sealed partial class NativeSmokeRuntime(
         RuntimeSession confirmedTarget, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        int run;
+        int liveReading;
         lock (gate)
         {
             if (!ownedRegistered || confirmedTarget != new RuntimeSession(70, "PodWin"))
                 throw new InvalidOperationException("The exact synthetic owned target is required.");
             Interlocked.Increment(ref resourceUsageReads);
             trace.Add("owned:stats");
+            run = liveActive ? liveRun : 0;
+            liveReading = liveActive ? ++liveRead : 0;
         }
         Changed?.Invoke();
+        if (run > 0)
+            return Task.FromResult(LiveUsageRows(run, liveReading));
         IReadOnlyList<ContainerStatsSample> rows =
         [
             new()
@@ -880,6 +889,49 @@ internal sealed partial class NativeSmokeRuntime(
             }
         ];
         return Task.FromResult(rows);
+    }
+
+    // The window tells the fake that a live run is about to start, before its first reading. Each run then follows
+    // a fixed script, so the -OwnedSession journey needs no timing: run 1 has three busy turns (5 to 7), and run 2
+    // has three failed readings in a row (2 to 4). The CPU of the first container is 10 plus the reading.
+    internal void NoteLiveUsageStarting()
+    {
+        lock (gate)
+        {
+            liveRun++;
+            liveRead = 0;
+            liveActive = true;
+        }
+    }
+
+    // Reads after a live run are snapshots again.
+    internal void NoteLiveUsageEnded()
+    {
+        lock (gate)
+            liveActive = false;
+    }
+
+    private static IReadOnlyList<ContainerStatsSample> LiveUsageRows(int run, int reading)
+    {
+        if (run == 1 && reading is >= 5 and <= 7)
+            throw new SessionOperationBusyException();
+        if (run == 2 && reading is >= 2 and <= 4)
+            throw new IOException("Native smoke: a scripted failed reading.");
+        return
+        [
+            new()
+            {
+                ID = "smoke-live-web", Name = "smoke-live-web",
+                CPUPerc = $"{10 + reading}.00%", MemUsage = $"{20 + reading}MiB / 1GiB", MemPerc = "1.00%",
+                NetIO = "0B / 0B", BlockIO = "0B / 0B", PIDs = 1
+            },
+            new()
+            {
+                ID = "smoke-live-db", Name = "smoke-live-db",
+                CPUPerc = "3.00%", MemUsage = "8MiB / 1GiB", MemPerc = "1.00%",
+                NetIO = "0B / 0B", BlockIO = "0B / 0B", PIDs = 1
+            }
+        ];
     }
 
     internal string EndpointClipboardText { get; private set; } = "";
