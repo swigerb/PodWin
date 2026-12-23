@@ -43,6 +43,7 @@ public static class McpClientConfigurations
 
     private const string newLine = "\r\n";
     private const string copilotUserFile = @"%USERPROFILE%\.copilot\mcp-config.json";
+    private const string copilotFileName = "mcp-config.json";
 
     private static readonly JsonSerializerOptions stringOptions = new()
     {
@@ -61,10 +62,14 @@ public static class McpClientConfigurations
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Only a client preset has a product name.")
     };
 
-    // GitHub Copilot and Visual Studio Code's Copilot harness read the same user file.
-    public static string ConfigurationFile(McpClientFormat format) => format switch
+    // GitHub Copilot and Visual Studio Code's Copilot harness read the same user file. It is in COPILOT_HOME when that
+    // variable is set, and in .copilot under the user profile when it isn't. The caller passes the variable's value. The
+    // text is only shown: nothing opens, checks or writes the path.
+    public static string ConfigurationFile(McpClientFormat format, string? copilotHome = null) => format switch
     {
-        McpClientFormat.GitHubCopilot or McpClientFormat.VisualStudioCode => copilotUserFile,
+        McpClientFormat.GitHubCopilot or McpClientFormat.VisualStudioCode => string.IsNullOrWhiteSpace(copilotHome)
+            ? copilotUserFile
+            : copilotHome.TrimEnd('\\', '/') + '\\' + copilotFileName,
         McpClientFormat.ClaudeDesktop => @"%APPDATA%\Claude\claude_desktop_config.json",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Only a client preset belongs in a file.")
     };

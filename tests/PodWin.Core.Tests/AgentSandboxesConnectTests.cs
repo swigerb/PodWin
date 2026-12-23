@@ -215,6 +215,60 @@ public sealed class AgentSandboxesConnectTests
     }
 
     [Fact]
+    public async Task CopilotHomeMovesTheNamedFileForGitHubCopilotAndVisualStudioCodeOnly()
+    {
+        var asked = new List<string>();
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out _, name =>
+        {
+            asked.Add(name);
+            return name == "COPILOT_HOME" ? @"D:\Copilot Home" : null;
+        });
+        await EnableAsync(view);
+        const string file = @"D:\Copilot Home\mcp-config.json";
+
+        foreach (var (format, client) in new[]
+            { (McpClientFormat.GitHubCopilot, "GitHub Copilot"), (McpClientFormat.VisualStudioCode, "Visual Studio Code") })
+        {
+            var message = view.CopyClientConfiguration(format, new RecordingClipboard());
+            Assert.EndsWith(
+                $" Add it to {file}. If that file already lists other servers, add only the podwin entry to them.",
+                message, StringComparison.Ordinal);
+            Assert.Equal($"Preview of the {client} configuration. It belongs in {file}.", view.McpPreviewCaption);
+        }
+        Assert.Contains($"It belongs in {file}.", view.CopyForGitHubCopilotHelp, StringComparison.Ordinal);
+        Assert.Contains($"It belongs in {file}.", view.CopyForVisualStudioCodeHelp, StringComparison.Ordinal);
+
+        var claude = view.CopyClientConfiguration(McpClientFormat.ClaudeDesktop, new RecordingClipboard());
+        Assert.Contains(@" Add it to %APPDATA%\Claude\claude_desktop_config.json.", claude, StringComparison.Ordinal);
+        Assert.DoesNotContain("Copilot Home", view.CopyForClaudeDesktopHelp, StringComparison.Ordinal);
+        Assert.Equal("COPILOT_HOME", Assert.Single(asked.Distinct()));
+    }
+
+    [Fact]
+    public async Task WithoutAnInjectedFunctionTheMessageNamesTheFileThatThisProcessEnvironmentSelects()
+    {
+        var before = Environment.GetEnvironmentVariable("COPILOT_HOME");
+        Environment.SetEnvironmentVariable("COPILOT_HOME", @"D:\From The Process\");
+        try
+        {
+            await using var h = new SandboxUiHarness();
+            var settings = new SettingsViewModel(h.Store, English);
+            using var view = new AgentSandboxesViewModel(h.Manager, h.Consent, new LaunchController(h.Session), h.Dialogs,
+                h.Dispatcher, settings, English, PodWinChannelCapabilities.Direct);
+            await EnableAsync(view);
+
+            var message = view.CopyClientConfiguration(McpClientFormat.GitHubCopilot, new RecordingClipboard());
+
+            Assert.Contains(@" Add it to D:\From The Process\mcp-config.json.", message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("COPILOT_HOME", before);
+        }
+    }
+
+    [Fact]
     public async Task TheCopyButtonsAreOffWhileMcpIsOffAndSayWhyAndOnAfterwards()
     {
         await using var h = new SandboxUiHarness();
@@ -533,6 +587,70 @@ public sealed class AgentSandboxesConnectTests
     }
 
     [Fact]
+    public void TheIntegrationPageSettlesTheTypeNameAndNamesTheCopilotHomeFile()
+    {
+        static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var integration = OneLine(SourceTree.Read(@"docs\mcp-integration.rst"));
+        var guide = OneLine(SourceTree.Read(@"docs\user-guide.rst"));
+
+        // GitHub's CLI command reference settles it: type accepts "local" or "stdio".
+        Assert.Contains("https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>`_",
+            integration, StringComparison.Ordinal);
+        Assert.Contains("settles the type name: ``type`` accepts ``\"local\"`` or ``\"stdio\"``", integration,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("while its text calls", integration, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(integration, Regex.Escape(
+            @"``%COPILOT_HOME%\mcp-config.json`` when ``COPILOT_HOME`` is set")));
+        Assert.Contains("``$COPILOT_HOME/mcp-config.json``", integration, StringComparison.Ordinal);
+        Assert.Contains("It never opens, checks or writes it.", integration, StringComparison.Ordinal);
+        Assert.Contains("``COPILOT_HOME`` names when that variable is set", guide, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheGuideLimitsSayThatAConfigurationWorksForOneLaunchAtMostAndThatPodWinNeverWritesIntoOtherApps()
+    {
+        var guide = SourceTree.Read(@"docs\user-guide.rst").ReplaceLineEndings("\n");
+        var start = guide.IndexOf("\nLimits\n------\n", StringComparison.Ordinal);
+        var end = guide.IndexOf("\nSource and related guides\n", start, StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "The guide has no Limits section.");
+        var limits = string.Join(' ', guide[start..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Contains("A copied MCP configuration works for one launch at most: it stops when you turn off MCP or close PodWin.",
+            limits, StringComparison.Ordinal);
+        Assert.Contains("PodWin never writes into another app's files.", limits, StringComparison.Ordinal);
+    }
+
+    // A paragraph that starts right after a list item belongs to that item, or the docs fail to build.
+    [Theory]
+    [InlineData("user-guide.rst")]
+    [InlineData("mcp-integration.rst")]
+    [InlineData("accessibility.rst")]
+    public void NoParagraphStartsDirectlyAfterAListItem(string file)
+    {
+        var lines = SourceTree.Read(Path.Combine("docs", file)).ReplaceLineEndings("\n").Split('\n');
+        var swallowed = new List<string>();
+        var inItem = false;
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index];
+            if (line.Length == 0)
+            {
+                inItem = false;
+                continue;
+            }
+            var isBullet = Regex.IsMatch(line, @"^\s*[*+-] ");
+            if (inItem && line[0] != ' ' && !isBullet && !Regex.IsMatch(line, @"^(\d+\. |#\. |\.\. |[-=~^]{3})"))
+                swallowed.Add($"{file}:{index + 1} '{line}'");
+            if (isBullet)
+                inItem = true;
+            else if (line[0] != ' ')
+                inItem = false;
+        }
+
+        Assert.True(swallowed.Count == 0, "A paragraph starts right after a list item: " + string.Join("; ", swallowed));
+    }
+
+    [Fact]
     public void TheGuideAndTheIntegrationPageSayEachTagWordForWord()
     {
         static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
@@ -733,11 +851,16 @@ public sealed class AgentSandboxesConnectTests
     }
 
     private static AgentSandboxesViewModel Build(
-        SandboxUiHarness h, IAgentMcpController controller, out SettingsViewModel settings)
+        SandboxUiHarness h, IAgentMcpController controller, out SettingsViewModel settings,
+        Func<string, string?>? environment = null)
     {
         settings = new(h.Store, English);
         return new(h.Manager, h.Consent, controller, h.Dialogs, h.Dispatcher, settings, English,
-            PodWinChannelCapabilities.Direct);
+            PodWinChannelCapabilities.Direct)
+        {
+            // No test reads the environment of the PC that runs it.
+            EnvironmentVariable = environment ?? (static _ => null)
+        };
     }
 
     private static async Task ActivateAsync(AgentSandboxesViewModel view)
