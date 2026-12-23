@@ -174,7 +174,9 @@ The **Set up PodWin** card shows one step and one action at a time:
 2. **Checking:** PodWin confirms that the session runs.
 3. **Reading:** PodWin reads its containers, images, and volumes.
 
-PodWin announces each step once, when it completes. If a step fails, the card says which one
+PodWin announces each step once, as it starts. One voice speaks at a time: while the card is on
+screen, it speaks for the session and the title-bar status stays quiet, and a failure is spoken
+once, by the notice that the operation ends with. If a step fails, the card says which one
 and that PodWin keeps the session:
 
 * After step 2, select **Check & connect**. One confirmation covers the check and the

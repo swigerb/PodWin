@@ -101,8 +101,12 @@ and 200 percent text scaling remain usable.
 flyout, on Networks, on Images, and in the Pull dialog. It opens one
 default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
 that closes and the PodWin session. The **Set up PodWin** card announces each of
-its three steps once, when the step completes, and a failure once, through a
-polite live region. **Check again** reports what it found each time it finishes,
+its three steps once, as the step starts, through a polite live region. One voice
+speaks at a time: while the card is on screen, the title-bar status stays
+silent, and the title bar speaks otherwise. A failure is spoken once, by the
+notice that the operation ends with. The card speaks a failure only when no
+notice is shown, and the title bar only when neither the card nor a notice does.
+**Check again** reports what it found each time it finishes,
 also when nothing changed, and the card announces that report again for each
 press. The card keeps a gutter beside its scroll bar so that the
 bar never covers the step's button.
