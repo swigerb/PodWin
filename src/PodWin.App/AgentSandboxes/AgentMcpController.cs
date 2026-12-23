@@ -52,7 +52,9 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
         {
             var current = defaults();
             return new SandboxServerDefaults(
-                current.NetworkPolicy,
+                // With destinations the saved hosts reach an agent only when the saved choice explains them. Without
+                // destinations the saved hosts are read as 1.6.0 read them.
+                hostRequests == SandboxHostRequestMode.NarrowToAllowed ? current.InForce : current.NetworkPolicy,
                 current.Limits,
                 current.CpuCount,
                 current.MemorySizeInMB,

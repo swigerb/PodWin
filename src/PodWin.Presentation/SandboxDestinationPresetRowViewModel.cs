@@ -6,26 +6,30 @@ namespace PodWin.Presentation;
 
 /// <summary>
 /// One line of the preset list in Settings: a name, what it allows and, unless it is the current choice, one button.
-/// The line for Custom Approved Hosts has no button, because that choice is made by adding hosts one by one.
+/// The line for Custom Approved Hosts has a button only when the person has a typed list that is saved but not in force: the
+/// button reviews that list and asks before it comes back into force. Otherwise that choice is made by adding hosts one by one.
 /// </summary>
 public sealed partial class SandboxDestinationPresetRowViewModel : ObservableObject
 {
     private readonly SandboxDestinationsViewModel parent;
     private readonly SandboxDestinationPreset? preset;
     private readonly bool isChanged;
+    private readonly int keptCount;
 
     internal SandboxDestinationPresetRowViewModel(
-        SandboxDestinationsViewModel parent, SandboxDestinationPreset? preset, bool isCurrent, bool isChanged)
+        SandboxDestinationsViewModel parent, SandboxDestinationPreset? preset, bool isCurrent, bool isChanged,
+        int keptCount = 0)
     {
         this.parent = parent;
         this.preset = preset;
         this.isChanged = isChanged;
+        this.keptCount = preset is null ? keptCount : 0;
         IsCurrent = isCurrent;
     }
 
     public string Key => preset?.Name ?? SandboxDestinationText.CustomKey;
     public string Name => SandboxDestinationText.PresetName(parent.Strings, Key);
-    public string Description => SandboxDestinationText.PresetDescription(parent.Strings, preset);
+    public string Description => SandboxDestinationText.PresetDescription(parent.Strings, preset, keptCount);
     public bool IsCurrent { get; }
 
     // The state is words, not a color: "Current" for the choice in force, and a changed list says so.
@@ -33,7 +37,7 @@ public sealed partial class SandboxDestinationPresetRowViewModel : ObservableObj
         ? parent.Strings.GetString(isChanged ? "SandboxPresetStateChanged" : "SandboxPresetStateCurrent")
         : "";
     public bool HasState => IsCurrent;
-    public bool HasAction => preset is not null && !IsCurrent;
+    public bool HasAction => !IsCurrent && (preset is not null || keptCount > 0);
     public string ActionText => parent.Strings.GetString(
         preset is { Hosts.IsEmpty: true } ? "SandboxPresetActionDenyAll" : "SandboxPresetActionReview");
     public string ActionName => SandboxDestinationText.Format(
@@ -44,7 +48,7 @@ public sealed partial class SandboxDestinationPresetRowViewModel : ObservableObj
 
     [RelayCommand(CanExecute = nameof(CanChoose))]
     private Task ChooseAsync(CancellationToken token) =>
-        preset is null ? Task.CompletedTask : parent.ChoosePresetAsync(preset, token);
+        preset is null ? parent.ReviewKeptListAsync(token) : parent.ChoosePresetAsync(preset, token);
 
     internal void NotifyCanExecute() => ChooseCommand.NotifyCanExecuteChanged();
 

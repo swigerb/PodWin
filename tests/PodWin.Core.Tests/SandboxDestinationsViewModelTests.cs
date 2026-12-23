@@ -379,13 +379,15 @@ public sealed class SandboxDestinationsViewModelTests
     }
 
     [Fact]
-    public void SetAgentSandboxNetworkPolicyHasOneCaller()
+    public void OnlyTheDestinationsViewModelChangesTheHostsInForce()
     {
         var root = RepositoryRoot();
+        string[] writers = ["SetAgentSandboxNetworkPolicyAsync(", "SetAgentSandboxDestinationsAsync("];
         var callers = Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
             .Select(path => (path, File.ReadAllText(path)))
             .Where(pair => !pair.path.EndsWith("SettingsViewModel.cs", StringComparison.Ordinal) &&
-                pair.Item2.Contains("SetAgentSandboxNetworkPolicyAsync(", StringComparison.Ordinal))
+                writers.Any(writer => pair.Item2.Contains(writer, StringComparison.Ordinal)))
             .Select(pair => Path.GetRelativePath(root, pair.path))
             .ToArray();
         Assert.Equal([@"src\PodWin.Presentation\SandboxDestinationsViewModel.cs"], callers);
@@ -408,11 +410,12 @@ public sealed class SandboxDestinationsViewModelTests
         public required Confirmation Confirmation { get; init; }
         public RecordingReporter? Reporter { get; init; }
 
+        // Hosts that the test passes are hosts that the person typed: Custom Approved Hosts.
         public static async Task<Harness> Create(string[]? hosts = null, bool enabled = false,
             RecordingReporter? reporter = null)
         {
             var sandbox = new AgentSandboxSettings(enabled, new NetworkPolicy(hosts ?? []),
-                new SandboxLimits(), 3, 3072);
+                new SandboxLimits(), 3, 3072, hosts is { Length: > 0 } ? SandboxDestinationSelection.Custom : null);
             var store = new RecordingSettingsStore(new(new AppSettings(
                 Appearance.Light, null, sandbox)));
             var strings = LocalizationTests.English;

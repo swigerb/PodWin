@@ -30,7 +30,10 @@ public sealed class SandboxDestinationPreset
     public NetworkPolicy Policy => new(Hosts);
 }
 
-/// <summary>What a person chose, as it is saved: the preset's name and version. The hosts are saved beside it.</summary>
+/// <summary>
+/// What a person chose, as it is saved: the preset's name and version. The hosts are saved beside it. The name
+/// <see cref="SandboxDestinationPresets.CustomName"/> marks hosts that the person added one by one.
+/// </summary>
 public sealed record SandboxDestinationSelection
 {
     public SandboxDestinationSelection(string name, int version)
@@ -40,6 +43,9 @@ public sealed record SandboxDestinationSelection
         Name = name;
         Version = version;
     }
+
+    /// <summary>The saved choice for hosts that the person added one by one.</summary>
+    public static SandboxDestinationSelection Custom { get; } = new(SandboxDestinationPresets.CustomName, 1);
 
     public string Name { get; }
     public int Version { get; }
@@ -56,6 +62,9 @@ public static class SandboxDestinationPresets
     public const string DenyAllName = "DenyAll";
     public const string PackageRegistriesName = "PackageRegistries";
     public const string GitHubDocsName = "GitHubDocs";
+
+    /// <summary>The saved name of Custom Approved Hosts. It marks hosts that the person added one by one. It is not a preset.</summary>
+    public const string CustomName = "Custom";
 
     /// <summary>
     /// GitHub + Docs is built and tested but stays out of the list that people see until the owner agrees to its
@@ -118,7 +127,7 @@ public static class SandboxDestinationPresets
 
 public enum SandboxDestinationChoiceKind
 {
-    /// <summary>No host is allowed.</summary>
+    /// <summary>No host is in force. Saved hosts that no saved choice explains are kept, not in force.</summary>
     DenyAll,
 
     /// <summary>The saved hosts are the hosts of a preset in this version of PodWin.</summary>
@@ -127,7 +136,7 @@ public enum SandboxDestinationChoiceKind
     /// <summary>A preset was chosen, and this version of PodWin lists other hosts for it. The saved hosts stay in force.</summary>
     PresetChanged,
 
-    /// <summary>Hosts that the person added one by one, or hosts without a saved choice.</summary>
+    /// <summary>Hosts that the person added one by one.</summary>
     Custom
 }
 
@@ -141,9 +150,11 @@ public sealed record SandboxDestinationChoice(
     ImmutableArray<string> Removed)
 {
     /// <summary>
-    /// Reads the saved hosts and the saved choice. The hosts are what is in force, so they decide: no host is Deny All,
-    /// and hosts without a known saved preset are Custom. A saved preset whose current hosts differ from the saved
-    /// hosts can only come from an update of PodWin, because any change by hand clears the saved choice.
+    /// Reads the saved hosts and the saved choice. No host is Deny All. Hosts are Custom only when the saved choice says that
+    /// the person added them one by one, and a preset only when the saved choice names a preset that PodWin builds. Hosts
+    /// that no saved choice explains (no choice, Deny All, a name that this version does not know) are Deny All: they are
+    /// not in force. A saved preset whose current hosts differ from the saved hosts can only come from an update of
+    /// PodWin, because any change by hand makes the choice Custom.
     /// </summary>
     public static SandboxDestinationChoice Evaluate(
         SandboxDestinationSelection? saved, ImmutableArray<string> savedHosts)
@@ -151,9 +162,11 @@ public sealed record SandboxDestinationChoice(
         var hosts = savedHosts.IsDefault ? [] : savedHosts;
         if (hosts.IsEmpty)
             return new(SandboxDestinationChoiceKind.DenyAll, null, [], []);
+        if (saved?.Name == SandboxDestinationPresets.CustomName)
+            return new(SandboxDestinationChoiceKind.Custom, null, [], []);
         var preset = saved is null ? null : SandboxDestinationPresets.Find(saved.Name);
         if (preset is null || preset.Hosts.IsEmpty)
-            return new(SandboxDestinationChoiceKind.Custom, null, [], []);
+            return new(SandboxDestinationChoiceKind.DenyAll, null, [], []);
 
         var current = preset.Hosts;
         var added = current.Except(hosts, StringComparer.Ordinal).ToImmutableArray();
@@ -161,5 +174,45 @@ public sealed record SandboxDestinationChoice(
         return added.IsEmpty && removed.IsEmpty
             ? new(SandboxDestinationChoiceKind.Preset, preset, [], [])
             : new(SandboxDestinationChoiceKind.PresetChanged, preset, added, removed);
+    }
+}
+
+/// <summary>
+/// What the saved settings mean for agents, read in one place: the choice, the hosts in force, and the hosts that the person
+/// typed and that are saved but not in force. Every consumer of "which hosts may an agent get" reads this and nothing else.
+/// A preset that this version of PodWin does not list keeps its hosts in force and reads as Custom. Hosts that no saved
+/// choice explains are not in force, and they are kept beside the typed list so that the person can review and allow them.
+/// </summary>
+/// <param name="InForce">The hosts that new sandboxes can be given. Empty for Deny All.</param>
+/// <param name="Kept">Saved hosts that are not in force. They come back only through a review and an approval.</param>
+public sealed record SandboxDestinationState(
+    SandboxDestinationChoice Choice, ImmutableArray<string> InForce, ImmutableArray<string> Kept)
+{
+    public static SandboxDestinationState Read(
+        SandboxDestinationSelection? saved, ImmutableArray<string> savedHosts, ImmutableArray<string> keptHosts)
+    {
+        var hosts = savedHosts.IsDefault ? [] : savedHosts;
+        var kept = keptHosts.IsDefault ? [] : keptHosts;
+        var choice = SandboxDestinationChoice.Evaluate(saved, hosts);
+        if (choice.Preset is { } preset && !SandboxDestinationPresets.Listed.Contains(preset))
+            choice = new(SandboxDestinationChoiceKind.Custom, null, [], []);
+        return choice.Kind == SandboxDestinationChoiceKind.DenyAll
+            ? new(choice, [], Union(hosts, kept))
+            : new(choice, hosts, kept);
+    }
+
+    /// <summary>
+    /// The hosts of both lists, the first list first and each host once. A list can hold at most
+    /// <see cref="NetworkPolicy.MaxAllowedHosts"/> hosts, and only a file that somebody wrote by hand can need more. Nothing
+    /// in these lists is in force, so cutting such a list never widens what an agent can reach.
+    /// </summary>
+    public static ImmutableArray<string> Union(ImmutableArray<string> first, ImmutableArray<string> second)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var union = ImmutableArray.CreateBuilder<string>();
+        foreach (var host in (first.IsDefault ? [] : first).Concat(second.IsDefault ? [] : second))
+            if (union.Count < NetworkPolicy.MaxAllowedHosts && seen.Add(host))
+                union.Add(host);
+        return union.ToImmutable();
     }
 }

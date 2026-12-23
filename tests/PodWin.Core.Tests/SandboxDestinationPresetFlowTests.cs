@@ -105,7 +105,7 @@ public sealed class SandboxDestinationPresetFlowTests
         await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
 
         Assert.Equal(["example.com"], flow.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
-        Assert.Null(flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+        Assert.Equal(SandboxDestinationSelection.Custom, flow.Settings.CurrentAgentSandboxes.DestinationPreset);
         Assert.Single(flow.Store.Saves);
         Assert.Equal(LocalizationTests.English.GetString("SandboxPresetChangedMeanwhile"), flow.Vm.Status);
         Assert.Equal(["example.com"], flow.Vm.Items.Select(item => item.Entry).ToArray());
@@ -131,7 +131,7 @@ public sealed class SandboxDestinationPresetFlowTests
     }
 
     [Fact]
-    public async Task DenyAllNeedsNoDialogAndRemovesTheHostsAndTheChoice()
+    public async Task DenyAllFromAPresetNeedsNoDialogAndKeepsNothingBecauseNobodyTypedThoseHosts()
     {
         var flow = await Flow.Create(Registries.Hosts.ToArray(), RegistriesChoice);
 
@@ -141,8 +141,276 @@ public sealed class SandboxDestinationPresetFlowTests
         var saved = Assert.Single(flow.Store.Saves).AgentSandboxes!;
         Assert.Empty(saved.NetworkPolicy.AllowedHosts);
         Assert.Null(saved.DestinationPreset);
+        Assert.Empty(saved.CustomHosts.AllowedHosts);
         Assert.Equal([SandboxDestinationPresets.DenyAllName], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+        Assert.False(flow.Row(SandboxDestinationText.CustomKey).HasAction);
         Assert.Equal(LocalizationTests.English.GetString("SandboxPresetDenyAllDone"), flow.Vm.Status);
+    }
+
+    [Fact]
+    public async Task DenyAllNeedsNoDialogAndKeepsTheTypedListSavedButNotInForce()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+        Assert.Equal(["example.com", "*.example.net"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        Assert.Empty(flow.Confirmation.Calls);
+        var saved = Assert.Single(flow.Store.Saves).AgentSandboxes!;
+        Assert.Empty(saved.NetworkPolicy.AllowedHosts);
+        Assert.Null(saved.DestinationPreset);
+        Assert.Equal(["example.com", "*.example.net"], saved.CustomHosts.AllowedHosts.ToArray());
+        Assert.Empty(saved.InForce.AllowedHosts);
+        Assert.Equal([SandboxDestinationPresets.DenyAllName], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+        Assert.Empty(flow.Vm.Items);
+        Assert.Equal(LocalizationTests.English.GetString("SandboxPresetDenyAllDone"), flow.Vm.Status);
+
+        var custom = flow.Row(SandboxDestinationText.CustomKey);
+        Assert.True(custom.HasAction);
+        Assert.Equal("Review and allow", custom.ActionText);
+        Assert.Equal("Review and allow Custom Approved Hosts", custom.ActionName);
+        Assert.Equal("Hosts that you add one by one, below. Your saved list (2) is not allowed now.", custom.Description);
+    }
+
+    [Fact]
+    public async Task ChoosingCustomApprovedHostsAgainShowsTheKeptListAndAsksOnceBeforeItComesBack()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.Saves.Clear();
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        var content = Assert.Single(flow.Confirmation.Calls);
+        Assert.Equal("Allow agent sandboxes to reach your saved destinations?", content.Title);
+        Assert.Equal("Destinations to allow (2)", content.HostList!.Heading);
+        Assert.Equal(["example.com", "*.example.net"], content.HostList.Hosts.Select(host => host.Host).ToArray());
+        Assert.All(content.HostList.Hosts, host => Assert.Equal(ConsentHostMark.None, host.Mark));
+        Assert.True(content.RequiresReadingToEnd);
+        Assert.Equal("Allow these destinations", content.PrimaryButton);
+        Assert.Equal(
+            ["Preset", "Protocol and port", "Applies to"], content.Fields.Select(field => field.Label).ToArray());
+        Assert.Equal("Custom Approved Hosts", content.Fields[0].Value);
+        Assert.Contains("Anything a sandbox can read could be sent to them.", content.Explanation, StringComparison.Ordinal);
+        Assert.Contains("Entries that start with *. allow every subdomain", content.Explanation, StringComparison.Ordinal);
+        var saved = Assert.Single(flow.Store.Saves).AgentSandboxes!;
+        Assert.Equal(["example.com", "*.example.net"], saved.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Equal(SandboxDestinationSelection.Custom, saved.DestinationPreset);
+        Assert.Empty(saved.CustomHosts.AllowedHosts);
+        Assert.Equal([SandboxDestinationText.CustomKey], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+        Assert.Equal(["example.com", "*.example.net"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.False(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        Assert.Equal("Custom Approved Hosts is allowed for new agent sandboxes. Running sandboxes keep their destinations until they stop.",
+            flow.Vm.Status);
+    }
+
+    [Fact]
+    public async Task ACustomListWithoutAWildcardDoesNotTalkAboutWildcards()
+    {
+        var flow = await Flow.Create(["example.com"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.DoesNotContain("*.", Assert.Single(flow.Confirmation.Calls).Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CancelingTheReviewOfTheKeptListKeepsDenyAllAndTheList()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.Saves.Clear();
+        flow.Confirmation.Result = false;
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Single(flow.Confirmation.Calls);
+        Assert.Empty(flow.Store.Saves);
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
+        Assert.Equal(["example.com", "*.example.net"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Equal([SandboxDestinationPresets.DenyAllName], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+        Assert.True(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        Assert.Equal(LocalizationTests.English.GetString("SandboxPresetCanceled"), flow.Vm.Status);
+        Assert.False(flow.Vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task AFailedSaveOfTheKeptListReviewKeepsDenyAllAndTheListAsTheyWere()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.Saves.Clear();
+        flow.Store.SaveError = new IOException("disk");
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
+        Assert.Equal(["example.com", "*.example.net"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Equal(flow.Settings.Notice, flow.Vm.Status);
+        Assert.True(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        Assert.False(flow.Vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task AFailedSaveOfDenyAllKeepsTheTypedListInForce()
+    {
+        var flow = await Flow.Create(["example.com"]);
+        flow.Store.SaveError = new IOException("disk");
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        Assert.Equal(["example.com"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts);
+        Assert.Equal(["example.com"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Equal(flow.Settings.Notice, flow.Vm.Status);
+    }
+
+    [Fact]
+    public async Task AChangeWhileTheKeptListIsReviewedSavesNothingMoreAndSaysSo()
+    {
+        var flow = await Flow.Create(["example.com"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.Saves.Clear();
+        flow.Confirmation.OnConfirm = async () => Assert.True(await flow.Settings.SetAgentSandboxNetworkPolicyAsync(
+            new NetworkPolicy(["other.example"]), CancellationToken.None));
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Single(flow.Store.Saves);
+        Assert.Equal(["other.example"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Equal(["example.com"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Equal(LocalizationTests.English.GetString("SandboxPresetChangedMeanwhile"), flow.Vm.Status);
+    }
+
+    [Fact]
+    public async Task APresetReplacesATypedListThatIsInForceAndTheListIsKeptNotThrownAway()
+    {
+        var flow = await Flow.Create(["example.com", "*.example.net"]);
+
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+
+        var saved = Assert.Single(flow.Store.Saves).AgentSandboxes!;
+        Assert.Equal(Registries.Hosts.ToArray(), saved.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Equal(RegistriesChoice, saved.DestinationPreset);
+        Assert.Equal(["example.com", "*.example.net"], saved.CustomHosts.AllowedHosts.ToArray());
+        var custom = flow.Row(SandboxDestinationText.CustomKey);
+        Assert.True(custom.HasAction);
+        Assert.Contains("Your saved list (2)", custom.Description, StringComparison.Ordinal);
+
+        flow.Confirmation.Calls.Clear();
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        var review = Assert.Single(flow.Confirmation.Calls);
+        Assert.Equal(["Preset", "Replaces", "Protocol and port", "Applies to"],
+            review.Fields.Select(field => field.Label).ToArray());
+        Assert.Equal("Your current destinations (7)", review.Fields[1].Value);
+        Assert.Equal(["example.com", "*.example.net"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts);
+    }
+
+    [Fact]
+    public async Task LeavingCustomAgainKeepsTheOlderKeptListToo()
+    {
+        var flow = await Flow.Create(["first.example"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        Assert.Equal(["first.example"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+
+        // A new typed list starts while the older one is saved, and neither is lost when the person leaves Custom again.
+        flow.Vm.Input = "second.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal(["second.example"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Equal(["first.example"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.False(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
+        Assert.Equal(["second.example", "first.example"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Contains("Your saved list (2)", flow.Row(SandboxDestinationText.CustomKey).Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AddingAHostNeverBringsTheKeptListIntoForce()
+    {
+        var flow = await Flow.Create(["first.example", "second.example"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        flow.Vm.Input = "third.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        Assert.Equal(["third.example"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Equal(["third.example"], flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Equal(["first.example", "second.example"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Equal([SandboxDestinationText.CustomKey], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+    }
+
+    [Fact]
+    public async Task AllowedAndKeptHostsShareTheLimitOfSixtyFourSoTheKeptListAlwaysFitsBack()
+    {
+        var kept = Enumerable.Range(0, 60).Select(index => $"kept{index}.example").ToArray();
+        var flow = await Flow.Create(kept);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Store.Saves.Clear();
+        flow.Confirmation.Calls.Clear();
+        for (var index = 0; index < 5; index++)
+        {
+            flow.Vm.Input = $"typed{index}.example";
+            await flow.Vm.AddAsync(CancellationToken.None);
+            if (index < 4) Assert.Empty(flow.Vm.InputError);
+        }
+
+        Assert.Equal(
+            "Your allowed and saved destinations together are at the limit of 64. Review and allow your saved list, then remove what you don't need.",
+            flow.Vm.InputError);
+        Assert.Equal(4, flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.Length);
+        Assert.Equal(60, flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.Length);
+        Assert.Equal(4, flow.Store.Saves.Count);
+        Assert.Equal(4, flow.Confirmation.Calls.Count);
+    }
+
+    [Fact]
+    public async Task ARowOfTheCurrentCustomListHasNoReviewButtonAndTheKeptListIsNotAnnouncedThere()
+    {
+        var flow = await Flow.Create(["first.example"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        flow.Vm.Input = "second.example";
+        await flow.Vm.AddAsync(CancellationToken.None);
+
+        var custom = flow.Row(SandboxDestinationText.CustomKey);
+
+        Assert.True(custom.IsCurrent);
+        Assert.False(custom.HasAction);
+        Assert.Equal("Hosts that you add one by one, below.", custom.Description);
+    }
+
+    [Fact]
+    public async Task DenyAllFromAPresetLeavesTheOlderKeptListAsItWas()
+    {
+        var flow = await Flow.Create(["first.example"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+        await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
+
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        Assert.Equal(["first.example"], flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts.ToArray());
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
+    }
+
+    [Fact]
+    public async Task AWildcardEntryInAKeptListIsShownLikeAnyOtherEntryAndTheNoteExplainsWildcards()
+    {
+        var flow = await Flow.Create(["*.example.net"]);
+        await flow.Choose(SandboxDestinationPresets.DenyAllName);
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        var content = Assert.Single(flow.Confirmation.Calls);
+        Assert.Equal("*.example.net", Assert.Single(content.HostList!.Hosts).Host);
+        Assert.EndsWith(
+            "Entries that start with *. allow every subdomain of that domain, including names created later by whoever controls it. Allow them only if you trust everyone who can publish under those domains.",
+            content.Explanation, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -220,7 +488,7 @@ public sealed class SandboxDestinationPresetFlowTests
         flow.Vm.Input = "example.com";
         await flow.Vm.AddAsync(CancellationToken.None);
 
-        Assert.Null(flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+        Assert.Equal(SandboxDestinationSelection.Custom, flow.Settings.CurrentAgentSandboxes.DestinationPreset);
         Assert.Equal([SandboxDestinationText.CustomKey], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
         Assert.True(flow.Row(SandboxDestinationPresets.PackageRegistriesName).HasAction);
         Assert.Equal("Current", flow.Row(SandboxDestinationText.CustomKey).StateText);
@@ -233,19 +501,40 @@ public sealed class SandboxDestinationPresetFlowTests
 
         await flow.Vm.RemoveAsync("pypi.org", CancellationToken.None);
 
-        Assert.Null(flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+        Assert.Equal(SandboxDestinationSelection.Custom, flow.Settings.CurrentAgentSandboxes.DestinationPreset);
         Assert.Equal([SandboxDestinationText.CustomKey], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
         Assert.DoesNotContain("pypi.org", flow.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts);
     }
 
     [Fact]
-    public async Task ASavedPresetThatThisVersionNoLongerListsStaysInForceAndReadsAsCustom()
+    public async Task ASavedChoiceThatPodWinDoesNotKnowIsDenyAllAndItsHostsAreKeptNotInForce()
     {
         var flow = await Flow.Create(["pypi.org"], new SandboxDestinationSelection("FuturePreset", 3));
 
         Assert.False(flow.Vm.HasPresetUpdate);
+        Assert.Equal([SandboxDestinationPresets.DenyAllName], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
+        Assert.Empty(flow.Vm.Items);
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts);
+        Assert.True(flow.Row(SandboxDestinationText.CustomKey).HasAction);
+        Assert.Contains("Your saved list (1)", flow.Row(SandboxDestinationText.CustomKey).Description, StringComparison.Ordinal);
+
+        await flow.Choose(SandboxDestinationText.CustomKey);
+
+        Assert.Equal("pypi.org", Assert.Single(Assert.Single(flow.Confirmation.Calls).HostList!.Hosts).Host);
+        Assert.Equal(["pypi.org"], flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
+        Assert.Equal(SandboxDestinationSelection.Custom, flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+    }
+
+    [Fact]
+    public async Task ASavedPresetThatThisVersionDoesNotListKeepsItsHostsInForceAndReadsAsCustom()
+    {
+        var hidden = SandboxDestinationPresets.GitHubDocs;
+        var flow = await Flow.Create(hidden.Hosts.ToArray(), new SandboxDestinationSelection(hidden.Name, hidden.Version));
+
+        Assert.False(flow.Vm.HasPresetUpdate);
         Assert.Equal([SandboxDestinationText.CustomKey], flow.Vm.Presets.Where(row => row.IsCurrent).Select(row => row.Key));
-        Assert.Equal(["pypi.org"], flow.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Equal(hidden.Hosts.ToArray(), flow.Vm.Items.Select(item => item.Entry).ToArray());
+        Assert.Equal(hidden.Hosts.ToArray(), flow.Settings.CurrentAgentSandboxes.InForce.AllowedHosts.ToArray());
     }
 
     [Fact]
@@ -257,7 +546,8 @@ public sealed class SandboxDestinationPresetFlowTests
         await flow.Choose(SandboxDestinationPresets.PackageRegistriesName);
 
         Assert.Equal(["example.com"], flow.Settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.ToArray());
-        Assert.Null(flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+        Assert.Equal(SandboxDestinationSelection.Custom, flow.Settings.CurrentAgentSandboxes.DestinationPreset);
+        Assert.Empty(flow.Settings.CurrentAgentSandboxes.CustomHosts.AllowedHosts);
         Assert.Equal(flow.Settings.Notice, flow.Vm.Status);
         Assert.False(flow.Vm.IsBusy);
     }
@@ -316,10 +606,13 @@ public sealed class SandboxDestinationPresetFlowTests
         public required SandboxDestinationsViewModel Vm { get; init; }
         public required Confirmation Confirmation { get; init; }
 
+        // Hosts that are passed without a saved choice are hosts that the person typed: Custom Approved Hosts.
         public static async Task<Flow> Create(string[]? hosts = null, SandboxDestinationSelection? selection = null)
         {
+            var typed = selection is null && hosts is { Length: > 0 };
             var sandbox = new AgentSandboxSettings(
-                true, new NetworkPolicy(hosts ?? []), new SandboxLimits(), 3, 3072, selection);
+                true, new NetworkPolicy(hosts ?? []), new SandboxLimits(), 3, 3072,
+                typed ? SandboxDestinationSelection.Custom : selection);
             var store = new RecordingSettingsStore(new(new AppSettings(Appearance.Light, null, sandbox)));
             var strings = LocalizationTests.English;
             var settings = new SettingsViewModel(store, strings);

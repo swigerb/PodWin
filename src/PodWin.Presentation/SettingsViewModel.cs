@@ -146,26 +146,40 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         }
     }
 
+    // A change of the hosts by hand makes the choice Custom Approved Hosts, or Deny All when no host is left. The typed list
+    // that is saved but not in force stays as it is.
     public Task<bool> SetAgentSandboxNetworkPolicyAsync(
-        NetworkPolicy policy, CancellationToken cancellationToken) =>
-        SetAgentSandboxNetworkPolicyAsync(policy, null, cancellationToken);
-
-    // A change of the hosts by hand passes no selection, which clears the saved choice: the hosts are then Custom.
-    public async Task<bool> SetAgentSandboxNetworkPolicyAsync(
-        NetworkPolicy policy, SandboxDestinationSelection? selection, CancellationToken cancellationToken)
+        NetworkPolicy policy, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(policy);
+        return SetAgentSandboxNetworkPolicyAsync(
+            policy, policy.AllowedHosts.IsEmpty ? null : SandboxDestinationSelection.Custom, cancellationToken);
+    }
+
+    public Task<bool> SetAgentSandboxNetworkPolicyAsync(
+        NetworkPolicy policy, SandboxDestinationSelection? selection, CancellationToken cancellationToken) =>
+        SetAgentSandboxDestinationsAsync(policy, selection, CurrentAgentSandboxes.CustomHosts, cancellationToken);
+
+    // Saves the hosts, the saved choice and the typed list that is not in force as one change, so that moving a list in or out
+    // of force never leaves the three out of step. Returns whether exactly this state was committed.
+    public async Task<bool> SetAgentSandboxDestinationsAsync(
+        NetworkPolicy policy, SandboxDestinationSelection? selection, NetworkPolicy customHosts,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(customHosts);
         if (!CanEditAppearance)
             return false;
 
         var beforeSave = loadedSettings;
         await SetAgentSandboxSettingsAsync(
-            CurrentAgentSandboxes.WithDestinations(policy, selection),
+            CurrentAgentSandboxes.WithDestinations(policy, selection, customHosts),
             cancellationToken);
+        var committed = CurrentAgentSandboxes;
         return !ReferenceEquals(beforeSave, loadedSettings) &&
-            CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
-                policy.AllowedHosts, StringComparer.Ordinal) &&
-            CurrentAgentSandboxes.DestinationPreset == selection;
+            committed.NetworkPolicy.AllowedHosts.SequenceEqual(policy.AllowedHosts, StringComparer.Ordinal) &&
+            committed.DestinationPreset == selection &&
+            committed.CustomHosts.AllowedHosts.SequenceEqual(customHosts.AllowedHosts, StringComparer.Ordinal);
     }
 
     public async Task<bool> SetOwnedSessionAsync(

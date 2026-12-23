@@ -155,15 +155,83 @@ public sealed class SandboxDestinationPresetsTests
     [InlineData(null)]
     [InlineData("FutureList")]
     [InlineData("DenyAll")]
-    public void HostsWithoutAKnownSavedPresetAreCustom(string? saved)
+    public void HostsThatNoSavedChoiceExplainAreDenyAllAndNotInForce(string? saved)
     {
-        var choice = SandboxDestinationChoice.Evaluate(
-            saved is null ? null : new SandboxDestinationSelection(saved, 1), ["pypi.org"]);
+        var selection = saved is null ? null : new SandboxDestinationSelection(saved, 1);
 
-        Assert.Equal(SandboxDestinationChoiceKind.Custom, choice.Kind);
-        Assert.Null(choice.Preset);
-        Assert.Empty(choice.Added);
-        Assert.Empty(choice.Removed);
+        var choice = SandboxDestinationChoice.Evaluate(selection, ["pypi.org"]);
+        var state = SandboxDestinationState.Read(selection, ["pypi.org"], []);
+
+        Assert.Equal(SandboxDestinationChoiceKind.DenyAll, choice.Kind);
+        Assert.Equal(SandboxDestinationChoiceKind.DenyAll, state.Choice.Kind);
+        Assert.Null(state.Choice.Preset);
+        Assert.Empty(state.Choice.Added);
+        Assert.Empty(state.Choice.Removed);
+        Assert.Empty(state.InForce);
+        Assert.Equal(["pypi.org"], state.Kept.ToArray());
+    }
+
+    [Fact]
+    public void HostsAreCustomOnlyWhenTheSavedChoiceSaysThatThePersonTypedThem()
+    {
+        var typed = SandboxDestinationState.Read(
+            SandboxDestinationSelection.Custom, ["pypi.org", "*.example.com"], ["kept.example"]);
+        var nothing = SandboxDestinationState.Read(SandboxDestinationSelection.Custom, [], ["kept.example"]);
+
+        Assert.Equal(SandboxDestinationChoiceKind.Custom, typed.Choice.Kind);
+        Assert.Equal(["pypi.org", "*.example.com"], typed.InForce.ToArray());
+        Assert.Equal(["kept.example"], typed.Kept.ToArray());
+        Assert.Equal(SandboxDestinationChoiceKind.DenyAll, nothing.Choice.Kind);
+        Assert.Empty(nothing.InForce);
+        Assert.Equal(["kept.example"], nothing.Kept.ToArray());
+        Assert.Null(SandboxDestinationPresets.Find(SandboxDestinationPresets.CustomName));
+    }
+
+    [Fact]
+    public void UnexplainedHostsJoinTheKeptListAndNeverComeIntoForceByThemselves()
+    {
+        var state = SandboxDestinationState.Read(null, ["typed.example", "both.example"], ["both.example", "older.example"]);
+
+        Assert.Equal(SandboxDestinationChoiceKind.DenyAll, state.Choice.Kind);
+        Assert.Empty(state.InForce);
+        Assert.Equal(["typed.example", "both.example", "older.example"], state.Kept.ToArray());
+    }
+
+    [Fact]
+    public void APresetThatThisVersionDoesNotListKeepsItsHostsInForceAndReadsAsCustom()
+    {
+        var state = SandboxDestinationState.Read(
+            new(SandboxDestinationPresets.GitHubDocsName, 1), SandboxDestinationPresets.GitHubDocs.Hosts, []);
+
+        Assert.Equal(SandboxDestinationChoiceKind.Custom, state.Choice.Kind);
+        Assert.Null(state.Choice.Preset);
+        Assert.Equal(SandboxDestinationPresets.GitHubDocs.Hosts.ToArray(), state.InForce.ToArray());
+    }
+
+    [Fact]
+    public void AListedPresetKeepsItsSavedHostsInForceAndTheKeptListBesideThem()
+    {
+        var state = SandboxDestinationState.Read(
+            new(SandboxDestinationPresets.PackageRegistriesName, 1),
+            SandboxDestinationPresets.PackageRegistries.Hosts, ["kept.example"]);
+
+        Assert.Equal(SandboxDestinationChoiceKind.Preset, state.Choice.Kind);
+        Assert.Equal(SandboxDestinationPresets.PackageRegistries.Hosts.ToArray(), state.InForce.ToArray());
+        Assert.Equal(["kept.example"], state.Kept.ToArray());
+    }
+
+    [Fact]
+    public void AUnionKeepsTheFirstListFirstEachHostOnceAndStopsAtSixtyFourHosts()
+    {
+        Assert.Equal(["a.example", "b.example", "c.example"],
+            SandboxDestinationState.Union(["a.example", "b.example"], ["b.example", "c.example"]).ToArray());
+        Assert.Empty(SandboxDestinationState.Union(default, default));
+        var many = SandboxDestinationState.Union(
+            [.. Enumerable.Range(0, 40).Select(index => $"a{index}.example")],
+            [.. Enumerable.Range(0, 40).Select(index => $"b{index}.example")]);
+        Assert.Equal(NetworkPolicy.MaxAllowedHosts, many.Length);
+        Assert.Equal("a0.example", many[0]);
+        Assert.Equal("b23.example", many[^1]);
     }
 
     [Theory]

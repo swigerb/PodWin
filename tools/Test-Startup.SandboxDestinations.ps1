@@ -345,7 +345,40 @@ function Assert-SandboxPresetsJourney {
     $denyAll = Wait-ForUi { By-Id 'SettingsSandboxPresetState_DenyAll' } 'the Deny All state'
     if ($denyAll.Current.Name -cne $current) { throw "Deny All read '$($denyAll.Current.Name)'." }
     Assert-SandboxPresetsIdle 0 $trace 'choosing Deny All'
-    Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog; the trace records only the counts.'
+
+    # The typed list was kept, not thrown away. Custom Approved Hosts offers to review it, and the list comes back only after the
+    # whole text was read and the person agreed. Escape saves nothing.
+    $customName = Get-ResourceValue 'SandboxPresetNameCustom'
+    $keptAction = Wait-ForUi { By-Id 'SettingsSandboxPresetChoose_Custom' } 'the review of the kept list on the Custom Approved Hosts row'
+    $keptActionName = (Get-ResourceValue 'SandboxPresetActionReviewName') -f $customName
+    if ($keptAction.Current.Name -cne $keptActionName) {
+        throw "The review of the kept list read '$($keptAction.Current.Name)' instead of '$keptActionName'."
+    }
+    $keptHosts = @((Get-SandboxRegistryHosts) + 'example.com')
+    $keptTitle = Get-ResourceValue 'SandboxCustomConsentTitle'
+    foreach ($round in 'cancel', 'allow') {
+        Invoke-Button 'SettingsSandboxPresetChoose_Custom'
+        $null = Wait-ForUi { Visible-Name $keptTitle } 'the confirmation of the kept list'
+        Assert-ConsentHostNames 'the confirmation of the kept list' $keptHosts
+        Read-SandboxPresetConfirmation 'the confirmation of the kept list' (Get-ResourceValue 'SandboxPresetConsentPrimary')
+        if ($round -ceq 'cancel') {
+            Send-Chord @() ([uint16] 0x1B)
+            $null = Wait-ForUi { -not (Visible-Name $keptTitle) } 'the confirmation of the kept list to close after Escape'
+            Assert-SandboxPresetsIdle 0 $trace 'canceling the review of the kept list'
+        }
+        else {
+            Invoke-Button 'PrimaryButton'
+            $null = Wait-ForUi { -not (Visible-Name $keptTitle) } 'the accepted confirmation of the kept list to close'
+        }
+    }
+    Wait-SandboxDestinationCount 8
+    $trace = "$trace,settings:destinations:8"
+    $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the kept list that came back'
+    $custom = Wait-ForUi { By-Id 'SettingsSandboxPresetState_Custom' } 'Custom Approved Hosts after the kept list came back'
+    if ($custom.Current.Name -cne $current) { throw "Custom Approved Hosts read '$($custom.Current.Name)' after the kept list came back." }
+    if (By-Id 'SettingsSandboxPresetChoose_Custom') { throw 'The current Custom Approved Hosts row still offered to review a list.' }
+    Assert-SandboxPresetsIdle 8 $trace 'allowing the kept list again'
+    Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog and kept the typed list, which came back only after its whole text was read and the person agreed; the trace records only the counts.'
 }
 
 # The Agent Sandboxes page shows one network row per sandbox, with only words and counts, and opens the full list on request.

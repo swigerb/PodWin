@@ -6291,6 +6291,10 @@ ID: {1}
   <data name="SandboxPresetExplanation" xml:space="preserve"><value>新しいエージェント サンドボックス内のプログラムは、PodWin を介してこれらの接続先とデータをやり取りできるようになります。PodWin は各ホスト名と TLS サーバー名を確認し、この PC で名前を解決して、プライベート アドレス、ループバック アドレス、その他の非公開アドレスを拒否します。サンドボックスが読み取れるものは、すべてそこに送信される可能性があります。実行中のサンドボックスは、停止するまで現在の接続先を保持します。エージェントは接続先を追加できません。追加できるのはユーザーだけです。</value></data>
   <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>これらの接続先を許可</value></data>
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>新しい一覧を許可</value></data>
+  <data name="SandboxPresetDescriptionCustomKept" xml:space="preserve"><value>下で 1 つずつ追加するホスト。保存済みの一覧 ({0} 個) は現在許可されていません。</value></data>
+  <data name="SandboxCustomConsentTitle" xml:space="preserve"><value>エージェント サンドボックスに、保存済みの接続先への接続を許可しますか？</value></data>
+  <data name="SandboxCustomWildcardNote" xml:space="preserve"><value>*. で始まる項目は、そのドメインのすべてのサブドメインを許可します。ドメインを管理する者が後から作成する名前も含まれます。それらのドメインで公開できるすべての人を信頼できる場合にのみ許可してください。</value></data>
+  <data name="SandboxDestinationErrorFullSaved" xml:space="preserve"><value>許可済みの接続先と保存済みの接続先を合わせて、上限の {0} 個に達しています。保存済みの一覧を確認して許可し、不要なものを削除してください。</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>「{0}」を使うには、このテキストを最後までスクロールしてください。キャンセルはいつでも使えます。</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>テキストの最後まで到達しました。「{0}」を使えます。</value></data>
   <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。PodWin は、新しいサンドボックスが、下で許可した接続先にのみ接続することを許可します。</value></data>

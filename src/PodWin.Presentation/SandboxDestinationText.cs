@@ -7,7 +7,7 @@ namespace PodWin.Presentation;
 
 public static class SandboxDestinationText
 {
-    internal const string CustomKey = "Custom";
+    internal const string CustomKey = SandboxDestinationPresets.CustomName;
 
     internal static string PresetNameKey(string name) => name switch
     {
@@ -19,15 +19,19 @@ public static class SandboxDestinationText
 
     internal static string PresetName(IUiStrings strings, string name) => strings.GetString(PresetNameKey(name));
 
-    internal static string PresetDescription(IUiStrings strings, SandboxDestinationPreset? preset) => preset?.Name switch
-    {
-        SandboxDestinationPresets.DenyAllName => strings.GetString("SandboxPresetDescriptionDenyAll"),
-        SandboxDestinationPresets.PackageRegistriesName =>
-            Format(strings, "SandboxPresetDescriptionPackageRegistries", preset.Hosts.Length),
-        SandboxDestinationPresets.GitHubDocsName =>
-            Format(strings, "SandboxPresetDescriptionGitHubDocs", preset.Hosts.Length),
-        _ => strings.GetString("SandboxPresetDescriptionCustom")
-    };
+    // A list that the person typed and that is saved but not in force says so on the Custom row: the number is how many.
+    internal static string PresetDescription(IUiStrings strings, SandboxDestinationPreset? preset, int keptCount = 0) =>
+        preset?.Name switch
+        {
+            SandboxDestinationPresets.DenyAllName => strings.GetString("SandboxPresetDescriptionDenyAll"),
+            SandboxDestinationPresets.PackageRegistriesName =>
+                Format(strings, "SandboxPresetDescriptionPackageRegistries", preset.Hosts.Length),
+            SandboxDestinationPresets.GitHubDocsName =>
+                Format(strings, "SandboxPresetDescriptionGitHubDocs", preset.Hosts.Length),
+            _ => keptCount > 0
+                ? Format(strings, "SandboxPresetDescriptionCustomKept", keptCount)
+                : strings.GetString("SandboxPresetDescriptionCustom")
+        };
 
     /// <summary>
     /// The one confirmation for a preset: the whole list first, then what it replaces, then what the person agrees to.
@@ -75,6 +79,44 @@ public static class SandboxDestinationText
             primary,
             strings.GetString("AgentSandboxConsentCancel"),
             HostList: new(Format(strings, "SandboxPresetHostsHeading", preset.Hosts.Length), hosts, "", ""),
+            ReadToEndHint: Format(strings, "ConsentReadToEndHint", primary),
+            ReadToEndDone: Format(strings, "ConsentReadToEndDone", primary));
+    }
+
+    /// <summary>
+    /// The one confirmation for a list that the person typed earlier and that is saved but not in force: the whole list first,
+    /// then what it replaces, then what the person agrees to. The primary button stays off until the list has been seen to its
+    /// end, as for a preset. A list with wildcards says what a wildcard allows.
+    /// </summary>
+    internal static ConsentContent KeptListConsent(
+        IUiStrings strings, ImmutableArray<string> kept, ImmutableArray<string> inForce)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        var list = kept.IsDefault ? [] : kept;
+        var replaced = inForce.IsDefault ? [] : inForce;
+        var hosts = list.Select(host => new ConsentHost(host, ConsentHostMark.None, "")).ToImmutableArray();
+
+        var fields = ImmutableArray.CreateBuilder<ConsentField>();
+        fields.Add(new(strings.GetString("SandboxPresetFieldPreset"), PresetName(strings, CustomKey)));
+        if (!replaced.IsEmpty)
+            fields.Add(new(strings.GetString("SandboxPresetFieldReplaces"),
+                Format(strings, "SandboxPresetValueReplaces", replaced.Length)));
+        fields.Add(new(strings.GetString("SandboxDestinationFieldProtocol"),
+            strings.GetString("SandboxDestinationValueProtocol")));
+        fields.Add(new(strings.GetString("SandboxDestinationFieldAppliesTo"),
+            strings.GetString("SandboxDestinationValueNewSandboxes")));
+
+        var explanation = strings.GetString("SandboxPresetExplanation");
+        if (list.Any(NetworkPolicy.IsWildcard))
+            explanation += "\n\n" + strings.GetString("SandboxCustomWildcardNote");
+        var primary = strings.GetString("SandboxPresetConsentPrimary");
+        return new ConsentContent(
+            strings.GetString("SandboxCustomConsentTitle"),
+            fields.ToImmutable(),
+            explanation,
+            primary,
+            strings.GetString("AgentSandboxConsentCancel"),
+            HostList: new(Format(strings, "SandboxPresetHostsHeading", list.Length), hosts, "", ""),
             ReadToEndHint: Format(strings, "ConsentReadToEndHint", primary),
             ReadToEndDone: Format(strings, "ConsentReadToEndDone", primary));
     }
