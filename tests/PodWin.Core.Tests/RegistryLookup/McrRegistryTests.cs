@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using PodWin.Core.RegistryLookup;
 
 namespace PodWin.Core.Tests.RegistryLookup;
@@ -113,7 +114,7 @@ public sealed class McrRegistryTests
             {"name":"dotnet/aspnet","tags":["10.0","10.0-alpine","-bad","a b","UPPER_Ok","{{new string('x', 129)}}"]}
             """);
 
-        var page = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", CancellationToken.None);
+        var page = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 1, CancellationToken.None);
 
         Assert.Equal(["10.0", "10.0-alpine", "UPPER_Ok"], page.Items.Select(tag => tag.Name));
         Assert.All(page.Items, tag =>
@@ -127,20 +128,184 @@ public sealed class McrRegistryTests
     }
 
     [Fact]
-    public async Task ARepositoryWithoutTagsIsAnEmptyListAndMoreThanOneHundredTagsAreCut()
+    public async Task ARepositoryWithoutTagsIsAnEmptyPageForEveryPageAndFilter()
     {
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson(tagsUrl, """{"name":"dotnet/aspnet","tags":null}""");
-        var many = string.Join(',', Enumerable.Range(1, 150).Select(number => $"\"{number}\""));
-        fixture.Handler.OnJson("https://mcr.microsoft.com/v2/dotnet/sdk/tags/list", $$"""{"name":"dotnet/sdk","tags":[{{many}}]}""");
 
-        var none = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", CancellationToken.None);
-        var cut = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", CancellationToken.None);
+        var none = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 1, CancellationToken.None);
+        var filtered = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "10", 3, CancellationToken.None);
 
         Assert.Empty(none.Items);
         Assert.False(none.HasMore);
-        Assert.Equal(100, cut.Items.Length);
-        Assert.True(cut.HasMore);
+        Assert.Empty(filtered.Items);
+        Assert.False(filtered.HasMore);
+    }
+
+    // MCR gives every tag in one piece, in alphabetical order. A repository with more than one hundred tags is read
+    // once, and the pages are cut on the PC.
+    [Fact]
+    public async Task APageHoldsAtMostOneHundredTagsAndTheRestAreOnLaterPagesFromOneRequest()
+    {
+        using var fixture = new LookupFixture();
+        var many = string.Join(',', Enumerable.Range(1, 250).Select(number => $"\"tag-{number:000}\""));
+        fixture.Handler.OnJson("https://mcr.microsoft.com/v2/dotnet/sdk/tags/list", $$"""{"name":"dotnet/sdk","tags":[{{many}}]}""");
+
+        var first = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", null, 1, CancellationToken.None);
+        var third = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", null, 3, CancellationToken.None);
+        var fourth = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", null, 4, CancellationToken.None);
+
+        Assert.Equal(100, first.Items.Length);
+        Assert.True(first.HasMore);
+        Assert.Equal("tag-001", first.Items[0].Name);
+        Assert.Equal(50, third.Items.Length);
+        Assert.False(third.HasMore);
+        Assert.Equal("tag-201", third.Items[0].Name);
+        Assert.Empty(fourth.Items);
+        Assert.False(fourth.HasMore);
+        Assert.Single(fixture.Handler.Requests);
+    }
+
+    // The order of the review: dotnet/sdk has 7,229 tags, alphabetical, and its first hundred all start with 10.0. latest
+    // is the last tag and 8.0 is far down.
+    [Fact]
+    public async Task LatestComesFirstThenVersionsFromNewestToOldestThenTheRestInTheOrderOfTheRegistry()
+    {
+        using var fixture = new LookupFixture();
+        var alphabetical = new List<string> { "10.0", "10.0-alpine", "10.0.100", "10.0.99", "10.0.100-bookworm-slim", "11.0.100", "11.0", "2.1", "8.0", "8.0.100", "9.0", "9.0.0-rc.1", "nightly", "latest" };
+        alphabetical.AddRange(Enumerable.Range(1, 120).Select(number => $"a-{number:000}"));
+        fixture.Handler.OnJson("https://mcr.microsoft.com/v2/dotnet/sdk/tags/list", Tags("dotnet/sdk", alphabetical));
+
+        var page = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", null, 1, CancellationToken.None);
+
+        Assert.Equal(
+            ["latest", "11.0.100", "11.0", "10.0.100", "10.0.99", "10.0", "9.0", "8.0.100", "8.0", "2.1",
+                "10.0-alpine", "10.0.100-bookworm-slim", "9.0.0-rc.1", "nightly", "a-001"],
+            page.Items.Take(15).Select(tag => tag.Name));
+        Assert.True(page.HasMore);
+    }
+
+    // The numbers are compared as numbers, not as text, however long they are. Versions that are equal keep the order of
+    // the registry.
+    [Fact]
+    public async Task VersionsAreComparedAsNumbersOfAnyLengthAndEqualOnesKeepTheRegistryOrder()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson("https://mcr.microsoft.com/v2/dotnet/sdk/tags/list", Tags("dotnet/sdk",
+        [
+            "1.99999999999999999999", "1.100000000000000000000", "1.9", "1.10", "08", "8", "8.0", "8.0.0", "007", "7", "1", "1.0", "10", "9"
+        ]));
+
+        var page = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/sdk", null, 1, CancellationToken.None);
+
+        Assert.Equal(
+            ["10", "9", "08", "8", "8.0", "8.0.0", "007", "7", "1.100000000000000000000", "1.99999999999999999999", "1.10", "1.9", "1", "1.0"],
+            page.Items.Select(tag => tag.Name));
+    }
+
+    // The filter text and the page are never sent: only the plain tag list is scripted, and any other address fails the test.
+    [Fact]
+    public async Task AFilterTextIgnoresLetterCaseKeepsTheOrderAndNeverLeavesThePc()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(tagsUrl, Tags("dotnet/aspnet", ["10.0", "10.0-alpine", "10.0-Alpine-amd64", "8.0", "8.0-alpine", "latest", "9.0", "alpine"]));
+
+        var alpine = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "ALPINE", 1, CancellationToken.None);
+        var version = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "8.0", 1, CancellationToken.None);
+        var latest = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", " lat ", 1, CancellationToken.None);
+        var none = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "no-such-tag", 2, CancellationToken.None);
+
+        Assert.Equal(["10.0-alpine", "10.0-Alpine-amd64", "8.0-alpine", "alpine"], alpine.Items.Select(tag => tag.Name));
+        Assert.Equal(["8.0", "8.0-alpine"], version.Items.Select(tag => tag.Name));
+        Assert.Equal(["latest"], latest.Items.Select(tag => tag.Name));
+        Assert.Empty(none.Items);
+        Assert.False(none.HasMore);
+        var request = Assert.Single(fixture.Handler.Requests);
+        Assert.Equal(tagsUrl, request.Uri.AbsoluteUri);
+        Assert.Equal("", request.Uri.Query);
+    }
+
+    [Fact]
+    public async Task AFilterAppliesBeforeTheOrderAndThePages()
+    {
+        using var fixture = new LookupFixture();
+        var names = Enumerable.Range(1, 120).Select(number => $"a-{number:000}").Concat(["1.0", "2.0", "latest"]);
+        fixture.Handler.OnJson(tagsUrl, Tags("dotnet/aspnet", [.. names]));
+
+        var first = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "A", 1, CancellationToken.None);
+        var second = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "a", 2, CancellationToken.None);
+        var versions = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", ".", 1, CancellationToken.None);
+
+        // 121 tags hold an a, and latest is one of them, so it comes first and the pages are cut after the filter.
+        Assert.Equal(["latest", "a-001", "a-002"], first.Items.Take(3).Select(tag => tag.Name));
+        Assert.Equal(100, first.Items.Length);
+        Assert.True(first.HasMore);
+        Assert.Equal(21, second.Items.Length);
+        Assert.False(second.HasMore);
+        Assert.Equal(["2.0", "1.0"], versions.Items.Select(tag => tag.Name));
+        Assert.False(versions.HasMore);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(1001)]
+    public async Task ATagPageOutsideOneToOneThousandIsRefusedBeforeAnyRequest(int page)
+    {
+        using var fixture = new LookupFixture();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, page, CancellationToken.None));
+
+        Assert.Empty(fixture.Handler.Requests);
+    }
+
+    [Theory]
+    [InlineData("tab\there")]
+    [InlineData("bell\u0007")]
+    public async Task AFilterWithControlCharactersIsRefusedBeforeAnyRequestWithoutRepeatingIt(string filter)
+    {
+        using var fixture = new LookupFixture();
+
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", filter, 1, CancellationToken.None));
+
+        Assert.Empty(fixture.Handler.Requests);
+        Assert.DoesNotContain("tab", failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("bell", failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFilterOfMoreThanOneHundredTwentyEightCharactersIsRefusedAndABlankOneIsNoFilter()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(tagsUrl, Tags("dotnet/aspnet", ["1", "2"]));
+
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", new string('x', 129), 1, CancellationToken.None));
+        var longest = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", new string('x', 128), 1, CancellationToken.None);
+        var blank = await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "   ", 1, CancellationToken.None);
+
+        Assert.Empty(longest.Items);
+        Assert.Equal(["2", "1"], blank.Items.Select(tag => tag.Name));
+    }
+
+    [Fact]
+    public async Task ATagListIsCachedWhatEverTheFilterAndThePageAndAFailureIsNot()
+    {
+        using var fixture = new LookupFixture();
+        var answers = new Queue<Func<HttpResponseMessage>>([
+            () => Replies.Status(HttpStatusCode.InternalServerError),
+            () => Replies.Json(Tags("dotnet/aspnet", ["1", "2"])),
+            () => Replies.Json(Tags("dotnet/aspnet", ["1", "2"]))]);
+        fixture.Handler.On(tagsUrl, () => answers.Dequeue()());
+
+        await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 1, CancellationToken.None));
+        await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 1, CancellationToken.None);
+        await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "1", 1, CancellationToken.None);
+        await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 2, CancellationToken.None);
+        Assert.Equal(2, fixture.Handler.Requests.Count);
+
+        fixture.Clock.Advance(TimeSpan.FromMinutes(5));
+        await fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", "2", 1, CancellationToken.None);
+        Assert.Equal(3, fixture.Handler.Requests.Count);
     }
 
     [Theory]
@@ -153,7 +318,7 @@ public sealed class McrRegistryTests
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson(tagsUrl, body);
 
-        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Mcr.ListTagsAsync("dotnet/aspnet", null, 1, CancellationToken.None));
 
         Assert.Equal(RegistryFailure.Malformed, failure.Failure);
     }
@@ -259,7 +424,7 @@ public sealed class McrRegistryTests
     {
         using var fixture = new LookupFixture();
 
-        var failure = await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Mcr.ListTagsAsync(repository, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Mcr.ListTagsAsync(repository, null, 1, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Mcr.GetTagAsync(repository, "1", CancellationToken.None));
 
         Assert.Empty(fixture.Handler.Requests);
@@ -332,4 +497,7 @@ public sealed class McrRegistryTests
 
     private static RegistryTagResult Tag(params (string Os, string Architecture, string? Variant)[] platforms) =>
         new("1", null, [.. platforms.Select(platform => new RegistryPlatform(platform.Os, platform.Architecture, platform.Variant, null))], null, null);
+
+    private static string Tags(string repository, IEnumerable<string> names) =>
+        JsonSerializer.Serialize(new { name = repository, tags = names });
 }

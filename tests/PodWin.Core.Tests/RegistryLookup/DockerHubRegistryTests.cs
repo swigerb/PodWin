@@ -44,7 +44,37 @@ public sealed class DockerHubRegistryTests
              "results":[{{alpineTag}},{{singleTag}},{"name":"-bad name","images":[]}]}
             """);
 
-        return await fixture.Lookups.DockerHub.ListTagsAsync("nginx", CancellationToken.None);
+        return await fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 1, CancellationToken.None);
+    }
+
+    // Docker's specification documents page and page_size for the tag list and no filter by name.
+    [Fact]
+    public async Task APageIsAskedForByNumberAndAFilterThatHubDoesNotDocumentIsNotSupported()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(
+            "https://hub.docker.com/v2/namespaces/library/repositories/nginx/tags?page_size=100&page=3",
+            """{"count":250,"next":null,"previous":"https://hub.docker.com/v2/namespaces/library/repositories/nginx/tags?page=2&page_size=100","results":[{"name":"1.0","images":[]}]}""");
+
+        var page = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", "   ", 3, CancellationToken.None);
+        await Assert.ThrowsAsync<NotSupportedException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", "alpine", 1, CancellationToken.None));
+
+        Assert.False(fixture.Lookups.DockerHub.Capabilities.CanFilterTags);
+        Assert.Equal(["1.0"], page.Items.Select(tag => tag.Name));
+        Assert.False(page.HasMore);
+        Assert.Single(fixture.Handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task ATagPageOutsideOneToOneThousandIsRefusedBeforeAnyRequest(int page)
+    {
+        using var fixture = new LookupFixture();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, page, CancellationToken.None));
+
+        Assert.Empty(fixture.Handler.Requests);
     }
 
     [Fact]
@@ -111,7 +141,7 @@ public sealed class DockerHubRegistryTests
     {
         using var fixture = new LookupFixture();
 
-        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.DockerHub.ListTagsAsync(repository, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.DockerHub.ListTagsAsync(repository, null, 1, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.DockerHub.GetTagAsync(repository, "1", CancellationToken.None));
 
         Assert.Empty(fixture.Handler.Requests);
@@ -161,7 +191,7 @@ public sealed class DockerHubRegistryTests
         fixture.Handler.On(nginxTagsUrl, () => Replies.Status(HttpStatusCode.TooManyRequests, ("Retry-After", "30")));
 
         var missing = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.DockerHub.GetTagAsync("nginx", "none", CancellationToken.None));
-        var limited = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", CancellationToken.None));
+        var limited = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 1, CancellationToken.None));
 
         Assert.Equal(RegistryFailure.NotFound, missing.Failure);
         Assert.Equal(RegistryFailure.RateLimited, limited.Failure);
@@ -174,7 +204,7 @@ public sealed class DockerHubRegistryTests
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson(nginxTagsUrl, """{"count":0,"next":null,"previous":null,"results":[]}""");
 
-        var page = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", CancellationToken.None);
+        var page = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 1, CancellationToken.None);
 
         Assert.Empty(page.Items);
         Assert.False(page.HasMore);
@@ -190,7 +220,7 @@ public sealed class DockerHubRegistryTests
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson(nginxTagsUrl, body);
 
-        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 1, CancellationToken.None));
 
         Assert.Equal(RegistryFailure.Malformed, failure.Failure);
     }
@@ -202,7 +232,7 @@ public sealed class DockerHubRegistryTests
         var tags = string.Join(',', Enumerable.Range(1, 120).Select(number => $$"""{"name":"t{{number}}","images":[]}"""));
         fixture.Handler.OnJson(nginxTagsUrl, $$"""{"count":120,"next":null,"previous":null,"results":[{{tags}}]}""");
 
-        var page = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", CancellationToken.None);
+        var page = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 1, CancellationToken.None);
 
         Assert.Equal(100, page.Items.Length);
         Assert.True(page.HasMore);

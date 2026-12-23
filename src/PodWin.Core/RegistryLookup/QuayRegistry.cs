@@ -7,14 +7,15 @@ namespace PodWin.Core.RegistryLookup;
 /// <summary>
 /// Quay.io through its documented API (https://quay.io/api/v1/, with the published method list at
 /// https://quay.io/api/v1/discovery): <c>find/repositories</c> for search and <c>repository/{name}/tag/</c> and
-/// <c>repository/{name}/manifest/{digest}</c> for tags. A tag list gives no platforms, so only a single tag lookup reads the
-/// manifest list.
+/// <c>repository/{name}/manifest/{digest}</c> for tags. The tag list pages and filters on the server, through its documented
+/// <c>page</c>, <c>limit</c> and <c>filter_tag_name</c> parameters. A tag list gives no platforms, so only a single tag lookup
+/// reads the manifest list.
 /// </summary>
 internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQuayRegistry
 {
     private const int maximumDescriptionRunes = 200;
 
-    public RegistryCapabilities Capabilities => new(CanSearch: true);
+    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true);
 
     public async Task<RegistryPage<RegistryRepositoryResult>> SearchAsync(string query, int page, CancellationToken cancellationToken)
     {
@@ -46,12 +47,18 @@ internal sealed class QuayRegistry(RegistryHttp http, RegistryCache cache) : IQu
         }, cancellationToken)).ConfigureAwait(false);
     }
 
-    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(string repository, CancellationToken cancellationToken)
+    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(
+        string repository, string? filter, int page, CancellationToken cancellationToken)
     {
         RegistryQuery.Repository(repository);
-        return await cache.GetOrAddAsync($"quay:tags:{repository}", () => http.RunAsync(async scope =>
+        var text = RegistryQuery.TagFilter(filter);
+        RegistryQuery.ValidatePage(page);
+        return await cache.GetOrAddAsync($"quay:tags:{repository}:{page}:{text}", () => http.RunAsync(async scope =>
         {
-            var uri = new Uri($"https://quay.io/api/v1/repository/{repository}/tag/?limit={RegistryLookups.MaximumResults}&page=1&onlyActiveTags=true");
+            // The documented filter_tag_name parameter, in the form like:text, which matches tag names that contain the text.
+            var tagFilter = text is null ? "" : $"&filter_tag_name={Uri.EscapeDataString("like:" + text)}";
+            var uri = new Uri(
+                $"https://quay.io/api/v1/repository/{repository}/tag/?limit={RegistryLookups.MaximumResults}&page={page}&onlyActiveTags=true{tagFilter}");
             var response = await scope.GetAsync(uri, "application/json").ConfigureAwait(false);
             using var document = RegistryJson.Parse(response.Body);
             var root = RegistryJson.Root(document, JsonValueKind.Object);

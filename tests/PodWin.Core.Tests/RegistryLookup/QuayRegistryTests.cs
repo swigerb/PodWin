@@ -105,7 +105,7 @@ public sealed class QuayRegistryTests
              "page":1,"has_additional":true}
             """);
 
-        var page = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None);
+        var page = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
 
         Assert.True(page.HasMore);
         Assert.Equal(["latest", "v1", "no-values"], page.Items.Select(tag => tag.Name));
@@ -116,6 +116,50 @@ public sealed class QuayRegistryTests
         Assert.All(page.Items, tag => Assert.Empty(tag.Platforms));
         Assert.Null(page.Items[2].Digest);
         Assert.Null(page.Items[2].LastUpdated);
+    }
+
+    // Quay.io documents filter_tag_name in the form <op>:<name>, where like matches the tag names that contain the name.
+    [Fact]
+    public async Task AFilterIsSentAsTheDocumentedLikeFilterAndAPageAsItsNumber()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(
+            "https://quay.io/api/v1/repository/prometheus/prometheus/tag/?limit=100&page=2&onlyActiveTags=true&filter_tag_name=like%3Av3.1",
+            """{"tags":[{"name":"v3.17.0"},{"name":"v3.13.7"}],"page":2,"has_additional":true}""");
+
+        var page = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", "v3.1", 2, CancellationToken.None);
+
+        Assert.True(fixture.Lookups.Quay.Capabilities.CanFilterTags);
+        Assert.Equal(["v3.17.0", "v3.13.7"], page.Items.Select(tag => tag.Name));
+        Assert.True(page.HasMore);
+    }
+
+    [Fact]
+    public async Task FilterTextIsEscapedSoItCannotAddAParameterOrAFragmentAndBlankTextIsNoFilter()
+    {
+        using var fixture = new LookupFixture();
+        fixture.Handler.OnJson(
+            "https://quay.io/api/v1/repository/prometheus/prometheus/tag/?limit=100&page=1&onlyActiveTags=true&filter_tag_name=like%3Aa%26page%3D9%23x%20y%2Fz%C3%A9",
+            """{"tags":[]}""");
+        fixture.Handler.OnJson(tagsUrl, """{"tags":[]}""");
+
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", " a&page=9#x y/zé ", 1, CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", "   ", 1, CancellationToken.None);
+
+        Assert.Equal(2, fixture.Handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1001)]
+    public async Task ATagPageOutsideOneToOneThousandIsRefusedBeforeAnyRequest(int page)
+    {
+        using var fixture = new LookupFixture();
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, page, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", "ta\tb", 1, CancellationToken.None));
+
+        Assert.Empty(fixture.Handler.Requests);
     }
 
     [Fact]
@@ -226,7 +270,7 @@ public sealed class QuayRegistryTests
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson(tagsUrl, body);
 
-        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None));
 
         Assert.Equal(RegistryFailure.Malformed, failure.Failure);
     }
@@ -239,7 +283,7 @@ public sealed class QuayRegistryTests
         fixture.Handler.OnJson(tagsUrl, """{"tags":[],"page":1,"has_additional":false}""");
 
         var found = await fixture.Lookups.Quay.SearchAsync("nothing", 1, CancellationToken.None);
-        var tags = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None);
+        var tags = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
 
         Assert.Empty(found.Items);
         Assert.False(found.HasMore);
@@ -254,7 +298,7 @@ public sealed class QuayRegistryTests
         fixture.Handler.On(tagsUrl, () => Replies.Status(HttpStatusCode.NotFound));
         fixture.Handler.On(latestUrl, () => Replies.Status(HttpStatusCode.TooManyRequests, ("Retry-After", "45")));
 
-        var missing = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None));
+        var missing = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None));
         var limited = await Assert.ThrowsAsync<RegistryLookupException>(() => fixture.Lookups.Quay.GetTagAsync("prometheus/prometheus", "latest", CancellationToken.None));
 
         Assert.Equal(RegistryFailure.NotFound, missing.Failure);

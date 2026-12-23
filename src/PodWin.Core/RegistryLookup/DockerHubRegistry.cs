@@ -6,9 +6,10 @@ using System.Text.RegularExpressions;
 namespace PodWin.Core.RegistryLookup;
 
 /// <summary>
-/// Docker Hub through its published API for an exact repository and its tags. That API documents no search, so this class
-/// has no search call. The remaining anonymous pulls come from the documented <c>HEAD</c> request on
-/// <c>ratelimitpreview/test</c>, which does not use up a pull; the address header of that response is never read.
+/// Docker Hub through its published API for an exact repository and its tags, with the documented <c>page</c> and
+/// <c>page_size</c> parameters. That API documents no search and no tag filter, so this class has no call for either. The
+/// remaining anonymous pulls come from the documented <c>HEAD</c> request on <c>ratelimitpreview/test</c>, which does not
+/// use up a pull; the address header of that response is never read.
 /// </summary>
 internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) : IDockerHubRegistry
 {
@@ -17,19 +18,25 @@ internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) 
     private static readonly Regex tokenPattern = new(
         @"\A[A-Za-z0-9._~+/=-]+\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
-    public RegistryCapabilities Capabilities => new(CanSearch: false);
+    // Docker's published API documents only the page and page_size parameters for a tag list, and no filter by name. So this
+    // registry cannot filter tags, and people look up an exact tag instead.
+    public RegistryCapabilities Capabilities => new(CanSearch: false, CanFilterTags: false);
 
     public Task<RegistryPage<RegistryRepositoryResult>> SearchAsync(string query, int page, CancellationToken cancellationToken) =>
         Task.FromException<RegistryPage<RegistryRepositoryResult>>(
             new NotSupportedException("The published Docker Hub API has no search endpoint."));
 
-    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(string repository, CancellationToken cancellationToken)
+    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(
+        string repository, string? filter, int page, CancellationToken cancellationToken)
     {
         var (owner, name) = Split(repository);
-        return await cache.GetOrAddAsync($"hub:tags:{owner}/{name}", () => http.RunAsync(async scope =>
+        if (RegistryQuery.TagFilter(filter) is not null)
+            throw new NotSupportedException("The published Docker Hub API has no tag filter.");
+        RegistryQuery.ValidatePage(page);
+        return await cache.GetOrAddAsync($"hub:tags:{owner}/{name}:{page}", () => http.RunAsync(async scope =>
         {
             var uri = new Uri(
-                $"https://hub.docker.com/v2/namespaces/{owner}/repositories/{name}/tags?page_size={RegistryLookups.MaximumResults}&page=1");
+                $"https://hub.docker.com/v2/namespaces/{owner}/repositories/{name}/tags?page_size={RegistryLookups.MaximumResults}&page={page}");
             var response = await scope.GetAsync(uri, "application/json").ConfigureAwait(false);
             using var document = RegistryJson.Parse(response.Body);
             var root = RegistryJson.Root(document, JsonValueKind.Object);

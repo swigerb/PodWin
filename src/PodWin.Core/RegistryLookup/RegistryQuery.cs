@@ -21,6 +21,17 @@ internal static class RegistryQuery
             throw new ArgumentOutOfRangeException(nameof(page));
     }
 
+    /// <summary>The text that a tag name must contain, or null for no filter. Blank text is no filter.</summary>
+    public static string? TagFilter(string? filter)
+    {
+        var text = filter?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return null;
+        if (text.Length > RegistryGrammar.MaximumTagLength || text.Any(char.IsControl))
+            throw new ArgumentException("The tag filter must have at most 128 characters and no control characters.", nameof(filter));
+        return text;
+    }
+
     public static string Repository(string repository)
     {
         ArgumentNullException.ThrowIfNull(repository);

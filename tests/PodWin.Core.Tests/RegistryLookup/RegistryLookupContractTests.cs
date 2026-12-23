@@ -103,10 +103,29 @@ public sealed class RegistryLookupContractTests
     {
         using var fixture = new LookupFixture();
 
-        Assert.True(fixture.Lookups.Mcr.Capabilities.CanSearch);
-        Assert.False(fixture.Lookups.DockerHub.Capabilities.CanSearch);
-        Assert.True(fixture.Lookups.Quay.Capabilities.CanSearch);
+        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true), fixture.Lookups.Mcr.Capabilities);
+        // Docker's published specification has no search and no tag filter, only paging.
+        Assert.Equal(new RegistryCapabilities(CanSearch: false, CanFilterTags: false), fixture.Lookups.DockerHub.Capabilities);
+        // Quay.io documents the search and the tag filter filter_tag_name.
+        Assert.Equal(new RegistryCapabilities(CanSearch: true, CanFilterTags: true), fixture.Lookups.Quay.Capabilities);
 
         Assert.Empty(fixture.Handler.Requests);
+    }
+
+    // Docker documents page and page_size for a tag list and nothing else, so no other parameter may be used.
+    [Fact]
+    public void DockerHubAsksForATagListOnlyWithTheParametersThatItsSpecificationDocuments()
+    {
+        var hub = File.ReadAllText(Path.Combine(SourceTree.Root(), "src", "PodWin.Core", "RegistryLookup", "DockerHubRegistry.cs"));
+        var tagListAddresses = Regex.Matches(hub, @"https://hub\.docker\.com/[^""\s]*\?[^""\s]*").Select(match => match.Value).ToArray();
+
+        Assert.NotEmpty(tagListAddresses);
+        var names = tagListAddresses
+            .SelectMany(address => address[(address.IndexOf('?') + 1)..].Split('&'))
+            .Select(pair => pair.Split('=')[0])
+            .Distinct()
+            .Order()
+            .ToArray();
+        Assert.Equal(["page", "page_size"], names);
     }
 }

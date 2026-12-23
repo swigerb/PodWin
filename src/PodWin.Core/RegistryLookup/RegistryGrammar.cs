@@ -9,6 +9,7 @@ namespace PodWin.Core.RegistryLookup;
 internal static class RegistryGrammar
 {
     public const int MaximumRepositoryLength = 255;
+    public const int MaximumTagLength = 128;
 
     private static readonly Regex repositoryPattern = new(
         @"\A[a-z0-9]+(?:(?:\.|_{1,2}|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:\.|_{1,2}|-+)[a-z0-9]+)*)*\z",

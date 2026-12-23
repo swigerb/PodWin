@@ -68,13 +68,35 @@ public sealed class RegistryCacheTests
         using var fixture = new LookupFixture();
         fixture.Handler.OnJson("https://quay.io/api/v1/repository/prometheus/prometheus/tag/?limit=100&page=1&onlyActiveTags=true", """{"tags":[{"name":"latest"}]}""");
 
-        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
         fixture.Clock.Advance(TimeSpan.FromMinutes(4));
-        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
         Assert.Single(fixture.Handler.Requests);
 
         fixture.Clock.Advance(TimeSpan.FromMinutes(1));
-        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
         Assert.Equal(2, fixture.Handler.Requests.Count);
+    }
+
+    // The page and the filter text are part of what was asked, so another page or another text is another lookup.
+    [Fact]
+    public async Task AnotherPageOrAnotherFilterTextIsAnotherLookup()
+    {
+        using var fixture = new LookupFixture();
+        const string tagsUrl = "https://quay.io/api/v1/repository/prometheus/prometheus/tag/?limit=100&page=";
+        fixture.Handler.OnJson(tagsUrl + "1&onlyActiveTags=true", """{"tags":[{"name":"latest"}]}""");
+        fixture.Handler.OnJson(tagsUrl + "2&onlyActiveTags=true", """{"tags":[{"name":"v1"}]}""");
+        fixture.Handler.OnJson(tagsUrl + "1&onlyActiveTags=true&filter_tag_name=like%3Av", """{"tags":[{"name":"v2"}]}""");
+
+        var first = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 1, CancellationToken.None);
+        var second = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", null, 2, CancellationToken.None);
+        var filtered = await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", "v", 1, CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", " v ", 1, CancellationToken.None);
+        await fixture.Lookups.Quay.ListTagsAsync("prometheus/prometheus", "", 1, CancellationToken.None);
+
+        Assert.Equal(["latest"], first.Items.Select(tag => tag.Name));
+        Assert.Equal(["v1"], second.Items.Select(tag => tag.Name));
+        Assert.Equal(["v2"], filtered.Items.Select(tag => tag.Name));
+        Assert.Equal(3, fixture.Handler.Requests.Count);
     }
 }

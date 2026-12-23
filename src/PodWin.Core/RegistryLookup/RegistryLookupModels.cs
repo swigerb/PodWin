@@ -2,7 +2,13 @@ using System.Collections.Immutable;
 
 namespace PodWin.Core.RegistryLookup;
 
-public readonly record struct RegistryCapabilities(bool CanSearch);
+/// <summary>What a registry lookup can do. A call for something that it cannot do throws <see cref="NotSupportedException"/>.</summary>
+/// <param name="CanSearch">Whether repositories can be found by name.</param>
+/// <param name="CanFilterTags">
+/// Whether a tag list can be narrowed by the text of a tag name. A registry that cannot do it still lists tags page by page,
+/// and people look up an exact tag.
+/// </param>
+public readonly record struct RegistryCapabilities(bool CanSearch, bool CanFilterTags);
 
 /// <summary>At most <see cref="RegistryLookups.MaximumResults"/> items. <see cref="HasMore"/> says the registry has more.</summary>
 public sealed record RegistryPage<T>(ImmutableArray<T> Items, bool HasMore);

@@ -5,8 +5,9 @@ namespace PodWin.Core.RegistryLookup;
 
 /// <summary>
 /// Microsoft Artifact Registry through the endpoints of the OCI distribution specification: the repository list of
-/// <c>/v2/_catalog</c> (which MCR serves in one piece and which this class filters on the PC), <c>tags/list</c> and
-/// <c>manifests</c>. MCR reports no size and no date for a tag, so those stay null.
+/// <c>/v2/_catalog</c> and the tag list of <c>tags/list</c>, which MCR serves in one piece and which this class filters,
+/// orders and pages on the PC, and <c>manifests</c>. The search text, the tag filter and the page never leave the PC. MCR
+/// reports no size and no date for a tag, so those stay null.
 /// </summary>
 internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcrRegistry
 {
@@ -16,7 +17,7 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
 
     private const string digestHeader = "Docker-Content-Digest";
 
-    public RegistryCapabilities Capabilities => new(CanSearch: true);
+    public RegistryCapabilities Capabilities => new(CanSearch: true, CanFilterTags: true);
 
     public async Task<RegistryPage<RegistryRepositoryResult>> SearchAsync(string query, int page, CancellationToken cancellationToken)
     {
@@ -36,27 +37,20 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
             matches.Length > skip + RegistryLookups.MaximumResults);
     }
 
-    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(string repository, CancellationToken cancellationToken)
+    public async Task<RegistryPage<RegistryTagResult>> ListTagsAsync(
+        string repository, string? filter, int page, CancellationToken cancellationToken)
     {
         RegistryQuery.Repository(repository);
-        return await cache.GetOrAddAsync($"mcr:tags:{repository}", () => http.RunAsync(async scope =>
-        {
-            var response = await scope.GetAsync(new Uri($"https://mcr.microsoft.com/v2/{repository}/tags/list"), "application/json")
-                .ConfigureAwait(false);
-            using var document = RegistryJson.Parse(response.Body);
-            var root = RegistryJson.Root(document, JsonValueKind.Object);
-            if (RegistryJson.GetString(root, "name") != repository || !root.TryGetProperty("tags", out var tags))
-                throw RegistryJson.Malformed();
-            if (tags.ValueKind == JsonValueKind.Null)
-                return new RegistryPage<RegistryTagResult>([], false);
-            if (tags.ValueKind != JsonValueKind.Array)
-                throw RegistryJson.Malformed();
+        var text = RegistryQuery.TagFilter(filter);
+        RegistryQuery.ValidatePage(page);
+        var names = await cache.GetOrAddAsync($"mcr:tags:{repository}", () => http.RunAsync(scope => ReadTagsAsync(scope, repository), cancellationToken))
+            .ConfigureAwait(false);
 
-            var names = tags.EnumerateArray().Select(RegistryJson.Text).Where(RegistryGrammar.IsTag).ToArray();
-            return new RegistryPage<RegistryTagResult>(
-                [.. names.Take(RegistryLookups.MaximumResults).Select(name => new RegistryTagResult(name, null, [], null, null))],
-                names.Length > RegistryLookups.MaximumResults);
-        }, cancellationToken)).ConfigureAwait(false);
+        var matches = McrTagOrder.Arrange(text is null ? names : names.Where(name => name.Contains(text, StringComparison.OrdinalIgnoreCase)));
+        var skip = (page - 1) * RegistryLookups.MaximumResults;
+        return new(
+            [.. matches.Skip(skip).Take(RegistryLookups.MaximumResults).Select(name => new RegistryTagResult(name, null, [], null, null))],
+            matches.Count > skip + RegistryLookups.MaximumResults);
     }
 
     public async Task<RegistryTagResult> GetTagAsync(string repository, string tag, CancellationToken cancellationToken)
@@ -85,6 +79,22 @@ internal sealed class McrRegistry(RegistryHttp http, RegistryCache cache) : IMcr
         if (RegistryJson.GetArray(root, "repositories") is not { } repositories)
             throw RegistryJson.Malformed();
         return [.. repositories.EnumerateArray().Select(RegistryJson.Text).Where(RegistryGrammar.IsRepository)];
+    }
+
+    // The names that match the grammar, in the order of the registry. A repository without tags answers null.
+    private static async Task<string[]> ReadTagsAsync(RegistryRequestScope scope, string repository)
+    {
+        var response = await scope.GetAsync(new Uri($"https://mcr.microsoft.com/v2/{repository}/tags/list"), "application/json")
+            .ConfigureAwait(false);
+        using var document = RegistryJson.Parse(response.Body);
+        var root = RegistryJson.Root(document, JsonValueKind.Object);
+        if (RegistryJson.GetString(root, "name") != repository || !root.TryGetProperty("tags", out var tags))
+            throw RegistryJson.Malformed();
+        if (tags.ValueKind == JsonValueKind.Null)
+            return [];
+        if (tags.ValueKind != JsonValueKind.Array)
+            throw RegistryJson.Malformed();
+        return [.. tags.EnumerateArray().Select(RegistryJson.Text).Where(RegistryGrammar.IsTag)];
     }
 
     // An exact name first, then names that start with the text, then names with a path part that starts with it.
