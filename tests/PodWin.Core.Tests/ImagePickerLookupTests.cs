@@ -347,7 +347,7 @@ public sealed class ImagePickerLookupTests
         Assert.True(picker.Live.ShowTags);
         Assert.False(picker.Live.CanGoBack);
         Assert.Equal(
-            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address in 6 hours. Others on your network share them.",
+            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address per 6 hours. Others on your network share them.",
             picker.Live.AllowanceText);
         Assert.Equal("Tags shown: 2", picker.Live.Status);
         Assert.Equal(
@@ -400,7 +400,7 @@ public sealed class ImagePickerLookupTests
         return live.Picker.Live.AllowanceText;
     }
 
-    // The number says what it counts: the pulls that are left for this PC's address, in the window that Docker Hub sends, and that
+    // The number says what it counts: the pulls that are left for this PC's address, per the window that Docker Hub sends, and that
     // others on the network share them. The window is said in hours, or in minutes when it is not a whole number of hours.
     [Theory]
     [InlineData(21600, "6 hours")]
@@ -416,7 +416,7 @@ public sealed class ImagePickerLookupTests
         var text = await AllowanceTextAsync(new DockerHubPullAllowance(100, 87, TimeSpan.FromSeconds(seconds)));
 
         Assert.Equal(
-            $"Docker Hub reports 87 of 100 anonymous pulls left for your internet address in {window}. Others on your network share them.",
+            $"Docker Hub reports 87 of 100 anonymous pulls left for your internet address per {window}. Others on your network share them.",
             text);
     }
 
@@ -458,6 +458,16 @@ public sealed class ImagePickerLookupTests
             Assert.Contains(value, withWindow, StringComparison.Ordinal);
         }
         Assert.Contains("WINDOW", withWindow, StringComparison.Ordinal);
+        // The window is a rate: "per 6 hours" is how many pulls Docker Hub allows. "In 6 hours" reads as the time to wait.
+        var rate = locale switch
+        {
+            "en-US" => "per WINDOW",
+            "de-DE" => "pro WINDOW",
+            "es-ES" => "cada WINDOW",
+            "fr-FR" => "par période de WINDOW",
+            _ => "WINDOWあたり"
+        };
+        Assert.Contains(rate, withWindow, StringComparison.Ordinal);
         Assert.DoesNotContain("WINDOW", withoutWindow, StringComparison.Ordinal);
         Assert.DoesNotContain('{', withoutWindow + withWindow);
         foreach (var key in new[] { "ImagePickerWindowHour", "ImagePickerWindowHours", "ImagePickerWindowMinute", "ImagePickerWindowMinutes" })

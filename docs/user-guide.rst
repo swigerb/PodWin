@@ -375,10 +375,11 @@ the dialog opens on **Safe starters**.
   pulls the tag, not that digest.
 * **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
   ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
-  pulls Docker Hub reports as left for your internet address, in the window that Docker Hub
-  sends, for example 6 hours. Others on your network share those pulls. Reading that number uses
-  none up. If Docker Hub sends no window, the sentence leaves it out. After the first 1,000
-  tags, look a tag up by its exact name.
+  pulls Docker Hub reports as left for your internet address, for example 87 of 100 per 6
+  hours. The window is the length of time that Docker Hub counts the pulls over, not a time
+  from now. Others on your network share those pulls. Reading that number uses none up. If
+  Docker Hub sends no window, the sentence leaves it out. After the first 1,000 tags, look a
+  tag up by its exact name.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons says which image **Review pull…** will review, or why that button

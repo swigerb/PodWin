@@ -136,7 +136,7 @@ public sealed class ImagePickerNoticeTests
         Assert.All(requests.Where(request => request.Uri.Host == "hub.docker.com"),
             request => Assert.Contains("/library/repositories/nginx/tags", request.Uri.AbsoluteUri, StringComparison.Ordinal));
         Assert.Equal(
-            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address in 6 hours. Others on your network share them.",
+            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address per 6 hours. Others on your network share them.",
             picker.Live.AllowanceText);
         // The only token is the anonymous one that auth.docker.io issued, and it goes to registry-1.docker.io alone. No cookie is
         // sent, and the program name is all that tells the host who asks.

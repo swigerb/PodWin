@@ -4912,7 +4912,7 @@ Puertos: {5}</value>
     <value>Docker Hub indica que quedan {0} de {1} extracciones anónimas para su dirección de internet. Otros equipos de su red las comparten.</value>
   </data>
   <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
-    <value>Docker Hub indica que quedan {0} de {1} extracciones anónimas para su dirección de internet en {2}. Otros equipos de su red las comparten.</value>
+    <value>Docker Hub indica que quedan {0} de {1} extracciones anónimas para su dirección de internet cada {2}. Otros equipos de su red las comparten.</value>
   </data>
   <data name="ImagePickerWindowHour" xml:space="preserve">
     <value>{0} hora</value>
