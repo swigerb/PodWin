@@ -28,17 +28,30 @@ Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
+Creating a volume or a network, and connecting or disconnecting a container, use the same route and host gates, and need
+WSLc client 3.1.0 or later:
+``ResourceCreationCapability`` adds that floor on top of the removal capability and adds no
+``RuntimeOperation`` member. The option names that PodWin sends were checked against the WSLc 3.1.0
+source only. PodWin sends ``--driver`` only for a volume, never ``--driver``, ``--label`` or ``--ip-range``
+for a network, and never ``--force`` or a prune command. For a connection it sends only ``--network-alias``,
+before the two full IDs, and never ``--ip``, ``--link``, ``--link-local-ip`` or ``--driver-opt``.
+``ConnectionService`` checks the connection, the prerequisites and the identity of the session before each of these
+four commands, and before the removal of a volume or a network, in one step. A stop in that step throws
+``CommandNotStartedException`` with a reason (connection, session, requirements, or a check that couldn't be made). The
+view models of all six changes show "not started" with that reason and read no list, because no command ran. An
+exception from the command itself stays an unknown result.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
-has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
-``RuntimeOperation.VhdVolumes`` is only a route-table entry. Consent and ownership
+has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
+``RuntimeOperation.VhdVolumes`` is only a route-table entry. PodWin creates VHD volumes
+only through the CLI route above (``volume create --driver vhd``). Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
-containers in the exact PodWin-owned session after consent. This is a single
+containers in the exact PodWin session after consent. This is a single
 snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
 are not reported are shown as "Not reported". Open Watch session events from the
 session status flyout in the title bar. Choose Start watching in the dialog to
 start the stream; events from before Start are not available. If the stream ends
-or fails, or the PodWin-owned session or owner changes, the dialog marks the watch
+or fails, or the PodWin session or owner changes, the dialog marks the watch
 disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
@@ -231,6 +244,55 @@ the exact network, short ID, driver, and session, makes Cancel the default, and
 captures ``network-delete-confirm-dark.png`` when evidence is requested. It
 requires that Cancel records no network mutation. Non-x64 hosts skip the network
 read and Delete step with a clear log line.
+On x64, the ``-OwnedSession`` run reports WSLc client 3.1.0 (the first version that creates a network) and
+then creates networks through **Create network…**, with ``zz-`` names. The form check runs again at 900 x 640
+and puts the window back. The form refuses a taken name, ``bridge``, ``-bad``, a subnet with host bits, a subnet
+that is no address, a gateway outside the subnet, an IPv6 subnet without IPv6 and a driver option without an
+equals sign, each beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that
+**Review** is off, **Review** and **Cancel** lie inside the window with the advanced settings open. Cancel is the
+focused default in each review, the review of a network with every option and of a plain network name every
+value that is sent, and Cancel dispatches nothing and leaves no result. Then it creates ``zz-net`` with a subnet,
+a gateway, **Internal only** and one driver option, and requires the success result, the exact ordered trace with
+one ``owned:network-create:zz-net`` dispatch, and the new row in view with a **Delete** action that is on. The
+other names give the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
+changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the
+first list read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and
+``zz-refresh-fails`` fails the first list read (the failed-refresh warning, which is also checked at 900 x 640,
+and one **Refresh inventory** settles it). ``NativeSmokeNetworkCreateTests`` runs the same services on the same
+fake and pins each of these traces and read counts in the script.
+The same run then connects and disconnects containers. In this launch only, the owned fake holds seven more
+containers: ``smoke-web`` (running on the bridge, publishing ``127.0.0.1:8081`` to ``80/tcp``), ``smoke-stopped``
+(exited), ``smoke-host`` (host network) and ``smoke-fails``, ``smoke-unknown``, ``smoke-lag`` and
+``smoke-refresh-fails``, which give the other results. The fake accepts ``network connect`` and ``network disconnect``
+only for a network that the run created or ``podwin-smoke``, for a container that it holds, and with the exact argument list that PodWin
+sends (``--network-alias`` before the two full IDs when there is an alias). It throws on any other list, so a wrong
+list fails the run. Like Docker, it keeps for each container the network mode that the container was made with and the
+entry of each network that it is on: a connect adds an entry, a disconnect removes one and the mode never changes, so a
+container can leave the network that it was made on. It refuses a connect to a network that the container is on and a
+disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net``, requires the title that every
+network shares and the first line that names the network (**Network: zz-net**), and requires the reason that ``smoke-host``
+can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
+field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
+inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of
+``smoke-web`` with the alias ``web-1``, which says that ``zz-net`` is internal only, the Disconnect review from the
+endpoint list, which names the published port and
+does not say that this is the container's last network, and the Disconnect review of the endpoint container of
+``podwin-smoke``, which does. Then it connects ``smoke-web`` (one ``owned:network-connect:zz-net:smoke-web`` dispatch,
+one list read and the success result) and disconnects it from the endpoint list (one
+``owned:network-disconnect:zz-net:smoke-web``). The other containers give the other results: ``smoke-fails`` (WSLc
+reported a failure), ``smoke-unknown`` (unknown), ``smoke-lag`` (the warning that the list doesn't show it yet, and one
+**Refresh inventory** settles it) and ``smoke-refresh-fails`` (the failed-refresh warning, which is also checked at
+900 x 640, and one **Refresh inventory** settles it). The journey ends with ``smoke-endpoint``, which was made on
+``podwin-smoke``: it disconnects it from that network and requires the success result (the list shows it off the
+network, although its mode still names ``podwin-smoke``), requires the Connect review of ``podwin-smoke``, which is not
+internal only, to say that the container can reach your network and the internet (Cancel dispatches nothing), then
+connects it to ``podwin-smoke`` again, with one
+``owned:network-disconnect:podwin-smoke:smoke-endpoint`` and one ``owned:network-connect:podwin-smoke:smoke-endpoint``
+dispatch. ``NativeSmokeNetworkAttachTests`` runs the same services on the
+same fake and pins each trace, read count and argument list in the script. The old-client state (WSLc older than
+3.1.0) has no harness path, because the fake reports 3.1.0 for the whole run; the unit tests and the XAML tests cover
+it. Only a confirmed Delete, Create network, Connect or Disconnect review dispatches a network mutation: the
+``network remove``, ``network create``, ``network connect`` and ``network disconnect`` commands above, each once.
 ``--native-smoke-large-inventory`` serves the same 1,000 synthetic containers and
 images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
@@ -259,7 +321,7 @@ The default scenario (default 1200 x 800 effective-pixel window) also asserts, o
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
 ``-ContainerDetails`` runs alone except with ``-PseudoLocale``.
 
-The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailure``,
+The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-ImagePicker``, ``-ManagedPolicy``, ``-Volumes``,
 ``-AgentSandboxes``, ``-AgentSandboxKill``, ``-AgentSandboxMcpEnable``,
 ``-AgentOperationConsent``,
@@ -290,6 +352,55 @@ exit with no remaining windows. It then relaunches with
 ``--native-smoke-owned-session``, creates, observes, and terminates that owner.
 The first Alt+F4 opens **Close PodWin and release its session?**; Cancel must
 leave PodWin running. A second Alt+F4 and **Release and close** must exit cleanly.
+
+``-SessionSwitch`` checks Switch to PodWin session with three fake-only launches.
+``--native-smoke-session-switch`` connects to the external fake session and cancels the
+switch from Networks and the Pull dialog at the settings form and from Images at the
+review. It also opens Load and Run, which explain that the connected session belongs to
+another program, offer the same action, and change nothing on Cancel or at the settings
+form (a channel or fixture that offers neither prints ``SKIP:``). Each cancel adds no fake
+call and leaves the connection to the external session.
+It then accepts from the flyout. One review names the connection that closes and the
+PodWin session and opens on Cancel. PodWin creates and checks the session while the
+external connection remains connected, and only then connects. The picker lists the PodWin
+session first, then the external session. The scenario repeats the switch to a PodWin
+session that already runs. ``--native-smoke-session-switch-connect-failure`` fails the
+read of the PodWin session after the external connection closed. The notice says that
+the connection closed, and one action connects again. ``--native-smoke-retained-reusable``
+reviews reopening a kept session that cannot be opened and requires the switch to fail
+before the connection closes. No launch stops or changes the external session. With
+``-EvidenceDirectory`` it saves ``networks-external-session-switch.png``,
+``session-switch-networks-light.png``, ``session-switch-images-bar-light.png``,
+``session-switch-review-light.png``, ``session-switch-closed-light.png``,
+``session-flyout-switched-podwin-light.png`` and ``session-picker-podwin-only-light.png``.
+``-EmptyPicker`` with ``-OwnedSession`` checks that the disabled picker names the PodWin
+session once, keeps its help text, header and empty list, and does the same in Dark.
+``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png`` and
+``owned-start-failure-card-reported.png``. The start fails after PodWin took its storage, so
+PodWin holds the attempt. The fake storage keeps what real storage keeps: while the lease is
+held, the kept-session folder is locked and its probe answers Unknown, and a lease that never
+became ready leaves a folder that is unusable once it is released. The scenario checks that
+the notice, the flyout and the card say that PodWin holds the attempt and say to close and
+reopen PodWin, that **Check again** reads discovery only, says what it found each time and
+cannot bring **Create session** back, and that closing still asks for the unknown-outcome
+consent.
+
+``SessionJourneyTests`` is the table of the ways into the PodWin session: Create, Reconnect over
+a kept disk, Reconnect of a session that is still registered, Check & connect, Check state
+followed by a separate Connect, Switch to PodWin session (creating, reopening, checking, or using
+the session that runs), and opening PodWin with something kept (a half-made folder, a folder that
+another program holds, an empty private folder). A row names a failure, what the card and the
+flyout say and offer right after it, and the cards that the person passes until PodWin is
+connected. It runs the real service and flow, and the real preparation of the switch
+(``SessionSwitchPreparation``), on the real private storage in a scratch folder, with a fake that
+behaves like WSLc and the other programs: a lock stays held until PodWin closes, and a session
+that another program keeps open stays registered while the sessions that PodWin started do not.
+It fails on a state that offers nothing and says nothing to do, on a button that changes nothing
+and reports nothing, and on a text that names a button that is not offered. A new way into the
+session or a new failure needs a row. **Repair access** at startup is not in the table, because
+it needs a folder whose access list PodWin may repair. ``SessionSpokenMomentsTests`` does the
+same for what a screen reader hears while the card runs, and in the title bar when the card is
+not on screen.
 
 ``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
 from the normal shell without opening the session flyout.
@@ -333,9 +444,9 @@ It rejects ``-Maximize``.
 ``-ManagedPolicy`` launches ``--native-smoke-managed-policy`` (NativeSmoke build only) and drives **Managed by your organization**. The fixture is an organization that turned off WSL containers, and all of it is fake: the policy key is a registry fake in memory (``AllowWSLContainer`` is 0, the value of the privileged policy is text and so can't be read, and 200 registries are allowed, the first of them 253 characters long), the clipboard of **Copy list** takes only that list and only with the private options, and the fake WSLc accepts the first ``info`` and refuses every later one with ``WSLC_E_CONTAINER_DISABLED``, as WSLc refuses once the policy took effect. The registry key behind ``IWslPolicyRegistry`` is what the smoke build replaces: the production build reads it through ``WindowsPolicyRegistry``, and the smoke payload gate refuses ``NativeSmokePolicy`` and its fakes in every production assembly. Without a scenario argument the smoke build has no policy, so the default scenario proves that the section is hidden, and ``-ImagePicker`` shares its fake key with Environment, so the page and the dialog never disagree about the organization. The harness requires that the setup card offers **Create session** while WSLc accepts, although the policy says **Blocked**, and that opening Environment, **Copy list** and **Refresh** leave that as it is and dispatch nothing (the exact fake trace stays ``gate:Discover,info``). It requires the exact accessible name of each row (**Blocked**, **Couldn't read** and **Allowed**), a list of 200 registries that scrolls inside the page, the longest name wrapped inside the list and not past its edge, and the status line after **Copy list** and **Refresh**, in Light and Dark. A discovery from Environment is then refused, and the harness requires the notice with the plain reason, the first step of the setup card saying first that containers are turned off, no **Create session** or storage action, and **Check again** as the one action. **Check again** is refused again. A refused call never reaches the fake runtime, so the trace is ``gate:Discover,info,gate:Discover`` after the first refusal and ``gate:Discover,info,gate:Discover,gate:Discover`` after the second. It writes ``environment-managed-policy-<Light|Dark>`` and ``setup-containers-blocked-<Light|Dark>`` captures. It runs alone except with ``-MinimumSize``, and it needs English. Run it in the VM at 100 percent text, with ``-ExpectTextScale 2`` and with ``-ExpectHighContrast``. The unit tests tie the journey to the page, the fake and the resources, but only a run shows how it looks.
 
 ``-ContainerRun`` launches ``--native-smoke-container-run`` (NativeSmoke build only). The fixture reports WSLc 3.1.1 as the client and the installed runtime, so that a restart policy is available, and fakes what the Run form reads from this PC: the folders ``C:\SmokeData`` (a plain folder), ``C:\SmokeMissing``, ``C:\SmokeLink``, ``C:\SMOKED~1`` (a short name that the fixture says is ``C:\SmokeData``) and ``C:\SmokeUnplaced`` (a folder that Windows can't place), a folder picker that returns ``C:\SmokeData``, one host port in use (8090) and one that Windows doesn't let PodWin use (8091), the ``smoke-volume`` volume, and an in-memory preset store. The harness creates and connects the PodWin-owned session, then runs the Run journey against ten synthetic images. For each it checks the exact-target review, that Esc and Cancel change nothing, and the honest outcome with its text, container ID and link. It then fills in one form with every group, in this order. A new form shows every group closed, and **Add a volume** is off with its note until the Volumes list was read, so the harness closes the form, refreshes Volumes and opens the form again. **More ports** needs the first port, and refuses a host port that another program uses and one that Windows doesn't let PodWin use, each with its own message, the second with its number. It also adds and removes port rows to prove where the keyboard goes: after **Add a port** into the new row's host port and never to its **Remove** button, and after a removal into the row that took its place, else the row before it, else back to **Add a port**. The same focus check follows **Add an environment value**, **Add a folder** and **Add a volume**. **Environment values** refuses a name that starts with a digit and, when the value box keeps the character, a value with Ctrl+Z (U+001A), then takes a plain value and a value whose name makes it start hidden, which the harness types into the password box with the keyboard after it has the focus. **Folders and volumes** takes the picker's folder, which starts read-only, refuses a folder that does not exist and a folder that Windows can't place, then takes the short name of the picker's folder, which the review must show as the real path, as a read-write folder, and the volume. **Advanced** refuses a relative working directory and takes the restart policy Always. **Presets** saves the form, and the result of saving comes into view. Applying that preset in the same form must empty the hidden value and name it next to **Review** until it is typed again. Each refusal is checked in three places: the message beside the field, the same words next to **Review**, and **Review** off; fixing the field clears all three. The harness works in the form like a person: it scrolls the fields and buttons of the rows into view before it uses them, and it gives a number box the keyboard through the text box inside it, because the number box itself can't take the focus. The review must list every group, name the hidden value without showing it, and carry the write warning, the restart note and the command line note, and the Run then goes to the fixture. After the hidden value is typed, in the review and after the Run, the harness reads every UI Automation name, id, help text, status and text value of the window, and fails if the hidden value is in one of them. It never prints that value. A second form applies the saved preset, which leaves the hidden value out, so **Review** stays off with a message that names the value until it is typed again, and the review is canceled with no dispatch. Last, at the 900 x 640 minimum window, with every group open and the form scrolled to its end, the reason why **Review** is off, **Review** and **Cancel** must be on screen, because they are outside the part of the form that scrolls. It rejects ``-Maximize``. Run it in the VM once at 100 percent text and once with ``-ExpectTextScale 2``, and once with ``-ExpectHighContrast``. It proves the form, the review and the fixture's Run, not the WSLc command line route, a real volume, a real folder picker, a real port list or a real reserved range. Those need a real PC.
-Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete) and ``-OwnedSession`` (network Delete). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
+Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
-inventory read and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
+inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
 the synthetic multirow inventory and its container-usage read.
 It then selects the last whole row, puts the keyboard focus on its actions button,
@@ -357,9 +468,34 @@ verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring
 the values to be redacted again. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
-without stale rows until the next Refresh. It runs alone except with ``-MinimumSize`` and never
-dispatches a volume mutation.
-Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader turns into speech. A ``TextBlock`` never raises it, so ``LiveText`` raises it for a status line (``docs/accessibility.rst``). A PowerShell script block can't run on the thread that delivers the event, so ``tools\Test-Startup.LiveRegions.ps1`` compiles a small UI Automation listener that records the id and name of each event in the window. A journey starts one listener, shares it between its checks, and stops it in a ``finally``; the journey's own announcement is the proof that this listener hears, so a silent check can't pass with a dead one. Each check waits at most ``-TimeoutSeconds`` for the announcement, then 1.5 seconds more to prove that nothing is announced twice. A check for silence waits that long too, before the next button is pressed, so that pressing quickly can't cancel a line that was about to speak. ``-OwnedSession`` leaves Networks and returns, requires that ``NetworksStatus`` and the other Networks status lines, which still show their old text, announce nothing, and then presses the **Copy ID** of a network endpoint on the same listener and requires one announcement of the copy result from ``NetworksCopyStatus``. After the network Delete and its recovery from a failed refresh, it types a filter while the result is still open, on a second listener, and requires one announcement of the changed count from ``NetworksStatus``, because a filter is no read. ``-Volumes`` reads the list and requires one announcement of the snapshot from ``VolumesInventoryCount``, with the text that is on screen, no result banner being open; it then deletes the volume with a failed refresh and requires that the stale and failed texts of ``VolumesInventoryStatus`` and everything from ``VolumesInventoryCount`` stay silent while the result banner reports the read, before **Refresh inventory** is pressed and after it. It then types a filter while the result is still open and requires one announcement of the changed count from ``VolumesInventoryCount``. ``-DialogGeometry`` opens image details in each theme and requires one announcement of the loaded status from the **Overview** tab, none from the two tabs that are not shown, and none when another tab is shown; it passes only if the status is read whichever of ``ContentDialog.Opened`` and the content's ``Loaded`` event comes first. ``-SandboxDestinations`` requires one announcement of the error for a rejected destination. ``-AgentSandboxes`` doesn't listen, but it reads the retained-storage notice from the ``InfoBar`` message instead of a text block. The checks run with the rest of each scenario, so the QA VM runs them at Text200 and HighContrastText200 as well. They show that the event is raised; they don't show what Narrator says, and an ``InfoBar`` announces through a different UI Automation event that they don't listen for.
+without stale rows until the next Refresh. It then deletes ``smoke-volume`` with a list read that
+fails once, as described above.
+Next it requires **Create volume…** to be off in UI smoke, which PodWin didn't create: the button is disabled, its help
+text and the page text ``VolumesCreateNotice`` give the owner reason, and nothing is dispatched. It then disconnects,
+creates and connects the PodWin session through the session flyout, as a person does, opens the Volumes page and reads
+its list. The fake gives that session the same answers and the same trace names as UI smoke, and the owner is only
+registered once the create flow ran. The Create journey counts from the ``Reads`` and ``Trace`` that the page reports
+at that point, because making the session adds calls that the script doesn't spell out.
+The last part of the journey creates volumes in the PodWin session through **Create volume…**, with ``zz-`` names that sort after
+the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
+puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
+beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that **Review**
+is off, **Review** and **Cancel** lie inside the window with a VHD form open. Cancel is the focused default
+in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the session is
+``PodWin``, and the VHD
+review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
+a guest volume (``zz-guest``) and a 4 GB VHD volume (``zz-vhd``), and requires the success result, one dispatch
+each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on.
+It creates names for the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
+changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the first list
+read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``
+fails the first list read (the failed-refresh warning, which is also checked at 900 x 640, and one **Refresh inventory**
+settles it). Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
+runs the same services on the same fake, in the PodWin session, and pins each of these traces and read counts in the
+script, counted from that baseline. It runs
+alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Create volume review dispatches a volume mutation:
+the ``volume remove`` command and the ``volume create`` commands above, each once.
+Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader turns into speech. A ``TextBlock`` never raises it, so ``LiveText`` raises it for a status line (``docs/accessibility.rst``). A PowerShell script block can't run on the thread that delivers the event, so ``tools\Test-Startup.LiveRegions.ps1`` compiles a small UI Automation listener that records the id and name of each event in the window. A journey starts one listener, shares it between its checks, and stops it in a ``finally``; the journey's own announcement is the proof that this listener hears, so a silent check can't pass with a dead one. Each check waits at most ``-TimeoutSeconds`` for the announcement, then 1.5 seconds more to prove that nothing is announced twice. A check for silence waits that long too, before the next button is pressed, so that pressing quickly can't cancel a line that was about to speak. ``-OwnedSession`` leaves Networks and returns, requires that ``NetworksStatus`` and the other Networks status lines, which still show their old text, announce nothing, and then presses the **Copy ID** of a network endpoint on the same listener and requires one announcement of the copy result from ``NetworksCopyStatus``. After the network Delete and its recovery from a failed refresh, it types a filter while the result is still open, on a second listener, and requires one announcement of the changed count from ``NetworksStatus``, because a filter is no read. ``-Volumes`` reads the list and requires one announcement of the snapshot from ``VolumesInventoryCount``, with the text that is on screen, no result banner being open; it then deletes the volume with a failed refresh and requires that the stale and failed texts of ``VolumesInventoryStatus`` and everything from ``VolumesInventoryCount`` stay silent while the result banner reports the read, before **Refresh inventory** is pressed and after it. The listener then stays for the Create volume part, which has its own checks, and the journey ends with a filter that it types while the result of the last Create is still open; it requires one announcement of the changed count from ``VolumesInventoryCount``, and PodWin is closed while that line waits. ``-DialogGeometry`` opens image details in each theme and requires one announcement of the loaded status from the **Overview** tab, none from the two tabs that are not shown, and none when another tab is shown; it passes only if the status is read whichever of ``ContentDialog.Opened`` and the content's ``Loaded`` event comes first. ``-SandboxDestinations`` requires one announcement of the error for a rejected destination. ``-AgentSandboxes`` doesn't listen, but it reads the retained-storage notice from the ``InfoBar`` message instead of a text block. The checks run with the rest of each scenario, so the QA VM runs them at Text200 and HighContrastText200 as well. They show that the event is raised; they don't show what Narrator says, and an ``InfoBar`` announces through a different UI Automation event that they don't listen for.
 ``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It also requires each card's Kill Switch tag as visible text under the button, and the same tag in the button's description. It scrolls to the tag first, as a person would, then measures the tag and the button together; a gap of less than one physical pixel counts as touching, and a failure names each condition that failed (``TagText``, ``ButtonHelp``, ``TagBounds``, ``TagInView``, ``ButtonBounds`` or ``TagBelowButton``). It never invokes Copy or Kill Switch and requires zero runtime dispatch. It runs alone except with ``-MinimumSize`` or ``-PseudoLocale`` and rejects ``-Maximize``.
 ``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it requires each row's Kill Switch tag as visible text and in the button description, then leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It runs alone and rejects ``-Maximize``.
 ``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness reads the connection card's three configuration actions without invoking them (off, with the reason in their description and the note), declines **Enable MCP for this launch**, and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen and the three configuration actions on with the validity note, and records exactly ``agent:mcp:enable``. It requires the result line to say, once, that a configuration from an earlier launch no longer works, and the notice on the connection card to have its title, a period and that sentence as its accessible name. It then disables the listener and requires the Disabled badge, no client configuration, no notice, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. The clipboard of the NativeSmoke build is a fake that accepts only the synthetic configuration texts, and no journey invokes a configuration action. It runs alone and rejects ``-Maximize``.

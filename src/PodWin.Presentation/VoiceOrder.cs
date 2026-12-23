@@ -100,6 +100,33 @@ public static class VoiceOrder
         announcedSnapshot == snapshot;
 
     /// <summary>
+    /// The status shows what a failure leaves behind: a flow that failed or ended unknown, or a discovery that failed. The
+    /// notice that the operation ends with says these results.
+    /// </summary>
+    public static bool StatusShowsAFailure(SessionStatusInput status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        return status.OwnedFlowFailed || status.OwnedOutcomeUnknown || status.DiscoveryFailed;
+    }
+
+    /// <summary>
+    /// The title-bar status says the state of the PodWin session in a short line, and the setup card says it in full while
+    /// it is on screen. The title bar sits below the card, so it stays silent while the card is shown. A failure that the
+    /// notice says is covered too: the notice is the result banner, so it speaks for the title bar as it speaks for the
+    /// card's line. The notice opens when the operation ends, so a new failure that shows while an operation still runs is
+    /// covered before the notice is open, and one that shows after the notice opened is covered by it. What stays silent
+    /// counts as read, so it is not said again later. Everything else is spoken, such as a step on its way and a success
+    /// that has no notice, also while the card is gone because PodWin is connected or another page is open.
+    /// </summary>
+    /// <param name="setupCardIsShown">The setup card is on screen.</param>
+    /// <param name="failureIsNew">The status shows a failure that the last status did not show.</param>
+    /// <param name="operationRuns">An operation of the shell or of the session runs, so its notice is still to come.</param>
+    /// <param name="noticeSaysFailure">The notice is open as a warning or an error.</param>
+    public static bool TitleBarSessionStatusSpeaks(
+        bool setupCardIsShown, bool failureIsNew, bool operationRuns, bool noticeSaysFailure) =>
+        !setupCardIsShown && !(failureIsNew && (operationRuns || noticeSaysFailure));
+
+    /// <summary>
     /// The footer says how many containers and images the last read found. It stays silent when the page it sits under
     /// already says that read with a line, a transfer or a result, and when a dialog gives the result. Any other dialog
     /// hides the footer, which then waits for the dialog to close.

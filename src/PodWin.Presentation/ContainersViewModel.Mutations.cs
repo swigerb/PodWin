@@ -181,7 +181,6 @@ public sealed partial class ContainersViewModel
         }
 
         ContainerLifecycleItemStatus status;
-        OperationReport? refused = null;
         try
         {
             status = await execute(
@@ -194,16 +193,17 @@ public sealed partial class ContainersViewModel
         catch (Exception exception) when (
             PolicyRefusal.Report(strings, VerbKey(action) + "Failed", exception) is { } refusal)
         {
-            // WSLc refused at its first call, before it ran anything, and it says why.
-            status = ContainerLifecycleItemStatus.NotAttempted;
-            refused = refusal;
+            // WSLc refused at its first call, before it ran anything, and it says why. Like a check that ends a command
+            // first, this changed nothing, and WSLc would refuse the read too, so no list is read again.
+            Outcome.Show(refusal, session);
+            return false;
         }
         catch
         {
             status = ContainerLifecycleItemStatus.Unknown;
         }
 
-        var report = refused ?? MutationReport(action, status, target);
+        var report = MutationReport(action, status, target);
         try
         {
             var refreshed = await ReadInventoryAsync(read, cancellationToken);

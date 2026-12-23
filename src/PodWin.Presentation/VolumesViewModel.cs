@@ -31,6 +31,17 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial bool IsSessionConnected { get; private set; }
 
+    /// <summary>
+    /// The connected session is the one that PodWin created, and it runs now. PodWin creates a volume only there, like a
+    /// network. The window sets it from the owner's state. It is off until it is set, and for every other session.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
+    public partial bool IsOwnedSession { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
@@ -45,6 +56,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -214,7 +229,11 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public void SetSessionConnected(bool connected, RuntimeSession? session = null)
     {
         DeleteStatus = "";
-        connectedSession = connected ? session : null;
+        var next = connected ? session : null;
+        // The window says again which session is the one that PodWin created; any other session starts as not owned.
+        if (next != connectedSession)
+            IsOwnedSession = false;
+        connectedSession = next;
         Outcome.SetConnectedSession(connectedSession);
         if (IsSessionConnected == connected)
             return;
@@ -270,7 +289,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt);
+            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot));
             return snapshot;
         }
         catch
@@ -292,6 +311,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     {
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -310,7 +330,6 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             return false;
 
         VolumeMutationExecutionResult result;
-        OperationReport? refused = null;
         try
         {
             result = await execute(
@@ -320,13 +339,12 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         {
             throw;
         }
-        catch (Exception exception) when (
-            PolicyRefusal.Report(strings, "VolumesDeleteFailed", exception) is { } refusal)
+        catch (CommandNotStartedException stopped)
         {
-            // WSLc refused at its first call, before it ran anything, and it says why.
-            result = new([new(target.Name, VolumeMutationItemStatus.NotAttempted,
-                string.Empty)], WasCanceled: false);
-            refused = refusal;
+            // A check ended it before the command, so nothing was changed and there is no list to read again. A refusal
+            // of WSLc because of policy says so in its own words.
+            Outcome.Show(CommandNotStartedText.Report(strings, "VolumesDeleteFailed", stopped), connectedSession);
+            return false;
         }
         catch
         {
@@ -349,7 +367,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         }
 
         var status = result.Items.Single().Status;
-        OperationReport report = refused ?? status switch
+        Outcome.Show(status switch
         {
             VolumeMutationItemStatus.Succeeded =>
                 new(OperationResult.Succeeded, strings.GetString("VolumesDeleteSucceeded")),
@@ -357,8 +375,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             VolumeMutationItemStatus.NotAttempted => new(OperationResult.NotStarted,
                 strings.GetString("VolumesDeleteFailed"), strings.GetString("OutcomeNothingChanged")),
             _ => OperationReport.Failed(strings, "VolumesDeleteFailed", target.Name)
-        };
-        Outcome.Show(report, plan.Session, refresh);
+        }, plan.Session, refresh);
         return status == VolumeMutationItemStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
     }
 
@@ -445,6 +462,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void Filter()
@@ -543,6 +561,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void UpdateEmptyState()

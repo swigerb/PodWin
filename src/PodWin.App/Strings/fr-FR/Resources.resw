@@ -133,10 +133,10 @@
     <value>Connexion à l'inventaire</value>
   </data>
   <data name="OwnedSessionNoTarget" xml:space="preserve">
-    <value>Aucune session appartenant à PodWin n'est détenue. L'état de la session est inconnu.</value>
+    <value>Aucune session PodWin n'est détenue. L'état de la session est inconnu.</value>
   </data>
   <data name="OwnedSessionStatus" xml:space="preserve">
-    <value>Session appartenant à PodWin : {0} (ID {1}) ; état : {2}.</value>
+    <value>Session PodWin : {0} (ID {1}) ; état : {2}.</value>
   </data>
   <data name="OwnedSessionStateUnknown" xml:space="preserve">
     <value>Inconnu</value>
@@ -154,13 +154,13 @@
     <value>Vérifier l'état de {0} (ID {1}) ?</value>
   </data>
   <data name="OwnedSessionObserveMessage" xml:space="preserve">
-    <value>PodWin vérifiera l'état de cette session exacte appartenant à PodWin. Sa lecture peut démarrer sa VM et consommer des ressources système.</value>
+    <value>PodWin vérifiera l'état de cette session PodWin exacte. Sa lecture peut démarrer sa VM et consommer des ressources système.</value>
   </data>
   <data name="OwnedSessionObserveButton.Content" xml:space="preserve">
     <value>Vérifier l'état</value>
   </data>
   <data name="OwnedSessionObserveButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Vérifier l'état de la session appartenant à PodWin</value>
+    <value>Vérifier l'état de la session PodWin</value>
   </data>
   <data name="OwnedSessionObserveButton.AccessKey" xml:space="preserve">
     <value>H</value>
@@ -175,7 +175,7 @@
     <value>Session indisponible</value>
   </data>
   <data name="OwnedSessionStateNotice" xml:space="preserve">
-    <value>État de session appartenant à PodWin</value>
+    <value>État de la session PodWin</value>
   </data>
   <data name="SessionLaunchFlowReady" xml:space="preserve">
     <value>Chaque action demande d'abord votre confirmation.</value>
@@ -202,7 +202,7 @@
     <value>PodWin n'a pas pu confirmer le résultat. L'état de la session est inconnu.</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
-    <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Si une session est détenue, choisissez Vérifier l'état pour la relire avec votre confirmation. Sinon, redémarrez PodWin et choisissez Reconnecter pour inspecter la session conservée avant de réessayer.</value>
+    <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Si PodWin détient la session, choisissez Vérifier l'état pour la relire avec votre confirmation. Sinon, choisissez Vérifier à nouveau. PodWin ne propose Créer une session de nouveau qu'une fois que cette vérification ne trouve aucune session.</value>
   </data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve">
     <value>WSLc n'a pas pu rendre disponible la machine virtuelle de cette session. PodWin n'a pas pu confirmer l'état de la session. Avant de réessayer, vérifiez que la fonctionnalité Windows Plateforme de machine virtuelle est activée et qu'aucune mise à jour ni aucun redémarrage Windows n'est en attente.</value>
@@ -213,9 +213,9 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>Une autre action de session est déjà en cours.</value>
   </data>
-  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Non qualifié sur ce PC. PodWin ne peut pas créer de session appartenant à PodWin ici ; rien n'a été démarré ni conservé.</value></data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>Non qualifié sur ce PC. PodWin ne peut pas créer de session PodWin ici ; rien n'a été démarré ni conservé.</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
-    <value>Le chemin du profil utilisateur Windows nécessaire au stockage de la session Store conservée n'a pas pu être résolu. PodWin ne peut pas créer ou reconnecter sa session appartenant au Store lors de ce lancement.</value>
+    <value>Le chemin du profil utilisateur Windows nécessaire au stockage de la session Store conservée n'a pas pu être résolu. PodWin ne peut pas créer ou reconnecter la session PodWin lors de ce lancement.</value>
   </data>
   <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve">
     <value>Le chemin {0} existant ne dispose pas de la stratégie d'accès privé requise. Choisissez Réparer l'accès ou ouvrez le guide de l'utilisateur pour les étapes manuelles.</value>
@@ -320,7 +320,7 @@
     <value>Mettre fin à {0} (ID {1}) ?</value>
   </data>
   <data name="SessionLaunchTerminateExplanation" xml:space="preserve">
-    <value>Cela arrête cette session appartenant à PodWin et tous les conteneurs qui y sont exécutés ; les données en mémoire sont perdues. Les disques sont conservés. Aucune autre session n'est affectée, y compris les sessions par défaut et externes.</value>
+    <value>Cela arrête cette session PodWin et tous les conteneurs qui y sont exécutés ; les données en mémoire sont perdues. Les disques sont conservés. Aucune autre session n'est affectée, y compris les sessions par défaut et externes.</value>
   </data>
   <data name="SessionLaunchTerminateConfirm" xml:space="preserve">
     <value>Mettre fin à la session</value>
@@ -329,7 +329,7 @@
     <value>Créer une session</value>
   </data>
   <data name="SessionLaunchCreateButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Créer une session appartenant à PodWin</value>
+    <value>Créer une session PodWin</value>
   </data>
   <data name="SessionLaunchCreateButton.AccessKey" xml:space="preserve">
     <value>M</value>
@@ -338,7 +338,7 @@
     <value>Reconnecter</value>
   </data>
   <data name="SessionLaunchReconnectButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Se reconnecter à la session conservée appartenant à PodWin</value>
+    <value>Se reconnecter à la session PodWin conservée</value>
   </data>
   <data name="SessionLaunchReconnectButton.AccessKey" xml:space="preserve">
     <value>F</value>
@@ -347,7 +347,7 @@
     <value>Mettre fin</value>
   </data>
   <data name="SessionLaunchTerminateButton.AutomationProperties.Name" xml:space="preserve">
-    <value>Mettre fin à la session appartenant à PodWin</value>
+    <value>Mettre fin à la session PodWin</value>
   </data>
   <data name="SessionLaunchTerminateButton.AccessKey" xml:space="preserve">
     <value>Y</value>
@@ -503,7 +503,7 @@
     <value>Journaux des conteneurs</value>
   </data>
   <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve">
-    <value>Extraction d'images dans la session appartenant à PodWin</value>
+    <value>Extraction d'images dans la session PodWin</value>
   </data>
   <data name="EnvironmentCapabilityActionContainers" xml:space="preserve">
     <value>Actions ordinaires sur les conteneurs</value>
@@ -539,7 +539,7 @@
     <value>Cette action n'est pas proposée par le canal de distribution actuel.</value>
   </data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
-    <value>Connectez-vous d'abord à une session appartenant à PodWin et confirmez qu'elle est en cours d'exécution.</value>
+    <value>Connectez-vous d'abord à une session PodWin et confirmez qu'elle est en cours d'exécution.</value>
   </data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Exécution Compose indisponible</value>
@@ -680,6 +680,159 @@
   </data>
   <data name="VolumesDeleteFailed" xml:space="preserve">
     <value>Volume non supprimé</value>
+  </data>
+  <data name="VolumesCreate.Content" xml:space="preserve">
+    <value>Créer un volume…</value>
+  </data>
+  <data name="VolumesCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un volume</value>
+  </data>
+  <data name="VolumesCreate.AccessKey" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="VolumesCreateUnavailableList" xml:space="preserve">
+    <value>Lisez d'abord l'inventaire des volumes pour que PodWin puisse vérifier le nom.</value>
+  </data>
+  <data name="VolumesCreateUnavailableVersion" xml:space="preserve">
+    <value>La création de volumes nécessite WSLc 3.1.0 ou version ultérieure.</value>
+  </data>
+  <data name="VolumesCreateUnavailableCapability" xml:space="preserve">
+    <value>La création n'est pas disponible pour l'appareil actuel ou les capacités WSLc actuelles.</value>
+  </data>
+  <data name="VolumesCreateUnavailableOwner" xml:space="preserve">
+    <value>La création d'un volume nécessite une session en cours d'exécution créée par PodWin. Créez-la ou connectez-vous à elle dans les contrôles de session.</value>
+  </data>
+  <data name="VolumeCreateDialog.Title" xml:space="preserve">
+    <value>Créer un volume</value>
+  </data>
+  <data name="VolumeCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="VolumeCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="VolumeCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un volume</value>
+  </data>
+  <data name="VolumeCreateName.Header" xml:space="preserve">
+    <value>Nom du volume</value>
+  </data>
+  <data name="VolumeCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Nom du volume</value>
+  </data>
+  <data name="VolumeCreateNameHelp.Text" xml:space="preserve">
+    <value>Lettres, chiffres, traits de soulignement (_), points (.) et tirets (-). Commencez par une lettre ou un chiffre.</value>
+  </data>
+  <data name="VolumeCreateType.Header" xml:space="preserve">
+    <value>Type de volume</value>
+  </data>
+  <data name="VolumeCreateType.AutomationProperties.Name" xml:space="preserve">
+    <value>Type de volume</value>
+  </data>
+  <data name="VolumeCreateTypeGuest.Content" xml:space="preserve">
+    <value>Guest (recommandé)</value>
+  </data>
+  <data name="VolumeCreateTypeVhd.Content" xml:space="preserve">
+    <value>VHD (disque virtuel distinct)</value>
+  </data>
+  <data name="VolumeCreateTypeGuestExplanation" xml:space="preserve">
+    <value>Les données restent dans le disque de la session.</value>
+  </data>
+  <data name="VolumeCreateTypeVhdExplanation" xml:space="preserve">
+    <value>Un disque virtuel distinct sur ce PC, avec une taille maximale fixe.</value>
+  </data>
+  <data name="VolumeCreateSize.Header" xml:space="preserve">
+    <value>Taille maximale (GB)</value>
+  </data>
+  <data name="VolumeCreateSize.AutomationProperties.Name" xml:space="preserve">
+    <value>Taille maximale (GB), de 1 à 1 024</value>
+  </data>
+  <data name="VolumeCreateErrorNameRequired" xml:space="preserve">
+    <value>Saisissez un nom de volume.</value>
+  </data>
+  <data name="VolumeCreateErrorNameTooLong" xml:space="preserve">
+    <value>Utilisez 255 caractères au maximum.</value>
+  </data>
+  <data name="VolumeCreateErrorNameInvalid" xml:space="preserve">
+    <value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement les lettres a à z et A à Z, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value>
+  </data>
+  <data name="VolumeCreateErrorNameExists" xml:space="preserve">
+    <value>Un volume nommé {0} existe déjà. Choisissez un autre nom.</value>
+  </data>
+  <data name="VolumeCreateErrorNameExistsCase" xml:space="preserve">
+    <value>Un volume portant ce nom, avec une autre casse, existe déjà. Choisissez un autre nom.</value>
+  </data>
+  <data name="VolumeCreateErrorSize" xml:space="preserve">
+    <value>Saisissez un nombre entier de 1 à 1 024.</value>
+  </data>
+  <data name="VolumeCreateErrorGeneric" xml:space="preserve">
+    <value>Vérifiez ce paramètre, puis réessayez.</value>
+  </data>
+  <data name="VolumesCreateConsentTitle" xml:space="preserve">
+    <value>Créer le volume {0} ?</value>
+  </data>
+  <data name="VolumesCreateFieldVolume" xml:space="preserve">
+    <value>Nom du volume</value>
+  </data>
+  <data name="VolumesCreateFieldType" xml:space="preserve">
+    <value>Type de volume</value>
+  </data>
+  <data name="VolumesCreateFieldSize" xml:space="preserve">
+    <value>Taille maximale</value>
+  </data>
+  <data name="VolumesCreateFieldFree" xml:space="preserve">
+    <value>Espace libre sur le lecteur de la session</value>
+  </data>
+  <data name="VolumesCreateTypeGuest" xml:space="preserve">
+    <value>Volume guest</value>
+  </data>
+  <data name="VolumesCreateTypeVhd" xml:space="preserve">
+    <value>Volume VHD</value>
+  </data>
+  <data name="VolumesCreateSizeFormat" xml:space="preserve">
+    <value>{0:N0} GB ({1:N0} octets)</value>
+  </data>
+  <data name="VolumesCreateFreeUnknown" xml:space="preserve">
+    <value>Inconnu</value>
+  </data>
+  <data name="VolumesCreateExplanationGuest" xml:space="preserve">
+    <value>WSLc crée le volume dans le disque de la session.</value>
+  </data>
+  <data name="VolumesCreateExplanationVhd" xml:space="preserve">
+    <value>WSLc crée un disque virtuel distinct sur ce PC. Il peut atteindre la taille maximale.</value>
+  </data>
+  <data name="VolumesCreateExplanationVhdLarge" xml:space="preserve">
+    <value>La taille maximale dépasse l'espace libre sur le lecteur de la session.</value>
+  </data>
+  <data name="VolumesCreateConfirm" xml:space="preserve">
+    <value>Créer le volume</value>
+  </data>
+  <data name="VolumesCreateSucceeded" xml:space="preserve">
+    <value>Volume {0} créé</value>
+  </data>
+  <data name="VolumesCreateFailed" xml:space="preserve">
+    <value>Volume non créé</value>
+  </data>
+  <data name="VolumesCreateExistsDetail" xml:space="preserve">
+    <value>Un volume nommé {0} existe déjà. PodWin n'a rien modifié.</value>
+  </data>
+  <data name="VolumesCreateExistsCaseDetail" xml:space="preserve">
+    <value>Un volume portant ce nom, avec une autre casse, existe déjà. PodWin n'a rien modifié.</value>
+  </data>
+  <data name="VolumesCreateNotListedTitle" xml:space="preserve">
+    <value>Volume {0} créé. La liste ne l'affiche pas encore.</value>
+    <comment>Banner title when WSLc created the volume but the list that PodWin read afterwards doesn't show it. {0} is the volume name.</comment>
+  </data>
+  <data name="VolumesCreateUnknownFound" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste l'affiche.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste ne l'affiche pas.</value>
+    <comment>{0} is the volume name. The list was read after the result was unknown.</comment>
+  </data>
+  <data name="VolumesCreateNotStartedDetail" xml:space="preserve">
+    <value>La liste des volumes n'est pas à jour. Rien n'a été modifié.</value>
   </data>
   <data name="VolumesNotConnected" xml:space="preserve">
     <value>Non connecté. L'inventaire des volumes est inconnu.</value>
@@ -1013,7 +1166,7 @@
     <value>Configurer PodWin</value>
   </data>
   <data name="FirstRunSetupIntro.Text" xml:space="preserve">
-    <value>Terminez ces étapes pour obtenir une session fonctionnelle appartenant à PodWin.</value>
+    <value>Terminez ces étapes pour obtenir une session PodWin fonctionnelle.</value>
   </data>
   <data name="FirstRunSetupGuide.Content" xml:space="preserve">
     <value>Lire le guide de configuration</value>
@@ -1067,7 +1220,7 @@
     <value>PodWin n'a pas pu vérifier le stockage de session privé. Vérifiez à nouveau la session.</value>
   </data>
   <data name="FirstRunSessionCreate" xml:space="preserve">
-    <value>Choisissez un nom et des ressources, puis vérifiez le consentement.</value>
+    <value>PodWin va créer une session privée pour vos conteneurs, la démarrer et s'y connecter. Vous choisissez d'abord son nom et sa taille.</value>
   </data>
   <data name="FirstRunSessionChecking" xml:space="preserve">
     <value>Recherche d'une session PodWin conservée...</value>
@@ -1076,13 +1229,13 @@
     <value>PodWin n'a pas pu rechercher une session PodWin conservée.</value>
   </data>
   <data name="FirstRunSessionRetained" xml:space="preserve">
-    <value>Une session PodWin conservée est disponible.</value>
+    <value>PodWin a conservé votre session de la dernière fois. Elle peut être rouverte.</value>
   </data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve">
     <value>Un dossier de session privé vide bloque la configuration. Supprimez-le avant de créer la session.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>Les données de session conservées nécessitent une attention manuelle.</value>
+    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>L'action de session confirmée est en cours.</value>
@@ -1091,7 +1244,7 @@
     <value>En attente de votre confirmation.</value>
   </data>
   <data name="FirstRunSessionStarted" xml:space="preserve">
-    <value>Votre session PodWin a démarré. Vérifiez son état pour continuer.</value>
+    <value>PodWin détient votre session. Vérifiez qu'elle s'exécute, puis connectez-vous.</value>
   </data>
   <data name="FirstRunSessionRunning" xml:space="preserve">
     <value>Votre session PodWin est en cours d'exécution. Connectez-vous pour gérer ses conteneurs.</value>
@@ -1126,14 +1279,185 @@
   <data name="FirstRunActionReconnect" xml:space="preserve">
     <value>Reconnecter</value>
   </data>
-  <data name="FirstRunActionCheckState" xml:space="preserve">
-    <value>Vérifier l'état</value>
-  </data>
   <data name="FirstRunActionConnect" xml:space="preserve">
     <value>Connecter</value>
   </data>
   <data name="FirstRunActionGuide" xml:space="preserve">
     <value>Lire le guide</value>
+  </data>
+  <data name="FirstRunActionCheckAndConnect" xml:space="preserve">
+    <value>Vérifier et connecter</value>
+  </data>
+  <data name="FirstRunSessionStep1" xml:space="preserve">
+    <value>Étape 1 sur 3 : démarrage de votre session PodWin.</value>
+  </data>
+  <data name="FirstRunSessionStep2" xml:space="preserve">
+    <value>Étape 2 sur 3 : vérification que votre session PodWin s'exécute.</value>
+  </data>
+  <data name="FirstRunSessionStep3" xml:space="preserve">
+    <value>Étape 3 sur 3 : lecture de ses conteneurs, images et volumes.</value>
+  </data>
+  <data name="FirstRunSessionVerifyFailed" xml:space="preserve">
+    <value>Échec de l'étape 2 sur 3 : PodWin n'a pas pu confirmer que la session s'exécute. PodWin conserve la session.</value>
+  </data>
+  <data name="FirstRunSessionReadFailed" xml:space="preserve">
+    <value>Échec de l'étape 3 sur 3 : PodWin n'a pas pu lire la session. Elle s'exécute et PodWin la conserve.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknown" xml:space="preserve">
+    <value>PodWin ne peut pas dire si une session a été créée. Vérifiez à nouveau avant de faire autre chose.</value>
+  </data>
+  <data name="SessionNameInUse" xml:space="preserve">
+    <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. Fermez ce programme, puis choisissez Vérifier à nouveau.</value>
+  </data>
+  <data name="SessionNameInUseHeld" xml:space="preserve">
+    <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. PodWin détient encore cette tentative. Fermez ce programme, fermez PodWin, puis rouvrez PodWin.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
+    <value>PodWin ne peut pas dire si une session a été créée, et il détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownReopen" xml:space="preserve">
+    <value>PodWin ne peut pas dire si la session a été ouverte. Vérifiez à nouveau avant de faire autre chose.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownReopenHeld" xml:space="preserve">
+    <value>PodWin ne peut pas dire si la session a été ouverte, et il détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve">
+    <value>PodWin détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
+    <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Tant que PodWin détient cette tentative, Vérifier à nouveau ne peut pas savoir ce qu'elle a laissé. Quand vous rouvrez PodWin, il vérifie ce qui a été conservé.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin détient encore une tentative de la créer. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeldReopen" xml:space="preserve">
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin détient encore une tentative de l'ouvrir. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionCheckDone" xml:space="preserve">
+    <value>Vérifié à nouveau.</value>
+  </data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve">
+    <value>Vérifié à nouveau. Rien n'a changé.</value>
+  </data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve">
+    <value>Vérifié à nouveau, mais PodWin n'a pas pu tout lire.</value>
+  </data>
+  <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
+    <value>Vérifier et connecter {0} (ID {1}) ?</value>
+  </data>
+  <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve">
+    <value>PodWin va, dans l'ordre :
+1. vérifier que la session PodWin exacte s'exécute, ce qui peut démarrer sa VM ;
+2. lire son inventaire de conteneurs, d'images et de volumes.
+Cela utilise du processeur et de la mémoire sur ce PC. La session par défaut et les sessions externes ne sont pas utilisées. Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
+  </data>
+  <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
+    <value>Vérifier et connecter</value>
+  </data>
+  <data name="SessionSwitchActionText" xml:space="preserve">
+    <value>Passer à la session PodWin</value>
+  </data>
+  <data name="SessionSwitchActionName" xml:space="preserve">
+    <value>Passer à la session PodWin</value>
+  </data>
+  <data name="SessionSwitchButton.Content" xml:space="preserve">
+    <value>Passer à la session PodWin</value>
+  </data>
+  <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Passer à la session PodWin</value>
+  </data>
+  <data name="SessionSwitchOpenControlsText" xml:space="preserve">
+    <value>Ouvrir les contrôles de session</value>
+  </data>
+  <data name="SessionSwitchOpenControlsName" xml:space="preserve">
+    <value>Ouvrir les contrôles de session dans la barre de titre</value>
+  </data>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve">
+    <value>La session connectée appartient à un autre programme ; elle est donc en lecture seule. Extraire, Charger et Exécuter nécessitent la session PodWin.</value>
+  </data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer que sa session est en cours d'exécution. Extraire, Charger et Exécuter nécessitent une session PodWin en cours d'exécution.</value>
+  </data>
+  <data name="SessionNeedWorking" xml:space="preserve">
+    <value>PodWin travaille sur sa session. Extraire, Charger et Exécuter seront de nouveau disponibles quand il aura terminé.</value>
+  </data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve">
+    <value>Chargement indisponible</value>
+  </data>
+  <data name="SessionNeedRunTitle" xml:space="preserve">
+    <value>Exécution indisponible</value>
+  </data>
+  <data name="SessionSwitchTitle" xml:space="preserve">
+    <value>Passer à la session PodWin ?</value>
+  </data>
+  <data name="SessionSwitchConfirm" xml:space="preserve">
+    <value>Passer</value>
+  </data>
+  <data name="SessionSwitchLead" xml:space="preserve">
+    <value>PodWin va fermer sa connexion à {0}, puis se connecter à la session PodWin. {0} continue de s'exécuter avec ses conteneurs. PodWin ne l'arrête pas et ne la modifie pas. Vous restez connecté à {0} jusqu'à ce que la session PodWin s'exécute.</value>
+  </data>
+  <data name="SessionSwitchCheckExplanation" xml:space="preserve">
+    <value>PodWin détient la session PodWin, mais rien ne prouve qu'elle s'exécute. PodWin va, dans l'ordre :
+1. vérifier que la session PodWin exacte s'exécute, ce qui peut démarrer sa VM et utiliser du processeur et de la mémoire ;
+2. lire son inventaire de conteneurs, d'images et de volumes.
+Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape échoue, PodWin arrête la séquence et vous restez connecté.</value>
+  </data>
+  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
+    <value>La session PodWin s'exécute déjà. PodWin va lire son inventaire de conteneurs, d'images et de volumes. WSLc peut démarrer sa VM et consommer des ressources système. Aucun conteneur ne sera créé, démarré, arrêté ou supprimé.</value>
+  </data>
+  <data name="SessionSwitchFieldConnection" xml:space="preserve">
+    <value>Connexion qui se ferme</value>
+  </data>
+  <data name="SessionSwitchFieldConnectionId" xml:space="preserve">
+    <value>ID de la connexion</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSession" xml:space="preserve">
+    <value>Session PodWin</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve">
+    <value>ID de la session PodWin</value>
+  </data>
+  <data name="SessionSwitchFailedTitle" xml:space="preserve">
+    <value>Impossible de passer à la session PodWin</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
+    <value>{0} Vous êtes toujours connecté à {1}.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve">
+    <value>{0} PodWin n'est connecté à aucune session pour le moment.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve">
+    <value>{0} PodWin est maintenant connecté à {1}.</value>
+  </data>
+  <data name="SessionSwitchConnectionChanged" xml:space="preserve">
+    <value>La connexion a changé pendant que PodWin préparait la session PodWin ; il n'a donc pas changé de session.</value>
+  </data>
+  <data name="SessionSwitchStoppedTitle" xml:space="preserve">
+    <value>Rien n'a été changé</value>
+  </data>
+  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve">
+    <value>Le passage à la session PodWin n'est pas disponible pour le moment ; PodWin n'a rien modifié. Ouvrez les contrôles de session dans la barre de titre pour voir la suite.</value>
+  </data>
+  <data name="SessionSwitchChangedMessage" xml:space="preserve">
+    <value>La connexion ou la session PodWin a changé pendant votre vérification ; PodWin s'est donc arrêté avant de modifier quoi que ce soit. Ouvrez les contrôles de session dans la barre de titre pour voir ce qui est proposé maintenant.</value>
+  </data>
+  <data name="SessionSwitchClosedTitle" xml:space="preserve">
+    <value>Connexion à {0} fermée</value>
+  </data>
+  <data name="SessionSwitchClosedMessage" xml:space="preserve">
+    <value>PodWin a fermé sa connexion à {0}, puis n'a pas pu se connecter à la session PodWin. {0} n'a pas été arrêtée et continue de s'exécuter. {1} Choisissez Connecter pour réessayer avec la session PodWin.</value>
+  </data>
+  <data name="SessionSwitchConnectAction.Content" xml:space="preserve">
+    <value>Connecter</value>
+  </data>
+  <data name="SessionSwitchConnectAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Se connecter à la session PodWin</value>
+  </data>
+  <data name="SessionPickerPodWinItem" xml:space="preserve">
+    <value>Session PodWin ({0})</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalCheck" xml:space="preserve">
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin doit d'abord vérifier si elle existe. Déconnectez-vous, puis choisissez Vérifier à nouveau.</value>
   </data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve">
     <value>Palette de commandes</value>
@@ -1591,6 +1915,12 @@
   <data name="ShellUpdateBusyMessage" xml:space="preserve">
     <value>Terminez ou annulez l'action de mise à jour avant d'utiliser WSLc.</value>
   </data>
+  <data name="ShellBusyTitle" xml:space="preserve">
+    <value>PodWin est occupé</value>
+  </data>
+  <data name="ShellBusyMessage" xml:space="preserve">
+    <value>Une autre opération est en cours ; PodWin n'a donc rien modifié. Réessayez quand elle sera terminée.</value>
+  </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
     <value>Dernier instantané connu : {0:g}. La dernière actualisation a échoué.</value>
   </data>
@@ -1634,7 +1964,7 @@
     <value>Observer les événements de la session</value>
   </data>
   <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve">
-    <value>Observer les événements de la session exacte appartenant à PodWin</value>
+    <value>Observer les événements de la session PodWin exacte</value>
   </data>
   <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve">
     <value>Démarrer l’observation</value>
@@ -1643,7 +1973,7 @@
     <value>Observer les événements de la session : {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>Le démarrage autorise l’observation des événements futurs de cette session exacte appartenant à PodWin et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles.</value>
+    <value>Le démarrage autorise l’observation des événements futurs de cette session PodWin exacte et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles.</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>Session</value>
@@ -1754,16 +2084,16 @@
     <value>{0}. {1}</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve">
-    <value>Les réseaux et l'extraction d'images nécessitent une session appartenant à PodWin. Déconnectez-vous, puis choisissez Créer une session.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la créera quand vous passerez à cette session.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve">
-    <value>Les réseaux et l'extraction d'images nécessitent une session appartenant à PodWin. Déconnectez-vous, puis choisissez Reconnecter.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin la rouvrira quand vous passerez à cette session.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve">
-    <value>Les réseaux et l'extraction d'images nécessitent une session appartenant à PodWin. PodWin ne peut pas réutiliser sa session conservée. Déconnectez-vous pour voir comment résoudre ce problème.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin ne peut pas réutiliser sa session conservée. Déconnectez-vous pour voir comment résoudre ce problème.</value>
   </data>
   <data name="SessionFlyoutGuidanceOwned" xml:space="preserve">
-    <value>Pour les réseaux, choisissez Vérifier l'état afin de confirmer que la session PodWin est en cours d'exécution. L'extraction d'image nécessite aussi une connexion à cette session : sélectionnez-la dans la liste, puis choisissez Changer de session.</value>
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. Passez à cette session. Cette connexion continue de s'exécuter.</value>
   </data>
   <data name="ShellDisconnectButton.Content" xml:space="preserve">
     <value>Déconnecter</value>
@@ -1829,7 +2159,7 @@
     <value>Arrêt en cours…</value>
   </data>
   <data name="ShellSessionStatusOwnedAttention" xml:space="preserve">
-    <value>{0}. La session appartenant à PodWin nécessite votre attention ; consultez le panneau de session.</value>
+    <value>{0}. La session PodWin nécessite votre attention ; consultez le panneau de session.</value>
   </data>
   <data name="ShellNotConnectedMessage" xml:space="preserve">
     <value>Choisissez Connecter pour lire la session sélectionnée. La connexion peut activer sa VM.</value>
@@ -1856,7 +2186,7 @@
     <value>Ferme maintenant PodWin, applique la mise à jour téléchargée et redémarre PodWin.</value>
   </data>
   <data name="ShellUpdateRestartSummaryOwned" xml:space="preserve">
-    <value>Ferme PodWin, met fin à sa session « {0} » appartenant à PodWin, applique la mise à jour et redémarre PodWin.</value>
+    <value>Ferme PodWin, met fin à sa session PodWin « {0} », applique la mise à jour et redémarre PodWin.</value>
   </data>
   <data name="DistributionConsentChannelLabel" xml:space="preserve">
     <value>Canal</value>
@@ -1865,10 +2195,10 @@
     <value>Impact</value>
   </data>
   <data name="ShellUpdateRestartNoOwned" xml:space="preserve">
-    <value>Aucune session appartenant à PodWin n'est détenue. Les sessions WSLc externes ne seront pas arrêtées.</value>
+    <value>Aucune session PodWin n'est détenue. Les sessions WSLc externes ne seront pas arrêtées.</value>
   </data>
   <data name="ShellUpdateRestartOwned" xml:space="preserve">
-    <value>La session « {0} » appartenant à PodWin (ID {1}) et ses charges de travail seront arrêtées avant la fermeture. Les disques sont conservés. Les sessions externes ne seront pas arrêtées.</value>
+    <value>La session PodWin « {0} » (ID {1}) et ses charges de travail seront arrêtées avant la fermeture. Les disques sont conservés. Les sessions externes ne seront pas arrêtées.</value>
   </data>
   <data name="ShellUpdateRestartTitle" xml:space="preserve">
     <value>Redémarrer et appliquer PodWin {0} ?</value>
@@ -1895,10 +2225,10 @@
     <value>Inspectez les images dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionVolumes" xml:space="preserve">
-    <value>Parcourez l'inventaire et les détails des volumes, et supprimez les volumes inutilisés dans la session connectée.</value>
+    <value>Parcourez l'inventaire et les détails des volumes, créez des volumes et supprimez les volumes inutilisés dans la session connectée.</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>Inspectez les réseaux dans une session appartenant à PodWin.</value>
+    <value>Inspectez et créez des réseaux, supprimez ceux qui sont inutilisés et connectez-y des conteneurs, dans la session PodWin.</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>Consultez la prise en charge des fichiers Compose de PodWin.</value>
@@ -2904,7 +3234,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer sa propre session, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session PodWin exacte après le consentement. Il s’agit d’un seul instantané sans statistiques en direct, actualisation automatique ou streaming ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer la session PodWin, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versions WSLc absentes, mal formées ou anciennes</value>
@@ -3340,7 +3670,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Lire l'utilisation des ressources</value>
   </data>
   <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve">
-    <value>Lire l'utilisation des ressources pour la session appartenant à PodWin</value>
+    <value>Lire l'utilisation des ressources pour la session PodWin</value>
   </data>
   <data name="ResourceUsageNotRead" xml:space="preserve">
     <value>L'utilisation des ressources n'a pas été lue.</value>
@@ -3376,13 +3706,13 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>L'utilisation des ressources n'est pas disponible pour la session actuelle.</value>
   </data>
   <data name="ResourceUsageDisconnected" xml:space="preserve">
-    <value>Connectez-vous à la session appartenant à PodWin en cours d'exécution avant de lire l'utilisation des ressources.</value>
+    <value>Connectez-vous à la session PodWin en cours d'exécution avant de lire l'utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageExternal" xml:space="preserve">
-    <value>L'utilisation des ressources est disponible uniquement pour la session appartenant à PodWin connectée, pas pour une session externe.</value>
+    <value>L'utilisation des ressources est disponible uniquement pour la session PodWin connectée, pas pour une session externe.</value>
   </data>
   <data name="ResourceUsageOwnerNotRunning" xml:space="preserve">
-    <value>La session appartenant à PodWin doit être confirmée comme étant en cours d'exécution avant de pouvoir lire l'utilisation des ressources.</value>
+    <value>La session PodWin doit être confirmée comme étant en cours d'exécution avant de pouvoir lire l'utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageUnsupported" xml:space="preserve">
     <value>Ce client WSLc ne prend pas en charge la lecture qualifiée de l'utilisation des ressources.</value>
@@ -3397,7 +3727,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>ID de session</value>
   </data>
   <data name="ResourceUsageConsentExplanation" xml:space="preserve">
-    <value>PodWin prendra un instantané limité du CPU et de la mémoire des conteneurs en cours d'exécution dans cette session exacte appartenant à PodWin. Il n'activera pas la surveillance et ne réalisera aucun sondage automatique.</value>
+    <value>PodWin prendra un instantané limité du CPU et de la mémoire des conteneurs en cours d'exécution dans cette session PodWin exacte. Il n'activera pas la surveillance et ne réalisera aucun sondage automatique.</value>
   </data>
   <data name="ResourceUsageConsentConfirm" xml:space="preserve">
     <value>Lire l'instantané</value>
@@ -3412,7 +3742,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Instantané obsolète</value>
   </data>
   <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
-    <value>Les valeurs précédentes ne sont pas à jour. Pour actualiser, une nouvelle confirmation est nécessaire pour la session exacte appartenant à PodWin.</value>
+    <value>Les valeurs précédentes ne sont pas à jour. Pour actualiser, une nouvelle confirmation est nécessaire pour la session PodWin exacte.</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
     <value>Conteneur</value>
@@ -4093,7 +4423,7 @@ Réseaux : {11}</value>
     <value>Étiquetage local indisponible</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>L'étiquetage nécessite la session active appartenant actuellement à PodWin et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
+    <value>L'étiquetage nécessite la session PodWin actuellement en cours d'exécution et un adaptateur qualifié. Le chemin d'étiquetage WSLc de production n'est pas qualifié.</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ID de l'image source</value>
@@ -4514,7 +4844,7 @@ Ports : {5}</value>
     <value>Référence d'image à extraire</value>
   </data>
   <data name="ImagePullReference.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Ensuite, vous confirmerez l'image et la session appartenant à PodWin. Aucun téléchargement n'a lieu avant votre confirmation.</value>
+    <value>Ensuite, vous confirmerez l'image et la session PodWin. Aucun téléchargement n'a lieu avant votre confirmation.</value>
   </data>
       <data name="ImagePullDialog.Title" xml:space="preserve">
     <value>Extraire une image</value>
@@ -4527,17 +4857,14 @@ Ports : {5}</value>
     <value>Annuler</value>
   </data>
   <data name="ImagePullSignpost.Text" xml:space="preserve">
-    <value>Ensuite, vous confirmerez l'image et la session appartenant à PodWin. Aucun téléchargement n'a lieu avant votre confirmation.</value>
+    <value>Ensuite, vous confirmerez l'image et la session PodWin. Aucun téléchargement n'a lieu avant votre confirmation.</value>
   </data>
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve">
     <value>Extraction indisponible</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>L'extraction nécessite un environnement appartenant à PodWin, confirmé et en cours d'exécution. La connexion à une session externe n'accorde pas la propriété.</value>
-  </data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
-    <value>Extraction indisponible</value>
+  <data name="ImagePullUnavailableName" xml:space="preserve">
+    <value>Extraction indisponible. {0}</value>
   </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>Entrez un référentiel avec une balise ou un condensat sha256 facultatif, sans schéma d'URL ni informations d'identification.</value>
@@ -4555,10 +4882,13 @@ Ports : {5}</value>
     <value>Extraction de l'image en cours</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>L'extraction nécessite un environnement appartenant à PodWin dont l'exécution est confirmée. L'extraction reste désactivée jusqu'à ce qu'une action Vérifier l'état autorisée le confirme. La connexion à une session externe n'accorde pas la propriété. L'extraction ne créera ni ne démarrera jamais un environnement.</value>
+    <value>L'extraction nécessite la session PodWin, connectée et en cours d'exécution. L'extraction ne crée ni ne démarre jamais de session.</value>
+  </data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve">
+    <value>PodWin est occupé par une autre opération. L'extraction sera de nouveau disponible quand elle sera terminée.</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
-    <value>L'extraction nécessite une session appartenant à PodWin confirmée.</value>
+    <value>L'extraction nécessite une session PodWin confirmée.</value>
   </data>
   <data name="ImagePullConfirmationTitle" xml:space="preserve">
     <value>Extraire cette image ?</value>
@@ -5066,7 +5396,7 @@ Ports : {5}</value>
     <value>Lire les réseaux</value>
   </data>
   <data name="NetworksRead.AutomationProperties.Name" xml:space="preserve">
-    <value>Lire les réseaux de la session appartenant à PodWin</value>
+    <value>Lire les réseaux de la session PodWin</value>
   </data>
   <data name="NetworksRead.AccessKey" xml:space="preserve">
     <value>R</value>
@@ -5120,7 +5450,7 @@ Ports : {5}</value>
     <value>Actions</value>
   </data>
   <data name="NetworksList.AutomationProperties.Name" xml:space="preserve">
-    <value>Réseaux observés de la session appartenant à PodWin et points de terminaison connectés</value>
+    <value>Réseaux observés de la session PodWin et points de terminaison connectés</value>
   </data>
   <data name="NetworksEndpointsHelp" xml:space="preserve">
     <value>Nombre de points de terminaison observés lors de cette lecture uniquement. Les points de terminaison connectés et les références qui n'ont pas été observés restent inconnus.</value>
@@ -5225,8 +5555,457 @@ Ports : {5}</value>
   <data name="NetworksDeleteFailed" xml:space="preserve">
     <value>Réseau non supprimé</value>
   </data>
+  <data name="NetworksCreate.Content" xml:space="preserve">
+    <value>Créer un réseau…</value>
+  </data>
+  <data name="NetworksCreate.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworksCreate.AccessKey" xml:space="preserve">
+    <value>K</value>
+  </data>
+  <data name="NetworksCreateUnavailableList" xml:space="preserve">
+    <value>Lisez d'abord les réseaux pour que PodWin puisse vérifier le nom.</value>
+  </data>
+  <data name="NetworksCreateUnavailableVersion" xml:space="preserve">
+    <value>La création de réseaux nécessite WSLc 3.1.0 ou version ultérieure.</value>
+  </data>
+  <data name="NetworksCreateUnavailableCapability" xml:space="preserve">
+    <value>La création n'est pas disponible pour l'appareil actuel ou les capacités WSLc actuelles.</value>
+  </data>
+  <data name="NetworksCreateUnavailableOwner" xml:space="preserve">
+    <value>La création d'un réseau nécessite une session en cours d'exécution créée par PodWin.</value>
+  </data>
+  <data name="NetworksCreateUnavailableDisconnected" xml:space="preserve">
+    <value>Connectez-vous à la session exacte avant de créer un réseau.</value>
+  </data>
+  <data name="NetworkCreateDialog.Title" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworkCreateDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="NetworkCreateDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="NetworkCreateDialog.AutomationProperties.Name" xml:space="preserve">
+    <value>Créer un réseau</value>
+  </data>
+  <data name="NetworkCreateName.Header" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="NetworkCreateName.AutomationProperties.Name" xml:space="preserve">
+    <value>Nom du réseau</value>
+  </data>
+  <data name="NetworkCreateNameHelp.Text" xml:space="preserve">
+    <value>Lettres, chiffres, traits de soulignement (_), points (.) et tirets (-). Commencez par une lettre ou un chiffre.</value>
+  </data>
+  <data name="NetworkCreateDriver.Text" xml:space="preserve">
+    <value>Pilote : bridge</value>
+  </data>
+  <data name="NetworkCreateDriverHelp.Text" xml:space="preserve">
+    <value>Bridge est le seul pilote que WSLc accepte pour les nouveaux réseaux.</value>
+  </data>
+  <data name="NetworkCreateAdvanced.Header" xml:space="preserve">
+    <value>Paramètres avancés</value>
+  </data>
+  <data name="NetworkCreateAdvanced.AutomationProperties.Name" xml:space="preserve">
+    <value>Paramètres avancés</value>
+  </data>
+  <data name="NetworkCreateInternal.Content" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworkCreateInternal.AutomationProperties.Name" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworkCreateInternalHelp.Text" xml:space="preserve">
+    <value>Les conteneurs d'un réseau interne ne peuvent pas atteindre les autres réseaux.</value>
+  </data>
+  <data name="NetworkCreateSubnet.Header" xml:space="preserve">
+    <value>Sous-réseau (facultatif)</value>
+  </data>
+  <data name="NetworkCreateSubnet.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.0/24</value>
+  </data>
+  <data name="NetworkCreateSubnet.AutomationProperties.Name" xml:space="preserve">
+    <value>Sous-réseau (facultatif)</value>
+  </data>
+  <data name="NetworkCreateSubnetHelp.Text" xml:space="preserve">
+    <value>Un sous-réseau IPv4 ou IPv6 sous la forme adresse et longueur de préfixe, sans bits d'hôte à 1.</value>
+  </data>
+  <data name="NetworkCreateGateway.Header" xml:space="preserve">
+    <value>Passerelle (facultative)</value>
+  </data>
+  <data name="NetworkCreateGateway.PlaceholderText" xml:space="preserve">
+    <value>10.20.0.1</value>
+  </data>
+  <data name="NetworkCreateGateway.AutomationProperties.Name" xml:space="preserve">
+    <value>Passerelle (facultative)</value>
+  </data>
+  <data name="NetworkCreateGatewayHelp.Text" xml:space="preserve">
+    <value>Une adresse dans le sous-réseau. Une passerelle nécessite un sous-réseau.</value>
+  </data>
+  <data name="NetworkCreateIpv6.Content" xml:space="preserve">
+    <value>Activer IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6.AutomationProperties.Name" xml:space="preserve">
+    <value>Activer IPv6</value>
+  </data>
+  <data name="NetworkCreateIpv6Help.Text" xml:space="preserve">
+    <value>Un sous-réseau IPv6 en a besoin.</value>
+  </data>
+  <data name="NetworkCreateOptions.Header" xml:space="preserve">
+    <value>Options du pilote (facultatives)</value>
+  </data>
+  <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve">
+    <value>clé=valeur</value>
+  </data>
+  <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve">
+    <value>Options du pilote (facultatives)</value>
+  </data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
+    <value>Une option par ligne au format clé=valeur, 10 au maximum. PodWin supprime les espaces autour de chaque ligne, ignore les lignes vides et transmet le reste à WSLc sans modification.</value>
+  </data>
+  <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
+    <value>Saisissez un nom de réseau.</value>
+  </data>
+  <data name="NetworkCreateErrorNameTooLong" xml:space="preserve">
+    <value>Utilisez 255 caractères au maximum.</value>
+  </data>
+  <data name="NetworkCreateErrorNameInvalid" xml:space="preserve">
+    <value>Commencez le nom par une lettre ou un chiffre. Utilisez uniquement les lettres a à z et A à Z, des chiffres, des traits de soulignement (_), des points (.) ou des tirets (-).</value>
+  </data>
+  <data name="NetworkCreateErrorNameReserved" xml:space="preserve">
+    <value>WSLc se réserve le nom {0} pour ses propres réseaux. Choisissez un autre nom.</value>
+  </data>
+  <data name="NetworkCreateErrorNameExists" xml:space="preserve">
+    <value>Un réseau nommé {0} existe déjà. Choisissez un autre nom.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetInvalid" xml:space="preserve">
+    <value>Saisissez le sous-réseau sous la forme adresse et longueur de préfixe, par exemple 10.20.0.0/24 ou fd00:1::/64.</value>
+  </data>
+  <data name="NetworkCreateErrorSubnetHostBits" xml:space="preserve">
+    <value>Le sous-réseau a des bits d'hôte à 1. Utilisez l'adresse réseau, par exemple 10.20.0.0/24 au lieu de 10.20.0.5/24.</value>
+  </data>
+  <data name="NetworkCreateErrorIpv6Required" xml:space="preserve">
+    <value>Un sous-réseau IPv6 nécessite IPv6. Sélectionnez Activer IPv6 ou saisissez un sous-réseau IPv4.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayInvalid" xml:space="preserve">
+    <value>Saisissez une adresse IP, par exemple 10.20.0.1.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayOutside" xml:space="preserve">
+    <value>La passerelle doit être une adresse située dans le sous-réseau {0}.</value>
+  </data>
+  <data name="NetworkCreateErrorGatewayNeedsSubnet" xml:space="preserve">
+    <value>Une passerelle nécessite un sous-réseau. Saisissez d'abord le sous-réseau.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionInvalid" xml:space="preserve">
+    <value>Ligne {0} : utilisez clé=valeur. La clé commence par une lettre ou un chiffre et n'utilise que des lettres, des chiffres et les caractères . _ : - (128 au maximum). La valeur compte 256 caractères au maximum et aucun caractère de contrôle.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionDuplicate" xml:space="preserve">
+    <value>Ligne {0} : la clé {1} est déjà utilisée sur une ligne précédente.</value>
+  </data>
+  <data name="NetworkCreateErrorOptionsTooMany" xml:space="preserve">
+    <value>Utilisez {0} options de pilote au maximum.</value>
+  </data>
+  <data name="NetworkCreateErrorGeneric" xml:space="preserve">
+    <value>Vérifiez ce paramètre, puis réessayez.</value>
+  </data>
+  <data name="NetworksCreateConsentTitle" xml:space="preserve">
+    <value>Créer le réseau {0} ?</value>
+  </data>
+  <data name="NetworksCreateFieldNetwork" xml:space="preserve">
+    <value>Réseau</value>
+  </data>
+  <data name="NetworksCreateFieldDriver" xml:space="preserve">
+    <value>Pilote</value>
+  </data>
+  <data name="NetworksCreateFieldSubnet" xml:space="preserve">
+    <value>Sous-réseau</value>
+  </data>
+  <data name="NetworksCreateFieldGateway" xml:space="preserve">
+    <value>Passerelle</value>
+  </data>
+  <data name="NetworksCreateFieldInternal" xml:space="preserve">
+    <value>Interne uniquement</value>
+  </data>
+  <data name="NetworksCreateFieldIpv6" xml:space="preserve">
+    <value>IPv6</value>
+  </data>
+  <data name="NetworksCreateFieldOptions" xml:space="preserve">
+    <value>Options du pilote</value>
+  </data>
+  <data name="NetworksCreateChosenByWslc" xml:space="preserve">
+    <value>Défini par WSLc</value>
+  </data>
+  <data name="NetworksCreateNone" xml:space="preserve">
+    <value>Aucune</value>
+  </data>
+  <data name="NetworksCreateYes" xml:space="preserve">
+    <value>Oui</value>
+  </data>
+  <data name="NetworksCreateNo" xml:space="preserve">
+    <value>Non</value>
+  </data>
+  <data name="NetworksCreateExplanationOpen" xml:space="preserve">
+    <value>Les conteneurs de ce réseau peuvent atteindre votre réseau et Internet.</value>
+  </data>
+  <data name="NetworksCreateExplanationInternal" xml:space="preserve">
+    <value>L'option Interne uniquement est activée. Les conteneurs de ce réseau ne peuvent pas atteindre les autres réseaux.</value>
+  </data>
+  <data name="NetworksCreateConfirm" xml:space="preserve">
+    <value>Créer le réseau</value>
+  </data>
+  <data name="NetworksCreateSucceeded" xml:space="preserve">
+    <value>Réseau {0} créé</value>
+  </data>
+  <data name="NetworksCreateFailed" xml:space="preserve">
+    <value>Réseau non créé</value>
+  </data>
+  <data name="NetworksCreateExistsDetail" xml:space="preserve">
+    <value>Un réseau nommé {0} existe déjà. PodWin n'a rien modifié.</value>
+  </data>
+  <data name="NetworksCreateNotListedTitle" xml:space="preserve">
+    <value>Réseau {0} créé. La liste ne l'affiche pas encore.</value>
+  </data>
+  <data name="NetworksCreateUnknownFound" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste l'affiche.</value>
+  </data>
+  <data name="NetworksCreateUnknownMissing" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a créé {0}. La liste ne l'affiche pas.</value>
+  </data>
+  <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
+    <value>La liste des réseaux n'est pas à jour. Rien n'a été modifié.</value>
+  </data>
+  <data name="NetworksRowConnect.Text" xml:space="preserve">
+    <value>Connecter un conteneur…</value>
+  </data>
+  <data name="NetworksRowConnect.AutomationProperties.Name" xml:space="preserve">
+    <value>Connecter un conteneur à ce réseau</value>
+  </data>
+  <data name="NetworksRowConnect.AccessKey" xml:space="preserve">
+    <value>C</value>
+  </data>
+  <data name="NetworksRowDisconnect.Text" xml:space="preserve">
+    <value>Déconnecter un conteneur…</value>
+  </data>
+  <data name="NetworksRowDisconnect.AutomationProperties.Name" xml:space="preserve">
+    <value>Déconnecter un conteneur de ce réseau</value>
+  </data>
+  <data name="NetworksRowDisconnect.AccessKey" xml:space="preserve">
+    <value>I</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.Content" xml:space="preserve">
+    <value>Déconnecter…</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.ToolTipService.ToolTip" xml:space="preserve">
+    <value>Déconnecter ce conteneur du réseau</value>
+  </data>
+  <data name="NetworksEndpointDisconnectName" xml:space="preserve">
+    <value>Déconnecter le conteneur {0} du réseau {1}, ID de conteneur {2}</value>
+    <comment>Accessible name of the Disconnect button of one endpoint. {0} is the container name, {1} the network name and {2} the full container ID. Keep the word for Disconnect at the start.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableVersion" xml:space="preserve">
+    <value>La connexion et la déconnexion nécessitent WSLc 3.1.0 ou version ultérieure.</value>
+  </data>
+  <data name="NetworksAttachUnavailableCapability" xml:space="preserve">
+    <value>La connexion et la déconnexion ne sont pas disponibles pour l'appareil actuel ou les capacités WSLc actuelles.</value>
+  </data>
+  <data name="NetworksAttachUnavailableContainers" xml:space="preserve">
+    <value>PodWin n'a pas pu lire les conteneurs de cette session. Actualisez pour réessayer.</value>
+  </data>
+  <data name="NetworksAttachUnavailableList" xml:space="preserve">
+    <value>La liste des réseaux n'est pas à jour. Actualisez-la, puis réessayez.</value>
+  </data>
+  <data name="NetworksAttachUnavailableDisconnected" xml:space="preserve">
+    <value>Connectez-vous à la session exacte avant de modifier les conteneurs de ce réseau.</value>
+  </data>
+  <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve">
+    <value>WSLc réserve les réseaux host et none à son propre usage.</value>
+    <comment>The words host and none are the names of two networks. Keep them as they are.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableOther" xml:space="preserve">
+    <value>PodWin ne peut pas modifier ce conteneur.</value>
+  </data>
+  <data name="NetworksConnectUnavailableNone" xml:space="preserve">
+    <value>Tous les conteneurs sont déjà sur ce réseau ou ont un mode réseau qui ne peut pas rejoindre un autre réseau.</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableNone" xml:space="preserve">
+    <value>Aucun conteneur n'est connecté à ce réseau.</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve">
+    <value>Les conteneurs de ce réseau sont absents de la liste. Actualisez la liste.</value>
+  </data>
+  <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve">
+    <value>PodWin ne trouve pas ce conteneur dans la liste de la session et ne peut donc pas le déconnecter. Actualisez pour relire la liste.</value>
+  </data>
+  <data name="NetworkAttachDialog.PrimaryButtonText" xml:space="preserve">
+    <value>Vérifier</value>
+  </data>
+  <data name="NetworkAttachDialog.CloseButtonText" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="NetworksConnectDialogTitle" xml:space="preserve">
+    <value>Connecter un conteneur</value>
+  </data>
+  <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>Déconnecter un conteneur</value>
+  </data>
+  <data name="NetworksConnectDialogName" xml:space="preserve">
+    <value>Connecter un conteneur à {0}</value>
+    <comment>Accessible name of the Connect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve">
+    <value>Déconnecter un conteneur de {0}</value>
+    <comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve">
+    <value>Réseau : {0}</value>
+    <comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment>
+  </data>
+  <data name="NetworksConnectInstruction" xml:space="preserve">
+    <value>Choisissez le conteneur à connecter. La liste affiche les conteneurs de cette session qui ne sont pas encore sur le réseau.</value>
+  </data>
+  <data name="NetworksDisconnectInstruction" xml:space="preserve">
+    <value>Choisissez le conteneur à déconnecter. La liste affiche les conteneurs qui sont sur le réseau.</value>
+  </data>
+  <data name="NetworkAttachList.AutomationProperties.Name" xml:space="preserve">
+    <value>Conteneurs</value>
+  </data>
+  <data name="NetworksAttachCandidateName" xml:space="preserve">
+    <value>{0}, ID {1}, {2}</value>
+    <comment>Accessible name of one container in the list. {0} is the container name, {1} the short ID and {2} the state.</comment>
+  </data>
+  <data name="NetworksAttachCandidateNameRefused" xml:space="preserve">
+    <value>{0}, ID {1}, {2}. Ne peut pas être choisi : {3}</value>
+    <comment>Accessible name of one container that can't be chosen. {3} is the reason.</comment>
+  </data>
+  <data name="NetworksConnectRefusedHost" xml:space="preserve">
+    <value>Utilise le réseau hôte, il ne peut donc pas rejoindre un autre réseau.</value>
+  </data>
+  <data name="NetworksConnectRefusedNone" xml:space="preserve">
+    <value>N'utilise aucun réseau, il ne peut donc pas rejoindre un autre réseau.</value>
+  </data>
+  <data name="NetworksConnectRefusedShared" xml:space="preserve">
+    <value>Partage le réseau d'un autre conteneur, il ne peut donc pas rejoindre un autre réseau.</value>
+  </data>
+  <data name="NetworkAttachAlias.Header" xml:space="preserve">
+    <value>Alias réseau (facultatif)</value>
+  </data>
+  <data name="NetworkAttachAlias.AutomationProperties.Name" xml:space="preserve">
+    <value>Alias réseau (facultatif)</value>
+  </data>
+  <data name="NetworkAttachAliasHelp.Text" xml:space="preserve">
+    <value>Les autres conteneurs de ce réseau peuvent utiliser ce nom pour atteindre le conteneur. Utilisez de 1 à 63 lettres (de a à z et de A à Z), chiffres et traits d'union (-). Commencez et terminez par une lettre ou un chiffre.</value>
+  </data>
+  <data name="NetworkAttachAliasBridge.Text" xml:space="preserve">
+    <value>Le réseau bridge par défaut n'accepte pas d'alias.</value>
+  </data>
+  <data name="NetworkAttachErrorAliasInvalid" xml:space="preserve">
+    <value>Utilisez de 1 à 63 lettres (de a à z et de A à Z), chiffres et traits d'union (-). Commencez et terminez par une lettre ou un chiffre.</value>
+  </data>
+  <data name="NetworkAttachErrorAliasTooLong" xml:space="preserve">
+    <value>Utilisez 63 caractères au maximum.</value>
+  </data>
+  <data name="NetworkAttachHintChoose" xml:space="preserve">
+    <value>Choisissez un conteneur pour continuer.</value>
+  </data>
+  <data name="NetworkAttachErrorGeneric" xml:space="preserve">
+    <value>Vérifiez ce paramètre, puis réessayez.</value>
+  </data>
+  <data name="NetworksConnectConsentTitle" xml:space="preserve">
+    <value>Connecter le conteneur {0} au réseau {1} ?</value>
+  </data>
+  <data name="NetworksDisconnectConsentTitle" xml:space="preserve">
+    <value>Déconnecter le conteneur {0} du réseau {1} ?</value>
+  </data>
+  <data name="NetworksAttachFieldNetwork" xml:space="preserve">
+    <value>Réseau</value>
+  </data>
+  <data name="NetworksAttachFieldNetworkId" xml:space="preserve">
+    <value>ID du réseau</value>
+  </data>
+  <data name="NetworksAttachFieldContainer" xml:space="preserve">
+    <value>Conteneur</value>
+  </data>
+  <data name="NetworksAttachFieldContainerId" xml:space="preserve">
+    <value>ID du conteneur</value>
+  </data>
+  <data name="NetworksAttachFieldState" xml:space="preserve">
+    <value>État</value>
+  </data>
+  <data name="NetworksAttachFieldAlias" xml:space="preserve">
+    <value>Alias</value>
+  </data>
+  <data name="NetworksAttachFieldPorts" xml:space="preserve">
+    <value>Ports publiés</value>
+  </data>
+  <data name="NetworksAttachNone" xml:space="preserve">
+    <value>Aucun</value>
+  </data>
+  <data name="NetworksAttachPortFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+    <comment>A published port: {0} is the host side such as 127.0.0.1:8080 and {1} the container side such as 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectExplanation" xml:space="preserve">
+    <value>Le conteneur peut atteindre les autres conteneurs de ce réseau, et ils peuvent l'atteindre.</value>
+  </data>
+  <data name="NetworksDisconnectExplanation" xml:space="preserve">
+    <value>Le conteneur ne peut plus atteindre les autres conteneurs de ce réseau, et ils ne peuvent plus l'atteindre.</value>
+  </data>
+  <data name="NetworksDisconnectLastNetwork" xml:space="preserve">
+    <value>C'est le seul réseau du conteneur. Il perd tout accès au réseau.</value>
+  </data>
+  <data name="NetworksDisconnectPorts" xml:space="preserve">
+    <value>Ces ports publiés risquent de ne plus répondre : {0}.</value>
+    <comment>{0} is the list of published ports, such as 127.0.0.1:8080 → 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectConfirm" xml:space="preserve">
+    <value>Connecter le conteneur</value>
+  </data>
+  <data name="NetworksDisconnectConfirm" xml:space="preserve">
+    <value>Déconnecter le conteneur</value>
+  </data>
+  <data name="NetworksConnectSucceeded" xml:space="preserve">
+    <value>Conteneur {0} connecté à {1}</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectSucceeded" xml:space="preserve">
+    <value>Conteneur {0} déconnecté de {1}</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksConnectFailed" xml:space="preserve">
+    <value>Conteneur non connecté</value>
+  </data>
+  <data name="NetworksDisconnectFailed" xml:space="preserve">
+    <value>Conteneur non déconnecté</value>
+  </data>
+  <data name="NetworksConnectNotListedTitle" xml:space="preserve">
+    <value>Conteneur {0} connecté à {1}. La liste ne l'affiche pas encore.</value>
+  </data>
+  <data name="NetworksDisconnectNotListedTitle" xml:space="preserve">
+    <value>Conteneur {0} déconnecté de {1}. La liste l'affiche encore.</value>
+  </data>
+  <data name="NetworksConnectUnknownDone" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a connecté {0} à {1}. La liste l'affiche sur le réseau.</value>
+  </data>
+  <data name="NetworksConnectUnknownNotDone" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a connecté {0} à {1}. La liste ne l'affiche pas sur le réseau.</value>
+  </data>
+  <data name="NetworksDisconnectUnknownDone" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a déconnecté {0} de {1}. La liste ne l'affiche pas sur le réseau.</value>
+  </data>
+  <data name="NetworksDisconnectUnknownNotDone" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer si WSLc a déconnecté {0} de {1}. La liste l'affiche encore sur le réseau.</value>
+  </data>
+  <data name="NetworksAttachChangedDetail" xml:space="preserve">
+    <value>PodWin n'a exécuté aucune commande, car le réseau ou le conteneur a changé ou n'a pas pu être vérifié de nouveau. Rien n'a été modifié.</value>
+  </data>
+  <data name="NetworksAttachNotStartedDetail" xml:space="preserve">
+    <value>La liste des réseaux n'est pas à jour, ou le réseau ou le conteneur n'y figure plus. Rien n'a été modifié.</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
-    <value>Connectez une session appartenant à PodWin et en cours d'exécution pour lire les réseaux.</value>
+    <value>Connectez une session PodWin en cours d'exécution pour lire les réseaux.</value>
   </data>
   <data name="NetworksConfirming" xml:space="preserve">
     <value>En attente de la confirmation de lecture dans la session exacte. Aucun réseau n'a été lu.</value>
@@ -5247,10 +6026,10 @@ Ports : {5}</value>
     <value>Réseaux observés dans {0}. L'exhaustivité des références reste inconnue.</value>
   </data>
   <data name="NetworksConfirmTitle" xml:space="preserve">
-    <value>Lire les réseaux de la session appartenant à PodWin ?</value>
+    <value>Lire les réseaux de la session PodWin ?</value>
   </data>
   <data name="NetworksConfirmExplanation" xml:space="preserve">
-    <value>PodWin lit et inspecte les réseaux uniquement dans cette session exacte appartenant à PodWin. Les lectures peuvent activer sa VM. PodWin nécessite un propriétaire déjà confirmé en cours d'exécution et ne démarrera, n'adoptera ni ne sélectionnera aucune session par défaut.</value>
+    <value>PodWin lit et inspecte les réseaux uniquement dans cette session PodWin exacte. Il liste et inspecte aussi les conteneurs de cette session pour voir lesquels sont sur chaque réseau. Les lectures peuvent activer sa VM. PodWin nécessite un propriétaire déjà confirmé en cours d'exécution et ne démarrera, n'adoptera ni ne sélectionnera aucune session par défaut.</value>
   </data>
   <data name="ConsentFieldSession" xml:space="preserve">
     <value>Session</value>
@@ -5430,7 +6209,7 @@ Ports : {5}</value>
     <value>Entrez un référentiel avec une balise ou un condensat sha256 facultatif, sans schéma d'URL ni informations d'identification. Vérifiez la référence avant de réessayer.</value>
   </data>
   <data name="OperationFailedPullRefused" xml:space="preserve">
-    <value>L'extraction d'image a été refusée. Utilisez une balise d'image publique spécifique, confirmez l'environnement exact appartenant à PodWin en cours d'exécution et vérifiez la disponibilité du runtime avant de réessayer.</value>
+    <value>L'extraction d'image a été refusée. Utilisez une balise d'image publique spécifique, confirmez la session PodWin exacte en cours d'exécution et vérifiez la disponibilité du runtime avant de réessayer.</value>
   </data>
   <data name="OperationFailedImagePull" xml:space="preserve">
     <value>L'extraction de l'image a échoué. Vérifiez le référentiel et la balise, l'accès au registre, la connexion réseau et l'espace disque disponible. La connexion aux registres privés n'est pas encore disponible dans PodWin. Actualisez l'inventaire avant de réessayer ; des couches partielles peuvent subsister.</value>
@@ -5580,7 +6359,7 @@ Ports : {5}</value>
     <value>Allocation de sortie cumulée pour chaque nouveau bac à sable d'agent.</value>
   </data>
   <data name="AgentSandboxSettingsDefaultsNote.Text" xml:space="preserve">
-    <value>Les valeurs par défaut s'appliquent uniquement aux nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution et la session appartenant à PodWin ne sont pas redimensionnés.</value>
+    <value>Les valeurs par défaut s'appliquent uniquement aux nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution et la session PodWin ne sont pas redimensionnés.</value>
   </data>
   <data name="AgentSandboxSettingsOutputBudget.AutomationProperties.Name" xml:space="preserve">
     <value>Budget de sortie du bac à sable (MiB) : valeur par défaut pour les nouveaux bacs à sable d'agent</value>
@@ -5706,13 +6485,19 @@ Ports : {5}</value>
     <value>Connecter une session WSLc</value>
   </data>
   <data name="NetworksEmptySubtitleNotConnected" xml:space="preserve">
-    <value>Une session appartenant à PodWin et en cours d'exécution est requise pour lire les réseaux.</value>
+    <value>Une session PodWin en cours d'exécution est requise pour lire les réseaux.</value>
   </data>
   <data name="NetworksEmptyTitleExternalSession" xml:space="preserve">
-    <value>Session appartenant à PodWin requise</value>
+    <value>Session PodWin requise</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
-    <value>Les lectures réseau nécessitent une session en cours d'exécution appartenant à PodWin. Dans les contrôles de session, déconnectez-vous, puis créez ou reconnectez la session PodWin et vérifiez son état.</value>
+    <value>Les lectures réseau nécessitent la session PodWin. Cette connexion continue de s'exécuter quand vous passez à la session PodWin.</value>
+  </data>
+  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve">
+    <value>Les lectures réseau nécessitent une session PodWin en cours d'exécution. Ouvrez les contrôles de session dans la barre de titre pour voir comment en obtenir une.</value>
+  </data>
+  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve">
+    <value>PodWin passe à sa session. Les lectures réseau seront de nouveau disponibles quand ce sera terminé.</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>Réseaux pas encore lus</value>
@@ -5727,7 +6512,7 @@ Ports : {5}</value>
     <value>Confirmez la lecture pour continuer.</value>
   </data>
   <data name="NetworksEmptySubtitleReading" xml:space="preserve">
-    <value>Inspection des réseaux dans la session appartenant à PodWin.</value>
+    <value>Inspection des réseaux dans la session PodWin.</value>
   </data>
   <data name="NetworksEmptyTitleCanceled" xml:space="preserve">
     <value>Lecture réseau non terminée</value>
@@ -5778,10 +6563,7 @@ Ports : {5}</value>
   <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>Extraire l'image…</value></data>
   <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>Extraction en cours…</value></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve">
-    <value>Extraire une image dans la session appartenant à PodWin</value>
-  </data>
-  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve">
-    <value>Nécessite une session en cours d'exécution appartenant à PodWin</value>
+    <value>Extraire une image dans la session PodWin</value>
   </data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve">
     <value>MCP activé</value>
@@ -5800,15 +6582,6 @@ Ports : {5}</value>
   </data>
   <data name="NetworksOpenSessionControlsActionText" xml:space="preserve">
     <value>Ouvrir les contrôles de session</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve">
-    <value>Ouvrir les contrôles de session</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve">
-    <value>Ouvrir les contrôles de session dans la barre de titre</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Ouvrir les contrôles de session dans la barre de titre</value>
   </data>
   <data name="CommandPaletteShortcutComma" xml:space="preserve">
     <value>Ctrl+,</value>
@@ -5955,7 +6728,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
     <value>Déconnectez-vous avant de réexécuter la découverte.</value>
   </data>
   <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve">
-    <value>Aucune session WSLc externe trouvée. La session gérée par PodWin est affichée ci-dessus.</value>
+    <value>Aucune session WSLc externe trouvée. La session PodWin est affichée ci-dessus.</value>
   </data>
   <data name="AgentSandboxKillStoppingLabel.Text" xml:space="preserve">
     <value>Arrêt en cours…</value>
@@ -6100,16 +6873,16 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
     <value>R</value>
   </data>
   <data name="NetworksReadActionName" xml:space="preserve">
-    <value>Lire les réseaux de la session appartenant à PodWin</value>
+    <value>Lire les réseaux de la session PodWin</value>
   </data>
   <data name="NetworksRefresh.AutomationProperties.Name" xml:space="preserve">
-    <value>Actualiser les réseaux de la session appartenant à PodWin</value>
+    <value>Actualiser les réseaux de la session PodWin</value>
   </data>
   <data name="NetworksRefresh.Content" xml:space="preserve">
     <value>Actualiser</value>
   </data>
   <data name="NetworksRefreshActionName" xml:space="preserve">
-    <value>Actualiser les réseaux de la session appartenant à PodWin</value>
+    <value>Actualiser les réseaux de la session PodWin</value>
   </data>
   <data name="NetworksRefreshActionText" xml:space="preserve">
     <value>Actualiser</value>
@@ -6705,6 +7478,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="OutcomeRefreshNeeded" xml:space="preserve"><value>Actualisez l’inventaire pour voir la liste actuelle.</value></data>
   <data name="OutcomeReconnectNeeded" xml:space="preserve"><value>Reconnectez-vous à {0} pour voir la liste actuelle.</value><comment>Says why the Refresh inventory button is disabled. {0} is a session name.</comment></data>
   <data name="OutcomeNothingChanged" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
+  <data name="OutcomeNotStartedConnection" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car la connexion à la session a changé. Rien n'a été modifié.</value></data>
+  <data name="OutcomeNotStartedSession" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car la session a changé ou n'existe plus. Rien n'a été modifié. Choisissez Découvrir et reconnectez-vous à la session exacte.</value></data>
+  <data name="OutcomeNotStartedRequirements" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car ce PC ou WSLc ne répond plus à une exigence. Rien n'a été modifié.</value></data>
+  <data name="OutcomeNotStartedUnchecked" xml:space="preserve"><value>PodWin n'a exécuté aucune commande, car il n'a pas pu vérifier la session au préalable. Rien n'a été modifié.</value></data>
   <data name="OutcomeUnknownTitle" xml:space="preserve"><value>Résultat inconnu</value></data>
   <data name="OutcomeUnknownMessage" xml:space="preserve"><value>PodWin n’a pas pu confirmer ce qui est arrivé à {0}. Vérifiez la liste avant de continuer.</value><comment>{0} is the name of a container, image, volume or network. The text must not suggest repeating the operation.</comment></data>
   <data name="OutcomeFailedMessage" xml:space="preserve"><value>WSLc a signalé un échec pour {0}. Son état a peut-être changé.</value><comment>{0} is the name of a container, image, volume or network.</comment></data>

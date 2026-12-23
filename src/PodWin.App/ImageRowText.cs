@@ -19,9 +19,10 @@ public static class ImageRowText
     public static string ActionTooltip(string? repository, string? tag) =>
         ImagesViewModel.RowActionTooltip(repository, tag, Strings);
 
-    public static string LoadOpenTooltip(bool ownerRunning) =>
-        Strings.GetString(ownerRunning ? "ImagesLoadOpenAvailableTooltip" : "EnvironmentCapabilityReasonOwner");
+    // The bar on the Images page explains why Pull, Load and Run are unavailable, so an unavailable button has no tooltip.
+    public static string? LoadOpenTooltip(bool ownerRunning) =>
+        ownerRunning ? Strings.GetString("ImagesLoadOpenAvailableTooltip") : null;
 
-    public static string PullOpenTooltip(bool ownerRunning) =>
-        Strings.GetString(ownerRunning ? "ImagesPullOpenAvailableTooltip" : "ImagesPullOpenUnavailableTooltip");
+    public static string? PullOpenTooltip(bool ownerRunning) =>
+        ownerRunning ? Strings.GetString("ImagesPullOpenAvailableTooltip") : null;
 }

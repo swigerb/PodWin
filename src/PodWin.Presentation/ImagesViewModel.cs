@@ -358,8 +358,9 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
         catch (Exception exception) when (PolicyRefusal.Report(
             strings, plan.Targets.Count == 1 ? "ImagesRemoveFailedOne" : "ImagesRemoveFailed", exception) is { } refusal)
         {
-            // WSLc refused at its first call, before it ran anything, and it says why. The list is still read.
-            await RefreshAndShowAsync(refusal, session, capabilities, read, cancellationToken);
+            // WSLc refused at its first call, before it ran anything, and it says why. Like a check that ends a command
+            // first, this changed nothing, and WSLc would refuse the read too, so no list is read again.
+            Outcome.Show(refusal, session);
             return;
         }
         catch (Exception)
@@ -371,12 +372,12 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
                 false);
         }
 
-        await RefreshAndShowAsync(
-            RemovalReport(result.Items, statusInventory), session, capabilities, read, cancellationToken);
+        await RefreshAndShowAsync(result, statusInventory, session, capabilities, read, cancellationToken);
     }
 
     private async Task RefreshAndShowAsync(
-        OperationReport report,
+        ImageMutationExecutionResult result,
+        Inventory? statusInventory,
         RuntimeSession session,
         RuntimeCapabilityContext capabilities,
         Func<CancellationToken, Task<Inventory>> read,
@@ -398,7 +399,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
             SetState(ContainerInventoryState.Stale);
             refresh = InventoryRefresh.Failed;
         }
-        Outcome.Show(report, session, refresh);
+        Outcome.Show(RemovalReport(result.Items, statusInventory), session, refresh);
     }
 
     private OperationReport RemovalReport(IReadOnlyList<ImageMutationItemResult> items, Inventory? statusInventory)
@@ -456,7 +457,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
         var result = new ImageMutationExecutionResult(plan.Targets.Select(target =>
             new ImageMutationItemResult(
                 target.ImageId, ImageMutationItemStatus.NotAttempted, errorCode)).ToArray(), false);
-        await RefreshAndShowAsync(RemovalReport(result.Items, null), session, capabilities, read, cancellationToken);
+        await RefreshAndShowAsync(result, null, session, capabilities, read, cancellationToken);
     }
 
     private string? MutationUnavailableReason()

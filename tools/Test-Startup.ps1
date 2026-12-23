@@ -150,9 +150,20 @@ On x64 it reconnects, re-reads through the production mutation-inventory path,
 then opens the unused synthetic network's Dark Delete confirmation, verifies
 Cancel is the default, and requires zero network mutations. Non-x64 hosts skip
 the network read and Delete step with an explicit log line.
+.PARAMETER SessionSwitch
+Drives Switch to PodWin session against fake-only fixtures, one process per journey. It connects to the external session,
+then checks that the flyout, Networks, Images and the Pull dialog all offer the same switch. It cancels at the settings form
+(Networks, Pull dialog) and at the review (Images) and requires the exact trace of the connection (no new call) and the
+connection to the external session to stay. It accepts from the flyout: the review names the connection that closes and the
+PodWin session and opens on Cancel, the PodWin session is created and checked while the external connection is open, and then
+PodWin connects to it. The picker lists the PodWin session as the connection and the external session after it. A second launch
+(--native-smoke-session-switch-connect-failure) fails the read of the PodWin session after the external connection closed. The
+notice says that the connection closed and offers one action that connects again. A third launch (--native-smoke-retained-reusable)
+reviews reopening a kept session that cannot be opened. The switch fails before the connection closes, and PodWin stays connected.
+No journey stops, ends, or changes the external session. It cannot be combined with other scenarios or Maximize.
 .PARAMETER EmptyPicker
 Uses a NativeSmoke runtime with no external WSLc sessions. With -OwnedSession,
-also verifies that the connected PodWin-owned session is excluded.
+also verifies that the picker with only the connected PodWin session stays disabled and shows that session.
 .PARAMETER AltF4Close
 Starts without an owned session, opens and dismisses the session flyout with
 Escape, then closes with SendInput Alt+F4 and requires a clean exit. It relaunches
@@ -343,6 +354,7 @@ param(
     [ValidateSet('Dark', 'Light')]
     [string] $CrashPreviewAppearance = 'Dark',
     [switch] $OwnedSession,
+    [switch] $SessionSwitch,
     [switch] $EmptyPicker,
     [switch] $Events,
     [switch] $AltF4Close,
@@ -668,7 +680,7 @@ $wslc305OnlySdkHostBuilds = @(26100, 26200)
 $SessionFlyoutControlIds = @(
     'SessionPicker', 'DiscoverButton', 'ConnectButton', 'SwitchSessionButton', 'DisconnectButton', 'SessionFlyoutStatusBadge',
     'SessionCapabilityText', 'SessionFlyoutGuidance', 'OwnedSessionStatusText', 'OwnedSessionRecoveryText',
-    'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton',
+    'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton', 'SwitchToPodWinSessionButton', 'CheckAgainButton',
     'ObserveOwnedSessionButton', 'TerminateOwnedSessionButton', 'RemoveEmptySessionRoot', 'RuntimeText'
 )
 
@@ -1015,6 +1027,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.LateTermination.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.SessionSwitch.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.SessionFlyoutState.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Images.ps1')
@@ -1214,6 +1228,7 @@ try {
     if ($AgentSandboxMcpEnable -and $Maximize) { throw 'AgentSandboxMcpEnable cannot be combined with Maximize.' }
     if ($AgentOperationConsent -and $Maximize) { throw 'AgentOperationConsent cannot be combined with Maximize.' }
     if ($RetainedStorage -and $Maximize) { throw 'RetainedStorage cannot be combined with Maximize.' }
+    if ($SessionSwitch -and $Maximize) { throw 'SessionSwitch cannot be combined with Maximize.' }
     if ($RetainedReusablePlainClose -and $Maximize) { throw 'RetainedReusablePlainClose cannot be combined with Maximize.' }
     if ($RetainedReusableClose -and $Maximize) { throw 'RetainedReusableClose cannot be combined with Maximize.' }
     if ($RetainedReusableSettingsClose -and $Maximize) { throw 'RetainedReusableSettingsClose cannot be combined with Maximize.' }
@@ -1241,6 +1256,7 @@ try {
     if ($PrerequisiteRetry) { $startInfo.Arguments = '--native-smoke-prerequisite-retry' }
     if ($UnknownArchitecture) { $startInfo.Arguments = '--native-smoke-unknown-architecture' }
     if ($OwnedSession) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($SessionSwitch) { $startInfo.Arguments = '--native-smoke-session-switch' }
     if ($EmptyPicker) {
         $startInfo.Arguments = ($startInfo.Arguments + ' --native-smoke-empty-picker').Trim()
     }
@@ -1447,6 +1463,12 @@ try {
     if ($OwnedSession) {
         $phase = 'owned-session lifecycle journey'
         Assert-OwnedSessionJourney
+        return
+    }
+
+    if ($SessionSwitch) {
+        $phase = 'session switch journey'
+        Assert-SessionSwitchJourney
         return
     }
 
@@ -1716,7 +1738,7 @@ try {
             $disconnectedToolbarIds = switch ($destination) {
                 'Containers' { @('ContainerFilter', 'ContainerOnlyRunning', 'ContainerSort', 'RefreshButton') }
                 'Images' { @('ImagesSearch', 'ImagesRefreshButton', 'ImagesSort', 'ImagesDangling') }
-                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesDetails') }
+                'Volumes' { @('VolumesSearch', 'VolumesSort', 'VolumesRefreshButton', 'VolumesCreateButton', 'VolumesDetails') }
                 'Networks' { @('NetworksSearch', 'NetworksSort', 'NetworksRead') }
                 default { @() }
             }
@@ -1831,6 +1853,16 @@ try {
 
                         Write-Host "PASS: Tab from the first-run card's first control focused Create session and made it fully visible inside the card viewport at 900x640."
                         Write-Host "MEASURED: first-run Tab path=$($tabPath -join '>>'); CreateSession bounds=$createSessionBounds; viewport=$createSessionViewportRect"
+                        # The card's scroll bar must not draw over the button. The card keeps the same 12 DIP gutter that a
+                        # stacked list row keeps, so the button ends at least that far inside the viewport.
+                        $scrollBarGutter = 12 * $scale.Rasterization
+                        $gutterMeasured = $createSessionViewportRect.Right - $createSessionBounds.Right
+                        if ($gutterMeasured -lt $scrollBarGutter - 1) {
+                            [Console]::Error.WriteLine("FirstRunScrollBarGutterFailed; CreateSession=$createSessionBounds; Viewport=$createSessionViewportRect; Required=$scrollBarGutter")
+                            throw 'The first-run card scroll bar can cover the Create session button.'
+                        }
+                        Write-Host ('PASS: the first-run card keeps {0:F1}px (at least {1:F1}px) between Create session and the scroll bar edge.' -f
+                            $gutterMeasured, $scrollBarGutter)
 
                         $scrollPattern = $null
                         $scrollSource = $setupCard
@@ -2121,15 +2153,19 @@ try {
 
     $script:phase = 'external network session action'
     Select-Navigation 'NavigateNetworks' 'Networks navigation for the external session'
-    $externalAction = Wait-ForUi { By-Id 'NetworksOpenSessionControls' } 'Networks external-session empty-state action'
-    if ($externalAction.Current.Name -ne 'Open session controls') {
-        throw "Networks external-session action name changed: '$($externalAction.Current.Name)'."
+    $externalAction = Wait-ForUi { By-Id 'NetworksSwitchToPodWinSession' } 'Networks external-session empty-state action'
+    $switchActionName = Get-ExpectedUiText (Get-ResourceValue 'SessionSwitchActionName')
+    if ($externalAction.Current.Name -cne $switchActionName) {
+        throw "Networks external-session action name changed: '$($externalAction.Current.Name)', expected '$switchActionName'."
     }
-    Invoke-Button 'NetworksOpenSessionControls'
-    $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } 'session flyout from the Networks empty state'
+    Save-DetailsScreenshot 'networks-external-session-switch'
+    Invoke-Button 'NetworksSwitchToPodWinSession'
+    $setupFormTitle = Get-ExpectedUiText (Get-ResourceValue 'SessionSetupDialog.Title')
+    $null = Wait-ForUi { Visible-Name $setupFormTitle } 'the session settings form from the Networks empty state'
     Assert-Calls 2 $connectedTrace
-    Close-SessionFlyout
-    Write-Host "PASS: Networks external-session action opened only the session flyout; $connectedTrace"
+    Invoke-Button 'CloseButton'
+    Assert-Calls 2 $connectedTrace
+    Write-Host "PASS: Networks external-session action started the switch at its settings form; Cancel dispatched nothing; $connectedTrace"
 
     $phase = 'synthetic image inventory'
     Select-Navigation 'NavigateImages' 'Images navigation after synthetic connection'

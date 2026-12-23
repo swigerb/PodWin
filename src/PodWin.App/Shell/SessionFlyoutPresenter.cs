@@ -27,6 +27,7 @@ internal sealed record SessionFlyoutParts(
     TextBlock CapabilityText,
     StackPanel GuidancePanel,
     TextBlock GuidanceText,
+    Button SwitchToPodWinSessionButton,
     TextBlock RetainedStatusText,
     TextBlock OwnedStatusText,
     StackPanel OwnedStatusPanel,
@@ -54,6 +55,9 @@ internal sealed record SessionFlyoutCallbacks(
     Action Disconnect,
     Action InvalidSelection,
     Action ClearConnection,
+    Action CloseConnectionForSwitch,
+    Action<SessionSwitchResult> ReportSwitch,
+    Action<bool> SwitchingChanged,
     Action ShowDisconnectedSelectionNotice,
     Func<Task> DiscoverAsync,
     Func<Func<CancellationToken, Task>, Task> RunOperationAsync,
@@ -89,10 +93,13 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     private readonly OwnedSessionRequestDefaults requestDefaults;
     private readonly SettingsViewModel settings;
     private readonly SessionFlyoutCallbacks callbacks;
+    private readonly SessionSwitchPreparation switchPreparation;
     private readonly double primaryRowSpacing;
     private readonly RetainedSessionProbeCoordinator retainedSessionProbeCoordinator;
     private bool isSelectingSession;
     private bool disposed;
+    // The latest status the shell applied. The switch reads its plan from it, so the review and the flyout agree.
+    private SessionStatusInput? latestInput;
 
     public RetainedSessionProbeResult RetainedSessionState =>
         retainedSessionProbeCoordinator.State;
@@ -126,6 +133,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         this.requestDefaults = requestDefaults;
         this.settings = settings;
         this.callbacks = callbacks;
+        switchPreparation = new(sessionFlow, (request, token) => settings.SetOwnedSessionAsync(request, token));
         primaryRowSpacing = parts.PrimaryActions.RowSpacing;
         retainedSessionProbeCoordinator = new(
             token => Task.Run(() =>
@@ -155,6 +163,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.CheckAgainButton.Click += CheckAgain_Click;
         parts.ObserveOwnedSessionButton.Click += ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click += TerminateOwnedSession_Click;
+        parts.SwitchToPodWinSessionButton.Click += SwitchToPodWinSession_Click;
         sessionFlow.PropertyChanged += SessionFlow_PropertyChanged;
     }
 
@@ -177,6 +186,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.CheckAgainButton.Click -= CheckAgain_Click;
         parts.ObserveOwnedSessionButton.Click -= ObserveOwnedSession_Click;
         parts.TerminateOwnedSessionButton.Click -= TerminateOwnedSession_Click;
+        parts.SwitchToPodWinSessionButton.Click -= SwitchToPodWinSession_Click;
         sessionFlow.PropertyChanged -= SessionFlow_PropertyChanged;
         GC.SuppressFinalize(this);
     }
@@ -193,7 +203,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     private void Picker_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (disposed || isSelectingSession || parts.Picker.SelectedItem is not RuntimeSession)
+        if (disposed || isSelectingSession || parts.Picker.SelectedItem is not SessionPickerItem)
             return;
         if (callbacks.ConnectedSession() is null && !callbacks.IsBusy())
         {
@@ -219,7 +229,44 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     private async void CheckAgain_Click(object sender, RoutedEventArgs e) =>
-        await RefreshRetainedSessionAsync(callbacks.LifetimeToken);
+        await CheckAgainAsync();
+
+    private async void SwitchToPodWinSession_Click(object sender, RoutedEventArgs e) =>
+        await SwitchToPodWinSessionAsync();
+
+    /// <summary>
+    /// The card's and the flyout's <b>Check again</b>. It reads the kept-session folders. While an unknown result or a
+    /// taken name holds Create session back, it also runs discovery, and only then can the hold lift. Neither read
+    /// starts a VM. The flow decides what a check proves and reports what it found.
+    /// </summary>
+    public async Task CheckAgainAsync()
+    {
+        if (disposed || callbacks.IsClosing())
+            return;
+        await sessionFlow.CheckAgainAsync(new CheckPorts(this), callbacks.LifetimeToken);
+        callbacks.ApplySessionStatus();
+    }
+
+    // What Check again reads. A folder read counts only when it finished after the check began, because a refresh that
+    // finds a read already running does nothing and leaves an older answer behind.
+    private sealed class CheckPorts(SessionFlyoutPresenter presenter) : ISetupCheckPorts
+    {
+        public bool IsClosing => presenter.disposed || presenter.callbacks.IsClosing();
+
+        public IReadOnlyList<RuntimeSession>? DiscoveredSessions() => presenter.callbacks.DiscoveredSessions();
+
+        public Task DiscoverAsync() => presenter.callbacks.DiscoverAsync();
+
+        public async Task<FolderRead> ReadFoldersAsync(CancellationToken cancellationToken)
+        {
+            var coordinator = presenter.retainedSessionProbeCoordinator;
+            var before = coordinator.State;
+            var completed = coordinator.Completed;
+            await presenter.RefreshRetainedSessionAsync(cancellationToken);
+            var answered = coordinator.Completed != completed && !coordinator.IsInFlight && !coordinator.Exhausted;
+            return new(before, answered ? coordinator.State : null);
+        }
+    }
 
     private async void CreateOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await CreateOwnedSessionAsync();
@@ -249,9 +296,16 @@ internal sealed class SessionFlyoutPresenter : IDisposable
                     target is not null,
                 () => settings.SetOwnedSessionAsync(request, token),
                 () => callbacks.ConnectOwnedAfterConsentAsync(target!, token),
-                () => sessionFlow.ConsentedConnectionCompleted(target!),
+                () =>
+                {
+                    sessionFlow.ConsentedConnectionCompleted(target!);
+                    SelectConnectedSession(target);
+                },
                 token);
             connectFailure = completion.ConnectionFailure;
+            // Step 3 ends here, whether the read worked, failed, or never began.
+            if (sessionFlow.SetupStep == SessionSetupStep.Reading)
+                sessionFlow.EndReadingLists(failed: connectFailure is not null);
             return completion.State;
         });
         if (connectFailure is not null)
@@ -298,22 +352,14 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     public Task ReconnectOwnedSessionAsync() =>
-        RunOwnedOperationAsync(async token =>
+        RunConnectingOperationAsync(async token =>
         {
             sessionFlow.AuthorizeConsolidatedConnect();
-            var state = await sessionFlow.ReconnectAsync(
+            return await sessionFlow.ReconnectAsync(
                 RetainedSessionRequestResolver.Resolve(
                     sessionStorage, settings, requestDefaults.LegacyRequest),
                 ConfirmOwnedSession, token);
-            if (state == SessionLaunchFlowState.ReadyForObservation &&
-                sessionFlow.State == SessionState.Running && sessionFlow.Target is { } target)
-            {
-                await callbacks.ConnectOwnedAfterConsentAsync(target, token);
-                sessionFlow.ConsentedConnectionCompleted(target);
-                state = SessionLaunchFlowState.Running;
-            }
-            return state;
-        });
+        }, callbacks.ReportSessionFlow);
 
     private async void ObserveOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await ObserveOwnedSessionAsync();
@@ -322,6 +368,145 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         RunOwnedOperationAsync(token =>
             sessionFlow.ObserveAsync(ConfirmOwnedSession, token),
             callbacks.ReportObservedSessionFlow);
+
+    /// <summary>
+    /// The card's <b>Check &amp; connect</b>: one consent for the state check and the connection, with the same
+    /// consolidated authorization as Create &amp; connect.
+    /// </summary>
+    public Task CheckAndConnectOwnedSessionAsync() =>
+        RunConnectingOperationAsync(async token =>
+        {
+            sessionFlow.AuthorizeConsolidatedConnect();
+            return await sessionFlow.ObserveAsync(ConfirmOwnedSession, token);
+        }, callbacks.ReportObservedSessionFlow);
+
+    // Reopen and check run the flow, then step 3 reads the lists of the session that the flow proved to run. A failed
+    // read is reported after the flow's own notice, so the person sees what failed. Step 3 ends here either way.
+    private async Task RunConnectingOperationAsync(
+        Func<CancellationToken, Task<SessionLaunchFlowState>> launch,
+        Action<SessionLaunchFlowState> report)
+    {
+        Exception? connectFailure = null;
+        await RunOwnedOperationAsync(async token =>
+        {
+            var state = await launch(token);
+            if (state is SessionLaunchFlowState.ReadyForObservation or SessionLaunchFlowState.Running &&
+                sessionFlow.State == SessionState.Running && sessionFlow.Target is { } target)
+            {
+                try
+                {
+                    await callbacks.ConnectOwnedAfterConsentAsync(target, token);
+                    sessionFlow.ConsentedConnectionCompleted(target);
+                    SelectConnectedSession(target);
+                    state = SessionLaunchFlowState.Running;
+                }
+                catch (Exception failure) when (failure is not OperationCanceledException)
+                {
+                    connectFailure = failure;
+                }
+            }
+            if (sessionFlow.SetupStep == SessionSetupStep.Reading)
+                sessionFlow.EndReadingLists(failed: connectFailure is not null);
+            return state;
+        }, report);
+        if (connectFailure is not null)
+        {
+            callbacks.ReportOwnedConnectFailure(connectFailure);
+            callbacks.ApplySessionStatus();
+        }
+    }
+
+    /// <summary>
+    /// Switch to PodWin session. Every entry point calls this one command. Order: the settings form when a session is
+    /// created, then one review, then create, reopen, or check the PodWin session while the current connection stays
+    /// open, then close that connection, then connect to the PodWin session. <b>Cancel</b> changes nothing.
+    /// </summary>
+    public async Task SwitchToPodWinSessionAsync()
+    {
+        if (disposed || callbacks.IsClosing())
+            return;
+        Dismiss();
+        await callbacks.RunOperationAsync(async token =>
+        {
+            SessionSwitchResult? result = null;
+            try
+            {
+                result = await SessionSwitchFlow.RunAsync(new SwitchPorts(this), token);
+            }
+            finally
+            {
+                // The pages wait only while the switch really runs, whatever way it ends.
+                callbacks.SwitchingChanged(false);
+                // Step 3 ends here, whatever happened to the connection.
+                if (sessionFlow.SetupStep == SessionSetupStep.Reading)
+                    sessionFlow.EndReadingLists(failed: result?.Outcome == SessionSwitchOutcome.FailedAfterClose);
+            }
+            callbacks.ReportSwitch(result!);
+        });
+        RestoreFocus();
+    }
+
+    private sealed class SwitchPorts(SessionFlyoutPresenter presenter) : ISessionSwitchPorts
+    {
+        public RuntimeSession? Connection =>
+            presenter.callbacks.ConnectedSession() is { } connected && connected != presenter.sessionFlow.Target
+                ? connected
+                : null;
+
+        public SessionSwitchPlan CurrentPlan() =>
+            presenter.latestInput is { } input ? SessionSwitchPlanner.For(input) : SessionSwitchPlan.None;
+
+        public string? WhyCreateIsRefused() =>
+            presenter.sessionFlow.RefuseUnqualifiedCreate() is not null ? presenter.sessionFlow.StatusText : null;
+
+        public Task<SessionCreationRequest?> ChooseSettingsAsync(CancellationToken cancellationToken) =>
+            presenter.ConfigureOwnedSessionAsync();
+
+        public SessionSwitchReview Describe(
+            SessionSwitchPlan plan, RuntimeSession connection, SessionCreationRequest? chosen) =>
+            SessionSwitchRules.Review(
+                plan,
+                connection,
+                chosen,
+                plan == SessionSwitchPlan.Reopen
+                    ? RetainedSessionRequestResolver.Resolve(
+                        presenter.sessionStorage, presenter.settings, presenter.requestDefaults.LegacyRequest)
+                    : null,
+                presenter.sessionFlow.Target);
+
+        public async Task<bool> ReviewAsync(SessionSwitchReview review, CancellationToken cancellationToken)
+        {
+            presenter.Dismiss();
+            var accepted = await ContentDialogPresenter.ConfirmAsync(
+                presenter.parts.Root.XamlRoot, presenter.sessionFlow.SwitchReview(review), cancellationToken,
+                dialog => AutomationProperties.SetAutomationId(dialog, "SessionSwitchReviewDialog"));
+            presenter.RestoreFocus();
+            return accepted;
+        }
+
+        public Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken)
+        {
+            // From here on the person has agreed, and the pages that need the PodWin session wait for the result.
+            presenter.callbacks.SwitchingChanged(true);
+            // Exactly the reviewed settings run: the preparation gets the review and reads nothing again.
+            return presenter.switchPreparation.PrepareAsync(review, cancellationToken);
+        }
+
+        public void CloseConnection(RuntimeSession connection)
+        {
+            // The old connection must not stay picked, or Connect would reopen it instead of the PodWin session.
+            presenter.Select(null);
+            presenter.callbacks.CloseConnectionForSwitch();
+        }
+
+        public async Task ConnectToPodWinSessionAsync(RuntimeSession target, CancellationToken cancellationToken)
+        {
+            presenter.sessionFlow.BeginReadingLists();
+            await presenter.callbacks.ConnectOwnedAfterConsentAsync(target, cancellationToken);
+            presenter.sessionFlow.ConsentedConnectionCompleted(target);
+            presenter.SelectConnectedSession(target);
+        }
+    }
 
     private async void TerminateOwnedSession_Click(object sender, RoutedEventArgs e) =>
         await RunOwnedOperationAsync(token =>
@@ -537,6 +722,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         Control[] candidates =
         [
             parts.Picker, parts.ConnectButton, parts.SwitchSessionButton,
+            parts.SwitchToPodWinSessionButton,
             parts.ObserveOwnedSessionButton, parts.DisconnectButton,
             parts.CreateOwnedSessionButton, parts.RemoveEmptySessionRootButton,
             parts.ReconnectOwnedSessionButton, parts.CheckAgainButton,
@@ -558,6 +744,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     // two-column placement. Enabled state remains owned by MainWindow.
     public void ApplyState(SessionStatusInput input)
     {
+        latestInput = input;
+        // The PodWin session is a picker entry only while it is the connection.
+        if (input.ConnectedSessionName is null &&
+            parts.Picker.SelectedItem is SessionPickerItem { IsPodWinSession: true })
+            Select(null);
         var state = SessionFlyoutState.Calculate(input, strings);
         parts.BadgeText.Text = state.Badge.Text;
         AutomationProperties.SetName(parts.BadgeText, state.BadgeAutomationName);
@@ -572,6 +763,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         parts.GuidanceText.Text = state.Guidance ?? string.Empty;
         AutomationProperties.SetName(parts.GuidanceText, state.Guidance ?? string.Empty);
         SetVisibility(parts.GuidancePanel, state.Guidance is not null);
+        // Same label and accessible name as every other entry point; it comes from the plan, not from the text.
+        SetVisibility(parts.SwitchToPodWinSessionButton, state.SwitchPlan != SessionSwitchPlan.None);
         parts.RetainedStatusText.Text = state.StatusText ?? string.Empty;
         AutomationProperties.SetName(parts.RetainedStatusText, state.StatusText ?? string.Empty);
         SetVisibility(parts.RetainedStatusText, state.StatusText is not null);
@@ -674,10 +867,17 @@ internal sealed class SessionFlyoutPresenter : IDisposable
 
     public void SelectConnectedSession(RuntimeSession? selected) => Select(selected);
 
+    /// <summary>The session that the person picked, or null when nothing is picked.</summary>
+    public RuntimeSession? SelectedSession => (parts.Picker.SelectedItem as SessionPickerItem)?.Session;
+
     private void SynchronizePicker()
     {
-        var selected = parts.Picker.SelectedItem as RuntimeSession;
-        Select(sessionFlow.ExternalSessions.FirstOrDefault(session => session == selected));
+        var selected = SelectedSession;
+        var connected = callbacks.ConnectedSession();
+        // The PodWin session stays in the picker only while it is the connection.
+        Select(selected is not null && selected == sessionFlow.Target && connected == selected
+            ? selected
+            : sessionFlow.ExternalSessions.FirstOrDefault(session => session == selected));
     }
 
     private void Select(RuntimeSession? selectedItem)
@@ -685,9 +885,15 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         isSelectingSession = true;
         try
         {
-            parts.Picker.ItemsSource = sessionFlow.ExternalSessions;
+            var items = SessionPickerItem.Build(
+                sessionFlow.ExternalSessions,
+                selectedItem is not null && selectedItem == sessionFlow.Target ? selectedItem : null,
+                strings);
+            parts.Picker.ItemsSource = items;
             parts.Picker.PlaceholderText = sessionFlow.SessionPickerPlaceholderText;
-            parts.Picker.SelectedItem = selectedItem;
+            parts.Picker.SelectedItem = selectedItem is null
+                ? null
+                : items.FirstOrDefault(item => item.Session == selectedItem);
         }
         finally
         {

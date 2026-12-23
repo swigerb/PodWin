@@ -23,6 +23,10 @@ internal sealed class RefusedPc
     public static readonly RuntimeCapabilityContext ResourceContext = new(
         "3.0.4", null, null, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 
+    // A client that is new enough to create volumes and networks and to connect containers to a network.
+    public static readonly RuntimeCapabilityContext CreateContext = new(
+        "3.1.0", "3.1.0", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
+
     private const string discovery =
         """{"Client":{"Version":"3.0.4"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[{"ID":69,"Name":"UI smoke"}]}}""";
 
@@ -56,12 +60,12 @@ internal sealed class RefusedPc
         return new(strings ?? LocalizationTests.English, wslc, connection);
     }
 
-    /// <summary>WSLc refused before it ran anything: the only call that reached it is the check of the session.</summary>
-    public void AssertOnlyTheCheckReachedWslc()
-    {
-        Assert.NotEmpty(Calls);
-        Assert.All(Calls, call => Assert.Equal(["info", "--format", "json"], call));
-    }
+    /// <summary>
+    /// WSLc refused before it ran anything: the only call that reached it is the check of the session. The refusal ended
+    /// the action there, so no command ran and no list was read again.
+    /// </summary>
+    public void AssertOnlyTheCheckReachedWslc() =>
+        Assert.Equal(["info", "--format", "json"], Assert.Single(Calls));
 
     // ----- Actions that end in the result banner of their page -----
 
@@ -129,10 +133,7 @@ internal sealed class RefusedPc
     public async Task<OutcomePresentation> NetworkAsync()
     {
         var inventory = new NetworkMutationInventory(Session, [new(Network(), 0)]);
-        var model = new NetworksViewModel(Strings, new ConnectedReader(), () => true);
-        model.SetSessionConnected(Session);
-        model.UpdateAvailability();
-        model.Apply(inventory, ResourceContext);
+        var model = ConnectedNetworks(inventory, ResourceContext);
 
         var deleted = await model.DeleteAsync(
             Assert.Single(model.Items),
@@ -143,6 +144,77 @@ internal sealed class RefusedPc
 
         Assert.False(deleted);
         return Assert.IsType<OutcomePresentation>(model.Outcome.Current);
+    }
+
+    public async Task<OutcomePresentation> VolumeCreateAsync()
+    {
+        var inventory = new VolumeInventory(Session, [new(Volume(), 0)], DateTimeOffset.UtcNow, null);
+        var model = new VolumesViewModel(Strings);
+        model.SetSessionConnected(true, Session);
+        model.IsOwnedSession = true;
+        model.Apply(inventory, CreateContext);
+        model.CanRefresh = false;
+
+        var created = await model.CreateAsync(
+            new("fresh"),
+            (_, _) => Task.FromResult(true),
+            (plan, consent, token) => Connection.CreateVolumeAsync(plan, consent, CreateContext, token),
+            token => Connection.ReadVolumeInventoryAsync(Session, CreateContext, token),
+            CreateContext, CancellationToken.None);
+
+        Assert.False(created);
+        return Assert.IsType<OutcomePresentation>(model.Outcome.Current);
+    }
+
+    public async Task<OutcomePresentation> NetworkCreateAsync()
+    {
+        var model = ConnectedNetworks(new NetworkMutationInventory(Session, [new(Network(), 0)]), CreateContext);
+
+        var created = await model.CreateAsync(
+            new("fresh-net"),
+            (_, _) => Task.FromResult(true),
+            (plan, consent, token) => Connection.CreateNetworkAsync(plan, consent, CreateContext, token),
+            token => Connection.ReadNetworkInventoryAsync(Session, CreateContext, token),
+            CreateContext, CancellationToken.None);
+
+        Assert.False(created);
+        return Assert.IsType<OutcomePresentation>(model.Outcome.Current);
+    }
+
+    /// <summary>Connect or disconnect one container and one network: the container is on the network only to leave it.</summary>
+    public async Task<OutcomePresentation> NetworkAttachmentAsync(NetworkAttachmentAction action)
+    {
+        var connecting = action == NetworkAttachmentAction.Connect;
+        var inventory = new NetworkMutationInventory(
+            Session, [new(Network(), 0)],
+            [new NetworkContainerFact(containerId, "web", "running", "bridge", connecting ? ["bridge"] : ["prod-net"], [])]);
+        var model = ConnectedNetworks(inventory, CreateContext);
+        var request = new NetworkAttachmentRequest(action, networkId, containerId);
+        Func<ConsentContent, CancellationToken, Task<bool>> confirm = (_, _) => Task.FromResult(true);
+        Func<CancellationToken, Task<NetworkMutationInventory>> read =
+            token => Connection.ReadNetworkInventoryAsync(Session, CreateContext, token);
+
+        var changed = connecting
+            ? await model.ConnectAsync(
+                request, confirm,
+                (plan, consent, token) => Connection.ConnectNetworkAsync(plan, consent, CreateContext, token),
+                read, CreateContext, CancellationToken.None)
+            : await model.DisconnectAsync(
+                request, confirm,
+                (plan, consent, token) => Connection.DisconnectNetworkAsync(plan, consent, CreateContext, token),
+                read, CreateContext, CancellationToken.None);
+
+        Assert.False(changed);
+        return Assert.IsType<OutcomePresentation>(model.Outcome.Current);
+    }
+
+    private NetworksViewModel ConnectedNetworks(NetworkMutationInventory inventory, RuntimeCapabilityContext context)
+    {
+        var model = new NetworksViewModel(Strings, new ConnectedReader(), () => true);
+        model.SetSessionConnected(Session);
+        model.UpdateAvailability();
+        model.Apply(inventory, context);
+        return model;
     }
 
     // ----- Dialogs and pages that read -----

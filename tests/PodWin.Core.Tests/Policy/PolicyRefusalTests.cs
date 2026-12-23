@@ -97,6 +97,64 @@ public sealed class PolicyRefusalTests
     }
 
     [Fact]
+    public async Task CreatingAVolumeSaysWhyWslcRefusedAndNothingButTheCheckReachedWslc()
+    {
+        var pc = await RefusedPc.OpenAsync();
+
+        var banner = await pc.VolumeCreateAsync();
+
+        Assert.Equal(new OutcomePresentation(OutcomeSeverity.Error, "Volume not created", sentence, false), banner);
+        pc.AssertOnlyTheCheckReachedWslc();
+    }
+
+    [Fact]
+    public async Task CreatingANetworkSaysWhyWslcRefusedAndNothingButTheCheckReachedWslc()
+    {
+        var pc = await RefusedPc.OpenAsync();
+
+        var banner = await pc.NetworkCreateAsync();
+
+        Assert.Equal(new OutcomePresentation(OutcomeSeverity.Error, "Network not created", sentence, false), banner);
+        pc.AssertOnlyTheCheckReachedWslc();
+    }
+
+    [Theory]
+    [InlineData(NetworkAttachmentAction.Connect, "Container not connected")]
+    [InlineData(NetworkAttachmentAction.Disconnect, "Container not disconnected")]
+    public async Task ConnectingAndDisconnectingAContainerSayWhyWslcRefusedAndNothingButTheCheckReachedWslc(
+        NetworkAttachmentAction action, string title)
+    {
+        var pc = await RefusedPc.OpenAsync();
+
+        var banner = await pc.NetworkAttachmentAsync(action);
+
+        Assert.Equal(new OutcomePresentation(OutcomeSeverity.Error, title, sentence, false), banner);
+        pc.AssertOnlyTheCheckReachedWslc();
+    }
+
+    [Fact]
+    public void ACheckThatWslcRefusedForPolicySaysSoAndAnyOtherStoppedCheckKeepsItsOwnWords()
+    {
+        // The change flows of volumes and networks wrap what stopped their check, so the cause is the inner exception.
+        var refused = new CommandNotStartedException(
+            CommandNotStartedReason.Unchecked, new WslcCommandException(1, RefusedPc.Refusal));
+        var other = new CommandNotStartedException(CommandNotStartedReason.Unchecked, new IOException("Another failure."));
+        var gone = new CommandNotStartedException(CommandNotStartedReason.Connection, new InvalidOperationException());
+
+        Assert.Equal(
+            new OperationReport(OperationResult.Failed, "Volume not created", sentence, NothingChanged: true),
+            CommandNotStartedText.Report(english, "VolumesCreateFailed", refused));
+        Assert.Equal(
+            new OperationReport(OperationResult.NotStarted, "Volume not created",
+                english.GetString("OutcomeNotStartedUnchecked")),
+            CommandNotStartedText.Report(english, "VolumesCreateFailed", other));
+        Assert.Equal(
+            new OperationReport(OperationResult.NotStarted, "Volume not created",
+                english.GetString("OutcomeNotStartedConnection")),
+            CommandNotStartedText.Report(english, "VolumesCreateFailed", gone));
+    }
+
+    [Fact]
     public async Task TheContainerDetailsDialogSaysWhyWslcRefused() =>
         Assert.Equal(sentence, await (await RefusedPc.OpenAsync()).ContainerDetailsAsync());
 
