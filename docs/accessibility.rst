@@ -77,6 +77,18 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+Status lines are announced through one helper, ``controls:LiveText.Announces``.
+A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
+alone says how to announce but announces nothing. The helper reads a line once
+when it has been still for 400 ms, is shown, and has text that differs from the
+last text it read. Text that is already there when a page or dialog opens is not
+read, and clearing or hiding a line makes its next text new again. A pull or load
+status with a moving byte count is read when its phase changes, not for each
+count. Lines that change by themselves, such as container state labels, the log
+match count and the buffer size, are not live regions. A contract test fails
+when a ``TextBlock`` sets ``LiveSetting`` and neither uses the helper nor raises
+the event itself.
+
 Contributor review checklist
 ----------------------------
 
@@ -98,7 +110,10 @@ For each changed page, review the following:
   When a name adds context, start it with the visible label, or at least keep
   every word of that label in order, so the name contains what users see.
   Ensure dynamic row actions identify the affected item; keep status updates
-  understandable without relying on color.
+  understandable without relying on color. Do not give a status line that
+  announces a fixed ``AutomationProperties.Name`` or ``x:Uid`` name. Narrator
+  reads a live region by its name, so a fixed label would be read instead of the
+  new text.
 * **Theme and high contrast:** Use semantic theme brushes and native control
   states. Check light, dark, and Windows high-contrast themes, including status,
   disabled, selected, and focus states.
