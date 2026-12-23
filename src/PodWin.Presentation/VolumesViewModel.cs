@@ -120,7 +120,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public bool IsCountVisible => HasInventory;
     public bool IsStale => InventoryState == VolumeInventoryState.Stale;
     public bool HasInventory => volumes is not null;
-    public bool CanUseRows => CanRefresh && IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+    private bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+    public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);
     public bool IsEmpty => Items.Count == 0;
@@ -170,6 +171,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         !row.Name.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)) &&
         uniqueNames.Contains(row.Name);
 
+    // A row says what the list knows about its volume. Only this check also asks whether PodWin is busy, because rows
+    // are built during a read and aren't rebuilt when it ends.
     public bool CanDelete(VolumeListItem row) =>
         CanUseIdentity(row) && row.CanDelete;
 
@@ -423,13 +426,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
                 !entry.Row.Name.Any(character =>
                     char.IsWhiteSpace(character) || char.IsControl(character)) &&
                 uniqueNames.Contains(entry.Row.Name);
-            var canDelete = CanUseRows && hasSafeIdentity && plan?.IsExecutable == true;
+            var canDelete = IsListCurrent && hasSafeIdentity && plan?.IsExecutable == true;
             var item = new VolumeListItem(entry.Row, keys[entry.Index])
             {
                 ReferencingContainerCount = detail?.ReferencingContainerCount,
                 CanDelete = canDelete,
                 DeleteUnavailableReason = DeleteUnavailableReason(
-                    plan, detail, CanUseRows, hasSafeIdentity)
+                    plan, detail, IsListCurrent, hasSafeIdentity)
             };
             return item with { DetailsAccessibleName = RowDetailsName(item, strings) };
         });
@@ -534,13 +537,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     }
 
     private string DeleteUnavailableReason(
-        VolumeMutationPlan? plan, VolumeInventoryItem? item, bool canUseRows, bool hasSafeIdentity)
+        VolumeMutationPlan? plan, VolumeInventoryItem? item, bool isListCurrent, bool hasSafeIdentity)
     {
-        if (canUseRows && hasSafeIdentity && plan?.IsExecutable == true)
+        if (isListCurrent && hasSafeIdentity && plan?.IsExecutable == true)
             return "";
         if (!hasSafeIdentity)
             return strings.GetString("VolumesDeleteUnavailableUsage");
-        if (!canUseRows && plan?.IsExecutable == true)
+        if (!isListCurrent && plan?.IsExecutable == true)
             return strings.GetString("VolumesDeleteUnavailable");
         if (plan?.BlockedReasons.Any(reason =>
                 reason.Code == VolumeMutationBlockCode.InUse) == true)

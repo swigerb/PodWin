@@ -663,6 +663,38 @@ public sealed class VolumesViewModelTests
     }
 
     [Fact]
+    public async Task DeleteIsAvailableAfterEveryReadWithoutSortingOrSearching()
+    {
+        var model = new VolumesViewModel(LocalizationTests.English);
+        model.SetSessionConnected(true, mutationSession);
+        model.CanRefresh = true;
+
+        await RunOperationAsync(model, () => model.ReadMutationInventoryAsync(
+            _ => Task.FromResult(MutationInventory(0)), capableVolumeDelete, default));
+        AssertCanDelete();
+
+        await RunOperationAsync(model, () => DeleteSuccessfullyAsync(model));
+        AssertCanDelete();
+
+        var row = Assert.Single(model.Items);
+        await RunOperationAsync(model, () =>
+        {
+            Assert.False(model.CanDelete(row));
+            return Task.CompletedTask;
+        });
+        Assert.Same(row, Assert.Single(model.Items));
+        AssertCanDelete();
+
+        void AssertCanDelete()
+        {
+            var current = Assert.Single(model.Items);
+            Assert.Equal("", current.DeleteUnavailableReason);
+            Assert.True(current.CanDelete);
+            Assert.True(model.CanDelete(current));
+        }
+    }
+
+    [Fact]
     public void DeleteIsUnavailableWithAReasonWhenVolumeIsInUse()
     {
         var model = MutationModel(1);
@@ -933,13 +965,21 @@ public sealed class VolumesViewModelTests
             Status = "N/A"
         };
 
+    // The app turns CanRefresh off for the length of every read and deletion, so rows are always built while it is off.
+    private static async Task RunOperationAsync(VolumesViewModel model, Func<Task> operation)
+    {
+        model.CanRefresh = false;
+        await operation();
+        model.CanRefresh = true;
+    }
+
     private static VolumesViewModel MutationModel(
         int references, RuntimeCapabilityContext? capabilities = null)
     {
         var model = new VolumesViewModel(LocalizationTests.English);
         model.SetSessionConnected(true, mutationSession);
-        model.CanRefresh = true;
         model.Apply(MutationInventory(references), capabilities ?? capableVolumeDelete);
+        model.CanRefresh = true;
         return model;
     }
 
