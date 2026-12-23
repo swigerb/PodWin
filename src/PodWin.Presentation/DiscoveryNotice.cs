@@ -7,12 +7,13 @@ namespace PodWin.Presentation;
 
 public sealed record DiscoveryNotice(string Title, string Message, bool IsError, string ActionLabel)
 {
-    private static readonly string[] allowedDocumentationHosts = ["learn.microsoft.com", "github.com"];
+    private static readonly string[] allowedDocumentationHosts = ["learn.microsoft.com", "github.com", "apps.microsoft.com"];
 
     public static Uri SetupUri { get; } = new("https://learn.microsoft.com/windows/wsl/wsl-container");
     public static Uri WslInstallUri { get; } = new("https://learn.microsoft.com/windows/wsl/install");
     public static Uri WslTroubleshootingUri { get; } = new("https://learn.microsoft.com/windows/wsl/troubleshooting");
     public static Uri WslCommandsUri { get; } = new("https://learn.microsoft.com/windows/wsl/basic-commands");
+    public static Uri StoreUri { get; } = new("https://apps.microsoft.com/detail/9P48Q1CXZ8KH");
 
     public Uri? HelpUri { get; private init; }
     public string? HelpLabel { get; private init; }
@@ -212,7 +213,7 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
             PrerequisiteFailure.WslPackageMissing => ("DiscoveryPrerequisiteWslPackageMissingTitle",
                 "DiscoveryPrerequisiteWslPackageMissingMessage", WslInstallUri, "DiscoveryHelpWslSetup"),
             PrerequisiteFailure.SdkNeedsUpdate => ("DiscoveryPrerequisiteSdkNeedsUpdateTitle",
-                "DiscoveryPrerequisiteSdkNeedsUpdateMessage", SetupUri, "DiscoveryHelpWslcSetup"),
+                "DiscoveryPrerequisiteSdkNeedsUpdateMessage", StoreUri, "DiscoveryHelpStore"),
             PrerequisiteFailure.UnknownComponent => ("DiscoveryPrerequisiteUnknownComponentTitle",
                 "DiscoveryPrerequisiteUnknownComponentMessage", SetupUri, "DiscoveryHelpWslcSetup"),
             PrerequisiteFailure.HostProbe => ("DiscoveryPrerequisiteHostProbeTitle",

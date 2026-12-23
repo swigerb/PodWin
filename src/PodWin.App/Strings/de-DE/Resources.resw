@@ -190,7 +190,7 @@
     <value>Einrichtung der bestätigten Sitzung. Sein Zustand ist unbekannt, bis Sie es überprüfen.</value>
   </data>
   <data name="SessionLaunchReadyForObservation" xml:space="preserve">
-    <value>Die Sitzungsanfrage ist beendet, aber PodWin hat seinen Status nicht gelesen. Wählen Sie Status überprüfen, um zu bestätigen, ob er ausgeführt wird.</value>
+    <value>Die Sitzungsanfrage ist beendet, aber PodWin hat seinen Status nicht gelesen. Wählen Sie „Sitzungsstatus prüfen“, um zu bestätigen, ob sie ausgeführt wird.</value>
   </data>
   <data name="SessionLaunchObserving" xml:space="preserve">
     <value>Lesen Sie den Zustand der bestätigten Sitzung. Dies kann seine VM starten.</value>
@@ -202,7 +202,7 @@
     <value>PodWin konnte das Ergebnis nicht bestätigen. Der Sitzungszustand ist unbekannt.</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
-    <value>PodWin geht nicht davon aus, dass die Sitzung ausgeführt wird oder beendet ist. Wenn eine Sitzung geöffnet ist, wählen Sie „Status prüfen“, um sie mit Ihrer Bestätigung erneut zu lesen. Andernfalls starten Sie PodWin neu und wählen „Erneut verbinden“, um die beibehaltene Sitzung vor einem neuen Versuch zu prüfen.</value>
+    <value>PodWin geht nicht davon aus, dass die Sitzung ausgeführt wird oder beendet ist. Wenn eine Sitzung geöffnet ist, wählen Sie „Sitzungsstatus prüfen“, um sie mit Ihrer Bestätigung erneut zu lesen. Andernfalls starten Sie PodWin neu und wählen „Erneut verbinden“, um die beibehaltene Sitzung vor einem neuen Versuch zu prüfen.</value>
   </data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve">
     <value>WSLc konnte den virtuellen Computer dieser Sitzung nicht verfügbar machen. PodWin konnte den Sitzungszustand nicht bestätigen. Vor einem erneuten Versuch: Prüfen Sie, ob das Windows-Feature Virtual Machine Platform aktiviert ist und ob in Windows ein Update oder Neustart aussteht.</value>
@@ -218,7 +218,7 @@
     <value>Der Windows-Benutzerprofilpfad für den beibehaltenen Speicher der Store-Sitzung konnte nicht ermittelt werden. PodWin kann bei diesem Start die Sitzung im Besitz des Store weder erstellen noch erneut mit dieser Sitzung verbinden.</value>
   </data>
   <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve">
-    <value>Der bestehende {0} Pfad hat nicht die erforderliche private Zugangsrichtlinie. Wählen Sie Reparaturzugriff oder öffnen Sie das Benutzerhandbuch für manuelle Schritte.</value>
+    <value>Der bestehende {0} Pfad hat nicht die erforderliche private Zugangsrichtlinie. Wählen Sie „Zugriff reparieren“ oder öffnen Sie das Benutzerhandbuch für manuelle Schritte.</value>
   </data>
   <data name="SessionStorageRepairTitle" xml:space="preserve">
     <value>Zugriff auf privaten Sitzungsspeicher reparieren?</value>
@@ -1352,7 +1352,7 @@
     <value>PodWin konnte WSLc nicht überprüfen. Prüfen Sie die offizielle Einrichtungsanleitung, und wiederholen Sie die Ermittlung. Es wurde kein Inventarergebnis übernommen.</value>
   </data>
   <data name="DiscoveryNoticeConfigurationDetail" xml:space="preserve">
-    <value>{0} Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
+    <value>{0} Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie „Nochmals prüfen“; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteChecklistTitle" xml:space="preserve">
     <value>Voraussetzungen brauchen Aufmerksamkeit</value>
@@ -1417,6 +1417,9 @@
   <data name="DiscoveryHelpWslcSetup" xml:space="preserve">
     <value>Microsoft WSLc Setup</value>
   </data>
+  <data name="DiscoveryHelpStore" xml:space="preserve">
+    <value>PodWin im Microsoft Store</value>
+  </data>
   <data name="DiscoveryHelpWslSetup" xml:space="preserve">
     <value>Microsoft WSL Setup</value>
   </data>
@@ -1430,7 +1433,7 @@
     <value>Laufzeitkonfiguration ist nicht qualifiziert</value>
   </data>
   <data name="DiscoveryPrerequisiteConfigurationMessage" xml:space="preserve">
-    <value>Die Windows-, WSLc- oder SDK-Konfiguration erfüllt nicht die von PodWin überprüften Anforderungen. Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
+    <value>Die Windows-, WSLc- oder SDK-Konfiguration erfüllt nicht die von PodWin überprüften Anforderungen. Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie „Nochmals prüfen“; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnsupportedArchitectureTitle" xml:space="preserve">
     <value>Container-Funktionen sind auf dieser Prozessorarchitektur nicht verfügbar</value>
@@ -1442,73 +1445,73 @@
     <value>WSLc wurde nicht gefunden</value>
   </data>
   <data name="DiscoveryPrerequisiteWslcMissingMessage" xml:space="preserve">
-    <value>Die ausführbare WSLc-Datei wurde am konfigurierten Standort von Microsoft WSL nicht gefunden. Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
+    <value>Die ausführbare WSLc-Datei wurde am konfigurierten Standort von Microsoft WSL nicht gefunden. Überprüfen Sie die Microsoft WSLc-Setup-Anleitung und wählen Sie „Nochmals prüfen“; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslMissingTitle" xml:space="preserve">
     <value>Windows WSL wurde nicht gefunden</value>
   </data>
   <data name="DiscoveryPrerequisiteWslMissingMessage" xml:space="preserve">
-    <value>Die ausführbare Windows WSL-Datei wurde nicht gefunden. Überprüfen Sie die WSL-Setup-Anleitung von Microsoft und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
+    <value>Die ausführbare Windows WSL-Datei wurde nicht gefunden. Überprüfen Sie die WSL-Setup-Anleitung von Microsoft und wählen Sie „Nochmals prüfen“; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslVersionUnknownTitle" xml:space="preserve">
     <value>WSL-Version konnte nicht gelesen werden</value>
   </data>
   <data name="DiscoveryPrerequisiteWslVersionUnknownMessage" xml:space="preserve">
-    <value>Die WSL-Paketversion konnte nicht gelesen werden, daher ist ihre Bereitschaft unbekannt. Überprüfen Sie die Anleitung zur Fehlerbehebung von Microsoft und wählen Sie erneut Überprüfen.</value>
+    <value>Die WSL-Paketversion konnte nicht gelesen werden, daher ist ihre Bereitschaft unbekannt. Überprüfen Sie die Anleitung zur Fehlerbehebung von Microsoft und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslTooOldTitle" xml:space="preserve">
     <value>WSL liegt unter der erforderlichen Version</value>
   </data>
   <data name="DiscoveryPrerequisiteWslTooOldMessage" xml:space="preserve">
-    <value>Das WSL-Paket erfüllt nicht Microsofts 2.9.3 Minimum für WSLc. Überprüfen Sie die WSL-Befehle von Microsoft und entscheiden Sie, ob Sie WSL außerhalb von PodWin ändern möchten; wählen Sie dann erneut Überprüfen. Microsoft</value>
+    <value>Das WSL-Paket erfüllt nicht Microsofts 2.9.3 Minimum für WSLc. Überprüfen Sie die WSL-Befehle von Microsoft und entscheiden Sie, ob Sie WSL außerhalb von PodWin ändern möchten; wählen Sie dann „Nochmals prüfen“. Microsoft</value>
   </data>
   <data name="DiscoveryPrerequisitePlatformMissingTitle" xml:space="preserve">
     <value>Virtual Machine Platform fehlt</value>
   </data>
   <data name="DiscoveryPrerequisitePlatformMissingMessage" xml:space="preserve">
-    <value>Die Voraussetzungsprüfung meldet, dass das Windows-Feature „Virtual Machine Platform“ fehlt. Lesen Sie die Microsoft-Anleitung zur WSL-Einrichtung und wählen Sie dann „Erneut prüfen“; nehmen Sie Windows-Änderungen außerhalb von PodWin vor.</value>
+    <value>Die Voraussetzungsprüfung meldet, dass das Windows-Feature „Virtual Machine Platform“ fehlt. Lesen Sie die Microsoft-Anleitung zur WSL-Einrichtung und wählen Sie dann „Nochmals prüfen“; nehmen Sie Windows-Änderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslPackageMissingTitle" xml:space="preserve">
     <value>Microsoft WSL-Paket fehlt</value>
   </data>
   <data name="DiscoveryPrerequisiteWslPackageMissingMessage" xml:space="preserve">
-    <value>Die Voraussetzungsprüfung meldet, dass das Microsoft WSL-Paket fehlt. Überprüfen Sie die WSL-Setup-Anleitung von Microsoft und wählen Sie erneut prüfen; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
+    <value>Die Voraussetzungsprüfung meldet, dass das Microsoft WSL-Paket fehlt. Überprüfen Sie die WSL-Setup-Anleitung von Microsoft und wählen Sie „Nochmals prüfen“; nehmen Sie alle Umgebungsänderungen außerhalb von PodWin vor.</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve">
     <value>PodWin benötigt ein Update</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve">
-    <value>Diese PodWin-Version unterstützt die WSL-Version auf diesem PC nicht. Suchen Sie im Microsoft Store nach einem PodWin-Update, und wählen Sie dann „Erneut prüfen“.</value>
+    <value>Diese PodWin-Version unterstützt die WSL-Version auf diesem PC nicht. Suchen Sie im Microsoft Store nach einem PodWin-Update, und wählen Sie dann „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve">
     <value>WSLc meldete unbekannte fehlende Komponente</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentMessage" xml:space="preserve">
-    <value>Das WSLc SDK meldete eine fehlende Komponente, die PodWin nicht erkennt, so dass die Bereitschaft unbekannt ist. Überprüfen Sie die Microsoft WSLc-Anleitung oder fragen Sie Ihren Administrator und wählen Sie erneut Überprüfen.</value>
+    <value>Das WSLc SDK meldete eine fehlende Komponente, die PodWin nicht erkennt, so dass die Bereitschaft unbekannt ist. Überprüfen Sie die Microsoft WSLc-Anleitung oder fragen Sie Ihren Administrator und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteHostProbeTitle" xml:space="preserve">
     <value>Windows- oder WSLc-Details konnten nicht überprüft werden</value>
   </data>
   <data name="DiscoveryPrerequisiteHostProbeMessage" xml:space="preserve">
-    <value>Die Voraussetzungsprüfung konnte keine Windows- oder WSLc-Systemdetails lesen. Überprüfen Sie die Anleitung zur Fehlerbehebung bei Microsoft WSL und wählen Sie erneut Überprüfen.</value>
+    <value>Die Voraussetzungsprüfung konnte keine Windows- oder WSLc-Systemdetails lesen. Überprüfen Sie die Anleitung zur Fehlerbehebung bei Microsoft WSL und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteWslProbeTitle" xml:space="preserve">
     <value>WSL Versionsprüfung fehlgeschlagen</value>
   </data>
   <data name="DiscoveryPrerequisiteWslProbeMessage" xml:space="preserve">
-    <value>Die WSL-Versionsabfrage ist fehlgeschlagen oder hat das Zeitlimit überschritten, sodass die Bereitschaft unbekannt ist. Überprüfen Sie die Anleitung zur Fehlerbehebung von Microsoft und wählen Sie erneut „Überprüfen“.</value>
+    <value>Die WSL-Versionsabfrage ist fehlgeschlagen oder hat das Zeitlimit überschritten, sodass die Bereitschaft unbekannt ist. Überprüfen Sie die Anleitung zur Fehlerbehebung von Microsoft und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkProbeTitle" xml:space="preserve">
     <value>WSLc-Komponentenprüfung fehlgeschlagen</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkProbeMessage" xml:space="preserve">
-    <value>Die WSLc SDK-Komponentenprüfung konnte nicht abgeschlossen werden, so dass die Bereitschaft unbekannt ist. Überprüfen Sie die Microsoft WSLc-Anleitung oder fragen Sie Ihren Administrator und wählen Sie erneut Überprüfen.</value>
+    <value>Die WSLc SDK-Komponentenprüfung konnte nicht abgeschlossen werden, so dass die Bereitschaft unbekannt ist. Überprüfen Sie die Microsoft WSLc-Anleitung oder fragen Sie Ihren Administrator und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="DiscoveryPrerequisiteFallbackTitle" xml:space="preserve">
     <value>Laufzeitbereitschaft ist unbekannt</value>
   </data>
   <data name="DiscoveryPrerequisiteFallbackMessage" xml:space="preserve">
-    <value>PodWin konnte die Laufzeitbereitschaft nicht bestimmen. Überprüfen Sie die Anleitung zur Fehlerbehebung bei Microsoft WSL und wählen Sie erneut Überprüfen.</value>
+    <value>PodWin konnte die Laufzeitbereitschaft nicht bestimmen. Überprüfen Sie die Anleitung zur Fehlerbehebung bei Microsoft WSL und wählen Sie „Nochmals prüfen“.</value>
   </data>
   <data name="ShellBusyRing.AutomationProperties.Name" xml:space="preserve">
     <value>WSLc-Betrieb läuft</value>
@@ -2771,7 +2774,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Agent MCP und Sandboxes</value>
   </data>
   <data name="AboutNotesAgentBody.Text" xml:space="preserve">
-    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Beibehaltene Daten entfernen“.</value>
+    <value>Agent-MCP ist in Direct- und Store-Builds verfügbar, kann für jeden Start aktiviert werden und erfordert für Vorgänge eine separate Zustimmung. Sandbox-Container werden mit deaktiviertem Netzwerk ausgeführt; Netzwerk-Zulassungslisten über „Alles ablehnen“ hinaus, Tokenmessung und Speicherplatzfreigabe sind nicht verfügbar. „Zerstören“ entfernt den Container, behält aber den Sitzungsspeicher bei. Um den beibehaltenen Speicher einer beendeten Sandbox zu löschen, verwenden Sie auf der Seite „Agent-Sandboxes“ die Aktion „Zurückbehaltene Daten entfernen“.</value>
   </data>
   <data name="AboutNotesComposeHeader.Text" xml:space="preserve">
     <value>Compose-Dateien</value>

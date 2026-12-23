@@ -351,6 +351,10 @@ public sealed partial class WslcSandboxManagerTests
     [Theory]
     [InlineData("io", "SandboxOperationFailed", true)]
     [InlineData("invalid", "SandboxOperationFailed", true)]
+    [InlineData("podwin-too-old", "PodWinUpdateNeeded", true)]
+    [InlineData("wsl-too-old", "WslUpdateNeeded", true)]
+    [InlineData("containers-off", "ContainersBlockedByPolicy", true)]
+    [InlineData("registry-blocked", "RegistryBlockedByPolicy", true)]
     [InlineData("consent", "ConsentRequired", false)]
     [InlineData("capability", "CapabilityUnavailable", false)]
     [InlineData("busy", "Busy", false)]
@@ -385,6 +389,10 @@ public sealed partial class WslcSandboxManagerTests
     {
         "io" => new IOException("private create failure"),
         "invalid" => new InvalidOperationException("private create failure"),
+        "podwin-too-old" => new IOException("private create failure", unchecked((int)0x8004060B)),
+        "wsl-too-old" => new IOException("private create failure", unchecked((int)0x80040615)),
+        "containers-off" => new IOException("private create failure", unchecked((int)0x8004060C)),
+        "registry-blocked" => new IOException("private create failure", unchecked((int)0x8004060D)),
         "consent" => new SandboxConsentRequiredException("refused"),
         "capability" => new SandboxCapabilityUnavailableException("unavailable"),
         "busy" => new SandboxBusyException("busy"),

@@ -7,7 +7,7 @@ namespace PodWin.Core.Tests;
 
 public sealed class DiscoveryNoticeTests
 {
-    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com"];
+    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com", "apps.microsoft.com"];
     private static readonly IUiStrings strings = LocalizationTests.English;
 
     public static TheoryData<PrerequisiteFailure, string, string, string?, string?> FailureGuidance =>
@@ -21,7 +21,7 @@ public sealed class DiscoveryNoticeTests
             { PrerequisiteFailure.WslTooOld, "WSL is below the required version", "The WSL package does not meet Microsoft's 2.9.3 minimum for WSLc. Review Microsoft's WSL commands and decide whether to change WSL outside PodWin; then choose Check again.", "https://learn.microsoft.com/windows/wsl/basic-commands", "Microsoft WSL commands" },
             { PrerequisiteFailure.PlatformMissing, "Virtual Machine Platform is missing", "The prerequisite check reports that the Windows Virtual Machine Platform feature is missing. Review Microsoft WSL setup guidance, then choose Check again; make any Windows changes outside PodWin.", "https://learn.microsoft.com/windows/wsl/install", "Microsoft WSL setup" },
             { PrerequisiteFailure.WslPackageMissing, "Microsoft WSL package is missing", "The prerequisite check reports that the Microsoft WSL package is missing. Review Microsoft's WSL setup guidance and choose Check again; make any environment changes outside PodWin.", "https://learn.microsoft.com/windows/wsl/install", "Microsoft WSL setup" },
-            { PrerequisiteFailure.SdkNeedsUpdate, "PodWin needs an update", "This version of PodWin does not support the WSL version on this PC. Check the Microsoft Store for a PodWin update, then choose Check again.", "https://learn.microsoft.com/windows/wsl/wsl-container", "Microsoft WSLc setup" },
+            { PrerequisiteFailure.SdkNeedsUpdate, "PodWin needs an update", "This version of PodWin does not support the WSL version on this PC. Check the Microsoft Store for a PodWin update, then choose Check again.", "https://apps.microsoft.com/detail/9P48Q1CXZ8KH", "PodWin in the Microsoft Store" },
             { PrerequisiteFailure.UnknownComponent, "WSLc reported an unknown missing component", "The WSLc SDK reported a missing component PodWin does not recognize, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.", "https://learn.microsoft.com/windows/wsl/wsl-container", "Microsoft WSLc setup" },
             { PrerequisiteFailure.HostProbe, "Windows or WSLc details could not be checked", "The prerequisite check could not read Windows or WSLc system details. Review Microsoft's WSL troubleshooting guidance and choose Check again.", "https://learn.microsoft.com/windows/wsl/troubleshooting", "Microsoft WSL troubleshooting" },
             { PrerequisiteFailure.WslProbe, "WSL version check failed", "The WSL version query failed or timed out, so readiness is unknown. Review Microsoft's troubleshooting guidance and choose Check again.", "https://learn.microsoft.com/windows/wsl/troubleshooting", "Microsoft WSL troubleshooting" },

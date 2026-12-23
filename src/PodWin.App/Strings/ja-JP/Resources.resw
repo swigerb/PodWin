@@ -1452,6 +1452,9 @@
   <data name="DiscoveryHelpWslcSetup" xml:space="preserve">
     <value>Microsoft WSLc のセットアップ</value>
   </data>
+  <data name="DiscoveryHelpStore" xml:space="preserve">
+    <value>Microsoft Store の PodWin</value>
+  </data>
   <data name="DiscoveryHelpWslSetup" xml:space="preserve">
     <value>Microsoft WSL のセットアップ</value>
   </data>

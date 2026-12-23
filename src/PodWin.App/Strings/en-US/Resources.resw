@@ -512,6 +512,7 @@
   <data name="AgentSandboxesRuntimeUnavailableMessage" xml:space="preserve"><value>Agent sandboxes are unavailable because this PC's processor architecture isn't recognized.</value></data>
   <data name="DiscoveryNoticeWithHResult" xml:space="preserve"><value>{0} HResult={1} (0x{1:X8}).</value></data>
   <data name="DiscoveryHelpWslcSetup" xml:space="preserve"><value>Microsoft WSLc setup</value></data>
+  <data name="DiscoveryHelpStore" xml:space="preserve"><value>PodWin in the Microsoft Store</value></data>
   <data name="DiscoveryHelpWslSetup" xml:space="preserve"><value>Microsoft WSL setup</value></data>
   <data name="DiscoveryHelpWslTroubleshooting" xml:space="preserve"><value>Microsoft WSL troubleshooting</value></data>
   <data name="DiscoveryHelpWslCommands" xml:space="preserve"><value>Microsoft WSL commands</value></data>

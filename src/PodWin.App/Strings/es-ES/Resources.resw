@@ -1453,6 +1453,9 @@
   <data name="DiscoveryHelpWslcSetup" xml:space="preserve">
     <value>Configuración de Microsoft WSLc</value>
   </data>
+  <data name="DiscoveryHelpStore" xml:space="preserve">
+    <value>PodWin en Microsoft Store</value>
+  </data>
   <data name="DiscoveryHelpWslSetup" xml:space="preserve">
     <value>Configuración de Microsoft WSL</value>
   </data>

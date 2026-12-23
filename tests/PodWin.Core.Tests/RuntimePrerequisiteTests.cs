@@ -7,7 +7,7 @@ namespace PodWin.Core.Tests;
 
 public sealed class RuntimePrerequisiteTests
 {
-    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com"];
+    private static readonly string[] approvedHelpHosts = ["learn.microsoft.com", "github.com", "apps.microsoft.com"];
     private static readonly RuntimeCapabilityContext qualified = new(
         "3.0.4.0", null, WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct);
 

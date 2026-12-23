@@ -219,6 +219,31 @@ public sealed class LocalizationTests
         }
     }
 
+    // Text that tells people to choose a button must use the name that the button shows in their language.
+    [Theory]
+    [InlineData("PrerequisiteCheckAgain.Content")]
+    [InlineData("OwnedSessionObserveButton.Content")]
+    [InlineData("SessionLaunchReconnectButton.Content")]
+    [InlineData("SessionLaunchCreateButton.Content")]
+    [InlineData("SessionStorageRepairAction.Content")]
+    [InlineData("RetainedSandboxRemoveLabel.Text")]
+    public void EveryLanguageNamesTheseButtonsAsTheyAreLabeled(string button)
+    {
+        Dictionary<string, string> Read(string locale) => ReadResources(Path.Combine(
+            RepositoryRoot(), "src", "PodWin.App", "Strings", locale, "Resources.resw"));
+        var english = Read("en-US");
+        var instruction = new Regex(@"\b(?:[Cc]hoose|[Ss]elect|[Uu]se|then) " + Regex.Escape(english[button]) + @"\b");
+        var keys = english.Where(pair => instruction.IsMatch(pair.Value)).Select(pair => pair.Key).ToArray();
+
+        Assert.NotEmpty(keys);
+        foreach (var locale in new[] { "de-DE", "es-ES", "fr-FR", "ja-JP" })
+        {
+            var translated = Read(locale);
+            Assert.All(keys, key => Assert.Contains(
+                translated[button], translated[key], StringComparison.CurrentCultureIgnoreCase));
+        }
+    }
+
     [Fact]
     public void TranslationParityAllowsReorderedPlaceholders()
     {
