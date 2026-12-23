@@ -73,6 +73,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IRunUiThread runUi;
     private readonly IImageArchivePicker? imageArchivePicker;
     private readonly IImageLoadStaging? imageLoadStaging;
+    private readonly OpenShellList openShells;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -92,7 +93,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
-        IPortLinkLauncher portLinkLauncher
+        IPortLinkLauncher portLinkLauncher, OpenShellList openShells, IContainerShellLauncher shellLauncher
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -126,6 +127,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.channelCapabilities = channelCapabilities;
         this.storageRepairer = storageRepairer;
         this.ownedSession = ownedSession;
+        this.openShells = openShells;
         runUi = new DispatcherRunUiThread(DispatcherQueue);
         this.ownedTelemetry = telemetry;
         resourceUsage = new(strings, (target, token) =>
@@ -209,8 +211,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             InspectImageAsync = InspectImageAsync,
             LoadImageAsync = LoadImageAsync,
             ResourceUsage = resourceUsage,
-            ReadResourceUsageAsync = ReadResourceUsageAsync
+            ReadResourceUsageAsync = ReadResourceUsageAsync,
+            OpenShellAsync = OpenShellAsync
         };
+        viewModel.Containers.ConfigureShells(new ContainerShellHost(
+            openShells,
+            shellLauncher,
+            () => channelCapabilities.ShowsOpenShell,
+            () => ownedSession.Lifecycle is { State: SessionState.Running } owner ? owner.Target : null,
+            () => connection.Generation,
+            (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
+            // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
+            action => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!closing)
+                    action();
+            })));
         InitializeComponent();
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
@@ -319,7 +335,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ApplySessionStatus,
                 UpdateControls,
                 close.NotifyIdle,
-                lifetime.Token));
+                lifetime.Token,
+                DisconnectQuestion));
         paletteHost = new(
             commandPalette,
             viewModel,
@@ -521,10 +538,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ;
 
     Task<bool?> IWindowCloseHost.ConfirmExitAsync(RuntimeSession target) =>
-        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State));
+        ConfirmCloseAsync(SessionConsentText.Exit(strings, target, sessionFlow.State, openShells.Counts));
+
+    ShellCounts IWindowCloseHost.OpenShells => openShells.Counts;
+
+    Task<bool?> IWindowCloseHost.ConfirmShellsExitAsync(ShellCounts shells) =>
+        ConfirmCloseAsync(SessionConsentText.ExitWithShells(strings, shells));
 
     Task<bool?> IWindowCloseHost.ConfirmUnknownExitAsync(SessionCreationRequest request) =>
-        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request));
+        ConfirmCloseAsync(SessionConsentText.UnknownExit(strings, request, openShells.Counts));
 
     private async Task<bool?> ConfirmCloseAsync(ConsentContent content)
     {
@@ -817,9 +839,16 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return true;
     }
 
-    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, no consent dialog, because
-    // nothing in any session is read or changed. A retained PodWin-owned session stays retained and is reported as
+    // Disconnect only clears PodWin's own connection state: no runtime call, no termination, because nothing in any session
+    // is read or changed. The one question is for a shell that is open or opening: it stays open, and it keeps the
+    // session running. A retained PodWin-owned session stays retained and is reported as
     // detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    private Task<bool>? DisconnectQuestion(RuntimeSession session) =>
+        openShells.CountsIn(session) is { IsNone: false } shells
+            ? ContentDialogPresenter.ConfirmAsync(
+                Root.XamlRoot, SessionConsentText.Disconnect(strings, session, shells), lifetime.Token)
+            : null;
+
     private void DisconnectSession()
     {
         ClearConnection();
@@ -986,7 +1015,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var accepted = await ContentDialogPresenter.ConfirmAsync(
             Root.XamlRoot,
             current is not null && current != selected
-                ? SessionConsentText.Switch(strings, selected, current)
+                ? SessionConsentText.Switch(strings, selected, current, openShells.CountsIn(current))
                 : SessionConsentText.Connect(strings, selected),
             cancellationToken);
         if (accepted)
@@ -1153,6 +1182,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         });
         return success;
     }
+
+    // The review runs inside the page's operation, like every other confirmation. The shell itself does not: once the
+    // person confirms, the operation ends and the launch goes on in the background. It ends with the window.
+    private Task OpenShellAsync(ContainerSummary row, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var session = connectedSession;
+            viewModel.Containers.SetManagedContainerIds(
+                pages.AgentSandboxes.Items.Select(item => item.ContainerId));
+            viewModel.Containers.SetMutationContext(session, session, ContainerCapabilityContext());
+            await viewModel.Containers.OpenShellAsync(
+                row,
+                (content, model, cancellation) =>
+                    ShellReviewDialog.ConfirmAsync(xamlRoot, content, model, strings, cancellation),
+                token);
+        });
 
     private Task DeleteVolumeAsync(VolumeListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
@@ -1549,6 +1594,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         {
             RequestedTheme = DialogTheme.Of(Root.XamlRoot)
         }, dialog => dialog.SelectLogsTab(), lifetime.Token);
+        if (viewModel.Containers.TakeRequestedShell(container) &&
+            !lifetime.IsCancellationRequested &&
+            viewModel.Containers.CanOpenShell(container))
+            await OpenShellAsync(container, Root.XamlRoot);
         if (viewModel.Containers.TakeRequestedMutation(container) is { } action &&
             !lifetime.IsCancellationRequested &&
             viewModel.Containers.CanMutate(container, action))

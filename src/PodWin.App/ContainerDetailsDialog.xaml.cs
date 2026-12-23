@@ -171,6 +171,25 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
         ActionReasonItem.Visibility = combinedReason.Length > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+        var shellShown = containers.ShowsShellAction;
+        var shellReason = shellShown ? containers.ShellUnavailableText(row) : "";
+        ShellItem.Visibility = shellShown ? Visibility.Visible : Visibility.Collapsed;
+        ShellItem.IsEnabled = shellShown && shellReason.Length == 0;
+        AutomationProperties.SetHelpText(ShellItem, shellReason);
+        ShellReasonItem.Text = shellReason;
+        // The reason is the name that a screen reader speaks, not the fixed text of the resource.
+        AutomationProperties.SetName(ShellReasonItem, shellReason);
+        ShellReasonItem.Visibility = shellReason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShellSeparator.Visibility = shellShown ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Like a mutation: the dialog closes first, and the page opens the review.
+    private void Shell_Click(object sender, RoutedEventArgs args)
+    {
+        if (actionableRow is not { } row || !containers.CanOpenShell(row))
+            return;
+        containers.RequestShell(row);
+        Hide();
     }
 
     private void Action_Click(object sender, RoutedEventArgs args)
