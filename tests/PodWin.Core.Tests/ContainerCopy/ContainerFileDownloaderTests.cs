@@ -453,6 +453,44 @@ public sealed class ContainerFileDownloaderTests
     }
 
     [Fact]
+    public async Task AFileThatSomethingElseHoldsKeepsTheRealStagingFolderAndTheResultNamesIt()
+    {
+        // The real disk, the real removal of the folder and a real lock: nothing here is a fake that throws on cue.
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt"));
+        FileStream? held = null;
+        var process = new FakeCopyProcess
+        {
+            Output = () => new MemoryStream(tar),
+            AfterStreams = () =>
+            {
+                var staging = Assert.Single(Directory.EnumerateDirectories(folder.Target, ".podwin-copy-*"));
+                held = new FileStream(Path.Combine(staging, "held.tmp"), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+                return Task.CompletedTask;
+            }
+        };
+
+        try
+        {
+            var result = await new ContainerFileDownloader(process)
+                .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
+
+            Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+            Assert.False(result.Cleanup!.Succeeded);
+            var leftover = Assert.Single(Directory.EnumerateDirectories(folder.Target, ".podwin-copy-*"));
+            Assert.Equal(leftover, result.Cleanup.Path);
+            Assert.True(File.Exists(Path.Combine(folder.Target, "report.txt")));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+
+        // Once the other program lets go, the folder that the result named can be removed.
+        Directory.Delete(Assert.Single(Directory.EnumerateDirectories(folder.Target, ".podwin-copy-*")), recursive: true);
+    }
+
+    [Fact]
     public async Task ASameNameIsKeptAsItIsAndTheNewOneGetsANumberByDefault()
     {
         using var folder = new CopyTestFolder();
