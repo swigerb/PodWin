@@ -240,13 +240,16 @@ At the smallest window the selection area that opens under the Containers list
 makes the list lower and leaves its scroll offset, so the selected row could
 slide below the visible part. The page looks at the list before the selection
 changes. When the list got lower and the row that holds the person's place (the
-one selected row, or among several the selected row that has the focus) was
+row that has the focus, selected or not, or else the one selected row) was
 wholly in view and is not now, the page scrolls it back without animation, as
-late work (ContainerListPlace in src\PodWin.Presentation). A row that the person
-had scrolled out of view stays where it is. When the refresh check of the large
-inventory scenario times out, its message says whether the row is missing from
-the UI Automation tree, is not selected or focused, or is selected and focused
-but not visible.
+late work (ContainerListPlace in src\PodWin.Presentation). A click that deselects
+a row leaves the focus on it, so that row holds the place and not the one that
+stays selected. A row that the person had scrolled out of view stays where it is.
+When the refresh check of the large inventory scenario times out, its message
+says whether the row is missing from the UI Automation tree or is not selected or
+focused. It then needs the row in view, selected and focused at the same moment,
+and when that times out it prints which of the three was missing at its last look
+(RefreshRetentionRowFailed).
 After the failing start, closing PodWin asks for explicit consent because the
 session outcome is unknown. Declining keeps PodWin open and releases nothing.
 Confirming releases only PodWin's retained owner handle for that exact request;
@@ -661,6 +664,24 @@ goes on until the layout has been quiet for half a second, and ends after ten
 seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
 smoke scenario times out waiting for a result to be in view, it prints what its
 last reading saw and where the viewer was scrolled to.
+
+A person who takes over ends the window. So does a key, a click or the wheel in
+the viewer, and so does a focus move into it that an input device makes, such as
+Tab or Shift+Tab from the navigation pane or an access key: WinUI scrolls the
+element that gets the focus into view, and the bar must not scroll it away again.
+The bar listens to GettingFocus on the viewer, which bubbles, and asks
+ScrollRevealGuard.IsPersonsFocusMove (src\PodWin.Presentation) with what the event
+says. A programmatic move is never the person's. The app's own moves that ask for
+a keyboard or pointer state report an input device too, such as the focus that
+FocusRestorer.Restore gives back to the opener of a dialog, which keeps the
+keyboard state. They run inside AppFocus.Moving (AppFocusMoves in
+src\PodWin.Presentation), so a result that opens while the focus returns is still
+revealed, and a test fails when other code moves the focus with such a state
+outside it. Focus that Narrator, Voice Access or another tool moves through UI
+Automation is programmatic and reports no input device, like the Focus() calls
+that the app makes with FocusState.Programmatic. Nothing in the event tells the two
+apart, so those moves keep the reveal until the window runs out
+(``docs\accessibility.rst``).
 
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result
