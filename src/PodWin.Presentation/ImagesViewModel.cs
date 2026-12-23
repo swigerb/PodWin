@@ -68,6 +68,9 @@ public sealed partial class ImagesViewModel : ObservableObject
     public partial bool IsImageLoadAvailable { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsToolbarStatusVisible))]
+    [NotifyPropertyChangedFor(nameof(IsPullInventoryStatusVisible))]
     public partial ContainerInventoryState InventoryState { get; private set; }
 
     [ObservableProperty]
@@ -128,8 +131,11 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsEmptyStateVisible =>
         Items.Count == 0 && RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc;
     public bool IsListVisible => Items.Count > 0;
+    // A result that offers the refresh already says that the list is out of date, and any other result takes the place
+    // of the caption. When a read fails after a read confirmed the result, only this notice says that the list is old.
     public bool IsStatusVisible =>
-        !Outcome.IsOpen &&
+        !Outcome.OffersRefresh &&
+        (!Outcome.IsOpen || InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed) &&
         EmptyStateKind is not (InventoryEmptyKind.NotConnected or InventoryEmptyKind.Loading
             or InventoryEmptyKind.NoItems or InventoryEmptyKind.NoMatches);
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
@@ -518,7 +524,7 @@ public sealed partial class ImagesViewModel : ObservableObject
 
     private void OnOutcomePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(OutcomeBannerViewModel.IsOpen))
+        if (e.PropertyName is nameof(OutcomeBannerViewModel.IsOpen) or nameof(OutcomeBannerViewModel.OffersRefresh))
             NotifyStatusVisibility();
     }
 

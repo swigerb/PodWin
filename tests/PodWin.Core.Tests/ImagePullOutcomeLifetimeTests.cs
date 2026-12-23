@@ -157,6 +157,86 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.False(images.Outcome.IsOpen);
     }
 
+    // The result says that the list is out of date until a read confirms it. After that, the page has to say it again
+    // when a later read fails. The app runs every read and operation with CanRefresh off.
+    [Fact]
+    public async Task AReadThatFailsAfterThePullWasConfirmedShowsTheStaleNotice()
+    {
+        var clock = new ManualClock(start);
+        var containers = new ContainersViewModel(LocalizationTests.English, clock);
+        var images = new ImagesViewModel(LocalizationTests.English, containers, clock);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([], start.AddSeconds(-5));
+        Apply(images, start.AddSeconds(-5));
+        images.Pull.HasRunningOwner = true;
+
+        containers.CanRefresh = images.CanRefresh = false;
+        await images.Pull.RunAsync(session, (_, _) => Task.CompletedTask, CancellationToken.None);
+        containers.CanRefresh = images.CanRefresh = true;
+        Assert.True(images.Outcome.OffersRefresh);
+        Assert.False(images.IsStatusVisible);
+
+        // Refresh inventory reads once.
+        containers.CanRefresh = images.CanRefresh = false;
+        await containers.ReadInventoryAsync(
+            _ => Task.FromResult(new Inventory([], [alpine], start.AddSeconds(1))), CancellationToken.None);
+        Apply(images, start.AddSeconds(1), alpine);
+        containers.CanRefresh = images.CanRefresh = true;
+        var confirmed = new OutcomePresentation(OutcomeSeverity.Success, "Image pulled", "Inventory refreshed.", false);
+        Assert.Equal(confirmed, images.Outcome.Current);
+
+        // The next Refresh fails.
+        containers.CanRefresh = images.CanRefresh = false;
+        await Assert.ThrowsAsync<IOException>(() => containers.ReadInventoryAsync(
+            _ => Task.FromException<Inventory>(new IOException()), CancellationToken.None));
+        containers.CanRefresh = images.CanRefresh = true;
+
+        Assert.Equal(confirmed, images.Outcome.Current);
+        Assert.Equal(ContainerInventoryState.Stale, images.InventoryState);
+        Assert.True(images.IsStatusVisible);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesReadStale"), images.InventoryStatus);
+    }
+
+    [Fact]
+    public async Task AReadThatFailsAfterTheRemovalWasConfirmedShowsTheStaleNotice()
+    {
+        var other = new ImageSummary("sha256:" + new string('b', 64), "nginx", "stable", "9 MB");
+        var containers = new ContainersViewModel(LocalizationTests.English);
+        var images = new ImagesViewModel(LocalizationTests.English, containers);
+        var inventory = new Inventory([], [alpine, other], DateTimeOffset.UtcNow);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply(inventory.Containers, inventory.CapturedAt);
+        images.SetMutationContext(inventory, session, capabilities);
+        images.Apply(inventory.Images, inventory.Containers, inventory.CapturedAt);
+
+        containers.CanRefresh = images.CanRefresh = false;
+        await images.MutateAsync(
+            Assert.Single(images.Items, row => row.Id == alpine.Id), session, capabilities,
+            (_, _) => Task.FromResult(new ImageMutationConsent(true)),
+            (plan, _) => Task.FromResult(new ImageMutationExecutionResult(plan.Targets.Select(target =>
+                new ImageMutationItemResult(target.ImageId, ImageMutationItemStatus.Succeeded, "")).ToArray(), false)),
+            async token =>
+            {
+                var fresh = new Inventory([], [other], DateTimeOffset.UtcNow.AddSeconds(1));
+                await containers.ReadInventoryAsync(_ => Task.FromResult(fresh), token);
+                return fresh;
+            },
+            CancellationToken.None);
+        containers.CanRefresh = images.CanRefresh = true;
+        Assert.Equal("Image removed", images.Outcome.Title);
+        Assert.EndsWith("Inventory refreshed.", images.Outcome.Message, StringComparison.Ordinal);
+        Assert.False(images.Outcome.OffersRefresh);
+
+        containers.CanRefresh = images.CanRefresh = false;
+        await Assert.ThrowsAsync<IOException>(() => containers.ReadInventoryAsync(
+            _ => Task.FromException<Inventory>(new IOException()), CancellationToken.None));
+        containers.CanRefresh = images.CanRefresh = true;
+
+        Assert.Equal(ContainerInventoryState.Stale, images.InventoryState);
+        Assert.True(images.IsStatusVisible);
+        Assert.Equal(LocalizationTests.English.GetString("ImagesReadStale"), images.InventoryStatus);
+    }
+
     [Fact]
     public void EveryPageShowsItsResultInTheOneSharedBar()
     {
