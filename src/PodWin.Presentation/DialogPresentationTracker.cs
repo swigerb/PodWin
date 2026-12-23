@@ -19,6 +19,12 @@ internal sealed class DialogPresentationTracker
 
     public bool IsActive => Gate.IsActive || Volatile.Read(ref active) is not null;
 
+    /// <summary>
+    /// A dialog is open, or the last one closed less than <paramref name="grace"/> ago. A voice that waits for a dialog
+    /// asks this, so that it does not speak into the dialog that another dialog opens right after it.
+    /// </summary>
+    public bool IsActiveWithin(TimeSpan grace) => IsActive || Gate.IsActiveWithin(grace);
+
     /// <summary>The dialog on screen gives the result of what finished behind it.</summary>
     public bool ActiveGivesResult => Volatile.Read(ref active)?.GivesResult == true;
 

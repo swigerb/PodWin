@@ -38,7 +38,8 @@ public sealed class LocalizationTests
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -52,7 +53,8 @@ public sealed class LocalizationTests
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
             "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
@@ -77,7 +79,9 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
@@ -88,7 +92,8 @@ public sealed class LocalizationTests
             "AboutLicenseName", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
             "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImagePullReference.PlaceholderText", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "ShellUpdateDownloadSourceEffect"
+            "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
     };
 
@@ -1346,6 +1351,7 @@ public sealed class LocalizationTests
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["ItemsControl"] = ["AutomationProperties.Name"],
             ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
             ["ProgressBar"] = ["AutomationProperties.Name"],
             ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],

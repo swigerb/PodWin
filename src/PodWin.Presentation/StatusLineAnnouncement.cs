@@ -34,8 +34,9 @@ public enum StatusLineCover
     Said,
 
     /// <summary>
-    /// A dialog is open over the line and does not say what it shows. The line keeps what it has to say until the
-    /// dialog closes.
+    /// A dialog is open over the line and does not say what it shows, or one closed less than a pause ago. The line
+    /// keeps what it has to say until no dialog has been open for a pause, so that it does not speak into the dialog that
+    /// another dialog opens right after.
     /// </summary>
     Dialog
 }

@@ -199,8 +199,10 @@ public class NativeSandboxWiringTests
         string runViewModel = window[start..end];
 
         Assert.Matches(
-            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason\);",
+            @"#if PODWIN_UI_SMOKE\n\s+var context = NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\(AppServices\.DistributionChannel\);\n#else\n\s+var context = ContainerCapabilityContext\(\);\n#endif\n[\s\S]*?\n\s+return new\(strings, row\.Image, target, context, isAvailable, reason, form\);",
             runViewModel);
+        // The real folder picker needs the window, so the window supplies it. The smoke build gets a fake from the services.
+        Assert.Matches(@"#if !PODWIN_UI_SMOKE\n\s+FolderPicker = new WindowRunFolderPicker\(\(\) => AppWindow\.Id\)\n#endif", runViewModel);
         Assert.DoesNotContain("OrdinaryRunRelease", runViewModel);
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"ContainerRunCapabilityContext\("));
         Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(window, @"NativeSmokeRuntime\.Instance\.ContainerRunCapabilityContext\("));
@@ -212,35 +214,11 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
 
-        Assert.Contains("new ContainerSettings(spec.ImageName)", text);
-        Assert.Contains("Name = spec.Name", text);
-        Assert.Contains("ContainerNetworkingMode.Bridged", text);
-        Assert.Contains("EnableAutoRemove = false", text);
-        Assert.Contains("EnableGpu = false", text);
-        Assert.Contains("Privileged = false", text);
-        Assert.Contains("HostName = string.Empty", text);
-        Assert.Contains("DomainName = string.Empty", text);
-        Assert.Contains("PortMappings = spec.Port is null", text);
-        Assert.Matches(
-            @"new ContainerPortMapping\(\s*\(ushort\)spec\.Port\.HostPort,\s*" +
-            @"\(ushort\)spec\.Port\.ContainerPort,\s*PortProtocol\.TCP\)",
-            text);
-        Assert.Single(
-            System.Text.RegularExpressions.Regex.Matches(
-                text, @"new ContainerPortMapping\("));
-        Assert.Contains(
-            "WindowsAddress = new Windows.Networking.HostName(\"127.0.0.1\")",
-            text);
-        Assert.Contains("\n                Volumes = [],\n", text);
-        Assert.Contains("NamedVolumes = []", text);
-        Assert.Contains("if (!spec.Command.IsEmpty)", text);
-        Assert.Contains("CommandLine = [.. spec.Command]", text);
-        Assert.Contains("OutputMode = ProcessOutputMode.Discard", text);
-        Assert.Contains("EnableStandardInput = false", text);
-        Assert.Contains("WorkingDirectory = string.Empty", text);
-        Assert.Contains(
-            "EnvironmentVariables = new Dictionary<string, string>()",
-            text);
+        // The settings themselves are compared whole in SdkOrdinaryContainerSettingsTests. This pins that the
+        // adapter builds them in that one place and creates exactly one container from them.
+        Assert.Contains("SdkOrdinaryContainerSettings.Build(spec)", text);
+        Assert.DoesNotContain("new ContainerSettings(", text);
+        Assert.DoesNotContain("new ProcessSettings", text);
         Assert.Contains(
             "public void Start() => InvokeNative(container.Start)",
             text);
@@ -250,6 +228,21 @@ public class NativeSandboxWiringTests
         Assert.Single(
             System.Text.RegularExpressions.Regex.Matches(
                 text, @"session\.CreateContainer\(settings\)"));
+    }
+
+    [Fact]
+    public void SdkOrdinaryRunAdapterTellsEachContainerWhetherItHasAFirstProcessAndReadsItsCodeOnlyThroughTheObservation()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
+
+        // The behavior is tested in SdkOrdinaryContainerObservationTests. This pins that both ways to get a container decide
+        // it, which the missing default of the parameter forces, and that nothing reads the exit code around the observation.
+        Assert.Contains("public SdkOrdinaryRunNativeContainer(Container container, bool hasInitProcess)", text);
+        Assert.Contains("hasInitProcess: settings.InitProcess is not null", text);
+        Assert.Contains("ProcessOutputMode.Discard), hasInitProcess: true)", text);
+        Assert.Contains("SdkOrdinaryContainerObservation.From(", text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"InitProcess\.ExitCode"));
     }
 
     [Fact]
@@ -307,8 +300,8 @@ public class NativeSandboxWiringTests
             "src", "PodWin.App", "SdkSessionOwnerFactory.cs").ReplaceLineEndings("\n");
         Assert.Contains(
             "() => IsCapabilityAvailable(\n" +
-            "                                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
-            "                                    channelCapabilities)",
+            "                    RuntimeOperation.ContainerCreateStartStopDelete,\n" +
+            "                    channelCapabilities)",
             owner);
     }
 

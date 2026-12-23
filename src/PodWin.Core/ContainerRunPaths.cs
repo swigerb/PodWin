@@ -8,7 +8,7 @@ public static partial class ContainerRunCommandBuilder
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
     // Pure syntax checks, independent of host OS, current directory, and filesystem access.
-    private static bool IsWindowsAbsolutePath(string? value, bool file)
+    internal static bool IsWindowsAbsolutePath(string? value, bool file)
     {
         if (value is null || !IsWellFormedPath(value) || value.Any(char.IsControl) ||
             value.Any(character => character is '<' or '>' or '"' or '|' or '?' or '*'))

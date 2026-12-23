@@ -37,7 +37,10 @@ public interface ILiveLineHost
     /// <summary>The line is part of the open dialog.</summary>
     bool IsInsideDialog { get; }
 
-    /// <summary>A dialog is open over the window.</summary>
+    /// <summary>
+    /// A dialog is open over the window, or the last one closed less than a pause ago: a dialog that opens another one
+    /// leaves a moment with none open, and the line must not speak in it.
+    /// </summary>
     bool DialogIsOpen { get; }
 
     /// <summary>The open dialog gives the result of what finished behind it, so the page's lines need not say it again.</summary>

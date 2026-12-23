@@ -72,9 +72,11 @@ In the Destroy approval and in the retained-data dialog, the tag is also a line
 above the fields (``ConsentConsequence``). The dialog and its primary button
 carry it as their description, and Cancel carries nothing.
 ``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
-line and which button carries the text. The VM scenarios
-``-AgentOperationConsent`` and ``-RetainedStorage`` check that the dialog found
-its primary button in the visual tree.
+line and which button carries the text. The dialog describes its primary button
+when it opens and again after every layout pass until it closes, so a button that
+WinUI creates late or creates again carries it too. The VM scenarios
+``-AgentOperationConsent`` and ``-RetainedStorage`` check that UI Automation shows
+the tag in the description of the primary button.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
@@ -129,9 +131,14 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 ``PodWin.Presentation`` holds this rule, and every place that speaks asks it:
 
 * A line behind an open dialog waits and is said when the dialog closes, with the
-  text that the page shows then. A line inside the dialog speaks. A dialog that
-  gives the result of what finished behind it, the result of a **Run** or of
-  **Try in sandbox**, says what the page shows for it, so those lines stay silent.
+  text that the page shows then. It speaks only after no dialog has been open for
+  400 ms, the pause that every line waits. A dialog that opens another one, such
+  as the user guide that the command palette opens, leaves a moment with none
+  open, and the line must not talk into the second dialog. The footer and the
+  lines that the Containers page raises wait the same way. A line inside the
+  dialog speaks. A dialog that gives the result of what finished behind it, the
+  result of a **Run** or of **Try in sandbox**, says what the page shows for it,
+  so those lines stay silent.
   The dialog loads its data after its content has loaded, because a line takes the
   text it finds at load for old news (``ContentLoadedGate``); the platform raises
   ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next
@@ -276,7 +283,7 @@ guide's section list and text are checked for keyboard navigation by the
 dialog-geometry journey (Down arrow moves to the next section; Tab moves into the
 text), which does not prove Narrator or theme rendering.
 An authorized owner records, for
-each dialog (user guide, command palette, connect confirmation, image pull
+each dialog (user guide, command palette, connect confirmation, Pull image, image pull
 confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
 launch-at-sign-in confirmation):
@@ -284,6 +291,52 @@ launch-at-sign-in confirmation):
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;
 * correct System, Light, and Dark Appearance and high-contrast rendering.
+
+These checks stay unchecked until that evidence exists.
+
+Pull image dialog verification (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Unit tests pin what the Pull image dialog decides: which key does what in each part
+(``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
+(``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
+(``DialogBodyLayout.Fit``), where the short note about the chosen image goes
+(``DialogBodyLayout.PlaceNotice``), and that no lookup starts before the person allowed that registry.
+They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
+texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
+``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
+stay visible. An authorized owner records, for the Store build:
+
+* [ ] Tab reaches **From**, the filter box, the category buttons as one group (once, on the chosen
+  button, and Narrator names the group **Starter categories**), the first row, and each pin
+  button. The arrow keys, Home, and End move between the category buttons, and
+  Enter on a row chooses it and never starts the review.
+* [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
+  row as tag, architectures, size, date, and whether it is chosen. Badges, architectures, and a
+  blocked row are said in words.
+* [ ] **Search** or **Look up** shows the first-use notice and moves the focus to **Not now**,
+  and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
+  list are each said once, and pressing the same button again says the same words again.
+* [ ] While a lookup runs, the first Escape stops it, wherever the focus is in the dialog (the
+  search box, **Cancel search**, a row, **From**), and the next Escape closes the dialog. A held
+  Escape stops the lookup once and does not close the dialog. An open **From** list takes the
+  first Escape.
+* [ ] Holding Enter in a search or look-up box, on a repository, in the tag filter or in the
+  exact tag box sends one request, and so does holding Enter or Space on **Search**, **Look
+  up** or **Show more**. When the first-use notice takes the focus while the key is down,
+  **Not now** is not pressed.
+* [ ] While another program holds ``image-lists.json.lock`` in the settings folder, **Take back**
+  on a registry that you allowed says that PodWin couldn't save it, keeps **Take back** beside
+  that text, and makes PodWin ask again. Narrator says it once, and only after the save failed:
+  while a save is still running, nothing says that it failed. After the other program lets
+  go, choosing **Take back** again says that PodWin will ask before it contacts the registry
+  again.
+* [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the
+  line above the buttons and both buttons stay visible, and the list shows at least one whole
+  row. The short note about an image that has no build for this PC is in the line above the
+  buttons, or at the top of the list when the window leaves the list less than one whole row,
+  and Narrator reads it once, with the reference, when the image is chosen. The digest and the
+  sentence in full are in the review. A notice does not rely on its caution glyph alone.
 
 These checks stay unchecked until that evidence exists.
 
@@ -332,6 +385,21 @@ DiscoverButton     Name follows the visible **Discover** or **Retry discovery**
 The initial notice describes discovery only; **Checking WSLc** replaces stale
 notice text when the view model starts discovery. Source contracts do not
 establish Narrator announcements or native UIA behavior.
+
+Run form rows
+-------------
+
+Each row of the Run form (an extra port, an environment value, a folder or a volume) has a
+name, its fields, one message beside each field, and a **Remove** button. The button is the
+last control of its row in the tab order and in the order that a screen reader reads, and it
+sits in the top right corner of the row. A new row takes the focus in its first input, which
+the dialog finds by name (``RunRowFocus``), so Narrator reads the field and not "Remove
+additional port 1". After **Remove**, the focus goes to the first input of the row that took
+its place, else of the row before it, else to the **Add** button of that group, so another
+press of Space can't remove a second row. Source contracts pin the order of the controls in
+the row templates and the names that the dialog looks up, and ``RunRowFocusTests`` pin the
+decisions. The ``-ContainerRun`` journey checks the focus after each add and removal in the
+QA VM. None of this proves what Narrator says.
 
 High-contrast and text-scale owner run book
 -------------------------------------------

@@ -998,13 +998,13 @@ public sealed class CommandPaletteTests
     {
         AssertRefreshPageContract(
             @"src\PodWin.App\ContainersPage.xaml.cs",
-            "pages.RefreshAsync();");
+            "pages.RefreshAsync");
         AssertRefreshPageContract(
             @"src\PodWin.App\ImagesPage.xaml.cs",
-            "pages.RefreshAsync();");
+            "pages.RefreshAsync");
         AssertRefreshPageContract(
             @"src\PodWin.App\VolumesPage.xaml.cs",
-            "pages.RefreshVolumesAsync();");
+            "pages.RefreshVolumesAsync");
     }
 
     [Fact]
@@ -1250,6 +1250,8 @@ public sealed class CommandPaletteTests
         Assert.Equal(expected, palette.ResultSummary);
     }
 
+    // A page reads through one existing path of its own, once. It calls it, or hands it to LiveText.Confirming, which
+    // calls it and has the lines that report the read say it again when the person asked for it.
     private static void AssertRefreshPageContract(string pagePath, string expectedRead)
     {
         var source = SourceTree.Read(pagePath);
@@ -1262,11 +1264,11 @@ public sealed class CommandPaletteTests
             @"(?ms)^    public (?:async )?Task ExecuteAsync\(\).*?" +
             @"(?=^    (?:public|private|internal|protected))");
         Assert.True(execute.Success, $"{pagePath} must expose the shared ExecuteAsync path.");
-        Assert.Single(Regex.Matches(execute.Value, Regex.Escape(expectedRead)));
+        Assert.Single(Regex.Matches(execute.Value, $@"\b{Regex.Escape(expectedRead)}\b"));
         Assert.DoesNotContain(
-            expectedRead == "pages.RefreshVolumesAsync();"
-                ? "pages.RefreshAsync();"
-                : "pages.RefreshVolumesAsync();",
+            expectedRead == "pages.RefreshVolumesAsync"
+                ? "pages.RefreshAsync"
+                : "pages.RefreshVolumesAsync",
             execute.Value);
     }
 

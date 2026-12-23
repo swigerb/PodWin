@@ -118,9 +118,18 @@ public static partial class ContainerRunCommandBuilder
                 arguments.AddRange(["--ulimit", string.Create(CultureInfo.InvariantCulture, $"{limit.Name}={limit.Soft}:{hard}")]);
             }
         }
-        if (c.RestartPolicy is not null)
-            foreach (var reason in RuntimeCapabilities.Evaluate(capabilities, RuntimeOperation.RestartPolicies).UnavailableReasons)
-                Error(nameof(c.RestartPolicy), "Unsupported by this runtime: " + reason);
+        if (c.RestartPolicy is { } restart)
+        {
+            // The SDK has no restart policy setting, so only the command line can carry one, from WSLc 3.1.0.
+            if (!OrdinaryRestartPolicyNames.TryParse(restart, out _))
+                Error(nameof(c.RestartPolicy), "Use no, on-failure, always or unless-stopped.");
+            else
+            {
+                foreach (var reason in OrdinaryRunRouter.CliRouteUnavailableReasons(capabilities))
+                    Error(nameof(c.RestartPolicy), "Unsupported by this runtime: " + reason);
+                arguments.AddRange(["--restart", restart]);
+            }
+        }
         if (c.Privileged is not null) Unsupported(nameof(c.Privileged));
         if (c.CapabilitiesToAdd is null || c.CapabilitiesToAdd.Count != 0) Unsupported(nameof(c.CapabilitiesToAdd));
         if (c.CapabilitiesToDrop is null || c.CapabilitiesToDrop.Count != 0) Unsupported(nameof(c.CapabilitiesToDrop));
@@ -173,5 +182,6 @@ public static partial class ContainerRunCommandBuilder
         if (c.StopSignal is not null) yield return nameof(c.StopSignal);
         if (c.StopTimeoutSeconds is not null) yield return nameof(c.StopTimeoutSeconds);
         if (c.Ulimits is { Count: > 0 }) yield return nameof(c.Ulimits);
+        if (c.RestartPolicy is not null) yield return nameof(c.RestartPolicy);
     }
 }

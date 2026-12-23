@@ -381,6 +381,8 @@ function Assert-VolumesJourney {
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
     Assert-Calls 3 $doubleClickTrace
     Save-DetailsScreenshot 'volumes-inventory'
+    Assert-InventoryRowSurvivesResize 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory' 'VolumesRowActions_'
+    Assert-Calls 3 $doubleClickTrace
 
     try {
         Set-DialogAppearance 'Dark'
@@ -665,7 +667,8 @@ function Assert-VolumesJourney {
         # The result says that the Delete worked and the list was not read again. The stale line and the count line say the
         # same, so they stay silent, and the check waits out their pause before the button below can cancel it.
         Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
-            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize -BeforeRefresh {
+            'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize `
+            -Framing (New-OutcomeFramingWithoutButtons) -BeforeRefresh {
                 Assert-VolumesResultSpeaksAlone 'the Volumes lines while the result reports the failed refresh' -Since $readMark
             }
         Assert-VolumesResultSpeaksAlone 'the Volumes lines after the result refreshed the list' -Since $readMark

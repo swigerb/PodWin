@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -25,16 +24,16 @@ public sealed partial class OutcomeBar : UserControl
     private bool wrapsLongWords;
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
-    // So the scroll that shows the result is checked again for a moment. It ends at once when the person takes over, by
-    // a key, a click or the wheel, or by a pan or an assistive technology that scrolls, which leave only a view that moved.
-    private static readonly TimeSpan revealWindow = TimeSpan.FromMilliseconds(1500);
+    // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel,
+    // or by a pan or an assistive technology that scrolls, which leave only a view that moved.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler revealPointerInput;
     private readonly KeyEventHandler revealKeyInput;
     private DispatcherQueueTimer? revealTimer;
-    private Stopwatch? revealClock;
+    private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
     private RevealLook? revealLook;
     private int revealGeneration;
@@ -128,10 +127,17 @@ public sealed partial class OutcomeBar : UserControl
     public bool ShowsTitle { get; set; } = true;
 
     /// <summary>
-    /// The toolbar whose last line holds the buttons that made the result. They are shown with the result when both
-    /// fit in the scroll viewer. When they don't, the result comes first.
+    /// The toolbar that holds the buttons that made the result (<see cref="RevealButtons"/>). They are shown with the
+    /// result when both fit in the scroll viewer. When they don't, the result comes first.
     /// </summary>
     public WrapRow? RevealWith { get; set; }
+
+    /// <summary>
+    /// The buttons of <see cref="RevealWith"/> that start the operations whose results this bar shows. The toolbar wraps
+    /// with its width, so the line that holds them is not always its last one: the result is shown with the first line
+    /// that holds one of them. Where none of them is shown, the last line stands for them.
+    /// </summary>
+    public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
@@ -242,7 +248,7 @@ public sealed partial class OutcomeBar : UserControl
         if (!IsLoaded)
             return;
         var generation = revealGeneration;
-        revealClock = Stopwatch.StartNew();
+        revealWindow = new();
         revealTimer = DispatcherQueue.CreateTimer();
         revealTimer.Interval = revealInterval;
         revealTimer.Tick += RevealTimer_Tick;
@@ -264,7 +270,7 @@ public sealed partial class OutcomeBar : UserControl
             timer.Tick -= RevealTimer_Tick;
         }
         revealTimer = null;
-        revealClock = null;
+        revealWindow = null;
         revealLook = null;
         UnwatchInput();
     }
@@ -296,12 +302,13 @@ public sealed partial class OutcomeBar : UserControl
 
     // A tick of the window that is closing ends the reveal and touches nothing: Unloaded may not come before the window
     // is gone. A tick of a bar that is out of the tree still ends the window on time, but pays nothing: only a window
-    // that ran out with the bar on screen showed the result.
+    // that ran out with the bar on screen showed the result. Each tick looks first, so that a PC that was busy for longer
+    // than the minimum still gets its last look at what the layout became before the window is asked.
     private void RevealTimer_Tick(DispatcherQueueTimer sender, object args)
     {
         AppShutdown.Tick(() =>
         {
-            if (revealClock is not { } clock)
+            if (revealWindow is null)
             {
                 StopReveal();
                 return;
@@ -311,16 +318,17 @@ public sealed partial class OutcomeBar : UserControl
                 EndReveal();
                 return;
             }
-            if (clock.Elapsed >= revealWindow)
+            RevealOnce(settleLayout: false);
+            // The look may have ended the reveal: the person took over.
+            if (revealWindow?.IsOver() == true)
             {
                 StopReveal();
                 pendingReveal.WindowRanOut(IsLoaded);
-                return;
             }
-            RevealOnce(settleLayout: false);
         }, StopReveal);
     }
 
+    // Looks at the view and corrects it, and tells the window what the layout looked like.
     private void RevealOnce(bool settleLayout)
     {
         if (!IsLoaded || XamlRoot is null || !Bar.IsOpen || FindViewer() is not { } viewer)
@@ -343,17 +351,20 @@ public sealed partial class OutcomeBar : UserControl
             return;
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
+        var buttons = ButtonsTop(content);
         var offset = ScrollRevealOffset.CalculateWhole(
-            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight,
-            ButtonsTop(content));
+            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight, buttons);
         if (offset is { } requested)
             viewer.ChangeView(null, requested, null, disableAnimation: true);
         revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);
+        revealWindow?.Saw(
+            new(viewer.ExtentHeight, viewer.ViewportHeight, top, Bar.ActualHeight, buttons), scrolled: offset is not null);
     }
 
     // Where the toolbar line with the buttons that made the result starts, in the content of the viewer.
     private double? ButtonsTop(UIElement content) =>
-        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible, LastLineTop: { } line } toolbar
+        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible } toolbar &&
+        (toolbar.FirstLineTopOf(RevealButtons) ?? toolbar.LastLineTop) is { } line
             ? toolbar.TransformToVisual(content).TransformPoint(new Point(0, line)).Y
             : null;
 

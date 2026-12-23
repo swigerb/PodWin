@@ -59,6 +59,52 @@ public sealed class DialogGateTests
         Assert.False(tracker.ActiveGivesResult);
     }
 
+    // A dialog that opens another one (the command palette that opens the user guide) leaves a moment between them with none
+    // open, and a voice that waits for a dialog must not speak in it. The voices ask for the pause that status lines wait: a
+    // dialog counts as open while it is open and for that long after it closed, and the time runs from the last one.
+    [Fact]
+    public void ADialogCountsAsOpenForAPauseAfterItClosedAndOneThatOpensInThatTimeStartsThePauseAgain()
+    {
+        var time = new ManualTimeProvider();
+        var tracker = new DialogPresentationTracker(new DialogGate(safetyTimeout, time));
+        var pause = StatusLineAnnouncement.Pause;
+        var millisecond = TimeSpan.FromMilliseconds(1);
+        Assert.False(tracker.IsActiveWithin(pause));
+
+        Assert.True(tracker.Gate.TryEnter());
+        time.Advance(TimeSpan.FromMinutes(1));
+        Assert.True(tracker.IsActiveWithin(pause));
+
+        tracker.Gate.Exit();
+        Assert.False(tracker.IsActive);
+        Assert.True(tracker.IsActiveWithin(pause));
+        time.Advance(pause - millisecond);
+        Assert.True(tracker.IsActiveWithin(pause));
+
+        // The second dialog opens in that time. The pause runs from when it closes, not from when the first one did.
+        Assert.True(tracker.Gate.TryEnter());
+        time.Advance(TimeSpan.FromSeconds(5));
+        Assert.True(tracker.IsActiveWithin(pause));
+        tracker.Gate.Exit();
+        time.Advance(pause - millisecond);
+        Assert.True(tracker.IsActiveWithin(pause));
+        time.Advance(millisecond);
+        Assert.False(tracker.IsActiveWithin(pause));
+        Assert.False(tracker.IsActive);
+    }
+
+    // A dialog that is on screen is open for any pause, also where the gate itself is not the one that holds it.
+    [Fact]
+    public void ADialogThatIsBeingPresentedCountsAsOpenWhateverThePause()
+    {
+        var tracker = new DialogPresentationTracker(new DialogGate(safetyTimeout, new ManualTimeProvider()));
+
+        using (tracker.Begin(() => true, () => { }, action => { action(); return true; }))
+            Assert.True(tracker.IsActiveWithin(TimeSpan.Zero));
+
+        Assert.False(tracker.IsActiveWithin(TimeSpan.Zero));
+    }
+
     [Fact]
     public async Task HideWaitsForAsyncDisposalAndGateRelease()
     {
