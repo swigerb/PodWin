@@ -489,6 +489,13 @@ function Assert-ContainerRunReviewTexts([string[]] $Texts, [string] $What) {
     }
 }
 
+# The review shows the environment values in one box, so UI Automation names them as one text, line breaks included. A wait for
+# one line of it, such as "API_TOKEN: hidden" alone, never finds an element, however long it waits.
+function Get-ContainerRunReviewEnvironmentText {
+    ((Get-ResourceValue 'ContainerRunReviewEnvironmentVisible') -f 'MODE', 'smoke') + "`r`n" +
+        ((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'API_TOKEN')
+}
+
 # The review of the form that Assert-ContainerRunFormGroups fills in: every group is in it, and the hidden value is only named.
 function Assert-ContainerRunFormReview([string] $Name) {
     $null = Wait-ForUi { By-Id 'ContainerRunReviewDialog' } 'the Run review of a form with every group'
@@ -505,8 +512,7 @@ function Assert-ContainerRunFormReview([string] $Name) {
         (Get-ResourceValue 'ContainerRunFieldWorkingDirectory'),
         '/app',
         (Get-ResourceValue 'ContainerRunFieldEnvironment'),
-        (((Get-ResourceValue 'ContainerRunReviewEnvironmentVisible') -f 'MODE', 'smoke') + "`r`n" +
-            ((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'API_TOKEN')),
+        (Get-ContainerRunReviewEnvironmentText),
         (Get-ResourceValue 'ContainerRunFieldMounts'),
         (((Get-ResourceValue 'ContainerRunReviewMountFolder') -f 'C:\SmokeData', '/data', $readWrite) + "`r`n" +
             ((Get-ResourceValue 'ContainerRunReviewMountVolume') -f 'smoke-volume', '/vol', $readWrite)),
@@ -721,7 +727,7 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled after the hidden value was entered'
     $null = Wait-ForUi { -not (Test-ContainerRunText 'ContainerRunReviewHint' $required) } 'the message about the hidden value to clear'
     Invoke-Button 'ContainerRunReview'
-    Assert-ContainerRunReviewTexts @($name, ((Get-ResourceValue 'ContainerRunReviewEnvironmentHidden') -f 'API_TOKEN')) 'the review of the applied preset'
+    Assert-ContainerRunReviewTexts @($name, (Get-ContainerRunReviewEnvironmentText)) 'the review of the applied preset'
     Assert-NoSecretInWindow $secret 'in the review of the applied preset'
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id 'ContainerRunReviewDialog') } 'Cancel to close the review of the applied preset without effect'
