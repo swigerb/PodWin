@@ -235,7 +235,11 @@ read and Delete step with a clear log line.
 images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
 upper bound) and checks that an unchanged refresh keeps the list scroll offset,
-keyboard focus, and selection on Containers and Images.
+keyboard focus, and selection on Containers and Images. On Images it also compares
+the heights of two different rows that show unknown usage. Where the list shows
+only about one row at a time, as at 200% text in the smallest window, it scrolls
+the list in steps of 10% and looks again until it has seen two different rows
+whole. A row that the edge of the list cuts off is never measured.
 At the smallest window the selection area that opens under the Containers list
 makes the list lower and leaves its scroll offset, so the selected row could
 slide below the visible part. The page looks at the list before the selection
