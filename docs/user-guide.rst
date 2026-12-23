@@ -58,6 +58,10 @@ contents, or start a VM. The notice at the top of the window shows the result:
 * **Prerequisites need attention:** A checklist names each missing item. Most items link to
   Microsoft's instructions. After you fix one, select **Check again**. PodWin never
   installs, repairs, or updates WSL, and never asks for administrator rights.
+* **Your organization turned off WSL containers:** The notice says so, and **Set up PodWin**
+  says so first and offers no **Create session**, because it couldn't work. PodWin can't
+  change the policy. Contact your administrator, then select **Check again**. `Managed by
+  your organization`_ shows what PodWin read.
 * **Any other failure:** Select **Retry discovery** (Alt+D). `Troubleshooting
   <troubleshooting.rst>`_ explains each message.
 * **Container features aren't available on this PC:** PodWin can't recognize the processor.
@@ -231,7 +235,9 @@ What PodWin reads, and when
 PodWin does no background polling. It reads a session when you connect, when you refresh, and
 after an action that changes it. Each list is a snapshot of that moment. **Refresh** on
 Containers or Images reads both lists. Before each read, PodWin checks the prerequisites and
-the exact session again. Moving between pages reads nothing.
+the exact session again. Moving between pages reads no session. The one read that a page does
+by itself is your organization's WSL policy when **Environment** opens (see `Managed by your
+organization`_).
 
 Watch session events
 ~~~~~~~~~~~~~~~~~~~~
@@ -251,6 +257,39 @@ covers containers and images, not volumes, networks, or live machine usage.
 .. figure:: images/synthetic/environment-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Environment page in light theme with WSLc and session manager version 3.0.4 cards, UI smoke inventory status showing 1 container and 1 image row, and a discovered UI smoke session.
    :width: 100%
+
+Managed by your organization
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+If your organization sets WSL policies on this PC, **Environment** shows them in a section
+called **Managed by your organization**. The section is read-only: PodWin changes no policy
+and can't work around one. It has a row for each policy, **WSL containers** (Allow WSL
+container), **Privileged containers** (Allow privileged WSL containers) and **Allowed
+registries** (Allowlist for WSL container registries). Each row says one of four things, and
+PodWin never merges them:
+
+* **Allowed** or **Blocked:** The policy allows it or forbids it.
+* **Not configured:** No policy is set, and the row says what WSL does then.
+* **Couldn't read:** PodWin couldn't read the policy and says why. This is not a block.
+  WSLc still decides what happens.
+
+The section isn't on the page when no policy is set.
+
+PodWin never starts a privileged container, whatever that policy says. **Allowed registries**
+lists the registries that your organization allows, one on each line. A long list scrolls
+inside the page, long names wrap, and **Copy list** puts the list on the clipboard without the
+clipboard history and your other devices.
+
+If **WSL containers** is **Blocked**, WSLc refuses everything. **Set up PodWin** says so first,
+names the policy and offers no **Create session**. Contact your administrator, then select
+**Check again**. WSLc has the last word: if it refuses a pull or a run because of policy,
+PodWin shows that refusal in plain words and suggests your administrator, even where its own
+reading said allowed.
+
+PodWin reads the policy when **Environment** opens, when you select **Refresh** in the
+section, and when it checks for sessions. It never watches for changes, so select **Refresh**
+after your administrator changes a policy. Diagnostics record only whether each policy is set,
+never a registry name.
 
 Containers
 ----------
@@ -1079,6 +1118,11 @@ Limits
   Docker Hub has no search for apps, so you type the exact repository name, and its tag list
   ends after 1,000 tags. A digest that PodWin shows is what the registry reported when you
   looked: PodWin pulls the tag, and a tag can move.
+* PodWin shows three of your organization's WSL policies and can't change them. It reads them
+  only when **Environment** opens, when you select **Refresh** in **Managed by your
+  organization**, and when it checks for sessions. If your administrator turns off WSL
+  containers while PodWin is open, an action on a list that PodWin read earlier can fail with a
+  general message instead of the reason. Select **Check again** to see the reason.
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
