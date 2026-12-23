@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -280,6 +281,39 @@ public sealed class SessionConsentTextTests
         Assert.Equal("Check state of alpha-7 (ID 70)?", content.Title);
         Assert.Equal(LocalizationTests.English.GetString("OwnedSessionObserveButton.Content"), content.PrimaryButton);
         Assert.Equal("Check state", content.PrimaryButton);
+    }
+
+    // A reopen was never asked to create a session, so its three texts for an unknown result say "opened" in every
+    // language. Each is its own text, with the way forward of the text for a create.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void ThePairsOfTextsForAnUnknownResultDifferBetweenACreateAndAReopenInEveryLanguage(string locale)
+    {
+        var strings = StringsFor(locale);
+
+        foreach (var (create, reopen) in new[]
+        {
+            ("FirstRunSessionResultUnknown", "FirstRunSessionResultUnknownReopen"),
+            ("FirstRunSessionResultUnknownHeld", "FirstRunSessionResultUnknownReopenHeld"),
+            ("SessionFlyoutGuidanceExternalHeld", "SessionFlyoutGuidanceExternalHeldReopen")
+        })
+        {
+            Assert.False(string.IsNullOrWhiteSpace(strings.GetString(reopen)), $"{locale} {reopen}");
+            Assert.NotEqual(strings.GetString(create), strings.GetString(reopen));
+        }
+    }
+
+    private static ResourceStrings StringsFor(string locale)
+    {
+        var table = XDocument.Load(Path.Combine(
+                SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
+            .Root!.Elements("data")
+            .ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!, StringComparer.Ordinal);
+        return new ResourceStrings(key => table.TryGetValue(key, out var value) ? value : "");
     }
 
     [Theory]

@@ -147,7 +147,7 @@ public sealed class SessionAttemptHeldTests
     // that session, so it must not claim it: no check could ever succeed on a session whose start was never validated,
     // and the card would offer Check & connect for good. It is the same attempt that any other failed start leaves.
     [Theory]
-    [InlineData(false, FirstRunSessionSetupState.ResultUnknownHeld)]
+    [InlineData(false, FirstRunSessionSetupState.ResultUnknownReopenHeld)]
     [InlineData(true, FirstRunSessionSetupState.NameInUseHeld)]
     public async Task AFailedReopenOfASessionThatIsStillRegisteredLeavesAnAttemptPodWinHoldsAndNoSessionItClaims(
         bool nameTaken, FirstRunSessionSetupState expected)
@@ -167,6 +167,20 @@ public sealed class SessionAttemptHeldTests
             english);
         Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
         Assert.Contains("close PodWin", projection.SessionStatus, StringComparison.OrdinalIgnoreCase);
+        if (!nameTaken)
+        {
+            // PodWin asked WSLc to open a session. It never asks whether one was created, here or in the flyout.
+            Assert.Equal(SessionSetupHold.ReopenResultUnknown, attempt.Flow.SetupHold);
+            Assert.Equal(english.GetString("FirstRunSessionResultUnknownReopenHeld"), projection.SessionStatus);
+            Assert.DoesNotContain("created", projection.SessionStatus, StringComparison.OrdinalIgnoreCase);
+            var whileConnectedToAnotherProgram = attempt.FlyoutInput() with
+            {
+                ConnectedSessionName = "UI smoke", ConnectedIsOwned = false
+            };
+            var guidance = SessionFlyoutState.CalculateGuidance(whileConnectedToAnotherProgram, english);
+            Assert.Equal(english.GetString("SessionFlyoutGuidanceExternalHeldReopen"), guidance);
+            Assert.DoesNotContain("create", guidance, StringComparison.OrdinalIgnoreCase);
+        }
         // The flyout offers the same way forward, and neither Check state nor Terminate for a session PodWin never proved.
         var flyout = SessionFlyoutActions.For(attempt.FlyoutInput());
         Assert.Equal([SessionFlyoutAction.CheckAgain, SessionFlyoutAction.Discover], flyout.Primary);

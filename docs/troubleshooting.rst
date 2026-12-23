@@ -120,6 +120,9 @@ Select **Connect** to read its containers, images, and volumes again.
 **PodWin can't tell whether a session was created, and it still holds that attempt. Close
 PodWin, then open it again.**
 
+After **Reconnect**, the card says that PodWin can't tell whether the session was *opened*, and
+the session controls say that PodWin holds an attempt to open it. The rest is the same.
+
 The request failed after PodWin took its private session folder. PodWin keeps that folder
 locked until it closes, because nothing proves that WSLc has finished with the disk, and it
 never lets go early. While PodWin holds the attempt, no check can read the folder. **Check

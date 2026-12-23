@@ -184,7 +184,8 @@ and that PodWin keeps the session:
   connection.
 * After step 3, the session runs. Select **Connect** to read its lists again.
 * If PodWin can't tell whether it created a session, the card says so and offers **Check
-  again**. **Create session** stays away until a check that began later finds no kept session
+  again**. After **Reconnect**, the card says that PodWin can't tell whether the session was
+  opened. **Create session** stays away until a check that began later finds no kept session
   and no session with the requested name. That check reads folders and session names. It
   doesn't start a VM. Every check says what it found, also when nothing changed.
 * If the request failed after PodWin took its session folder, the card says that PodWin

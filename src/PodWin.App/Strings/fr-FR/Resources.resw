@@ -1162,6 +1162,12 @@
   <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
     <value>PodWin ne peut pas dire si une session a été créée, et il détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
   </data>
+  <data name="FirstRunSessionResultUnknownReopen" xml:space="preserve">
+    <value>PodWin ne peut pas dire si la session a été ouverte. Vérifiez à nouveau avant de faire autre chose.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownReopenHeld" xml:space="preserve">
+    <value>PodWin ne peut pas dire si la session a été ouverte, et il détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
   <data name="SessionAttemptHeldHint" xml:space="preserve">
     <value>PodWin détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
   </data>
@@ -1170,6 +1176,9 @@
   </data>
   <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
     <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin détient encore une tentative de la créer. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeldReopen" xml:space="preserve">
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin détient encore une tentative de l'ouvrir. Fermez PodWin, puis rouvrez-le.</value>
   </data>
   <data name="SessionCheckDone" xml:space="preserve">
     <value>Vérifié à nouveau.</value>

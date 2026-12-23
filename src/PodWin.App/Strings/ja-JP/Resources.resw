@@ -1161,6 +1161,12 @@
   <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
     <value>セッションが作成されたかどうか、PodWin では判断できません。PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
   </data>
+  <data name="FirstRunSessionResultUnknownReopen" xml:space="preserve">
+    <value>セッションが開かれたかどうか、PodWin では判断できません。ほかの操作をする前に、もう一度確認してください。</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownReopenHeld" xml:space="preserve">
+    <value>セッションが開かれたかどうか、PodWin では判断できません。PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
+  </data>
   <data name="SessionAttemptHeldHint" xml:space="preserve">
     <value>PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
   </data>
@@ -1169,6 +1175,9 @@
   </data>
   <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
     <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は、その作成の試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeldReopen" xml:space="preserve">
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は、そのセッションを開く試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
   </data>
   <data name="SessionCheckDone" xml:space="preserve">
     <value>再確認しました。</value>

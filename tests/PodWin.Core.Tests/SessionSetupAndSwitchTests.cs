@@ -122,6 +122,27 @@ public sealed class SessionSetupAndSwitchTests
             StringComparison.Ordinal);
     }
 
+    // PodWin that reopens its kept session was never asked to create one, so the card asks whether the session was opened.
+    // A create still asks whether a session was created. Both offer Check again, and the held ones say to close PodWin.
+    [Theory]
+    [InlineData(FirstRunSessionSetupState.ResultUnknown,
+        "PodWin can't tell whether a session was created. Check again before you do anything else.")]
+    [InlineData(FirstRunSessionSetupState.ResultUnknownHeld,
+        "PodWin can't tell whether a session was created, and it still holds that attempt. Close PodWin, then open it again.")]
+    [InlineData(FirstRunSessionSetupState.ResultUnknownReopen,
+        "PodWin can't tell whether the session was opened. Check again before you do anything else.")]
+    [InlineData(FirstRunSessionSetupState.ResultUnknownReopenHeld,
+        "PodWin can't tell whether the session was opened, and it still holds that attempt. Close PodWin, then open it again.")]
+    public void AnUnknownResultAsksWhetherASessionWasCreatedOrWhetherTheSessionWasOpened(
+        FirstRunSessionSetupState state, string expected)
+    {
+        var projection = FirstRunSetupViewModel.Project(
+            new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready, state, false, false), english);
+
+        Assert.Equal(expected, projection.SessionStatus);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
+    }
+
     [Fact]
     public void EachStepAndEachFailureHasAPhaseOfItsOwnAndAPlainOfferHasNone()
     {
@@ -159,6 +180,11 @@ public sealed class SessionSetupAndSwitchTests
         Assert.Equal(Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.ResultUnknownHeld).Phase);
         Assert.Equal(Line(FirstRunSessionSetupState.NameInUse).Phase, Line(FirstRunSessionSetupState.NameInUseHeld).Phase);
         Assert.NotEqual(Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.NameInUse).Phase);
+        // A reopen that ends without a result is an unknown result too, with the same phase.
+        Assert.Equal(
+            Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.ResultUnknownReopen).Phase);
+        Assert.Equal(
+            Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.ResultUnknownReopenHeld).Phase);
         Assert.True(card.SessionActionVisible);
         card.Update(new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready,
             FirstRunSessionSetupState.ReadingLists, false, true));

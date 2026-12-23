@@ -26,11 +26,15 @@ public sealed class SessionJourneyTests
     private const long otherProgramsId = 50;
     private const int maximumMoves = 8;
 
+    // What a failed reopen asks and what it says to do. A reopen never asks whether a session was "created".
+    private const string opened = "whether the session was opened, and it still holds that attempt. Close PodWin";
+
     private enum Way { Startup, Create, Reopen, Switch }
 
     private enum Before { Fresh, Kept, KeptStillRegistered, KeptNameTaken, HalfCreated, KeptLocked }
 
     private const FirstRunSessionSetupState held = FirstRunSessionSetupState.ResultUnknownHeld;
+    private const FirstRunSessionSetupState reopenHeld = FirstRunSessionSetupState.ResultUnknownReopenHeld;
     private const FirstRunSessionSetupState nameHeld = FirstRunSessionSetupState.NameInUseHeld;
     private const FirstRunSessionSetupState nameInUse = FirstRunSessionSetupState.NameInUse;
     private const FirstRunSessionSetupState unusable = FirstRunSessionSetupState.Unusable;
@@ -111,7 +115,7 @@ public sealed class SessionJourneyTests
         // ---- Reopen a kept session whose registration is gone (Reconnect) ----
         new("reopen: the session fails to start", Way.Reopen, Before.Kept,
             pc => pc.World.StartFails = generalFailure, pc => pc.World.StartFails = null,
-            held, checkAgain, "close PodWin", afterAHeldAttempt, [held, kept]),
+            reopenHeld, checkAgain, opened, afterAHeldAttempt, [reopenHeld, kept]),
         new("reopen: another program has the name", Way.Reopen, Before.Kept,
             pc => pc.World.StartFails = alreadyExists, pc => pc.World.StartFails = null,
             nameHeld, checkAgain, "another program has it open", afterAHeldAttempt, [nameHeld, kept]),
@@ -123,10 +127,10 @@ public sealed class SessionJourneyTests
         },
         new("reopen: the owner can't be made", Way.Reopen, Before.Kept,
             pc => pc.World.OwnerCreationFails = true, pc => pc.World.OwnerCreationFails = false,
-            held, checkAgain, "close PodWin", afterAHeldAttempt, [held, kept]),
+            reopenHeld, checkAgain, opened, afterAHeldAttempt, [reopenHeld, kept]),
         new("reopen: the new registration isn't listed", Way.Reopen, Before.Kept,
             pc => pc.World.RegistrationHidden = true, pc => pc.World.RegistrationHidden = false,
-            held, checkAgain, "close PodWin", afterAHeldAttempt, [held, kept]),
+            reopenHeld, checkAgain, opened, afterAHeldAttempt, [reopenHeld, kept]),
         new("reopen: step 2 fails", Way.Reopen, Before.Kept,
             pc => pc.World.CheckFails = true, pc => pc.World.CheckFails = false,
             verifyFailed, checkAndConnect, "Step 2 of 3 failed", withASessionToCheck, [verifyFailed])
@@ -140,7 +144,7 @@ public sealed class SessionJourneyTests
         // ---- Reopen a session that another program keeps registered ----
         new("reopen registered: the session fails to start", Way.Reopen, Before.KeptStillRegistered,
             pc => pc.World.StartFails = generalFailure, pc => pc.World.StartFails = null,
-            held, checkAgain, "close PodWin", afterAHeldAttempt, [held, kept]),
+            reopenHeld, checkAgain, opened, afterAHeldAttempt, [reopenHeld, kept]),
         new("reopen registered: WSLc refuses the name", Way.Reopen, Before.KeptStillRegistered,
             pc => pc.World.StartFails = alreadyExists,
             pc =>
@@ -156,15 +160,16 @@ public sealed class SessionJourneyTests
         // ---- Switch to PodWin session (from another program's session) ----
         new("switch: creating, the session fails to start", Way.Switch, Before.Fresh,
             pc => pc.World.StartFails = generalFailure, pc => pc.World.StartFails = null,
-            connected, noAction, "Close PodWin, then open it again", [SessionFlyoutAction.Disconnect],
-            [unusable, noSession])
+            connected, noAction, "an attempt to create it. Close PodWin, then open it again",
+            [SessionFlyoutAction.Disconnect], [unusable, noSession])
         {
             External = true,
             FirstPlan = SessionSwitchPlan.None
         },
         new("switch: reopening, the session fails to start", Way.Switch, Before.Kept,
             pc => pc.World.StartFails = generalFailure, pc => pc.World.StartFails = null,
-            connected, noAction, "Close PodWin, then open it again", [SessionFlyoutAction.Disconnect], [kept])
+            connected, noAction, "an attempt to open it. Close PodWin, then open it again",
+            [SessionFlyoutAction.Disconnect], [kept])
         {
             External = true,
             FirstPlan = SessionSwitchPlan.None
@@ -482,7 +487,8 @@ public sealed class SessionJourneyTests
             {
                 if (screen.Plan != SessionSwitchPlan.None)
                     await SwitchAsync();
-                else if (screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalHeld"))
+                else if (screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalHeld") ||
+                    screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalHeldReopen"))
                     await RestartAsync();
                 else if (screen.Guidance == english.GetString("SessionFlyoutGuidanceExternalCheck"))
                     Disconnect();
@@ -505,7 +511,7 @@ public sealed class SessionJourneyTests
                 case FirstRunSetupAction.Connect:
                     await ConnectFromTheCardAsync();
                     break;
-                case FirstRunSetupAction.CheckAgain when screen.Card is held or nameHeld:
+                case FirstRunSetupAction.CheckAgain when screen.Card is held or reopenHeld or nameHeld:
                     // The text says to close PodWin, then open it again.
                     await RestartAsync();
                     break;
