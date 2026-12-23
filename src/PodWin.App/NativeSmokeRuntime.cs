@@ -146,7 +146,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct)
+    RuntimeChannel channel = RuntimeChannel.Direct, bool ownedSessionLaunch = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -291,9 +291,9 @@ internal sealed partial class NativeSmokeRuntime(
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
     private readonly string smokeClientVersion = newerWslc ? "3.1.1" : "3.0.4";
-    // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey reports it and can cover
-    // Create volume. Every other scenario keeps the version of the probe.
-    private string ClientVersionReported => volumesScenario ? "3.1.0" : smokeClientVersion;
+    // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey and the owned-session launch
+    // report it and can cover Create volume and Create network. Every other scenario keeps the version of the probe.
+    private string ClientVersionReported => volumesScenario || ownedSessionLaunch ? "3.1.0" : smokeClientVersion;
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
@@ -525,7 +525,8 @@ internal sealed partial class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
+            ownedSessionLaunch: succeed);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -813,6 +814,8 @@ internal sealed partial class NativeSmokeRuntime(
     private bool volumeRemoved;
     private readonly List<(string Name, string Driver)> createdVolumes = [];
     private string? laggingVolume;
+    private readonly List<SmokeNetwork> createdNetworks = [];
+    private string? laggingNetwork;
     private bool networkRemoved;
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
@@ -972,6 +975,10 @@ internal sealed partial class NativeSmokeRuntime(
                 $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
         }
+        if (ownedSessionLaunch && arguments.ToArray() is
+            ["--session", "PodWin", "network", "create", .. var networkCreateTail] &&
+            TryParseNetworkCreate(networkCreateTail) is { } networkCreate)
+            return Task.FromResult(CreateSmokeNetwork(networkCreate));
         if (OwnedRead(arguments) is { } owned)
         {
             bool injectedFailure;
@@ -987,6 +994,9 @@ internal sealed partial class NativeSmokeRuntime(
                     networkRemoved = true;
                     failingRead = "owned:networks";
                 }
+                // A read that fails shows nothing, so the lag waits for the next one that works.
+                else if (owned.Entry == "owned:networks" && !injectedFailure)
+                    laggingNetwork = null;
             }
             Changed?.Invoke();
             return Task.FromResult(injectedFailure
@@ -1356,6 +1366,9 @@ internal sealed partial class NativeSmokeRuntime(
     {
         if (arguments.SequenceEqual(ownedNetworkRemoveArguments))
             return ("owned:network-remove", OwnedDeletableNetworkId);
+        if (arguments.ToArray() is ["--session", "PodWin", "network", "inspect", "--format", "json", .. var networkIds] &&
+            OwnedNetworkInspect(networkIds) is { } networkInspect)
+            return ("owned:network-inspect", networkInspect);
         return arguments.ToArray() is ["--session", "PodWin", .. var command] ? command switch
         {
             ["container", "list", "--all", "--no-trunc", "--format", "json"] =>
@@ -1370,17 +1383,164 @@ internal sealed partial class NativeSmokeRuntime(
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", containerRunMode ? RunImageList()
                     : imageTagScenario ? OwnedTagImageList() : ownedImagePulled ? pulledImageList : ""),
-            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", networkRemoved
-                ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList),
-            ["network", "inspect", "--format", "json", OwnedNetworkId, OwnedDeletableNetworkId] =>
-                ("owned:network-inspect", $"[{ownedNetworkInspect[1..^1]},{ownedDeletableNetworkInspect[1..^1]}]"),
-            ["network", "inspect", "--format", "json", OwnedNetworkId] => ("owned:network-inspect", ownedNetworkInspect),
-            ["network", "inspect", "--format", "json", OwnedDeletableNetworkId] =>
-                ("owned:network-inspect", ownedDeletableNetworkInspect),
+            ["network", "list", "--no-trunc", "--format", "json"] => ("owned:networks", OwnedNetworkList()),
             ["volume", "list", "--format", "json"] => ("owned:volumes", volumeListJson),
             ["volume", "inspect", "--format", "json", SmokeVolumeName] => ("owned:volume-inspect", volumeInspectJson),
             _ => null
         } : null;
+    }
+
+    // The two networks that every owned session has, then the ones that Create network made, without the one that the
+    // list doesn't show yet.
+    private string OwnedNetworkList()
+    {
+        lock (gate)
+        {
+            var rows = networkRemoved ? ownedNetworkList[..ownedNetworkList.IndexOf('\n')] : ownedNetworkList;
+            return createdNetworks.Count == 0
+                ? rows
+                : rows + "\n" + string.Join('\n', createdNetworks.Where(network => network.Name != laggingNetwork)
+                    .Select(network => new JsonObject
+                    {
+                        ["ID"] = network.Id, ["Name"] = network.Name, ["CreatedAt"] = "2026-01-01 00:00:00 +0000 UTC",
+                        ["Driver"] = "bridge", ["Scope"] = "local", ["IPv4"] = "true",
+                        ["IPv6"] = network.IPv6 ? "true" : "false", ["Internal"] = network.Internal ? "true" : "false",
+                        ["Labels"] = ""
+                    }.ToJsonString()));
+        }
+    }
+
+    // The inspect of each id that the fixture knows, in the order that they were asked for. An id that it doesn't know
+    // is refused like any other command.
+    private string? OwnedNetworkInspect(string[] ids)
+    {
+        if (ids.Length == 0)
+            return null;
+        var parts = new List<string>();
+        lock (gate)
+            foreach (var id in ids)
+            {
+                var known = id == OwnedNetworkId ? ownedNetworkInspect
+                    : id == OwnedDeletableNetworkId ? ownedDeletableNetworkInspect
+                    : createdNetworks.Find(network => network.Id == id) is { } created ? NetworkInspectJson(created) : null;
+                if (known is null)
+                    return null;
+                parts.Add(known[1..^1]);
+            }
+        return $"[{string.Join(',', parts)}]";
+    }
+
+    // Only the argument lists that PodWin sends, in its order: subnet, gateway, internal, IPv6, options, then the name.
+    // Anything else is refused like any other command that the fixture doesn't know.
+    private static SmokeNetwork? TryParseNetworkCreate(string[] tail)
+    {
+        string subnet = "", gateway = "";
+        bool internalOnly = false, ipv6 = false;
+        List<string> options = [];
+        var index = 0;
+        if (index + 1 < tail.Length && tail[index] == "--subnet")
+        {
+            subnet = tail[index + 1];
+            index += 2;
+        }
+        if (index + 1 < tail.Length && tail[index] == "--gateway")
+        {
+            gateway = tail[index + 1];
+            index += 2;
+        }
+        if (index < tail.Length && tail[index] == "--internal")
+        {
+            internalOnly = true;
+            index++;
+        }
+        if (index < tail.Length && tail[index] == "--ipv6")
+        {
+            ipv6 = true;
+            index++;
+        }
+        while (index + 1 < tail.Length && tail[index] == "--opt")
+        {
+            options.Add(tail[index + 1]);
+            index += 2;
+        }
+        if (index != tail.Length - 1 || (gateway.Length > 0 && subnet.Length == 0))
+            return null;
+        var name = tail[index];
+        if (name.Length == 0 || name.StartsWith('-') || name is "bridge" or "host" or "none")
+            return null;
+        return new(name, subnet, gateway, internalOnly, ipv6, [.. options]);
+    }
+
+    private CommandResult CreateSmokeNetwork(SmokeNetwork network)
+    {
+        CommandResult result;
+        lock (gate)
+        {
+            if (!ownedRegistered)
+                throw new InvalidOperationException("The synthetic owned session is not registered.");
+            Interlocked.Increment(ref networkMutations);
+            trace.Add("owned:network-create:" + network.Name);
+            // Like WSLc, a name that exists is an error, and names differ by their capitals.
+            var exists = network.Name == SmokeCreateRaceName || network.Name == "podwin-smoke" ||
+                network.Name == "podwin-empty" && !networkRemoved ||
+                createdNetworks.Exists(created => created.Name == network.Name);
+            if (exists)
+                result = new(1, "", "Error code: Wslc/CreateNetwork/ERROR_ALREADY_EXISTS");
+            else if (network.Name == SmokeCreateUnknownName)
+                result = new(0, "", "");
+            else
+            {
+                createdNetworks.Add(network);
+                if (network.Name == SmokeCreateLagName)
+                    laggingNetwork = network.Name;
+                if (network.Name == SmokeCreateRefreshFailsName)
+                    failingRead = "owned:networks";
+                result = new(0, network.Name + "\n", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
+    }
+
+    internal int CreatedNetworkCount
+    {
+        get
+        {
+            lock (gate)
+                return createdNetworks.Count;
+        }
+    }
+
+    private sealed record SmokeNetwork(
+        string Name, string Subnet, string Gateway, bool Internal, bool IPv6, string[] Options)
+    {
+        // A fixed 64-digit ID from the name, so that the IDs of two networks never share their first 12 digits.
+        public string Id => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Name)));
+    }
+
+    // What WSLc inspects for a network that was created with these options.
+    private static string NetworkInspectJson(SmokeNetwork network)
+    {
+        var config = new JsonObject { ["Subnet"] = network.Subnet };
+        if (network.Gateway.Length > 0)
+            config["Gateway"] = network.Gateway;
+        return new JsonArray(new JsonObject
+        {
+            ["Id"] = network.Id, ["Name"] = network.Name, ["Created"] = "2026-01-01T00:00:00Z", ["Driver"] = "bridge",
+            ["Scope"] = "local", ["EnableIPv4"] = true, ["EnableIPv6"] = network.IPv6, ["Internal"] = network.Internal,
+            ["Attachable"] = false, ["Ingress"] = false, ["ConfigOnly"] = false,
+            ["ConfigFrom"] = new JsonObject { ["Network"] = "" },
+            ["IPAM"] = new JsonObject
+            {
+                ["Driver"] = "default",
+                ["Config"] = network.Subnet.Length == 0 ? new JsonArray() : new JsonArray(config),
+                ["Options"] = new JsonObject()
+            },
+            ["Options"] = new JsonObject(network.Options.Select(option => new KeyValuePair<string, JsonNode?>(
+                option[..option.IndexOf('=')], option[(option.IndexOf('=') + 1)..]))),
+            ["Labels"] = new JsonObject(), ["Containers"] = new JsonObject(), ["Status"] = new JsonObject()
+        }).ToJsonString();
     }
 
     // Call this while holding the gate.

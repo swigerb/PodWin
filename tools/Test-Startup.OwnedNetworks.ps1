@@ -454,3 +454,298 @@ function Open-CloseWithDialog([string] $DialogKind, [switch] $Fast, [switch] $Ow
         default { throw "Unknown close-with-dialog kind '$DialogKind'." }
     }
 }
+
+# Create network. A person opens the form from the toolbar, so the harness does too. A form, a refusal and Cancel dispatch
+# nothing, and every command that is dispatched is dispatched once. The traces are the ones that the same services leave
+# on the same fake; NativeSmokeNetworkCreateTests pins every one of them.
+function Test-NetworkCreateText([string] $Id, [string] $Message) {
+    try {
+        $element = By-Id $Id
+        [bool] ($element -and $element.Current.Name -ceq $Message -and -not $element.Current.IsOffscreen)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Test-NetworkCreateReview([bool] $Enabled) {
+    try {
+        $review = By-Id 'NetworkCreateReview'
+        [bool] ($review -and $review.Current.IsEnabled -eq $Enabled)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Get-NetworkCreateText([string] $Key, [object[]] $Values = @()) {
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    if ($Values.Count -gt 0) { $text -f $Values } else { $text }
+}
+
+function Open-NetworkCreateForm {
+    Invoke-Button 'NetworksCreateButton'
+    $null = Wait-ForUi { By-Id 'NetworkCreateDialog' } 'the Create network form'
+    $needsName = Get-NetworkCreateText 'NetworkCreateErrorNameRequired'
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $needsName } 'the reason that Review is disabled in a new Create network form'
+    $null = Wait-ForUi { Test-NetworkCreateReview $false } 'Review disabled in a new Create network form'
+}
+
+function Close-NetworkCreateForm {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'NetworkCreateDialog') } 'Esc to close the Create network form without effect'
+}
+
+# The advanced group is closed until it is opened, and its fields are not on screen before.
+function Expand-NetworkCreateAdvanced {
+    $group = Wait-ForUi { By-Id 'NetworkCreateAdvanced' } 'the advanced settings of the Create network form'
+    $pattern = $group.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    if ($pattern.Current.ExpandCollapseState -ne [System.Windows.Automation.ExpandCollapseState]::Expanded) {
+        $pattern.Expand()
+    }
+    $null = Wait-ForUi { By-Id 'NetworkCreateSubnet' } 'the subnet box of the Create network form'
+}
+
+# The field has the focus when it gets its value, like when a person types, so that a message that appears beside it is
+# brought into view.
+function Set-NetworkCreateField([string] $Id, [string] $Value) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id box"
+    $box.SetFocus()
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Value)
+}
+
+function Set-NetworkCreateToggle([string] $Id, [bool] $On) {
+    $box = Wait-ForUi { By-Id $Id } "the $Id check box"
+    $pattern = $box.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+    $isOn = $pattern.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On
+    if ($isOn -ne $On) { $pattern.Toggle() }
+}
+
+# One value, one message: the same text beside the field and next to Review, and Review stays off.
+function Assert-NetworkCreateMessage([string] $FieldId, [string] $Value, [string] $MessageId, [string] $Message, [string] $Label) {
+    Set-NetworkCreateField $FieldId $Value
+    foreach ($id in $MessageId, 'NetworkCreateReviewHint') {
+        $null = Wait-ForUi { Test-NetworkCreateText $id $Message } "the $Label message in $id"
+    }
+    $null = Wait-ForUi { Test-NetworkCreateReview $false } "Review disabled for the $Label"
+}
+
+function Assert-NetworkCreateRefusals([string] $Trace) {
+    $nameError = 'NetworkCreateNameError'
+    Open-NetworkCreateForm
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'podwin-smoke' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameExists' @('podwin-smoke')) 'taken name'
+    Assert-NetworkCreateMessage 'NetworkCreateName' 'bridge' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameReserved' @('bridge')) 'name that WSLc keeps'
+    Assert-NetworkCreateMessage 'NetworkCreateName' '-bad' $nameError (Get-NetworkCreateText 'NetworkCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Save-DetailsScreenshot 'network-create-refused'
+    Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled for a valid name'
+    $null = Wait-ForUi { -not (By-Id $nameError) -and -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear for a valid name'
+
+    Expand-NetworkCreateAdvanced
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' '10.20.0.5/24' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetHostBits') 'subnet with host bits'
+    Save-DetailsScreenshot 'network-create-invalid-subnet'
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'nope' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorSubnetInvalid') 'subnet that is no address'
+    Set-NetworkCreateField 'NetworkCreateSubnet' '10.20.0.0/24'
+    Assert-NetworkCreateMessage 'NetworkCreateGateway' '10.30.0.1' 'NetworkCreateGatewayError' (Get-NetworkCreateText 'NetworkCreateErrorGatewayOutside' @('10.20.0.0/24')) 'gateway outside the subnet'
+    Set-NetworkCreateField 'NetworkCreateGateway' ''
+    Assert-NetworkCreateMessage 'NetworkCreateSubnet' 'fd00:1::/64' 'NetworkCreateSubnetError' (Get-NetworkCreateText 'NetworkCreateErrorIpv6Required') 'IPv6 subnet without IPv6'
+    Set-NetworkCreateField 'NetworkCreateSubnet' ''
+    Assert-NetworkCreateMessage 'NetworkCreateOptions' 'broken' 'NetworkCreateOptionsError' (Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)) 'driver option without an equals sign'
+    Set-NetworkCreateField 'NetworkCreateOptions' ''
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } 'Review enabled again once every field is valid'
+    $null = Wait-ForUi { -not (By-Id 'NetworkCreateReviewHint') } 'the messages to clear once every field is valid'
+    Close-NetworkCreateForm
+    Assert-Calls 0 $Trace
+    Write-Host 'PASS: the Create network form refused a taken name, a name that WSLc keeps, a bad name, a subnet with host bits, a gateway outside the subnet, an IPv6 subnet without IPv6 and a bad driver option beside the field and next to Review, and dispatched nothing.'
+}
+
+# At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
+# text is. The form with its advanced settings open is the longest one.
+function Assert-NetworkCreateFormFitsTheWindow {
+    Open-NetworkCreateForm
+    Set-NetworkCreateField 'NetworkCreateName' 'zz-net'
+    Expand-NetworkCreateAdvanced
+    Set-NetworkCreateField 'NetworkCreateOptions' 'broken'
+    $message = Get-NetworkCreateText 'NetworkCreateErrorOptionInvalid' @(1)
+    $null = Wait-ForUi { Test-NetworkCreateText 'NetworkCreateReviewHint' $message } 'the reason that Review is off in the Create network form'
+    $bounds = $window.Current.BoundingRectangle
+    foreach ($id in 'NetworkCreateReviewHint', 'NetworkCreateReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "$id in the Create network form"
+        Assert-VisibleBounds $element $bounds "the Create network form's $id"
+    }
+    Save-DetailsScreenshot 'network-create-form-minimum'
+    Close-NetworkCreateForm
+    Write-Host 'PASS: at 900 x 640 the Create network form shows why Review is off, with Review and Cancel, wholly inside the window.'
+}
+
+function Open-NetworkCreateReview(
+    [string] $Name, [string] $Subnet = '', [string] $Gateway = '', [bool] $Internal = $false, [string] $Options = '') {
+    Open-NetworkCreateForm
+    Set-NetworkCreateField 'NetworkCreateName' $Name
+    if ($Subnet -or $Gateway -or $Internal -or $Options) {
+        Expand-NetworkCreateAdvanced
+        if ($Subnet) { Set-NetworkCreateField 'NetworkCreateSubnet' $Subnet }
+        if ($Gateway) { Set-NetworkCreateField 'NetworkCreateGateway' $Gateway }
+        if ($Internal) { Set-NetworkCreateToggle 'NetworkCreateInternal' $true }
+        if ($Options) { Set-NetworkCreateField 'NetworkCreateOptions' $Options }
+    }
+    $null = Wait-ForUi { Test-NetworkCreateReview $true } "Review enabled for $Name"
+    Invoke-Button 'NetworkCreateReview'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { Visible-Name $title } "the Create network review for $Name"
+    Assert-FocusedId 'CloseButton' "Cancel is the default action in the review of $Name"
+}
+
+function Assert-NetworkCreateReviewValues([string[]] $Expected, [string] $Label) {
+    for ($index = 0; $index -lt $Expected.Count; $index++) {
+        $want = $Expected[$index]
+        $null = Wait-ForUi {
+            $value = By-Id "ConsentFieldValue$index"
+            $value -and ((Read-ElementText $value) -ceq $want)
+        } "the $Label review value $index '$want'"
+    }
+    if (By-Id "ConsentFieldValue$($Expected.Count)") {
+        throw "The $Label review showed more values than the command sends."
+    }
+}
+
+# Cancel in the review changes nothing and leaves no result.
+function Assert-NetworkCreateCanceled(
+    [hashtable] $Fields, [string[]] $Expected, [string] $Explanation, [string] $Trace, [string] $Label) {
+    Open-NetworkCreateReview @Fields
+    Assert-NetworkCreateReviewValues $Expected $Label
+    $null = Wait-ForUi { Visible-Name $Explanation } "the $Label review explanation"
+    Save-DetailsScreenshot "network-create-review-$Label"
+    Invoke-Button 'CloseButton'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Fields.Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "Cancel to close the $Label review"
+    if (By-Id 'NetworksOutcome') { throw "Cancel in the $Label review left a result." }
+    Assert-Calls 0 $Trace
+    Write-Host "PASS: the $Label review named every value that is sent, Cancel was the default, and Cancel dispatched nothing."
+}
+
+function Confirm-NetworkCreate([hashtable] $Fields) {
+    Open-NetworkCreateReview @Fields
+    Invoke-Button 'PrimaryButton'
+    $title = Get-NetworkCreateText 'NetworksCreateConsentTitle' @($Fields.Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "the review of $($Fields.Name) to close"
+}
+
+function Assert-NetworkCreateOutcome(
+    [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    Assert-OperationOutcome 'NetworksOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
+}
+
+# A network read always asks first, from the result as well as from the toolbar.
+function Invoke-NetworkOutcomeRefresh {
+    Invoke-Button 'NetworksOutcomeRefresh'
+    $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
+    Invoke-Button 'PrimaryButton'
+}
+
+# The new row is in the list and in view, and it can be deleted: nothing uses a network that was just made.
+function Assert-NewNetworkRowShown([string] $Name) {
+    $row = Wait-ForUi {
+        try {
+            $list = By-Id 'NetworkInventory'
+            if ($list) { Find-RowByText $list $Name }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the new network row $Name in view"
+    $list = Wait-ForUi { By-Id 'NetworkInventory' } 'the network list after the create'
+    Assert-VisibleBounds $row $list.Current.BoundingRectangle "the new network row $Name in the list"
+    $actions = Find-DescendantByIdPrefix $row 'NetworkActions_'
+    $deleteId = $actions.Current.AutomationId.Replace('NetworkActions_', 'NetworkDelete_')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $delete = Wait-ForUi { By-Id $deleteId } "the Delete action of the new network $Name"
+    if (-not $delete.Current.IsEnabled) { throw "Delete was off for the new network $Name, which nothing uses." }
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } "the row menu of $Name to close"
+}
+
+function Assert-NetworkCreateJourney([string] $TraceAfterDelete) {
+    $script:phase = 'Create network'
+    $networkRead1 = 'owned:networks,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead2 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead3 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $networkRead4 = 'owned:networks,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:network-inspect,owned:containers,owned:container-inspect'
+    $yes = Get-NetworkCreateText 'NetworksCreateYes'
+    $no = Get-NetworkCreateText 'NetworksCreateNo'
+    $chosen = Get-NetworkCreateText 'NetworksCreateChosenByWslc'
+    $plain = @{ Name = 'zz-plain' }
+    $full = @{
+        Name = 'zz-net'; Subnet = '10.20.0.0/24'; Gateway = '10.20.0.1'; Internal = $true
+        Options = 'com.docker.network.driver.mtu=1400'
+    }
+    $plainValues = @('PodWin', 'zz-plain', 'bridge', $chosen, $chosen, $no, $no, (Get-NetworkCreateText 'NetworksCreateNone'))
+    $fullValues = @('PodWin', 'zz-net', 'bridge', '10.20.0.0/24', '10.20.0.1', $yes, $no, 'com.docker.network.driver.mtu=1400')
+
+    Assert-NetworkCreateRefusals $TraceAfterDelete
+    Invoke-AtMinimumWindowSize { Assert-NetworkCreateFormFitsTheWindow } 'Create network form'
+    Assert-NetworkCreateCanceled $plain $plainValues (Get-NetworkCreateText 'NetworksCreateExplanationOpen') `
+        $TraceAfterDelete 'open'
+    Assert-NetworkCreateCanceled $full $fullValues (Get-NetworkCreateText 'NetworksCreateExplanationInternal') `
+        $TraceAfterDelete 'internal'
+
+    $script:phase = 'Create network: every option'
+    Confirm-NetworkCreate $full
+    $createdNetTrace = "$TraceAfterDelete,gate:NetworkRemove,info,$networkRead1,owned:network-create:zz-net,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-net')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'network Create'
+    Assert-Calls 0 $createdNetTrace
+    Assert-NewNetworkRowShown 'zz-net'
+    Save-DetailsScreenshot 'network-created'
+
+    $script:phase = 'Create network: a name that was taken meanwhile'
+    Confirm-NetworkCreate @{ Name = 'zz-race' }
+    $createdRaceTrace = "$createdNetTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-race,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Error' (Get-NetworkCreateText 'NetworksCreateFailed') `
+        (Get-NetworkCreateText 'NetworksCreateExistsDetail' @('zz-race')) 'Create of a name that was taken meanwhile'
+    Assert-Calls 0 $createdRaceTrace
+
+    $script:phase = 'Create network: an unknown result'
+    Confirm-NetworkCreate @{ Name = 'zz-unknown' }
+    $createdUnknownTrace = "$createdRaceTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-unknown,gate:NetworkInspect,info,$networkRead2"
+    $unknownMessage = (Get-NetworkCreateText 'NetworksCreateUnknownMissing' @('zz-unknown')) + ' ' +
+        (Get-NetworkCreateText 'OutcomeRefreshed')
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'OutcomeUnknownTitle') $unknownMessage `
+        'Create with an unknown result'
+    Assert-Calls 0 $createdUnknownTrace
+
+    $script:phase = 'Create network: a list that lags behind'
+    Confirm-NetworkCreate @{ Name = 'zz-lag' }
+    $createdLagTrace = "$createdUnknownTrace,gate:NetworkRemove,info,$networkRead2,owned:network-create:zz-lag,gate:NetworkInspect,info,$networkRead2"
+    Assert-NetworkCreateOutcome 'Warning' (Get-NetworkCreateText 'NetworksCreateNotListedTitle' @('zz-lag')) `
+        (Get-NetworkCreateText 'OutcomeRefreshNeeded') 'Create with a list that lags behind' -OffersRefresh
+    Assert-Calls 0 $createdLagTrace
+    Invoke-NetworkOutcomeRefresh
+    $createdLagReadTrace = "$createdLagTrace,gate:NetworkInspect,info,$networkRead3"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-lag')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Create after the list caught up'
+    Assert-Calls 0 $createdLagReadTrace
+    Assert-NewNetworkRowShown 'zz-lag'
+
+    $script:phase = 'Create network: a failed refresh'
+    Confirm-NetworkCreate @{ Name = 'zz-refresh-fails' }
+    $createdFailedRefreshTrace = "$createdLagReadTrace,gate:NetworkRemove,info,$networkRead3,owned:network-create:zz-refresh-fails,gate:NetworkInspect,info,owned:networks-fail"
+    $failedTitle = Get-NetworkCreateText 'OutcomeRefreshFailedTitle' @((Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-refresh-fails')))
+    $failedMessage = Get-NetworkCreateText 'OutcomeRefreshNeeded'
+    Assert-NetworkCreateOutcome 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' -OffersRefresh
+    Assert-Calls 0 $createdFailedRefreshTrace
+    # The list closes with the focused row, and the search box above would scroll the result away.
+    Assert-FocusedId 'NetworksOutcomeRefresh' 'keyboard focus on Refresh inventory after the network list closed'
+    Save-DetailsScreenshot 'network-create-refresh-failed'
+    Assert-OperationOutcomeAtMinimumSize 'NetworksOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh'
+    Invoke-NetworkOutcomeRefresh
+    $createdRecoveredTrace = "$createdFailedRefreshTrace,gate:NetworkInspect,info,$networkRead4"
+    Assert-NetworkCreateOutcome 'Success' (Get-NetworkCreateText 'NetworksCreateSucceeded' @('zz-refresh-fails')) `
+        (Get-NetworkCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
+    Assert-Calls 0 $createdRecoveredTrace
+    Assert-NewNetworkRowShown 'zz-refresh-fails'
+    $script:networkCreateFinalTrace = $createdRecoveredTrace
+    Write-Host 'PASS: Create network made a network with every option, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
+}

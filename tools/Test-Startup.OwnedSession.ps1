@@ -698,6 +698,8 @@ function Assert-OwnedSessionJourney {
             Invoke-Button 'PrimaryButton'
         }
     if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
+    Assert-NetworkCreateJourney $networkTrace
+    $networkTrace = $script:networkCreateFinalTrace
 
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`
