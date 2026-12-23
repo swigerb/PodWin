@@ -240,41 +240,8 @@ public sealed class RetainedSandboxStorageService(
     private async Task<RetainedSandboxRemovalCheck> CheckRegistrationAsync(Guid id, CancellationToken token) =>
         (await ReadRegisteredNamesAsync(token).ConfigureAwait(false)).Check(id);
 
-    // What WSLc lists right now, or why that is not known. One read answers the question for any number of sandboxes.
-    private readonly record struct RegisteredNames(
-        ImmutableArray<string?> Names, RetainedSandboxRemovalRefusal Failure, int? FailureCode)
-    {
-        public RetainedSandboxRemovalCheck Check(Guid id)
-        {
-            if (Failure != RetainedSandboxRemovalRefusal.None)
-                return new(null, Failure, FailureCode);
-            var name = id.ToString("N");
-            var count = Names.Count(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase));
-            return new(null, count switch
-            {
-                0 => RetainedSandboxRemovalRefusal.None,
-                1 => RetainedSandboxRemovalRefusal.Registered,
-                _ => RetainedSandboxRemovalRefusal.RegistrationUnknown
-            }, null);
-        }
-    }
-
-    private async Task<RegisteredNames> ReadRegisteredNamesAsync(CancellationToken token)
-    {
-        try
-        {
-            var prerequisite = await prerequisites.CheckAsync(RuntimeOperation.Discover, token).ConfigureAwait(false);
-            if (!prerequisite.IsReady)
-                return new([], RetainedSandboxRemovalRefusal.RegistrationUnknown,
-                    prerequisite.Issues.FirstOrDefault(issue => issue.HResult.HasValue)?.HResult);
-            var environment = await discovery.DiscoverAsync(token).ConfigureAwait(false);
-            if (!RuntimeCapabilities.IsReviewedSandboxClientVersion(environment.ClientVersion))
-                return new([], RetainedSandboxRemovalRefusal.RegistrationUnknown, null);
-            return new([.. environment.Sessions.Select(item => item.Name)], RetainedSandboxRemovalRefusal.None, null);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception ex) { return new([], RetainedSandboxRemovalRefusal.RegistrationUnknown, ex.HResult); }
-    }
+    private Task<RegisteredSessionNames> ReadRegisteredNamesAsync(CancellationToken token) =>
+        RegisteredSessionNames.ReadAsync(prerequisites, discovery, token);
 
     private async Task<bool> IsLiveAsync(Guid id, CancellationToken token) =>
         (await manager.ListAsync(token).ConfigureAwait(false)).Any(item => item.Id == id);

@@ -160,6 +160,49 @@ internal sealed class StorageRecordingConfirmation : IRetainedStorageConfirmatio
     }
 }
 
+// Disks for the compaction tests. The source says where the disks are without touching a file, and the compactor records
+// what it was asked to compact and answers as a test says.
+internal sealed class StorageFakeDiskSource : IDiskCompactionSource
+{
+    public static readonly DateTimeOffset Used = new(2026, 12, 3, 9, 0, 0, TimeSpan.Zero);
+
+    public DiskCompactionDiskLookup Session { get; set; } = new(DiskCompactionRefusal.None,
+        new(DiskCompactionTarget.ForSession, @"C:\fake\session\storage\storage.vhdx", 1, 100, 5_000_000, Used, "PodWin"),
+        null);
+    public string? SandboxFolder { get; set; } = @"C:\fake\sandboxes";
+    public int SessionCalls { get; private set; }
+
+    public DiskCompactionDiskLookup FindSessionDisk(CancellationToken token)
+    {
+        SessionCalls++;
+        token.ThrowIfCancellationRequested();
+        return Session;
+    }
+
+    public string? SandboxDiskPath(Guid sandboxId) =>
+        SandboxFolder is null ? null : Path.Combine(SandboxFolder, sandboxId.ToString("N"), "storage", "storage.vhdx");
+}
+
+internal sealed class StorageFakeCompactor : IVirtualDiskCompactor
+{
+    public VirtualDiskCompactionResult Result { get; set; } =
+        new(VirtualDiskCompactionOutcome.Completed, DiskCompactionRefusal.None, 5_000_000, 3_000_000, null);
+    public Func<DiskCompactionDisk, IProgress<int>?, CancellationToken, Task<VirtualDiskCompactionResult>>? Action { get; set; }
+    public List<DiskCompactionDisk> Disks { get; } = [];
+
+    public Task<VirtualDiskCompactionResult> CompactAsync(
+        DiskCompactionDisk disk, IProgress<int>? percent, CancellationToken token)
+    {
+        Disks.Add(disk);
+        return Action is null ? Task.FromResult(Result) : Action(disk, percent, token);
+    }
+}
+
+internal sealed class StorageImmediateProgress(Action<int> report) : IProgress<int>
+{
+    public void Report(int value) => report(value);
+}
+
 internal static class StorageEntries
 {
     public static readonly DateTimeOffset Used = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
