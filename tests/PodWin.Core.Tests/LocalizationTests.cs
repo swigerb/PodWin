@@ -22,6 +22,7 @@ public sealed class LocalizationTests
     private static readonly Dictionary<string, string[]> intentionallyIdenticalResourceKeys = new()
     {
         ["de-DE"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text", "EnvironmentDiagnosticsChannelStore", "VolumesColumnName.Text",
             "VolumesRowDetails.Content", "VolumesRowDetails.AutomationProperties.Name", "VolumesDeleteFieldVolume", "VolumeDetailsPropertyName",
             "VolumeDetailsLabelsLabel.Text", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header", "ShellNavImages.Content",
@@ -41,6 +42,7 @@ public sealed class LocalizationTests
             "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
         ],
         ["es-ES"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
             "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text", "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText",
             "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText", "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name",
@@ -55,6 +57,7 @@ public sealed class LocalizationTests
             "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
         ],
         ["fr-FR"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "VolumesColumnActions.Text", "VolumesDeleteFieldVolume",
             "VolumeDetailsOptionsLabel.Text", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellNavContainers.AutomationProperties.HelpText",
@@ -80,6 +83,7 @@ public sealed class LocalizationTests
             "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
         ],
         ["ja-JP"] = [
+            "SandboxPresetNameGitHubDocs",
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
             "ShellNavContainers.AutomationProperties.HelpText", "ShellNavImages.AutomationProperties.HelpText", "ShellNavVolumes.AutomationProperties.HelpText", "ShellNavNetworks.AutomationProperties.HelpText",
             "ShellNavCompose.Content", "ShellNavCompose.AutomationProperties.Name", "ShellNavEnvironment.AutomationProperties.HelpText", "AgentSandboxesNavigation.AutomationProperties.HelpText",

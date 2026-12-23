@@ -110,6 +110,66 @@
                                                Style="{StaticResource PodWinSettingsHeaderStyle}" />
                                     <TextBlock x:Uid="SandboxDestinationsDescription"
                                                Style="{StaticResource PodWinCaptionStyle}" />
+                                    <TextBlock x:Uid="SandboxDestinationsRunningNote"
+                                               Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+                                    <TextBlock x:Uid="SandboxPresetsHeading"
+                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                    <ItemsControl x:Name="SandboxPresetsList"
+                                                  x:Uid="SandboxPresetsList"
+                                                  ItemsSource="{x:Bind Destinations.Presets, Mode=OneWay}"
+                                                  AutomationProperties.AutomationId="SettingsSandboxPresetsList"
+                                                  IsTabStop="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="presentation:SandboxDestinationPresetRowViewModel">
+                                                <Grid ColumnDefinitions="*,Auto"
+                                                      ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                                      Margin="0,4,0,4">
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <Grid ColumnDefinitions="Auto,Auto"
+                                                              ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                                              HorizontalAlignment="Left">
+                                                            <TextBlock x:Uid="SandboxPresetRowName"
+                                                                       Text="{x:Bind Name}" TextWrapping="Wrap"
+                                                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                                       AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.RowAutomationId(Key)}" />
+                                                            <Border Grid.Column="1" Style="{StaticResource PodWinPillStyle}"
+                                                                    VerticalAlignment="Center"
+                                                                    Visibility="{x:Bind HasState}">
+                                                                <TextBlock x:Uid="SandboxPresetRowState"
+                                                                           Text="{x:Bind StateText}" TextWrapping="Wrap"
+                                                                           Style="{StaticResource PodWinCaptionStyle}"
+                                                                           AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.StateAutomationId(Key)}" />
+                                                            </Border>
+                                                        </Grid>
+                                                        <TextBlock x:Uid="SandboxPresetRowDescription"
+                                                                   Text="{x:Bind Description}" TextWrapping="Wrap"
+                                                                   Style="{StaticResource PodWinCaptionStyle}" />
+                                                    </StackPanel>
+                                                    <Button x:Name="SandboxPresetChoose" Grid.Column="1" Content="{x:Bind ActionText}"
+                                                            Command="{x:Bind ChooseCommand}"
+                                                            Visibility="{x:Bind HasAction}"
+                                                            VerticalAlignment="Center"
+                                                            AutomationProperties.Name="{x:Bind ActionName}"
+                                                            AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.ActionAutomationId(Key)}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <InfoBar IsOpen="{x:Bind Destinations.HasPresetUpdate, Mode=OneWay}"
+                                             IsClosable="False" Severity="Informational"
+                                             Title="{x:Bind Destinations.PresetUpdateTitle, Mode=OneWay}"
+                                             Message="{x:Bind Destinations.PresetUpdateMessage, Mode=OneWay}"
+                                             AutomationProperties.AutomationId="SettingsSandboxPresetUpdate">
+                                        <InfoBar.ActionButton>
+                                            <Button x:Name="SandboxPresetUpdateReviewButton"
+                                                    x:Uid="SandboxPresetUpdateReview"
+                                                    Command="{x:Bind Destinations.ReviewUpdateCommand}"
+                                                    AutomationProperties.Name="{x:Bind Destinations.PresetUpdateActionName, Mode=OneWay}"
+                                                    AutomationProperties.AutomationId="SettingsSandboxPresetUpdateReview" />
+                                        </InfoBar.ActionButton>
+                                    </InfoBar>
                                 </StackPanel>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                                     <AutoSuggestBox x:Name="SandboxDestinationInput"

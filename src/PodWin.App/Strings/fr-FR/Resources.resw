@@ -6029,6 +6029,72 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Autoriser le caractère générique</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Préréglages</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Préréglages de destinations</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Nom du préréglage</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>État du préréglage</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Description du préréglage</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Registres de paquets uniquement</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Hôtes approuvés personnalisés</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Rien n'est autorisé. C'est le réglage par défaut.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hôtes exacts pour npm, PyPI, NuGet, crates.io et Go.</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} hôtes exacts pour GitHub et des sites de documentation.</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hôtes que vous ajoutez un par un, ci-dessous.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Actuel</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Actuel, nouvelle liste disponible</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Tout refuser</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Examiner et autoriser</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Tout refuser pour les nouveaux bacs à sable d'agent</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Examiner et autoriser {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>La liste « {0} » a changé</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>Cette version de PodWin indique {0} destinations. Votre liste enregistrée ({1}) reste en vigueur tant que vous n'avez pas examiné la nouvelle liste.</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Examiner la nouvelle liste</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Examiner la nouvelle liste : {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Les modifications s'appliquent aux nouveaux bacs à sable. Un bac à sable en cours d'exécution conserve ses destinations jusqu'à son arrêt.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} est autorisé pour les nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt.</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>Rien n'est autorisé pour les nouveaux bacs à sable d'agent. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>Rien n'a été modifié.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Vos destinations ont changé pendant votre examen. Rien n'a été modifié.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>Autoriser les bacs à sable d'agent à accéder aux destinations de « {0} » ?</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>Autoriser la nouvelle liste « {0} » ?</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Destinations à autoriser ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Préréglage</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Remplace</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Vos destinations actuelles ({0})</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Liste enregistrée</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Vos destinations enregistrées ({0}). Elles restent en vigueur tant que vous n'autorisez pas la nouvelle liste.</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>N'y figurent plus</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>Nouveau dans cette liste</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Les programmes des nouveaux bacs à sable d'agent pourront échanger des données avec ces destinations par l'intermédiaire de PodWin. PodWin vérifie chaque nom d'hôte et le nom de serveur TLS, résout le nom sur ce PC et refuse les adresses privées, de bouclage et les autres adresses non publiques. Tout ce qu'un bac à sable peut lire pourrait y être envoyé. Les bacs à sable en cours d'exécution conservent leurs destinations jusqu'à leur arrêt. Les agents ne peuvent pas ajouter de destinations ; vous êtes la seule personne à pouvoir le faire.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Autoriser ces destinations</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Autoriser la nouvelle liste</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Faites défiler la liste jusqu'à la fin pour activer « {0} ». Annuler est toujours disponible.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Vous avez atteint la fin de la liste. « {0} » est maintenant disponible.</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinations réseau</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Autorisé par vous</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Non autorisé</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>Aucun réseau</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>L'approbation n'ajoute jamais d'hôtes non autorisés. Le bac à sable démarre sans eux.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>La création extrait cette image de son registre vers une nouvelle session WSLc privée et démarre un conteneur. Le conteneur n'a pas de réseau propre. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>Il s'agit d'une demande d'agent, et non du consentement de l'utilisateur. Si vous approuvez, les programmes de ce bac à sable peuvent envoyer des données aux destinations autorisées ci-dessus, via HTTPS sur le port 443, et nulle part ailleurs.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Les commandes s'exécutent dans un conteneur de session WSLc privé. La mesure des jetons et la récupération d'espace disque ne sont pas disponibles dans le SDK épinglé. L'isolement n'a pas été qualifié de manière indépendante ; aucun isolement sécurisé ni aucun octet récupéré ne sont revendiqués.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Réseau : désactivé</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Réseau : inconnu</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Réseau : {0}, 1 destination</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Réseau : {0}, {1} destinations</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (démarrage)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (arrêté)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (indisponible)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 connexion refusée</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} connexions refusées</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>connexions refusées : inconnu</value></data>
+  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Afficher les destinations</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Afficher les destinations : bac à sable {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinations de ce bac à sable</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Cette liste reste inchangée tant que le bac à sable s'exécute. Les modifications dans Paramètres s'appliquent aux nouveaux bacs à sable.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Prêt à exécuter l'essai limité en bac à sable.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>L'essai en bac à sable lancé par l'utilisateur n'est pas disponible, car ce canal ou la voie d'admission explicite pour les utilisateurs n'est pas disponible.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Sélectionnez une balise ou un condensat de référentiel d'image pouvant être extrait. Un ID d'image local n'est pas une référence d'extraction.</value></data>

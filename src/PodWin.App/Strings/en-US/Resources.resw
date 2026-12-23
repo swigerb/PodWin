@@ -2410,6 +2410,72 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Allow wildcard</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Presets</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Destination presets</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Preset name</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>Preset state</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Preset description</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Deny All</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Package Registries Only</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Custom Approved Hosts</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Nothing is allowed. This is the default.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} exact hosts for npm, PyPI, NuGet, crates.io, and Go.</value><comment>{0} is the number of hosts in the preset.</comment></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} exact hosts for GitHub and documentation sites.</value><comment>{0} is the number of hosts in the preset.</comment></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts that you add one by one, below.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Current</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Current, new list available</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Deny all</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Review and allow</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Deny all destinations for new agent sandboxes</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Review and allow {0}</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>The list for {0} changed</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>This version of PodWin lists {0} destinations. Your saved list ({1}) stays in force until you review the new list.</value><comment>{0} is the number of destinations in the new list and {1} is the number in the saved list.</comment></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Review new list</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Review new list: {0}</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Changes apply to new sandboxes. A running sandbox keeps its destinations until it stops.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} is allowed for new agent sandboxes. Running sandboxes keep their destinations until they stop.</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>Nothing is allowed for new agent sandboxes. Running sandboxes keep their destinations until they stop.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>Nothing was changed.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Your destinations changed while you were reviewing. Nothing was changed.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>Allow agent sandboxes to reach the {0} destinations?</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>Allow the new {0} list?</value><comment>{0} is the name of the preset.</comment></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Destinations to allow ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Preset</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Replaces</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Your current destinations ({0})</value><comment>{0} is the number of destinations that are allowed now.</comment></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Saved list</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Your saved destinations ({0}). They stay in force until you allow the new list.</value><comment>{0} is the number of destinations in the saved list.</comment></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>No longer listed</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>New in this list</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Programs in new agent sandboxes will be able to exchange data with these destinations through PodWin. PodWin checks each host name and TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent to them. Running sandboxes keep their destinations until they stop. Agents can't add destinations; only you can.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Allow these destinations</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Allow the new list</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scroll to the end of the list to turn on {0}. Cancel is always available.</value><comment>{0} is the text of the primary button.</comment></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>You reached the end of the list. {0} is now available.</value><comment>{0} is the text of the primary button.</comment></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Network destinations</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Allowed by you</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Not allowed</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>No network</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>Approving never adds hosts that are not allowed. The sandbox starts without them.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value><comment>{0} is a host name and {1} says whether it is allowed.</comment></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>Create pulls this image from its registry into a new private WSLc session and starts one container. The container has no network of its own. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>This is an agent request, not user consent. If you approve, programs in this sandbox can send data to the allowed destinations above, over HTTPS on port 443, and nowhere else.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Commands run in a private WSLc session container. Token metering and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Network: off</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Network: unknown</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Network: {0}, 1 destination</value><comment>{0} is the name of the preset or Custom Approved Hosts.</comment></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Network: {0}, {1} destinations</value><comment>{0} is the name of the preset or Custom Approved Hosts and {1} is the number of destinations.</comment></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (starting)</value><comment>{0} is the network text of a sandbox whose network is starting.</comment></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (stopped)</value><comment>{0} is the network text of a sandbox whose network has stopped.</comment></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (unavailable)</value><comment>{0} is the network text of a sandbox whose network could not start or failed.</comment></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 connection refused</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} connections refused</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>refused connections unknown</value></data>
+  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Show destinations</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Show destinations of sandbox {0}</value><comment>{0} is the full ID of the sandbox.</comment></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Destinations of this sandbox</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>This list stays fixed while the sandbox runs. Changes in Settings apply to new sandboxes.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Ready to run the bounded sandbox trial.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>The human sandbox trial is unavailable because this channel or the explicit human admission route is unavailable.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Select a pullable image repository tag or repository digest. A local image ID is not a pull reference.</value></data>

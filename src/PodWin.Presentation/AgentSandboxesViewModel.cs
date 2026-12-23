@@ -417,8 +417,7 @@ public sealed partial class AgentSandboxesViewModel(
             else
                 await controller.DisableAsync(token);
             var current = settings.CurrentAgentSandboxes;
-            await settings.SetAgentSandboxSettingsAsync(new(enabled, current.NetworkPolicy, current.Limits,
-                current.CpuCount, current.MemorySizeInMB), token);
+            await settings.SetAgentSandboxSettingsAsync(current.WithEnabled(enabled), token);
             UpdateHost();
             SetLastAction(Join(settings.Notice ?? strings.GetString("AgentSandboxesPreferenceSaved"),
                 enabled ? EarlierConfigurationsSaid : ""));

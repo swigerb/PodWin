@@ -22,17 +22,24 @@ public sealed partial class SandboxDestinationsViewModel(
 
     internal IUiStrings Strings => strings;
     public ObservableCollection<SandboxDestinationItemViewModel> Items { get; } = [];
+    public ObservableCollection<SandboxDestinationPresetRowViewModel> Presets { get; } = [];
     public ObservableCollection<string> Suggestions { get; } = [];
     [ObservableProperty] public partial string Input { get; set; } = "";
     [ObservableProperty] public partial string InputError { get; private set; } = "";
     [ObservableProperty] public partial string Status { get; private set; } = "";
+    [ObservableProperty] public partial bool HasPresetUpdate { get; private set; }
+    [ObservableProperty] public partial string PresetUpdateTitle { get; private set; } = "";
+    [ObservableProperty] public partial string PresetUpdateMessage { get; private set; } = "";
+    [ObservableProperty] public partial string PresetUpdateActionName { get; private set; } = "";
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanEdit))]
     public partial bool IsBusy { get; private set; }
     partial void OnIsBusyChanged(bool value)
     {
         AddCommand.NotifyCanExecuteChanged();
+        ReviewUpdateCommand.NotifyCanExecuteChanged();
         foreach (var item in Items) item.NotifyCanExecute();
+        foreach (var row in Presets) row.NotifyCanExecute();
     }
     public bool CanEdit => !IsBusy;
     public bool HasInputError => InputError.Length > 0;
@@ -50,6 +57,107 @@ public sealed partial class SandboxDestinationsViewModel(
             Items.Add(new SandboxDestinationItemViewModel(this, entry));
         OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(HasItems));
         OnPropertyChanged(nameof(CountText)); UpdateSuggestions();
+        RefreshPresets();
+    }
+
+    // The choice is read from the saved hosts and the saved preset, never kept as a second copy.
+    private SandboxDestinationChoice CurrentChoice()
+    {
+        var current = settings.CurrentAgentSandboxes;
+        var choice = SandboxDestinationChoice.Evaluate(current.DestinationPreset, current.NetworkPolicy.AllowedHosts);
+        // A preset that PodWin no longer lists keeps its hosts in force and reads as Custom.
+        return choice.Preset is { } preset && !SandboxDestinationPresets.Listed.Contains(preset)
+            ? new(SandboxDestinationChoiceKind.Custom, null, [], [])
+            : choice;
+    }
+
+    private void RefreshPresets()
+    {
+        var choice = CurrentChoice();
+        var changed = choice.Kind == SandboxDestinationChoiceKind.PresetChanged;
+        Presets.Clear();
+        foreach (var preset in SandboxDestinationPresets.Listed)
+            Presets.Add(new(this, preset,
+                isCurrent: choice.Kind == SandboxDestinationChoiceKind.DenyAll
+                    ? preset.Hosts.IsEmpty
+                    : choice.Preset?.Name == preset.Name,
+                isChanged: changed && choice.Preset?.Name == preset.Name));
+        Presets.Add(new(this, null, isCurrent: choice.Kind == SandboxDestinationChoiceKind.Custom, isChanged: false));
+
+        HasPresetUpdate = changed;
+        if (changed && choice.Preset is { } updated)
+        {
+            var name = SandboxDestinationText.PresetName(strings, updated.Name);
+            PresetUpdateTitle = SandboxDestinationText.Format(strings, "SandboxPresetUpdateNoticeTitle", name);
+            PresetUpdateMessage = SandboxDestinationText.Format(strings, "SandboxPresetUpdateNoticeMessage",
+                updated.Hosts.Length, settings.CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.Length);
+            PresetUpdateActionName = SandboxDestinationText.Format(strings, "SandboxPresetUpdateReviewName", name);
+        }
+        else
+        {
+            PresetUpdateTitle = PresetUpdateMessage = PresetUpdateActionName = "";
+        }
+        ReviewUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanReviewUpdate() => HasPresetUpdate && !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanReviewUpdate))]
+    private async Task ReviewUpdateAsync(CancellationToken token)
+    {
+        if (CurrentChoice() is { Kind: SandboxDestinationChoiceKind.PresetChanged, Preset: { } preset })
+            await ChoosePresetAsync(preset, token);
+    }
+
+    // Choosing a preset replaces the list, so it shows the whole new list and asks once. Deny All only narrows, so it asks
+    // for nothing. What is saved is the exact preset object that the dialog showed.
+    internal async Task ChoosePresetAsync(SandboxDestinationPreset preset, CancellationToken token)
+    {
+        if (IsBusy || !SandboxDestinationPresets.Listed.Contains(preset)) return;
+        Status = ""; InputError = "";
+        OnPropertyChanged(nameof(HasStatus)); OnPropertyChanged(nameof(HasInputError));
+        if (!settings.CanEditAppearance)
+        {
+            Status = SandboxDestinationText.Format(strings, "SandboxDestinationErrorBusy");
+            OnPropertyChanged(nameof(HasStatus)); return;
+        }
+        var before = settings.CurrentAgentSandboxes;
+        var choice = CurrentChoice();
+        var name = SandboxDestinationText.PresetName(strings, preset.Name);
+        IsBusy = true;
+        try
+        {
+            if (!preset.Hosts.IsEmpty)
+            {
+                if (confirmation is null ||
+                    !await confirmation.ConfirmAsync(
+                        SandboxDestinationText.PresetConsent(
+                            strings, preset, choice, before.NetworkPolicy.AllowedHosts), token))
+                {
+                    Status = strings.GetString("SandboxPresetCanceled"); return;
+                }
+                var now = settings.CurrentAgentSandboxes;
+                if (now.DestinationPreset != before.DestinationPreset ||
+                    !now.NetworkPolicy.AllowedHosts.SequenceEqual(before.NetworkPolicy.AllowedHosts, StringComparer.Ordinal))
+                {
+                    Status = strings.GetString("SandboxPresetChangedMeanwhile");
+                    Refresh(); return;
+                }
+            }
+            var committed = await settings.SetAgentSandboxNetworkPolicyAsync(
+                preset.Policy, preset.Hosts.IsEmpty ? null : new SandboxDestinationSelection(preset.Name, preset.Version), token);
+            Status = committed
+                ? preset.Hosts.IsEmpty
+                    ? strings.GetString("SandboxPresetDenyAllDone")
+                    : SandboxDestinationText.Format(strings, "SandboxPresetAllowed", name)
+                : settings.Notice ?? strings.GetString("SandboxDestinationNotSaved");
+            Refresh();
+        }
+        finally
+        {
+            IsBusy = false;
+            OnPropertyChanged(nameof(HasStatus));
+        }
     }
     public void UpdateSuggestions()
     {

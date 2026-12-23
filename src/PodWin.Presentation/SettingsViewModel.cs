@@ -146,22 +146,26 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
         }
     }
 
+    public Task<bool> SetAgentSandboxNetworkPolicyAsync(
+        NetworkPolicy policy, CancellationToken cancellationToken) =>
+        SetAgentSandboxNetworkPolicyAsync(policy, null, cancellationToken);
+
+    // A change of the hosts by hand passes no selection, which clears the saved choice: the hosts are then Custom.
     public async Task<bool> SetAgentSandboxNetworkPolicyAsync(
-        NetworkPolicy policy, CancellationToken cancellationToken)
+        NetworkPolicy policy, SandboxDestinationSelection? selection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(policy);
         if (!CanEditAppearance)
             return false;
 
-        var current = CurrentAgentSandboxes;
         var beforeSave = loadedSettings;
         await SetAgentSandboxSettingsAsync(
-            new AgentSandboxSettings(current.Enabled, policy, current.Limits,
-                current.CpuCount, current.MemorySizeInMB),
+            CurrentAgentSandboxes.WithDestinations(policy, selection),
             cancellationToken);
         return !ReferenceEquals(beforeSave, loadedSettings) &&
             CurrentAgentSandboxes.NetworkPolicy.AllowedHosts.SequenceEqual(
-                policy.AllowedHosts, StringComparer.Ordinal);
+                policy.AllowedHosts, StringComparer.Ordinal) &&
+            CurrentAgentSandboxes.DestinationPreset == selection;
     }
 
     public async Task<bool> SetOwnedSessionAsync(
@@ -211,9 +215,7 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             var cpu = (uint)cpuCount;
             var memory = (uint)memorySizeInMB;
             if (cpu != current.CpuCount || memory != current.MemorySizeInMB)
-                await SetAgentSandboxSettingsAsync(
-                    new AgentSandboxSettings(current.Enabled, current.NetworkPolicy, current.Limits, cpu, memory),
-                    cancellationToken);
+                await SetAgentSandboxSettingsAsync(current.WithResources(cpu, memory), cancellationToken);
             var committed = CurrentAgentSandboxes;
             return committed.CpuCount == cpu && committed.MemorySizeInMB == memory;
         }
@@ -240,10 +242,8 @@ public sealed partial class SettingsViewModel(ISettingsStore store, IUiStrings s
             {
                 var limits = current.Limits;
                 await SetAgentSandboxSettingsAsync(
-                    new AgentSandboxSettings(current.Enabled, current.NetworkPolicy,
-                        new SandboxLimits(limits.RuntimeTtlSeconds, limits.CommandTimeoutSeconds,
-                            limits.OutputLimitBytes, limits.TokenBudget, outputBudgetBytes),
-                        current.CpuCount, current.MemorySizeInMB),
+                    current.WithLimits(new SandboxLimits(limits.RuntimeTtlSeconds, limits.CommandTimeoutSeconds,
+                        limits.OutputLimitBytes, limits.TokenBudget, outputBudgetBytes)),
                     cancellationToken);
             }
             return CurrentAgentSandboxes.Limits.CumulativeOutputBudgetBytes == outputBudgetBytes;

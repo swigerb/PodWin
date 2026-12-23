@@ -5995,6 +5995,72 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxDestinationAddWildcardPrimary" xml:space="preserve">
     <value>Platzhalter zulassen</value>
   </data>
+  <data name="SandboxPresetsHeading.Text" xml:space="preserve"><value>Voreinstellungen</value></data>
+  <data name="SandboxPresetsList.AutomationProperties.Name" xml:space="preserve"><value>Voreinstellungen für Ziele</value></data>
+  <data name="SandboxPresetRowName.Text" xml:space="preserve"><value>Name der Voreinstellung</value></data>
+  <data name="SandboxPresetRowState.Text" xml:space="preserve"><value>Status der Voreinstellung</value></data>
+  <data name="SandboxPresetRowDescription.Text" xml:space="preserve"><value>Beschreibung der Voreinstellung</value></data>
+  <data name="SandboxPresetNameDenyAll" xml:space="preserve"><value>Alles verweigern</value></data>
+  <data name="SandboxPresetNamePackageRegistries" xml:space="preserve"><value>Nur Paketregister</value></data>
+  <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
+  <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Benutzerdefinierte zugelassene Hosts</value></data>
+  <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Nichts ist zugelassen. Das ist die Standardeinstellung.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} genaue Hosts für npm, PyPI, NuGet, crates.io und Go.</value></data>
+  <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} genaue Hosts für GitHub und Dokumentationsseiten.</value></data>
+  <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts, die Sie unten einzeln hinzufügen.</value></data>
+  <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Aktuell</value></data>
+  <data name="SandboxPresetStateChanged" xml:space="preserve"><value>Aktuell, neue Liste verfügbar</value></data>
+  <data name="SandboxPresetActionDenyAll" xml:space="preserve"><value>Alles verweigern</value></data>
+  <data name="SandboxPresetActionReview" xml:space="preserve"><value>Prüfen und zulassen</value></data>
+  <data name="SandboxPresetActionDenyAllName" xml:space="preserve"><value>Alles verweigern für neue Agent-Sandboxes</value></data>
+  <data name="SandboxPresetActionReviewName" xml:space="preserve"><value>Prüfen und zulassen: {0}</value></data>
+  <data name="SandboxPresetUpdateNoticeTitle" xml:space="preserve"><value>Die Liste „{0}“ hat sich geändert</value></data>
+  <data name="SandboxPresetUpdateNoticeMessage" xml:space="preserve"><value>Diese Version von PodWin führt {0} Ziele auf. Ihre gespeicherte Liste ({1}) bleibt in Kraft, bis Sie die neue Liste geprüft haben.</value></data>
+  <data name="SandboxPresetUpdateReview.Content" xml:space="preserve"><value>Neue Liste prüfen</value></data>
+  <data name="SandboxPresetUpdateReviewName" xml:space="preserve"><value>Neue Liste prüfen: {0}</value></data>
+  <data name="SandboxDestinationsRunningNote.Text" xml:space="preserve"><value>Änderungen gelten für neue Sandboxes. Eine laufende Sandbox behält ihre Ziele, bis sie beendet wird.</value></data>
+  <data name="SandboxPresetAllowed" xml:space="preserve"><value>{0} ist für neue Agent-Sandboxes zugelassen. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden.</value></data>
+  <data name="SandboxPresetDenyAllDone" xml:space="preserve"><value>Für neue Agent-Sandboxes ist nichts zugelassen. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden.</value></data>
+  <data name="SandboxPresetCanceled" xml:space="preserve"><value>Es wurde nichts geändert.</value></data>
+  <data name="SandboxPresetChangedMeanwhile" xml:space="preserve"><value>Ihre Ziele haben sich während der Prüfung geändert. Es wurde nichts geändert.</value></data>
+  <data name="SandboxPresetConsentTitle" xml:space="preserve"><value>Agent-Sandboxes den Zugriff auf die Ziele von „{0}“ erlauben?</value></data>
+  <data name="SandboxPresetUpdateTitle" xml:space="preserve"><value>Die neue Liste „{0}“ zulassen?</value></data>
+  <data name="SandboxPresetHostsHeading" xml:space="preserve"><value>Zu erlaubende Ziele ({0})</value></data>
+  <data name="SandboxPresetFieldPreset" xml:space="preserve"><value>Voreinstellung</value></data>
+  <data name="SandboxPresetFieldReplaces" xml:space="preserve"><value>Ersetzt</value></data>
+  <data name="SandboxPresetValueReplaces" xml:space="preserve"><value>Ihre aktuellen Ziele ({0})</value></data>
+  <data name="SandboxPresetFieldSaved" xml:space="preserve"><value>Gespeicherte Liste</value></data>
+  <data name="SandboxPresetValueSaved" xml:space="preserve"><value>Ihre gespeicherten Ziele ({0}). Sie bleiben in Kraft, bis Sie die neue Liste zulassen.</value></data>
+  <data name="SandboxPresetFieldRemoved" xml:space="preserve"><value>Nicht mehr aufgeführt</value></data>
+  <data name="SandboxPresetMarkNew" xml:space="preserve"><value>Neu in dieser Liste</value></data>
+  <data name="SandboxPresetExplanation" xml:space="preserve"><value>Programme in neuen Agent-Sandboxes können über PodWin Daten mit diesen Zielen austauschen. PodWin prüft jeden Hostnamen und TLS-Servernamen, löst den Namen auf diesem PC auf und lehnt private, Loopback- und andere nicht öffentliche Adressen ab. Alles, was eine Sandbox lesen kann, könnte dorthin gesendet werden. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden. Agenten können keine Ziele hinzufügen; das können nur Sie.</value></data>
+  <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Diese Ziele zulassen</value></data>
+  <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Neue Liste zulassen</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scrollen Sie zum Ende der Liste, um „{0}“ zu aktivieren. „Abbrechen“ steht immer zur Verfügung.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Sie haben das Ende der Liste erreicht. „{0}“ ist jetzt verfügbar.</value></data>
+  <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Netzwerkziele</value></data>
+  <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Von Ihnen zugelassen</value></data>
+  <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Nicht zugelassen</value></data>
+  <data name="AgentSandboxHostsNone" xml:space="preserve"><value>Kein Netzwerk</value></data>
+  <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>Eine Genehmigung fügt nie Hosts hinzu, die nicht zugelassen sind. Die Sandbox startet ohne sie.</value></data>
+  <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}, {1}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>„Erstellen“ ruft dieses Image aus seiner Registrierung in einer neuen privaten WSLc-Sitzung ab und startet einen Container. Der Container hat kein eigenes Netzwerk. {0}</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>Dies ist eine Agentenanforderung und keine Zustimmung des Benutzers. Wenn Sie genehmigen, können Programme in dieser Sandbox Daten an die oben zugelassenen Ziele senden, über HTTPS auf Port 443, und an sonst niemanden.</value></data>
+  <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>Befehle werden in einem Container einer privaten WSLc-Sitzung ausgeführt. Tokenmessung und Speicherplatzfreigabe sind im angehefteten SDK nicht verfügbar. Die Isolation wurde nicht unabhängig qualifiziert; es werden weder sichere Isolation noch freigegebene Bytes zugesichert.</value></data>
+  <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>Netzwerk: aus</value></data>
+  <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>Netzwerk: unbekannt</value></data>
+  <data name="AgentSandboxNetworkHostsSingular" xml:space="preserve"><value>Netzwerk: {0}, 1 Ziel</value></data>
+  <data name="AgentSandboxNetworkHostsPlural" xml:space="preserve"><value>Netzwerk: {0}, {1} Ziele</value></data>
+  <data name="AgentSandboxNetworkStarting" xml:space="preserve"><value>{0} (wird gestartet)</value></data>
+  <data name="AgentSandboxNetworkStopped" xml:space="preserve"><value>{0} (beendet)</value></data>
+  <data name="AgentSandboxNetworkFailed" xml:space="preserve"><value>{0} (nicht verfügbar)</value></data>
+  <data name="AgentSandboxNetworkRefusedSingular" xml:space="preserve"><value>1 Verbindung abgelehnt</value></data>
+  <data name="AgentSandboxNetworkRefusedPlural" xml:space="preserve"><value>{0} Verbindungen abgelehnt</value></data>
+  <data name="AgentSandboxNetworkRefusedUnknown" xml:space="preserve"><value>abgelehnte Verbindungen unbekannt</value></data>
+  <data name="AgentSandboxNetworkShow.Content" xml:space="preserve"><value>Ziele anzeigen</value></data>
+  <data name="AgentSandboxNetworkShowName" xml:space="preserve"><value>Ziele anzeigen: Sandbox {0}</value></data>
+  <data name="AgentSandboxNetworkListTitle" xml:space="preserve"><value>Ziele dieser Sandbox</value></data>
+  <data name="AgentSandboxNetworkListNote" xml:space="preserve"><value>Diese Liste bleibt unverändert, solange die Sandbox läuft. Änderungen in den Einstellungen gelten für neue Sandboxes.</value></data>
   <data name="HumanSandboxTrialReady" xml:space="preserve"><value>Bereit für den begrenzten Sandbox-Testlauf.</value></data>
   <data name="HumanSandboxTrialUnavailable" xml:space="preserve"><value>Der vom Benutzer gestartete Sandbox-Testlauf ist nicht verfügbar, weil dieser Kanal oder der ausdrückliche Zulassungsweg für Benutzer nicht verfügbar ist.</value></data>
   <data name="HumanSandboxTrialMissingReference" xml:space="preserve"><value>Wählen Sie ein abrufbares Repository-Tag oder einen Repository-Digest eines Images aus. Eine lokale Image-ID ist keine Abrufreferenz.</value></data>
