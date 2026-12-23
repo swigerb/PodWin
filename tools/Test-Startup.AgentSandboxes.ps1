@@ -535,15 +535,16 @@ function Assert-RetainedStorageJourney {
         $closeButton.Current.Name -cne 'Cancel') {
         & $fail 'RetainedStorageConsentButtonsFailed;' 'Light consent buttons did not use the exact labels.'
     }
-    # The dialog states what the action does in one line, and the primary action carries the same line. The dialog finds its
-    # primary button in the visual tree to do that, so a missing description means that it didn't. Cancel carries nothing.
+    # The dialog states what the action does in one line, and the primary action carries the same line. The dialog describes
+    # its primary button when it opens and after every layout pass, so a missing description at this point is a fault.
+    # Cancel carries nothing.
     $removeTag = Get-ResourceValue 'RetainedSandboxRemoveTag'
     $consequence = By-Id 'ConsentConsequence'
     if (-not $consequence -or $consequence.Current.Name -cne $removeTag) {
         & $fail 'RetainedStorageConsentTagFailed;' 'Light consent did not show the tag as a line above the fields (ConsentConsequence).'
     }
     if ([string] $primaryButton.Current.HelpText -cne $removeTag) {
-        & $fail 'RetainedStorageConsentTagFailed;' "Light consent found its primary action without the tag in its description (it was '$($primaryButton.Current.HelpText)'): the dialog did not find its primary button in the visual tree."
+        & $fail 'RetainedStorageConsentTagFailed;' "Light consent found its primary action '$($primaryButton.Current.Name)' with the description '$($primaryButton.Current.HelpText)' instead of the tag '$removeTag'. UI Automation shows: $(Get-ConsentPrimaryFacts $title)"
     }
     if ([string] $closeButton.Current.HelpText) {
         & $fail 'RetainedStorageConsentTagFailed;' "Light consent described Cancel as '$($closeButton.Current.HelpText)'. The tag belongs only to the primary action."
@@ -676,6 +677,27 @@ function Read-ConsentTextWithKeyboard([string] $Label) {
     Write-Host "PASS: $Label was read to its end with the keyboard."
 }
 
+# What UI Automation shows of every primary button and of the dialog, so that a missing description says where it went
+# missing. In NativeSmoke the app writes ConsentDescribed=<count> to the ItemStatus of each button that it described, so
+# an empty ItemStatus means that the app never wrote to that button, and a count with an empty description means that
+# UI Automation does not show what the app wrote.
+function Get-ConsentPrimaryFacts([string] $Title) {
+    try {
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'PrimaryButton')
+        $buttons = @($window.FindAll([System.Windows.Automation.TreeScope]::Descendants, $condition) | ForEach-Object {
+            $current = $_.Current
+            "PrimaryButton[Name='$($current.Name)'; HelpText='$($current.HelpText)'; ItemStatus='$($current.ItemStatus)'; IsOffscreen=$($current.IsOffscreen)]"
+        })
+        $dialog = By-Name $Title
+        $dialogFacts = if ($dialog) { "Dialog[HelpText='$($dialog.Current.HelpText)']" } else { 'Dialog[not found]' }
+        "$($buttons.Count) PrimaryButton element(s): $($buttons -join ' ') $dialogFacts"
+    }
+    catch {
+        "unavailable ($($_.Exception.Message))"
+    }
+}
+
 function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
     [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '') {
@@ -715,14 +737,15 @@ function Assert-AgentOperationDialog(
         throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
     }
     # An action with a tag states it in one line above the fields and carries it in the description of its primary action.
-    # The dialog finds its primary button in the visual tree to do that, so a missing description means that it didn't.
+    # The dialog describes its primary button when it opens and after every layout pass, so a missing description at this
+    # point is a fault, and the message says what UI Automation shows.
     $actionTag = By-Id 'ConsentConsequence'
     if ($Consequence) {
         if (-not $actionTag -or $actionTag.Current.Name -cne $Consequence) {
             throw "$Title did not show its action tag as a line above the fields (ConsentConsequence)."
         }
         if ([string] $primaryButton.Current.HelpText -cne $Consequence) {
-            throw "$Title found its primary action '$($primaryButton.Current.Name)' without the action tag in its description (it was '$($primaryButton.Current.HelpText)'): the dialog did not find its primary button in the visual tree."
+            throw "$Title found its primary action '$($primaryButton.Current.Name)' with the description '$($primaryButton.Current.HelpText)' instead of the action tag '$Consequence'. UI Automation shows: $(Get-ConsentPrimaryFacts $Title)"
         }
     }
     else {
