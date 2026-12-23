@@ -2125,7 +2125,7 @@
     <value>MCP が新しい接続で再びオンになりました。以前コピーした構成は使えません。新しい構成をコピーし、クライアントの古い構成と置き換えてください。</value>
   </data>
   <data name="McpEarlierConfigurationsLaunch" xml:space="preserve">
-    <value>以前の起動でコピーした構成は使えなくなりました。新しい構成をコピーし、クライアントの古い構成と置き換えてください。</value>
+    <value>以前の起動で構成をコピーした場合、その構成はもう使えません。新しい構成をコピーし、クライアントの古い構成と置き換えてください。</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>クリップボードを使用できません。何もコピーされませんでした。</value>
