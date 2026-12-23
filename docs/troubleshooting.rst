@@ -156,11 +156,11 @@ Nothing is created before you confirm step 2.
   a full digest. It found no such row, more than one, or couldn't read the list. Choose **Refresh
   inventory**, find the image in the list, and run it from its row.
 * **Image pulled. No container was started, because the session or its image list changed:** The
-  session that you chose was no longer the connected one, or the list changed before step 2.
-  Nothing was started. Run the image from its row.
+  environment that you chose stopped or was replaced, or the pulled image was no longer in the
+  list when step 2 was about to open. Nothing was started. Run the image from its row.
 * **Review is off in step 2:** A value that the starter leaves for you, such as a password, or a
-  license that you haven't accepted, is named beside its field and next to **Review**. Enter the
-  value or accept the license. PodWin never fills in a password for you.
+  license that you haven't accepted, is named beside its field. Enter the value or accept the
+  license. PodWin never fills in a password for you.
 * **Image pulled. The container didn't start:** The result gives the reason. If the container was
   created, it stays in place, and PodWin never deletes it or tries again. Check **Containers**
   before you run the image again.
