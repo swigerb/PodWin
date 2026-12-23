@@ -1,7 +1,10 @@
 ﻿# Open shell (#338). The fake launcher (NativeSmokeShellLauncher) starts no terminal and no process: the shell that the
-# review picks selects the outcome. The journey covers the row menu and its reasons, the review, Esc and Cancel, a shell
-# that is not found, a shell that opens (with its status line), a container that stopped after the list was read, and
-# Windows Terminal that goes missing. It ends with the question on closing PodWin while the shell is open.
+# review picks selects the outcome. The journey covers the row menu and its reasons, the access key (it opens the review when
+# the menu is open), the same item in Container details, the review, Esc and Cancel, the focus that comes back to the row
+# or to the Details button, a shell that is not found, a shell that opens (with its status line), a container that stopped
+# after the list was read, and Windows Terminal that goes missing. With the shell open it asks the question of Disconnect
+# (Cancel keeps PodWin connected, Disconnect closes the connection and leaves the shell open) and the question on closing
+# PodWin.
 
 function Get-ContainerShellTrace {
     $status = Wait-ForUi {
@@ -75,6 +78,33 @@ function Close-ContainerShellMenu {
     $null = Wait-ForUi { -not (By-IdPrefix 'ContainerShellAction_') } 'the row menu to close'
 }
 
+# UI Automation may expose the access key of a menu item, and what it exposes has to end in the key of the resource
+# ("H", "Alt+H"). Whether it exposes any is not what makes the key work: Invoke-ContainerShellAccessKey presses it.
+function Assert-ContainerShellExposedAccessKey($Item, [string] $Description) {
+    $accessKey = Get-ResourceValue 'ContainerShellAction.AccessKey'
+    $exposedKey = [string] $Item.Current.AccessKey
+    if ($exposedKey -and -not $exposedKey.EndsWith($accessKey, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "$Description had access key '$exposedKey', expected '$accessKey'."
+    }
+}
+
+# The access key opens the review while the menu is open: the key alone, or with Alt, as people press it. A menu item
+# without the key, or with another one, opens nothing, and this fails.
+function Invoke-ContainerShellAccessKey([string] $Description) {
+    $key = Get-ResourceValue 'ContainerShellAction.AccessKey'
+    if ($key -cnotmatch '^[A-Z0-9]$') { throw "$Description has the access key '$key', which is not one letter or digit." }
+    $code = [uint16] [char] $key
+    Initialize-KeyboardInput
+    Send-Chord ([uint16[]] @()) $code
+    $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
+    if (-not $review) {
+        Send-Chord ([uint16[]] @([uint16] 0x12)) $code
+        $review = Wait-ForUiOptional { By-Id 'ContainerShellReviewDialog' } 3000
+    }
+    if (-not $review) { throw "${Description}: the access key $key opened no Open shell review." }
+    return $review
+}
+
 # Offered with an access key, and when it can't be used, the menu says why, on the item and beside it.
 function Assert-ContainerShellMenu([string] $ContainerId, [bool] $Enabled, [string] $ReasonKey) {
     $item = Open-ContainerShellMenu $ContainerId
@@ -82,12 +112,7 @@ function Assert-ContainerShellMenu([string] $ContainerId, [bool] $Enabled, [stri
     if ($item.Current.Name -cne $expectedName) {
         throw "Open shell was named '$($item.Current.Name)', expected '$expectedName'."
     }
-    $accessKey = Get-ResourceValue 'ContainerShellAction.AccessKey'
-    $exposedKey = $item.Current.AccessKey
-    if ($exposedKey -and $exposedKey -cne $accessKey) {
-        throw "Open shell had access key '$exposedKey', expected '$accessKey'."
-    }
-    if (-not $exposedKey) { Write-Host 'NOTE: the Open shell item exposed no UIA access key; the resource defines it.' }
+    Assert-ContainerShellExposedAccessKey $item 'Open shell in the row menu'
     if ($item.Current.IsEnabled -ne $Enabled) {
         throw "Open shell enabled=$($item.Current.IsEnabled) for $($ContainerId.Substring(0, 12)), expected $Enabled."
     }
@@ -146,20 +171,25 @@ function Test-ContainerShellPrimary([bool] $Enabled) {
     }
 }
 
+# The review names the exact session, container, full ID and user, and Cancel has the focus.
+function Assert-ContainerShellReviewTarget([string] $ContainerId, [string] $Name, [string] $User, [string] $Description) {
+    $title = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellReviewTitle') -f $Name)
+    $null = Wait-ForUi { Visible-Name $title } "the Open shell review title $Description"
+    Start-Sleep -Milliseconds 250
+    Assert-FocusedId 'CloseButton' "Cancel is the default of the Open shell review $Description"
+    $expected = @('PodWin', $Name, $ContainerId, $User)
+    for ($index = 0; $index -lt $expected.Count; $index++) {
+        $actual = Read-ElementText (Wait-ForUi { By-Id "ConsentFieldValue$index" } "review field $index $Description")
+        if ($actual -cne $expected[$index]) {
+            throw "Review field $index $Description was '$actual', expected '$($expected[$index])'."
+        }
+    }
+}
+
 # The review names the exact session, container, full ID and user. Cancel has the focus. The shell is /bin/sh unless the
 # person picks another, and a path that can't be used says why beside its field and keeps Open shell off.
 function Assert-ContainerShellReview([string] $ContainerId, [string] $Name, [string] $User) {
-    $title = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellReviewTitle') -f $Name)
-    $null = Wait-ForUi { Visible-Name $title } 'the Open shell review title'
-    Start-Sleep -Milliseconds 250
-    Assert-FocusedId 'CloseButton' 'Cancel is the default of the Open shell review'
-    $expected = @('PodWin', $Name, $ContainerId, $User)
-    for ($index = 0; $index -lt $expected.Count; $index++) {
-        $actual = Read-ElementText (Wait-ForUi { By-Id "ConsentFieldValue$index" } "review field $index")
-        if ($actual -cne $expected[$index]) {
-            throw "Review field $index was '$actual', expected '$($expected[$index])'."
-        }
-    }
+    Assert-ContainerShellReviewTarget $ContainerId $Name $User 'from the row menu'
     $sh = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellChoiceSh') -f '/bin/sh')
     $default = Wait-ForUi { Visible-Name $sh } 'the default shell choice'
     if (-not $default.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
@@ -187,6 +217,16 @@ function Assert-ContainerShellReview([string] $ContainerId, [string] $Name, [str
     $invalid = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellPathInvalid') -f 255)
     $null = Wait-ForUi { Test-ContainerShellPathMessage $invalid } 'the message for a path that is not absolute'
     $null = Wait-ForUi { Test-ContainerShellPrimary $false } 'Open shell to refuse a path that is not absolute'
+    # What runs is exactly what the review shows: a space at an end, or a control character such as a tab, is refused with
+    # its own reason beside the field, and Open shell stays off.
+    Set-ContainerShellPath ' /usr/bin/zsh'
+    $spaces = Get-ExpectedUiText (Get-ResourceValue 'ContainerShellPathSpaces')
+    $null = Wait-ForUi { Test-ContainerShellPathMessage $spaces } 'the message for a space at the start of the path'
+    $null = Wait-ForUi { Test-ContainerShellPrimary $false } 'Open shell to refuse a space at the start of the path'
+    Set-ContainerShellPath "/usr/bin/zsh`t"
+    $control = Get-ExpectedUiText (Get-ResourceValue 'ContainerShellPathControl')
+    $null = Wait-ForUi { Test-ContainerShellPathMessage $control } 'the message for a tab at the end of the path'
+    $null = Wait-ForUi { Test-ContainerShellPrimary $false } 'Open shell to refuse a tab at the end of the path'
     Set-ContainerShellPath '/usr/bin/zsh'
     $null = Wait-ForUi { Test-ContainerShellPathMessage '' } 'the message to clear for a valid path'
     $null = Wait-ForUi { Test-ContainerShellPrimary $true } 'Open shell to accept a valid path'
@@ -208,11 +248,106 @@ function Assert-ContainerShellFocusOnRow([string] $ContainerId, [string] $Descri
     } "focus on the row of container $($ContainerId.Substring(0, 12)) $Description"
 }
 
-function Close-ContainerShellReview([string] $ContainerId, [switch] $Escape) {
+# After the review, the focus is back where it came from: the row (or a control in it), or the Details button when the
+# review was opened from Container details.
+function Close-ContainerShellReview([string] $ContainerId, [switch] $Escape, [switch] $FromDetails) {
     if ($Escape) { Send-Chord ([uint16[]] @()) ([uint16] 0x1B) }
     else { Invoke-Button 'CloseButton' }
     $null = Wait-ForUi { -not (By-Id 'ContainerShellReviewDialog') } 'the Open shell review to close'
-    Assert-ContainerShellFocusOnRow $ContainerId 'after the review closed'
+    if ($FromDetails) {
+        Assert-FocusedId "ContainerDetails_$ContainerId" 'the Details button after the review closed'
+    }
+    else {
+        Assert-ContainerShellFocusOnRow $ContainerId 'after the review closed'
+    }
+}
+
+# Container details has the same item in its Actions menu. The dialog opens from the Details button of the row.
+function Open-ContainerShellDetailsMenu([string] $ContainerId) {
+    $short = $ContainerId.Substring(0, 12)
+    $null = Wait-ForUi { By-Id "ContainerDetails_$ContainerId" } "the Details button of container $short"
+    Invoke-Button "ContainerDetails_$ContainerId"
+    $null = Wait-ForUi { By-Id 'ContainerDetailsTabs' } "Container details of container $short"
+    Invoke-Button 'ContainerDetailsActions'
+    return Wait-ForUi { By-Id 'ContainerDetailsShell' } 'the Open shell item in Container details'
+}
+
+function Close-ContainerShellDetails {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsShell') } 'the Actions menu of Container details to close'
+    Invoke-Button 'ContainerDetailsHeaderClose'
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'Container details to close'
+}
+
+# Like the row menu: the same name and key, and when it can't be used, the reason is on the item and beside it.
+function Assert-ContainerShellDetailsMenu([string] $ContainerId, [bool] $Enabled, [string] $ReasonKey) {
+    $short = $ContainerId.Substring(0, 12)
+    $item = Open-ContainerShellDetailsMenu $ContainerId
+    $expectedName = Get-ExpectedUiText (Get-ResourceValue 'ContainerShellAction.AutomationProperties.Name')
+    if ($item.Current.Name -cne $expectedName) {
+        throw "Open shell in Container details was named '$($item.Current.Name)', expected '$expectedName'."
+    }
+    Assert-ContainerShellExposedAccessKey $item 'Open shell in Container details'
+    if ($item.Current.IsEnabled -ne $Enabled) {
+        throw "Open shell in Container details was enabled=$($item.Current.IsEnabled) for $short, expected $Enabled."
+    }
+    $reason = By-Id 'ContainerDetailsShellReason'
+    if ($Enabled) {
+        if ($reason) { throw "An available Open shell in Container details showed a reason: $($reason.Current.Name)." }
+    }
+    else {
+        $expectedReason = Get-ExpectedUiText (Get-ResourceValue $ReasonKey)
+        if (-not $reason -or $reason.Current.Name -cne $expectedReason) {
+            throw "The Open shell reason in Container details was '$(if ($reason) { $reason.Current.Name })', expected '$expectedReason'."
+        }
+        if ($item.Current.HelpText -cne $expectedReason) {
+            throw "The Open shell help text in Container details was '$($item.Current.HelpText)', expected '$expectedReason'."
+        }
+    }
+    Close-ContainerShellDetails
+}
+
+# The Details button opens Container details, its Actions menu opens the review (by the access key, or by choosing the item),
+# and Esc or Cancel closes the review with the focus back on the Details button.
+function Assert-ContainerShellFromDetails([string] $ContainerId, [string] $Name, [string] $User, [switch] $AccessKey) {
+    $how = if ($AccessKey) { 'by its access key' } else { 'by choosing it' }
+    $null = Open-ContainerShellDetailsMenu $ContainerId
+    if ($AccessKey) { $null = Invoke-ContainerShellAccessKey 'Open shell in Container details' }
+    else { Invoke-Button 'ContainerDetailsShell' -Popup }
+    $null = Wait-ForUi { By-Id 'ContainerShellReviewDialog' } "the Open shell review from Container details $how"
+    $null = Wait-ForUi { -not (By-Id 'ContainerDetailsTabs') } 'Container details to close before the review'
+    Assert-ContainerShellReviewTarget $ContainerId $Name $User "from Container details $how"
+    Close-ContainerShellReview $ContainerId -Escape:$AccessKey -FromDetails
+}
+
+# One shell is open. Disconnect asks first and says what happens to the shell. Cancel is the default and keeps PodWin
+# connected. Disconnect then closes the connection, and the shell stays open.
+function Assert-ContainerShellDisconnect([string] $ContainerId) {
+    $title = Get-ExpectedUiText ((Get-ResourceValue 'ContainerShellDisconnectTitle') -f 'PodWin')
+    $sentence = Get-ExpectedUiText (Get-ResourceValue 'ContainerShellDisconnectOne')
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    $null = Wait-ForUi { Visible-Name $title } 'the Disconnect question with a shell open'
+    $explanation = Read-ElementText (Wait-ForUi { By-Id 'ConsentExplanation' } 'the Disconnect explanation')
+    if (-not $explanation.Contains($sentence)) { throw "The Disconnect question lacked '$sentence'; it said '$explanation'." }
+    Assert-FocusedId 'CloseButton' 'Cancel is the default of the Disconnect question'
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentExplanation') } 'the Disconnect question to close after Cancel'
+    Assert-RunningOwnedSessionFlyout 'PodWin after Cancel on the Disconnect question' 'Connected · PodWin session'
+    Assert-SessionFlyoutActions -Present 'ObserveOwnedSessionButton', 'DisconnectButton', 'TerminateOwnedSessionButton' `
+        -Absent 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' 'PodWin after Cancel on the Disconnect question'
+    Close-SessionFlyout
+    $null = Wait-ForUi { By-Id "ContainerActions_$ContainerId" } 'the container rows after Cancel on Disconnect'
+
+    Open-SessionFlyout
+    Invoke-Button 'DisconnectButton'
+    $null = Wait-ForUi { Visible-Name $title } 'the Disconnect question to confirm'
+    Invoke-Button 'PrimaryButton'
+    $null = Wait-ForUi { -not (By-Id 'ConsentExplanation') } 'the Disconnect question to close after Disconnect'
+    Assert-SessionFlyoutBadge (Get-ResourceValue 'SessionFlyoutBadgeDetachedRunning') 'PodWin after Disconnect with a shell open'
+    Assert-SessionFlyoutActions -Present 'ObserveOwnedSessionButton', 'ConnectButton', 'TerminateOwnedSessionButton' `
+        -Absent 'DisconnectButton', 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' 'PodWin after Disconnect with a shell open'
+    Close-SessionFlyout
 }
 
 function Assert-ContainerShell {
@@ -245,6 +380,21 @@ function Assert-ContainerShell {
         throw "The two reviews read the container $((Get-ContainerShellInspectCount) - $inspects) times, expected 2."
     }
     Write-Host 'PASS: the review named the exact target, defaulted to Cancel, and started nothing on Esc or Cancel.'
+
+    # The access key works while the menu is open, and fails here when the item has none. Container details has the same item:
+    # choosing it, or pressing its key, closes the dialog and opens the review, and Esc or Cancel gives the focus back to the
+    # Details button.
+    $script:phase = 'Open shell: the access key and Container details'
+    $null = Open-ContainerShellMenu $runningId
+    $null = Invoke-ContainerShellAccessKey 'Open shell in the row menu'
+    Assert-ContainerShellReviewTarget $runningId $name $user 'from the access key in the row menu'
+    Close-ContainerShellReview $runningId -Escape
+    Assert-ContainerShellFromDetails $runningId $name $user -AccessKey
+    Assert-ContainerShellFromDetails $runningId $name $user
+    Assert-ContainerShellDetailsMenu $runningId $true ''
+    Assert-ContainerShellDetailsMenu $stoppedId $false 'ContainerShellReasonNotRunning'
+    Assert-ContainerShellCalls @() 'The access key, Container details and their reviews'
+    Write-Host 'PASS: the access key opened the review from the row menu and from Container details, and Esc and Cancel returned the focus.'
 
     $script:phase = 'Open shell: a shell that is not found'
     Open-ContainerShellReview $runningId
@@ -297,6 +447,12 @@ function Assert-ContainerShell {
     $null = Wait-ContainerShellOutcome @($notOpened, $terminalMissing) 'missing Windows Terminal'
     Assert-ContainerShellMenu $runningId $false 'ContainerShellReasonTerminalMissing'
     Write-Host 'PASS: Windows Terminal that went missing was explained in the result and in the menu.'
+
+    # One shell is open now, so Disconnect asks. Cancel keeps PodWin connected, and Disconnect leaves the shell open.
+    $script:phase = 'Open shell: Disconnect with a shell open'
+    Assert-ContainerShellDisconnect $runningId
+    Assert-ContainerShellCalls @('shell:launch', 'shell:sent', 'shell:shellnotfound', 'shell:launch', 'shell:sent', 'shell:opened', 'shell:launch', 'shell:unavailable') 'Disconnect with a shell open'
+    Write-Host 'PASS: Disconnect with a shell open asked first, Cancel kept PodWin connected, and Disconnect left the shell open.'
 
     # One shell is open. Closing PodWin asks first, keeps every sentence of the old question, and Keep PodWin open is the default.
     $script:phase = 'Open shell: closing PodWin with a shell open'
