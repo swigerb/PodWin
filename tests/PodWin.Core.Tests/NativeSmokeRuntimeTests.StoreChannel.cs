@@ -249,7 +249,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.True(report > 0 && report < refusal && refusal < launch && launch < readiness && readiness < confirmation && confirmation < footer,
             "The payload names the channel and refuses legacy checks before launch; the running app confirms it before any channel check.");
-        Assert.Contains("if ($resolvedScenario -eq 'Startup') {\n        $phase = 'channel footer'\n        Assert-PaneFooterChannel", source,
+        Assert.Contains("if ($resolvedScenario -eq 'Startup' -and -not $UnknownArchitecture) {\n        $phase = 'channel footer'\n        Assert-PaneFooterChannel", source,
             StringComparison.Ordinal);
         Assert.Matches(@"\[ValidateSet\('Direct', 'Store'\)\]\s+\[string\] \$ExpectChannel,", source);
     }

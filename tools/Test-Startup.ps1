@@ -1354,7 +1354,8 @@ try {
     $phase = 'gated startup discovery'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: startup ran the fake Discover gate before info; zero inventory reads."
-    if ($resolvedScenario -eq 'Startup') {
+    # With large text the minimum window closes the navigation pane, and its footer with it.
+    if ($resolvedScenario -eq 'Startup' -and -not $UnknownArchitecture) {
         $phase = 'channel footer'
         Assert-PaneFooterChannel
     }

@@ -6,6 +6,8 @@ namespace PodWin.App.StoreStartup;
 
 public sealed partial class LaunchAtSignInSection : UserControl
 {
+    private readonly FocusRestoration restoration = new();
+
     public LaunchAtSignInViewModel ViewModel { get; }
 
     public LaunchAtSignInSection(IUiStrings strings)
@@ -14,6 +16,7 @@ public sealed partial class LaunchAtSignInSection : UserControl
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        Unloaded += (_, _) => restoration.Cancel();
     }
 
     // The UI smoke build has no package identity and must not read or change the test user's startup setting.
@@ -38,6 +41,8 @@ public sealed partial class LaunchAtSignInSection : UserControl
             return;
         await ViewModel.SetOnAsync(StartupToggle.IsOn);
         StartupToggle.IsOn = ViewModel.IsOn;
+        // The switch is disabled while the change runs, so it lost the focus.
+        FocusRestorer.Restore(restoration, StartupToggle);
     }
 }
 
