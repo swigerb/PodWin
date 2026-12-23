@@ -120,6 +120,9 @@ function Open-FirstImageRowRunMenu {
     if (-not $imageList) { return $false }
     $row = @(Get-RealizedListItems $imageList)[0]
     if (-not $row) { return $false }
+    # At 200% text the row can sit below the list's viewport, and a menu that opens from an action out of view opens out of
+    # place. Bring the row into view first, as the Run journey does.
+    Scroll-ElementIntoView $row 'the first image row'
     $more = @($row.FindAll([System.Windows.Automation.TreeScope]::Descendants,
         [System.Windows.Automation.Condition]::TrueCondition) | Where-Object {
         $_.Current.AutomationId.StartsWith('ImagesRowActions_', [StringComparison]::Ordinal)
@@ -387,7 +390,9 @@ function Assert-SessionSwitchAcceptAndCancel {
     # no form opens, and Cancel changes nothing.
     $script:phase = 'Load entry point'
     $loadButton = By-Id 'ImagesLoadOpenButton'
-    if ($loadButton -and -not $loadButton.Current.IsOffscreen -and $loadButton.Current.IsEnabled) {
+    # At 200% text the page can sit scrolled so that the button is out of view. A button that is there and on is brought into
+    # view by Invoke-Button and never skipped. Only a channel without Load, or with Load off, skips.
+    if ($loadButton -and $loadButton.Current.IsEnabled) {
         Assert-SessionNeedExplanation 'Load' 'ImagesLoadOpenButton' 'SessionNeedLoadTitle' $switchName
     }
     else {
