@@ -279,7 +279,10 @@ leave PodWin running. A second Alt+F4 and **Release and close** must exit cleanl
 ``-SessionSwitch`` checks Switch to PodWin session with three fake-only launches.
 ``--native-smoke-session-switch`` connects to the external fake session and cancels the
 switch from Networks and the Pull dialog at the settings form and from Images at the
-review. Each cancel adds no fake call and leaves the connection to the external session.
+review. It also opens Load and Run, which explain that the connected session belongs to
+another program, offer the same action, and change nothing on Cancel or at the settings
+form (a channel or fixture that offers neither prints ``SKIP:``). Each cancel adds no fake
+call and leaves the connection to the external session.
 It then accepts from the flyout. One review names the connection that closes and the
 PodWin session and opens on Cancel. PodWin creates and checks the session while the
 external connection remains connected, and only then connects. The picker lists the PodWin
@@ -293,6 +296,8 @@ before the connection closes. No launch stops or changes the external session. W
 ``session-switch-networks-light.png``, ``session-switch-images-bar-light.png``,
 ``session-switch-review-light.png``, ``session-switch-closed-light.png``,
 ``session-flyout-switched-podwin-light.png`` and ``session-picker-podwin-only-light.png``.
+``-EmptyPicker`` with ``-OwnedSession`` checks that the disabled picker names the PodWin
+session once, keeps its help text, header and empty list, and does the same in Dark.
 ``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png`` and
 ``owned-start-failure-card-reported.png``. The start fails after PodWin took its storage, so
 PodWin holds the attempt. The fake storage keeps what real storage keeps: while the lease is

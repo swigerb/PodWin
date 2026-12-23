@@ -553,7 +553,7 @@ public sealed class SessionSetupAndSwitchTests
     }
 
     [Fact]
-    public async Task PreparingUsesExactlyTheSettingsThatTheReviewShowed()
+    public async Task PreparingRunsExactlyTheReviewThatThePersonAccepted()
     {
         var reopen = new Ports(SessionSwitchPlan.Reopen);
         var created = new Ports(SessionSwitchPlan.Create) { Settings = new("Chosen", 4, 8192) };
@@ -561,14 +561,16 @@ public sealed class SessionSetupAndSwitchTests
         await SessionSwitchFlow.RunAsync(reopen, CancellationToken.None);
         await SessionSwitchFlow.RunAsync(created, CancellationToken.None);
 
-        Assert.Same(reopen.Reviewed!.Settings, reopen.PreparedWith);
-        Assert.Equal(request, reopen.PreparedWith);
-        Assert.Same(created.Reviewed!.Settings, created.PreparedWith);
-        Assert.Equal(new SessionCreationRequest("Chosen", 4, 8192), created.PreparedWith);
+        // The very review that was shown is the one that runs, so no setting is read again afterwards.
+        Assert.Same(reopen.Reviewed, reopen.PreparedWith);
+        Assert.Equal(request, reopen.PreparedWith!.Settings);
+        Assert.Same(created.Reviewed, created.PreparedWith);
+        Assert.Equal(new SessionCreationRequest("Chosen", 4, 8192), created.PreparedWith!.Settings);
         // A held session has no settings to prepare with.
         var check = new Ports(SessionSwitchPlan.Check);
         await SessionSwitchFlow.RunAsync(check, CancellationToken.None);
-        Assert.Null(check.PreparedWith);
+        Assert.Same(check.Reviewed, check.PreparedWith);
+        Assert.Null(check.PreparedWith!.Settings);
     }
 
     [Fact]
@@ -925,7 +927,7 @@ public sealed class SessionSetupAndSwitchTests
         public Action? OnSettings { get; set; }
         public Action? OnPrepare { get; set; }
         public SessionSwitchReview? Reviewed { get; private set; }
-        public SessionCreationRequest? PreparedWith { get; private set; }
+        public SessionSwitchReview? PreparedWith { get; private set; }
 
         public void ChangePlan(SessionSwitchPlan value) => currentPlan = value;
         public SessionSwitchPlan CurrentPlan() => currentPlan;
@@ -951,11 +953,10 @@ public sealed class SessionSetupAndSwitchTests
             return Task.FromResult(Accept);
         }
 
-        public Task<RuntimeSession> PrepareAsync(
-            SessionSwitchPlan switchPlan, SessionCreationRequest? settings, CancellationToken cancellationToken)
+        public Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken)
         {
             Log.Add("prepare");
-            PreparedWith = settings;
+            PreparedWith = review;
             OnPrepare?.Invoke();
             return PrepareFailure is null
                 ? Task.FromResult(podWin)
