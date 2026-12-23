@@ -34,6 +34,13 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortHostPortDuplicate => "ContainerRunErrorPortHostPortDuplicate",
         RunConfigurationErrorCode.PortHostPortInUse => "ContainerRunErrorPortHostPortInUse",
         RunConfigurationErrorCode.WorkingDirectoryInvalid => "ContainerRunErrorWorkingDirectoryInvalid",
+        RunConfigurationErrorCode.EnvironmentTooMany => "ContainerRunErrorEnvironmentTooMany",
+        RunConfigurationErrorCode.EnvironmentNameRequired => "ContainerRunErrorEnvironmentNameRequired",
+        RunConfigurationErrorCode.EnvironmentNameInvalid => "ContainerRunErrorEnvironmentNameInvalid",
+        RunConfigurationErrorCode.EnvironmentNameDuplicate => "ContainerRunErrorEnvironmentNameDuplicate",
+        RunConfigurationErrorCode.EnvironmentValueInvalid => "ContainerRunErrorEnvironmentValueInvalid",
+        RunConfigurationErrorCode.EnvironmentValueRequired => "ContainerRunErrorEnvironmentValueRequired",
+        RunConfigurationErrorCode.EnvironmentLicenseNotAccepted => "ContainerRunErrorEnvironmentLicenseNotAccepted",
         _ => GenericKey
     };
 
@@ -86,9 +93,14 @@ public static class RunFieldErrorText
     private static string Text(IUiStrings strings, RunConfigurationError error)
     {
         var text = strings.GetString(Key(error.Code));
-        return error.Code == RunConfigurationErrorCode.CommandArgumentEmpty
-            ? string.Format(CultureInfo.CurrentCulture, text, error.Index.GetValueOrDefault() + 1)
-            : text;
+        return error.Code switch
+        {
+            RunConfigurationErrorCode.CommandArgumentEmpty =>
+                string.Format(CultureInfo.CurrentCulture, text, error.Index.GetValueOrDefault() + 1),
+            RunConfigurationErrorCode.EnvironmentValueRequired or RunConfigurationErrorCode.EnvironmentLicenseNotAccepted =>
+                string.Format(CultureInfo.CurrentCulture, text, error.Subject ?? ""),
+            _ => text
+        };
     }
 
     private static bool IsSpecificPortCode(RunConfigurationErrorCode code) => code is

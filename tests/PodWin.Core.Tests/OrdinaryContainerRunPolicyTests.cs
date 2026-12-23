@@ -11,11 +11,11 @@ public sealed class OrdinaryContainerRunPolicyTests
     private static readonly string[] allowedPropertyNames =
         [nameof(ContainerRunConfiguration.Image), nameof(ContainerRunConfiguration.Name),
             nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports),
-            nameof(ContainerRunConfiguration.WorkingDirectory)];
+            nameof(ContainerRunConfiguration.WorkingDirectory), nameof(ContainerRunConfiguration.Environment)];
     private static readonly string[] rejectedPropertyNames =
     [
         nameof(ContainerRunConfiguration.AutoRemove), nameof(ContainerRunConfiguration.Detach),
-        nameof(ContainerRunConfiguration.Environment), nameof(ContainerRunConfiguration.EnvironmentFiles),
+        nameof(ContainerRunConfiguration.EnvironmentFiles),
         nameof(ContainerRunConfiguration.Mounts), nameof(ContainerRunConfiguration.Networks),
         nameof(ContainerRunConfiguration.Entrypoint),
         nameof(ContainerRunConfiguration.User), nameof(ContainerRunConfiguration.Labels),
@@ -337,6 +337,195 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void EnvironmentValuesReachThePlanInTheOrderOfTheFormWithTheirHiddenFlag()
+    {
+        var plan = AssertPlan(ValidConfiguration(environment:
+        [
+            Variable("POSTGRES_USER", "app"),
+            Variable("POSTGRES_PASSWORD", "p@ss=word", hidden: true),
+            Variable("EMPTY")
+        ]));
+
+        Assert.Equal(["POSTGRES_USER", "POSTGRES_PASSWORD", "EMPTY"], plan.Environment.Select(item => item.Name));
+        Assert.Equal(["app", "p@ss=word", ""], plan.Environment.Select(item => item.Value.Reveal()));
+        Assert.Equal([false, true, false], plan.Environment.Select(item => item.Hidden));
+        Assert.Empty(AssertPlan(ValidConfiguration()).Environment);
+    }
+
+    [Theory]
+    [InlineData("line one\nline two")]
+    [InlineData("tab\there")]
+    [InlineData("quote \" and ' and $HOME and `tick`")]
+    [InlineData("a=b=c")]
+    [InlineData("héllo 日本語 😀")]
+    [InlineData("  padded  ")]
+    public void AValueIsCarriedAsTypedWithoutAnyShellMeaning(string value)
+    {
+        var plan = AssertPlan(ValidConfiguration(environment: [Variable("A", value)]));
+
+        Assert.Equal(value, Assert.Single(plan.Environment).Value.Reveal());
+    }
+
+    [Fact]
+    public void AValueOfTheLongestLengthIsAcceptedAndOneMoreCharacterIsNot()
+    {
+        AssertPlan(ValidConfiguration(environment: [Variable("A", new string('x', RunInputRules.MaximumEnvironmentValueLength))]));
+
+        AssertEnvironmentError(
+            Variable("A", new string('x', RunInputRules.MaximumEnvironmentValueLength + 1)),
+            "Environment[0].Value", RunConfigurationErrorCode.EnvironmentValueInvalid);
+    }
+
+    [Theory]
+    [InlineData("A", true)]
+    [InlineData("_", true)]
+    [InlineData("a_b_9", true)]
+    [InlineData("Path", true)]
+    [InlineData("", false)]
+    [InlineData("9A", false)]
+    [InlineData("A-B", false)]
+    [InlineData("A.B", false)]
+    [InlineData("A B", false)]
+    [InlineData("A=B", false)]
+    [InlineData("É", false)]
+    [InlineData("A\n", false)]
+    public void AnEnvironmentNameIsLettersDigitsAndUnderscoresAndNotADigitFirst(string name, bool valid)
+    {
+        var validation = Validate(ValidConfiguration(environment: [Variable(name)]));
+
+        Assert.Equal(valid, validation.Plan is not null);
+        if (!valid)
+            Assert.Contains(validation.Errors, error => error.Field == "Environment[0].Name");
+    }
+
+    [Fact]
+    public void ANameLongerThanTheLimitIsFlaggedBesideItsField() =>
+        AssertEnvironmentError(
+            Variable(new string('A', RunInputRules.MaximumEnvironmentNameLength + 1)),
+            "Environment[0].Name", RunConfigurationErrorCode.EnvironmentNameInvalid);
+
+    [Fact]
+    public void ARepeatedNameIsFlaggedBesideTheLaterRowAndNamesAreCaseSensitiveLikeLinux()
+    {
+        var validation = Validate(ValidConfiguration(environment: [Variable("A"), Variable("B"), Variable("A")]));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Environment[2].Name", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.EnvironmentNameDuplicate, error.Code);
+        Assert.Equal(2, error.Index);
+        Assert.NotNull(AssertPlan(ValidConfiguration(environment: [Variable("Path", "1"), Variable("PATH", "2")])));
+    }
+
+    [Theory]
+    [InlineData("a\0b")]
+    public void AValueWithANulIsFlaggedBesideItsField(string value) =>
+        AssertEnvironmentError(Variable("A", value), "Environment[0].Value", RunConfigurationErrorCode.EnvironmentValueInvalid);
+
+    [Fact]
+    public void AValueWithALoneSurrogateIsFlaggedBesideItsField()
+    {
+        // Built in code, because an attribute argument would turn a lone surrogate into U+FFFD.
+        foreach (var value in new[] { "a\ud800b", "a\udc00", "a\ud800" })
+            AssertEnvironmentError(Variable("A", value), "Environment[0].Value", RunConfigurationErrorCode.EnvironmentValueInvalid);
+        Assert.NotNull(AssertPlan(ValidConfiguration(environment: [Variable("A", "pair \ud83d\ude00")])));
+    }
+
+    [Fact]
+    public void ARequiredValueIsNamedWhenItIsEmpty()
+    {
+        var validation = Validate(ValidConfiguration(environment: [Variable("POSTGRES_PASSWORD", required: true, hidden: true)]));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Environment[0].Value", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.EnvironmentValueRequired, error.Code);
+        Assert.Equal("POSTGRES_PASSWORD", error.Subject);
+        AssertPlan(ValidConfiguration(environment: [Variable("POSTGRES_PASSWORD", "x", required: true, hidden: true)]));
+        AssertPlan(ValidConfiguration(environment: [Variable("OPTIONAL", "")]));
+    }
+
+    [Fact]
+    public void ALicenseThatIsNotAcceptedIsNamedAndAnAcceptedOneIsCarriedToTheReview()
+    {
+        var validation = Validate(ValidConfiguration(environment: [Variable("ACCEPT_EULA", "Y", license: "Contoso EULA")]));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Environment[0].License", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.EnvironmentLicenseNotAccepted, error.Code);
+        Assert.Equal("Contoso EULA", error.Subject);
+
+        var plan = AssertPlan(ValidConfiguration(environment:
+        [
+            Variable("ACCEPT_EULA", "Y", license: "Contoso EULA", licenseAccepted: true),
+            Variable("PLAIN", "x")
+        ]));
+        Assert.Equal(["Contoso EULA", null], plan.Environment.Select(item => item.AcceptedLicense));
+    }
+
+    [Fact]
+    public void ARequiredValueAndALicenseAreBothReportedForTheSameRow()
+    {
+        var validation = Validate(ValidConfiguration(environment:
+            [Variable("ACCEPT_EULA", required: true, license: "Contoso EULA")]));
+
+        Assert.Equal(
+            [RunConfigurationErrorCode.EnvironmentValueRequired, RunConfigurationErrorCode.EnvironmentLicenseNotAccepted],
+            validation.Errors.Select(error => error.Code));
+    }
+
+    [Fact]
+    public void ANullRowAndABlankNameAreFlaggedAndNeverDropped()
+    {
+        var validation = Validate(ValidConfiguration(environment: [null!, Variable("")]));
+
+        Assert.Equal(["Environment[0].Name", "Environment[1].Name"], validation.Errors.Select(error => error.Field));
+        Assert.All(validation.Errors, error => Assert.Equal(RunConfigurationErrorCode.EnvironmentNameRequired, error.Code));
+    }
+
+    [Fact]
+    public void FiftyEnvironmentValuesAreAcceptedAndFiftyOneAreFlagged()
+    {
+        AssertPlan(ValidConfiguration(environment: Enumerable.Range(0, 50).Select(offset => Variable("N" + offset)).ToArray()));
+
+        var validation = Validate(ValidConfiguration(environment: Enumerable.Range(0, 51).Select(offset => Variable("N" + offset)).ToArray()));
+
+        Assert.Equal(RunConfigurationErrorCode.EnvironmentTooMany, Assert.Single(validation.Errors).Code);
+    }
+
+    [Fact]
+    public void ANullEnvironmentListStaysRefusedByTheBuilder()
+    {
+        var configuration = new ContainerRunConfiguration
+        {
+            Image = "synthetic/run:latest",
+            Name = "run-261",
+            Environment = null!
+        };
+
+        AssertInvalid(Validate(configuration), nameof(ContainerRunConfiguration.Environment));
+    }
+
+    [Fact]
+    public void ThePreviewNeverHoldsAnEnvironmentValue()
+    {
+        var validation = Validate(ValidConfiguration(environment:
+            [Variable("TOKEN", "synthetic-secret-token", hidden: true), Variable("MODE", "synthetic-visible-mode")]));
+
+        Assert.NotNull(validation.Plan);
+        Assert.DoesNotContain("synthetic-secret-token", string.Join('\n', validation.Preview.CliArguments!), StringComparison.Ordinal);
+        Assert.DoesNotContain("synthetic-visible-mode", string.Join('\n', validation.Preview.CliArguments!), StringComparison.Ordinal);
+    }
+
+    private static void AssertEnvironmentError(ContainerEnvironmentVariable variable, string field, RunConfigurationErrorCode code)
+    {
+        var validation = Validate(ValidConfiguration(environment: [variable]));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal(field, error.Field);
+        Assert.Equal(code, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
     public void ExactImageBindingRejectsDanglingShortAndMismatchedRows()
     {
         var cases = new[]
@@ -468,6 +657,19 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void APlanWithAnotherEnvironmentValueIsAnotherPlanSoAChangeAfterTheReviewIsStale()
+    {
+        var first = AssertPlan(ValidConfiguration(environment: [Variable("A", "1")]));
+
+        Assert.Equal(first, AssertPlan(ValidConfiguration(environment: [Variable("A", "1")])));
+        Assert.Equal(first.GetHashCode(), AssertPlan(ValidConfiguration(environment: [Variable("A", "1")])).GetHashCode());
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(environment: [Variable("A", "2")])));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(environment: [Variable("B", "1")])));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(environment: [Variable("A", "1", hidden: true)])));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration()));
+    }
+
+    [Fact]
     public void CliReviewWindowRemainsPartOfAdmission()
     {
         var unreviewed = Validate(ValidConfiguration(), capabilities: Known with { ClientVersion = "3.0.2" });
@@ -515,7 +717,8 @@ public sealed class OrdinaryContainerRunPolicyTests
         IReadOnlyList<string>? command = null,
         IReadOnlyList<ContainerPortMapping>? ports = null,
         IReadOnlyList<string>? entrypoint = null,
-        string? workingDirectory = null) =>
+        string? workingDirectory = null,
+        IReadOnlyList<ContainerEnvironmentVariable>? environment = null) =>
         new()
         {
             Image = "synthetic/run:latest",
@@ -523,7 +726,21 @@ public sealed class OrdinaryContainerRunPolicyTests
             Command = command ?? [],
             Ports = ports ?? [],
             Entrypoint = entrypoint,
-            WorkingDirectory = workingDirectory
+            WorkingDirectory = workingDirectory,
+            Environment = environment ?? []
+        };
+
+    private static ContainerEnvironmentVariable Variable(
+        string name, string value = "", bool hidden = false, bool required = false,
+        string? license = null, bool licenseAccepted = false) =>
+        new()
+        {
+            Name = name,
+            Value = value,
+            Hidden = hidden,
+            Required = required,
+            License = license,
+            LicenseAccepted = licenseAccepted
         };
 
     private static ContainerPortMapping Port(

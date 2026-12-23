@@ -128,6 +128,61 @@ public sealed class SdkOrdinaryContainerSettingsTests
     }
 
     [Fact]
+    public void EnvironmentValuesAloneLeaveTheCommandLineEmptySoTheImageKeepsItsEntryPointAndCommand()
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            Environment =
+            [
+                new("POSTGRES_USER", new RunSecretText("app"), false),
+                new("POSTGRES_PASSWORD", new RunSecretText("p@ss w=rd"), true)
+            ]
+        };
+
+        AssertSettings(
+            """
+            ContainerSettings
+              CapabilityAdditions = []
+              CapabilityDrops = []
+              DomainName = ""
+              EnableAutoRemove = False
+              EnableGpu = False
+              HostName = ""
+              ImageName = "synthetic/run:latest"
+              InitProcess = ProcessSettings
+                CommandLine = []
+                EnableStandardInput = False
+                EnvironmentVariables = {POSTGRES_PASSWORD="p@ss w=rd", POSTGRES_USER="app"}
+                OutputMode = Discard
+                WorkingDirectory = ""
+              Name = "run-337"
+              NamedVolumes = []
+              NetworkingMode = Bridged
+              Networks = []
+              PortMappings = []
+              Privileged = False
+              Volumes = []
+            """,
+            spec);
+    }
+
+    [Fact]
+    public void EnvironmentValuesTravelWithACommandAndAWorkingDirectory()
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray.Create("node", "server.js"), ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            WorkingDirectory = "/srv/app",
+            Environment = [new("MODE", new RunSecretText("production"), false)]
+        };
+
+        var process = SdkOrdinaryContainerSettings.Build(spec).InitProcess!;
+
+        Assert.Equal(["node", "server.js"], process.CommandLine);
+        Assert.Equal("/srv/app", process.WorkingDirectory);
+        Assert.Equal("production", Assert.Single(process.EnvironmentVariables).Value);
+    }
+
+    [Fact]
     public void SeveralPortsAreEachPublishedOnLoopbackInTheOrderOfTheForm()
     {
         var spec = new OrdinaryNativeCreateSpec(

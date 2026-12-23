@@ -6408,6 +6408,13 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Un autre port utilise déjà ce port hôte. Saisissez-en un autre.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Un autre programme de ce PC utilise ce port. Saisissez un autre port hôte.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /app.</value></data>
+  <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Vous pouvez définir jusqu’à 50 valeurs d’environnement.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Saisissez un nom ou supprimez cette valeur.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameInvalid" xml:space="preserve"><value>Utilisez uniquement des lettres, des chiffres et des traits de soulignement (_). Le nom ne doit pas commencer par un chiffre.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameDuplicate" xml:space="preserve"><value>Une autre valeur utilise déjà ce nom. Saisissez un autre nom.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>Cette valeur ne peut pas être envoyée. Elle contient un caractère nul ou dépasse 32768 caractères.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>Saisissez une valeur pour {0}.</value></data>
+  <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>Acceptez la licence {0} pour continuer.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>

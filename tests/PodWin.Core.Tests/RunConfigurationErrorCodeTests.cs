@@ -64,6 +64,21 @@ public sealed class RunConfigurationErrorCodeTests
             "This host port is in use.", RunConfigurationErrorCode.PortHostPortInUse, none),
         new(() => Run(Cfg(workingDirectory: "app")), "WorkingDirectory",
             "Use an absolute Linux working directory.", RunConfigurationErrorCode.WorkingDirectoryInvalid, none),
+        new(() => Run(Cfg(environment: Variables(51))), "Environment",
+            "At most 50 environment values are supported.", RunConfigurationErrorCode.EnvironmentTooMany, none),
+        new(() => Run(Cfg(environment: [Variable("")])), "Environment[0].Name",
+            "Enter a variable name.", RunConfigurationErrorCode.EnvironmentNameRequired, none),
+        new(() => Run(Cfg(environment: [Variable("1A")])), "Environment[0].Name",
+            "Use letters, digits and underscores, and don't start with a digit.",
+            RunConfigurationErrorCode.EnvironmentNameInvalid, none),
+        new(() => Run(Cfg(environment: [Variable("A"), Variable("A")])), "Environment[1].Name",
+            "This name is already used.", RunConfigurationErrorCode.EnvironmentNameDuplicate, none),
+        new(() => Run(Cfg(environment: [Variable("A", "a\0b")])), "Environment[0].Value",
+            "This value can't be sent.", RunConfigurationErrorCode.EnvironmentValueInvalid, none),
+        new(() => Run(Cfg(environment: [Variable("A", required: true)])), "Environment[0].Value",
+            "This value is required.", RunConfigurationErrorCode.EnvironmentValueRequired, none),
+        new(() => Run(Cfg(environment: [Variable("A", "x", license: "EULA")])), "Environment[0].License",
+            "Accept the license to continue.", RunConfigurationErrorCode.EnvironmentLicenseNotAccepted, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -114,7 +129,8 @@ public sealed class RunConfigurationErrorCodeTests
         string? hostname = null,
         bool nullCommand = false,
         bool nullPorts = false,
-        string? workingDirectory = null) =>
+        string? workingDirectory = null,
+        IReadOnlyList<ContainerEnvironmentVariable>? environment = null) =>
         new()
         {
             Image = image!,
@@ -122,8 +138,16 @@ public sealed class RunConfigurationErrorCodeTests
             Command = nullCommand ? null! : command ?? [],
             Ports = nullPorts ? null! : ports ?? [],
             Hostname = hostname,
-            WorkingDirectory = workingDirectory
+            WorkingDirectory = workingDirectory,
+            Environment = environment ?? []
         };
+
+    private static ContainerEnvironmentVariable Variable(
+        string name, string value = "", bool required = false, string? license = null) =>
+        new() { Name = name, Value = value, Required = required, License = license };
+
+    private static ContainerEnvironmentVariable[] Variables(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => Variable("NAME_" + offset))];
 
 
     public static IEnumerable<object[]> RowIndexes() => rows.Select((_, index) => new object[] { index });

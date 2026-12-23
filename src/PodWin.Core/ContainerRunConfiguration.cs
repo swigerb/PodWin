@@ -114,7 +114,14 @@ public enum RunConfigurationErrorCode
     ClientVersionUnreviewed,
     PortHostPortDuplicate,
     PortHostPortInUse,
-    WorkingDirectoryInvalid
+    WorkingDirectoryInvalid,
+    EnvironmentTooMany,
+    EnvironmentNameRequired,
+    EnvironmentNameInvalid,
+    EnvironmentNameDuplicate,
+    EnvironmentValueInvalid,
+    EnvironmentValueRequired,
+    EnvironmentLicenseNotAccepted
 }
 
 public sealed record RunConfigurationError(

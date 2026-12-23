@@ -4,6 +4,8 @@ namespace PodWin.Core;
 internal static class RunInputRules
 {
     public const int MaximumPathLength = 4096;
+    public const int MaximumEnvironmentNameLength = 255;
+    public const int MaximumEnvironmentValueLength = 32768;
 
     /// <summary>True when every surrogate has its pair, so the text can be sent to WSLc as UTF-8.</summary>
     public static bool IsWellFormed(string value)
@@ -31,4 +33,19 @@ internal static class RunInputRules
         IsWellFormed(value) &&
         !value.Any(char.IsControl) &&
         !char.IsWhiteSpace(value[^1]);
+
+    /// <summary>A portable variable name: ASCII letters, digits and underscores, and not a digit first.</summary>
+    public static bool IsEnvironmentName(string? name) =>
+        name is { Length: > 0 and <= MaximumEnvironmentNameLength } &&
+        !char.IsAsciiDigit(name[0]) &&
+        name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_');
+
+    /// <summary>
+    /// A value that WSLc can carry. A line break, a tab or a quote is fine. A NUL ends a C string, so it can't be sent, and a
+    /// lone surrogate has no UTF-8 form.
+    /// </summary>
+    public static bool CanBeSent(string? value) =>
+        value is { Length: <= MaximumEnvironmentValueLength } &&
+        !value.Contains('\0') &&
+        IsWellFormed(value);
 }

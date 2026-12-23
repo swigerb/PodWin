@@ -6408,6 +6408,13 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Otro puerto ya usa este puerto del host. Escriba uno distinto.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Otro programa de este equipo usa este puerto. Escriba otro puerto del host.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Escriba una ruta absoluta de Linux, por ejemplo /app.</value></data>
+  <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Puede definir hasta 50 valores de entorno.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Escriba un nombre o quite este valor.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameInvalid" xml:space="preserve"><value>Use solo letras, dígitos y guiones bajos (_). El nombre no debe empezar por un dígito.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameDuplicate" xml:space="preserve"><value>Otro valor ya usa este nombre. Escriba un nombre distinto.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>No se puede enviar este valor. Contiene un carácter nulo o supera los 32768 caracteres.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>Escriba un valor para {0}.</value></data>
+  <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>Acepte la licencia de {0} para continuar.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Ejecutar imagen</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Revisar</value></data>

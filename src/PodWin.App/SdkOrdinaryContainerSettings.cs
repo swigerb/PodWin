@@ -33,16 +33,19 @@ internal static class SdkOrdinaryContainerSettings
             Volumes = [],
             NamedVolumes = []
         };
-        if (!spec.Command.IsEmpty || spec.WorkingDirectory.Length > 0)
+        if (!spec.Command.IsEmpty || spec.WorkingDirectory.Length > 0 || !spec.Environment.IsDefaultOrEmpty)
         {
-            // An empty command line is not sent, so the image keeps its own entry point and command.
+            // An empty command line is not sent, so the image keeps its own entry point and command. WSLc adds these
+            // environment values to the image's own and replaces a value of the same name.
             settings.InitProcess = new ProcessSettings
             {
                 CommandLine = [.. spec.Command],
                 OutputMode = ProcessOutputMode.Discard,
                 EnableStandardInput = false,
                 WorkingDirectory = spec.WorkingDirectory,
-                EnvironmentVariables = new Dictionary<string, string>()
+                EnvironmentVariables = spec.Environment.IsDefaultOrEmpty
+                    ? new Dictionary<string, string>()
+                    : spec.Environment.ToDictionary(variable => variable.Name, variable => variable.Value.Reveal(), StringComparer.Ordinal)
             };
         }
 

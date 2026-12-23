@@ -11,6 +11,9 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
     /// <summary>The most host ports that one Run can publish.</summary>
     public const int MaximumPorts = 10;
 
+    /// <summary>The most environment values that one Run can carry.</summary>
+    public const int MaximumEnvironmentValues = 50;
+
     public OrdinaryContainerRunPlan(
         RuntimeSession target,
         string imageReference,
@@ -149,7 +152,8 @@ public static class OrdinaryContainerRunPolicy
         nameof(ContainerRunConfiguration.Name),
         nameof(ContainerRunConfiguration.Command),
         nameof(ContainerRunConfiguration.Ports),
-        nameof(ContainerRunConfiguration.WorkingDirectory)
+        nameof(ContainerRunConfiguration.WorkingDirectory),
+        nameof(ContainerRunConfiguration.Environment)
     };
 
     public static OrdinaryContainerRunValidation Validate(
@@ -164,8 +168,9 @@ public static class OrdinaryContainerRunPolicy
         host ??= OrdinaryRunHostFacts.Unknown;
         var command = configuration.Command?.ToArray();
         var ports = configuration.Ports?.ToArray();
+        var environment = configuration.Environment?.ToArray();
         var preview = ContainerRunCommandBuilder.BuildPreview(
-            SnapshotForPreview(configuration, command, ports),
+            SnapshotForPreview(configuration, command, ports, NamesOnly(environment)),
             target, capabilities, ContainerCreationMode.Create);
         List<RunConfigurationError> errors = [.. preview.Errors];
 
@@ -183,6 +188,7 @@ public static class OrdinaryContainerRunPolicy
 
         var validPorts = ValidatePorts(ports, host.Ports, errors);
         var workingDirectory = ValidateWorkingDirectory(configuration.WorkingDirectory, errors);
+        var validEnvironment = ValidateEnvironment(environment, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
             errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling));
@@ -201,10 +207,92 @@ public static class OrdinaryContainerRunPolicy
                 configuration.Name!,
                 command!.ToImmutableArray(),
                 validPorts,
-                workingDirectory: workingDirectory)
+                workingDirectory: workingDirectory,
+                environment: validEnvironment)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
+    }
+
+    // The preview never holds a value. It gets the names only, so the builder still checks them and no secret can reach
+    // its argument list.
+    private static ContainerEnvironmentVariable[]? NamesOnly(ContainerEnvironmentVariable[]? variables) =>
+        variables?.Select(variable => variable is null
+            ? null!
+            : new ContainerEnvironmentVariable { Name = variable.Name }).ToArray();
+
+    // The builder reports a bad name without a code. These checks name each problem beside its own field.
+    private static ImmutableArray<OrdinaryRunEnvironmentValue> ValidateEnvironment(
+        ContainerEnvironmentVariable[]? variables,
+        List<RunConfigurationError> errors)
+    {
+        errors.RemoveAll(error =>
+            error.Code == RunConfigurationErrorCode.Unspecified &&
+            error.Field.StartsWith(nameof(ContainerRunConfiguration.Environment) + "[", StringComparison.Ordinal));
+        if (variables is null)
+            return [];
+
+        if (variables.Length > OrdinaryContainerRunPlan.MaximumEnvironmentValues)
+            errors.Add(new(nameof(ContainerRunConfiguration.Environment), "At most 50 environment values are supported.",
+                RunConfigurationErrorCode.EnvironmentTooMany));
+
+        var result = ImmutableArray.CreateBuilder<OrdinaryRunEnvironmentValue>(variables.Length);
+        HashSet<string> names = new(StringComparer.Ordinal);
+        for (var index = 0; index < variables.Length; index++)
+        {
+            var variable = variables[index];
+            var field = $"{nameof(ContainerRunConfiguration.Environment)}[{index}]";
+            if (string.IsNullOrEmpty(variable?.Name))
+            {
+                errors.Add(new(field + ".Name", "Enter a variable name.", RunConfigurationErrorCode.EnvironmentNameRequired)
+                {
+                    Index = index
+                });
+                continue;
+            }
+
+            var valid = true;
+            var nameIsUsable = RunInputRules.IsEnvironmentName(variable.Name);
+            if (!nameIsUsable)
+            {
+                errors.Add(new(field + ".Name", "Use letters, digits and underscores, and don't start with a digit.",
+                    RunConfigurationErrorCode.EnvironmentNameInvalid) { Index = index });
+                valid = false;
+            }
+            else if (!names.Add(variable.Name))
+            {
+                errors.Add(new(field + ".Name", "This name is already used.",
+                    RunConfigurationErrorCode.EnvironmentNameDuplicate) { Index = index });
+                valid = false;
+            }
+
+            if (!RunInputRules.CanBeSent(variable.Value))
+            {
+                errors.Add(new(field + ".Value", "This value can't be sent.",
+                    RunConfigurationErrorCode.EnvironmentValueInvalid) { Index = index });
+                valid = false;
+            }
+            else if (variable.Required && variable.Value.Length == 0 && nameIsUsable)
+            {
+                // The message names the variable, so it waits for a name that a person can read back safely.
+                errors.Add(new(field + ".Value", "This value is required.",
+                    RunConfigurationErrorCode.EnvironmentValueRequired) { Index = index, Subject = variable.Name });
+                valid = false;
+            }
+
+            var license = variable.License is { Length: > 0 } ? variable.License : null;
+            if (license is not null && !variable.LicenseAccepted)
+            {
+                errors.Add(new(field + ".License", "Accept the license to continue.",
+                    RunConfigurationErrorCode.EnvironmentLicenseNotAccepted) { Index = index, Subject = license });
+                valid = false;
+            }
+
+            if (valid)
+                result.Add(new(variable.Name, new RunSecretText(variable.Value), variable.Hidden, license));
+        }
+
+        return result.ToImmutable();
     }
 
     // The builder reports the same problem without a code. This check names it beside its own field.
@@ -226,7 +314,8 @@ public static class OrdinaryContainerRunPolicy
     private static ContainerRunConfiguration SnapshotForPreview(
         ContainerRunConfiguration configuration,
         string[]? command,
-        ContainerPortMapping[]? ports) =>
+        ContainerPortMapping[]? ports,
+        ContainerEnvironmentVariable[]? environmentNames) =>
         new()
         {
             Image = configuration.Image,
@@ -235,7 +324,7 @@ public static class OrdinaryContainerRunPolicy
             AutoRemove = configuration.AutoRemove,
             Detach = configuration.Detach,
             Ports = ports!,
-            Environment = configuration.Environment,
+            Environment = environmentNames!,
             EnvironmentFiles = configuration.EnvironmentFiles,
             Mounts = configuration.Mounts,
             Networks = configuration.Networks,
