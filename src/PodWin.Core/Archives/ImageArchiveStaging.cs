@@ -119,14 +119,14 @@ internal static class ImageArchiveStaging
             archive.Dispose();
         }
     }
+}
 
-    // A reporter that throws must end the copy and clean up like any other failed write.
-    private sealed class GuardedProgress(IProgress<ArchiveCopyProgress> inner) : IProgress<ArchiveCopyProgress>
+/// <summary>A reporter that throws must end the check or the copy like any other failed read or write.</summary>
+internal sealed class GuardedProgress(IProgress<ArchiveCopyProgress> inner) : IProgress<ArchiveCopyProgress>
+{
+    public void Report(ArchiveCopyProgress value)
     {
-        public void Report(ArchiveCopyProgress value)
-        {
-            try { inner.Report(value); }
-            catch (Exception exception) { throw new IOException("Reporting progress failed.", exception); }
-        }
+        try { inner.Report(value); }
+        catch (Exception exception) { throw new IOException("Reporting progress failed.", exception); }
     }
 }

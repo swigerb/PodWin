@@ -242,6 +242,29 @@ public sealed class SavedImageArchiveTests
     }
 
     [Fact]
+    public async Task AProgressReporterThatThrowsEndsTheCheckAndLetsGoOfTheFile()
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            var source = Path.Combine(workspace, "saved.tar");
+            var bytes = ImageArchiveBuilder.Flat(image).ToTar();
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(() => workspace);
+
+            var result = await staging.CheckAsync(
+                new(source, "saved.tar", bytes.Length),
+                new ImmediateProgress(_ => throw new InvalidOperationException("The page is gone.")),
+                default);
+
+            Assert.Equal(ArchiveStageFailure.Failed, result.Failure);
+            Assert.Null(result.Check);
+            File.Delete(source);
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
+    [Fact]
     public async Task ACheckThatWasCanceledBeforeItStartedNeverOpensTheFile()
     {
         var workspace = ArchiveStagerTests.NewWorkspace();

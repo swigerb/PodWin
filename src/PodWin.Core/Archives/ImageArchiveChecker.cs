@@ -58,7 +58,8 @@ internal static class ImageArchiveChecker
             using var stream = pinned.OpenReadStream();
             if (stream.Length != request.Length)
                 return new(ArchiveStageFailure.None, StalePlan: true);
-            var scan = new ImageArchiveScanner(limits, progress, token).Scan(stream);
+            var guarded = progress is null ? null : new GuardedProgress(progress);
+            var scan = new ImageArchiveScanner(limits, guarded, token).Scan(stream);
             var plan = new ImageArchiveResolver(limits, host).Resolve(scan, stream.Length);
             kept = true;
             return new(ArchiveStageFailure.None, new ImageArchiveCheck(request, source, plan, limits));
