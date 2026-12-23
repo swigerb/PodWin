@@ -18,7 +18,7 @@ public sealed class WorkflowHardeningContractTests
         Assert.Equal(
             ["artifact-retention.yml", "build-and-test.yml", "release.yml",
              "squad-heartbeat.yml", "squad-issue-assign.yml", "squad-triage.yml",
-             "sync-squad-labels.yml", "ui-large-text.yml", "wack.yml"],
+             "sync-squad-labels.yml", "ui-journeys.yml", "wack.yml"],
             WorkflowText.Files);
 
     [Theory]

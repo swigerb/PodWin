@@ -1,10 +1,14 @@
-name: UI at large text
-run-name: UI ${{ inputs.modes }} ${{ inputs.scenarios }}
-# Runs the UI scenarios with the fake runtime while Windows is set to 200% text, in the light theme and in High
-# Contrast. "Build and test" runs them at 100% text. Start it by hand:
-#   gh workflow run ui-large-text.yml --ref dev
-#   gh workflow run ui-large-text.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
+name: UI journeys
+run-name: ${{ github.event_name == 'push' && 'UI journeys' || format('UI {0} {1}', inputs.modes, inputs.scenarios) }}
+# Every push to dev runs the UI scenarios with the fake runtime on x64: at 100% text, at 200% text, and at 200% text in
+# High Contrast. A run that has started always finishes; of the pushes that wait behind it, only the newest runs.
+# A manual run of "Build and test" adds ARM64 at 100% text. By hand, for some scenarios or modes (GitHub offers this only
+# once the file is on main):
+#   gh workflow run ui-journeys.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
 on:
+  push:
+    branches: [dev]
+    paths-ignore: ['.squad/**', 'store-submission/**', '*.md']
   workflow_dispatch:
     inputs:
       scenarios:
@@ -14,12 +18,12 @@ on:
       modes:
         description: Light100, Text200, HighContrast or HighContrastText200, separated by a comma.
         type: string
-        default: Text200,HighContrastText200
+        default: Light100,Text200,HighContrastText200
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.sha }}-${{ inputs.modes }}-${{ inputs.scenarios }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.modes }}-${{ inputs.scenarios }}
+  cancel-in-progress: false
 jobs:
   plan:
     name: Plan
@@ -32,7 +36,7 @@ jobs:
         id: plan
         shell: pwsh
         env:
-          MODES: ${{ inputs.modes }}
+          MODES: ${{ inputs.modes || 'Light100,Text200,HighContrastText200' }}
           SCENARIOS: ${{ inputs.scenarios }}
         run: |
           $all = @(
