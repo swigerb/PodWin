@@ -190,9 +190,14 @@ internal sealed class ImageArchiveScanner(
             // The folder itself, which `tar -C folder .` writes first, is no member.
             if (isFolder)
                 continue;
+            // The name tells what the tar is even when it is no safe name of an image archive: the lists of dpkg in a Debian root
+            // file system have a colon. Then the person hears that it is a root file system, and not that one name is unsafe.
+            NoteRootFilesystem(scan, WithoutFolderPrefix(decoded));
             if (name is null)
-                throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
-            NoteRootFilesystem(scan, name);
+            {
+                throw new ImageArchiveRefusedException(
+                    scan.LooksLikeRootFilesystem ? ImageArchiveRefusal.RootFilesystemExport : ImageArchiveRefusal.UnsafeName);
+            }
             if (entry.Kind == TarKind.Directory)
                 name = name.TrimEnd('/');
             if (!names.Add(name))
@@ -394,6 +399,9 @@ internal sealed class ImageArchiveScanner(
             scan.LooksLikeRootFilesystem = true;
     }
 
+    // `tar -C folder .` starts every name with ./, and that one prefix is not part of the name.
+    private static string WithoutFolderPrefix(string name) => name.StartsWith("./", StringComparison.Ordinal) ? name[2..] : name;
+
     /// <summary>
     /// The name of a member as the rest of the check knows it, or null when it is no safe name. <c>tar -C folder .</c> starts
     /// every name with <c>./</c>, and that one prefix is taken off when what is left is a safe name. The folder itself, written
@@ -404,8 +412,7 @@ internal sealed class ImageArchiveScanner(
         isFolder = directory && name is "." or "./";
         if (isFolder)
             return null;
-        if (name.StartsWith("./", StringComparison.Ordinal))
-            name = name[2..];
+        name = WithoutFolderPrefix(name);
         return IsSafeOuterName(name, directory) ? name : null;
     }
 

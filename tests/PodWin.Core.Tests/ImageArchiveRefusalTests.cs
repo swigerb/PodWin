@@ -997,6 +997,22 @@ public sealed class ImageArchiveRefusalTests
         Assert.Equal(ImageArchiveRefusal.RootFilesystemExport, ArchiveRun.Refusal(rootfs).Reason);
     }
 
+    [Theory]
+    // The way that tar writes a Debian root file system: the folders come before the files in them.
+    [InlineData(true)]
+    // The name alone is the first thing that tells what the tar is.
+    [InlineData(false)]
+    public void ARootFileSystemWithAColonInTheNameOfAFileIsStillARootFileSystem(bool foldersFirst)
+    {
+        // dpkg names its lists after the package and the architecture, so a name of an image archive cannot be this one.
+        var tar = new RawTar().Dir("./");
+        if (foldersFirst)
+            tar.Dir("./var").Dir("./var/lib").Dir("./var/lib/dpkg").Dir("./var/lib/dpkg/info");
+        var rootfs = tar.File("./var/lib/dpkg/info/libc6:amd64.list", TestArchive.Utf8("/lib/x86_64-linux-gnu/libc.so.6\n")).ToArray();
+
+        Assert.Equal(ImageArchiveRefusal.RootFilesystemExport, ArchiveRun.Refusal(rootfs).Reason);
+    }
+
     [Fact]
     public void AGreatManyMembersOfARootFileSystemAreNamedAsSuchAndNotAsTooMany()
     {
