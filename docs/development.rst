@@ -1204,9 +1204,20 @@ one ended, a turn that finds the owner busy is skipped, a failed reading ends th
 and ten minutes without input stop it. Core drops its Running evidence for a failed or
 canceled admitted read, so after a failed reading the session is no longer confirmed
 and another reading could not get in. For the same reason an ordinary stop never
-cancels a reading in flight: the reading ends by itself and its result is dropped. Only
-when the person has confirmed closing PodWin, or the session no longer runs, is the
-reading canceled, so that one that hangs does not hold up what follows.
+cancels a reading in flight: the reading ends by itself and its result is dropped. A
+reading is canceled only when nothing is left to protect, and ``ReadingCancellation``
+says when: ``Now`` once the person has confirmed closing PodWin, when the window is gone
+and when the session no longer runs, and ``AfterGrace`` when PodWin is asked to close and
+the person has not decided yet. A close waits for the owner gate before it asks anything,
+and a reading stuck in ``wsl --version`` holds that gate. A normal reading ends within a
+second or two, so it gets ``LiveStatsSession.ReadingGrace`` (2 seconds on the injected
+``TimeProvider``, counted from the first request) and only one that hangs is canceled.
+A reading can outlive its run, because the dialog closes first and ends the run. So the
+view model keeps the last run, and ``StopLive`` reaches its reading when the caller asks
+for a cancel. The window asks for the grace in ``ReadResourceUsageAsync`` when PodWin is
+closing, and in ``SealDialogPresentation`` for a close that comes after the dialog went.
+A canceled reading leaves the session unconfirmed. A person who then declines to close
+finds **(state unknown)** in the title bar, and **Check state** confirms the session again.
 A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
 the session into the reading, and a reading that ends after its run stopped, after a
 newer run began, or while its run is paused is dropped.

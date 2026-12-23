@@ -334,7 +334,7 @@ public sealed class LiveStatsSessionTests
         var transitions = Record(session);
         await reads.StartedAsync(1);
 
-        session.Stop(LiveStopReason.SessionChanged, cancelReading: true);
+        session.Stop(LiveStopReason.SessionChanged, ReadingCancellation.Now);
 
         Assert.True(reads.TokenOf(1).IsCancellationRequested);
         Assert.Equal(LiveRunState.Stopped, session.State);
@@ -345,6 +345,135 @@ public sealed class LiveStatsSessionTests
         var stop = Assert.Single(transitions);
         Assert.Equal(LiveStopReason.SessionChanged, stop.StopReason);
         Assert.Equal(0, clock.PendingTimers);
+    }
+
+    // PodWin is closing and the person has not decided yet. A normal reading ends within a second or two, so it gets its
+    // two seconds, and Core keeps the proof that the session runs if the person then decides to stay.
+    [Fact]
+    public async Task AReadingThatEndsWithinItsGraceIsNeverCanceledAndLeavesNothingToCancelLater()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+
+        // The run is over at once. The reading is still going, with the grace as its own clock.
+        Assert.Equal(LiveRunState.Stopped, session.State);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(1, clock.PendingTimers);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+
+        reads.Complete(1, LiveReadOutcome.Succeeded);
+        await clock.WhenPendingAsync(0);
+        clock.Advance(TimeSpan.FromHours(1));
+
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(0, session.SucceededReads);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AReadingThatHangsIsCanceledWhenItsGraceEndsAndTheLoopEndsWithoutWaitingForIt()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        // The reading honors its token, so the loop ends by itself and nothing completes the reading.
+        await session.StopAsync(LiveStopReason.Person).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(LiveStopReason.DialogClosed, session.StopReason);
+        Assert.Equal(0, session.SucceededReads);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AskingAgainDoesNotGiveTheReadingMoreTime()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(TimeSpan.FromMilliseconds(1_500));
+
+        // A second close request, or the dialog's own end after the window's: the first request started the clock.
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        Assert.Equal(1, clock.PendingTimers);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        clock.Advance(TimeSpan.FromMilliseconds(500));
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ConfirmingTheCloseDuringTheGraceCancelsAtOnce()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+
+        // The person said yes: the proof that the session runs no longer matters, and nobody waits out the rest.
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.Now);
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        await session.StopAsync(LiveStopReason.Person).WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WhenPendingAsync(0);
+    }
+
+    [Fact]
+    public async Task TheGraceIsMeasuredFromTheRequestAndAnEarlierOrdinaryStopLeavesTheReadingAlone()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+
+        // The person turned live usage off while the reading hung. An ordinary stop never cancels, however long it takes.
+        session.Stop(LiveStopReason.Person);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(0, clock.PendingTimers);
+
+        // Later PodWin is asked to close. The reason of the first stop stays, and the reading gets its own two seconds.
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        Assert.Equal(LiveStopReason.Person, session.StopReason);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task AGraceForAReadingThatIsNotInFlightArmsNothing()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Sequence(LiveReadOutcome.Succeeded);
+        await using var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+        // The loop sleeps until the next turn: no reading is in flight, so there is nothing to give a grace to.
+        await clock.WhenPendingAsync(1);
+
+        session.Stop(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+
+        await clock.WhenPendingAsync(0);
+        clock.Advance(TimeSpan.FromHours(1));
+        Assert.Equal(0, clock.PendingTimers);
+        Assert.Equal(1, reads.Started);
     }
 
     [Fact]

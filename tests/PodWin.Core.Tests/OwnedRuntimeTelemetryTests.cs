@@ -440,6 +440,111 @@ public sealed class OwnedRuntimeTelemetryTests
         Assert.Equal(0, clock.PendingTimers);
     }
 
+    // The review found it with a reading stuck in `wsl --version`: it holds the owner gate, and a close first waits for that
+    // gate. Here the owner, its helper lease and the telemetry are the real ones. Only the readiness check hangs, and the
+    // clock is moved by hand. The order is the window's: the dialog closes, then PodWin is asked to close.
+    [Fact]
+    public async Task AReadingStuckInItsReadinessCheckIsCanceledTwoSecondsAfterTheCloseRequestAndTheCloseWaitsNoLonger()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script("");
+        var check = new HangingPrerequisites();
+        var telemetry = harness.CreateTelemetry(check, new LiveClock(DateTimeOffset.UnixEpoch));
+        var english = LocalizationTests.English;
+        var clock = new LiveClock(DateTimeOffset.UnixEpoch);
+        var model = new PodWin.Presentation.ContainerResourceUsageViewModel(
+            english, (session, token) => telemetry.ReadStatsSnapshotAsync(session, token), clock);
+        void Look()
+        {
+            var lifecycle = harness.Owner.Lifecycle!;
+            model.UpdateContext(new(harness.Target, lifecycle.Target, lifecycle.State, true));
+        }
+        model.RefreshContext = Look;
+        Look();
+        try
+        {
+            Assert.True(await Task.Run(() => model.StartLive(harness.Target)));
+            await check.Entered.WaitAsync(startupBound);
+
+            // Another reading, while this one holds the owner gate, is refused as busy and reaches no check and no process.
+            await Assert.ThrowsAsync<SessionOperationBusyException>(
+                () => telemetry.ReadStatsSnapshotAsync(harness.Target, default));
+            Assert.Equal(1, check.Calls);
+            Assert.False(File.Exists(harness.Marker));
+
+            // What a close does first: it waits for the owner gate.
+            var closeWaits = harness.Owner.GetUnconfirmedOwnerRequestAsync(default);
+            Assert.False(closeWaits.IsCompleted);
+
+            model.DialogClosed(steppedAside: false);
+            Assert.False(closeWaits.IsCompleted);
+            model.StopLive(PodWin.Presentation.LiveStopReason.DialogClosed, PodWin.Presentation.ReadingCancellation.AfterGrace);
+            clock.Advance(PodWin.Presentation.LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+            Assert.False(closeWaits.IsCompleted);
+            clock.Advance(TimeSpan.FromMilliseconds(1));
+
+            // The reading is canceled, the gate is free, and the close goes on to ask the person.
+            Assert.Null(await closeWaits.WaitAsync(timeout));
+            // A canceled admitted reading made Core forget that the session runs, which is what a person who declines to
+            // close finds. The window looks again, the page does not offer a read, and checking the session confirms it.
+            Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+            Look();
+            Assert.False(model.CanRead);
+            Assert.Equal(SessionState.Running,
+                await new SessionLaunchCoordinator(harness.Owner).ObserveAsync(harness.Target, default).WaitAsync(timeout));
+            Look();
+            Assert.True(model.CanRead);
+            Assert.Equal(0, clock.PendingTimers);
+        }
+        finally
+        {
+            // A reading that was never canceled must not keep the owner gate, or disposing the owner would wait for it.
+            check.Release();
+        }
+    }
+
+    [Fact]
+    public async Task AReadingThatEndsWithinItsGraceKeepsTheProofThatTheRealOwnerRuns()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script($"[Console]::Write({Quote(Fixture(false))})");
+        var check = new HangingPrerequisites();
+        var telemetry = harness.CreateTelemetry(check, new LiveClock(DateTimeOffset.UnixEpoch));
+        var clock = new LiveClock(DateTimeOffset.UnixEpoch);
+        var model = new PodWin.Presentation.ContainerResourceUsageViewModel(
+            LocalizationTests.English, (session, token) => telemetry.ReadStatsSnapshotAsync(session, token), clock);
+        void Look()
+        {
+            var lifecycle = harness.Owner.Lifecycle!;
+            model.UpdateContext(new(harness.Target, lifecycle.Target, lifecycle.State, true));
+        }
+        Look();
+        try
+        {
+            Assert.True(await Task.Run(() => model.StartLive(harness.Target)));
+            await check.Entered.WaitAsync(startupBound);
+            var closeWaits = harness.Owner.GetUnconfirmedOwnerRequestAsync(default);
+
+            model.DialogClosed(steppedAside: false);
+            model.StopLive(PodWin.Presentation.LiveStopReason.DialogClosed, PodWin.Presentation.ReadingCancellation.AfterGrace);
+            clock.Advance(TimeSpan.FromMilliseconds(1_500));
+            Assert.False(closeWaits.IsCompleted);
+            // The check answers at last, the child process runs and the reading ends by itself, inside its two seconds.
+            check.Release();
+            await closeWaits.WaitAsync(timeout);
+
+            // Nothing was canceled, so Core still has its proof and the person who declines the close has lost nothing.
+            Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
+            Look();
+            Assert.True(model.CanRead);
+            await clock.WhenPendingAsync(0);
+        }
+        finally
+        {
+            check.Release();
+        }
+    }
+
     [Fact]
     public async Task SuccessfulStatsSnapshotCanBeEmpty()
     {
@@ -699,6 +804,26 @@ public sealed class OwnedRuntimeTelemetryTests
             cancellationToken.ThrowIfCancellationRequested();
             callback();
             return Task.FromResult(new RuntimePrerequisiteReport([]));
+        }
+    }
+
+    // A readiness check that does not answer, like a `wsl --version` that hangs. Only its token, or the test, ends it.
+    private sealed class HangingPrerequisites : IRuntimePrerequisites
+    {
+        private readonly TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int calls;
+
+        public Task Entered => entered.Task;
+        public int Calls => Volatile.Read(ref calls);
+        public void Release() => released.TrySetResult();
+
+        public async Task<RuntimePrerequisiteReport> CheckAsync(RuntimeOperation operation, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref calls);
+            entered.TrySetResult();
+            await released.Task.WaitAsync(cancellationToken);
+            return new RuntimePrerequisiteReport([]);
         }
     }
 

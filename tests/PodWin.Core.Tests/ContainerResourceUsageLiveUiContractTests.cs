@@ -242,18 +242,31 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Contains("completed = new(resourceUsage, startLive)", window);
         Assert.Contains("AppWindow.Changed += AppWindow_Changed;", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.WindowMinimized)", window);
-        Assert.Contains("resourceUsage.StopLive(LiveStopReason.DialogClosed)", window);
-        // PodWin closing cancels a reading that may hang, when the person confirmed the close and when the window is gone.
-        Assert.Equal(2, window.Split("resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true)").Length - 1);
+        // PodWin closing cancels a reading that may hang. At once when the person confirmed the close and when the window is
+        // gone, and after the grace in between, because a no to the close keeps the session and its proof that it runs.
+        Assert.Equal(2, window.Split("resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now)").Length - 1);
+        Assert.DoesNotContain("cancelReading: true", window);
         Assert.Contains("IsWindowMinimized", window);
         // A failed reading leaves the owner unconfirmed in Core. The window looks again, and the run stops for that. The
         // reading can end after the window is gone, so the look is late work and does nothing in a closing window.
         Assert.Contains("RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)", window);
 
         // A run whose dialog could not reopen, or is gone, has nobody to see it or stop it, so it ends with the method.
+        // When the close is what ended the dialog, the reading that may hang gets its grace there, before the close waits.
         var reading = window[window.IndexOf("private async Task ReadResourceUsageAsync()", StringComparison.Ordinal)..];
         reading = reading[..reading.IndexOf("private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()", StringComparison.Ordinal)];
-        Assert.Matches(@"finally\s*\{[^}]*resourceUsage\.StopLive\(LiveStopReason\.DialogClosed\);", reading);
+        Assert.Matches(
+            @"finally\s*\{[^}]*resourceUsage\.StopLive\(LiveStopReason\.DialogClosed,\s*" +
+            @"closePending \? ReadingCancellation\.AfterGrace : ReadingCancellation\.Never\);",
+            reading);
+        // A reading can outlive its dialog. A close that is asked for after the dialog went gives it the same grace, and
+        // a run that still goes is left to its dialog, so that "dialog closed" is not said while the dialog is open.
+        var lifecycle = Source("PodWin.App", "MainWindow.Lifecycle.cs");
+        Assert.Matches(
+            @"void IWindowCloseHost\.SealDialogPresentation\(\)\s*\{\s*ContentDialogPresenter\.Seal\(Root\.XamlRoot\);" +
+            @"[^}]*if \(!resourceUsage\.IsLive\)\s*" +
+            @"resourceUsage\.StopLive\(LiveStopReason\.DialogClosed, ReadingCancellation\.AfterGrace\);",
+            lifecycle);
         var dialog = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
         Assert.Contains("ViewModel.DialogClosed(steppedAside: RefreshRequested || LiveRequested)", dialog);
         Assert.Contains("ViewModel.TogglePauseLive()", dialog);

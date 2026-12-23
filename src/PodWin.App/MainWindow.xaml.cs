@@ -474,7 +474,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             closing = true;
             AppShutdown.Begin();
             // PodWin is closing, so the proof that the session runs no longer matters: a reading is canceled.
-            resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
+            resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
             footerAnnouncement?.Stop();
@@ -559,9 +559,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     {
         closing = true;
         AppShutdown.Begin();
-        // The person confirmed closing PodWin. A reading that may hang is canceled, not waited for: the proof that
-        // the session runs no longer matters, and the close waits for owner work.
-        resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
+        // The person confirmed closing PodWin. A reading that may hang is canceled at once, also when its run ended with
+        // its dialog earlier: the proof that the session runs no longer matters, and the close waits for owner work.
+        resourceUsage.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)
@@ -1515,7 +1515,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         finally
         {
             // The dialog is the only place that shows a live run and can stop it. When no dialog is left, the run ends.
-            resourceUsage.StopLive(LiveStopReason.DialogClosed);
+            // When that is because PodWin is closing, a reading that hangs would hold the close for as long as a read may
+            // take, because the close first waits for owner work. The reading gets a moment to end by itself, which a
+            // normal one does, and is canceled if it has not. The person has not said yet that the session may go.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed,
+                closePending ? ReadingCancellation.AfterGrace : ReadingCancellation.Never);
         }
     }
 

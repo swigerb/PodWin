@@ -13,6 +13,9 @@ public sealed partial class ContainerResourceUsageViewModel
 
     private readonly Dictionary<string, LiveUsageRow> liveRowsById = new(StringComparer.Ordinal);
     private LiveStatsSession? live;
+    // The most recent run, also after it ended. A reading can outlive its run and hang, and then it is reached through
+    // this field, because an ended run is no longer `live`.
+    private LiveStatsSession? lastRun;
     private int liveIntervalSeconds = ShortLiveIntervalSeconds;
     private int? consentedIntervalSeconds;
     private string liveStatus = "";
@@ -126,6 +129,7 @@ public sealed partial class ContainerResourceUsageViewModel
                 : IsWindowMinimized?.Invoke() == true ? LiveStopReason.WindowMinimized : null);
         session.Transitioned += OnLiveTransition;
         live = session;
+        lastRun = session;
         liveStatusShown = true;
         // The start of the run is the first transition, and it says everything that changes: the switch is not on
         // before it, so nothing says "not live" for a run that is about to begin.
@@ -192,10 +196,18 @@ public sealed partial class ContainerResourceUsageViewModel
     /// <summary>
     /// Ends live usage and says why. The last values stay on screen until the person reads again. A reading in flight
     /// ends by itself and its values are dropped, because canceling it would make Core forget that the session runs.
-    /// Pass <paramref name="cancelReading"/> only when that proof no longer matters, because PodWin is closing or the
-    /// session no longer runs: then a reading that may hang is canceled and nobody waits for it.
+    /// Pass <paramref name="cancelReading"/> when that proof matters less than not waiting for a reading that may hang:
+    /// <see cref="ReadingCancellation.AfterGrace"/> when PodWin is closing and the person has not decided yet, and
+    /// <see cref="ReadingCancellation.Now"/> when the person confirmed the close or the session no longer runs. A
+    /// reading can outlive its run, so this reaches the reading of the last run when that run has already ended: the
+    /// dialog closes first, then the window closes or the session ends.
     /// </summary>
-    public void StopLive(LiveStopReason reason, bool cancelReading = false) => live?.Stop(reason, cancelReading);
+    public void StopLive(LiveStopReason reason, ReadingCancellation cancelReading = ReadingCancellation.Never)
+    {
+        // An ordinary stop is about the run that is going. It has nothing to say to a run that has ended.
+        var run = live ?? (cancelReading == ReadingCancellation.Never ? null : lastRun);
+        run?.Stop(reason, cancelReading);
+    }
 
     /// <summary>Tells the live run that the person used PodWin, which keeps the ten-minute limit from ending it.</summary>
     public void NoteLiveInput() => live?.NoteInput();

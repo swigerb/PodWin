@@ -659,22 +659,34 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Theory]
-    [InlineData(SessionState.Stopped)]
-    [InlineData(SessionState.Unknown)]
-    public async Task ASessionThatNoLongerRunsCancelsTheReadingSoNobodyWaitsForIt(SessionState now)
+    [InlineData(SessionState.Stopped, false)]
+    [InlineData(SessionState.Unknown, false)]
+    [InlineData(SessionState.Stopped, true)]
+    [InlineData(SessionState.Unknown, true)]
+    public async Task ASessionThatNoLongerRunsCancelsTheReadingSoNobodyWaitsForItAlsoWhenTheDialogClosedFirst(
+        SessionState now, bool dialogClosedFirst)
     {
         var clock = new LiveClock(start);
         var reads = new ManualReads();
         var model = CreateManual(reads, clock);
         Eligible(model);
         await Task.Run(() => model.StartLive(target));
+        if (dialogClosedFirst)
+        {
+            // As a person does: the dialog closes, which ends the run and leaves the reading alone, and then the session ends.
+            model.DialogClosed(steppedAside: false);
+            Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        }
 
         model.UpdateContext(new(target, target, now, true));
 
         // A hung reading would otherwise hold up whatever waits for the session. The proof that it runs is gone anyway.
         Assert.True(reads.TokenOf(1).IsCancellationRequested);
         Assert.False(model.IsLive);
-        Assert.Equal(english.GetString("ResourceUsageLiveStoppedSessionChanged"), model.Status);
+        // The first reason stays: a run that ended with its dialog does not claim that the session changed.
+        Assert.Equal(
+            english.GetString(dialogClosedFirst ? "ResourceUsageLiveStoppedDialogClosed" : "ResourceUsageLiveStoppedSessionChanged"),
+            model.Status);
         Assert.Empty(model.LiveRows);
         Assert.Equal(0, clock.PendingTimers);
     }
@@ -698,26 +710,146 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Empty(model.LiveRows);
     }
 
+    // The order of a person who closes PodWin with the dialog open, which is the order of the window: the dialog closes
+    // first, and its run ends and leaves the reading alone. Then the window asks for the close. A reading that is stuck
+    // holds the owner gate, and the close waits for that gate before it asks anything, so the reading is what must end.
     [Fact]
-    public async Task ClosingPodWinCancelsTheReadingAndEveryOtherStopLeavesItAlone()
+    public async Task ClosingPodWinLeavesAReadingAloneThatEndsWithinItsTwoSecondsSoDecliningTheCloseLosesNothing()
     {
         var clock = new LiveClock(start);
         var reads = new ManualReads();
         var model = CreateManual(reads, clock);
         Eligible(model);
         await Task.Run(() => model.StartLive(target));
+        var closeWaitsForIt = reads.EndedAsync(1);
+
+        model.DialogClosed(steppedAside: false);
+        Assert.False(model.IsLive);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        model.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+
+        // A normal reading ends within a second or two, by itself.
+        clock.Advance(TimeSpan.FromMilliseconds(1_500));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        reads.Complete(1, Rows(1));
+        await closeWaitsForIt.WaitAsync(TimeSpan.FromSeconds(10));
+        await clock.WhenPendingAsync(0);
+        clock.Advance(TimeSpan.FromMinutes(15));
+
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(SessionState.Running, reads.Owner.State);
+        // The person declines to close. The window looks at the session again, and there is nothing to repair.
+        Eligible(model);
+        Assert.True(model.CanRead);
+        Assert.Empty(model.LiveRows);
+    }
+
+    [Fact]
+    public async Task ClosingPodWinCancelsAReadingThatHangsAfterTwoSecondsAndTheCloseGoesOn()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        var closeWaitsForIt = reads.EndedAsync(1);
+
+        model.DialogClosed(steppedAside: false);
+        model.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.False(closeWaitsForIt.IsCompleted);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        // The close was waiting for this reading, and it goes on.
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        await closeWaitsForIt.WaitAsync(TimeSpan.FromSeconds(10));
+        // Core forgets that the session runs after a canceled reading, as the fake does too.
+        Assert.Equal(SessionState.Unknown, reads.Owner.State);
+        Assert.Empty(model.LiveRows);
+        Assert.Equal(0, clock.PendingTimers);
+
+        // The person declines to close. The window looks again, and the page says that the session is unconfirmed.
+        var unconfirmed = english.GetString("ResourceUsageOwnerNotRunning");
+        model.UpdateContext(new(target, target, reads.Owner.State, true, unconfirmed));
+        Assert.False(model.CanRead);
+        Assert.Equal(unconfirmed, model.UnavailableReason);
+        // Checking the session confirms it, and reading works again without anything else.
+        reads.Owner.Recover();
+        Eligible(model);
+        Assert.True(model.CanRead);
+        Assert.Equal("", model.UnavailableReason);
+    }
+
+    // A reading can outlive its dialog. The person closed the dialog, and a long time later PodWin is asked to close: the
+    // grace is two seconds from that request, and nothing before it cancels anything.
+    [Fact]
+    public async Task TheGraceStartsWhenPodWinIsAskedToCloseNotWhenTheDialogClosed()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+
+        model.DialogClosed(steppedAside: false);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+
+        model.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.AfterGrace);
+        clock.Advance(LiveStatsSession.ReadingGrace - TimeSpan.FromMilliseconds(1));
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task ConfirmingTheCloseCancelsAReadingAtOnceAlsoWhenTheDialogClosedFirstAndAnEarlierRunStaysOut()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        // An earlier run ended in the ordinary way and its reading ended by itself.
+        await Task.Run(() => model.StartLive(target));
         model.StopLive(LiveStopReason.DialogClosed);
         Assert.False(reads.TokenOf(1).IsCancellationRequested);
         reads.Complete(1, Rows(1));
 
+        // The dialog of the second run closes first, and then the person confirms that PodWin may close.
         await Task.Run(() => model.StartLive(target));
-        model.StopLive(LiveStopReason.DialogClosed, cancelReading: true);
+        model.DialogClosed(steppedAside: false);
+        Assert.False(reads.TokenOf(2).IsCancellationRequested);
+        model.StopLive(LiveStopReason.DialogClosed, ReadingCancellation.Now);
 
-        // The window says that PodWin is closing, and nobody waits for a reading that may hang.
+        // The window said that PodWin is closing, and nobody waits for a reading that may hang.
         Assert.True(reads.TokenOf(2).IsCancellationRequested);
         Assert.False(model.IsLive);
         Assert.Empty(model.LiveRows);
         Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AnOrdinaryStopNeverCancelsAReadingWhateverTheLastRunDid()
+    {
+        var clock = new LiveClock(start);
+        var reads = new ManualReads();
+        var model = CreateManual(reads, clock);
+        Eligible(model);
+        await Task.Run(() => model.StartLive(target));
+        model.DialogClosed(steppedAside: false);
+
+        // Nothing ordinary reaches into a run that has ended: not a second stop, not a stop of another reason.
+        model.StopLive(LiveStopReason.DialogClosed);
+        model.StopLive(LiveStopReason.Person);
+        model.StopLive(LiveStopReason.WindowMinimized, ReadingCancellation.Never);
+        clock.Advance(TimeSpan.FromMinutes(15));
+
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(SessionState.Running, reads.Owner.State);
+        Assert.Equal(english.GetString("ResourceUsageLiveStoppedDialogClosed"), model.Status);
+        reads.Complete(1, Rows(1));
     }
 
     [Fact]
@@ -1267,6 +1399,10 @@ public sealed class ContainerResourceUsageLiveTests
         }
 
         public void Complete(int call, IReadOnlyList<ContainerStatsSample> rows) => Result(call).TrySetResult(rows);
+
+        /// <summary>Ends when the reading is over, however it ended. It is what a close waits for in Core: the gate.</summary>
+        public Task EndedAsync(int call) => Result(call).Task.ContinueWith(
+            static _ => { }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
         public void Fail(int call, bool dropProof)
         {

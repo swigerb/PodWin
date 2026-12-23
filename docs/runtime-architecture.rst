@@ -459,10 +459,12 @@ owner operation: while one holds the owner gate it refuses with
 a failure. Because a failed or canceled admitted read drops the Running
 evidence, a failed reading ends a live run instead of repeating a read that
 cannot be admitted, and an ordinary stop never cancels a reading: the reading
-ends by itself and its result is dropped. Only when the person has confirmed
-closing PodWin, or the session no longer runs, is a reading in flight canceled,
-because the proof that the session runs no longer matters then, and the
-shutdown must not wait for a reading that hangs. After a failed reading the
+ends by itself and its result is dropped. A reading is canceled only when nothing
+is left to protect. That is at once once the person has confirmed closing PodWin
+and when the session no longer runs, and two seconds after a close request that the
+person has not answered yet, so that a reading stuck in the readiness check, which
+holds the owner gate that a close waits for, does not hold up the close. A reading
+that ends within those two seconds is left alone. After a failed reading the
 window looks at the session again. A
 reading belongs to the run that began it: one that ends after its run stopped,
 after a newer run began, or while its run is paused is dropped. Events remain provisional until
