@@ -186,6 +186,31 @@ public sealed class ConnectionService(WslcClient client, IConnectionDialogs dial
             plan, consent, context, cancellationToken);
     }
 
+    // Connecting and disconnecting a container use the same gates and route as removing a network.
+    public async Task<NetworkMutationExecutionResult> ConnectNetworkAsync(
+        NetworkAttachmentPlan plan, NetworkAttachmentConsent consent, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new NetworkMutationService(client).ConnectAsync(
+            plan, consent, context, cancellationToken);
+    }
+
+    public async Task<NetworkMutationExecutionResult> DisconnectNetworkAsync(
+        NetworkAttachmentPlan plan, NetworkAttachmentConsent consent, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var currentGeneration = RequireConnection(plan.Session);
+        await ConfirmSessionAsync(
+            plan.Session, RuntimeOperation.NetworkRemove, cancellationToken, currentGeneration);
+        RequireConnection(plan.Session, currentGeneration);
+        return await new NetworkMutationService(client).DisconnectAsync(
+            plan, consent, context, cancellationToken);
+    }
+
     public async Task<ContainerLifecycleItemStatus> MutateContainerAsync(
         RuntimeSession session,
         ContainerMutationAction action,

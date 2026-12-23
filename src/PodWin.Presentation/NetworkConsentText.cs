@@ -48,4 +48,59 @@ public static class NetworkConsentText
             strings.GetString("ShellDialogCancel"),
             ConsentTone.Informational);
     }
+
+    /// <summary>
+    /// The review of one container to connect to a network, or to disconnect from it: the session, both exact names and
+    /// full IDs, the state, and the alias that is sent. It says what changes for the container, for a disconnect that
+    /// it loses its last network, and which published ports may stop answering.
+    /// </summary>
+    public static ConsentContent Attachment(IUiStrings strings, NetworkAttachmentPlan plan)
+    {
+        var request = plan.Request;
+        var connect = request.Action == NetworkAttachmentAction.Connect;
+        var none = strings.GetString("NetworksAttachNone");
+        List<ConsentField> fields =
+        [
+            new(strings.GetString("ConsentFieldSession"), plan.Session.Name),
+            new(strings.GetString("NetworksAttachFieldNetwork"), plan.NetworkName),
+            new(strings.GetString("NetworksAttachFieldNetworkId"), request.NetworkId, true),
+            new(strings.GetString("NetworksAttachFieldContainer"), plan.ContainerName),
+            new(strings.GetString("NetworksAttachFieldContainerId"), request.ContainerId, true),
+            new(strings.GetString("NetworksAttachFieldState"), plan.ContainerState)
+        ];
+        List<string> explanation = [strings.GetString(connect ? "NetworksConnectExplanation" : "NetworksDisconnectExplanation")];
+        if (connect)
+            fields.Add(new(strings.GetString("NetworksAttachFieldAlias"), request.Alias.Length > 0 ? request.Alias : none));
+        else
+        {
+            var ports = plan.PublishedPorts.Select(port => PortText(strings, port)).ToArray();
+            fields.Add(new(strings.GetString("NetworksAttachFieldPorts"), ports.Length > 0 ? string.Join('\n', ports) : none));
+            if (plan.IsLastNetwork)
+                explanation.Add(strings.GetString("NetworksDisconnectLastNetwork"));
+            if (ports.Length > 0)
+                explanation.Add(string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("NetworksDisconnectPorts"), string.Join(", ", ports)));
+        }
+
+        return new(
+            string.Format(CultureInfo.CurrentCulture,
+                strings.GetString(connect ? "NetworksConnectConsentTitle" : "NetworksDisconnectConsentTitle"),
+                plan.ContainerName, plan.NetworkName),
+            [.. fields],
+            string.Join('\n', explanation),
+            strings.GetString(connect ? "NetworksConnectConfirm" : "NetworksDisconnectConfirm"),
+            strings.GetString("ShellDialogCancel"),
+            connect ? ConsentTone.Informational : ConsentTone.Caution);
+    }
+
+    /// <summary>A published port as the review shows it: the host side first, then the container side.</summary>
+    public static string PortText(IUiStrings strings, NetworkPublishedPort port)
+    {
+        var host = port.HostAddress.Length == 0
+            ? port.HostPort
+            : port.HostAddress.Contains(':')
+                ? $"[{port.HostAddress}]:{port.HostPort}"
+                : $"{port.HostAddress}:{port.HostPort}";
+        return string.Format(CultureInfo.CurrentCulture, strings.GetString("NetworksAttachPortFormat"), host, port.ContainerPort);
+    }
 }

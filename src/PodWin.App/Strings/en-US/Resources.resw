@@ -1976,6 +1976,75 @@ Metadata:
   <data name="NetworksCreateUnknownFound" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc created {0}. The list shows it.</value></data>
   <data name="NetworksCreateUnknownMissing" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc created {0}. The list doesn't show it.</value></data>
   <data name="NetworksCreateNotStartedDetail" xml:space="preserve"><value>The network list isn't current. Nothing was changed.</value></data>
+  <data name="NetworksRowConnect.Text" xml:space="preserve"><value>Connect container…</value></data>
+  <data name="NetworksRowConnect.AutomationProperties.Name" xml:space="preserve"><value>Connect container to this network</value></data>
+  <data name="NetworksRowConnect.AccessKey" xml:space="preserve"><value>C</value></data>
+  <data name="NetworksRowDisconnect.Text" xml:space="preserve"><value>Disconnect container…</value></data>
+  <data name="NetworksRowDisconnect.AutomationProperties.Name" xml:space="preserve"><value>Disconnect container from this network</value></data>
+  <data name="NetworksRowDisconnect.AccessKey" xml:space="preserve"><value>I</value></data>
+  <data name="NetworksEndpointDisconnect.Content" xml:space="preserve"><value>Disconnect…</value></data>
+  <data name="NetworksEndpointDisconnect.ToolTipService.ToolTip" xml:space="preserve"><value>Disconnect this container from the network</value></data>
+  <data name="NetworksEndpointDisconnectName" xml:space="preserve"><value>Disconnect container {0} from network {1}, container ID {2}</value><comment>Accessible name of the Disconnect button of one endpoint. {0} is the container name, {1} the network name and {2} the full container ID. Keep the word for Disconnect at the start.</comment></data>
+  <data name="NetworksAttachUnavailableVersion" xml:space="preserve"><value>Connecting and disconnecting need WSLc 3.1.0 or later.</value></data>
+  <data name="NetworksAttachUnavailableCapability" xml:space="preserve"><value>Connecting and disconnecting are unavailable for the current device or WSLc capability.</value></data>
+  <data name="NetworksAttachUnavailableContainers" xml:space="preserve"><value>PodWin couldn't read the containers of this session. Refresh to try again.</value></data>
+  <data name="NetworksAttachUnavailableList" xml:space="preserve"><value>The network list isn't current. Refresh it, then try again.</value></data>
+  <data name="NetworksAttachUnavailableDisconnected" xml:space="preserve"><value>Connect to the exact session before changing the containers of this network.</value></data>
+  <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve"><value>WSLc keeps the host and none networks for its own use. No container is connected to them or disconnected from them here.</value><comment>The words host and none are the names of two networks. Keep them as they are.</comment></data>
+  <data name="NetworksAttachUnavailableOther" xml:space="preserve"><value>PodWin can't change this container.</value></data>
+  <data name="NetworksConnectUnavailableNone" xml:space="preserve"><value>Every container is already on this network, or has a network mode that can't join another network.</value></data>
+  <data name="NetworksDisconnectUnavailableNone" xml:space="preserve"><value>No container is connected to this network.</value></data>
+  <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve"><value>PodWin can't find the containers of this network in the session's list, so it can't disconnect them. Refresh to read the list again.</value></data>
+  <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve"><value>PodWin can't find this container in the session's list, so it can't disconnect it. Refresh to read the list again.</value></data>
+  <data name="NetworkAttachDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
+  <data name="NetworkAttachDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
+  <data name="NetworksConnectDialogTitle" xml:space="preserve"><value>Connect a container to {0}</value><comment>{0} is the network name.</comment></data>
+  <data name="NetworksDisconnectDialogTitle" xml:space="preserve"><value>Disconnect a container from {0}</value><comment>{0} is the network name.</comment></data>
+  <data name="NetworksConnectInstruction" xml:space="preserve"><value>Choose the container to connect. The list shows the containers of this session that aren't on the network yet.</value></data>
+  <data name="NetworksDisconnectInstruction" xml:space="preserve"><value>Choose the container to disconnect. The list shows the containers that are on the network.</value></data>
+  <data name="NetworkAttachList.AutomationProperties.Name" xml:space="preserve"><value>Containers</value></data>
+  <data name="NetworksAttachCandidateName" xml:space="preserve"><value>{0}, ID {1}, {2}</value><comment>Accessible name of one container in the list. {0} is the container name, {1} the short ID and {2} the state.</comment></data>
+  <data name="NetworksAttachCandidateNameRefused" xml:space="preserve"><value>{0}, ID {1}, {2}. Can't be chosen: {3}</value><comment>Accessible name of one container that can't be chosen. {3} is the reason.</comment></data>
+  <data name="NetworksConnectRefusedHost" xml:space="preserve"><value>Uses the host network, so it can't join another network.</value></data>
+  <data name="NetworksConnectRefusedNone" xml:space="preserve"><value>Uses no network, so it can't join another network.</value></data>
+  <data name="NetworksConnectRefusedShared" xml:space="preserve"><value>Shares the network of another container, so it can't join another network.</value></data>
+  <data name="NetworkAttachAlias.Header" xml:space="preserve"><value>Network alias (optional)</value></data>
+  <data name="NetworkAttachAlias.AutomationProperties.Name" xml:space="preserve"><value>Network alias (optional)</value></data>
+  <data name="NetworkAttachAliasHelp.Text" xml:space="preserve"><value>Other containers on this network can use this name to reach the container. Use 1 to 63 letters (a to z and A to Z), digits and hyphens (-). Start and end with a letter or digit.</value></data>
+  <data name="NetworkAttachAliasBridge.Text" xml:space="preserve"><value>The default bridge network doesn't take an alias.</value></data>
+  <data name="NetworkAttachErrorAliasInvalid" xml:space="preserve"><value>Use 1 to 63 letters (a to z and A to Z), digits and hyphens (-). Start and end with a letter or digit.</value></data>
+  <data name="NetworkAttachErrorAliasTooLong" xml:space="preserve"><value>Use at most 63 characters.</value></data>
+  <data name="NetworkAttachHintChoose" xml:space="preserve"><value>Choose a container to continue.</value></data>
+  <data name="NetworkAttachErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
+  <data name="NetworksConnectConsentTitle" xml:space="preserve"><value>Connect container {0} to network {1}?</value></data>
+  <data name="NetworksDisconnectConsentTitle" xml:space="preserve"><value>Disconnect container {0} from network {1}?</value></data>
+  <data name="NetworksAttachFieldNetwork" xml:space="preserve"><value>Network</value></data>
+  <data name="NetworksAttachFieldNetworkId" xml:space="preserve"><value>Network ID</value></data>
+  <data name="NetworksAttachFieldContainer" xml:space="preserve"><value>Container</value></data>
+  <data name="NetworksAttachFieldContainerId" xml:space="preserve"><value>Container ID</value></data>
+  <data name="NetworksAttachFieldState" xml:space="preserve"><value>State</value></data>
+  <data name="NetworksAttachFieldAlias" xml:space="preserve"><value>Alias</value></data>
+  <data name="NetworksAttachFieldPorts" xml:space="preserve"><value>Published ports</value></data>
+  <data name="NetworksAttachNone" xml:space="preserve"><value>None</value></data>
+  <data name="NetworksAttachPortFormat" xml:space="preserve"><value>{0} → {1}</value><comment>A published port: {0} is the host side such as 127.0.0.1:8080 and {1} the container side such as 80/tcp.</comment></data>
+  <data name="NetworksConnectExplanation" xml:space="preserve"><value>The container can reach the other containers on this network, and they can reach it.</value></data>
+  <data name="NetworksDisconnectExplanation" xml:space="preserve"><value>The container can no longer reach the other containers on this network, and they can no longer reach it.</value></data>
+  <data name="NetworksDisconnectLastNetwork" xml:space="preserve"><value>This is the only network of the container. It loses all network access.</value></data>
+  <data name="NetworksDisconnectPorts" xml:space="preserve"><value>These published ports may stop answering: {0}.</value><comment>{0} is the list of published ports, such as 127.0.0.1:8080 → 80/tcp.</comment></data>
+  <data name="NetworksConnectConfirm" xml:space="preserve"><value>Connect container</value></data>
+  <data name="NetworksDisconnectConfirm" xml:space="preserve"><value>Disconnect container</value></data>
+  <data name="NetworksConnectSucceeded" xml:space="preserve"><value>Container {0} connected to {1}</value><comment>{0} is the container name and {1} the network name.</comment></data>
+  <data name="NetworksDisconnectSucceeded" xml:space="preserve"><value>Container {0} disconnected from {1}</value><comment>{0} is the container name and {1} the network name.</comment></data>
+  <data name="NetworksConnectFailed" xml:space="preserve"><value>Container not connected</value></data>
+  <data name="NetworksDisconnectFailed" xml:space="preserve"><value>Container not disconnected</value></data>
+  <data name="NetworksConnectNotListedTitle" xml:space="preserve"><value>Container {0} connected to {1}. The list doesn't show it yet.</value></data>
+  <data name="NetworksDisconnectNotListedTitle" xml:space="preserve"><value>Container {0} disconnected from {1}. The list still shows it.</value></data>
+  <data name="NetworksConnectUnknownDone" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc connected {0} to {1}. The list shows it on the network.</value></data>
+  <data name="NetworksConnectUnknownNotDone" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc connected {0} to {1}. The list doesn't show it on the network.</value></data>
+  <data name="NetworksDisconnectUnknownDone" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc disconnected {0} from {1}. The list doesn't show it on the network.</value></data>
+  <data name="NetworksDisconnectUnknownNotDone" xml:space="preserve"><value>PodWin couldn't confirm whether WSLc disconnected {0} from {1}. The list still shows it on the network.</value></data>
+  <data name="NetworksAttachChangedDetail" xml:space="preserve"><value>PodWin ran no command, because the network or the container changed or couldn't be checked again. Nothing was changed.</value></data>
+  <data name="NetworksAttachNotStartedDetail" xml:space="preserve"><value>The network list isn't current, or the network or the container is no longer in it. Nothing was changed.</value></data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>Connect an owned, running session to read networks.</value>
   </data>

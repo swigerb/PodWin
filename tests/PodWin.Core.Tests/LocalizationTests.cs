@@ -38,7 +38,8 @@ public sealed class LocalizationTests
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
             "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "NetworksAttachFieldContainer", "NetworksAttachFieldAlias"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -52,7 +53,7 @@ public sealed class LocalizationTests
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
             "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma", "AgentSandboxesRawClientConfiguration.OffContent",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect", "NetworksAttachFieldAlias"
         ],
         ["fr-FR"] = [
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
@@ -77,7 +78,7 @@ public sealed class LocalizationTests
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
             "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header", "NetworksAttachFieldAlias"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",

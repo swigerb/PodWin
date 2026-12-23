@@ -5091,6 +5091,223 @@ ID: {1}
   <data name="NetworksCreateNotStartedDetail" xml:space="preserve">
     <value>ネットワークの一覧は最新ではありません。何も変更されませんでした。</value>
   </data>
+  <data name="NetworksRowConnect.Text" xml:space="preserve">
+    <value>コンテナーを接続…</value>
+  </data>
+  <data name="NetworksRowConnect.AutomationProperties.Name" xml:space="preserve">
+    <value>このネットワークにコンテナーを接続</value>
+  </data>
+  <data name="NetworksRowConnect.AccessKey" xml:space="preserve">
+    <value>C</value>
+  </data>
+  <data name="NetworksRowDisconnect.Text" xml:space="preserve">
+    <value>コンテナーを切断…</value>
+  </data>
+  <data name="NetworksRowDisconnect.AutomationProperties.Name" xml:space="preserve">
+    <value>このネットワークからコンテナーを切断</value>
+  </data>
+  <data name="NetworksRowDisconnect.AccessKey" xml:space="preserve">
+    <value>I</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.Content" xml:space="preserve">
+    <value>切断…</value>
+  </data>
+  <data name="NetworksEndpointDisconnect.ToolTipService.ToolTip" xml:space="preserve">
+    <value>このコンテナーをネットワークから切断</value>
+  </data>
+  <data name="NetworksEndpointDisconnectName" xml:space="preserve">
+    <value>切断: コンテナー {0}、ネットワーク {1}、コンテナー ID {2}</value>
+    <comment>Accessible name of the Disconnect button of one endpoint. {0} is the container name, {1} the network name and {2} the full container ID. Keep the word for Disconnect at the start.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableVersion" xml:space="preserve">
+    <value>接続と切断には WSLc 3.1.0 以降が必要です。</value>
+  </data>
+  <data name="NetworksAttachUnavailableCapability" xml:space="preserve">
+    <value>現在のデバイスまたは WSLc の機能では、接続と切断はできません。</value>
+  </data>
+  <data name="NetworksAttachUnavailableContainers" xml:space="preserve">
+    <value>PodWin はこのセッションのコンテナーを読み取れませんでした。更新して、もう一度お試しください。</value>
+  </data>
+  <data name="NetworksAttachUnavailableList" xml:space="preserve">
+    <value>ネットワークの一覧は最新ではありません。更新して、もう一度お試しください。</value>
+  </data>
+  <data name="NetworksAttachUnavailableDisconnected" xml:space="preserve">
+    <value>このネットワークのコンテナーを変更するには、対象のセッションに接続してください。</value>
+  </data>
+  <data name="NetworksAttachUnavailableBuiltIn" xml:space="preserve">
+    <value>host ネットワークと none ネットワークは WSLc が独自に使用します。ここでは、これらにコンテナーを接続したり、これらからコンテナーを切断したりしません。</value>
+    <comment>The words host and none are the names of two networks. Keep them as they are.</comment>
+  </data>
+  <data name="NetworksAttachUnavailableOther" xml:space="preserve">
+    <value>PodWin はこのコンテナーを変更できません。</value>
+  </data>
+  <data name="NetworksConnectUnavailableNone" xml:space="preserve">
+    <value>すべてのコンテナーが既にこのネットワーク上にあるか、他のネットワークに参加できないネットワーク モードを使用しています。</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableNone" xml:space="preserve">
+    <value>このネットワークに接続されているコンテナーはありません。</value>
+  </data>
+  <data name="NetworksDisconnectUnavailableUnlisted" xml:space="preserve">
+    <value>PodWin はこのネットワークのコンテナーをセッションの一覧で見つけられないため、切断できません。更新して、一覧を読み取り直してください。</value>
+  </data>
+  <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve">
+    <value>PodWin はこのコンテナーをセッションの一覧で見つけられないため、切断できません。更新して、一覧を読み取り直してください。</value>
+  </data>
+  <data name="NetworkAttachDialog.PrimaryButtonText" xml:space="preserve">
+    <value>確認</value>
+  </data>
+  <data name="NetworkAttachDialog.CloseButtonText" xml:space="preserve">
+    <value>キャンセル</value>
+  </data>
+  <data name="NetworksConnectDialogTitle" xml:space="preserve">
+    <value>{0} にコンテナーを接続</value>
+    <comment>{0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>{0} からコンテナーを切断</value>
+    <comment>{0} is the network name.</comment>
+  </data>
+  <data name="NetworksConnectInstruction" xml:space="preserve">
+    <value>接続するコンテナーを選択してください。一覧には、このセッションのコンテナーのうち、まだネットワークに接続されていないものが表示されます。</value>
+  </data>
+  <data name="NetworksDisconnectInstruction" xml:space="preserve">
+    <value>切断するコンテナーを選択してください。一覧には、ネットワークに接続されているコンテナーが表示されます。</value>
+  </data>
+  <data name="NetworkAttachList.AutomationProperties.Name" xml:space="preserve">
+    <value>コンテナー</value>
+  </data>
+  <data name="NetworksAttachCandidateName" xml:space="preserve">
+    <value>{0}、ID {1}、{2}</value>
+    <comment>Accessible name of one container in the list. {0} is the container name, {1} the short ID and {2} the state.</comment>
+  </data>
+  <data name="NetworksAttachCandidateNameRefused" xml:space="preserve">
+    <value>{0}、ID {1}、{2}。選択できません: {3}</value>
+    <comment>Accessible name of one container that can't be chosen. {3} is the reason.</comment>
+  </data>
+  <data name="NetworksConnectRefusedHost" xml:space="preserve">
+    <value>host ネットワークを使用しているため、他のネットワークに参加できません。</value>
+  </data>
+  <data name="NetworksConnectRefusedNone" xml:space="preserve">
+    <value>ネットワークを使用していないため、他のネットワークに参加できません。</value>
+  </data>
+  <data name="NetworksConnectRefusedShared" xml:space="preserve">
+    <value>別のコンテナーのネットワークを共有しているため、他のネットワークに参加できません。</value>
+  </data>
+  <data name="NetworkAttachAlias.Header" xml:space="preserve">
+    <value>ネットワーク エイリアス (省略可)</value>
+  </data>
+  <data name="NetworkAttachAlias.AutomationProperties.Name" xml:space="preserve">
+    <value>ネットワーク エイリアス (省略可)</value>
+  </data>
+  <data name="NetworkAttachAliasHelp.Text" xml:space="preserve">
+    <value>このネットワーク上の他のコンテナーは、この名前でこのコンテナーに接続できます。英字 (a から z、A から Z)、数字、ハイフン (-) を 1 から 63 文字で入力してください。先頭と末尾は英字または数字にしてください。</value>
+  </data>
+  <data name="NetworkAttachAliasBridge.Text" xml:space="preserve">
+    <value>既定の bridge ネットワークではエイリアスを使用できません。</value>
+  </data>
+  <data name="NetworkAttachErrorAliasInvalid" xml:space="preserve">
+    <value>英字 (a から z、A から Z)、数字、ハイフン (-) を 1 から 63 文字で入力してください。先頭と末尾は英字または数字にしてください。</value>
+  </data>
+  <data name="NetworkAttachErrorAliasTooLong" xml:space="preserve">
+    <value>63 文字以内で入力してください。</value>
+  </data>
+  <data name="NetworkAttachHintChoose" xml:space="preserve">
+    <value>続行するにはコンテナーを選択してください。</value>
+  </data>
+  <data name="NetworkAttachErrorGeneric" xml:space="preserve">
+    <value>この設定を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="NetworksConnectConsentTitle" xml:space="preserve">
+    <value>コンテナー {0} をネットワーク {1} に接続しますか?</value>
+  </data>
+  <data name="NetworksDisconnectConsentTitle" xml:space="preserve">
+    <value>コンテナー {0} をネットワーク {1} から切断しますか?</value>
+  </data>
+  <data name="NetworksAttachFieldNetwork" xml:space="preserve">
+    <value>ネットワーク</value>
+  </data>
+  <data name="NetworksAttachFieldNetworkId" xml:space="preserve">
+    <value>ネットワーク ID</value>
+  </data>
+  <data name="NetworksAttachFieldContainer" xml:space="preserve">
+    <value>コンテナー</value>
+  </data>
+  <data name="NetworksAttachFieldContainerId" xml:space="preserve">
+    <value>コンテナー ID</value>
+  </data>
+  <data name="NetworksAttachFieldState" xml:space="preserve">
+    <value>状態</value>
+  </data>
+  <data name="NetworksAttachFieldAlias" xml:space="preserve">
+    <value>エイリアス</value>
+  </data>
+  <data name="NetworksAttachFieldPorts" xml:space="preserve">
+    <value>公開ポート</value>
+  </data>
+  <data name="NetworksAttachNone" xml:space="preserve">
+    <value>なし</value>
+  </data>
+  <data name="NetworksAttachPortFormat" xml:space="preserve">
+    <value>{0} → {1}</value>
+    <comment>A published port: {0} is the host side such as 127.0.0.1:8080 and {1} the container side such as 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectExplanation" xml:space="preserve">
+    <value>このコンテナーは、このネットワーク上の他のコンテナーに接続でき、他のコンテナーもこのコンテナーに接続できます。</value>
+  </data>
+  <data name="NetworksDisconnectExplanation" xml:space="preserve">
+    <value>このコンテナーは、このネットワーク上の他のコンテナーに接続できなくなり、他のコンテナーもこのコンテナーに接続できなくなります。</value>
+  </data>
+  <data name="NetworksDisconnectLastNetwork" xml:space="preserve">
+    <value>これはこのコンテナーの唯一のネットワークです。すべてのネットワーク アクセスが失われます。</value>
+  </data>
+  <data name="NetworksDisconnectPorts" xml:space="preserve">
+    <value>次の公開ポートが応答しなくなる可能性があります: {0}。</value>
+    <comment>{0} is the list of published ports, such as 127.0.0.1:8080 → 80/tcp.</comment>
+  </data>
+  <data name="NetworksConnectConfirm" xml:space="preserve">
+    <value>コンテナーを接続</value>
+  </data>
+  <data name="NetworksDisconnectConfirm" xml:space="preserve">
+    <value>コンテナーを切断</value>
+  </data>
+  <data name="NetworksConnectSucceeded" xml:space="preserve">
+    <value>コンテナー {0} を {1} に接続しました</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectSucceeded" xml:space="preserve">
+    <value>コンテナー {0} を {1} から切断しました</value>
+    <comment>{0} is the container name and {1} the network name.</comment>
+  </data>
+  <data name="NetworksConnectFailed" xml:space="preserve">
+    <value>コンテナーを接続できませんでした</value>
+  </data>
+  <data name="NetworksDisconnectFailed" xml:space="preserve">
+    <value>コンテナーを切断できませんでした</value>
+  </data>
+  <data name="NetworksConnectNotListedTitle" xml:space="preserve">
+    <value>コンテナー {0} を {1} に接続しました。一覧にはまだ表示されていません。</value>
+  </data>
+  <data name="NetworksDisconnectNotListedTitle" xml:space="preserve">
+    <value>コンテナー {0} を {1} から切断しました。一覧にはまだ表示されています。</value>
+  </data>
+  <data name="NetworksConnectUnknownDone" xml:space="preserve">
+    <value>WSLc が {0} を {1} に接続したかどうか、PodWin は確認できませんでした。一覧では、ネットワーク上に表示されています。</value>
+  </data>
+  <data name="NetworksConnectUnknownNotDone" xml:space="preserve">
+    <value>WSLc が {0} を {1} に接続したかどうか、PodWin は確認できませんでした。一覧では、ネットワーク上に表示されていません。</value>
+  </data>
+  <data name="NetworksDisconnectUnknownDone" xml:space="preserve">
+    <value>WSLc が {0} を {1} から切断したかどうか、PodWin は確認できませんでした。一覧では、ネットワーク上に表示されていません。</value>
+  </data>
+  <data name="NetworksDisconnectUnknownNotDone" xml:space="preserve">
+    <value>WSLc が {0} を {1} から切断したかどうか、PodWin は確認できませんでした。一覧では、ネットワーク上にまだ表示されています。</value>
+  </data>
+  <data name="NetworksAttachChangedDetail" xml:space="preserve">
+    <value>ネットワークまたはコンテナーが変更されたか、再確認できなかったため、PodWin はコマンドを実行しませんでした。何も変更されていません。</value>
+  </data>
+  <data name="NetworksAttachNotStartedDetail" xml:space="preserve">
+    <value>ネットワークの一覧が最新ではないか、ネットワークまたはコンテナーが一覧にありません。何も変更されていません。</value>
+  </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
     <value>ネットワークを読み取るには、実行中の所有セッションに接続してください。</value>
   </data>

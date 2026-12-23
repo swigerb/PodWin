@@ -177,8 +177,8 @@ public static class NetworkAttachmentPlanner
                 string.IsNullOrWhiteSpace(container.Id) || container.Networks is null || container.PublishedPorts is null) ||
             containers.Select(container => container.Id).Distinct(StringComparer.Ordinal).Count() != containers.Count))
             throw new ArgumentException("The container list contains an invalid identity.", nameof(inventory));
-            if (inventory.Items.Select(item => item.Network.Id).Distinct(StringComparer.Ordinal).Count() != inventory.Items.Count)
-                throw new ArgumentException("Network inventory contains duplicate full IDs.", nameof(inventory));
+        if (inventory.Items.Select(item => item.Network.Id).Distinct(StringComparer.Ordinal).Count() != inventory.Items.Count)
+            throw new ArgumentException("Network inventory contains duplicate full IDs.", nameof(inventory));
 
         List<NetworkAttachmentBlock> blocks = [];
         void Block(NetworkAttachmentBlockCode code) => blocks.Add(new(code));

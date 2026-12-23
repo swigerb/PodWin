@@ -36,6 +36,26 @@ public sealed record NetworkEndpointListItem(string Name, string Id)
     public string ViewContainerAccessibleName { get; init; } = "";
     public bool CanViewContainer { get; init; }
     public string ViewContainerToolTip { get; init; } = "";
+
+    /// <summary>Whether Disconnect is open for this endpoint, and the reason when it isn't.</summary>
+    public bool CanDisconnect { get; init; }
+    public string DisconnectUnavailableReason { get; init; } = "";
+    public string DisconnectAutomationId { get; init; } = "";
+    public string DisconnectReasonAutomationId { get; init; } = "";
+    public string DisconnectAccessibleName { get; init; } = "";
+
+    /// <summary>
+    /// Off while another operation of the window runs. A flyout stays open while that starts, so its button has to follow
+    /// the window and not only the list that it was made from.
+    /// </summary>
+    public NetworkOperationGate Gate { get; init; } = new();
+}
+
+/// <summary>Whether the window is free for an action of the Networks page. It tells open flyouts when that changes.</summary>
+public sealed partial class NetworkOperationGate : ObservableObject
+{
+    [ObservableProperty]
+    public partial bool IsClear { get; set; } = true;
 }
 
 /// <summary>
@@ -59,10 +79,18 @@ public sealed record NetworkListItem(string Name, string Id, string Kind,
     public string Driver { get; init; } = "";
     public bool CanDelete { get; init; }
     public string DeleteUnavailableReason { get; init; } = "";
+    public bool CanConnect { get; init; }
+    public string ConnectUnavailableReason { get; init; } = "";
+    public bool CanDisconnect { get; init; }
+    public string DisconnectUnavailableReason { get; init; } = "";
     public string ActionsAutomationId { get; init; } = "";
     public string MoreAutomationId { get; init; } = "";
     public string DeleteAutomationId { get; init; } = "";
     public string DeleteReasonAutomationId { get; init; } = "";
+    public string ConnectAutomationId { get; init; } = "";
+    public string ConnectReasonAutomationId { get; init; } = "";
+    public string DisconnectAutomationId { get; init; } = "";
+    public string DisconnectReasonAutomationId { get; init; } = "";
     public int EndpointCount { get; init; }
     public bool HasEndpoints => Endpoints.Count > 0;
     public bool HasNoEndpoints => !HasEndpoints;
@@ -83,6 +111,9 @@ public sealed partial class NetworksViewModel(
     private const string actionsAutomationIdPrefix = "NetworkActions_";
     private const string moreAutomationIdPrefix = "NetworkMore_";
     private const string deleteAutomationIdPrefix = "NetworkDelete_";
+    private const string connectAutomationIdPrefix = "NetworkConnect_";
+    private const string disconnectAutomationIdPrefix = "NetworkDisconnect_";
+    private const string endpointDisconnectAutomationIdPrefix = "NetworkEndpointDisconnect_";
     private readonly Func<DateTimeOffset> now = utcNow ?? (() => DateTimeOffset.UtcNow);
     private NetworkListItem[]? observedItems;
     private IReadOnlyList<ContainerSummary>? containerInventory;
@@ -412,7 +443,7 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
-            Outcome.NoteRefreshed(target, capturedAt, ObservedCreate(target));
+            Outcome.NoteRefreshed(target, capturedAt, ObservedResult(target));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -456,6 +487,7 @@ public sealed partial class NetworksViewModel(
         DeleteStatus = "";
         Outcome.Dismiss();
         unconfirmedCreate = null;
+        unconfirmedAttachment = null;
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
@@ -559,17 +591,30 @@ public sealed partial class NetworksViewModel(
                 canUseIdentity && connectedSession is not null &&
                 mutationInventory?.Session == connectedSession &&
                 plan?.IsExecutable == true;
+            var connect = AttachmentAvailability(row.Id, NetworkAttachmentAction.Connect);
+            var disconnect = AttachmentAvailability(row.Id, NetworkAttachmentAction.Disconnect);
             return row with
             {
                 CanDelete = executable,
                 DeleteUnavailableReason = DeleteUnavailableReason(
                     plan, row, canUseIdentity, executable),
-                Endpoints = row.Endpoints.Select(endpoint => endpoint with
+                CanConnect = connect.Can,
+                ConnectUnavailableReason = connect.Reason,
+                CanDisconnect = disconnect.Can,
+                DisconnectUnavailableReason = disconnect.Reason,
+                Endpoints = row.Endpoints.Select(endpoint =>
                 {
-                    CanViewContainer = ResolveContainerById(endpoint.Id) is not null,
-                    ViewContainerToolTip = ResolveContainerById(endpoint.Id) is null
-                        ? strings.GetString("NetworksEndpointViewContainerUnavailable")
-                        : strings.GetString("NetworksEndpointViewContainerTooltip")
+                    var endpointDisconnect = AttachmentAvailability(
+                        row.Id, NetworkAttachmentAction.Disconnect, endpoint.Id);
+                    return endpoint with
+                    {
+                        CanViewContainer = ResolveContainerById(endpoint.Id) is not null,
+                        ViewContainerToolTip = ResolveContainerById(endpoint.Id) is null
+                            ? strings.GetString("NetworksEndpointViewContainerUnavailable")
+                            : strings.GetString("NetworksEndpointViewContainerTooltip"),
+                        CanDisconnect = endpointDisconnect.Can,
+                        DisconnectUnavailableReason = endpointDisconnect.Reason
+                    };
                 }).ToArray()
             };
         }).ToArray();
@@ -652,6 +697,13 @@ public sealed partial class NetworksViewModel(
                         endpointViewContainerAutomationIdPrefix + idSuffix + "_" + endpointSuffix,
                     ViewContainerAccessibleName = string.Format(CultureInfo.CurrentCulture,
                         strings.GetString("NetworksEndpointViewContainerName"), endpoint.Name, endpoint.Id),
+                    DisconnectAutomationId =
+                        endpointDisconnectAutomationIdPrefix + idSuffix + "_" + endpointSuffix,
+                    DisconnectReasonAutomationId =
+                        endpointDisconnectAutomationIdPrefix + idSuffix + "_" + endpointSuffix + "_Reason",
+                    Gate = operationGate,
+                    DisconnectAccessibleName = string.Format(CultureInfo.CurrentCulture,
+                        strings.GetString("NetworksEndpointDisconnectName"), endpoint.Name, network.Name, endpoint.Id),
                     CanViewContainer = canView,
                     ViewContainerToolTip = canView
                         ? strings.GetString("NetworksEndpointViewContainerTooltip")
@@ -679,6 +731,10 @@ public sealed partial class NetworksViewModel(
                 MoreAutomationId = moreAutomationIdPrefix + idSuffix,
                 DeleteAutomationId = deleteAutomationIdPrefix + idSuffix,
                 DeleteReasonAutomationId = deleteAutomationIdPrefix + idSuffix + "_Reason",
+                ConnectAutomationId = connectAutomationIdPrefix + idSuffix,
+                ConnectReasonAutomationId = connectAutomationIdPrefix + idSuffix + "_Reason",
+                DisconnectAutomationId = disconnectAutomationIdPrefix + idSuffix,
+                DisconnectReasonAutomationId = disconnectAutomationIdPrefix + idSuffix + "_Reason",
             };
         }).ToArray();
     }

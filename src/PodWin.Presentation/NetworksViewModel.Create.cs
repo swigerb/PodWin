@@ -20,7 +20,11 @@ public sealed partial class NetworksViewModel
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     public partial bool IsOperationRunning { get; set; }
 
-    partial void OnIsOperationRunningChanged(bool value) => NotifyCreateChanged();
+    partial void OnIsOperationRunningChanged(bool value)
+    {
+        operationGate.IsClear = !value;
+        NotifyCreateChanged();
+    }
     partial void OnStateChanged(NetworkInventoryState value) => NotifyCreateChanged();
     partial void OnIsBusyChanged(bool value) => NotifyCreateChanged();
 
@@ -112,6 +116,7 @@ public sealed partial class NetworksViewModel
         DeleteStatus = "";
         Outcome.Dismiss();
         unconfirmedCreate = null;
+        unconfirmedAttachment = null;
 
         NetworkCreatePlan? plan = null;
         if (IsListCurrent && mutationInventory is not null)
