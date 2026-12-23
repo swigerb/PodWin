@@ -1,0 +1,104 @@
+namespace PodWin.Core.Tests;
+
+public sealed class ImageLoadDiskSpaceTests
+{
+    private const long gib = 1024L * 1024 * 1024;
+
+    [Fact]
+    public void TwoVolumesEachNeedTheUnpackedSizeAndTheHeadroom()
+    {
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"D:\", 50 * gib));
+
+        Assert.Collection(space.Volumes,
+            first => Assert.Equal((@"C:\", 12 * gib, 100 * gib), (first.Root, first.NeededBytes, first.FreeBytes)),
+            second => Assert.Equal((@"D:\", 12 * gib, 50 * gib), (second.Root, second.NeededBytes, second.FreeBytes)));
+        Assert.True(space.IsEnough);
+    }
+
+    [Fact]
+    public void OneVolumeNeedsBothCopiesAndTheHeadroomOnce()
+    {
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 100 * gib), new(@"C:\", 100 * gib));
+
+        var volume = Assert.Single(space.Volumes);
+        Assert.Equal((@"C:\", 22 * gib, 100 * gib), (volume.Root, volume.NeededBytes, volume.FreeBytes));
+        Assert.True(space.IsEnough);
+    }
+
+    [Theory]
+    [InlineData(@"C:\", @"c:\")]
+    [InlineData(@"C:\", "C:")]
+    [InlineData(@"\\server\share\", @"\\SERVER\Share")]
+    public void RootsThatDifferOnlyByCaseOrByAClosingBackslashAreOneVolume(string privateRoot, string sessionRoot)
+    {
+        var space = ImageLoadDiskSpace.Calculate(gib, new(privateRoot, 50 * gib), new(sessionRoot, 50 * gib));
+        Assert.Equal(4 * gib, Assert.Single(space.Volumes).NeededBytes);
+    }
+
+    [Theory]
+    [InlineData(@"C:\", @"D:\")]
+    [InlineData(@"C:\", @"\\server\share\")]
+    public void OtherRootsAreOtherVolumes(string privateRoot, string sessionRoot) =>
+        Assert.Equal(2, ImageLoadDiskSpace.Calculate(gib, new(privateRoot, 50 * gib), new(sessionRoot, 50 * gib)).Volumes.Count);
+
+    [Fact]
+    public void WhatIsFreeIsEnoughWhenItIsAsMuchAsNeededAndNotWhenItIsOneByteLess()
+    {
+        var needed = 12 * gib;
+        Assert.True(ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed), new(@"D:\", needed)).IsEnough);
+
+        var short1 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed - 1), new(@"D:\", needed));
+        Assert.False(short1.IsEnough);
+        Assert.Equal(1, short1.Volumes[0].MissingBytes);
+        Assert.Equal(0, short1.Volumes[1].MissingBytes);
+
+        var short2 = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", needed), new(@"D:\", 3 * gib));
+        Assert.False(short2.IsEnough);
+        Assert.Equal(9 * gib, short2.Volumes[1].MissingBytes);
+    }
+
+    [Fact]
+    public void OneVolumeThatIsShortForBothCopiesIsNotEnoughEvenIfItWouldHoldOne()
+    {
+        var space = ImageLoadDiskSpace.Calculate(10 * gib, new(@"C:\", 15 * gib), new(@"C:\", 15 * gib));
+        Assert.False(space.IsEnough);
+        Assert.Equal(7 * gib, Assert.Single(space.Volumes).MissingBytes);
+    }
+
+    [Fact]
+    public void TheSmallerFreeNumberCountsWhenTwoFoldersOnOneVolumeReportDifferentSpace()
+    {
+        // Two readings of one volume at two moments are not the same, and the one with less is the safe one.
+        var space = ImageLoadDiskSpace.Calculate(gib, new(@"C:\", 40 * gib), new(@"C:\", 5 * gib));
+        Assert.Equal(5 * gib, Assert.Single(space.Volumes).FreeBytes);
+    }
+
+    [Fact]
+    public void NothingToUnpackStillNeedsTheHeadroom()
+    {
+        var space = ImageLoadDiskSpace.Calculate(0, new(@"C:\", 3 * gib), new(@"D:\", 2 * gib - 1));
+        Assert.Equal([2 * gib, 2 * gib], space.Volumes.Select(volume => volume.NeededBytes));
+        Assert.False(space.IsEnough);
+        Assert.Equal(1, space.Volumes[1].MissingBytes);
+    }
+
+    [Fact]
+    public void TheLargestImageThatIsAcceptedHasANumberThatFitsAndAnImpossibleOneDoesNotWrap()
+    {
+        // 32 GiB unpacked, as the limit of the reader allows.
+        var limit = ImageLoadDiskSpace.Calculate(32 * gib, new(@"C:\", 1000 * gib), new(@"C:\", 1000 * gib));
+        Assert.Equal(66 * gib, Assert.Single(limit.Volumes).NeededBytes);
+
+        var huge = ImageLoadDiskSpace.Calculate(long.MaxValue, new(@"C:\", long.MaxValue), new(@"C:\", long.MaxValue));
+        Assert.Equal(long.MaxValue, Assert.Single(huge.Volumes).NeededBytes);
+        Assert.False(ImageLoadDiskSpace.Calculate(long.MaxValue, new(@"C:\", 1), new(@"D:\", 1)).IsEnough);
+    }
+
+    [Fact]
+    public void ANegativeSizeOrAnEmptyRootIsAMistakeOfTheCallerAndIsNotCalculated()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => ImageLoadDiskSpace.Calculate(-1, new(@"C:\", gib), new(@"D:\", gib)));
+        Assert.Throws<ArgumentException>(() => ImageLoadDiskSpace.Calculate(1, new("", gib), new(@"D:\", gib)));
+        Assert.Throws<ArgumentException>(() => ImageLoadDiskSpace.Calculate(1, new(@"C:\", gib), new("  ", gib)));
+    }
+}
