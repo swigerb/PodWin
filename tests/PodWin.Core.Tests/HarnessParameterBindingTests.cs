@@ -42,6 +42,7 @@ public sealed class HarnessParameterBindingTests
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
             Case("-OwnedSession", "OwnedSession"),
+            Case("-SessionSwitch", "SessionSwitch"),
             Case("-Events", "Events"),
             Case("-AltF4Close", "AltF4Close"),
             Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
@@ -108,7 +109,10 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ImagePull"),
             Invalid("-ImagePicker -ImagePull"),
             Invalid("-ImagePicker -PseudoLocale"),
-            Invalid("-ContainerRun -Volumes")
+            Invalid("-ContainerRun -Volumes"),
+            Invalid("-SessionSwitch -OwnedSession"),
+            Invalid("-SessionSwitch -EmptyPicker"),
+            Invalid("-SessionSwitch -RetainedReusableClose")
         };
 
         var script = """

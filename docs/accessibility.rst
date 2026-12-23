@@ -85,12 +85,12 @@ containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
 characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
 
-The shell's PodWin-owned session actions use localized accessible names and
+The shell's PodWin session actions use localized accessible names and
 stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
 **Terminate** (Y). The flyout shows only the actions that apply to the current
 state. Create session and Reconnect are shown only when discovery shows a
-baseline-meeting environment, no session is connected, and no owned session is
-held; Check state and Terminate are shown only when an owned session is held.
+baseline-meeting environment, no session is connected, and no PodWin session is
+held; Check state and Terminate are shown only when a PodWin session is held.
 Each shown action is disabled while an operation is in progress. The session-state line
 is a polite live region and includes the exact session name and ID when
 available, as does the separate recovery hint after an unknown outcome. Each
@@ -98,6 +98,17 @@ action opens a default-Cancel dialog naming that target and its effects before
 any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
+
+**Switch to PodWin session** has the same label and accessible name in the
+flyout, on Networks, on Images, and in the Pull dialog. It opens one
+default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
+that closes and the PodWin session. The **Set up PodWin** card keeps a gutter
+beside its scroll bar so that the bar never covers the step's button.
+
+The unavailable bar of the Pull dialog opens together with the dialog, so WinUI
+never says it, and a screen reader reads what has the focus. The bar's accessible
+name is therefore "Pull unavailable." followed by the reason (``SessionSwitch.PullName``,
+no fixed ``x:Uid`` name), and its button gives the reason as help text.
 
 Status lines are announced through one helper, ``controls:LiveText.Announces``.
 A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
@@ -163,11 +174,43 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
+Setting up and switching the PodWin session add no rule of their own. They add
+these rows to the voices above:
+
+==================  ======================  ==============================================  ==============================================
+Line                Voice                   Speaks when                                     Stays silent when
+==================  ======================  ==============================================  ==============================================
+Setup card line     status line             A step that has lasted the pause (one phase     A dialog is open: it waits for the dialog.
+                    (``LiveText``)          per step), a state that only offers something   The step is over within the pause.
+                                            appears, or a **Check again** finishes (its     The notice says the failure.
+                                            phase is the number of the check).              The card is gone.
+Shell notice        result banner           A failure or an unknown result opens it.        Nothing covers it.
+                    (``InfoBarVoice``)      A result that replaces an open one is said
+                                            as a notification.
+Title-bar status    status line             The session status changes while the card       The setup card is on screen: it is the
+                    (peer event)            is not on screen, such as on another page.      status line then. The status shows a new
+                                            A step on its way and a success that has        failure while an operation runs or while
+                                            no notice are said, too.                        the notice is open as a warning or an
+                                                                                            error: the notice says it (``VoiceOrder``).
+==================  ======================  ==============================================  ==============================================
+
+A failure that ends an operation is said by the notice, which opens as a warning or an error,
+and not again by the card or the title bar. The card shows the same failure in its own words,
+and what it shows counts as read (``LiveText.ShowQuietly``), so the last step and a closing
+result never speak together. The title bar sets its new name without raising its event while
+an operation runs, because the notice comes when the operation ends, and while the notice is
+open as a warning or an error. A failure that was already there when the status changed for
+another reason, such as a connection to another session, is not new, so the title bar says
+that change. A failure that the notice does not open for is not covered, so the title bar
+says it. This holds also when a switch fails, because the card is not on screen during a
+switch. A second failed check that finds the same as before is said again by the notice, because the bar stays open and ``InfoBarVoice`` says
+the new result. The card has nothing new then and stays silent.
+
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. Three bars show a result that can change while they are open: the
-result banner, the result of an Agent Sandboxes action and the retained-storage
-notice. Their ``InfoBar`` gets its automation peer when it has loaded
+is not a change. Four bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action, the retained-storage
+notice and the notice of the shell. Their ``InfoBar`` gets its automation peer when it has loaded
 (``InfoBarVoice``), so a result that opens it is read. A result that the page still
 holds when it is visited again is not read again: the bar opens while the page is
 built, and WinUI says that a bar opened when it applies its template if the peer
@@ -254,7 +297,7 @@ dialog-geometry journey (Down arrow moves to the next section; Tab moves into th
 text), which does not prove Narrator or theme rendering.
 An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, Pull image, image pull
-confirmation, owned-session confirmation, container details, container logs,
+confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
 launch-at-sign-in confirmation):
 
