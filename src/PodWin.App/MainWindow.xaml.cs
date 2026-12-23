@@ -172,6 +172,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
+            RunStarterLaunchAsync = RunStarterLaunchAsync,
             LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,
@@ -1271,12 +1272,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         return new(strings, row.Image, target, context, isAvailable, reason, form);
     }
 
-    private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
+    private Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot) =>
+        RunContainerAsync(model, xamlRoot, observe: null);
+
+    // The run of a plain Run and the run of step 2 of Pull & run are the same run. Step 2 passes a decorator for the ports, so its flow
+    // sees the review and the dispatch. The ports themselves are the same for both.
+    private async Task<ContainerRunFlowResult> RunContainerAsync(
+        ContainerRunViewModel model, XamlRoot? xamlRoot, Func<ContainerRunHostPorts, ContainerRunHostPorts>? observe)
     {
         ContainerRunFlowResult? outcome = null;
         await RunOperationAsync(async token =>
         {
-            outcome = await ContainerRunComposition.RunAsync(containerRunFlow, model, new ContainerRunHostPorts(
+            var host = new ContainerRunHostPorts(
                 IsOwnerReady: () => channelCapabilities.SupportsContainerRun &&
                     ownedSession.Lifecycle is { State: SessionState.Running } owner &&
                     owner.Target == model.Target &&
@@ -1293,7 +1300,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     return summary is null
                         ? null
                         : WslcJson.ParseContainerInspect(await connection.ReadInspectJsonAsync(model.Target, summary, t));
-                }), runUi, token);
+                });
+            outcome = await ContainerRunComposition.RunAsync(
+                containerRunFlow, model, observe is null ? host : observe(host), runUi, token);
         });
         return outcome ?? new(ContainerRunFlowStatus.Completed,
             new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),

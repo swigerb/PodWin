@@ -1,0 +1,261 @@
+using System.Text.RegularExpressions;
+
+namespace PodWin.Core.Tests;
+
+// How the window and the Images page hand "Pull & run" to the flow. The flow's own behavior is in StarterLaunchFlowTests; these pin
+// the order and the guards that only the window code can keep, because the flow sees the window only through its ports.
+public sealed class StarterLaunchWiringTests
+{
+    private static string Launch => SourceTree.Read(@"src\PodWin.App\MainWindow.StarterLaunch.cs").ReplaceLineEndings("\n");
+
+    private static string Window => SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs").ReplaceLineEndings("\n");
+
+    private static string Page => SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs").ReplaceLineEndings("\n");
+
+    private static string DialogCode => SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+
+    private static string DialogXaml => SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml").ReplaceLineEndings("\n");
+
+    // The pull is reviewed with Cancel as the default button, the owner is read again after the consent, and the pull starts only then.
+    // Nothing in this step reaches the Run executor, so no container can exist before the second confirmation.
+    [Fact]
+    public void StepOneReviewsThePullWithCancelAsDefaultChecksTheOwnerAgainAndNeverReachesTheRunExecutor()
+    {
+        var body = Body(Launch, "private async Task<StarterPullResult> PullStarterAsync(");
+
+        Assert.Contains("DefaultButton = ContentDialogButton.Close", body, StringComparison.Ordinal);
+        Assert.Contains("Title = model.StarterConfirmationTitle", body, StringComparison.Ordinal);
+        Assert.Contains("model.ConfirmationMessage(request, target, startsRun: true)", body, StringComparison.Ordinal);
+        AssertInOrder(body,
+            "ContentDialogPresenter.ShowAsync(dialog, token)",
+            "ownedSession.Lifecycle is not { State: SessionState.Running } confirmed",
+            "CloseStalePullFailureNotice();",
+            "pullConfirmed();",
+            "model.RunAsync(",
+            "ReadStarterInventoryAsync(");
+        Assert.Contains("continuesOnSuccess: true", body, StringComparison.Ordinal);
+        Assert.Contains("report.Result != OperationResult.Succeeded", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("RunContainerAsync", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerRunComposition", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerRunHostPorts", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContainerRunViewModel", body, StringComparison.Ordinal);
+        Assert.Equal(1, Count(body, "RunOperationAsync("));
+        Assert.Contains("validation: true", body, StringComparison.Ordinal);
+    }
+
+    // The window takes the pulled starter's request from the starter alone, and never the picker's own checkbox for all tags.
+    [Fact]
+    public void StepOnePullsTheExactReferenceOfTheStarterAndNeverAllTags()
+    {
+        var body = Body(Launch, "private async Task<StarterPullResult> PullStarterAsync(");
+
+        Assert.Contains("model.Reference = starter.Starter.PullReference", body, StringComparison.Ordinal);
+        Assert.Contains("new ImagePullRequest(model.Reference);", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("AllTags", body, StringComparison.Ordinal);
+        Assert.Contains("lifecycle.Target != starter.Target", body, StringComparison.Ordinal);
+    }
+
+    // The one list read after the pull runs inside the same operation, so it never waits for the busy flag that it holds, and it is
+    // issued and applied only while the same running environment is connected.
+    [Fact]
+    public void TheListIsReadOnceAfterThePullInsideTheSameOperationAndOnlyForTheSameOwner()
+    {
+        var read = Body(Launch, "private async Task<StarterPullResult> ReadStarterInventoryAsync(");
+
+        Assert.Equal(1, Count(read, "ReadResultInventoryAsync("));
+        Assert.DoesNotContain("RunOperationAsync(", read, StringComparison.Ordinal);
+        Assert.DoesNotContain("RefreshAsync", read, StringComparison.Ordinal);
+        Assert.DoesNotContain("TryReadResultInventoryAsync(", read, StringComparison.Ordinal);
+        Assert.Contains("ReferenceEquals(ownedSession.Lifecycle, confirmed)", read, StringComparison.Ordinal);
+        Assert.Contains("confirmed.State == SessionState.Running", read, StringComparison.Ordinal);
+        Assert.Contains("connectedSession == target", read, StringComparison.Ordinal);
+        Assert.Contains("!closing && !closePending", read, StringComparison.Ordinal);
+        Assert.Contains("ReadResultInventoryAsync(target, SameOwner, token)", read, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheOwnerIsReadyOnlyWhileTheWindowIsOpenTheBuildCanPullAndRunAndTheChosenSessionIsStillTheConnectedOne()
+    {
+        var ready = Expression(Launch, "private bool IsStarterOwnerReady(");
+
+        Assert.Contains("!closing && !closePending", ready, StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.SupportsImagePull", ready, StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.SupportsContainerRun", ready, StringComparison.Ordinal);
+        Assert.Contains("ownedSession.Lifecycle is { State: SessionState.Running } owner", ready, StringComparison.Ordinal);
+        Assert.Contains("owner.Target == target", ready, StringComparison.Ordinal);
+        Assert.Contains("target == connectedSession", ready, StringComparison.Ordinal);
+    }
+
+    // The flow is given the target that the window was connected to when the person chose Pull & run, so a later connection to another
+    // session is a different session as far as the flow is concerned.
+    [Fact]
+    public void TheFlowGetsTheSessionThatWasConnectedWhenThePersonChoseAndTheFormOfTheRowThatThePullMade()
+    {
+        var start = Body(Launch, "private Task<StarterLaunchResult> RunStarterLaunchAsync(");
+        var form = Launch[Launch.IndexOf("private ContainerRunViewModel? CreateStarterRunViewModel(", StringComparison.Ordinal)..];
+
+        Assert.Contains("var target = connectedSession ?? new RuntimeSession(0, \"\")", start, StringComparison.Ordinal);
+        Assert.Contains("IsOwnerReady: () => IsStarterOwnerReady(target)", start, StringComparison.Ordinal);
+        Assert.Contains("flow.RunAsync(starter, target, cancellationToken)", start, StringComparison.Ordinal);
+        Assert.Contains("WaitUntilVisible: page.WaitUntilVisibleAsync", start, StringComparison.Ordinal);
+        Assert.Contains("RunContainer: (model, observe, _) => RunContainerAsync(model, xamlRoot, observe)", start, StringComparison.Ordinal);
+        Assert.Contains("item.Image == image", form, StringComparison.Ordinal);
+        Assert.Contains("CreateContainerRunViewModel(row)", form, StringComparison.Ordinal);
+    }
+
+    // Step 2 is the same run as a plain Run: the same ports, with the flow's decorator on top for its review and its dispatch.
+    [Fact]
+    public void StepTwoIsTheSameRunAsAPlainRunWithTheFlowSeeingItsReviewAndItsDispatch()
+    {
+        var window = Window;
+        var run = Body(window, "private async Task<ContainerRunFlowResult> RunContainerAsync(");
+
+        Assert.Contains("RunContainerAsync(model, xamlRoot, observe: null);", window, StringComparison.Ordinal);
+        Assert.Contains("observe is null ? host : observe(host)", run, StringComparison.Ordinal);
+        Assert.Equal(1, Count(run, "Run: ownedSession.RunContainerAsync,"));
+        Assert.Contains("RunStarterLaunchAsync = RunStarterLaunchAsync,", window, StringComparison.Ordinal);
+        Assert.Equal(1, Count(window, "RunStarterLaunchAsync = RunStarterLaunchAsync,"));
+    }
+
+    // The page starts the flow only for the starter that Pull & run… chose, and never twice at once. It does not reach the Run executor
+    // itself: the flow is the only way from the picker to a Run.
+    [Fact]
+    public void ThePageStartsTheFlowOnlyForAChosenStarterOnceAtATimeAndNeverRunsAContainerItself()
+    {
+        var page = Page;
+        var click = Body(page, "private async void Pull_Click(");
+        var launch = Body(page, "private async Task LaunchStarterAsync(");
+        var form = Body(page, "public async Task<bool> ShowRunFormAsync(");
+
+        AssertInOrder(click, "dialog.StarterToRun is { } starter", "await LaunchStarterAsync(starter)", "await pages.PullImageAsync()");
+        Assert.Contains("picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun", click, StringComparison.Ordinal);
+        Assert.Contains("Interlocked.CompareExchange(ref launchInFlight, 1, 0) != 0", launch, StringComparison.Ordinal);
+        Assert.Contains("Volatile.Write(ref launchInFlight, 0)", launch, StringComparison.Ordinal);
+        AssertInOrder(launch,
+            "pages.RunStarterLaunchAsync(starter, this, XamlRoot, pages.AppLifetimeToken)",
+            "StarterLaunchPresenter.PresentAsync(");
+        Assert.Contains("catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)", launch, StringComparison.Ordinal);
+        foreach (var part in new[] { click, launch, form })
+            Assert.DoesNotContain("RunContainerAsync", part, StringComparison.Ordinal);
+        Assert.Contains("dialog?.Accepted == true", form, StringComparison.Ordinal);
+    }
+
+    // A dialog never opens over another page: a person who leaves the Images page during the pull finds step 2 when they come back.
+    [Fact]
+    public void StepTwoWaitsForTheImagesPageToBeOnScreenAndEndsWithTheLifetimeOfTheApp()
+    {
+        var page = Page;
+        var shown = Body(page, "protected override void OnNavigatedTo(");
+        var left = Body(page, "protected override void OnNavigatedFrom(");
+        var wait = Body(page, "public Task WaitUntilVisibleAsync(");
+        var mark = Body(page, "private void MarkShown()");
+
+        Assert.Contains("MarkShown();", shown, StringComparison.Ordinal);
+        Assert.Contains("isShown = false;", left, StringComparison.Ordinal);
+        Assert.Contains("if (isShown)", wait, StringComparison.Ordinal);
+        Assert.Contains("WaitAsync(cancellationToken)", wait, StringComparison.Ordinal);
+        Assert.Contains("TaskCreationOptions.RunContinuationsAsynchronously", wait, StringComparison.Ordinal);
+        Assert.Contains("isShown = true;", mark, StringComparison.Ordinal);
+        Assert.Contains("shownAgain?.TrySetResult();", mark, StringComparison.Ordinal);
+    }
+
+    // What the dialog offers: Pull & run… is its first button only for a starter that keeps running, Pull only… is the second, and the
+    // review that has no second step never carries a starter. Both buttons wrap their text, so no label is cut off.
+    [Fact]
+    public void ThePickerPassesAStarterOnlyFromPullAndRunAndBothReviewButtonsWrapTheirText()
+    {
+        var code = DialogCode;
+        var primary = Body(code, "private void Dialog_PrimaryButtonClick(");
+        var secondary = Body(code, "private void Dialog_SecondaryButtonClick(");
+        var buttons = Body(code, "private void ApplyActionButtons()");
+        var xaml = DialogXaml;
+
+        Assert.Contains("StarterToRun = Accepted ? Picker.ServiceStarter : null;", primary, StringComparison.Ordinal);
+        Assert.Contains("StarterToRun = null;", secondary, StringComparison.Ordinal);
+        Assert.DoesNotContain("ServiceStarter", secondary, StringComparison.Ordinal);
+        Assert.Contains("Picker.CanAccept(ViewModel.CheckDraft())", secondary, StringComparison.Ordinal);
+        Assert.Contains("args.Cancel = !Accepted;", secondary, StringComparison.Ordinal);
+        Assert.Contains("var runs = ViewModel.HasRunningOwner && Picker.CanPullAndRun;", buttons, StringComparison.Ordinal);
+        Assert.Contains("runs ? \"ImagePullAndRun\" : \"ImagePullStart\"", buttons, StringComparison.Ordinal);
+        Assert.Contains("SetAutomationId(secondary, \"ImagePullStart\")", buttons, StringComparison.Ordinal);
+        Assert.Contains("IsSecondaryButtonEnabled=\"{x:Bind Picker.CanReview, Mode=OneWay}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("SecondaryButtonClick=\"Dialog_SecondaryButtonClick\"", xaml, StringComparison.Ordinal);
+        Assert.Equal(2, Count(xaml, "<Setter Property=\"ContentTemplate\" Value=\"{StaticResource PodWinWrappedButtonContentTemplate}\" />"));
+        Assert.Contains("<ContentDialog.PrimaryButtonStyle>", xaml, StringComparison.Ordinal);
+        Assert.Contains("<ContentDialog.SecondaryButtonStyle>", xaml, StringComparison.Ordinal);
+    }
+
+    // A row of buttons that wraps is higher than the one line that the dialog's allowance counts, so the body is fitted again after a
+    // layout pass changed it, and it gives up exactly what the row takes beyond Cancel's line.
+    [Fact]
+    public void TheDialogFitsItsBodyToTheRowOfButtonsThatWrapAndFitsAgainWhenTheRowChanges()
+    {
+        var code = DialogCode;
+        var fit = Body(code, "internal void FitToWindow()");
+        var extra = Body(code, "private double ButtonRowExtra()");
+
+        Assert.Contains("DialogBodyLayout.Fit(", fit, StringComparison.Ordinal);
+        Assert.Contains("ButtonRowExtra()", fit, StringComparison.Ordinal);
+        Assert.Contains("GetTemplateChild(\"CloseButton\")", extra, StringComparison.Ordinal);
+        Assert.Contains("\"PrimaryButton\", \"SecondaryButton\"", extra, StringComparison.Ordinal);
+        Assert.Contains("highest - close.DesiredSize.Height", extra, StringComparison.Ordinal);
+        Assert.Contains("GetTemplateChild(\"CommandSpace\")", code, StringComparison.Ordinal);
+        Assert.Contains("row.SizeChanged += ButtonRow_SizeChanged", code, StringComparison.Ordinal);
+        Assert.Contains("buttonRow.SizeChanged -= ButtonRow_SizeChanged", code, StringComparison.Ordinal);
+    }
+
+    // The banner comes after the dialog of the run, so one of them speaks at a time, and it is the only banner of a launch.
+    [Fact]
+    public void ALaunchShowsTheResultOfTheRunInItsDialogFirstAndThenOneBanner()
+    {
+        var presenter = SourceTree.Read(@"src\PodWin.App\StarterLaunchPresenter.cs").ReplaceLineEndings("\n");
+
+        AssertInOrder(presenter,
+            "ContainerRunResultDialog.PresentAsync(",
+            "StarterLaunchOutcome.For(pages.Strings, result)",
+            "images.Outcome.Show(banner.Report, result.Target, banner.Refresh)");
+        Assert.Equal(1, Count(presenter, "Outcome.Show("));
+        Assert.Equal(2, Count(presenter, "pages.AppLifetimeToken.IsCancellationRequested"));
+    }
+
+    private static void AssertInOrder(string text, params string[] parts)
+    {
+        var position = -1;
+        foreach (var part in parts)
+        {
+            var found = text.IndexOf(part, StringComparison.Ordinal);
+            Assert.True(found >= 0, $"Missing: {part}");
+            Assert.True(found > position, $"Out of order: {part}");
+            position = found;
+        }
+    }
+
+    private static int Count(string text, string part) => Regex.Count(text, Regex.Escape(part));
+
+    // The text of a member with an expression body, from its signature to the semicolon that ends it.
+    private static string Expression(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        var end = source.IndexOf(";\n", start, StringComparison.Ordinal);
+        Assert.True(end > start, signature);
+        return source[start..end];
+    }
+
+    // The block that follows a signature, from its first brace to the brace that closes it.
+    private static string Body(string source, string signature)
+    {
+        var start = source.IndexOf(signature, StringComparison.Ordinal);
+        Assert.True(start >= 0, signature);
+        var open = source.IndexOf('{', start);
+        var depth = 0;
+        for (var index = open; index < source.Length; index++)
+        {
+            if (source[index] == '{')
+                depth++;
+            else if (source[index] == '}' && --depth == 0)
+                return source[open..(index + 1)];
+        }
+        throw new InvalidOperationException($"No end of the block that follows {signature}.");
+    }
+}

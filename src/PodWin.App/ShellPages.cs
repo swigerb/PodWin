@@ -2,6 +2,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using PodWin.Core;
+using PodWin.Core.Catalog;
 using PodWin.Presentation;
 
 namespace PodWin.App;
@@ -32,6 +33,9 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
         TagImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ContainerRunViewModel> CreateContainerRunViewModel { get; init; } = null!;
     internal Func<ContainerRunViewModel, XamlRoot?, Task<ContainerRunFlowResult>> RunContainerAsync { get; init; } = null!;
+    // Pull & run: the page that shows the dialogs, the root they open on, and the lifetime of the app. The flow is the window's.
+    internal Func<StarterImageItem, IStarterLaunchPage, XamlRoot?, CancellationToken, Task<StarterLaunchResult>>
+        RunStarterLaunchAsync { get; init; } = null!;
     internal Func<Uri, CancellationToken, Task<PortLinkLaunchResult>> LaunchPortLinkAsync { get; init; } = null!;
     internal Func<ImageListItem?, XamlRoot?, Task> MutateImagesAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;
