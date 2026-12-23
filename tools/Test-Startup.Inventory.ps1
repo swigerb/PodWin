@@ -425,7 +425,8 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '^1 container · 1 image · Read (?<Time>.+)$'
     }
     elseif ($Scenario -eq 'Owned') {
-        '^1 container · 0 images · Read (?<Time>.+)$'
+        # The container list of the owned session launch: smoke-endpoint and the seven containers of the Connect journey.
+        '^8 containers · 0 images · Read (?<Time>.+)$'
     }
     else {
         throw "Unknown footer snapshot scenario '$Scenario'."
@@ -437,7 +438,7 @@ function Assert-FooterSnapshotText([string] $Scenario) {
         '1 container · 1 image · Read …'
     }
     else {
-        '0 containers · 0 images · Read …'
+        '8 containers · 0 images · Read …'
     }
 
     $element = By-Id 'SnapshotText'
