@@ -112,7 +112,11 @@ public sealed class ImagePickerRealFilesTests : IDisposable
 
         Assert.Equal(ImageShortListsNotice.Damaged, keeper.Notice);
         Assert.False(keeper.CanSave);
+        // Nothing that the person does changes the lists while the file can't be used, in memory or on disk.
+        Assert.Empty(keeper.Lists.Pinned);
+        Assert.Empty(keeper.Lists.Recent);
         Assert.False(keeper.Lists.IsLookupAllowed(quay));
+        Assert.False(keeper.Lists.IsLookupAllowed(LookupHosts.DockerHub));
         Assert.Equal(damaged, await File.ReadAllBytesAsync(ListPath));
 
         await keeper.StartNewListAsync(CancellationToken.None);

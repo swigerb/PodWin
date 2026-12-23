@@ -536,12 +536,30 @@ public sealed class ImagePickerViewModelTests
         Assert.True(fixture.Picker.HasListsNotice);
         Assert.Empty(fixture.Store.Saved);
 
-        await fixture.Picker.StartNewListAsync();
+        Assert.True(await fixture.Picker.StartNewListAsync());
 
         Assert.Equal("", fixture.Picker.ListsNotice);
         Assert.False(fixture.Picker.CanStartNewList);
         Assert.Equal(1, fixture.Store.NewLists);
         Assert.True(fixture.Row("nginx-alpine").CanPin);
+    }
+
+    [Fact]
+    public async Task AFailedStartOfANewListSaysSoKeepsTheButtonAndTheDialogDoesNotSayThatItStarted()
+    {
+        var fixture = await PickerFixture.OpenAsync(lists: new(ImageShortLists.Empty, ImageShortListsLoadNotice.Damaged, CanSave: false));
+        fixture.Store.NewListFailure = new IOException();
+
+        Assert.False(await fixture.Picker.StartNewListAsync());
+
+        Assert.Equal("PodWin couldn't start a new list. Try again.", fixture.Picker.ListsNotice);
+        Assert.True(fixture.Picker.CanStartNewList);
+        Assert.False(fixture.Row("nginx-alpine").CanPin);
+
+        // Trying again, with a file that can be replaced now, works.
+        fixture.Store.NewListFailure = null;
+        Assert.True(await fixture.Picker.StartNewListAsync());
+        Assert.Equal("", fixture.Picker.ListsNotice);
     }
 
     [Fact]
