@@ -115,8 +115,12 @@ access policy.** PodWin refuses to open or create session data at that path. It 
 **Repair access** when the path is one of its own private folders. Select **Repair
 access**, review the exact path and the signed-in account, and confirm the change. PodWin
 removes inherited permissions and gives only that Windows account full control. It does not
-delete, move, or create a file, and it does not start a session. If the folder belongs to
-another account or is a link, rename or delete it in File Explorer and then choose Retry.
+delete, move, or create a file, and it does not start a session. If a folder belongs to
+another account or is a link, PodWin can't repair it. Rename the folder in File Explorer, for
+example by adding ``.old`` to its name, and then choose **Retry**. PodWin starts with a new
+private folder, and your data stays in the renamed one. Don't delete the renamed folder: it
+can hold your session or sandbox disks. If Windows won't let you rename it, ask the PC's
+administrator.
 
 Repair access by hand only if PodWin can't do it. The message can name
 ``%USERPROFILE%\.podwin``, ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``, its
@@ -140,8 +144,8 @@ folder. To repair only the file or folder the message names:
 5. Apply the change and reopen PodWin. Do not add **Everyone**, **Users**, or
    broader access.
 
-Do not delete or replace an ownership record or a VHDX to repair access. If another account
-or process owns the data at that path, stop and ask the PC's administrator.
+Do not delete, rename, or replace an ownership record or a VHDX to repair access. If another
+account or process owns one of them, stop and ask the PC's administrator.
 
 Sessions
 --------

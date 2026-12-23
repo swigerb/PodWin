@@ -272,13 +272,13 @@
     <value>Le dossier de stockage a un propriétaire différent</value>
   </data>
   <data name="SessionStorageRepairOwnerMessage" xml:space="preserve">
-    <value>{0} appartient à {1}. Renommez ou supprimez le dossier dans l'Explorateur de fichiers, puis choisissez Réessayer. PodWin ne l'a pas modifié ni supprimé.</value>
+    <value>{0} appartient à {1}. Renommez le dossier dans l'Explorateur de fichiers, puis choisissez Réessayer. PodWin ne l'a pas modifié ni supprimé.</value>
   </data>
   <data name="SessionStorageRepairReparseMessage" xml:space="preserve">
-    <value>{0} est un lien ou un point d'analyse, donc PodWin ne peut pas le réparer. Renommez ou supprimez le lien dans l'Explorateur de fichiers, puis choisissez Réessayer.</value>
+    <value>{0} est un lien ou un point d'analyse, donc PodWin ne peut pas le réparer. Renommez le lien dans l'Explorateur de fichiers, puis choisissez Réessayer.</value>
   </data>
   <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve">
-    <value>{0} n'est pas un répertoire. Renommez ou supprimez cet élément dans l'Explorateur de fichiers, puis choisissez Réessayer.</value>
+    <value>{0} n'est pas un répertoire. Renommez cet élément dans l'Explorateur de fichiers, puis choisissez Réessayer.</value>
   </data>
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve">
     <value>PodWin ne réparera pas {0} car il ne s'agit pas d'un chemin de stockage privé approuvé. PodWin ne l'a pas modifié.</value>

@@ -456,8 +456,9 @@ For manual fallback and for the complete permission-repair steps, follow the
 `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ section in the user
 guide. The path in PodWin's message tells you which file or folder to repair. If another account
-owns the folder or it is a link, rename or delete it in File Explorer and then
-choose Retry.
+owns a folder or it is a link, rename the folder in File Explorer, for example by adding ``.old``
+to its name, and then choose **Retry**. Don't delete the renamed folder: it can hold your session
+or sandbox disks. If Windows won't let you rename it, ask the PC's administrator.
 
 Recovering PodWin never requires deleting environment disks, running
 ``wsl --shutdown`` or changing WSL configuration. PodWin settings and logs are

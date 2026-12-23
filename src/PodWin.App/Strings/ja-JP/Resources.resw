@@ -271,13 +271,13 @@
     <value>ストレージ フォルダーの所有者が異なります</value>
   </data>
   <data name="SessionStorageRepairOwnerMessage" xml:space="preserve">
-    <value>{0} の所有者は {1} です。エクスプローラーでフォルダーの名前を変更するか削除してから、[再試行] を選択してください。PodWin はフォルダーの変更も削除も行っていません。</value>
+    <value>{0} の所有者は {1} です。エクスプローラーでフォルダーの名前を変更してから、[再試行] を選択してください。PodWin はフォルダーの変更も削除も行っていません。</value>
   </data>
   <data name="SessionStorageRepairReparseMessage" xml:space="preserve">
-    <value>{0} はリンクまたは再解析ポイントのため、PodWin では修復できません。エクスプローラーでリンクの名前を変更するか削除してから、[再試行] を選択してください。</value>
+    <value>{0} はリンクまたは再解析ポイントのため、PodWin では修復できません。エクスプローラーでリンクの名前を変更してから、[再試行] を選択してください。</value>
   </data>
   <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve">
-    <value>{0} はディレクトリではありません。エクスプローラーでこの項目の名前を変更するか削除してから、[再試行] を選択してください。</value>
+    <value>{0} はディレクトリではありません。エクスプローラーでこの項目の名前を変更してから、[再試行] を選択してください。</value>
   </data>
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve">
     <value>{0} は承認済みのプライベート ストレージ パスではないため、PodWin では修復しません。PodWin はこのパスを変更していません。</value>

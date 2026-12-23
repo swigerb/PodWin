@@ -272,13 +272,13 @@
     <value>La carpeta de almacenamiento tiene un propietario diferente</value>
   </data>
   <data name="SessionStorageRepairOwnerMessage" xml:space="preserve">
-    <value>{0} es propiedad de {1}. Cambie el nombre de la carpeta o elimínela en el Explorador de archivos y, a continuación, elija Reintentar. PodWin no la cambió ni la eliminó.</value>
+    <value>{0} es propiedad de {1}. Cambie el nombre de la carpeta en el Explorador de archivos y, a continuación, elija Reintentar. PodWin no la cambió ni la eliminó.</value>
   </data>
   <data name="SessionStorageRepairReparseMessage" xml:space="preserve">
-    <value>{0} es un vínculo o un punto de reanálisis, por lo que PodWin no puede repararlo. Cambie el nombre del vínculo o elimínelo en el Explorador de archivos y, a continuación, elija Reintentar.</value>
+    <value>{0} es un vínculo o un punto de reanálisis, por lo que PodWin no puede repararlo. Cambie el nombre del vínculo en el Explorador de archivos y, a continuación, elija Reintentar.</value>
   </data>
   <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve">
-    <value>{0} no es un directorio. Cambie el nombre de ese elemento o quítelo en el Explorador de archivos y, a continuación, elija Reintentar.</value>
+    <value>{0} no es un directorio. Cambie el nombre de ese elemento en el Explorador de archivos y, a continuación, elija Reintentar.</value>
   </data>
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve">
     <value>PodWin no reparará {0} porque no es una ruta de almacenamiento privado aprobada. PodWin no la cambió.</value>

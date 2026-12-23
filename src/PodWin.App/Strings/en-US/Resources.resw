@@ -91,9 +91,9 @@
   <data name="SessionStorageRepairSucceededMessage" xml:space="preserve"><value>Private storage access is ready. You can now choose Create session or Reconnect. PodWin did not start a session.</value></data>
   <data name="SessionStorageRepairFailedTitle" xml:space="preserve"><value>Storage access was not repaired</value></data>
   <data name="SessionStorageRepairOwnerTitle" xml:space="preserve"><value>The storage folder has a different owner</value></data>
-  <data name="SessionStorageRepairOwnerMessage" xml:space="preserve"><value>{0} is owned by {1}. Rename or delete the folder in File Explorer, then choose Retry. PodWin did not change or delete it.</value></data>
-  <data name="SessionStorageRepairReparseMessage" xml:space="preserve"><value>{0} is a link or reparse point, so PodWin cannot repair it. Rename or delete the link in File Explorer, then choose Retry.</value></data>
-  <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve"><value>{0} is not a directory. Rename or remove that item in File Explorer, then choose Retry.</value></data>
+  <data name="SessionStorageRepairOwnerMessage" xml:space="preserve"><value>{0} is owned by {1}. Rename the folder in File Explorer, then choose Retry. PodWin did not change or delete it.</value></data>
+  <data name="SessionStorageRepairReparseMessage" xml:space="preserve"><value>{0} is a link or reparse point, so PodWin cannot repair it. Rename the link in File Explorer, then choose Retry.</value></data>
+  <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve"><value>{0} is not a directory. Rename that item in File Explorer, then choose Retry.</value></data>
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve"><value>PodWin will not repair {0} because it is not an approved private storage path. PodWin did not change it.</value></data>
   <data name="SessionStorageRepairMissingMessage" xml:space="preserve"><value>{0} is no longer present. Choose the session action again so PodWin can continue.</value></data>
   <data name="SessionStorageRepairFailedMessage" xml:space="preserve"><value>PodWin could not repair {0}. The folder was not deleted. Open the user guide for manual steps.</value></data>

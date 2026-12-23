@@ -272,13 +272,13 @@
     <value>Der Speicherordner hat einen anderen Besitzer</value>
   </data>
   <data name="SessionStorageRepairOwnerMessage" xml:space="preserve">
-    <value>{0} gehört {1}. Benennen oder löschen Sie den Ordner im Datei-Explorer, und wählen Sie dann „Erneut versuchen“. PodWin hat ihn weder geändert noch gelöscht.</value>
+    <value>{0} gehört {1}. Benennen Sie den Ordner im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“. PodWin hat ihn weder geändert noch gelöscht.</value>
   </data>
   <data name="SessionStorageRepairReparseMessage" xml:space="preserve">
-    <value>{0} ist eine Verknüpfung oder ein Analysepunkt. PodWin kann ihn daher nicht reparieren. Benennen oder löschen Sie die Verknüpfung im Datei-Explorer, und wählen Sie dann „Erneut versuchen“.</value>
+    <value>{0} ist eine Verknüpfung oder ein Analysepunkt. PodWin kann ihn daher nicht reparieren. Benennen Sie die Verknüpfung im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.</value>
   </data>
   <data name="SessionStorageRepairNotDirectoryMessage" xml:space="preserve">
-    <value>{0} ist kein Verzeichnis. Benennen oder entfernen Sie dieses Element im Datei-Explorer, und wählen Sie dann „Erneut versuchen“.</value>
+    <value>{0} ist kein Verzeichnis. Benennen Sie dieses Element im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.</value>
   </data>
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve">
     <value>PodWin repariert nicht {0}, da es sich nicht um einen genehmigten privaten Speicherpfad handelt. PodWin hat es nicht geändert.</value>

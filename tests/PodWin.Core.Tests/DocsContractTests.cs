@@ -478,6 +478,73 @@ public sealed class DocsContractTests
             AssertOrdered(procedures[name], "Restart Windows", "still listed after the restart", "remove only the");
     }
 
+    // PodWin shows these messages when it cannot verify a folder. The folder can hold the person's session or sandbox
+    // disks, so the advice is to rename it, which keeps every file. Windows refuses a rename while a disk is in use.
+    [Fact]
+    public void FolderRepairAdviceSaysRenameAndNeverDelete()
+    {
+        string[] keys =
+        [
+            "SessionStorageRepairOwnerMessage", "SessionStorageRepairReparseMessage", "SessionStorageRepairNotDirectoryMessage"
+        ];
+        var advice = new Dictionary<string, string[]>
+        {
+            ["en-US"] =
+            [
+                "Rename the folder in File Explorer, then choose Retry.",
+                "Rename the link in File Explorer, then choose Retry.",
+                "Rename that item in File Explorer, then choose Retry."
+            ],
+            ["de-DE"] =
+            [
+                "Benennen Sie den Ordner im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.",
+                "Benennen Sie die Verknüpfung im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“.",
+                "Benennen Sie dieses Element im Datei-Explorer um, und wählen Sie dann „Erneut versuchen“."
+            ],
+            ["es-ES"] =
+            [
+                "Cambie el nombre de la carpeta en el Explorador de archivos y, a continuación, elija Reintentar.",
+                "Cambie el nombre del vínculo en el Explorador de archivos y, a continuación, elija Reintentar.",
+                "Cambie el nombre de ese elemento en el Explorador de archivos y, a continuación, elija Reintentar."
+            ],
+            ["fr-FR"] =
+            [
+                "Renommez le dossier dans l'Explorateur de fichiers, puis choisissez Réessayer.",
+                "Renommez le lien dans l'Explorateur de fichiers, puis choisissez Réessayer.",
+                "Renommez cet élément dans l'Explorateur de fichiers, puis choisissez Réessayer."
+            ],
+            ["ja-JP"] =
+            [
+                "エクスプローラーでフォルダーの名前を変更してから、[再試行] を選択してください。",
+                "エクスプローラーでリンクの名前を変更してから、[再試行] を選択してください。",
+                "エクスプローラーでこの項目の名前を変更してから、[再試行] を選択してください。"
+            ],
+        };
+        foreach (var (locale, sentences) in advice)
+        {
+            var values = XDocument.Parse(Read("src", "PodWin.App", "Strings", locale, "Resources.resw")).Root!
+                .Elements("data").ToDictionary(e => (string)e.Attribute("name")!, e => (string)e.Element("value")!);
+            for (var index = 0; index < keys.Length; index++)
+                Assert.True(values[keys[index]].Contains(sentences[index], StringComparison.Ordinal),
+                    $"{locale} {keys[index]} must tell people to rename it and nothing else: {values[keys[index]]}");
+        }
+
+        foreach (var (name, text) in new[]
+                 {
+                     ("The user guide", Flat(Read("docs", "user-guide.rst"))),
+                     ("Troubleshooting", Flat(Read("docs", "troubleshooting.rst")))
+                 })
+        {
+            Assert.DoesNotMatch(@"(?i)rename or (?:delete|remove)", text);
+            Assert.True(text.Contains("rename the folder in File Explorer, for example by adding ``.old`` to its name",
+                StringComparison.OrdinalIgnoreCase), $"{name} must say how to rename the folder.");
+            Assert.True(text.Contains("Don't delete the renamed folder", StringComparison.Ordinal),
+                $"{name} must say not to delete the renamed folder.");
+            Assert.True(text.Contains("won't let you rename it, ask the PC's administrator", StringComparison.Ordinal),
+                $"{name} must say what to do when Windows refuses the rename.");
+        }
+    }
+
     [Fact]
     public void AboutTextDoesNotRelistAgentSandboxesAsUnavailable()
     {
@@ -593,7 +660,7 @@ public sealed class DocsContractTests
             "remove every **Deny** entry",
             "The validator rejects",
             "signed-in Windows account **Full control**",
-            "Do not delete or replace an ownership record or a VHDX to repair access.");
+            "Do not delete, rename, or replace an ownership record or a VHDX to repair access.");
         Assert.Contains(
             "Leave **Replace all child object permission entries with inheritable permission entries from this object** cleared.",
             guide,
