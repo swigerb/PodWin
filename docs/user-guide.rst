@@ -602,7 +602,7 @@ keyboard-accessible sections:
   **Resources** contains **podwin.app**, **Privacy and support**, **Report a problem**,
   and the **Microsoft Store** link. **Legal** contains **License**,
   **Attribution**, and **Third-party notices**, which open bundled legal texts through
-  Windows. **Release notes** is a collapsed expander with runtime activation, update,
+  Windows. **Release notes** is a collapsed expander with runtime activation,
   privacy, and compatibility notes (**Settings > About PodWin > Release notes**). Its
   **Compose files** note says that PodWin does not load or run Compose files and is not
   a Docker Engine client.

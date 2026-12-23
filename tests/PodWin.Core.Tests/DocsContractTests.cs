@@ -2942,7 +2942,7 @@ public sealed class DocsContractTests
             "owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later", about);
         Assert.Contains("On build 26300 and later, installed runtimes 3.0.3 or later work for those routes", about);
         Assert.Contains("network reads only while that exact owned session is confirmed Running", runbook);
-        Assert.Contains("after that channel-owned session is confirmed Running", about);
+        Assert.Contains("after that session is confirmed Running", about);
         Assert.Contains("The Store package requires Windows 11 24H2 (build 26100) or later on x64 or ARM64 PCs", architecture);
         Assert.Contains("PodWin runs on x64 and ARM64. Hands-on verification covers x64 and one ARM64 device", architecture);
         Assert.Contains("Newer Windows builds run with an informational notice", architecture);
