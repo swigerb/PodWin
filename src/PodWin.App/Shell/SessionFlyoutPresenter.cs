@@ -57,6 +57,7 @@ internal sealed record SessionFlyoutCallbacks(
     Action ClearConnection,
     Action CloseConnectionForSwitch,
     Action<SessionSwitchResult> ReportSwitch,
+    Action<bool> SwitchingChanged,
     Action ShowDisconnectedSelectionNotice,
     Func<Task> DiscoverAsync,
     Func<Func<CancellationToken, Task>, Task> RunOperationAsync,
@@ -432,6 +433,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             }
             finally
             {
+                // The pages wait only while the switch really runs, whatever way it ends.
+                callbacks.SwitchingChanged(false);
                 // Step 3 ends here, whatever happened to the connection.
                 if (sessionFlow.SetupStep == SessionSetupStep.Reading)
                     sessionFlow.EndReadingLists(failed: result?.Outcome == SessionSwitchOutcome.FailedAfterClose);
@@ -451,29 +454,23 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         public SessionSwitchPlan CurrentPlan() =>
             presenter.latestInput is { } input ? SessionSwitchPlanner.For(input) : SessionSwitchPlan.None;
 
+        public string? WhyCreateIsRefused() =>
+            presenter.sessionFlow.RefuseUnqualifiedCreate() is not null ? presenter.sessionFlow.StatusText : null;
+
         public Task<SessionCreationRequest?> ChooseSettingsAsync(CancellationToken cancellationToken) =>
             presenter.ConfigureOwnedSessionAsync();
 
         public SessionSwitchReview Describe(
-            SessionSwitchPlan plan, RuntimeSession connection, SessionCreationRequest? chosen)
-        {
-            var held = presenter.sessionFlow.Target;
-            var kept = plan == SessionSwitchPlan.Reopen
-                ? RetainedSessionRequestResolver.Resolve(
-                    presenter.sessionStorage, presenter.settings, presenter.requestDefaults.LegacyRequest)
-                : null;
-            return new(
+            SessionSwitchPlan plan, RuntimeSession connection, SessionCreationRequest? chosen) =>
+            SessionSwitchRules.Review(
                 plan,
                 connection,
-                plan switch
-                {
-                    SessionSwitchPlan.Create => chosen!.Name,
-                    SessionSwitchPlan.Reopen => kept!.Name,
-                    _ => held!.Name
-                },
-                plan is SessionSwitchPlan.Check or SessionSwitchPlan.UseRunning ? held : null,
-                plan == SessionSwitchPlan.Create ? chosen : kept);
-        }
+                chosen,
+                plan == SessionSwitchPlan.Reopen
+                    ? RetainedSessionRequestResolver.Resolve(
+                        presenter.sessionStorage, presenter.settings, presenter.requestDefaults.LegacyRequest)
+                    : null,
+                presenter.sessionFlow.Target);
 
         public async Task<bool> ReviewAsync(SessionSwitchReview review, CancellationToken cancellationToken)
         {
@@ -486,8 +483,12 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         }
 
         public Task<RuntimeSession> PrepareAsync(
-            SessionSwitchPlan plan, SessionCreationRequest? chosen, CancellationToken cancellationToken) =>
-            presenter.PrepareSwitchTargetAsync(plan, chosen, cancellationToken);
+            SessionSwitchPlan plan, SessionCreationRequest? settings, CancellationToken cancellationToken)
+        {
+            // From here on the person has agreed, and the pages that need the PodWin session wait for the result.
+            presenter.callbacks.SwitchingChanged(true);
+            return presenter.PrepareSwitchTargetAsync(plan, settings, cancellationToken);
+        }
 
         public void CloseConnection(RuntimeSession connection)
         {
@@ -505,10 +506,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         }
     }
 
-    // The review already covered the exact session and its settings, so the flow's own dialogs answer yes at once.
-    // The flow still proves that the session runs before the current connection closes.
+    // The review already covered the exact session and its settings, so the flow's own dialogs answer yes at once, and
+    // the settings are exactly the ones that the review showed. The flow still proves that the session runs before the
+    // current connection closes.
     private async Task<RuntimeSession> PrepareSwitchTargetAsync(
-        SessionSwitchPlan plan, SessionCreationRequest? chosen, CancellationToken cancellationToken)
+        SessionSwitchPlan plan, SessionCreationRequest? reviewed, CancellationToken cancellationToken)
     {
         static Task<bool> Reviewed(SessionLaunchConfirmation confirmation, CancellationToken token) =>
             Task.FromResult(true);
@@ -516,7 +518,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         switch (plan)
         {
             case SessionSwitchPlan.Create:
-                var request = chosen ?? throw new InvalidOperationException();
+                var request = reviewed ?? throw new InvalidOperationException();
                 if (sessionFlow.RefuseUnqualifiedCreate() is not null)
                     throw new SessionSwitchPrepareException(sessionFlow.StatusText);
                 sessionFlow.AuthorizeConsolidatedConnect();
@@ -528,8 +530,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             case SessionSwitchPlan.Reopen:
                 sessionFlow.AuthorizeConsolidatedConnect();
                 await sessionFlow.ReconnectAsync(
-                    RetainedSessionRequestResolver.Resolve(sessionStorage, settings, requestDefaults.LegacyRequest),
-                    Reviewed, cancellationToken);
+                    reviewed ?? throw new InvalidOperationException(), Reviewed, cancellationToken);
                 break;
             case SessionSwitchPlan.Check:
                 sessionFlow.AuthorizeConsolidatedConnect();
@@ -537,11 +538,10 @@ internal sealed class SessionFlyoutPresenter : IDisposable
                 break;
         }
 
-        return sessionFlow.Target is { } target && sessionFlow.State == SessionState.Running &&
-            (plan == SessionSwitchPlan.UseRunning ||
+        return SessionSwitchRules.ProvenTarget(
+                plan, sessionFlow.Target, sessionFlow.State,
                 sessionFlow.FlowState is SessionLaunchFlowState.ReadyForObservation or SessionLaunchFlowState.Running)
-            ? target
-            : throw new SessionSwitchPrepareException(sessionFlow.StatusText);
+            ?? throw new SessionSwitchPrepareException(sessionFlow.StatusText);
     }
 
     private async void TerminateOwnedSession_Click(object sender, RoutedEventArgs e) =>

@@ -1205,7 +1205,7 @@ Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und extern
 Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden.</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
-    <value>Die PodWin-Sitzung läuft bereits. PodWin liest ihr Inventar aus Containern, Images und Volumes. Das belegt etwas CPU und Arbeitsspeicher.</value>
+    <value>Die PodWin-Sitzung läuft bereits. PodWin liest ihr Inventar aus Containern, Images und Volumes. WSLc kann seine VM starten und Systemressourcen verbrauchen. Es werden keine Container erstellt, gestartet, gestoppt oder entfernt.</value>
   </data>
   <data name="SessionSwitchFieldConnection" xml:space="preserve">
     <value>Verbindung, die geschlossen wird</value>
@@ -1224,6 +1224,24 @@ Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden
   </data>
   <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
     <value>{0} Sie sind weiterhin mit {1} verbunden.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve">
+    <value>{0} PodWin ist jetzt mit keiner Sitzung verbunden.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve">
+    <value>{0} PodWin ist jetzt mit {1} verbunden.</value>
+  </data>
+  <data name="SessionSwitchConnectionChanged" xml:space="preserve">
+    <value>Die Verbindung hat sich geändert, während PodWin die PodWin-Sitzung vorbereitet hat. PodWin hat deshalb nicht gewechselt.</value>
+  </data>
+  <data name="SessionSwitchStoppedTitle" xml:space="preserve">
+    <value>Es wurde nichts gewechselt</value>
+  </data>
+  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve">
+    <value>Der Wechsel zur PodWin-Sitzung ist gerade nicht möglich, deshalb hat PodWin nichts geändert. Öffnen Sie die Sitzungssteuerelemente in der Titelleiste, um zu sehen, wie es weitergeht.</value>
+  </data>
+  <data name="SessionSwitchChangedMessage" xml:space="preserve">
+    <value>Die Verbindung oder die PodWin-Sitzung hat sich geändert, während Sie die Angaben geprüft haben. PodWin hat deshalb abgebrochen, bevor etwas geändert wurde. Öffnen Sie die Sitzungssteuerelemente in der Titelleiste, um zu sehen, was jetzt angeboten wird.</value>
   </data>
   <data name="SessionSwitchClosedTitle" xml:space="preserve">
     <value>Verbindung zu {0} geschlossen</value>
@@ -5340,6 +5358,12 @@ Ports: {5}</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
     <value>Zum Lesen von Netzwerken ist die PodWin-Sitzung erforderlich. Diese Verbindung läuft weiter, wenn Sie zur PodWin-Sitzung wechseln.</value>
+  </data>
+  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve">
+    <value>Zum Lesen von Netzwerken ist eine laufende PodWin-Sitzung erforderlich. Öffnen Sie die Sitzungssteuerelemente in der Titelleiste, um zu sehen, wie Sie eine bekommen.</value>
+  </data>
+  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve">
+    <value>PodWin wechselt zur PodWin-Sitzung. Das Lesen von Netzwerken ist wieder möglich, sobald der Wechsel abgeschlossen ist.</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>Netzwerke noch nicht gelesen</value>

@@ -493,14 +493,14 @@ public sealed class SessionSetupAndSwitchTests
     }
 
     [Fact]
-    public async Task AReviewThatWentStaleWhileItWasOpenDispatchesNothing()
+    public async Task AReviewThatWentStaleWhileItWasOpenDispatchesNothingAndSaysSo()
     {
         var ports = new Ports(SessionSwitchPlan.Reopen);
         ports.OnReview = () => ports.ChangePlan(SessionSwitchPlan.None);
 
         var staleOffer = await SessionSwitchFlow.RunAsync(ports, CancellationToken.None);
 
-        Assert.Equal(SessionSwitchOutcome.NotOffered, staleOffer.Outcome);
+        Assert.Equal(SessionSwitchOutcome.Changed, staleOffer.Outcome);
         Assert.Equal(["review"], ports.Log);
 
         var otherPorts = new Ports(SessionSwitchPlan.UseRunning);
@@ -508,8 +508,81 @@ public sealed class SessionSetupAndSwitchTests
 
         var otherConnection = await SessionSwitchFlow.RunAsync(otherPorts, CancellationToken.None);
 
-        Assert.Equal(SessionSwitchOutcome.NotOffered, otherConnection.Outcome);
+        Assert.Equal(SessionSwitchOutcome.Changed, otherConnection.Outcome);
         Assert.Equal(["review"], otherPorts.Log);
+
+        // The settings form can go stale too, before the review is ever shown.
+        var formPorts = new Ports(SessionSwitchPlan.Create);
+        formPorts.OnSettings = () => formPorts.ChangePlan(SessionSwitchPlan.None);
+
+        var staleForm = await SessionSwitchFlow.RunAsync(formPorts, CancellationToken.None);
+
+        Assert.Equal(SessionSwitchOutcome.Changed, staleForm.Outcome);
+        Assert.Equal(["settings"], formPorts.Log);
+    }
+
+    [Fact]
+    public async Task APcThatDoesNotQualifyRefusesBeforeAnythingIsAskedAndLeavesTheConnectionOpen()
+    {
+        var ports = new Ports(SessionSwitchPlan.Create) { CreateRefusal = "This PC doesn't qualify." };
+
+        var result = await SessionSwitchFlow.RunAsync(ports, CancellationToken.None);
+
+        Assert.Equal(SessionSwitchOutcome.FailedBeforeClose, result.Outcome);
+        Assert.Equal("This PC doesn't qualify.", Assert.IsType<SessionSwitchPrepareException>(result.Failure).Detail);
+        Assert.Equal(external, result.Connection);
+        // Neither the settings form nor the review was shown, and nothing was prepared or closed.
+        Assert.Empty(ports.Log);
+        Assert.Equal(external, ports.Connection);
+    }
+
+    [Theory]
+    [InlineData(SessionSwitchPlan.Reopen)]
+    [InlineData(SessionSwitchPlan.Check)]
+    [InlineData(SessionSwitchPlan.UseRunning)]
+    public async Task OnlyCreatingIsRefusedForAPcThatDoesNotQualify(SessionSwitchPlan plan)
+    {
+        var ports = new Ports(plan) { CreateRefusal = "This PC doesn't qualify." };
+
+        var result = await SessionSwitchFlow.RunAsync(ports, CancellationToken.None);
+
+        Assert.Equal(SessionSwitchOutcome.Switched, result.Outcome);
+    }
+
+    [Fact]
+    public async Task PreparingUsesExactlyTheSettingsThatTheReviewShowed()
+    {
+        var reopen = new Ports(SessionSwitchPlan.Reopen);
+        var created = new Ports(SessionSwitchPlan.Create) { Settings = new("Chosen", 4, 8192) };
+
+        await SessionSwitchFlow.RunAsync(reopen, CancellationToken.None);
+        await SessionSwitchFlow.RunAsync(created, CancellationToken.None);
+
+        Assert.Same(reopen.Reviewed!.Settings, reopen.PreparedWith);
+        Assert.Equal(request, reopen.PreparedWith);
+        Assert.Same(created.Reviewed!.Settings, created.PreparedWith);
+        Assert.Equal(new SessionCreationRequest("Chosen", 4, 8192), created.PreparedWith);
+        // A held session has no settings to prepare with.
+        var check = new Ports(SessionSwitchPlan.Check);
+        await SessionSwitchFlow.RunAsync(check, CancellationToken.None);
+        Assert.Null(check.PreparedWith);
+    }
+
+    [Fact]
+    public async Task AConnectionThatChangedWhileThePodWinSessionWasPreparedClosesNothingAndSaysSo()
+    {
+        var ports = new Ports(SessionSwitchPlan.UseRunning);
+        var changed = new RuntimeSession(81, "Other");
+        ports.OnPrepare = () => ports.Connection = changed;
+
+        var result = await SessionSwitchFlow.RunAsync(ports, CancellationToken.None);
+
+        Assert.Equal(SessionSwitchOutcome.FailedBeforeClose, result.Outcome);
+        Assert.IsType<SessionSwitchConnectionChangedException>(result.Failure);
+        Assert.Equal(external, result.Connection);
+        Assert.DoesNotContain("close", ports.Log);
+        Assert.DoesNotContain("connect", ports.Log);
+        Assert.Equal(changed, ports.Connection);
     }
 
     [Theory]
@@ -671,7 +744,7 @@ public sealed class SessionSetupAndSwitchTests
         // The flow has no port that could stop, end, or change a session, so it cannot touch the other program's one.
         Assert.Equal(
             ["ChooseSettingsAsync", "CloseConnection", "ConnectToPodWinSessionAsync", "CurrentPlan", "Describe",
-                "PrepareAsync", "ReviewAsync", "get_Connection"],
+                "PrepareAsync", "ReviewAsync", "WhyCreateIsRefused", "get_Connection"],
             typeof(ISessionSwitchPorts).GetMethods().Select(method => method.Name).Order(StringComparer.Ordinal));
     }
 
@@ -842,25 +915,30 @@ public sealed class SessionSetupAndSwitchTests
         public RuntimeSession? Connection { get; set; } = external;
         public bool Accept { get; set; } = true;
         public SessionCreationRequest? Settings { get; set; } = request;
+        public string? CreateRefusal { get; set; }
         public Exception? PrepareFailure { get; set; }
         public Exception? ConnectFailure { get; set; }
         public Action? OnReview { get; set; }
+        public Action? OnSettings { get; set; }
+        public Action? OnPrepare { get; set; }
         public SessionSwitchReview? Reviewed { get; private set; }
+        public SessionCreationRequest? PreparedWith { get; private set; }
 
         public void ChangePlan(SessionSwitchPlan value) => currentPlan = value;
         public SessionSwitchPlan CurrentPlan() => currentPlan;
+        public string? WhyCreateIsRefused() => CreateRefusal;
 
         public Task<SessionCreationRequest?> ChooseSettingsAsync(CancellationToken cancellationToken)
         {
             Log.Add("settings");
+            OnSettings?.Invoke();
             return Task.FromResult(Settings);
         }
 
         public SessionSwitchReview Describe(
             SessionSwitchPlan switchPlan, RuntimeSession connection, SessionCreationRequest? chosen) =>
-            new(switchPlan, connection, "PodWin",
-                switchPlan is SessionSwitchPlan.Check or SessionSwitchPlan.UseRunning ? podWin : null,
-                chosen ?? (switchPlan == SessionSwitchPlan.Reopen ? request : null));
+            SessionSwitchRules.Review(
+                switchPlan, connection, chosen, switchPlan == SessionSwitchPlan.Reopen ? request : null, podWin);
 
         public Task<bool> ReviewAsync(SessionSwitchReview review, CancellationToken cancellationToken)
         {
@@ -871,9 +949,11 @@ public sealed class SessionSetupAndSwitchTests
         }
 
         public Task<RuntimeSession> PrepareAsync(
-            SessionSwitchPlan switchPlan, SessionCreationRequest? chosen, CancellationToken cancellationToken)
+            SessionSwitchPlan switchPlan, SessionCreationRequest? settings, CancellationToken cancellationToken)
         {
             Log.Add("prepare");
+            PreparedWith = settings;
+            OnPrepare?.Invoke();
             return PrepareFailure is null
                 ? Task.FromResult(podWin)
                 : Task.FromException<RuntimeSession>(PrepareFailure);

@@ -251,16 +251,22 @@ A session that PodWin didn't create shows **External · Read-only**. To pull ima
 images, run containers, or read networks, switch to the PodWin session.
 
 * **Switch to PodWin session** is in the flyout. **Networks** and **Images** offer the same
-  button, and so do the Pull and Load dialogs. PodWin shows one review that names the
-  connection that closes and the PodWin session. If PodWin must create the session, you
-  choose its name and size first. **Cancel** is the default and changes nothing. After you
-  confirm, PodWin creates or reopens the PodWin session and checks that it runs, while you
-  stay connected to the other session. Only then does it close that connection and connect
-  to the PodWin session. The other session keeps running with its containers. PodWin never
-  stops or changes it. If a step fails before the connection closes, you are still
-  connected to the other session. If connecting fails after it closes, the message says so
-  and offers **Connect**. PodWin doesn't offer the switch while the kept session can't be
-  reused or its folder needs repair. The flyout shows the text and action for that case.
+  button, and so do the Pull dialog and the dialogs that **Load** and **Run** open while the
+  connection can't serve them. If this PC can't run a PodWin session, PodWin says so first and
+  asks nothing. Otherwise PodWin shows one review that names the connection that closes and
+  the PodWin session. If PodWin must create the session, you choose its name and size first.
+  **Cancel** is the default and changes nothing. After you confirm, PodWin creates or reopens
+  the PodWin session with exactly the settings that the review showed, and checks that it
+  runs, while you stay connected to the other session. Only then does it close that
+  connection and connect to the PodWin session. The other session keeps running with its
+  containers. PodWin never stops or changes it. While the switch runs, Images, Pull, Load, Run,
+  and Networks say that PodWin is working and offer no button, so nothing can start in the
+  middle of it. If the connection or the session changes while you review, PodWin stops
+  before it changes anything and says so. If a step fails before the connection closes, you
+  are still connected to the other session, and the message names the connection that really
+  exists. If connecting fails after it closes, the message says so and offers **Connect**.
+  PodWin doesn't offer the switch while the kept session can't be reused or its folder needs
+  repair. The flyout shows the text and action for that case.
 * **Switch session** (J) appears when you pick a different session while one is connected.
   Your current connection stays until you confirm. If you cancel, nothing changes.
 * **Disconnect** (Z) only clears PodWin's connection. It asks nothing, because nothing in the

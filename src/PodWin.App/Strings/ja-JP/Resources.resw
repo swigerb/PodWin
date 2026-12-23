@@ -1240,7 +1240,7 @@
 いずれかの手順に失敗すると、PodWin は処理を中止します。接続はそのままです。</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
-    <value>PodWin セッションはすでに実行中です。PodWin はコンテナー、イメージ、ボリュームの一覧を読み取ります。CPU とメモリを少し使用します。</value>
+    <value>PodWin セッションはすでに実行中です。PodWin はコンテナー、イメージ、ボリュームの一覧を読み取ります。WSLc が仮想マシンを起動し、システム リソースを使用する場合があります。コンテナーの作成、起動、停止、削除は行いません。</value>
   </data>
   <data name="SessionSwitchFieldConnection" xml:space="preserve">
     <value>閉じる接続</value>
@@ -1259,6 +1259,24 @@
   </data>
   <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
     <value>{0} {1} には接続したままです。</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve">
+    <value>{0} 現在、PodWin はどのセッションにも接続していません。</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve">
+    <value>{0} 現在、PodWin は {1} に接続しています。</value>
+  </data>
+  <data name="SessionSwitchConnectionChanged" xml:space="preserve">
+    <value>PodWin が PodWin セッションを準備している間に接続が変わったため、切り替えは行われませんでした。</value>
+  </data>
+  <data name="SessionSwitchStoppedTitle" xml:space="preserve">
+    <value>切り替えは行われませんでした</value>
+  </data>
+  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve">
+    <value>現在 PodWin セッションへの切り替えはできないため、PodWin は何も変更しませんでした。次の手順は、タイトル バーのセッション コントロールを開いて確認してください。</value>
+  </data>
+  <data name="SessionSwitchChangedMessage" xml:space="preserve">
+    <value>確認している間に接続または PodWin セッションが変わったため、PodWin は何も変更せずに停止しました。現在選べる操作は、タイトル バーのセッション コントロールを開いて確認してください。</value>
   </data>
   <data name="SessionSwitchClosedTitle" xml:space="preserve">
     <value>{0} との接続を閉じました</value>
@@ -5370,6 +5388,12 @@ ID: {1}
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
     <value>ネットワークの読み取りには PodWin セッションが必要です。PodWin セッションに切り替えても、この接続はそのまま実行され続けます。</value>
+  </data>
+  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve">
+    <value>ネットワークの読み取りには、実行中の PodWin セッションが必要です。タイトル バーのセッション コントロールを開いて、その用意の仕方を確認してください。</value>
+  </data>
+  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve">
+    <value>PodWin は自身のセッションに切り替えています。切り替えが終わると、ネットワークの読み取りを再び使用できます。</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>ネットワークはまだ読み取られていません</value>
