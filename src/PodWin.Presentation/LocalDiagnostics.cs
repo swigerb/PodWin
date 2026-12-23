@@ -49,7 +49,7 @@ public enum DiagnosticEvent
     ContainerCopyToCanceled = 40
 }
 
-// Redaction by construction: only fixed event names, numeric HRESULTs and counts reach disk.
+// Redaction by construction: only fixed event names and numeric HRESULTs reach disk.
 public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
 {
     public const int MaxFileBytes = 256 * 1024;
@@ -57,17 +57,13 @@ public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
     private readonly bool isAvailable = !string.IsNullOrWhiteSpace(directoryPath);
     private readonly object gate = new();
 
-    /// <param name="files">A number of files, for a copy. Never a name.</param>
-    /// <param name="bytes">A number of bytes, for a copy. Never a path.</param>
-    public bool Record(DiagnosticEvent operation, int? hresult = null, long? files = null, long? bytes = null)
+    public bool Record(DiagnosticEvent operation, int? hresult = null)
     {
         if (!Enum.IsDefined(operation))
             return false;
         if (!isAvailable)
             return false;
-        var counts = (files is { } fileCount ? $" Files={fileCount.ToString(CultureInfo.InvariantCulture)}" : "") +
-            (bytes is { } byteCount ? $" Bytes={byteCount.ToString(CultureInfo.InvariantCulture)}" : "");
-        var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}{counts}\n";
+        var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}\n";
         lock (gate)
         {
             try

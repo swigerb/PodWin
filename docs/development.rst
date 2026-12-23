@@ -1147,8 +1147,9 @@ it has read the container again.
 ready, the review, the session is ready again, the container is read again by its full ID, and
 only then the copier runs. ``ContainerCopyText`` holds the review, the progress and every
 result, and no text repeats a name that came out of a container. The diagnostic events
-``ContainerCopyFromCompleted`` to ``ContainerCopyToCanceled`` (33 to 40) record the direction,
-the numbers of files and bytes and the result, never a name or a path. ``ContainerCopyHost``
+``ContainerCopyFromCompleted`` to ``ContainerCopyToCanceled`` (33 to 40) record the direction and
+the result as fixed event names, like every other event: no name, path, size or count is logged,
+so the published promise of event names and HRESULTs only holds. ``ContainerCopyHost``
 is what the shell provides: the dialogs, the pickers (``WindowContainerCopyPicker``) and the
 inline progress panel. A copy holds the shell's operation gate, so **Refresh** and the row
 actions stay off until it ends.

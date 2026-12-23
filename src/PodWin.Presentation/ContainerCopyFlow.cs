@@ -102,7 +102,7 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             cancellationToken).ConfigureAwait(false);
 
         result ??= new ContainerDownloadResult(ContainerCopyStatus.Canceled);
-        Log(result.Status, fromContainer: true, result.Files, result.Bytes);
+        Log(result.Status, fromContainer: true);
         var report = ContainerCopyText.FromResult(strings, container, path, result, request.LimitBytes);
         return new(report, result.Status == ContainerCopyStatus.Completed && result.FinalPath is { } final
             ? Path.GetDirectoryName(final)
@@ -140,12 +140,13 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             cancellationToken).ConfigureAwait(false);
 
         result ??= new ContainerUploadResult(ContainerCopyStatus.Canceled, PartialCopyMayRemain: true);
-        Log(result.Status, fromContainer: false, result.Files, result.Bytes);
+        Log(result.Status, fromContainer: false);
         return new(ContainerCopyText.ToResult(strings, container, folder, request.Plan, result));
     }
 
-    // The log has the direction, the numbers and the result. Never a name, a path or anything from the container.
-    private void Log(ContainerCopyStatus status, bool fromContainer, long files, long bytes)
+    // The log has the direction and the result as a fixed event name, like every other event: no HRESULT, no count, no size
+    // and never a name, a path or anything from the container.
+    private void Log(ContainerCopyStatus status, bool fromContainer)
     {
         var (completed, refused, failed, canceled) = fromContainer
             ? (DiagnosticEvent.ContainerCopyFromCompleted, DiagnosticEvent.ContainerCopyFromRefused,
@@ -159,6 +160,6 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
             ContainerCopyStatus.Refused => refused,
             _ => failed
         };
-        diagnostics?.Record(operation, files: files, bytes: bytes);
+        diagnostics?.Record(operation);
     }
 }

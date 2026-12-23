@@ -598,8 +598,8 @@ Files that were already sent stay in the container, and the result says so.
 While a copy runs, the page shows its progress and **Cancel copy**, and **Refresh** and the row
 actions stay off until it ends. The result appears in the same place as the result of any other
 action. A copy doesn't change a list, so its result has no **Refresh inventory**. PodWin's
-diagnostic log records only the direction, the number of files and bytes, and how the copy ended.
-It never records a name, a path or any content.
+diagnostic log records a copy only as a fixed event name for its direction and how it ended, like
+every other event. It never records a name, a path, a size, a count or any content.
 
 Volumes and networks
 --------------------

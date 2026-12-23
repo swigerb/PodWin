@@ -253,7 +253,7 @@ public sealed class ContainerCopyFlowTests
     }
 
     [Fact]
-    public async Task TheLogHoldsTheDirectionTheNumbersAndTheResultButNoNameAndNoPath()
+    public async Task TheLogHoldsOnlyTheDirectionAndTheResultAsFixedEventNames()
     {
         using var folder = new CopyTestFolder();
         var diagnostics = new LocalDiagnostics(folder.Combine("logs"));
@@ -268,9 +268,10 @@ public sealed class ContainerCopyFlowTests
 
         var lines = File.ReadAllLines(Path.Combine(folder.Combine("logs"), "diagnostics.log"));
         Assert.Equal(2, lines.Length);
-        Assert.EndsWith(" ContainerCopyFromCompleted HResult=none Files=3 Bytes=4096", lines[0], StringComparison.Ordinal);
-        Assert.EndsWith(" ContainerCopyToFailed HResult=none Files=0 Bytes=0", lines[1], StringComparison.Ordinal);
-        foreach (var forbidden in new[] { "secret", "report", "web", "notes", "/data", "/srv", @"C:\", id })
+        Assert.EndsWith(" ContainerCopyFromCompleted HResult=none", lines[0], StringComparison.Ordinal);
+        Assert.EndsWith(" ContainerCopyToFailed HResult=none", lines[1], StringComparison.Ordinal);
+        // The published promise is event names and HRESULTs only: no name, no path, and no count or size either.
+        foreach (var forbidden in new[] { "secret", "report", "web", "notes", "/data", "/srv", @"C:\", id, "4096", "Files", "Bytes" })
             Assert.DoesNotContain(forbidden, string.Join('\n', lines), StringComparison.Ordinal);
     }
 
