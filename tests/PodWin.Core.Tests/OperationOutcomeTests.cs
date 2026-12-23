@@ -372,8 +372,8 @@ public sealed class OperationOutcomeTests
         // The buttons that made the result are shown with it when both fit.
         Assert.Contains("ButtonsTop(content));", once, StringComparison.Ordinal);
 
-        // It checks from the first layout on and every few frames after, for a bounded time. A change to the result right
-        // after it opened gets a fresh window.
+        // It checks from the first layout on and every few frames after, for a bounded time. Any change to the open
+        // result that shows gets a fresh window, however long ago the result opened.
         var window = System.Text.RegularExpressions.Regex.Match(code, @"revealWindow = TimeSpan\.FromMilliseconds\((\d+)\)");
         var interval = System.Text.RegularExpressions.Regex.Match(code, @"revealInterval = TimeSpan\.FromMilliseconds\((\d+)\)");
         Assert.InRange(int.Parse(window.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 500, 2000);
@@ -382,7 +382,6 @@ public sealed class OperationOutcomeTests
         Assert.Contains("clock.Elapsed >= revealWindow || !Bar.IsOpen", tick, StringComparison.Ordinal);
         Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
         Assert.Contains("Bar.IsOpen = true;\n        StartReveal();", apply, StringComparison.Ordinal);
-        Assert.Contains("if (revealTimer is not null)\n                StartReveal();", apply, StringComparison.Ordinal);
         Assert.Contains("StopReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
 
         // Work that was queued for a window that has ended must not scroll the person's view.

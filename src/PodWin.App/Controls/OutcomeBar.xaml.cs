@@ -22,6 +22,7 @@ public sealed partial class OutcomeBar : UserControl
         new PropertyMetadata(false, static (sender, _) => ((OutcomeBar)sender).ApplyRefreshState()));
 
     private OutcomeBannerViewModel? outcome;
+    private ShownOutcome? shown;
     private bool wrapsLongWords;
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
@@ -148,11 +149,15 @@ public sealed partial class OutcomeBar : UserControl
     {
         if (outcome?.Current is not { } current)
         {
+            shown = null;
             StopReveal();
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
             return;
         }
+        var next = ShownOutcome.Of(current, ShowsTitle);
+        var isNewResult = OutcomeReveal.IsNewResult(shown, next);
+        shown = next;
         // InfoBar reads its title and message aloud when it opens, so they must be set first.
         Bar.Severity = current.Severity switch
         {
@@ -161,7 +166,7 @@ public sealed partial class OutcomeBar : UserControl
             OutcomeSeverity.Error => InfoBarSeverity.Error,
             _ => InfoBarSeverity.Informational
         };
-        Bar.Title = ShowsTitle ? current.Title : "";
+        Bar.Title = next.Title;
         Bar.Message = current.Message;
         RefreshButton.Visibility = current.OffersRefresh ? Visibility.Visible : Visibility.Collapsed;
         ApplyRefreshState();
@@ -169,8 +174,10 @@ public sealed partial class OutcomeBar : UserControl
         WrapLongWords();
         if (Bar.IsOpen)
         {
-            // A change right after it opened moves the layout again.
-            if (revealTimer is not null)
+            // The open result became another one. That can be long after it opened: pressing Refresh inventory ends the
+            // window that follows an opening, and the result that it brings has another height, and no button, and
+            // focus goes back to the toolbar. So it is brought into view again, whenever it happens.
+            if (isNewResult)
                 StartReveal();
             return;
         }
