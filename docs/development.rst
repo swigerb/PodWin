@@ -308,17 +308,22 @@ reopen PodWin, that **Check again** reads discovery only, says what it found eac
 cannot bring **Create session** back, and that closing still asks for the unknown-outcome
 consent.
 
-``SessionJourneyTests`` is the table of every way into the PodWin session: Create, Reconnect over
-a kept disk, Reconnect of a session that is still registered, Check & connect, Switch to PodWin
-session, and opening PodWin with something kept. A row names a failure, what the card and the
+``SessionJourneyTests`` is the table of the ways into the PodWin session: Create, Reconnect over
+a kept disk, Reconnect of a session that is still registered, Check & connect, Check state
+followed by a separate Connect, Switch to PodWin session (creating, reopening, checking, or using
+the session that runs), and opening PodWin with something kept (a half-made folder, a folder that
+another program holds, an empty private folder). A row names a failure, what the card and the
 flyout say and offer right after it, and the cards that the person passes until PodWin is
-connected. It runs the real service and flow on the real private storage in a scratch folder,
-with a fake that behaves like WSLc and the other programs: a lock stays held until PodWin closes,
-and a session that another program keeps open stays registered. It fails on a state that offers
-nothing and says nothing to do, on a button that changes nothing and reports nothing, and on a
-text that names a button that is not offered. A new way into the session or a new failure needs
-a row. ``SessionSpokenMomentsTests`` does the same for what a screen reader hears while the card
-runs.
+connected. It runs the real service and flow, and the real preparation of the switch
+(``SessionSwitchPreparation``), on the real private storage in a scratch folder, with a fake that
+behaves like WSLc and the other programs: a lock stays held until PodWin closes, and a session
+that another program keeps open stays registered while the sessions that PodWin started do not.
+It fails on a state that offers nothing and says nothing to do, on a button that changes nothing
+and reports nothing, and on a text that names a button that is not offered. A new way into the
+session or a new failure needs a row. **Repair access** at startup is not in the table, because
+it needs a folder whose access list PodWin may repair. ``SessionSpokenMomentsTests`` does the
+same for what a screen reader hears while the card runs, and in the title bar when the card is
+not on screen.
 
 ``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
 from the normal shell without opening the session flyout.

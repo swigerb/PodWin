@@ -8,13 +8,14 @@ using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
 
-// #336. Every way into the PodWin session, with a failure at each step, on the real private storage in a scratch folder.
+// #336. The ways into the PodWin session, with a failure at each step, on the real private storage in a scratch folder.
 // The table below is the contract. Each row says what goes wrong, what the card and the flyout say and offer right after,
 // and which cards the person passes on the way to a connected PodWin session. The person does what the card offers, and
 // what its text says when it offers nothing: close and reopen PodWin, or remove the folder. A state that offers nothing
 // and says nothing, a button that changes nothing, and a text that names a button that isn't there fail the test, so a
 // new dead end shows up here first. Fakes behave like what they stand for: a lock stays held until PodWin closes, and a
-// registered session stays registered until the program that keeps it open lets go.
+// registered session stays registered until the program that keeps it open lets go. Not in the table: Repair access at
+// startup, which needs a folder whose access list PodWin may repair.
 [SupportedOSPlatform("windows")]
 public sealed class SessionJourneyTests
 {
@@ -32,7 +33,7 @@ public sealed class SessionJourneyTests
 
     private enum Way { Startup, Create, Reopen, Switch }
 
-    private enum Before { Fresh, Kept, KeptStillRegistered, KeptNameTaken, HalfCreated, KeptLocked }
+    private enum Before { Fresh, Kept, KeptStillRegistered, KeptNameTaken, HalfCreated, KeptLocked, EmptyRoot, Running }
 
     private const FirstRunSessionSetupState held = FirstRunSessionSetupState.ResultUnknownHeld;
     private const FirstRunSessionSetupState reopenHeld = FirstRunSessionSetupState.ResultUnknownReopenHeld;
@@ -41,6 +42,8 @@ public sealed class SessionJourneyTests
     private const FirstRunSessionSetupState unusable = FirstRunSessionSetupState.Unusable;
     private const FirstRunSessionSetupState noSession = FirstRunSessionSetupState.None;
     private const FirstRunSessionSetupState kept = FirstRunSessionSetupState.Retained;
+    private const FirstRunSessionSetupState emptyRoot = FirstRunSessionSetupState.EmptyPrivateRoot;
+    private const FirstRunSessionSetupState sessionRuns = FirstRunSessionSetupState.Running;
     private const FirstRunSessionSetupState verifyFailed = FirstRunSessionSetupState.VerifyFailed;
     private const FirstRunSessionSetupState readFailed = FirstRunSessionSetupState.ReadFailed;
     private const FirstRunSessionSetupState stopped = FirstRunSessionSetupState.Stopped;
@@ -51,6 +54,7 @@ public sealed class SessionJourneyTests
     private const FirstRunSetupAction checkAndConnect = FirstRunSetupAction.CheckAndConnect;
     private const FirstRunSetupAction reconnect = FirstRunSetupAction.Reconnect;
     private const FirstRunSetupAction connect = FirstRunSetupAction.Connect;
+    private const FirstRunSetupAction removeEmptyRoot = FirstRunSetupAction.RemoveEmptyRoot;
     private const FirstRunSetupAction noAction = FirstRunSetupAction.None;
 
     private static readonly SessionFlyoutAction[] afterAHeldAttempt =
@@ -74,6 +78,9 @@ public sealed class SessionJourneyTests
         public bool External { get; init; }
         public SessionSwitchPlan FirstPlan { get; init; }
         public int PressesBeforeHealing { get; init; }
+
+        // The person checks the state from the flyout and connects with a second press, instead of Check & connect.
+        public bool UsesCheckState { get; init; }
     }
 
     private static readonly Row[] table =
@@ -109,6 +116,12 @@ public sealed class SessionJourneyTests
             readFailed, connect, "Step 3 of 3 failed", withARunningSession, [readFailed])
         {
             PressesBeforeHealing = 1
+        },
+        new("create: step 2 fails, then Check state and a separate Connect", Way.Create, Before.Fresh,
+            pc => pc.World.CheckFails = true, pc => pc.World.CheckFails = false,
+            verifyFailed, checkAndConnect, "Step 2 of 3 failed", withASessionToCheck, [verifyFailed, sessionRuns])
+        {
+            UsesCheckState = true
         },
         new("create: the session stops right after it starts", Way.Create, Before.Fresh,
             pc => pc.World.SessionStops = true, pc => pc.World.SessionStops = false,
@@ -203,11 +216,21 @@ public sealed class SessionJourneyTests
             External = true,
             FirstPlan = SessionSwitchPlan.None
         },
+        new("switch: using the running session, step 3 fails after the connection closed", Way.Switch, Before.Running,
+            pc => pc.World.ListsFail = true, pc => pc.World.ListsFail = false,
+            readFailed, connect, "Step 3 of 3 failed", withARunningSession, [readFailed])
+        {
+            External = true
+        },
 
         // ---- Opening PodWin with something kept ----
         new("startup: the kept folder is half made", Way.Startup, Before.HalfCreated,
             pc => { }, pc => { },
             unusable, noAction, "remove the folder", [SessionFlyoutAction.Discover], [unusable, noSession]),
+        new("startup: an empty private folder blocks Create session", Way.Startup, Before.EmptyRoot,
+            pc => { }, pc => { },
+            emptyRoot, removeEmptyRoot, "Remove it before creating the session", [SessionFlyoutAction.RemoveEmptyRoot],
+            [emptyRoot, noSession]),
         new("startup: another program holds the kept folder", Way.Startup, Before.KeptLocked,
             pc => { }, pc => pc.Unlock(),
             checkFailed, checkAgain, "couldn't check", afterAHeldAttempt, [checkFailed, kept])
@@ -230,6 +253,7 @@ public sealed class SessionJourneyTests
     {
         var row = Assert.Single(table, candidate => candidate.Name == name);
         await using var pc = await Pc.OpenAsync(row.Before, row.External);
+        pc.UsesCheckState = row.UsesCheckState;
         row.Break(pc);
         await pc.StartAsync(row.Way);
 
@@ -309,6 +333,31 @@ public sealed class SessionJourneyTests
         Assert.Equal(SessionSwitchOutcome.Switched, result.Outcome);
         Assert.Equal(chosen, Assert.Single(pc.World.Created));
         Assert.Equal("podwin", pc.Connection);
+    }
+
+    // WSLc keeps a session that another program holds open after PodWin let go of its owner, and only that session. Each
+    // program keeps its own, so PodWin's session leaves the list when PodWin lets go, also while another program keeps a
+    // different session open, as it does while PodWin is connected to that session.
+    [Fact]
+    public void OnlyASessionThatItsOwnProgramKeepsOpenStaysListedAfterPodWinLetsGo()
+    {
+        var world = new World();
+        world.AnotherProgramKeepsOpen(externalSession);
+        var owner = world.Create(request, "unused");
+        owner.Start();
+        Assert.Equal([externalSession.Name, request.Name], world.Listed.Select(session => session.Name));
+
+        owner.Dispose();
+
+        Assert.Equal([externalSession.Name], world.Listed.Select(session => session.Name));
+
+        var sameName = new World();
+        sameName.AnotherProgramKeepsOpen(new RuntimeSession(keptId, request.Name));
+        var second = sameName.Create(request, "unused");
+        second.Start();
+        second.Dispose();
+
+        Assert.Equal([request.Name], sameName.Listed.Select(session => session.Name));
     }
 
     // A screen reader says each text of the card. Each button that a text names must be one that the card or the flyout
@@ -393,6 +442,9 @@ public sealed class SessionJourneyTests
         // Who PodWin is connected to: "none", "external" (another program's session), or "podwin".
         public string Connection { get; private set; } = "none";
 
+        // The person checks the state from the flyout and then connects with a second press.
+        public bool UsesCheckState { get; set; }
+
         // The moves of the person, and whether the last one ended with a report that says what it found.
         public List<string> Moves { get; } = [];
         public bool Reported { get; private set; }
@@ -411,6 +463,14 @@ public sealed class SessionJourneyTests
                     // A setup that didn't finish: the ownership record exists, and no session was ever recorded.
                     pc.Storage.CreateNew(request).Dispose();
                     break;
+                case Before.EmptyRoot:
+                    // What a removed session leaves behind: the private folder, with nothing in it.
+                    string storagePath;
+                    using (var lease = pc.Storage.CreateNew(request))
+                        storagePath = lease.StoragePath;
+                    Directory.Delete(storagePath);
+                    File.Delete(Path.Combine(pc.Root, "owner-v2.json"));
+                    break;
             }
             if (before == Before.KeptStillRegistered)
                 pc.World.AnotherProgramKeepsOpen(new RuntimeSession(keptId, request.Name));
@@ -420,6 +480,9 @@ public sealed class SessionJourneyTests
                 pc.lockOnTheRecord = new FileStream(
                     Path.Combine(pc.Root, "owner-v2.json"), FileMode.Open, FileAccess.Read, FileShare.None);
             await pc.StartUpAsync();
+            // PodWin made its session and runs it. The connection below is another program's, so the session runs detached.
+            if (before == Before.Running)
+                await pc.CreateAsync();
             if (external)
             {
                 pc.World.AnotherProgramKeepsOpen(externalSession);
@@ -564,8 +627,14 @@ public sealed class SessionJourneyTests
                 case FirstRunSetupAction.Reconnect:
                     await ReopenAsync();
                     break;
+                case FirstRunSetupAction.CheckAndConnect when UsesCheckState:
+                    await CheckStateAsync();
+                    break;
                 case FirstRunSetupAction.CheckAndConnect:
                     await CheckAndConnectAsync();
+                    break;
+                case FirstRunSetupAction.RemoveEmptyRoot:
+                    RemoveTheEmptyFolder();
                     break;
                 case FirstRunSetupAction.Connect:
                     await ConnectFromTheCardAsync();
@@ -632,6 +701,24 @@ public sealed class SessionJourneyTests
             Moves.Add("check and connect");
             Flow.AuthorizeConsolidatedConnect();
             await EndConnectingOperationAsync(await Flow.ObserveAsync(Accept, CancellationToken.None));
+        }
+
+        // The flyout's Check state (SessionFlyoutPresenter.ObserveOwnedSessionAsync): one check with its own consent. It
+        // connects nothing, so a running session then waits for the person to choose Connect.
+        public async Task CheckStateAsync()
+        {
+            Moves.Add("check state");
+            await Flow.ObserveAsync(Accept, CancellationToken.None);
+            Probe();
+        }
+
+        // The card's and the flyout's Remove empty folder (SessionFlyoutPresenter.RemoveEmptySessionRootAsync): after the
+        // person confirmed the folder, PodWin removes it and reads the folder again.
+        public void RemoveTheEmptyFolder()
+        {
+            Moves.Add("remove the empty folder");
+            Storage.RemoveEmptyPrivateSessionRoot();
+            Probe();
         }
 
         // Step 3 of Reconnect & connect and Check & connect (SessionFlyoutPresenter.RunConnectingOperationAsync).
@@ -817,7 +904,10 @@ public sealed class SessionJourneyTests
     {
         private readonly List<RuntimeSession> listed = [];
         private long nextId = 70;
-        private bool otherProgramKeepsSessionsOpen;
+
+        // The names of the sessions that another program keeps open. Each program keeps its own: a session that PodWin
+        // started leaves the list when PodWin lets go, also while another program keeps a different session open.
+        private readonly HashSet<string> keptOpenByOthers = [];
 
         public int? StartFails { get; set; }
         public bool OwnerCreationFails { get; set; }
@@ -830,16 +920,20 @@ public sealed class SessionJourneyTests
         public List<SessionCreationRequest> Created { get; } = [];
         public int Starts { get; private set; }
 
+        // The sessions that WSLc lists right now.
+        public IReadOnlyList<RuntimeSession> Listed => listed;
+
         public void AnotherProgramKeepsOpen(RuntimeSession session)
         {
             listed.Add(session);
-            otherProgramKeepsSessionsOpen = true;
+            keptOpenByOthers.Add(session.Name);
         }
 
+        // The program that keeps a session under PodWin's name lets go of it.
         public void OtherProgramLetsGo()
         {
             listed.RemoveAll(session => session.Name == request.Name);
-            otherProgramKeepsSessionsOpen = false;
+            keptOpenByOthers.Remove(request.Name);
         }
 
         public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)
@@ -882,7 +976,7 @@ public sealed class SessionJourneyTests
 
         private void Release(string name)
         {
-            if (!otherProgramKeepsSessionsOpen)
+            if (!keptOpenByOthers.Contains(name))
                 listed.RemoveAll(session => session.Name == name);
         }
 
