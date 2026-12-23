@@ -6,14 +6,17 @@
 
 function Get-OutcomeText([string] $Key) { Get-ExpectedUiText (Get-ResourceValue $Key) }
 
-# A result says what the operation did, then whether the list was read again. The severity is checked by its words,
-# and the text and the refresh button must be on screen together without scrolling.
+# WinUI names the severity icon of an InfoBar for people who can't see it, for example "Warning icon".
+function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar "$Severity icon" }
+
+# A result says what the operation did, then whether the list was read again. The text and the refresh button must be
+# on screen together without scrolling.
 function Assert-OperationOutcome(
     [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
     $refreshId = "${Id}Refresh"
     $null = Wait-ForUi {
         $bar = By-Id $Id
-        (Test-ElementText $bar $Title) -and (Test-ElementText $bar $Message) -and (Test-ElementText $bar $Severity)
+        (Test-ElementText $bar $Title) -and (Test-ElementText $bar $Message) -and (Test-OutcomeSeverity $bar $Severity)
     } "the $Label result: $Severity, '$Title', '$Message'"
     $scale = Get-NativeScale
     $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $scale.Rasterization

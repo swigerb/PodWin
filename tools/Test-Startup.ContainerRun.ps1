@@ -171,7 +171,7 @@ function Assert-ContainerRunRefreshRecovery($Scenario) {
     $running = Get-ResourceValue 'ContainerRunOutcomeRunningTitle'
     $warning = (Get-ResourceValue 'OutcomeRefreshFailedTitle') -f $running
     $null = Wait-ForUi { (Get-ContainerRunDialogText).Contains($warning) } 'the run result with a failed refresh in its title'
-    $null = Wait-ForUi { Test-ElementText (By-Id 'ContainerRunOutcome') 'Warning' } 'the run result shown as a warning'
+    $null = Wait-ForUi { Test-OutcomeSeverity (By-Id 'ContainerRunOutcome') 'Warning' } 'the run result shown as a warning'
     $null = Wait-InViewport { By-Id 'ContainerRunOutcomeRefresh' } 'Refresh inventory in the run result' -PreserveFocus
     Save-DetailsScreenshot 'container-run-refresh-failed'
     $calls = @(Get-ContainerRunCalls).Count
@@ -179,7 +179,7 @@ function Assert-ContainerRunRefreshRecovery($Scenario) {
     $null = Wait-ForUi {
         $text = Get-ContainerRunDialogText
         $text -and $text.Contains((Get-ResourceValue 'OutcomeRefreshed')) -and -not $text.Contains($warning) -and
-            (Test-ElementText (By-Id 'ContainerRunOutcome') 'Success') -and -not (By-Id 'ContainerRunOutcomeRefresh')
+            (Test-OutcomeSeverity (By-Id 'ContainerRunOutcome') 'Success') -and -not (By-Id 'ContainerRunOutcomeRefresh')
     } 'the run result confirmed by Refresh inventory'
     Assert-ContainerRunCalls $calls 'Refresh inventory in the run result'
     Write-Host 'PASS: the run result named the failed refresh, then read the list once without another Run.'
