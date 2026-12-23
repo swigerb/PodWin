@@ -32,7 +32,7 @@ public enum OrdinaryContainerRunFailure
     MountRefused,
     /// <summary>The private file for the environment values could not be made, so nothing was created.</summary>
     PrivateFileUnavailable,
-    /// <summary>A host port that the review showed is now in use or reserved by Windows, so nothing was created.</summary>
+    /// <summary>A host port that the review showed is now in use, or Windows doesn't let PodWin use it, so nothing was created.</summary>
     PortRefused
 }
 

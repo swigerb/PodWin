@@ -6409,7 +6409,7 @@ ID: {1}
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>このホスト ポートは別のポートで既に使われています。別のポートを入力してください。</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>この PC の別のプログラムがこのポートを使っています。別のホスト ポートを入力してください。</value></data>
-  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>ポート {0} は Windows によって予約されています。別のホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows は PodWin によるポート {0} の使用を許可していません。このポートは予約されているか、別のプログラムが占有しています。別のホスト ポートを入力してください。</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>/app のような Linux の絶対パスを入力してください。</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>環境変数の値は 50 個まで設定できます。</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>名前を入力するか、この値を削除してください。</value></data>

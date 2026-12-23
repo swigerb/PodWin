@@ -2625,7 +2625,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin hasn't been reviewed with this WSLc version.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Another port already uses this host port. Enter a different one.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Another program on this PC is using this port. Enter a different host port.</value></data>
-  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Port {0} is reserved by Windows. Enter a different host port.</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows doesn't let PodWin use port {0}. It's reserved or held by another program. Enter a different host port.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Enter an absolute Linux path, such as /app.</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>You can set up to 50 environment values.</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Enter a name, or remove this value.</value></data>

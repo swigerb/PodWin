@@ -198,14 +198,17 @@ to it. A port is tried once for each read of the list, and the answer is kept un
 read, so typing in another field of the form never tries a port again. The list is read
 again when a host port is edited, when **Review** is chosen and right before the container
 is created. A port that the bind finds taken is in use. A port that Windows refuses the bind
-for, as it does for the whole ranges that Hyper-V and WSL reserve, is reserved, and the form
-says so with its number instead of calling it in use. A read that fails is an unknown list,
-not an empty one, so the form says that it can't tell, and a port that could not be tried is
-never called free. A host port that is in use, that Windows reserves, or that another row
-already uses, is refused. The Run stops with nothing changed when a published port is no
-longer free. ``HostPortSnapshot.StateOf`` gives the answer for one port, and
-``HostPortSnapshot.Choose`` finds the next free port above a preferred one with it, so a
-caller can suggest a port: a reserved or unknown port is never free.
+for ("access denied") is one that Windows doesn't let PodWin use: it is in a range that
+Windows reserves, as it does for Hyper-V and WSL, or another program or account holds it
+exclusively. The bind can't tell the two apart, so the form says "reserved or held by
+another program", with the number of the port, instead of calling it in use. A read that
+fails is an unknown list, not an empty one, so the form says that it can't tell, and a port
+that could not be tried is never called free. A host port that is in use, that Windows
+doesn't let PodWin use, or that another row already uses, is refused. The Run stops with
+nothing changed when a published port is no longer free. ``HostPortSnapshot.StateOf`` gives
+the answer for one port, and ``HostPortSnapshot.Choose`` finds the next free port above a
+preferred one with it, so a caller can suggest a port: a port that Windows doesn't let
+PodWin use, or that could not be tried, is never free.
 
 Run presets
 -----------

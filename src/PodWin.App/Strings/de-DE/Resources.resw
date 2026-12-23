@@ -6376,7 +6376,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin wurde mit dieser WSLc-Version nicht überprüft.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Dieser Hostport wird schon von einem anderen Port verwendet. Geben Sie einen anderen ein.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Ein anderes Programm auf diesem PC verwendet diesen Port. Geben Sie einen anderen Hostport ein.</value></data>
-  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Port {0} ist von Windows reserviert. Geben Sie einen anderen Hostport ein.</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows erlaubt PodWin nicht, Port {0} zu verwenden. Er ist reserviert oder von einem anderen Programm belegt. Geben Sie einen anderen Hostport ein.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Geben Sie einen absoluten Linux-Pfad ein, zum Beispiel /app.</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Sie können bis zu 50 Umgebungswerte festlegen.</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Geben Sie einen Namen ein oder entfernen Sie diesen Wert.</value></data>

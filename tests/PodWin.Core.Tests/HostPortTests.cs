@@ -78,7 +78,7 @@ public sealed class HostPortTests
             Assert.False(snapshot.IsInUse(port));
     }
 
-    // ---- the answer of a probe: a port that Windows reserves is not a port that a program uses -------------------------------
+    // ---- the answer of a probe: a port that Windows doesn't let PodWin use is not a port that a program is known to use ------
 
     private static Func<int, HostPortState> Probe(params (int Port, HostPortState State)[] answers) =>
         port => answers.Where(answer => answer.Port == port).Select(answer => answer.State).FirstOrDefault();

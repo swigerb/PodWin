@@ -63,7 +63,7 @@ public sealed class RunConfigurationErrorCodeTests
         new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([8080]) }), "Ports[0].HostPort",
             "This host port is in use.", RunConfigurationErrorCode.PortHostPortInUse, none),
         new(() => Run(Cfg(ports: [Port()]), host: new() { Ports = new HostPortSnapshot([], _ => HostPortState.Reserved) }), "Ports[0].HostPort",
-            "This host port is reserved by Windows.", RunConfigurationErrorCode.PortHostPortReserved, none),
+            "Windows doesn't let PodWin use this host port.", RunConfigurationErrorCode.PortHostPortReserved, none),
         new(() => Run(Cfg(workingDirectory: "app")), "WorkingDirectory",
             "Use an absolute Linux working directory.", RunConfigurationErrorCode.WorkingDirectoryInvalid, none),
         new(() => Run(Cfg(environment: Variables(51))), "Environment",

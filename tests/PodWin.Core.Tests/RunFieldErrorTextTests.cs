@@ -154,6 +154,40 @@ public sealed class RunFieldErrorTextTests
         Assert.Equal(new RunFormMessages(General: "«" + generic + "»"),
             RunFieldErrorText.ByField(marked, [Error(RunConfigurationErrorCode.Unspecified)]));
 
+    // A refused bind says "access denied" both for a range that Windows reserves and for a port that another program or
+    // account holds for itself, and nothing tells the two apart. So the text may say no more than "reserved or held by another
+    // program", and it names the port.
+    [Theory]
+    [InlineData("en-US", "reserved", "another program", "reserved by Windows")]
+    [InlineData("de-DE", "reserviert", "anderen Programm", "von Windows reserviert")]
+    [InlineData("es-ES", "reservado", "otro programa", "Windows reserva")]
+    [InlineData("fr-FR", "réservé", "autre programme", "Windows réserve")]
+    [InlineData("ja-JP", "予約", "別のプログラム", "Windows によって予約")]
+    public void APortThatWindowsDoesNotLetPodWinUseIsNeverCalledReservedByWindowsAlone(
+        string locale, string reserved, string held, string falseClaim)
+    {
+        var resources = Resources(locale);
+        var text = resources["ContainerRunErrorPortHostPortReserved"];
+
+        Assert.Contains(reserved, text, StringComparison.Ordinal);
+        Assert.Contains(held, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(falseClaim, text, StringComparison.Ordinal);
+        Assert.Contains("PodWin", text, StringComparison.Ordinal);
+        Assert.Contains("{0}", text, StringComparison.Ordinal);
+
+        var shown = RunFieldErrorText.ByField(
+            new ResourceStrings(key => resources[key]),
+            [Error(RunConfigurationErrorCode.PortHostPortReserved) with { Subject = "50001" }]).HostPort;
+        Assert.Contains("50001", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("{0}", shown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheEnglishTextOfAPortThatWindowsDoesNotLetPodWinUseIsExact() =>
+        Assert.Equal(
+            "Windows doesn't let PodWin use port {0}. It's reserved or held by another program. Enter a different host port.",
+            Resources("en-US")["ContainerRunErrorPortHostPortReserved"]);
+
     [Fact]
     public void SeveralProblemsWithOneFieldAreListedOnceEach()
     {

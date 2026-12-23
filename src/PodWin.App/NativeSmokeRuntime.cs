@@ -1217,7 +1217,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunSmokeAliasFolder = @"C:\SMOKED~1";
     internal const string RunSmokeUnplacedFolder = @"C:\SmokeUnplaced";
     internal const int RunSmokePortInUse = 8090;
-    // A port that Windows keeps away from programs, like the ranges that Hyper-V reserves: a bind is refused.
+    // A port that Windows doesn't let PodWin use, like the ranges that Hyper-V reserves: a bind is refused.
     internal const int RunSmokePortReserved = 8091;
 
     internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();

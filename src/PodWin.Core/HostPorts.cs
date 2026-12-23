@@ -25,7 +25,10 @@ public enum HostPortState
     Free,
     /// <summary>A program uses the port: Windows lists it, or a bind finds it taken.</summary>
     InUse,
-    /// <summary>Windows keeps the port away from programs, as Hyper-V and WSL do for whole ranges. A bind is refused.</summary>
+    /// <summary>
+    /// Windows doesn't let PodWin bind the port: it is in a range that Windows reserves, as Hyper-V and WSL do, or another
+    /// program holds it for itself. The bind is refused with "access denied".
+    /// </summary>
     Reserved,
     /// <summary>Nothing could be learned about this port.</summary>
     Unknown
@@ -34,9 +37,9 @@ public enum HostPortState
 /// <summary>
 /// The TCP ports that Windows reports as in use on this PC, or nothing when it couldn't report them. A failed read is
 /// never an empty list. The table of Windows comes first. For a port that it doesn't list, a probe may answer by trying to
-/// bind the port on 127.0.0.1 without listening, which tells a port that is in use from one that Windows reserves. A probe
-/// answers once for each port: the snapshot remembers the answer, so the form can validate as often as it likes without
-/// binding the port each time. A new read asks again.
+/// bind the port on 127.0.0.1 without listening, which tells a port that is in use from one that Windows doesn't let PodWin
+/// use. A probe answers once for each port: the snapshot remembers the answer, so the form can validate as often as it
+/// likes without binding the port each time. A new read asks again.
 /// </summary>
 public sealed class HostPortSnapshot
 {
@@ -57,7 +60,7 @@ public sealed class HostPortSnapshot
     /// <summary>True when Windows listed its ports. Without that list, no port is known to be free.</summary>
     public bool IsKnown => inUse is not null;
 
-    /// <summary>True when a program uses the port. A port that Windows reserves is not in use: see <see cref="StateOf"/>.</summary>
+    /// <summary>True when a program uses the port. A port that Windows doesn't let PodWin use is not in use: see <see cref="StateOf"/>.</summary>
     public bool IsInUse(int port) => StateOf(port) == HostPortState.InUse;
 
     /// <summary>

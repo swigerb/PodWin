@@ -667,7 +667,7 @@ public static class OrdinaryContainerRunPolicy
                             valid = false;
                             break;
                         case HostPortState.Reserved:
-                            errors.Add(new(field + ".HostPort", "This host port is reserved by Windows.",
+                            errors.Add(new(field + ".HostPort", "Windows doesn't let PodWin use this host port.",
                                 RunConfigurationErrorCode.PortHostPortReserved)
                             {
                                 Index = index,

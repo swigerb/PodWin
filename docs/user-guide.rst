@@ -539,9 +539,10 @@ one is also written next to **Review**, which stays off until the form is valid.
 
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
   use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
-  tries the port on ``127.0.0.1`` for a moment without listening, so it also refuses a port
-  that Windows reserves, as Hyper-V and WSL do for whole ranges, and names that port. It
-  checks the ports again right before the run.
+  tries the port on ``127.0.0.1`` for a moment without listening. If Windows doesn't let
+  PodWin use the port, because Windows reserves it (as Hyper-V and WSL do for whole ranges)
+  or another program holds it, PodWin refuses it and names that port. It checks the ports
+  again right before the run.
 * **Environment values:** Set up to 50 names and values. A value is masked when you turn on
   **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
   password, secret, token, key or credential. The review shows only the name of a hidden

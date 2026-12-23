@@ -138,7 +138,7 @@ public enum RunConfigurationErrorCode
     EnvironmentValueLineBreak,
     /// <summary>The folder exists, but Windows can't say where it really is.</summary>
     MountFolderRealPathUnknown,
-    /// <summary>Windows reserves the host port, so no program can bind it. The error's subject is the port.</summary>
+    /// <summary>Windows doesn't let PodWin bind the host port: it is reserved, or another program holds it. The error's subject is the port.</summary>
     PortHostPortReserved,
     /// <summary>The value has U+001A (Ctrl+Z), which ends a file that WSLc reads in text mode.</summary>
     EnvironmentValueControlZ
