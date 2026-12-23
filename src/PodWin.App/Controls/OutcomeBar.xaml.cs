@@ -63,8 +63,9 @@ public sealed partial class OutcomeBar : UserControl
             if (!IsLoaded)
                 StopReveal();
         };
-        // Back in the tree, the bar shows a result that it owes. Loaded may not come before the window is gone either.
-        Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);
+        // Back in the tree, the bar tells its page that it can be measured and shows a result that it owes. Loaded may not
+        // come before the window is gone either.
+        Loaded += (_, _) => AppShutdown.Run(this, Resume);
     }
 
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
@@ -275,8 +276,18 @@ public sealed partial class OutcomeBar : UserControl
         pendingReveal.Pay();
     }
 
-    // The bar is back in the window. A result that came while it was away, and one whose window it left before the window
-    // ran out, was never shown whole. One that was shown, or that the person took over, is not shown again.
+    // The bar is back in the window. A page that comes back lays itself out before its bar has loaded, and a bar that has
+    // not loaded answers no measure, so the page measured no result and took back the room that it had given it. The page
+    // measures again now, before the reveal looks at the viewport.
+    private void Resume()
+    {
+        if (shown is not null)
+            RaiseResultChanged();
+        ResumeReveal();
+    }
+
+    // A result that came while the bar was away, and one whose window it left before the window ran out, was never shown
+    // whole. One that was shown, or that the person took over, is not shown again.
     private void ResumeReveal()
     {
         if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))

@@ -611,6 +611,12 @@ that was left within the window, or that got its result while the page was
 away, keeps the debt and starts the reveal when it is loaded again, never after
 the window began to close (PendingReveal in src\PodWin.Presentation).
 
+A page that comes back lays itself out before its result bar has loaded, and a
+bar that has not loaded can't be measured. So a bar that loads with a result
+raises ResultChanged, and the Images page measures the result again and gives
+it the room that it needs. The image pull scenario leaves for Settings while the
+failed pull is open and requires the same framing when Images is shown again.
+
 EnableMsixTooling remains enabled even in the unpackaged direct build: its
 SDK targets include the compiled WinUI resources in folder publishing.
 Publishing fails explicitly if PodWin.pri is missing. This tooling flag
