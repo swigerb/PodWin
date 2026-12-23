@@ -171,6 +171,27 @@ public sealed class ShellSourceContractTests
     }
 
     [Fact]
+    public void PodWinLearnsHowWslcEndedOnlyOverThePipeAndNeverFromTheExitCodeOfAProcess()
+    {
+        // The broker ends with 0 after a shell, so the exit code of its process says nothing. PodWin starts Windows Terminal
+        // and lets it go, and it asks a peer only whether it still runs.
+        Assert.DoesNotMatch(
+            @"\bExitCode\b|WaitForExit|\.Wait\(|WaitForSingleObject|GetExitCodeProcess", SourceTree.ReadCode(launcherPath));
+
+        var inspector = Compact(SourceTree.ReadCode(shellsFolder + @"\WindowsShellPeerInspector.cs"));
+        Assert.Single(Regex.Matches(inspector, "GetExitCodeProcess"));
+        Assert.Contains(
+            "ShellNative.GetExitCodeProcess(handle,outvarexitCode)&&exitCode==ShellNative.StillActive;", inspector,
+            StringComparison.Ordinal);
+
+        var coordinator = SourceTree.ReadCode(shellsFolder + @"\ShellLaunchCoordinator.cs");
+        Assert.DoesNotMatch(@"GetExitCodeProcess|WaitForExit", coordinator);
+        // The only exit code that it reads is the one in the report of the broker.
+        var exitCodes = Regex.Matches(coordinator, @"\w+\.ExitCode\b").Select(match => match.Value).Distinct();
+        Assert.Equal(["ended.ExitCode"], exitCodes);
+    }
+
+    [Fact]
     public void TheBytesOfATokenComeOnlyFromTheSecureRandomGenerator()
     {
         var token = SourceTree.ReadCode(shellsFolder + @"\ShellLaunchToken.cs");
