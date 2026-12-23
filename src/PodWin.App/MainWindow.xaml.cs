@@ -222,11 +222,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             () => connection.Generation,
             (session, containerId, token) => connection.ReadInspectJsonAsync(session, containerId, token),
             // A shell can end at any time, also while PodWin closes. Late work never touches a window that is closing.
-            action => DispatcherQueue.TryEnqueue(() =>
-            {
-                if (!closing)
-                    action();
-            })));
+            ContainerShellHost.PostUnlessClosing(action => DispatcherQueue.TryEnqueue(() => action()), () => closing)));
         InitializeComponent();
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;

@@ -179,6 +179,78 @@ public sealed class ContainerShellFlowTests
             ShellUnavailableReason.Identity, model.ShellUnavailable(ShellUiKit.Row(id: ShellUiKit.OtherId)));
     }
 
+    // The connection and the list must both belong to the PodWin session. A list that was read from another session, or a
+    // connection to another session, never offers a shell, whichever one of the two differs.
+    [Theory]
+    [InlineData("list")]
+    [InlineData("connection")]
+    public void AListOrAConnectionOfAnotherSessionThanThePodWinSessionNeverOffersAShell(string differs)
+    {
+        var kit = new ShellUiKit();
+        var model = kit.Model();
+        var row = Assert.Single(model.Items);
+        Assert.True(model.CanOpenShell(row));
+
+        model.SetMutationContext(
+            differs == "connection" ? other : ShellUiKit.Session,
+            differs == "list" ? other : ShellUiKit.Session,
+            ShellUiKit.Capable);
+
+        Assert.Equal(ShellUnavailableReason.NotPodWinSession, model.ShellUnavailable(row));
+        Assert.Equal(new ShellMenuState(true, false, "Open shell needs the connected PodWin session."), model.ShellMenu(row));
+    }
+
+    // What both menus show for one row. The item is there only where the action is offered, it can be used only when every
+    // check holds, and an item that is there and can't be used always carries its reason, so no menu shows a dead end.
+    [Theory]
+    [InlineData("available", true, true, "")]
+    [InlineData("hidden", false, false, "")]
+    [InlineData("identity", true, false, "The container needs a unique full ID from a current inventory.")]
+    [InlineData("session", true, false, "Open shell needs the connected PodWin session.")]
+    [InlineData("managed", true, false, "Open shell isn't available for containers that Agent Sandboxes manage.")]
+    [InlineData("stopped", true, false, "Open shell needs a running container.")]
+    [InlineData("wslc", true, false, "Open shell needs WSLc client and runtime 3.1.0 or later.")]
+    [InlineData("architecture", true, false, "Open shell is unavailable: The processor architecture could not be recognized.")]
+    [InlineData("terminal", true, false, "Windows Terminal isn't installed. Get it from the Microsoft Store.")]
+    [InlineData("alias", true, false, "Turn on the wt.exe app execution alias in Windows Settings.")]
+    public void TheMenuItemIsOnlyThereWhereTheActionIsOfferedAndAnItemThatCannotBeUsedSaysWhy(
+        string gate, bool visible, bool enabled, string reason)
+    {
+        var kit = new ShellUiKit { Visible = gate != "hidden" };
+        var model = kit.Model(gate == "stopped" ? "exited" : "running", gate == "identity" ? "short" : ShellUiKit.RunningId);
+        if (gate == "session")
+            kit.PodWinSession = other;
+        if (gate == "managed")
+            model.SetManagedContainerIds([ShellUiKit.RunningId]);
+        if (gate == "wslc")
+            model.SetMutationContext(ShellUiKit.Session, ShellUiKit.Session, ShellUiKit.Capable with { ClientVersion = "3.0.5" });
+        if (gate == "architecture")
+            model.SetMutationContext(
+                ShellUiKit.Session, ShellUiKit.Session, ShellUiKit.Capable with { Architecture = RuntimeArchitecture.Unknown });
+        if (gate == "terminal")
+            kit.Launcher.Prerequisite = ShellLaunchReason.TerminalMissing;
+        if (gate == "alias")
+            kit.Launcher.Prerequisite = ShellLaunchReason.TerminalAliasOff;
+        var row = Assert.Single(model.Items);
+
+        var menu = model.ShellMenu(row);
+
+        Assert.Equal(new ShellMenuState(visible, enabled, reason), menu);
+        Assert.Equal(model.CanOpenShell(row), menu.Enabled);
+        Assert.False(menu.Visible && !menu.Enabled && menu.Reason.Length == 0);
+        Assert.False(!menu.Visible && (menu.Enabled || menu.Reason.Length > 0));
+    }
+
+    [Fact]
+    public void APageWithoutAHostHasNoMenuItemAtAll()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
+        model.Apply([ShellUiKit.Row()], DateTimeOffset.UtcNow);
+
+        Assert.Equal(ShellMenuState.Hidden, model.ShellMenu(Assert.Single(model.Items)));
+        Assert.Equal(new ShellMenuState(false, false, ""), ShellMenuState.Hidden);
+    }
+
     [Fact]
     public void TheDetailsDialogAsksThePageToOpenTheReviewOnceAndOnlyForAnAvailableRow()
     {
@@ -594,6 +666,31 @@ public sealed class ContainerShellFlowTests
         await (await model.OpenShellAsync(Assert.Single(model.Items), Accept(), default)).Completion;
 
         Assert.False(answer);
+    }
+
+    // The read of the guard is itself the moment in which the connection can change. The container that comes back is the
+    // reviewed one, running, with the reviewed user, so only the generation tells that the answer is already stale.
+    [Fact]
+    public async Task TheGuardSaysNoWhenTheConnectionChangesDuringItsOwnRead()
+    {
+        var kit = new ShellUiKit();
+        var model = kit.Model();
+        var answer = (bool?)null;
+        kit.Launcher.Behavior = async (_, guard, _, token) =>
+        {
+            kit.Inspect = id =>
+            {
+                kit.Generation++;
+                return ShellUiKit.InspectJson(id, "web", running: true, user: "app");
+            };
+            answer = await guard.IsStillValidAsync(token);
+            return new(ShellLaunchState.Declined, ShellLaunchReason.ContainerChanged);
+        };
+
+        await (await model.OpenShellAsync(Assert.Single(model.Items), Accept(), default)).Completion;
+
+        Assert.False(answer);
+        Assert.Equal([ShellUiKit.RunningId, ShellUiKit.RunningId], kit.Reads);
     }
 
     [Fact]

@@ -13,10 +13,10 @@ internal interface IWindowCloseHost
     Task HideActiveDialogAndWaitAsync();
     Task<bool?> ConfirmExitAsync(RuntimeSession target);
     Task<bool?> ConfirmUnknownExitAsync(SessionCreationRequest request);
-    /// <summary>The shells that are open or opening. Closing PodWin asks about them.</summary>
-    ShellCounts OpenShells => ShellCounts.None;
+    /// <summary>The shells that are open or opening. Closing PodWin asks about them. Every host says so: there is no default.</summary>
+    ShellCounts OpenShells { get; }
     /// <summary>The question when shells are open but PodWin has no session of its own to release.</summary>
-    Task<bool?> ConfirmShellsExitAsync(ShellCounts shells) => Task.FromResult<bool?>(true);
+    Task<bool?> ConfirmShellsExitAsync(ShellCounts shells);
     Task BeginTeardownAsync();
     void ResumeDialogPresentation();
     void ShowNotice(WindowCloseNotice notice);

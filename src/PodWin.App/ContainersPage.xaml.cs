@@ -486,22 +486,12 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     }
 
     // Open shell is shown or hidden by the host qualification. When it can't be used, the menu says why, and so does the
-    // help text of the item.
+    // help text of the item. The view model decides all of it, and ShellMenuItems puts it on the items.
     private void UpdateShellItem(MenuFlyout menu, MenuFlyoutItem item, ContainerSummary row)
     {
-        var shown = ViewModel.ShowsShellAction;
-        var reason = shown ? ViewModel.ShellUnavailableText(row) : "";
-        item.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-        item.IsEnabled = shown && reason.Length == 0;
-        AutomationProperties.SetHelpText(item, reason);
         var reasonItem = menu.Items.OfType<MenuFlyoutItem>().FirstOrDefault(candidate =>
             ContainersViewModel.IsRowShellReason(AutomationProperties.GetAutomationId(candidate)));
-        if (reasonItem is null)
-            return;
-        reasonItem.Text = reason;
-        // The reason is the name that a screen reader speaks, not the fixed text of the resource.
-        AutomationProperties.SetName(reasonItem, reason);
-        reasonItem.Visibility = reason.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShellMenuItems.Apply(item, reasonItem, ViewModel.ShellMenu(row));
     }
 
     private async void RowShell_Click(object sender, RoutedEventArgs e)

@@ -49,6 +49,19 @@ public sealed partial class ContainersViewModel
         return OpenShellText.Reason(strings, reason, detail);
     }
 
+    /// <summary>
+    /// What the row menu and the Details menu show for Open shell. The one place that decides it, so that the two menus
+    /// agree: the item is there only where the action is offered, it can be used only when every check holds, and an item
+    /// that is there and can't be used always says why. Where the action isn't offered, there is no item and no reason.
+    /// </summary>
+    public ShellMenuState ShellMenu(ContainerSummary row)
+    {
+        var (reason, detail) = CheckShell(row, CanUseIdentity(row));
+        return reason == ShellUnavailableReason.Hidden
+            ? ShellMenuState.Hidden
+            : new(true, reason == ShellUnavailableReason.None, OpenShellText.Reason(strings, reason, detail));
+    }
+
     public bool CanOpenShell(ContainerSummary row) => ShellUnavailable(row) == ShellUnavailableReason.None;
 
     /// <summary>The Details dialog closes first and asks the page to open the review, like it does for a mutation.</summary>

@@ -59,7 +59,42 @@ public sealed record ContainerShellHost(
     Func<RuntimeSession?> PodWinSession,
     Func<long> ConnectionGeneration,
     Func<RuntimeSession, string, CancellationToken, Task<string>> ReadInspectJson,
-    Action<Action> Post);
+    Action<Action> Post)
+{
+    /// <summary>
+    /// Builds <see cref="Post"/> from the queue of the window. The action runs on the UI thread, and not at all once the
+    /// window is closing, also when it was queued before: a shell can end at any time, and late work never touches a window
+    /// that is closing.
+    /// </summary>
+    /// <param name="enqueue">Queues work for the UI thread. It says false when the queue doesn't take it any more.</param>
+    /// <param name="isClosing">True once the window started to close. It is asked when the queued work is about to run.</param>
+    public static Action<Action> PostUnlessClosing(Func<Action, bool> enqueue, Func<bool> isClosing)
+    {
+        ArgumentNullException.ThrowIfNull(enqueue);
+        ArgumentNullException.ThrowIfNull(isClosing);
+        return action =>
+        {
+            ArgumentNullException.ThrowIfNull(action);
+            enqueue(() =>
+            {
+                if (!isClosing())
+                    action();
+            });
+        };
+    }
+}
+
+/// <summary>
+/// What the row menu and the Details menu show for Open shell on one row: whether the item is there, whether it can be used,
+/// and why not.
+/// </summary>
+/// <param name="Visible">False when the action isn't offered at all, because this host has no proof for it: no item, no reason.</param>
+/// <param name="Enabled">True only for an item that is there and can be used.</param>
+/// <param name="Reason">Why an item that is there can't be used, in words. Empty when it can be used or isn't offered.</param>
+public readonly record struct ShellMenuState(bool Visible, bool Enabled, string Reason)
+{
+    public static ShellMenuState Hidden { get; } = new(false, false, "");
+}
 
 /// <summary>
 /// What <see cref="ContainersViewModel.OpenShellAsync"/> did. When <see cref="Started"/> is true the launch is running and
