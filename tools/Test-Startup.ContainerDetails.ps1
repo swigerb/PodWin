@@ -250,12 +250,14 @@ function Assert-ContainerStart {
 function Assert-ContainerHealthDetails([string] $Trace) {
     $notReported = Get-ResourceValue 'ContainerDetailsNotReported'
     $redacted = Get-ResourceValue 'SensitiveValueRedacted'
+    # Read while the main window is the only thing on screen: the details dialogs that follow cover it.
+    $nativeScale = Get-NativeScale
     $healthContainers = @(
-        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); Word = 'ContainersHealthHealthy'; Failures = '0'; LastCheck = 'time'; HasOutput = $true },
-        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true },
-        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false },
-        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false },
-        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true }
+        @{ Name = 'smoke-web-healthy'; Id = ('5' * 64); Word = 'ContainersHealthHealthy'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-unhealthy'; Id = ('6' * 64); Word = 'ContainersHealthUnhealthy'; Failures = '3'; LastCheck = 'time'; HasOutput = $true; Icon = $true },
+        @{ Name = 'smoke-web-starting'; Id = ('7' * 64); Word = 'ContainersHealthStarting'; Failures = '0'; LastCheck = 'none'; HasOutput = $false; Icon = $true },
+        @{ Name = 'smoke-web-unreported'; Id = ('8' * 64); Word = 'ContainerDetailsNotReported'; Failures = $null; LastCheck = $null; HasOutput = $false; Icon = $false },
+        @{ Name = 'smoke-web-stopped'; Id = ('9' * 64); Word = 'ContainerDetailsHealthNotRunning'; Failures = '0'; LastCheck = 'time'; HasOutput = $true; Icon = $false }
     )
     foreach ($healthContainer in $healthContainers) {
         $containerName = [string] $healthContainer.Name
@@ -268,6 +270,17 @@ function Assert-ContainerHealthDetails([string] $Trace) {
         $healthText = Read-ElementText $healthValue
         if ($healthText -cne $expectedWord) {
             throw "The health of $containerName reads '$healthText' instead of '$expectedWord'."
+        }
+        # The icon has a column of its own. A state with an icon starts its word after the icon, however large the text is,
+        # and a state without one lines up with the other values.
+        $stateValue = Wait-InViewport { By-Id 'ContainerDetailsRuntimeImageValue_State' } "the state value of $containerName"
+        $insetDip = ($healthValue.Current.BoundingRectangle.Left - $stateValue.Current.BoundingRectangle.Left) / $nativeScale.Rasterization
+        $iconDip = 16 * [Math]::Max(1, $nativeScale.Text)
+        if ($healthContainer.Icon -and $insetDip -lt $iconDip) {
+            throw ('The health word of {0} starts {1:F1} DIP after the other values, but its icon is about {2:F1} DIP wide and covers it.' -f $containerName, $insetDip, $iconDip)
+        }
+        if (-not $healthContainer.Icon -and [Math]::Abs($insetDip) -gt 1) {
+            throw ('The health word of {0} has no icon and still starts {1:F1} DIP after the other values.' -f $containerName, $insetDip)
         }
         if ($null -eq $healthContainer.Failures) {
             if ((By-Id 'ContainerDetailsRuntimeImageValue_HealthFailures') -or

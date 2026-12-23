@@ -31,22 +31,33 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <FontIcon x:Name="PropertyGlyphSuccess" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
-                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
-                        <FontIcon x:Name="PropertyGlyphCaution" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  Foreground="{ThemeResource SystemFillColorCautionBrush}"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
-                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
-                        <FontIcon x:Name="PropertyGlyphCritical" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  Foreground="{ThemeResource SystemFillColorCriticalBrush}"
-                                  HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
-                                  Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock x:Name="PropertyValue" Style="{StaticResource PropertyGridValueStyle}"
-                                   Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
-                                   IsTextSelectionEnabled="True" TextWrapping="Wrap"
-                                   VerticalAlignment="Top" />
+                        <!-- The state icon has a column of its own, so it can't cover the word at any text size.
+                             An icon that is collapsed takes no room. -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon x:Name="PropertyGlyphSuccess" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      Foreground="{ThemeResource SystemFillColorSuccessBrush}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                      Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                      Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <FontIcon x:Name="PropertyGlyphCaution" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                      Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                      Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <FontIcon x:Name="PropertyGlyphCritical" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Top"
+                                      Margin="{StaticResource PodWinPropertyGlyphMargin}"
+                                      Visibility="Collapsed" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="PropertyValue" Grid.Column="1" Style="{StaticResource PropertyGridValueStyle}"
+                                       Text="{x:Bind Value}" AutomationProperties.Name="{x:Bind Value}"
+                                       IsTextSelectionEnabled="True" TextWrapping="Wrap"
+                                       VerticalAlignment="Top" />
+                        </Grid>
                         <Button x:Name="PropertyCopy" Grid.Column="1" Style="{ThemeResource SubtleButtonStyle}"
                                 Click="Copy_Click" Visibility="Collapsed" VerticalAlignment="Top"
                                 AutomationProperties.Name="{x:Bind CopyName}"

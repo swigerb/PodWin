@@ -71,6 +71,8 @@
     <x:Double x:Key="PodWinInspectorPaneWidth">320</x:Double>
     <x:Double x:Key="PodWinContainerRowMinHeight">72</x:Double>
     <Thickness x:Key="PodWinValueWellPadding">8,4</Thickness>
+    <!-- A state icon beside a value: the gap after it, and the 2 DIPs that put it on the first line of text. -->
+    <Thickness x:Key="PodWinPropertyGlyphMargin">0,2,8,0</Thickness>
     <GridLength x:Key="PodWinVolumeActionsColumnWidth">Auto</GridLength>
 
     <DataTemplate x:Key="PodWinWrappedButtonContentTemplate">

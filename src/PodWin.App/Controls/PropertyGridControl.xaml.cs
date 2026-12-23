@@ -86,7 +86,7 @@ public sealed partial class PropertyGridControl : UserControl
         value.Style = (Style)Resources[row.IsMonospace
             ? "PropertyGridMonospaceValueStyle"
             : "PropertyGridValueStyle"];
-        ApplyGlyph(root, value, row);
+        ApplyGlyph(root, row);
         AutomationProperties.SetName(value, row.Value);
         AutomationProperties.SetLabeledBy(value, label);
         AutomationProperties.SetAutomationId(label, AutomationIdPrefix + "Label_" + row.Key);
@@ -105,7 +105,9 @@ public sealed partial class PropertyGridControl : UserControl
             : Visibility.Collapsed;
         expander.IsExpanded = false;
         expander.Visibility = isLongValue ? Visibility.Visible : Visibility.Collapsed;
-        value.Visibility = isLongValue ? Visibility.Collapsed : Visibility.Visible;
+        // The value and its state icon are one cell. A long value is shown in the expander instead.
+        if (value.Parent is UIElement valueCell)
+            valueCell.Visibility = isLongValue ? Visibility.Collapsed : Visibility.Visible;
         preview.Text = row.Value;
         longValue.Text = row.Value;
         AutomationProperties.SetName(longValue, row.Value);
@@ -122,10 +124,10 @@ public sealed partial class PropertyGridControl : UserControl
         longCopy.Visibility = copyVisible ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    // An icon and a word say the state together. Rows without a glyph, including recycled ones, keep the plain value.
-    private static void ApplyGlyph(FrameworkElement root, TextBlock value, PropertyRow row)
+    // An icon and a word say the state together. The icon has a column of its own that only a visible icon fills, so it
+    // can't cover the word at any text size. Rows without a glyph, including recycled ones, keep the plain value.
+    private static void ApplyGlyph(FrameworkElement root, PropertyRow row)
     {
-        const double glyphInset = 24;
         if (root.FindName("PropertyGlyphSuccess") is not FontIcon success ||
             root.FindName("PropertyGlyphCaution") is not FontIcon caution ||
             root.FindName("PropertyGlyphCritical") is not FontIcon critical)
@@ -141,7 +143,6 @@ public sealed partial class PropertyGridControl : UserControl
             icon.Visibility = ReferenceEquals(icon, shown) ? Visibility.Visible : Visibility.Collapsed;
         if (shown is not null)
             shown.Glyph = row.Glyph;
-        value.Margin = shown is null ? new Thickness(0) : new Thickness(glyphInset, 0, 0, 0);
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)
