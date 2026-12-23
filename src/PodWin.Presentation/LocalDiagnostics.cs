@@ -38,10 +38,18 @@ public enum DiagnosticEvent
     SessionVmUnavailable = 29,
     AgentSandboxCreateFailed = 30,
     AgentSandboxNetworkPolicyNarrowed = 31,
-    AgentSandboxNetworkPolicyRejected = 32
+    AgentSandboxNetworkPolicyRejected = 32,
+    ContainerCopyFromCompleted = 33,
+    ContainerCopyFromRefused = 34,
+    ContainerCopyFromFailed = 35,
+    ContainerCopyFromCanceled = 36,
+    ContainerCopyToCompleted = 37,
+    ContainerCopyToRefused = 38,
+    ContainerCopyToFailed = 39,
+    ContainerCopyToCanceled = 40
 }
 
-// Redaction by construction: only fixed event names and numeric HRESULTs reach disk.
+// Redaction by construction: only fixed event names, numeric HRESULTs and counts reach disk.
 public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
 {
     public const int MaxFileBytes = 256 * 1024;
@@ -49,13 +57,17 @@ public sealed class LocalDiagnostics(string? directoryPath) : ILoggerProvider
     private readonly bool isAvailable = !string.IsNullOrWhiteSpace(directoryPath);
     private readonly object gate = new();
 
-    public bool Record(DiagnosticEvent operation, int? hresult = null)
+    /// <param name="files">A number of files, for a copy. Never a name.</param>
+    /// <param name="bytes">A number of bytes, for a copy. Never a path.</param>
+    public bool Record(DiagnosticEvent operation, int? hresult = null, long? files = null, long? bytes = null)
     {
         if (!Enum.IsDefined(operation))
             return false;
         if (!isAvailable)
             return false;
-        var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}\n";
+        var counts = (files is { } fileCount ? $" Files={fileCount.ToString(CultureInfo.InvariantCulture)}" : "") +
+            (bytes is { } byteCount ? $" Bytes={byteCount.ToString(CultureInfo.InvariantCulture)}" : "");
+        var line = $"{DateTimeOffset.UtcNow:O} {operation} HResult={hresult?.ToString(CultureInfo.InvariantCulture) ?? "none"}{counts}\n";
         lock (gate)
         {
             try

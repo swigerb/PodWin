@@ -1,0 +1,473 @@
+using System.Globalization;
+using System.Runtime.Versioning;
+using System.Text.RegularExpressions;
+using PodWin.Core;
+using PodWin.Core.ContainerCopy;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+[SupportedOSPlatform("windows")]
+public sealed class ContainerCopyTextTests
+{
+    private static readonly IUiStrings english = LocalizationTests.English;
+    private static readonly string id = new('a', 64);
+    private static readonly ContainerSummary container = new(id, "web", "alpine:latest", "running", "Up", "");
+    private static readonly RuntimeSession session = CopyTestSession.Session;
+
+    [Fact]
+    public void EveryResourceKeyTheCopyCodeUsesExistsInEnglishWithText()
+    {
+        var sources = new[] { "ContainerCopyText.cs", "ContainerCopyViewModels.cs", "ContainerCopyFlow.cs", "ContainersViewModel.Copy.cs" };
+        var keys = sources
+            .SelectMany(file => Regex.Matches(SourceTree.Read($@"src\PodWin.Presentation\{file}"), "\"(Containers?(?:Copy|ActionUnavailableCopy)\\w*)\"")
+                .Select(match => match.Groups[1].Value))
+            .Where(key => !key.EndsWith('_'))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.True(keys.Length > 60, $"Only {keys.Length} keys were found.");
+        var missing = keys.Where(key =>
+            !(LocalizationTests.resources.TryGetValue(key, out var text) && text.Length > 0) &&
+            // The automation ID prefixes of the row menu are x:Uid names, not keys.
+            !LocalizationTests.resources.Keys.Any(name => name.StartsWith(key + ".", StringComparison.Ordinal))).ToArray();
+        Assert.True(missing.Length == 0, "Missing in en-US: " + string.Join(", ", missing));
+    }
+
+    [Fact]
+    public void EveryRefusalHasFixedTextWithNoPlaceholderLeft()
+    {
+        foreach (var refusal in Enum.GetValues<ContainerCopyRefusal>())
+        {
+            var text = ContainerCopyText.DownloadRefusal(english, refusal, 100L << 20);
+            Assert.NotEmpty(text);
+            Assert.DoesNotMatch(@"\{\d", text);
+        }
+
+        foreach (var refusal in Enum.GetValues<ContainerUploadRefusal>())
+        {
+            var text = ContainerCopyText.UploadRefusal(english, refusal);
+            Assert.NotEmpty(text);
+            Assert.DoesNotMatch(@"\{\d", text);
+        }
+    }
+
+    [Fact]
+    public void ARefusalNamesItsLimitInWholeUnits()
+    {
+        Assert.Equal("The copy is larger than your limit of 100 MB.",
+            ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.TooManyBytes, 100L << 20));
+        Assert.Equal("The copy is larger than your limit of 10 GB.",
+            ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.TooManyBytes, 10L << 30));
+        Assert.Equal("The drive needs at least 1 GB of free space for a copy.",
+            ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.NotEnoughSpace, 1L << 30));
+        Assert.Contains(ContainerCopyLimits.DefaultMaxEntries.ToString("N0", CultureInfo.CurrentCulture),
+            ContainerCopyText.DownloadRefusal(english, ContainerCopyRefusal.TooManyEntries, 0), StringComparison.Ordinal);
+        Assert.Contains(ContainerCopyLimits.DefaultMaxEntries.ToString("N0", CultureInfo.CurrentCulture),
+            ContainerCopyText.UploadRefusal(english, ContainerUploadRefusal.TooManyEntries), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ContainerCopyRefusal.Symlink, "The container sent a link")]
+    [InlineData(ContainerCopyRefusal.Hardlink, "The container sent a link")]
+    [InlineData(ContainerCopyRefusal.Device, "The container sent a device")]
+    [InlineData(ContainerCopyRefusal.ParentFolder, "points outside the folder you chose")]
+    [InlineData(ContainerCopyRefusal.AbsoluteName, "points outside the folder you chose")]
+    [InlineData(ContainerCopyRefusal.UnexpectedTopLevel, "something other than the path you asked for")]
+    [InlineData(ContainerCopyRefusal.ReservedName, "a name that Windows can't store")]
+    [InlineData(ContainerCopyRefusal.CaseCollision, "two names that Windows treats as the same")]
+    [InlineData(ContainerCopyRefusal.TooManyEntries, "files and folders")]
+    [InlineData(ContainerCopyRefusal.TarDamaged, "isn't a valid archive")]
+    public void ARefusedDownloadSaysWhyAndThatTheFolderIsUnchanged(ContainerCopyRefusal refusal, string reason)
+    {
+        var result = new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal, Cleanup: new ContainerCopyCleanup(true));
+
+        var report = ContainerCopyText.FromResult(english, container, "/data/report.txt", result, 1L << 30);
+
+        Assert.Equal(OperationResult.NeedsAttention, report.Result);
+        Assert.Equal("PodWin refused what the container sent", report.Title);
+        Assert.Contains(reason, report.Detail, StringComparison.Ordinal);
+        Assert.Contains("Nothing was saved, and the folder is the way it was.", report.Detail, StringComparison.Ordinal);
+        Assert.Contains("PodWin removed its temporary files.", report.Detail, StringComparison.Ordinal);
+        Assert.True(report.NothingChanged);
+    }
+
+    [Fact]
+    public void ACompletedDownloadNamesWhatWasSavedWhereAndHowMuch()
+    {
+        var result = new ContainerDownloadResult(
+            ContainerCopyStatus.Completed, FinalPath: @"C:\Dest\data (2)", KeptBoth: true, Files: 3, Folders: 2, Bytes: 5000,
+            MarksMissing: 2, Cleanup: new ContainerCopyCleanup(true));
+
+        var report = ContainerCopyText.FromResult(english, container, "/srv/data", result, 1L << 30);
+
+        Assert.Equal(OperationResult.Succeeded, report.Result);
+        Assert.Equal("Copied from the container", report.Title);
+        Assert.Equal(
+            @"Saved data from web to C:\Dest\data (2). Files: 3. Folders: 2. Total size: 4.88 KB. " +
+            "The item that was there is unchanged. Files without the mark of the web: 2. " +
+            "This drive may not support it, so Windows won't treat them as downloads. PodWin removed its temporary files.",
+            report.Detail);
+        Assert.True(report.NothingChanged);
+    }
+
+    [Fact]
+    public void ALeftoverStagingFolderIsNamedAndNeedsAttention()
+    {
+        var left = new ContainerCopyCleanup(false, @"C:\Dest\.podwin-copy-0123456789abcdef");
+        var completed = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Completed, FinalPath: @"C:\Dest\report.txt", Files: 1, Cleanup: left), 1L << 30);
+        var canceled = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Canceled, Cleanup: left), 1L << 30);
+
+        Assert.Equal(OperationResult.NeedsAttention, completed.Result);
+        Assert.Contains(@"couldn't remove its temporary folder, C:\Dest\.podwin-copy-0123456789abcdef. You can delete it yourself.",
+            completed.Detail, StringComparison.Ordinal);
+        Assert.Equal(OperationResult.Canceled, canceled.Result);
+        Assert.Equal(
+            @"Nothing was saved. PodWin couldn't remove its temporary folder, C:\Dest\.podwin-copy-0123456789abcdef. You can delete it yourself.",
+            canceled.Detail);
+    }
+
+    [Fact]
+    public void ADownloadThatFailedOrFoundNothingSaysWhichOfTheTwo()
+    {
+        var failed = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Failed, Cleanup: new ContainerCopyCleanup(true)), 1L << 30);
+        var missing = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.PathNotFound), 1L << 30);
+        var gone = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.ContainerNotFound), 1L << 30);
+
+        Assert.Equal(OperationResult.Failed, failed.Result);
+        Assert.Equal("Copy didn't finish", failed.Title);
+        Assert.Contains("Nothing was saved.", failed.Detail, StringComparison.Ordinal);
+        Assert.Equal("Path not found in the container", missing.Title);
+        Assert.Equal("/data/report.txt doesn't exist in the container. Check the path and try again.", missing.Detail);
+        Assert.Equal("The container is gone", gone.Title);
+    }
+
+    [Fact]
+    public void AResultBeforeAnyTemporaryFolderExistedSaysNothingOfOne()
+    {
+        var refused = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.NotEnoughSpace), 1L << 30);
+        var canceled = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Canceled), 1L << 30);
+
+        Assert.Equal(
+            "The drive needs at least 1 GB of free space for a copy. Nothing was saved, and the folder is the way it was.",
+            refused.Detail);
+        Assert.Equal("Nothing was saved, and the folder is the way it was.", canceled.Detail);
+    }
+
+    [Fact]
+    public void AnUploadResultSaysWhatReachedTheContainerAndWhatMayHave()
+    {
+        using var folder = new CopyTestFolder();
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        var plan = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None);
+
+        var done = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Completed, Files: 1, Bytes: 12));
+        var refusedFirst = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged));
+        var refusedLater = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged, PartialCopyMayRemain: true));
+        var failedBeforeStart = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Failed));
+        var canceledBeforeStart = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Canceled));
+        var missing = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.PathNotFound));
+
+        Assert.Equal("Copied notes.txt into /srv/app in web. Files: 1. Folders: 0. Total size: 12 bytes.", done.Detail);
+        Assert.Equal(OperationResult.Succeeded, done.Result);
+        Assert.Equal(
+            "Something changed while PodWin was reading it, so PodWin stopped. Nothing was sent to the container.", refusedFirst.Detail);
+        Assert.Equal(
+            "Something changed while PodWin was reading it, so PodWin stopped. " +
+            "Some of the files may already be in /srv/app. PodWin doesn't remove them.", refusedLater.Detail);
+        Assert.Equal("WSLc stopped before the copy was complete. Nothing was sent to the container.", failedBeforeStart.Detail);
+        Assert.Equal("Nothing was sent to the container.", canceledBeforeStart.Detail);
+        Assert.Equal("Folder not found in the container", missing.Title);
+        Assert.Equal("/srv/app doesn't exist in the container. Choose a folder that exists.", missing.Detail);
+        Assert.All([done, refusedFirst, refusedLater, failedBeforeStart, canceledBeforeStart, missing],
+            report => Assert.True(report.NothingChanged));
+    }
+
+    [Fact]
+    public void ProgressShowsTheTotalWhenItIsKnown()
+    {
+        Assert.Equal("Starting…", ContainerCopyText.Progress(english, null));
+        Assert.Equal("1.00 KB of 2.00 MB", ContainerCopyText.Progress(english, new ContainerCopyProgress(1024, 1, 2 << 20)));
+        Assert.Equal("Files so far: 4. Size so far: 3.00 KB.", ContainerCopyText.Progress(english, new ContainerCopyProgress(3072, 4)));
+    }
+
+    [Theory]
+    [InlineData("", ContainerCopyPathIssue.Empty, false)]
+    [InlineData("data", ContainerCopyPathIssue.NotAbsolute, false)]
+    [InlineData("./data", ContainerCopyPathIssue.NotAbsolute, false)]
+    [InlineData("/", ContainerCopyPathIssue.Root, false)]
+    [InlineData("///", ContainerCopyPathIssue.Root, false)]
+    [InlineData("/", ContainerCopyPathIssue.None, true)]
+    [InlineData("/a//b", ContainerCopyPathIssue.Parts, false)]
+    [InlineData("/a/./b", ContainerCopyPathIssue.Parts, false)]
+    [InlineData("/a/../b", ContainerCopyPathIssue.Parts, false)]
+    [InlineData("/a/b/.", ContainerCopyPathIssue.Parts, false)]
+    [InlineData("/a\nb", ContainerCopyPathIssue.Control, false)]
+    [InlineData("/a\0b", ContainerCopyPathIssue.Control, false)]
+    [InlineData("/data/report.txt", ContainerCopyPathIssue.None, false)]
+    [InlineData("/data/dir/", ContainerCopyPathIssue.None, false)]
+    [InlineData("/data/a:b c/-x/ü", ContainerCopyPathIssue.None, false)]
+    public void ThePathCheckAgreesWithWhatTheCommandBuilderAccepts(string path, ContainerCopyPathIssue expected, bool allowRoot)
+    {
+        Assert.Equal(expected, ContainerCopyPathCheck.Check(path, allowRoot));
+        if (expected == ContainerCopyPathIssue.None)
+            _ = ContainerCopyCommandBuilder.NormalizeLinuxPath(path, allowRoot);
+        else
+            Assert.ThrowsAny<ArgumentException>(() => ContainerCopyCommandBuilder.NormalizeLinuxPath(path, allowRoot));
+    }
+
+    [Fact]
+    public void APathLongerThanTheLimitIsInvalidNotSilentlyCut()
+    {
+        var path = "/" + new string('a', 4097);
+
+        Assert.Equal(ContainerCopyPathIssue.Invalid, ContainerCopyPathCheck.Check(path, allowRoot: false));
+        Assert.Equal(english.GetString("ContainerCopyIssuePathInvalid"),
+            ContainerCopyPathCheck.Message(english, ContainerCopyPathIssue.Invalid));
+    }
+
+    [Fact]
+    public void TheFromDialogChecksThePathTheFolderAndKeepsTheLimit()
+    {
+        using var folder = new CopyTestFolder();
+        var model = new ContainerCopyFromViewModel(english, container);
+
+        Assert.False(model.TryCheck(out _));
+        Assert.Equal("Enter the path in the container.", model.Issue);
+        model.Path = "/data/report.txt";
+        Assert.False(model.TryCheck(out _));
+        Assert.Equal("Choose the folder on this PC to save into.", model.Issue);
+        Assert.Equal("No folder chosen", model.FolderText);
+        model.TargetFolder = folder.Combine("missing");
+        Assert.False(model.TryCheck(out _));
+        Assert.Equal("The folder on this PC doesn't exist.", model.Issue);
+        model.TargetFolder = "relative";
+        Assert.False(model.TryCheck(out _));
+
+        model.TargetFolder = folder.Target;
+        model.Path = "/data/dir/";
+        Assert.True(model.TryCheck(out var path));
+        Assert.Equal("/data/dir", path);
+        Assert.False(model.HasIssue);
+        Assert.Equal(1L << 30, model.SelectedLimitBytes);
+        model.LimitIndex = 3;
+        Assert.Equal(100L << 30, model.SelectedLimitBytes);
+        model.LimitIndex = 99;
+        Assert.Equal(100L << 30, model.SelectedLimitBytes);
+    }
+
+    [Fact]
+    public async Task TheToDialogKeepsThePlanOrTheReasonThatThereIsNone()
+    {
+        using var folder = new CopyTestFolder();
+        var log = new List<string>();
+        var copier = new FakeFileCopier(log) { PlanRefusal = ContainerUploadRefusal.SourceIsLink };
+        var model = new ContainerCopyToViewModel(english, container);
+
+        await model.ChooseAsync(@"C:\Link", copier, CancellationToken.None);
+
+        Assert.Null(model.Plan);
+        Assert.False(model.HasPlan);
+        Assert.Equal(english.GetString("ContainerCopyUploadReasonLink"), model.Issue);
+        Assert.True(model.IsIdle);
+        Assert.False(model.TryCheck(out _));
+        Assert.Equal("Choose the file or folder on this PC to copy.", model.Issue);
+
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        copier.PlanRefusal = null;
+        copier.PlanResult = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None);
+        await model.ChooseAsync(source, copier, CancellationToken.None);
+
+        Assert.True(model.HasPlan);
+        Assert.False(model.HasIssue);
+        Assert.Equal("Files: 1. Folders: 0. Total size: 12 bytes.", model.PlanText);
+        model.Folder = "relative";
+        Assert.False(model.TryCheck(out _));
+        model.Folder = "/";
+        Assert.True(model.TryCheck(out var linuxFolder));
+        Assert.Equal("/", linuxFolder);
+        model.Folder = "/srv/app/";
+        Assert.True(model.TryCheck(out linuxFolder));
+        Assert.Equal("/srv/app", linuxFolder);
+    }
+
+    [Fact]
+    public async Task AnotherChoiceForgetsTheEarlierPlanBeforeTheNewOneIsKnown()
+    {
+        using var folder = new CopyTestFolder();
+        var source = folder.Combine("notes.txt");
+        File.WriteAllText(source, "twelve bytes");
+        var copier = new FakeFileCopier([]) { PlanResult = ContainerUploadPlanner.Plan(source, PodWinStorageGuard.None) };
+        var model = new ContainerCopyToViewModel(english, container);
+        await model.ChooseAsync(source, copier, CancellationToken.None);
+        copier.PlanRefusal = ContainerUploadRefusal.SourceMissing;
+
+        await model.ChooseAsync(folder.Combine("gone.txt"), copier, CancellationToken.None);
+
+        Assert.Null(model.Plan);
+        Assert.Equal(folder.Combine("gone.txt"), model.SourcePath);
+        model.Folder = "/srv";
+        Assert.False(model.TryCheck(out _));
+    }
+
+    [Fact]
+    public async Task TheProgressOfACopyIsShownWhileItRunsAndCancelEndsItsToken()
+    {
+        var model = new ContainerCopyProgressViewModel(english);
+        var seen = new List<(bool Running, string Detail)>();
+        CancellationToken workToken = default;
+
+        await model.RunAsync("Copying", async (progress, token) =>
+        {
+            workToken = token;
+            seen.Add((model.IsRunning, model.Detail));
+            Assert.True(model.CanCancel);
+            progress.Report(new ContainerCopyProgress(1024, 1, 4096));
+            // Progress<T> reports on another thread when no UI thread is there to ask.
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (model.Detail != "1.00 KB of 4.00 KB" && DateTime.UtcNow < deadline)
+                await Task.Delay(10, CancellationToken.None);
+            Assert.True(model.IsRunning);
+            Assert.False(model.IsIndeterminate);
+            Assert.Equal(25d, model.Value);
+            Assert.Equal("1.00 KB of 4.00 KB", model.Detail);
+            model.Cancel();
+            Assert.True(token.IsCancellationRequested);
+            Assert.False(model.CanCancel);
+        }, CancellationToken.None);
+
+        Assert.Equal([(true, "Starting…")], seen);
+        Assert.False(model.IsRunning);
+        Assert.False(model.CanCancel);
+        Assert.True(workToken.IsCancellationRequested);
+    }
+
+    [Fact]
+    public async Task TheProgressStopsEvenWhenTheWorkFailsAndOnlyOneCopyRunsAtATime()
+    {
+        var model = new ContainerCopyProgressViewModel(english);
+        var release = new TaskCompletionSource();
+
+        var first = model.RunAsync("one", async (_, _) => await release.Task, CancellationToken.None);
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => model.RunAsync("two", (_, _) => Task.CompletedTask, CancellationToken.None));
+        Assert.True(model.IsRunning);
+        release.SetException(new IOException("boom"));
+        await Assert.ThrowsAsync<IOException>(() => first);
+
+        Assert.False(model.IsRunning);
+        Assert.Equal("one", model.Title);
+    }
+
+    [Fact]
+    public async Task TheProgressTokenEndsWhenTheAppTokenEnds()
+    {
+        var model = new ContainerCopyProgressViewModel(english);
+        using var app = new CancellationTokenSource();
+
+        await model.RunAsync("Copying", (_, token) =>
+        {
+            app.Cancel();
+            Assert.True(token.IsCancellationRequested);
+            return Task.CompletedTask;
+        }, app.Token);
+    }
+
+    private static ContainersViewModel ReadyModel(ContainerSummary row, bool owned = true, RuntimeCapabilityContext? capabilities = null)
+    {
+        var model = new ContainersViewModel(english) { CanRefresh = true };
+        model.Apply([row], DateTimeOffset.UtcNow);
+        model.SetMutationContext(session, session, capabilities ?? CopyTestSession.Capabilities);
+        model.SetCopyContext(owned);
+        return model;
+    }
+
+    [Fact]
+    public void CopyIsAvailableOnlyForAFullIdInTheRunningSessionThatPodWinCreated()
+    {
+        var model = ReadyModel(container);
+        var row = Assert.Single(model.Items);
+
+        Assert.Equal("", model.CopyUnavailableReason(row));
+        Assert.True(model.CanCopy(row));
+
+        model.SetCopyContext(false);
+        Assert.Equal("Copying files works only in the session that PodWin created, and only while it is running.",
+            model.CopyUnavailableReason(row));
+        Assert.False(model.CanCopy(row));
+        model.SetCopyContext(true);
+
+        model.SetManagedContainerIds([id]);
+        Assert.Equal("Managed in Agent Sandboxes. Files can't be copied from here.", model.CopyUnavailableReason(row));
+        model.SetManagedContainerIds([]);
+
+        model.SetMutationContext(null, session, CopyTestSession.Capabilities);
+        Assert.Equal("Connect to the same session that supplied this container inventory.", model.CopyUnavailableReason(row));
+        model.SetMutationContext(session, session, CopyTestSession.Capabilities with { ClientVersion = "3.0.2", InstalledRuntimeVersion = "3.0.2" });
+        Assert.StartsWith("Copying files is unavailable: ", model.CopyUnavailableReason(row), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARowWithoutAFullUniqueIdCanNeverBeCopied()
+    {
+        var shortId = new ContainerSummary("abc123", "web", "alpine", "running", "Up", "");
+        var model = ReadyModel(shortId);
+        var row = Assert.Single(model.Items);
+
+        Assert.Equal("The container needs a unique full ID from a current inventory.", model.CopyUnavailableReason(row));
+        Assert.False(model.CanCopy(row));
+    }
+
+    [Fact]
+    public void TheRowMenuItemsForCopyHaveTheirOwnAutomationIds()
+    {
+        Assert.Equal($"ContainerCopyFromAction_{id}", ContainersViewModel.RowCopyFromAutomationId(id));
+        Assert.Equal($"ContainerCopyToAction_{id}", ContainersViewModel.RowCopyToAutomationId(id));
+        Assert.True(ContainersViewModel.IsRowCopyAction(ContainersViewModel.RowCopyFromAutomationId(id)));
+        Assert.True(ContainersViewModel.IsRowCopyAction(ContainersViewModel.RowCopyToAutomationId(id)));
+        Assert.False(ContainersViewModel.IsRowCopyAction(ContainersViewModel.RowLogsAutomationId(id)));
+        Assert.False(ContainersViewModel.IsRowCopyAction(null));
+        Assert.Null(ContainersViewModel.RowMutationAction(ContainersViewModel.RowCopyFromAutomationId(id)));
+    }
+
+    [Fact]
+    public void TheOpenFolderButtonBelongsToTheCopyResultAndNothingElse()
+    {
+        var model = ReadyModel(container);
+        var report = new OperationReport(OperationResult.Succeeded, "Copied from the container", "Saved.", NothingChanged: true);
+
+        model.ShowCopyOutcome(new ContainerCopyOutcome(report, @"C:\Dest"), session);
+        Assert.Equal(@"C:\Dest", model.CopiedFolderToOpen);
+        Assert.True(model.IsOpenFolderVisible);
+
+        // A declined review, and the same result shown again after a refresh, leave it alone.
+        model.ShowCopyOutcome(new ContainerCopyOutcome(null), session);
+        model.SetMutationContext(session, session, CopyTestSession.Capabilities);
+        Assert.True(model.IsOpenFolderVisible);
+
+        // Another result replaces the banner, and closing it removes the button.
+        model.Outcome.Show(new OperationReport(OperationResult.Succeeded, "Container started", "", NothingChanged: false), session);
+        Assert.False(model.IsOpenFolderVisible);
+        model.ShowCopyOutcome(new ContainerCopyOutcome(report, @"C:\Dest"), session);
+        Assert.True(model.IsOpenFolderVisible);
+        model.Outcome.Dismiss();
+        Assert.False(model.IsOpenFolderVisible);
+        model.ShowCopyOutcome(new ContainerCopyOutcome(report with { Result = OperationResult.Failed }, null), session);
+        Assert.Null(model.CopiedFolderToOpen);
+    }
+}

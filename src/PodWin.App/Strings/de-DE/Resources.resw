@@ -2972,6 +2972,149 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
     <value>Containerprotokolle anzeigen</value>
     <comment>Accessible name for the container logs action.</comment>
   </data>
+  <data name="ContainerCopyFromAction.Text" xml:space="preserve"><value>Aus Container kopieren…</value></data>
+  <data name="ContainerCopyFromAction.AutomationProperties.Name" xml:space="preserve"><value>Aus Container kopieren: Datei oder Ordner des Containers auf diesem PC speichern</value></data>
+  <data name="ContainerCopyToAction.Text" xml:space="preserve"><value>In Container kopieren…</value></data>
+  <data name="ContainerCopyToAction.AutomationProperties.Name" xml:space="preserve"><value>In Container kopieren: Datei oder Ordner von diesem PC in den Container senden</value></data>
+  <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>Das Kopieren von Dateien funktioniert nur in der Sitzung, die PodWin erstellt hat, und nur solange sie ausgeführt wird.</value></data>
+  <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>Verwaltet in Agent Sandboxes. Dateien können von hier aus nicht kopiert werden.</value></data>
+  <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>Das Kopieren von Dateien ist nicht verfügbar: {0}</value></data>
+  <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>Ordner öffnen</value></data>
+  <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>Ordner öffnen: kopierte Dateien im Explorer anzeigen</value></data>
+  <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>Der Ordner konnte nicht geöffnet werden</value></data>
+  <data name="ContainerCopyOpenFolderFailedMessage" xml:space="preserve"><value>Öffnen Sie den Ordner selbst im Explorer. Die kopierten Dateien sind weiterhin vorhanden.</value></data>
+  <data name="ContainerCopyProgressPanel.AutomationProperties.Name" xml:space="preserve"><value>Kopiervorgang läuft</value></data>
+  <data name="ContainerCopyProgressBar.AutomationProperties.Name" xml:space="preserve"><value>Kopierfortschritt</value></data>
+  <data name="ContainerCopyProgressCancel.Content" xml:space="preserve"><value>Kopieren abbrechen</value></data>
+  <data name="ContainerCopyProgressCancel.AutomationProperties.Name" xml:space="preserve"><value>Kopieren abbrechen: den laufenden Kopiervorgang beenden</value></data>
+  <data name="ContainerCopyFromDialog.Title" xml:space="preserve"><value>Aus dem Container kopieren</value></data>
+  <data name="ContainerCopyFromDialog.PrimaryButtonText" xml:space="preserve"><value>Kopieren prüfen…</value></data>
+  <data name="ContainerCopyFromDialog.CloseButtonText" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ContainerCopyFromPath.Header" xml:space="preserve"><value>Pfad im Container</value></data>
+  <data name="ContainerCopyFromPath.PlaceholderText" xml:space="preserve"><value>/home/benutzer/bericht.txt</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.Name" xml:space="preserve"><value>Pfad im Container: die zu kopierende Datei oder der zu kopierende Ordner</value></data>
+  <data name="ContainerCopyFromPath.AutomationProperties.HelpText" xml:space="preserve"><value>Ein absoluter Pfad, der mit einem Schrägstrich beginnt. PodWin kopiert genau diese eine Datei oder diesen einen Ordner.</value></data>
+  <data name="ContainerCopyFromFolderLabel.Text" xml:space="preserve"><value>In diesem Ordner auf diesem PC speichern</value></data>
+  <data name="ContainerCopyFromBrowse.Content" xml:space="preserve"><value>Ordner auswählen…</value></data>
+  <data name="ContainerCopyFromBrowse.AutomationProperties.Name" xml:space="preserve"><value>Ordner auswählen: den Ordner auf diesem PC zum Speichern wählen</value></data>
+  <data name="ContainerCopyFromLimit.Header" xml:space="preserve"><value>Größenlimit</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.Name" xml:space="preserve"><value>Größenlimit der Kopie</value></data>
+  <data name="ContainerCopyFromLimit.AutomationProperties.HelpText" xml:space="preserve"><value>PodWin lehnt eine Kopie ab, die größer ist.</value></data>
+  <data name="ContainerCopyLimit100MB.Content" xml:space="preserve"><value>Bis zu 100 MB</value></data>
+  <data name="ContainerCopyLimit1GB.Content" xml:space="preserve"><value>Bis zu 1 GB</value></data>
+  <data name="ContainerCopyLimit10GB.Content" xml:space="preserve"><value>Bis zu 10 GB</value></data>
+  <data name="ContainerCopyLimit100GB.Content" xml:space="preserve"><value>Bis zu 100 GB</value></data>
+  <data name="ContainerCopyFromSignpost.Text" xml:space="preserve"><value>Als Nächstes prüfen Sie, was PodWin kopieren wird. Es wird erst nach Ihrer Bestätigung etwas kopiert.</value></data>
+  <data name="ContainerCopyFromIssue.AutomationProperties.Name" xml:space="preserve"><value>Problem beim Kopieren</value></data>
+  <data name="ContainerCopyToDialog.Title" xml:space="preserve"><value>In den Container kopieren</value></data>
+  <data name="ContainerCopyToDialog.PrimaryButtonText" xml:space="preserve"><value>Kopieren prüfen…</value></data>
+  <data name="ContainerCopyToDialog.CloseButtonText" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ContainerCopyToSourceLabel.Text" xml:space="preserve"><value>Von diesem PC</value></data>
+  <data name="ContainerCopyToChooseFile.Content" xml:space="preserve"><value>Datei auswählen…</value></data>
+  <data name="ContainerCopyToChooseFile.AutomationProperties.Name" xml:space="preserve"><value>Datei auswählen: die zu kopierende Datei auf diesem PC wählen</value></data>
+  <data name="ContainerCopyToChooseFolder.Content" xml:space="preserve"><value>Ordner auswählen…</value></data>
+  <data name="ContainerCopyToChooseFolder.AutomationProperties.Name" xml:space="preserve"><value>Ordner auswählen: den zu kopierenden Ordner auf diesem PC wählen</value></data>
+  <data name="ContainerCopyToFolder.Header" xml:space="preserve"><value>Ordner im Container</value></data>
+  <data name="ContainerCopyToFolder.PlaceholderText" xml:space="preserve"><value>/home/benutzer</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.Name" xml:space="preserve"><value>Ordner im Container</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.HelpText" xml:space="preserve"><value>Ein absoluter Pfad zu einem Ordner, der im Container vorhanden ist. Dateien mit denselben Namen darin werden ersetzt.</value></data>
+  <data name="ContainerCopyToSignpost.Text" xml:space="preserve"><value>Als Nächstes prüfen Sie, was PodWin kopieren wird. Es wird erst nach Ihrer Bestätigung etwas kopiert.</value></data>
+  <data name="ContainerCopyToIssue.AutomationProperties.Name" xml:space="preserve"><value>Problem beim Kopieren</value></data>
+  <data name="ContainerCopyClashTitle" xml:space="preserve"><value>Dieser Name wird bereits verwendet</value></data>
+  <data name="ContainerCopyClashKeepBoth" xml:space="preserve"><value>Beide behalten</value></data>
+  <data name="ContainerCopyClashReplace" xml:space="preserve"><value>Ersetzen</value></data>
+  <data name="ContainerCopyClashCancel" xml:space="preserve"><value>Kopieren abbrechen</value></data>
+  <data name="ContainerCopyClashMessage" xml:space="preserve"><value>„{0}“ ist in {1} bereits vorhanden.</value></data>
+  <data name="ContainerCopyClashExplanation" xml:space="preserve"><value>Bei „Beide behalten“ wird die Kopie unter einem neuen Namen gespeichert. „Ersetzen“ löscht die vorhandene Datei und legt die Kopie an ihre Stelle.</value></data>
+  <data name="ContainerCopyClashExplanationNoReplace" xml:space="preserve"><value>Bei „Beide behalten“ wird die Kopie unter einem neuen Namen gespeichert. PodWin ersetzt ein vorhandenes Element nur, wenn beide einzelne Dateien sind.</value></data>
+  <data name="ContainerCopyContainerLabel" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerCopyFieldContainer" xml:space="preserve"><value>Containername</value></data>
+  <data name="ContainerCopyFieldContainerId" xml:space="preserve"><value>Container-ID</value></data>
+  <data name="ContainerCopyFieldSession" xml:space="preserve"><value>Sitzung</value></data>
+  <data name="ContainerCopyFieldContainerPath" xml:space="preserve"><value>Pfad im Container</value></data>
+  <data name="ContainerCopyFieldTargetFolder" xml:space="preserve"><value>Ordner auf diesem PC</value></data>
+  <data name="ContainerCopyFieldLimit" xml:space="preserve"><value>Größenlimit</value></data>
+  <data name="ContainerCopyFieldSource" xml:space="preserve"><value>Quelle auf diesem PC</value></data>
+  <data name="ContainerCopyFieldContents" xml:space="preserve"><value>Inhalt</value></data>
+  <data name="ContainerCopyContentsValue" xml:space="preserve"><value>Dateien: {0}. Ordner: {1}. Gesamtgröße: {2}.</value></data>
+  <data name="ContainerCopyFieldContainerFolder" xml:space="preserve"><value>Ordner im Container</value></data>
+  <data name="ContainerCopyFromReviewTitle" xml:space="preserve"><value>Aus diesem Container kopieren?</value></data>
+  <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin fordert diesen Pfad bei WSLc an und speichert ihn in dem von Ihnen gewählten Ordner. Aus dem Container wird nichts ausgeführt. PodWin prüft alles, was aus dem Container kommt, bevor es etwas behält, und lehnt Links, Geräte, Namen, die Windows nicht speichern kann, sowie alles oberhalb des Größenlimits ab. Eine abgelehnte Kopie lässt den Ordner unverändert. Enthält der Ordner bereits ein Element mit diesem Namen, fragt PodWin zuerst, was geschehen soll. Gespeicherte Dateien werden als heruntergeladen gekennzeichnet, sodass Windows sie mit Vorsicht behandelt.</value></data>
+  <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>In diesen Container kopieren?</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin sendet genau diese Datei bzw. diesen Ordner in den Ordner des Containers. Dateien mit denselben Namen im Container werden ersetzt, weil WSLc nicht vorher nachfragen kann. Die Dateien gehören root mit dem Modus 0644, die Ordner mit dem Modus 0755; daher benötigen Sie im Container möglicherweise chmod oder chown. PodWin lehnt Links, Geräte und alles ab, was sich während des Lesens ändert.</value></data>
+  <data name="ContainerCopyConfirm" xml:space="preserve"><value>Kopieren</value></data>
+  <data name="ContainerCopyCancel" xml:space="preserve"><value>Abbrechen</value></data>
+  <data name="ContainerCopyProgressTitleFrom" xml:space="preserve"><value>Kopieren aus {0}</value></data>
+  <data name="ContainerCopyProgressTitleTo" xml:space="preserve"><value>Kopieren in {0}</value></data>
+  <data name="ContainerCopyProgressStarting" xml:space="preserve"><value>Wird gestartet…</value></data>
+  <data name="ContainerCopyProgressOf" xml:space="preserve"><value>{0} von {1}</value></data>
+  <data name="ContainerCopyProgressSoFar" xml:space="preserve"><value>Bisher Dateien: {0}. Bisherige Größe: {1}.</value></data>
+  <data name="ContainerCopyUnavailableTitle" xml:space="preserve"><value>Kopieren ist nicht verfügbar</value></data>
+  <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>Die von PodWin erstellte Sitzung wird nicht ausgeführt oder kann derzeit keine Dateien kopieren. Es wurde nichts kopiert.</value></data>
+  <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>Der Container ist nicht mehr vorhanden</value></data>
+  <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} ist nicht mehr in der Sitzung vorhanden, daher wurde nichts kopiert.</value></data>
+  <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin hat seine temporären Dateien entfernt.</value></data>
+  <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
+  <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Aus dem Container kopiert</value></data>
+  <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{0} aus {1} wurde in {2} gespeichert. Dateien: {3}. Ordner: {4}. Gesamtgröße: {5}.</value></data>
+  <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>Das vorhandene Element wurde nicht geändert.</value></data>
+  <data name="ContainerCopyReplaced" xml:space="preserve"><value>Die vorhandene Datei wurde ersetzt.</value></data>
+  <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Dateien ohne Mark of the Web: {0}. Dieses Laufwerk unterstützt sie möglicherweise nicht, daher behandelt Windows sie nicht als Downloads.</value></data>
+  <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Kopieren abgebrochen</value></data>
+  <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Es wurde nichts gespeichert, und PodWin hat seine temporären Dateien entfernt.</value></data>
+  <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Es wurde nichts gespeichert. PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
+  <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin hat abgelehnt, was der Container gesendet hat</value></data>
+  <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>Es wurde nichts gespeichert, und der Ordner ist unverändert.</value></data>
+  <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>Pfad im Container nicht gefunden</value></data>
+  <data name="ContainerCopyFromNotFoundDetail" xml:space="preserve"><value>{0} ist im Container nicht vorhanden. Überprüfen Sie den Pfad, und versuchen Sie es erneut.</value></data>
+  <data name="ContainerCopyFromFailedTitle" xml:space="preserve"><value>Kopieren nicht abgeschlossen</value></data>
+  <data name="ContainerCopyFromFailedDetail" xml:space="preserve"><value>WSLc wurde beendet, bevor das Kopieren abgeschlossen war, oder PodWin konnte nicht in den Ordner schreiben. Es wurde nichts gespeichert.</value></data>
+  <data name="ContainerCopyToDoneTitle" xml:space="preserve"><value>In den Container kopiert</value></data>
+  <data name="ContainerCopyToDoneDetail" xml:space="preserve"><value>{0} wurde in {1} in {2} kopiert. Dateien: {3}. Ordner: {4}. Gesamtgröße: {5}.</value></data>
+  <data name="ContainerCopyToPartial" xml:space="preserve"><value>Einige Dateien befinden sich möglicherweise bereits in {0}. PodWin entfernt sie nicht.</value></data>
+  <data name="ContainerCopyToCanceledTitle" xml:space="preserve"><value>Kopieren abgebrochen</value></data>
+  <data name="ContainerCopyToRefusedTitle" xml:space="preserve"><value>PodWin hat dies nicht kopiert</value></data>
+  <data name="ContainerCopyToRefusedUnchanged" xml:space="preserve"><value>Es wurde nichts an den Container gesendet.</value></data>
+  <data name="ContainerCopyToNotFoundTitle" xml:space="preserve"><value>Ordner im Container nicht gefunden</value></data>
+  <data name="ContainerCopyToNotFoundDetail" xml:space="preserve"><value>{0} ist im Container nicht vorhanden. Wählen Sie einen vorhandenen Ordner aus.</value></data>
+  <data name="ContainerCopyToFailedTitle" xml:space="preserve"><value>Kopieren nicht abgeschlossen</value></data>
+  <data name="ContainerCopyToFailedDetail" xml:space="preserve"><value>WSLc wurde beendet, bevor das Kopieren abgeschlossen war.</value></data>
+  <data name="ContainerCopyReasonLink" xml:space="preserve"><value>Der Container hat einen Link gesendet. PodWin erstellt auf diesem PC niemals Links.</value></data>
+  <data name="ContainerCopyReasonDevice" xml:space="preserve"><value>Der Container hat ein Gerät oder eine andere Spezialdatei gesendet. PodWin erstellt diese auf diesem PC niemals.</value></data>
+  <data name="ContainerCopyReasonNameEscapes" xml:space="preserve"><value>Der Container hat einen Namen gesendet, der außerhalb des gewählten Ordners zeigt.</value></data>
+  <data name="ContainerCopyReasonOtherName" xml:space="preserve"><value>Der Container hat etwas anderes gesendet als den angeforderten Pfad.</value></data>
+  <data name="ContainerCopyReasonWindowsName" xml:space="preserve"><value>Der Container hat einen Namen gesendet, den Windows nicht speichern kann, oder einen zu langen Pfad.</value></data>
+  <data name="ContainerCopyReasonSameName" xml:space="preserve"><value>Der Container hat zwei Namen gesendet, die Windows als gleich behandelt.</value></data>
+  <data name="ContainerCopyReasonTooManyEntries" xml:space="preserve"><value>Die Kopie enthält mehr als {0:N0} Dateien und Ordner.</value></data>
+  <data name="ContainerCopyReasonTooManyBytes" xml:space="preserve"><value>Die Kopie ist größer als Ihr Limit von {0}.</value></data>
+  <data name="ContainerCopyReasonNoSpace" xml:space="preserve"><value>Auf dem Laufwerk müssen für eine Kopie mindestens {0} frei sein.</value></data>
+  <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>Der gewählte Ordner ist nicht mehr vorhanden.</value></data>
+  <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>Der gewählte Ordner befindet sich im eigenen Speicher von PodWin.</value></data>
+  <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc hat etwas gesendet, das kein gültiges Dateiarchiv ist.</value></data>
+  <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>Die Datei oder der Ordner ist nicht mehr vorhanden.</value></data>
+  <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin kann die Datei oder den Ordner nicht lesen, oder ein anderes Programm schreibt darauf.</value></data>
+  <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Es enthält einen Link, eine Verbindung oder einen Cloud-Platzhalter, und PodWin folgt niemals Links.</value></data>
+  <data name="ContainerCopyUploadReasonSpecial" xml:space="preserve"><value>Es enthält ein Gerät oder eine andere Spezialdatei.</value></data>
+  <data name="ContainerCopyUploadReasonOtherPc" xml:space="preserve"><value>Es befindet sich an einem Netzwerkspeicherort. Wählen Sie etwas auf einem Laufwerk dieses PCs aus.</value></data>
+  <data name="ContainerCopyUploadReasonDrive" xml:space="preserve"><value>Ein ganzes Laufwerk kann nicht kopiert werden. Wählen Sie eine Datei oder einen Ordner aus.</value></data>
+  <data name="ContainerCopyUploadReasonStorage" xml:space="preserve"><value>Es befindet sich im eigenen Speicher von PodWin, den PodWin niemals kopiert, oder enthält diesen Speicher.</value></data>
+  <data name="ContainerCopyUploadReasonTooMany" xml:space="preserve"><value>Es enthält mehr als {0:N0} Dateien und Ordner.</value></data>
+  <data name="ContainerCopyUploadReasonTooLarge" xml:space="preserve"><value>Eine Datei darin ist größer als {0}, dem Höchstwert, den PodWin für eine Datei kopiert.</value></data>
+  <data name="ContainerCopyUploadReasonName" xml:space="preserve"><value>Ein Name darin kann nicht in den Container gesendet werden.</value></data>
+  <data name="ContainerCopyUploadReasonChanged" xml:space="preserve"><value>Etwas hat sich geändert, während PodWin es gelesen hat. PodWin wurde daher angehalten.</value></data>
+  <data name="ContainerCopyIssuePathEmpty" xml:space="preserve"><value>Geben Sie den Pfad im Container ein.</value></data>
+  <data name="ContainerCopyIssuePathNotAbsolute" xml:space="preserve"><value>Der Pfad muss mit einem Schrägstrich beginnen und ein vollständiger Pfad im Container sein.</value></data>
+  <data name="ContainerCopyIssuePathRoot" xml:space="preserve"><value>Geben Sie eine Datei oder einen Ordner im Container ein, nicht den Stammordner.</value></data>
+  <data name="ContainerCopyIssuePathParts" xml:space="preserve"><value>Der Pfad darf keine leeren Teile und nicht die Namen . und .. enthalten.</value></data>
+  <data name="ContainerCopyIssuePathControl" xml:space="preserve"><value>Der Pfad darf keine Steuerzeichen enthalten.</value></data>
+  <data name="ContainerCopyIssuePathInvalid" xml:space="preserve"><value>Dieser Pfad ist ungültig. Ein Pfad darf bis zu 4096 Byte lang sein.</value></data>
+  <data name="ContainerCopyIssueFolderMissing" xml:space="preserve"><value>Der Ordner auf diesem PC ist nicht vorhanden.</value></data>
+  <data name="ContainerCopyIssueNoFolder" xml:space="preserve"><value>Wählen Sie den Ordner auf diesem PC aus, in dem gespeichert werden soll.</value></data>
+  <data name="ContainerCopyIssueNoSource" xml:space="preserve"><value>Wählen Sie die Datei oder den Ordner auf diesem PC aus, die bzw. der kopiert werden soll.</value></data>
+  <data name="ContainerCopyFromNoFolder" xml:space="preserve"><value>Kein Ordner ausgewählt</value></data>
+  <data name="ContainerCopyToNoSource" xml:space="preserve"><value>Nichts ausgewählt</value></data>
+  <data name="ContainerCopyToChecking" xml:space="preserve"><value>Auswahl wird geprüft…</value></data>
+  <data name="ContainerCopyToPlanSummary" xml:space="preserve"><value>Dateien: {0}. Ordner: {1}. Gesamtgröße: {2}.</value></data>
   <data name="ContainerLogsFollow.AutomationProperties.Name" xml:space="preserve">
     <value>Containerprotokolle verfolgen</value>
   </data>
