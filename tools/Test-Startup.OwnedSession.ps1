@@ -331,16 +331,17 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
     if ($EmptyPicker) {
-        Assert-EmptySessionPicker 'Connected owned session with no external sessions' -CaptureDarkTheme
+        Assert-EmptyPickerKeepsOnlyThePodWinSession 'Connected owned session with no external sessions'
         Assert-Calls 0 $ownedConnectTrace
         Invoke-Button 'TerminateOwnedSessionButton'
         $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'empty-picker owned termination title'
         Invoke-Button 'PrimaryButton'
         Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true
         Assert-Calls 0 "$ownedConnectTrace,owner:terminate"
-        Write-Host 'PASS: connected owned session remained connected while its excluded picker showed the disabled empty state.'
+        Write-Host 'PASS: connected owned session remained connected while its picker showed only the PodWin session, disabled.'
         return
     }
+    Assert-SessionPickerShowsThePodWinSession
     Assert-FooterSnapshotText 'Owned'
     Close-SessionFlyout
     (Wait-ForUi { By-Id 'NavigateEnvironment' } 'Environment navigation while owned session is connected').
