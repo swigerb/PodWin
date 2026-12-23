@@ -485,6 +485,13 @@ mean failure. PodWin strips ANSI and other terminal control sequences. **Follow*
 keeps at most 2,000 lines of 4,096 characters each and reports how many were
 dropped or truncated. There is no separate non-follow log snapshot read.
 
+The **stdout** and **stderr** buttons next to **Search logs** choose which lines the
+viewer shows. Both start on, and one always stays on. They filter only the lines the
+viewer already holds, so they read nothing from the container and never change what
+PodWin keeps or the dropped and truncated counts. Search counts and marks only the lines
+that are shown. If stderr alone shows nothing while other lines exist, the viewer says so.
+A container that runs with a terminal (TTY) sends everything to stdout.
+
 PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
@@ -501,7 +508,9 @@ that the acknowledgment is required and selecting either action moves focus to i
 This acknowledgment is required for export, not for starting **Follow**. Each
 action exports only the lines currently displayed. **Copy** places that text on
 the Windows clipboard. **Save** opens a file picker and writes a text file only
-to the location you choose. Canceling the picker writes nothing.
+to the location you choose. Canceling the picker writes nothing. While you hide a
+stream, the buttons read **Copy filtered** and **Save filtered**, because they use
+only the lines that are shown.
 
 Volumes and networks
 --------------------

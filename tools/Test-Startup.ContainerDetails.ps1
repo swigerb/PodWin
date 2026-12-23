@@ -245,6 +245,90 @@ function Assert-ContainerStart {
 }
 
 
+function Get-LogToggleState($Toggle) {
+    [string] $Toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState
+}
+
+# The toggle pattern is what assistive technology uses; it raises no Click, so this proves the Checked and Unchecked path.
+function Switch-LogToggle([string] $Id, [string] $Description) {
+    $toggle = Wait-InViewport { By-Id $Id } $Description
+    $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+}
+
+function Wait-LogOutput([string] $Description, [scriptblock] $Predicate) {
+    $outputName = 'Container log output with standard output and standard error labels'
+    Wait-ForUi {
+        $output = By-Name $outputName
+        if ($output -and (& $Predicate (Read-ElementText $output))) { $output }
+    } $Description
+}
+
+function Wait-LogMatchCount([string] $Expected, [string] $Description) {
+    Wait-ForUi {
+        $count = By-Name 'Log search match count'
+        if ($count -and (Read-ElementText $count) -ceq $Expected) { $count }
+    } $Description
+}
+
+# The filter changes only the view. The caller proves that it dispatched nothing to the fake runtime.
+function Assert-LogStreamFilters([string] $Opening) {
+    $stdoutToggle = Wait-InViewport { By-Id 'ContainerLogsStdoutToggle' } "stdout stream toggle ($Opening)"
+    $stderrToggle = Wait-InViewport { By-Id 'ContainerLogsStderrToggle' } "stderr stream toggle ($Opening)"
+    if ($stdoutToggle.Current.Name -cne 'Show stdout lines' -or $stderrToggle.Current.Name -cne 'Show stderr lines') {
+        throw "The stream toggles were named '$($stdoutToggle.Current.Name)' and '$($stderrToggle.Current.Name)'."
+    }
+    if ((Get-LogToggleState $stdoutToggle) -cne 'On' -or (Get-LogToggleState $stderrToggle) -cne 'On') {
+        throw 'Both stream toggles must start on.'
+    }
+    $copy = Wait-InViewport { By-Id 'ContainerLogsCopy' } "unfiltered Copy action ($Opening)"
+    if ($copy.Current.Name -cne 'Copy displayed logs') { throw "Unfiltered Copy was named '$($copy.Current.Name)'." }
+
+    Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to hide stdout ($Opening)"
+    $null = Wait-LogOutput "only stderr after hiding stdout ($Opening)" {
+        param($text) $text.Contains('[stderr] smoke-web diagnostic: needle') -and -not $text.Contains('[stdout]')
+    }
+    $null = Wait-LogMatchCount '1 match' "one search match after hiding stdout ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsCopy'
+        if ($element -and $element.Current.Name -ceq 'Copy filtered logs') { $element }
+    } "the Copy filtered action name ($Opening)"
+    $null = Wait-ForUi { By-Name 'Copy filtered' } "the visible Copy filtered label ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsSave'
+        if ($element -and $element.Current.Name -ceq 'Save filtered logs to a file') { $element }
+    } "the Save filtered action name ($Opening)"
+    $null = Wait-ForUi { By-Name 'Save filtered' } "the visible Save filtered label ($Opening)"
+    Save-DetailsScreenshot "details-logs-filtered-$Opening"
+
+    # Turning the last stream off is refused, and the toggle goes back to on.
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle, the last one on ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsStderrToggle'
+        $element -and (Get-LogToggleState $element) -ceq 'On'
+    } "the last stream toggle staying on ($Opening)"
+    $null = Wait-LogOutput "the stderr line still shown after the refused toggle ($Opening)" {
+        param($text) $text.Contains('[stderr] smoke-web diagnostic: needle') -and -not $text.Contains('[stdout]')
+    }
+
+    Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show stdout again ($Opening)"
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle to hide stderr ($Opening)"
+    $null = Wait-LogOutput "only stdout after hiding stderr ($Opening)" {
+        param($text) $text.Contains('[stdout] smoke-web ready: needle') -and -not $text.Contains('[stderr]')
+    }
+    $null = Wait-LogMatchCount '1 match' "one search match after hiding stderr ($Opening)"
+
+    Switch-LogToggle 'ContainerLogsStderrToggle' "stderr stream toggle to show both streams ($Opening)"
+    $null = Wait-LogOutput "both streams after turning stderr on ($Opening)" {
+        param($text) $text.Contains('[stdout] smoke-web ready: needle') -and $text.Contains('[stderr] smoke-web diagnostic: needle')
+    }
+    $null = Wait-LogMatchCount '2 matches' "two search matches with both streams ($Opening)"
+    $null = Wait-ForUi {
+        $element = By-Id 'ContainerLogsCopy'
+        if ($element -and $element.Current.Name -ceq 'Copy displayed logs') { $element }
+    } "the unfiltered Copy action name again ($Opening)"
+    Write-Host "PASS: stdout and stderr toggles filtered the view, kept one stream on, named Copy and Save filtered, and changed nothing else ($Opening)."
+}
+
 function Assert-ContainerDetails {
     (Wait-ForUi { By-Id 'NavigateSettings' } 'Settings navigation').
         GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -617,6 +701,8 @@ function Assert-ContainerDetails {
         } 'two highlighted log search matches'
         if ($matchCount.Current.IsOffscreen) { throw 'The log match count is offscreen.' }
         Assert-Calls 2 $trace
+        Assert-LogStreamFilters $opening
+        Assert-Calls 2 $trace
         Save-DetailsScreenshot "details-logs-follow-$opening"
         $stop = By-Id 'ContainerLogsStop'
         if (-not $stop) { throw 'Stop must remain available before keyboard activation.' }
@@ -666,6 +752,38 @@ function Assert-ContainerDetails {
         }
         Assert-Calls 2 $trace
         Write-Host "PASS: focused Stop reached Completed and handed focus to Follow when the stream ended naturally ($opening)."
+        # A container with a terminal sends everything to stdout. Stderr alone then shows nothing, and the view says why.
+        $optionsPattern.Expand()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Expanded } 'expanded container log options for the terminal-style stream'
+        $terminalSince = Wait-InViewport { By-Id 'ContainerLogsSince' } 'Container logs Since for the terminal-style stream'
+        $terminalSince.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('2031-01-02T03:04:05Z')
+        $optionsPattern.Collapse()
+        $null = Wait-ForUi { $optionsPattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed } 'collapsed container log options for the terminal-style stream'
+        Invoke-Button 'ContainerLogsFollow'
+        $trace += ',gate:Logs,info,logs:follow'
+        Assert-Calls 2 $trace
+        $null = Wait-LogOutput "the stdout-only line of the terminal-style stream ($opening)" {
+            param($text) $text.Contains('[stdout] smoke-web ready: needle') -and -not $text.Contains('[stderr]')
+        }
+        Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show stderr alone ($opening)"
+        $terminalNote = Wait-ForUi {
+            $element = By-Id 'ContainerLogsFilterNote'
+            if ($element -and -not $element.Current.IsOffscreen) { $element }
+        } "the empty stderr view note ($opening)"
+        $terminalNoteText = (Read-ElementText $terminalNote).Trim()
+        if ($terminalNoteText -cne 'No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout.') {
+            throw "The empty stderr view note read '$terminalNoteText'."
+        }
+        Save-DetailsScreenshot "details-logs-terminal-hint-$opening"
+        Switch-LogToggle 'ContainerLogsStdoutToggle' "stdout stream toggle to show both streams again ($opening)"
+        $null = Wait-ForUi { -not (By-Id 'ContainerLogsFilterNote') } "the empty stderr view note to go away ($opening)"
+        $null = Wait-ForUi {
+            $status = By-Name 'Log stream status'
+            if ($status -and -not $status.Current.IsOffscreen -and
+                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+        } "completed status after the terminal-style stream ($opening)"
+        Assert-Calls 2 $trace
+        Write-Host "PASS: stderr alone said that a container with a terminal sends everything to stdout, and the note went away with stdout back on ($opening)."
         foreach ($beforeInspectId in 'ContainerInspectorCommand', 'ContainerInspectorMounts') {
             $beforeInspect = By-Id $beforeInspectId
             if ($beforeInspect -and -not $beforeInspect.Current.IsOffscreen) {

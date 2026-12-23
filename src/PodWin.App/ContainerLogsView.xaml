@@ -82,13 +82,15 @@
             <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                               RowSpacing="{StaticResource PodWinSpaceXSmall}">
                 <TextBlock x:Uid="ContainerLogsFilterLabel" VerticalAlignment="Center" />
-                <ToggleButton x:Name="StdoutToggle" Click="StdoutToggle_Click"
+                <ToggleButton x:Name="StdoutToggle"
+                              Checked="StdoutToggle_Changed" Unchecked="StdoutToggle_Changed"
                               Content="{x:Bind StdoutToggleText, Mode=OneWay}"
                               IsChecked="{x:Bind ViewModel.ShowStdout, Mode=OneWay}"
                               AutomationProperties.Name="{x:Bind StdoutToggleName, Mode=OneWay}"
                               AutomationProperties.HelpText="{x:Bind LastStreamNote, Mode=OneWay}"
                               AutomationProperties.AutomationId="ContainerLogsStdoutToggle" />
-                <ToggleButton x:Name="StderrToggle" Click="StderrToggle_Click"
+                <ToggleButton x:Name="StderrToggle"
+                              Checked="StderrToggle_Changed" Unchecked="StderrToggle_Changed"
                               Content="{x:Bind StderrToggleText, Mode=OneWay}"
                               IsChecked="{x:Bind ViewModel.ShowStderr, Mode=OneWay}"
                               AutomationProperties.Name="{x:Bind StderrToggleName, Mode=OneWay}"

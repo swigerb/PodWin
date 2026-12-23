@@ -1085,6 +1085,14 @@ Environment values are redacted by default.
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 
+The **stdout** and **stderr** toggles of the logs view filter the lines that the view
+model already holds. ``ContainerLogsViewModel`` keeps one stream on, builds ``Lines``
+from the buffer snapshot, and uses ``Lines`` for the search count, **Copy** and
+**Save**, so the filter changes nothing that PodWin keeps. ``-ContainerDetails``
+proves each toggle through the UI Automation toggle pattern, which raises no Click, and
+proves with the fake that a stdout-only stream (the ``StdoutOnlyLogSince`` value) shows
+the terminal hint when stderr is shown alone.
+
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.

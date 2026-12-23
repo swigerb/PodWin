@@ -738,6 +738,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
     internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
+    // A source that ends by itself and sends only standard output, like a container with a terminal.
+    internal static readonly DateTimeOffset StdoutOnlyLogSince = new(2031, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
     private const string imageInspectJson = $$$"""
         [{"Id":"{{{SmokeImageId}}}","RepoTags":["smoke:latest"],"RepoDigests":[],"Parent":"",
@@ -811,7 +813,9 @@ internal sealed partial class NativeSmokeRuntime(
     {
         ArgumentNullException.ThrowIfNull(options);
         Record("logs:follow");
-        return new SmokeLogSource(options.Since == NaturalLogEndSince);
+        return options.Since == StdoutOnlyLogSince
+            ? new SmokeLogSource(naturalEnd: true, stdoutOnly: true)
+            : new SmokeLogSource(options.Since == NaturalLogEndSince);
     }
 
     internal Task<IReadOnlyList<ContainerStatsSample>> ReadResourceUsageAsync(
@@ -1451,7 +1455,7 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.FromResult(new SettingsLoadResult(settings));
     }
 
-    private sealed class SmokeLogSource(bool naturalEnd) : IContainerLogSource
+    private sealed class SmokeLogSource(bool naturalEnd, bool stdoutOnly = false) : IContainerLogSource
     {
         public async IAsyncEnumerable<LogChunk> ReadAsync(
             [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -1459,9 +1463,10 @@ internal sealed partial class NativeSmokeRuntime(
             yield return new(
                 LogOutput.StandardOutput,
                 Encoding.UTF8.GetBytes(SmokeLogStdout + Environment.NewLine));
-            yield return new(
-                LogOutput.StandardError,
-                Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
+            if (!stdoutOnly)
+                yield return new(
+                    LogOutput.StandardError,
+                    Encoding.UTF8.GetBytes(SmokeLogStderr + Environment.NewLine));
             if (!naturalEnd)
                 await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             else

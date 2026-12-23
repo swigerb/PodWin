@@ -282,9 +282,16 @@ public sealed class ContainerLogsFilterTests
         Assert.True(order.IndexOf(search) < order.IndexOf(stdoutToggle));
         Assert.True(order.IndexOf(stdoutToggle) < order.IndexOf(stderrToggle));
         Assert.True(order.IndexOf(stderrToggle) < order.IndexOf(options));
-        // The toggles show the view model's decision; they do not own it.
+        // The toggles show the view model's decision; they do not own it. Checked and Unchecked also fire when
+        // assistive technology uses the toggle pattern, which raises no Click.
         Assert.Equal("{x:Bind ViewModel.ShowStdout, Mode=OneWay}", (string?)stdoutToggle.Attribute("IsChecked"));
         Assert.Equal("{x:Bind ViewModel.ShowStderr, Mode=OneWay}", (string?)stderrToggle.Attribute("IsChecked"));
+        Assert.Equal("StdoutToggle_Changed", (string?)stdoutToggle.Attribute("Checked"));
+        Assert.Equal("StdoutToggle_Changed", (string?)stdoutToggle.Attribute("Unchecked"));
+        Assert.Equal("StderrToggle_Changed", (string?)stderrToggle.Attribute("Checked"));
+        Assert.Equal("StderrToggle_Changed", (string?)stderrToggle.Attribute("Unchecked"));
+        Assert.Null(stdoutToggle.Attribute("Click"));
+        Assert.Null(stderrToggle.Attribute("Click"));
         Assert.Contains("ViewModel.ShowStdout = StdoutToggle.IsChecked == true;", code, StringComparison.Ordinal);
         Assert.Contains("ViewModel.ShowStderr = StderrToggle.IsChecked == true;", code, StringComparison.Ordinal);
         Assert.Contains("StdoutToggle.IsChecked = ViewModel.ShowStdout;", code, StringComparison.Ordinal);

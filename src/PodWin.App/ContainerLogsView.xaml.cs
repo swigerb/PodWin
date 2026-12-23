@@ -359,13 +359,14 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         RefreshOutput();
     }
 
-    private void StdoutToggle_Click(object sender, RoutedEventArgs args)
+    // Checked and Unchecked also fire when assistive technology uses the toggle pattern, which raises no Click.
+    private void StdoutToggle_Changed(object sender, RoutedEventArgs args)
     {
         ViewModel.ShowStdout = StdoutToggle.IsChecked == true;
         SyncStreamToggles();
     }
 
-    private void StderrToggle_Click(object sender, RoutedEventArgs args)
+    private void StderrToggle_Changed(object sender, RoutedEventArgs args)
     {
         ViewModel.ShowStderr = StderrToggle.IsChecked == true;
         SyncStreamToggles();
@@ -374,8 +375,10 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     // The view model keeps one stream on, so the toggles show what it decided.
     private void SyncStreamToggles()
     {
-        StdoutToggle.IsChecked = ViewModel.ShowStdout;
-        StderrToggle.IsChecked = ViewModel.ShowStderr;
+        if (StdoutToggle.IsChecked != ViewModel.ShowStdout)
+            StdoutToggle.IsChecked = ViewModel.ShowStdout;
+        if (StderrToggle.IsChecked != ViewModel.ShowStderr)
+            StderrToggle.IsChecked = ViewModel.ShowStderr;
     }
 
     private void Copy_Click(object sender, RoutedEventArgs args)

@@ -576,7 +576,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "Overview = @('PublishedPortSchemePicker')\n" +
             "        Inspect = @('ContainerDetailsReveal', 'ContainerDetailsCopyJson', 'ContainerDetailsCopyVariable', 'ContainerDetailsCopyAll')\n" +
-            "        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsFollowPrompt')",
+            "        Logs = @('ContainerLogsOptions', 'ContainerLogsSearch', 'ContainerLogsStdoutToggle', 'ContainerLogsStderrToggle', 'ContainerLogsFollowPrompt')",
             geometry, StringComparison.Ordinal);
         var strip = FunctionBody(source, "function Assert-DetailTabStrip(");
         Assert.Contains("$items.Count -eq $TabIds.Count", strip, StringComparison.Ordinal);
