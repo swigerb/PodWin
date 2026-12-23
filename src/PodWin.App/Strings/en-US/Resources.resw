@@ -446,13 +446,19 @@ This uses CPU and memory on this PC. The default and external sessions are not u
 1. check that the exact PodWin session is running, which can start its VM and use CPU and memory;
 2. read its container, image, and volume inventory.
 If a step fails, PodWin stops the sequence and you stay connected.</value></data>
-  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve"><value>The PodWin session is already running. PodWin will read its container, image, and volume inventory, which uses some CPU and memory.</value></data>
+  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve"><value>The PodWin session is already running. PodWin will read its container, image, and volume inventory. WSLc may start its VM and consume system resources. No containers will be created, started, stopped, or removed.</value></data>
   <data name="SessionSwitchFieldConnection" xml:space="preserve"><value>Connection that closes</value></data>
   <data name="SessionSwitchFieldConnectionId" xml:space="preserve"><value>Connection ID</value></data>
   <data name="SessionSwitchFieldPodWinSession" xml:space="preserve"><value>PodWin session</value></data>
   <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve"><value>PodWin session ID</value></data>
   <data name="SessionSwitchFailedTitle" xml:space="preserve"><value>Couldn't switch to the PodWin session</value></data>
   <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve"><value>{0} You are still connected to {1}.</value><comment>{0} says what failed and ends with a period. {1} is the name of the connection that stayed open.</comment></data>
+  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve"><value>{0} PodWin is not connected to any session now.</value><comment>{0} says what failed and ends with a period.</comment></data>
+  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve"><value>{0} PodWin is connected to {1} now.</value><comment>{0} says what failed and ends with a period. {1} is the name of the connection that exists now.</comment></data>
+  <data name="SessionSwitchConnectionChanged" xml:space="preserve"><value>The connection changed while PodWin prepared the PodWin session, so PodWin did not switch.</value></data>
+  <data name="SessionSwitchStoppedTitle" xml:space="preserve"><value>Nothing was switched</value></data>
+  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve"><value>Switching to the PodWin session isn't available right now, so PodWin changed nothing. Open the session controls in the title bar to see what to do next.</value></data>
+  <data name="SessionSwitchChangedMessage" xml:space="preserve"><value>The connection or the PodWin session changed while you were reviewing, so PodWin stopped before it changed anything. Open the session controls in the title bar to see what is offered now.</value></data>
   <data name="SessionSwitchClosedTitle" xml:space="preserve"><value>Connection to {0} closed</value></data>
   <data name="SessionSwitchClosedMessage" xml:space="preserve"><value>PodWin closed its connection to {0}, then couldn't connect to the PodWin session. {0} was not stopped and keeps running. {1} Choose Connect to try the PodWin session again.</value><comment>{1} says what failed and ends with a period.</comment></data>
   <data name="SessionSwitchConnectAction.Content" xml:space="preserve"><value>Connect</value></data>
@@ -2035,7 +2041,9 @@ Metadata:
   <data name="NetworksEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
   <data name="NetworksEmptySubtitleNotConnected" xml:space="preserve"><value>A running PodWin session is required to read networks.</value></data>
   <data name="NetworksEmptyTitleExternalSession" xml:space="preserve"><value>PodWin session required</value></data>
-  <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve"><value>Network reads need the PodWin session. This connection keeps running when you switch to it.</value></data>
+  <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve"><value>Network reads need the PodWin session. This connection keeps running when you switch to the PodWin session.</value></data>
+  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve"><value>Network reads need a running PodWin session. Open the session controls in the title bar to see how to get one.</value></data>
+  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve"><value>PodWin is switching to its session. Network reads are available when it finishes.</value></data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve"><value>Networks not read yet</value></data>
   <data name="NetworksEmptySubtitleNotRead" xml:space="preserve"><value>Select Read networks to review and confirm a read.</value></data>
   <data name="NetworksEmptyTitleConfirming" xml:space="preserve"><value>Reading networks</value></data>

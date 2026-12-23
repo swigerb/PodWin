@@ -307,6 +307,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ClearConnection,
                 CloseConnectionForSwitch,
                 ReportSwitchResult,
+                SetSwitching,
                 () => SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellNotConnectedTitle"),
                     strings.GetString("ShellNotConnectedMessage")),
                 DiscoverAsync,
@@ -851,44 +852,32 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         ApplySessionStatus();
     }
 
-    // Cancel and a switch that was no longer offered say nothing: nothing was dispatched and nothing changed. A
-    // success already has its own connected notice. A failure says what closed, what didn't, and what to do next.
+    // The switch runs the connection closed and open again. Until it ends, every page that needs the PodWin session
+    // names the wait and offers nothing, so a click can't start a second operation in the middle of it.
+    private void SetSwitching(bool switching)
+    {
+        sessionSwitch.SetSwitching(switching);
+        viewModel.Networks.IsSwitching = switching;
+    }
+
+    // Cancel and a switch that completed say nothing more: Cancel changed nothing, and a success has its own connected
+    // notice. Everything else says what happened, names the connection that really exists now, and what to do next.
     private void ReportSwitchResult(SessionSwitchResult result)
     {
-        switch (result.Outcome)
+        if (SessionSwitchNotices.For(result, connectedSession, strings, SwitchFailureDetail) is { } notice)
         {
-            case SessionSwitchOutcome.FailedBeforeClose:
-                SetNotice(InfoBarSeverity.Warning,
-                    strings.GetString("SessionSwitchFailedTitle"),
-                    string.Format(
-                        System.Globalization.CultureInfo.CurrentCulture,
-                        strings.GetString("SessionSwitchFailedBeforeMessage"),
-                        SwitchFailureDetail(result.Failure),
-                        result.Connection!.Name));
-                break;
-            case SessionSwitchOutcome.FailedAfterClose:
-                SetNotice(InfoBarSeverity.Warning,
-                    string.Format(
-                        System.Globalization.CultureInfo.CurrentCulture,
-                        strings.GetString("SessionSwitchClosedTitle"),
-                        result.Connection!.Name),
-                    string.Format(
-                        System.Globalization.CultureInfo.CurrentCulture,
-                        strings.GetString("SessionSwitchClosedMessage"),
-                        result.Connection.Name, SwitchFailureDetail(result.Failure)));
-                // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
+            SetNotice(
+                notice.Tone == SessionSwitchNoticeTone.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
+                notice.Title, notice.Message);
+            // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
+            if (notice.OffersConnect)
                 NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
-                break;
         }
         UpdateControls();
     }
 
-    private string SwitchFailureDetail(Exception? failure) => failure switch
-    {
-        SessionSwitchPrepareException prepare => prepare.Detail,
-        null => strings.GetString("OwnedSessionUnavailable"),
-        _ => OperationErrorBoundary.OperationFailureNotice(failure, strings).Message
-    };
+    private string SwitchFailureDetail(Exception failure) =>
+        OperationErrorBoundary.OperationFailureNotice(failure, strings).Message;
 
     private async void NoticeConnectPodWinSession_Click(object sender, RoutedEventArgs e) =>
         await ConnectSessionAsync();
@@ -929,8 +918,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             snapshot = await connection.ConnectAsync(selected, token);
         }
         catch
-        // A step that failed before this connection is over, so a later Disconnect doesn't show it again.
-        sessionFlow.ConnectionSucceeded(selected);
         {
             viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);
             throw;
@@ -942,6 +929,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Networks.UpdateAvailability();
         // Whatever connected, the picker shows it, so the flyout never pairs a connection with an empty picker.
         sessionFlyout.SelectConnectedSession(selected);
+        // A step that failed before this connection is over, so a later Disconnect doesn't show it again.
+        sessionFlow.ConnectionSucceeded(selected);
     }
 
     private async Task ConnectOwnedAfterConsentAsync(

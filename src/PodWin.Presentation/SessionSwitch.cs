@@ -116,8 +116,11 @@ public enum SessionSwitchOutcome
     /// <summary>The person canceled. Nothing was dispatched and nothing changed.</summary>
     Canceled,
 
-    /// <summary>The switch was not offered, or changed while a dialog was open. Nothing was dispatched.</summary>
+    /// <summary>The switch was not offered when the person chose it. Nothing was dispatched.</summary>
     NotOffered,
+
+    /// <summary>The connection or the plan changed while a dialog was open. Nothing was dispatched.</summary>
+    Changed,
 
     /// <summary>The PodWin session could not be proven. The current connection never closed.</summary>
     FailedBeforeClose,
@@ -138,6 +141,10 @@ public sealed class SessionSwitchPrepareException(string detail) : InvalidOperat
     public string Detail { get; } = detail;
 }
 
+/// <summary>Raised when the connection changed while PodWin prepared its session. The old connection never closed.</summary>
+public sealed class SessionSwitchConnectionChangedException()
+    : InvalidOperationException("The connection changed while the PodWin session was prepared.");
+
 public interface ISessionSwitchPorts
 {
     /// <summary>The external connection that would close, or null when PodWin isn't connected to one.</summary>
@@ -145,6 +152,12 @@ public interface ISessionSwitchPorts
 
     /// <summary>The plan that applies right now.</summary>
     SessionSwitchPlan CurrentPlan();
+
+    /// <summary>
+    /// Why this PC can't create a PodWin session, in the person's language, or null when it can. A PC that doesn't
+    /// qualify is refused before anything is asked.
+    /// </summary>
+    string? WhyCreateIsRefused();
 
     /// <summary>The settings form. Returns null when the person cancels it.</summary>
     Task<SessionCreationRequest?> ChooseSettingsAsync(CancellationToken cancellationToken);
@@ -156,15 +169,49 @@ public interface ISessionSwitchPorts
 
     /// <summary>
     /// Creates, reopens, or checks the PodWin session while the connection stays open, and returns it only when it is
-    /// proven to run. Throws <see cref="SessionSwitchPrepareException"/> otherwise.
+    /// proven to run. <paramref name="settings"/> are exactly the settings that the review showed. Throws
+    /// <see cref="SessionSwitchPrepareException"/> otherwise.
     /// </summary>
     Task<RuntimeSession> PrepareAsync(
-        SessionSwitchPlan plan, SessionCreationRequest? chosen, CancellationToken cancellationToken);
+        SessionSwitchPlan plan, SessionCreationRequest? settings, CancellationToken cancellationToken);
 
     /// <summary>Clears PodWin's own connection state. It stops, terminates, and changes nothing in any session.</summary>
     void CloseConnection(RuntimeSession connection);
 
     Task ConnectToPodWinSessionAsync(RuntimeSession target, CancellationToken cancellationToken);
+}
+
+/// <summary>The two rules that decide what the person confirms and what PodWin may rely on.</summary>
+public static class SessionSwitchRules
+{
+    /// <summary>
+    /// What the review names. A new session is the one that the person just configured, a kept session is the one
+    /// whose settings PodWin will reopen, and a held session is the one that PodWin already holds.
+    /// </summary>
+    public static SessionSwitchReview Review(
+        SessionSwitchPlan plan, RuntimeSession connection, SessionCreationRequest? chosen,
+        SessionCreationRequest? kept, RuntimeSession? held)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        return plan switch
+        {
+            SessionSwitchPlan.Create => new(plan, connection, chosen!.Name, null, chosen),
+            SessionSwitchPlan.Reopen => new(plan, connection, kept!.Name, null, kept),
+            SessionSwitchPlan.Check or SessionSwitchPlan.UseRunning => new(plan, connection, held!.Name, held, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(plan))
+        };
+    }
+
+    /// <summary>
+    /// The PodWin session, only when nothing but a proven run could have produced it. The old connection closes only
+    /// after this returns a session. Creating, reopening, and checking must also have finished their flow, because a
+    /// session that is still being checked is not yet proven.
+    /// </summary>
+    public static RuntimeSession? ProvenTarget(
+        SessionSwitchPlan plan, RuntimeSession? target, SessionState state, bool flowFinished) =>
+        target is not null && state == SessionState.Running && (plan == SessionSwitchPlan.UseRunning || flowFinished)
+            ? target
+            : null;
 }
 
 /// <summary>
@@ -183,6 +230,11 @@ public static class SessionSwitchFlow
         if (connection is null || plan == SessionSwitchPlan.None)
             return new(SessionSwitchOutcome.NotOffered);
 
+        // A PC that doesn't qualify can't create a session, so it says so before asking for settings or a review.
+        if (plan == SessionSwitchPlan.Create && ports.WhyCreateIsRefused() is { } refusal)
+            return new(SessionSwitchOutcome.FailedBeforeClose, connection, null,
+                new SessionSwitchPrepareException(refusal));
+
         SessionCreationRequest? chosen = null;
         if (plan == SessionSwitchPlan.Create)
         {
@@ -190,7 +242,7 @@ public static class SessionSwitchFlow
             if (chosen is null)
                 return new(SessionSwitchOutcome.Canceled);
             if (!StillOffered(ports, connection, plan))
-                return new(SessionSwitchOutcome.NotOffered);
+                return new(SessionSwitchOutcome.Changed);
         }
 
         var review = ports.Describe(plan, connection, chosen);
@@ -198,12 +250,13 @@ public static class SessionSwitchFlow
             return new(SessionSwitchOutcome.Canceled);
         // The review covers exactly this connection and plan. If either changed while it was open, nothing runs.
         if (!StillOffered(ports, connection, plan))
-            return new(SessionSwitchOutcome.NotOffered);
+            return new(SessionSwitchOutcome.Changed);
 
         RuntimeSession target;
         try
         {
-            target = await ports.PrepareAsync(plan, chosen, cancellationToken);
+            // What runs is exactly what the review showed, never settings that were read again afterwards.
+            target = await ports.PrepareAsync(plan, review.Settings, cancellationToken);
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {
@@ -212,7 +265,7 @@ public static class SessionSwitchFlow
 
         if (ports.Connection != connection)
             return new(SessionSwitchOutcome.FailedBeforeClose, connection, target,
-                new InvalidOperationException("The connection changed while the PodWin session was prepared."));
+                new SessionSwitchConnectionChangedException());
         ports.CloseConnection(connection);
         try
         {
@@ -230,3 +283,4 @@ public static class SessionSwitchFlow
         ISessionSwitchPorts ports, RuntimeSession connection, SessionSwitchPlan plan) =>
         ports.Connection == connection && ports.CurrentPlan() == plan;
 }
+
