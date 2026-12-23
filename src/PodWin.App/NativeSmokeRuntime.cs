@@ -206,6 +206,12 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string SyntheticStoreAgentCommand = @"NativeSmoke:\Synthetic\podwin-mcp.exe";
     internal static string SyntheticAgentCommandFor(RuntimeChannel channel) =>
         channel == RuntimeChannel.Store ? SyntheticStoreAgentCommand : SyntheticDirectAgentCommand;
+    private static readonly string[] syntheticAgentArguments =
+        ["--pipe", SyntheticAgentPipeName, "--app-executable", SyntheticAgentAppExecutable];
+    // Every text that a configuration copy puts on the fake clipboard; the fake refuses anything else.
+    internal static IEnumerable<string> SyntheticConfigurationTexts(RuntimeChannel channel) =>
+        Enum.GetValues<McpClientFormat>().Select(format =>
+            McpClientConfigurations.Build(format, SyntheticAgentCommandFor(channel), syntheticAgentArguments));
     internal static readonly Guid AgentSandboxKillSuccessId = Guid.Parse("12345678-0000-0000-0000-000000000001");
     internal static readonly Guid AgentSandboxKillFailureId = Guid.Parse("12345678-0000-0000-0000-000000000002");
     internal static readonly Guid AgentOperationCreateId = Guid.Parse("95a95a95-0000-0000-0000-000000000001");
@@ -272,7 +278,6 @@ internal sealed partial class NativeSmokeRuntime(
     // A saved window on a monitor that no longer exists, far outside every virtual-screen coordinate.
     internal static WindowPlacement OffscreenPlacement { get; } = new(1, 20000, 15000, 1200, 800, false,
         new(@"\\.\DISPLAY99", 0, 0, 1920, 1040, 1.0));
-    private static readonly JsonSerializerOptions agentConfigJsonOptions = new() { WriteIndented = true };
     internal static readonly TimeSpan OwnedSessionTerminationConfirmationTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan lateTerminationMargin = TimeSpan.FromSeconds(15);
     internal static NativeSmokeRuntime Instance { get; } =
@@ -577,11 +582,7 @@ internal sealed partial class NativeSmokeRuntime(
 
     private static NativeSmokeAgentSandboxSnapshot ServingSnapshot(RuntimeChannel channel) => new(AgentMcpState.Serving, true,
         "NativeSmoke: synthetic endpoint (fake snapshot only; no listener is open).",
-        JsonSerializer.Serialize(new
-        {
-            command = SyntheticAgentCommandFor(channel),
-            args = new[] { "--pipe", SyntheticAgentPipeName, "--app-executable", SyntheticAgentAppExecutable }
-        }, agentConfigJsonOptions));
+        McpClientConfigurations.Build(McpClientFormat.Json, SyntheticAgentCommandFor(channel), syntheticAgentArguments));
 
     // Deterministic fake cards relative to a single startup instant. Ids 1 and 2 share their first 8 hex digits,
     // so the visible short IDs match while the full-GUID machine IDs stay unique. Only sandbox 1 has a config,
@@ -846,6 +847,9 @@ internal sealed partial class NativeSmokeRuntime(
 
     internal string EndpointClipboardText { get; private set; } = "";
     internal int EndpointClipboardWrites { get; private set; }
+    // The last client configuration that a copy action wrote; the page publishes it so that a journey can compare it.
+    internal string ConfigurationClipboardText { get; private set; } = "";
+    internal int ConfigurationClipboardWrites { get; private set; }
     internal string ResourceUsageClipboardText { get; private set; } = "";
     internal int ResourceUsageClipboardWrites { get; private set; }
 
@@ -853,6 +857,13 @@ internal sealed partial class NativeSmokeRuntime(
     {
         if (options != ClipboardWriteOptions.Private)
             return false;
+        if (SyntheticConfigurationTexts(channelMode).Contains(text, StringComparer.Ordinal))
+        {
+            ConfigurationClipboardText = text;
+            ConfigurationClipboardWrites++;
+            Changed?.Invoke();
+            return true;
+        }
         if (text == OwnedNetworkId ||
             text == OwnedNetworkEndpointContainerId ||
             text == OwnedNetworkMissingContainerId)

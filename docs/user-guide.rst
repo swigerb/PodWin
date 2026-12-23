@@ -636,9 +636,10 @@ Agent Sandboxes and opt-in MCP
 * **Refresh registry** reads the cached registry of PodWin-owned sandbox records held by
   the shared manager. It does not read the runtime or native WSLc inventory.
 * Navigation never enables MCP, reads native inventory, or starts a VM. The panel and the MCP
-  tools share one retained manager. A page-level caption says that Kill Switch stops the sandbox container and keeps its storage.
+  tools share one retained manager. A page-level caption says: Kill Switch: Stops now. Keeps data. Its help button explains all three actions.
 * Each sandbox card labels the short **Sandbox** ID (the first eight hex digits of the sandbox
   GUID), followed by its copy-sandbox-ID button, then labels the short **Container** ID and its copy-container-ID button.
+* Under its **Kill Switch** button, each card shows that action's tag: Stops now. Keeps data.
 * The state badge uses a dot and semantic success or attention colors.
 * The TTL countdown uses attention styling at five minutes or less and updates every second.
   It is measured in minutes (or hours once at least 60 minutes remain). The caption starts with
@@ -665,8 +666,22 @@ Agent Sandboxes and opt-in MCP
 
 * The MCP listener is off by default. **Enable MCP for this launch** requires a disclosure and
   your confirmation. A saved preference never opens the pipe at startup.
-* While the listener is serving, the compact client configuration box shows the command and
-  arguments; **Copy client config** copies the full JSON.
+* While the listener is serving, the client configuration box shows what the last copy action
+  copies. **Copy JSON config** copies the server entry as JSON. **Copy raw command** copies the
+  command line, quoted so that Command Prompt and PowerShell run it as one command. If a
+  character in it can't be quoted for both, the message says which shell it is for.
+* **Copy for** copies the complete configuration for GitHub Copilot, Visual Studio Code or Claude
+  Desktop, and the message says which file it belongs in. If that file already lists other
+  servers, add only the ``podwin`` entry to them.
+* The copy buttons are off while MCP is off, and say why. Copying changes nothing: it doesn't
+  turn MCP on, and PodWin saves nothing about it.
+* A copied configuration is valid until you turn off MCP or close PodWin. Each time MCP starts,
+  PodWin issues a new connection, so a configuration that you copied before no longer works.
+  When MCP turns on again, or PodWin starts with MCP off after it was on, the page says once
+  that earlier configurations no longer work. PodWin saves only the fact that MCP was on. It
+  never saves the connection name.
+* Any program that has this configuration can ask for sandboxes while MCP is on. Every request
+  still needs your approval.
 * The copied command is the full path of an alias that comes with PodWin:
   ``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe``.
 * Use the exact ``--pipe`` and ``--app-executable`` arguments that PodWin shows while serving.
@@ -690,7 +705,8 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   means the configured PodWin process ID or exact executable path did not match
   the connected App. Copy the configuration from PodWin again.
 * ``AppUnavailable: PodWin's MCP listener is not reachable (enable MCP for this launch and copy fresh client configuration)``
-  means the listener is unavailable or the endpoint is stale. Open PodWin,
+  means the listener is unavailable or the endpoint is stale. A copied configuration goes stale
+  when you turn off MCP, when PodWin closes, and when MCP starts again. Open PodWin,
   enable MCP for this launch, and copy fresh client configuration.
 
 * Create, execute, and destroy requests each need a fresh confirmation in the UI for their
@@ -700,13 +716,21 @@ If a tool call returns ``AppUnavailable``, read the sidecar's stderr:
   lists the **Cumulative output budget** before you confirm.
 * When the output budget is spent, later commands are refused; the sandbox keeps running until
   TTL, Kill Switch, or Destroy.
-* **Kill Switch** is a one-click row action that stops that exact owned workload without a
-  second dialog. It works during execution and while MCP is disabled or faulted, and it never
-  deletes disks.
-* A stopping row shows **Stopping** until PodWin observes the stop. The button stays available
-  while stopping so you can retry and recheck; a request alone is not proof of completion.
-* Destroy is a separate consent-gated MCP action. MCP exposes no reclaim or removal tool, and
-  VHDX compaction is unavailable.
+Three actions on this page sound alike, but they stop and erase different things. The page, the
+dialogs and this guide give each one the same short tag:
+
+* **Kill Switch**: Stops now. Keeps data. It is a one-click row action that stops that exact owned
+  workload without a second dialog. It works during execution and while MCP is disabled or faulted,
+  and it never deletes disks.
+* **Destroy**: Deletes the container. Keeps its disk. It is a separate consent-gated MCP action.
+  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim or
+  removal tool, and VHDX compaction is unavailable.
+* **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
+  own confirmation.
+
+* After you use Kill Switch, the row shows **Stopping** and Kill Switch is off for that row. PodWin
+  never infers a stopped state from a stop request. If PodWin can't confirm the stop, it says that
+  it couldn't stop the sandbox.
 
 After confirmation, **Create** pulls the requested image into a new private WSLc session and
 starts one container with networking disabled. Execute preserves the exact argv within the
@@ -777,7 +801,8 @@ sandboxes keep their disk and ownership record on this PC. This list reads only
 PodWin's sandbox storage folder. Opening the page does not read WSLc, start a VM, or
 enable MCP.
 
-Each item shows a short sandbox ID, status, disk space, and last-used time.
+Each item shows a short sandbox ID, status, disk space, and last-used time. Under
+**Remove retained data**, a removable item shows that action's tag: Deletes files for good.
 Disk space uses "Size on disk" semantics. **Last used** means the last time its
 storage files were written. The status is:
 
@@ -815,7 +840,8 @@ item changes to **Can't verify** instead and is not removed.
 
 The **Kill Switch** action stops a running sandbox container. It
 never deletes retained storage. Destroy is separate and also retains the
-sandbox disk and ownership record until you use **Remove retained data**.
+sandbox disk and ownership record. **Remove retained data** is the only action
+that deletes them, and its tag is: Deletes files for good.
 
 PodWin does not automatically remove retained data at startup, shutdown, update,
 uninstall, or Reset.

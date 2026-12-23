@@ -1988,7 +1988,7 @@
     <value>5</value>
   </data>
   <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Detiene ahora el contenedor de este espacio aislado, sin un segundo cuadro de diálogo. El almacenamiento se conserva.</value>
+    <value>Detiene ahora. Conserva los datos. PodWin no le pide confirmación.</value>
   </data>
   <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve">
     <value>Ámbito admitido</value>
@@ -1996,11 +1996,21 @@
   <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve">
     <value>Ámbito admitido</value>
   </data>
-  <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve">
-    <value>Parada inmediata detiene el contenedor del espacio aislado sin eliminar el almacenamiento en disco. Este panel no destruye espacios aislados. Quitar datos conservados elimina permanentemente el almacenamiento de un espacio aislado detenido solo después de que usted lo confirme.</value>
+  <data name="AgentSandboxesScopeKillLine" xml:space="preserve">
+    <value>Parada inmediata: {0} PodWin no le pide confirmación.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeDestroyLine" xml:space="preserve">
+    <value>Destruir: {0} Solo un agente puede solicitarlo y usted aprueba cada solicitud. Esta página no tiene un botón Destruir.</value>
+    <comment>{0} is the Destroy tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeRemoveLine" xml:space="preserve">
+    <value>Quitar datos conservados: {0} PodWin le pide confirmación antes. Los agentes no pueden solicitarlo.</value>
+    <comment>{0} is the Remove retained data tag.</comment>
   </data>
   <data name="AgentSandboxesScopeCaption" xml:space="preserve">
-    <value>Parada inmediata detiene el contenedor de un espacio aislado y conserva su almacenamiento.</value>
+    <value>Parada inmediata: {0}</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve">
     <value>Acerca del ámbito de los espacios aislados</value>
@@ -2020,14 +2030,100 @@
   <data name="AgentSandboxesClientConfigurationHeading.Text" xml:space="preserve">
     <value>Configuración del cliente para esta ejecución</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.Content" xml:space="preserve">
-    <value>Copiar configuración del cliente</value>
+  <data name="AgentSandboxesCopyJson.Content" xml:space="preserve">
+    <value>Copiar configuración JSON</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.AutomationProperties.Name" xml:space="preserve">
-    <value>Copiar la configuración del cliente al portapapeles</value>
+  <data name="AgentSandboxesCopyJson.AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar configuración JSON al portapapeles</value>
   </data>
-  <data name="AgentSandboxesCopyConfigCopied" xml:space="preserve">
-    <value>Configuración del cliente copiada.</value>
+  <data name="AgentSandboxesCopyRaw.Content" xml:space="preserve">
+    <value>Copiar comando sin procesar</value>
+  </data>
+  <data name="AgentSandboxesCopyRaw.AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar comando sin procesar al portapapeles</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.Content" xml:space="preserve">
+    <value>Copiar para</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.AutomationProperties.Name" xml:space="preserve">
+    <value>Copiar para un cliente de IA concreto</value>
+  </data>
+  <data name="McpCopyForName" xml:space="preserve">
+    <value>Copiar para {0}</value>
+    <comment>Accessible name of a menu item. {0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopyHelpJson" xml:space="preserve">
+    <value>Copia la entrada del servidor como JSON: el comando y sus argumentos.</value>
+  </data>
+  <data name="McpCopyHelpRaw" xml:space="preserve">
+    <value>Copia la línea de comandos, entrecomillada para que un shell la ejecute como un solo comando.</value>
+  </data>
+  <data name="McpCopyHelpFor" xml:space="preserve">
+    <value>Copia la configuración completa del cliente que elija e indica en qué archivo debe ir.</value>
+  </data>
+  <data name="McpCopyHelpPreset" xml:space="preserve">
+    <value>Copia la configuración completa de {0}. Debe ir en {1}.</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpCopyNoteOn" xml:space="preserve">
+    <value>Válida hasta que deshabilite MCP o cierre PodWin.</value>
+  </data>
+  <data name="McpCopyNoteOff" xml:space="preserve">
+    <value>Habilite MCP para copiar una configuración. Una configuración copiada solo funciona mientras MCP está activado.</value>
+  </data>
+  <data name="McpCopyNoteUnavailable" xml:space="preserve">
+    <value>MCP no está disponible, así que no hay ninguna configuración que copiar.</value>
+  </data>
+  <data name="McpCopyAccessNote" xml:space="preserve">
+    <value>Cualquier programa que tenga esta configuración puede solicitar espacios aislados mientras MCP esté activado. Cada solicitud sigue necesitando su aprobación.</value>
+  </data>
+  <data name="McpCopyLifetime" xml:space="preserve">
+    <value>Funciona hasta que deshabilite MCP o cierre PodWin.</value>
+  </data>
+  <data name="McpCopiedJson" xml:space="preserve">
+    <value>Configuración JSON copiada.</value>
+  </data>
+  <data name="McpCopiedRaw" xml:space="preserve">
+    <value>Comando sin procesar copiado.</value>
+  </data>
+  <data name="McpCopiedPreset" xml:space="preserve">
+    <value>Configuración de {0} copiada.</value>
+    <comment>{0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopiedPresetFile" xml:space="preserve">
+    <value>Agréguela a {0}. Si ese archivo ya incluye otros servidores, agregue solo la entrada podwin.</value>
+    <comment>{0} is the path of the file that the configuration belongs in. "podwin" is the name of the server entry and isn't translated.</comment>
+  </data>
+  <data name="McpCopyRawRefused" xml:space="preserve">
+    <value>Este comando no se puede escribir en una sola línea, así que no se copió nada. Copie la configuración JSON en su lugar.</value>
+  </data>
+  <data name="McpPreviewJson" xml:space="preserve">
+    <value>Vista previa de la configuración JSON.</value>
+  </data>
+  <data name="McpPreviewRaw" xml:space="preserve">
+    <value>Vista previa del comando sin procesar.</value>
+  </data>
+  <data name="McpPreviewPreset" xml:space="preserve">
+    <value>Vista previa de la configuración de {0}. Debe ir en {1}.</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpRawShellCmdWithCallOperator" xml:space="preserve">
+    <value>Se ejecuta tal cual en el Símbolo del sistema. En PowerShell, escriba &amp; y un espacio antes.</value>
+  </data>
+  <data name="McpRawShellCmdOnly" xml:space="preserve">
+    <value>Se ejecuta solo en el Símbolo del sistema. PowerShell interpreta de otra forma uno de sus caracteres.</value>
+  </data>
+  <data name="McpRawShellPowerShellOnly" xml:space="preserve">
+    <value>Se ejecuta solo en PowerShell. El Símbolo del sistema no puede entrecomillar uno de sus caracteres.</value>
+  </data>
+  <data name="McpEarlierConfigurationsTitle" xml:space="preserve">
+    <value>Las configuraciones anteriores ya no funcionan</value>
+  </data>
+  <data name="McpEarlierConfigurationsOff" xml:space="preserve">
+    <value>MCP estaba activado en una ejecución anterior de PodWin y ahora está desactivado. Cada vez que se inicia MCP, PodWin emite una conexión nueva, así que una configuración que copió antes no funciona. Habilite MCP y copie una nueva.</value>
+  </data>
+  <data name="McpEarlierConfigurationsOn" xml:space="preserve">
+    <value>MCP vuelve a estar activado con una conexión nueva. Una configuración que copió antes no funciona. Copie una nueva y reemplace la antigua en su cliente.</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>El portapapeles no está disponible. No se copió nada.</value>
@@ -2065,8 +2161,15 @@
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>Quitar datos conservados</value>
   </data>
+  <data name="RetainedSandboxRemoveTag" xml:space="preserve">
+    <value>Elimina los archivos de forma permanente.</value>
+  </data>
+  <data name="RetainedSandboxRemoveHelp" xml:space="preserve">
+    <value>{0} PodWin le pide confirmación antes. Los agentes no pueden solicitarlo.</value>
+    <comment>{0} is the Remove retained data tag.</comment>
+  </data>
   <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Elimina permanentemente el disco conservado y el registro de propiedad de este espacio aislado después de que usted lo confirme. Los agentes no pueden solicitarlo.</value>
+    <value>Elimina los archivos de forma permanente. PodWin le pide confirmación antes. Los agentes no pueden solicitarlo.</value>
   </data>
   <data name="RetainedSandboxCancelLabel.Text" xml:space="preserve">
     <value>Cancelar</value>
@@ -2371,11 +2474,19 @@
   <data name="AgentSandboxKillLabel.Text" xml:space="preserve">
     <value>Parada inmediata</value>
   </data>
+  <data name="AgentSandboxKillTag" xml:space="preserve">
+    <value>Detiene ahora. Conserva los datos.</value>
+  </data>
+  <data name="AgentSandboxDestroyTag" xml:space="preserve">
+    <value>Elimina el contenedor. Conserva su disco.</value>
+  </data>
   <data name="AgentSandboxKillHelp" xml:space="preserve">
-    <value>Detiene ahora el contenedor de este espacio aislado, sin un segundo cuadro de diálogo. El almacenamiento se conserva.</value>
+    <value>{0} PodWin no le pide confirmación.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillRetryHelp" xml:space="preserve">
-    <value>Detención solicitada. Selecciónelo para reintentar y volver a comprobar.</value>
+    <value>{0} Ya se solicitó detener este espacio aislado, así que Parada inmediata está desactivada.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillProgressName" xml:space="preserve">
     <value>Deteniendo el espacio aislado</value>
@@ -2470,11 +2581,11 @@
     <value>Esta es una solicitud del agente, no un consentimiento del usuario. Si se aprueba, solo permite las entradas de host exactas que se muestran arriba para este espacio aislado.</value>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
-    <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata de la fila. Su disco VHDX y su registro de propiedad se conservan en %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
+    <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata. Su disco VHDX y su registro de propiedad se conservan en %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve">
-    <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata de la fila. Su disco VHDX y su registro de propiedad se conservan en %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
+    <value>Destruir elimina exactamente el contenedor propio; no es la acción Parada inmediata. Su disco VHDX y su registro de propiedad se conservan en %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, donde &lt;id&gt; es el ID de 32 caracteres del espacio aislado mostrado arriba, sin guiones. Destruir nunca elimina ese almacenamiento conservado. Cuando el espacio aislado se detenga, puede quitarlo con Quitar datos conservados en la página Espacios aislados de agentes, que le pedirá confirmación; los agentes no pueden solicitarlo. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve">
@@ -5162,7 +5273,7 @@ Puertos: {5}</value>
     <value>Habilite MCP para esta ejecución arriba y, después, conecte un cliente MCP local. Los espacios aislados que cree aparecerán aquí.</value>
   </data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve">
-    <value>Use Copiar configuración del cliente arriba para conectar un cliente MCP local. Los espacios aislados que cree aparecerán aquí.</value>
+    <value>Copie una configuración arriba para conectar un cliente MCP local. Los espacios aislados que cree aparecerán aquí.</value>
   </data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve">
     <value>Guía de configuración de MCP</value>
@@ -5385,18 +5496,6 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   </data>
   <data name="AgentSandboxesEnablingName" xml:space="preserve">
     <value>Habilitando MCP para esta ejecución; esperando confirmación</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.AutomationProperties.Name" xml:space="preserve">
-    <value>Formato de configuración: mostrar la línea de comandos de MCP sin procesar</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.Header" xml:space="preserve">
-    <value>Formato de configuración</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OffContent" xml:space="preserve">
-    <value>JSON</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OnContent" xml:space="preserve">
-    <value>Línea de comandos sin procesar</value>
   </data>
   <data name="AgentSandboxesStopAlreadyStopping" xml:space="preserve">
     <value>Este espacio aislado ya se está deteniendo. Espere a que se actualice su estado.</value>

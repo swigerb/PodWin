@@ -1,0 +1,192 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+// Connecting an AI client: what each copy action puts on the clipboard, the preview of it, how long it works, and
+// what each stop or erase action does. Nothing here changes MCP or saves anything: a copy is a read of this launch.
+public sealed partial class AgentSandboxesViewModel
+{
+    private string launchCommand = "";
+    private ImmutableArray<string> launchArguments = [];
+    private bool launchReady;
+    private bool servedInThisLaunch;
+    private bool wasServing;
+    private bool launchNoticeChecked;
+
+    [ObservableProperty]
+    public partial McpClientFormat PreviewFormat { get; private set; } = McpClientFormat.Json;
+    [ObservableProperty]
+    public partial string McpPreviewCaption { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool CanCopyClientConfiguration { get; private set; }
+    // The InfoBar closes itself, so the setter is public.
+    [ObservableProperty]
+    public partial bool IsEarlierConfigurationsVisible { get; set; }
+
+    // The copy actions are offered wherever MCP can run; while it is off they stay visible and say why they are off.
+    public bool IsClientCopyVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
+        channelCapabilities.SupportsMcp;
+
+    public string ClientCopyNote => strings.GetString(CanCopyClientConfiguration ? "McpCopyNoteOn" :
+        McpState == AgentMcpState.Unavailable ? "McpCopyNoteUnavailable" : "McpCopyNoteOff");
+    public string ClientAccessNote => strings.GetString("McpCopyAccessNote");
+    public string CopyJsonHelp => Join(strings.GetString("McpCopyHelpJson"), ClientCopyNote);
+    public string CopyRawHelp => Join(strings.GetString("McpCopyHelpRaw"), ClientCopyNote);
+    public string CopyForHelp => Join(strings.GetString("McpCopyHelpFor"), ClientCopyNote);
+    public static string GitHubCopilotName => McpClientConfigurations.DisplayName(McpClientFormat.GitHubCopilot);
+    public static string VisualStudioCodeName => McpClientConfigurations.DisplayName(McpClientFormat.VisualStudioCode);
+    public static string ClaudeDesktopName => McpClientConfigurations.DisplayName(McpClientFormat.ClaudeDesktop);
+    public string CopyForGitHubCopilotName => PresetName(McpClientFormat.GitHubCopilot);
+    public string CopyForVisualStudioCodeName => PresetName(McpClientFormat.VisualStudioCode);
+    public string CopyForClaudeDesktopName => PresetName(McpClientFormat.ClaudeDesktop);
+    public string CopyForGitHubCopilotHelp => PresetHelp(McpClientFormat.GitHubCopilot);
+    public string CopyForVisualStudioCodeHelp => PresetHelp(McpClientFormat.VisualStudioCode);
+    public string CopyForClaudeDesktopHelp => PresetHelp(McpClientFormat.ClaudeDesktop);
+
+    public string EarlierConfigurationsTitle => strings.GetString("McpEarlierConfigurationsTitle");
+    public string EarlierConfigurationsMessage => strings.GetString(IsMcpEnabled ?
+        "McpEarlierConfigurationsOn" : "McpEarlierConfigurationsOff");
+
+    // Each line is built from the action's tag, so that the page, the dialogs and the guide say the same.
+    public string ScopeKillLine => FormatText("AgentSandboxesScopeKillLine", strings.GetString("AgentSandboxKillTag"));
+    public string ScopeDestroyLine =>
+        FormatText("AgentSandboxesScopeDestroyLine", strings.GetString("AgentSandboxDestroyTag"));
+    public string ScopeRemoveLine =>
+        FormatText("AgentSandboxesScopeRemoveLine", strings.GetString("RetainedSandboxRemoveTag"));
+
+    /// <summary>
+    /// Puts one format on the clipboard and returns the sentence to show. The preview follows the chosen format. A copy
+    /// changes nothing about MCP: it is possible only while MCP is on, and it never turns MCP on.
+    /// </summary>
+    public string CopyClientConfiguration(McpClientFormat format, IClipboardTextWriter clipboard)
+    {
+        ArgumentNullException.ThrowIfNull(clipboard);
+        PreviewFormat = format;
+        UpdateClientConfigurationPreview();
+        if (!CanCopyClientConfiguration)
+            return ClientCopyNote;
+        if (!TryBuildClientText(format, out var text, out var raw))
+            return strings.GetString("McpCopyRawRefused");
+        if (!ClipboardCopy.TryCopy(clipboard, () => text, ClipboardWriteOptions.Private))
+            return strings.GetString("AgentSandboxesCopyConfigFailed");
+        // A configuration copied now is the current one, so the notice about earlier ones has done its job.
+        IsEarlierConfigurationsVisible = false;
+        return CopiedMessage(format, raw);
+    }
+
+    private string CopiedMessage(McpClientFormat format, McpRawCommand? raw)
+    {
+        var lifetime = strings.GetString("McpCopyLifetime");
+        return format switch
+        {
+            McpClientFormat.Json => Join(strings.GetString("McpCopiedJson"), lifetime),
+            McpClientFormat.RawCommand => Join(strings.GetString("McpCopiedRaw"), lifetime, RawShellNote(raw)),
+            _ => Join(FormatText("McpCopiedPreset", McpClientConfigurations.DisplayName(format)), lifetime,
+                FormatText("McpCopiedPresetFile", McpClientConfigurations.ConfigurationFile(format)))
+        };
+    }
+
+    private string RawShellNote(McpRawCommand? raw) => raw switch
+    {
+        null or { Shell: McpCommandShell.Both } => "",
+        { Shell: McpCommandShell.PowerShell } => strings.GetString("McpRawShellPowerShellOnly"),
+        { PowerShellNeedsCallOperator: true } => strings.GetString("McpRawShellCmdWithCallOperator"),
+        _ => strings.GetString("McpRawShellCmdOnly")
+    };
+
+    private void UpdateClientConfigurationPreview()
+    {
+        launchReady = false;
+        if (HasClientConfiguration &&
+            McpClientConfigurations.TryParseLaunch(ClientConfiguration, out var command, out var arguments))
+        {
+            launchCommand = command;
+            launchArguments = arguments;
+            launchReady = true;
+        }
+        CanCopyClientConfiguration = launchReady;
+        var built = TryBuildClientText(PreviewFormat, out var text, out var raw);
+        McpEndpointPreview = built ? text : "";
+        HasMcpEndpointPreview = built;
+        McpPreviewCaption = built ? PreviewCaption(PreviewFormat, raw) : "";
+        foreach (var name in new[]
+        {
+            nameof(IsClientCopyVisible), nameof(ClientCopyNote), nameof(CopyJsonHelp), nameof(CopyRawHelp),
+            nameof(CopyForHelp), nameof(CopyForGitHubCopilotHelp), nameof(CopyForVisualStudioCodeHelp),
+            nameof(CopyForClaudeDesktopHelp)
+        })
+            OnPropertyChanged(name);
+    }
+
+    private bool TryBuildClientText(McpClientFormat format, out string text, out McpRawCommand? raw)
+    {
+        text = "";
+        raw = null;
+        if (!launchReady)
+            return false;
+        try
+        {
+            if (format == McpClientFormat.RawCommand)
+            {
+                raw = McpClientConfigurations.BuildRawCommand(launchCommand, launchArguments);
+                text = raw.Text;
+            }
+            else
+                text = McpClientConfigurations.Build(format, launchCommand, launchArguments);
+            return true;
+        }
+        catch (ArgumentException)
+        {
+            // A command line can't hold an empty argument or a control character; the JSON forms still work.
+            return false;
+        }
+    }
+
+    private string PreviewCaption(McpClientFormat format, McpRawCommand? raw) => format switch
+    {
+        McpClientFormat.Json => strings.GetString("McpPreviewJson"),
+        McpClientFormat.RawCommand => Join(strings.GetString("McpPreviewRaw"), RawShellNote(raw)),
+        _ => FormatText("McpPreviewPreset", McpClientConfigurations.DisplayName(format),
+            McpClientConfigurations.ConfigurationFile(format))
+    };
+
+    private string PresetName(McpClientFormat format) =>
+        FormatText("McpCopyForName", McpClientConfigurations.DisplayName(format));
+
+    private string PresetHelp(McpClientFormat format) => Join(
+        FormatText("McpCopyHelpPreset", McpClientConfigurations.DisplayName(format),
+            McpClientConfigurations.ConfigurationFile(format)),
+        ClientCopyNote);
+
+    // The notice about earlier configurations appears once per cause: MCP was on in an earlier launch and is off now, or
+    // MCP starts again in this launch. Each start of MCP issues a new connection, so an older configuration can't work.
+    private void TrackEarlierConfigurations()
+    {
+        var serving = McpState == AgentMcpState.Serving;
+        if (serving && !wasServing)
+        {
+            if (servedInThisLaunch)
+                IsEarlierConfigurationsVisible = true;
+            servedInThisLaunch = true;
+        }
+        else if (!serving && wasServing)
+            IsEarlierConfigurationsVisible = false;
+        wasServing = serving;
+        if (!launchNoticeChecked && settings.IsLoaded && !enablePending)
+        {
+            launchNoticeChecked = true;
+            if (!serving && !servedInThisLaunch && settings.CurrentAgentSandboxes.Enabled)
+                IsEarlierConfigurationsVisible = true;
+        }
+        OnPropertyChanged(nameof(EarlierConfigurationsMessage));
+    }
+
+    private string FormatText(string key, params object[] values) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
+
+    private static string Join(params string[] sentences) =>
+        string.Join(' ', sentences.Where(sentence => sentence.Length > 0));
+}
