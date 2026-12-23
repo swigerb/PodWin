@@ -317,16 +317,16 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
         throw 'Live usage was on before anyone confirmed it.'
     }
     if (By-Id 'ContainerResourceUsageLivePause') { throw 'Pause was offered while live usage was off.' }
-    if (-not (By-Id 'ContainerResourceUsageInterval').Current.IsEnabled) { throw 'The interval was locked while live usage was off.' }
+    $intervalBox = Wait-ForUi { By-Id 'ContainerResourceUsageInterval' } 'the live usage interval'
+    if (-not $intervalBox.Current.IsEnabled) { throw 'The interval was locked while live usage was off.' }
     $toggle.Toggle()
     $null = Wait-ForUi { Visible-Name $consentTitle } 'live usage consent title'
     Assert-FocusedId 'CloseButton' 'Cancel is the default live usage action'
     $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ResourceUsageLiveIntervalOption') -f 2) } 'live usage consent interval'
     Invoke-Button 'CloseButton'
-    $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'resource usage dialog after a declined live confirmation'
+    $declinedToggle = Wait-ForUi { By-Id 'ContainerResourceUsageLiveToggle' } 'resource usage dialog after a declined live confirmation'
     Assert-Calls 0 $BaseTrace
-    if ((By-Id 'ContainerResourceUsageLiveToggle').GetCurrentPattern(
-            [System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne
+    if ($declinedToggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne
         [System.Windows.Automation.ToggleState]::Off) { throw 'Declining the confirmation turned live usage on.' }
 
     # Run 1: start, values, charts, locked controls, busy turns, pause, resume, stop.
@@ -344,8 +344,10 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     $null = Wait-ForUi {
         foreach ($text in $memoryTexts) { $element = Visible-Name $text; if ($element) { return $element } }
     } 'the memory chart text with the newest, lowest and highest value and the scale'
-    if ((By-Id 'ContainerResourceUsageInterval').Current.IsEnabled) { throw 'The interval stayed open while live usage was on.' }
-    if ((By-Id 'ContainerResourceUsageRefresh').Current.IsEnabled) { throw 'Refresh stayed on while live usage was on.' }
+    $lockedInterval = Wait-ForUi { By-Id 'ContainerResourceUsageInterval' } 'the live usage interval while live usage is on'
+    if ($lockedInterval.Current.IsEnabled) { throw 'The interval stayed open while live usage was on.' }
+    $lockedRefresh = Wait-ForUi { By-Id 'ContainerResourceUsageRefresh' } 'Refresh while live usage is on'
+    if ($lockedRefresh.Current.IsEnabled) { throw 'Refresh stayed on while live usage was on.' }
     $lock = Wait-ForUi { By-Id 'ContainerResourceUsageLiveLockNote' } 'the note that says why Refresh and the interval are off'
     if ((Read-ElementText $lock) -cne (Get-ResourceValue 'ResourceUsageLiveLockNote')) { throw 'The lock note had unexpected text.' }
     Save-DetailsScreenshot 'resource-usage-live-light'
@@ -375,7 +377,8 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     $null = Wait-LiveUsageStatus $off 'live usage off status'
     $null = Wait-ForUi {
         $refresh = By-Id 'ContainerResourceUsageRefresh'
-        if ($refresh -and $refresh.Current.IsEnabled -and (By-Id 'ContainerResourceUsageInterval').Current.IsEnabled -and
+        $interval = By-Id 'ContainerResourceUsageInterval'
+        if ($refresh -and $interval -and $refresh.Current.IsEnabled -and $interval.Current.IsEnabled -and
             -not (By-Id 'ContainerResourceUsageLivePause')) { $refresh }
     } 'Refresh and the interval after live usage is off'
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the last values after live usage is off'
