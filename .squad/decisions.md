@@ -1079,6 +1079,25 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Registry lookups (#334).** Microsoft Artifact Registry never receives the search text, because PodWin reads the public list and searches it on the PC. Docker Hub receives the exact repository name, and Quay.io the search text. Before the first lookup in each registry, PodWin says so and asks.
 - **Guide screenshots (#332)** are taken again at the release candidate, because Waves 2 to 4 change those pages.
 
+### 2026-12-23: 2.0.0 real-PC checks move to #351, and issues close before them
+
+**By:** Owner (Brian Swiger), recorded by the Copilot session working the 2.0.0 backlog
+**Status:** Accepted for milestone 2.0.0
+
+- **Owner decision (verbatim).** Question: "May I move all real-PC checks into one checklist issue, and close each issue as soon as its code is reviewed, on dev and passing the automated tests? 2.0.0 would still ship only after you have worked through that checklist." Brian Swiger answered "Yes". The checklist is #351; "you" in the question is the owner.
+- **Older rule.** This replaces the 2026-12-15 rule that left closing an issue whose owner qualification is unmet to the owner, for milestone 2.0.0 only.
+- **Session rule.** #351 marks some features "Off until checked": 2.0.0 ships with such a feature switched off on every PC type whose box stays open. The session that wrote #351 made this rule; the owner's "Yes" didn't cover it, and he hasn't confirmed it.
+
+### 2026-12-23: Hosted UI 200% checks add a 2.0.0 closure route
+
+**By:** Copilot session working the 2.0.0 backlog
+**Status:** Provisional. The owner hasn't confirmed it and can veto it.
+
+- **Hosted workflow.** The GitHub workflow `ui-journeys.yml` runs PodWin's UI journeys with the fake runtime on hosted x64 Windows runners at 100% text, at 200% text and at 200% text in High Contrast. Every push to `dev` starts it, except pushes that change only `.squad`, `store-submission` or Markdown files in the root; it can be started by hand only once the file is on `main`. It was added because the test VM runs one journey at a time and blocks all builds on the owner's PC.
+- **Closing rule.** For closing a 2.0.0 feature issue, a green hosted run of its UI journeys in `Text200` and `HighContrastText200` replaces their run in the test VM.
+- **Lower evidence.** The hosted run proves less than the test VM: 100% display scale instead of 200%, Windows Server instead of Windows 11, and High Contrast switched on through the API, without the theme file or a restart.
+- **Release gate.** For closing only, this changes the 2026-12-22 rule that `Text200` and `HighContrastText200` run in the QA VM. #351 still requires every UI scenario to pass in the test VM at 100% text, at 200% text and at 200% text in High Contrast before the release.
+
 ## Governance
 
 - All meaningful changes require team consensus
