@@ -7,4 +7,8 @@ public sealed record RunFormMessages(
     /// <summary>The first message in form order.</summary>
     public string First =>
         new[] { General, Name, Arguments, HostPort, ContainerPort }.FirstOrDefault(text => text.Length > 0) ?? "";
+
+    /// <summary>Every message on its own, in form order. A field with several problems lists one per line.</summary>
+    public IEnumerable<string> ToLines() => new[] { General, Name, Arguments, HostPort, ContainerPort }
+        .SelectMany(text => text.Split('\n', StringSplitOptions.RemoveEmptyEntries));
 }

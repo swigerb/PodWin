@@ -27,7 +27,7 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         ];
         foreach (var (field, message) in fieldMessages)
             AutomationProperties.GetDescribedBy(field).Add(message);
-        announcement = new(ViewModel.ReviewHint);
+        announcement = new(ViewModel.CurrentMessages);
         announceTimer = DispatcherQueue.CreateTimer();
         announceTimer.Interval = typingPause;
         announceTimer.IsRepeating = false;
@@ -80,10 +80,19 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
 
     private void AnnounceTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (announcement.IsNew(ViewModel.ReviewHint))
-            (FrameworkElementAutomationPeer.FromElement(ReviewHint)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(ReviewHint))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        var fresh = announcement.NewAmong(ViewModel.CurrentMessages);
+        if (fresh.Count == 0)
+            return;
+        var peer = FrameworkElementAutomationPeer.FromElement(ReviewHint)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(ReviewHint);
+        // The Review hint is the one live region, so it reads out its own messages. The others sit beside their fields.
+        var beside = fresh.Where(message => !ViewModel.IsInReviewHint(message)).ToArray();
+        if (beside.Length < fresh.Count)
+            peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        if (beside.Length > 0)
+            peer?.RaiseNotificationEvent(
+                AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,
+                string.Join(" ", beside), "ContainerRunFieldMessage");
     }
 
     // A message can appear below the visible part of the form. Follow it only while the user is in that field.

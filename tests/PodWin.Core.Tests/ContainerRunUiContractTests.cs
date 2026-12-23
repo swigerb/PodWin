@@ -184,10 +184,29 @@ public sealed class ContainerRunUiContractTests
         Assert.Contains("nameof(ContainerRunViewModel.Validation)", changed, StringComparison.Ordinal);
         Assert.Contains("announceTimer.Stop();\n            announceTimer.Start();", changed, StringComparison.Ordinal);
         Assert.DoesNotContain("LiveRegionChanged", changed, StringComparison.Ordinal);
-        Assert.Contains("if (announcement.IsNew(ViewModel.ReviewHint))", tick, StringComparison.Ordinal);
+        Assert.Contains("announcement.NewAmong(ViewModel.CurrentMessages)", tick, StringComparison.Ordinal);
         Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", tick, StringComparison.Ordinal);
         Assert.Contains("announceTimer.IsRepeating = false;", code, StringComparison.Ordinal);
         Assert.Contains("announceTimer.Tick -= AnnounceTimer_Tick;", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryNewMessageIsAnnouncedOnceNotOnlyTheFirstOne()
+    {
+        var code = DialogCode();
+        var tick = Regex.Replace(Method(code, "private void AnnounceTimer_Tick("), @"\s+", " ");
+
+        // What the form says when it opens is already known, so only a later message is new.
+        Assert.Contains("announcement = new(ViewModel.CurrentMessages);", code, StringComparison.Ordinal);
+        Assert.Contains("var fresh = announcement.NewAmong(ViewModel.CurrentMessages);", tick, StringComparison.Ordinal);
+        // The Review hint reads out its own messages. Every other new message sits beside its field and is sent politely.
+        Assert.Contains("var beside = fresh.Where(message => !ViewModel.IsInReviewHint(message)).ToArray();", tick,
+            StringComparison.Ordinal);
+        Assert.Contains("if (beside.Length < fresh.Count) peer?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);",
+            tick, StringComparison.Ordinal);
+        Assert.Contains("AutomationNotificationKind.Other, AutomationNotificationProcessing.MostRecent,", tick,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("Important", tick, StringComparison.Ordinal);
     }
 
     [Fact]

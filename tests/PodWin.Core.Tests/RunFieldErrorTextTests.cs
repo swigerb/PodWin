@@ -278,6 +278,47 @@ public sealed class RunFieldErrorTextTests
         Assert.True(announcement.IsNew("line 3"));
     }
 
+    [Fact]
+    public void EachNewMessageInASettledSetIsAnnouncedOnceAndAgainOnlyAfterItClears()
+    {
+        var announcement = new SettledAnnouncement(["shown when the form opened"]);
+
+        Assert.Empty(announcement.NewAmong(["shown when the form opened", ""]));
+        Assert.Equal(["line 2"], announcement.NewAmong(["shown when the form opened", "line 2"]));
+        Assert.Equal(["line 3", "line 4"], announcement.NewAmong(["line 2", "line 3", "line 4", "line 3"]));
+        Assert.Empty(announcement.NewAmong(["line 4", "line 3"]));
+        Assert.Empty(announcement.NewAmong([]));
+        Assert.Equal(["line 3"], announcement.NewAmong(["line 3"]));
+    }
+
+    [Fact]
+    public void ABlankArgumentIsAnnouncedWhileTheNameIsStillMissing()
+    {
+        const string name = "Enter a container name.";
+        const string blank = "Line 1 is blank. Enter an argument or remove the line.";
+        var model = Create(LocalizationTests.English);
+        var announcement = new SettledAnnouncement(model.CurrentMessages);
+        // The name is untouched, so only the Review hint asks for it.
+        Assert.Equal([name], model.CurrentMessages);
+
+        model.ArgumentsText = "\n";
+
+        // The hint stays on the first message in the form. The new one is beside Arguments, and it has to be heard too.
+        Assert.Equal(name, model.ReviewHint);
+        Assert.Equal([blank], announcement.NewAmong(model.CurrentMessages));
+        Assert.True(model.IsInReviewHint(name));
+        Assert.False(model.IsInReviewHint(blank));
+        Assert.Empty(announcement.NewAmong(model.CurrentMessages));
+
+        // More typing doesn't repeat it, and it is new again after it cleared.
+        model.ArgumentsText = "\n\n";
+        Assert.Empty(announcement.NewAmong(model.CurrentMessages));
+        model.ArgumentsText = "sh";
+        Assert.Empty(announcement.NewAmong(model.CurrentMessages));
+        model.ArgumentsText = "\n";
+        Assert.Equal([blank], announcement.NewAmong(model.CurrentMessages));
+    }
+
     public static TheoryData<string, string[]> FormRows => new()
     {
         { "empty-name", ["ContainerRunErrorNameRequired"] },

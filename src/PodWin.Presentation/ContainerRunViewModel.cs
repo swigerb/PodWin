@@ -70,6 +70,16 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     [ObservableProperty]
     public partial string ReviewHint { get; private set; } = "";
 
+    /// <summary>
+    /// Everything the form says right now about why it can't be reviewed: the Review hint, then the message beside each
+    /// field. A person who can't see the form needs to hear each of them once.
+    /// </summary>
+    public IReadOnlyList<string> CurrentMessages =>
+        [.. ReviewHint.Split('\n', StringSplitOptions.RemoveEmptyEntries), .. Messages.ToLines()];
+
+    public bool IsInReviewHint(string message) =>
+        ReviewHint.Split('\n', StringSplitOptions.RemoveEmptyEntries).Contains(message);
+
     public bool IsRunEnabled => IsAvailable && Plan is not null;
     public OrdinaryContainerRunPlan? ConfirmedPlan { get; private set; }
     public bool IsReviewConfirmed => ConfirmedPlan is not null;
