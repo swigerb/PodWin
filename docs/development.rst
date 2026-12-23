@@ -329,6 +329,15 @@ Seven scenarios check the result of an operation whose list read fails once: ``-
 inventory read and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
 the synthetic multirow inventory and its container-usage read.
+It then selects the last whole row, puts the keyboard focus on its actions button,
+resizes the window to the other row layout and back with the helper that checks
+the bounds, and after each change requires that the same row is selected, the
+same button has the focus and the row is wholly in view, with no runtime call
+made. At 100% text a window of 960 DIP stacks the rows once the navigation pane
+is open, and the window that began returns the columns. At 150% text and above
+no window that the display holds changes the layout, so the step checks the
+resize within the stacked rows and prints a note; at smaller text a layout that
+never changes fails the step. A maximized window skips it.
 It verifies that Delete is disabled with an in-use reason for the referenced
 volume. In Dark it opens Delete for an unused volume, verifies the localized
 title, exact volume, driver, session, zero container count, and Cancel as the
