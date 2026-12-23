@@ -57,6 +57,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
+    private readonly TitleBarStatusVoice titleBarVoice = new();
     private readonly WindowCloseCoordinator close;
     private bool closePending => close.IsActive;
     private bool noticeIsClose;
@@ -2067,7 +2068,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.EnvironmentPage.ApplySessionActions(
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
-        var changed = !string.Equals(AutomationProperties.GetName(SessionStatusButton), status.AutomationName, StringComparison.Ordinal);
         var compactStatus = status.Text == strings.GetString("SessionStatusRetainedUnusable")
             ? strings.GetString("SessionStatusRetainedUnusableCompact")
             : status.Text;
@@ -2084,13 +2084,22 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (status.Tone == SessionStatusTone.Neutral)
             SessionStatusNeutralGlyph.Glyph = status.Glyph;
         ApplyFirstRunSetup();
-        // One voice per moment: while the setup card is on screen it says the session, so the title bar stays silent.
-        // The new name counts as read either way, so the title bar doesn't repeat it when the card is gone.
-        if (changed && VoiceOrder.TitleBarSessionStatusSpeaks(FirstRunSetupCard.Visibility == Visibility.Visible))
+        // One voice per moment: while the setup card is on screen it says the session, so the title bar stays silent, and
+        // a failure is said once, by the notice that the operation ends with. The new name counts as read either way, so
+        // the title bar doesn't repeat it later.
+        if (titleBarVoice.Speaks(
+                input, status.AutomationName, FirstRunSetupCard.Visibility == Visibility.Visible, OperationWorks,
+                NoticeShowsFailure))
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
+
+    // The result of an operation comes as a notice when it ends, so a failure that shows before that is covered.
+    private bool OperationWorks => busy || sessionFlow.IsBusy;
+
+    private bool NoticeShowsFailure =>
+        Notice.IsOpen && Notice.Severity is InfoBarSeverity.Warning or InfoBarSeverity.Error;
 
     private void ApplyFirstRunSetup()
     {

@@ -637,8 +637,10 @@ public sealed class LiveRegionContractTests
 
     // The notice of the shell is a bar whose result can change while it is open: a second failed check replaces the first.
     // It gets its peer from the shared voice, says a result that replaces an open one through it, and tells the setup
-    // card's line that the notice said a failure, so that the card does not say it again. The title bar asks the voice
-    // order whether the card is on screen before it raises its event, and nothing else decides it.
+    // card's line that the notice said a failure, so that the card does not say it again. The title bar leaves a new
+    // failure to the notice as well: it asks the voice order, which knows whether the card is on screen, whether an
+    // operation still runs and whether the notice is open as a warning or an error, before it raises its event, and
+    // nothing else decides it. SessionSpokenMomentsTests runs that rule over the real status.
     [Fact]
     public void TheShellNoticeIsHeardThroughTheSharedVoiceAndTheCardAndTheTitleBarLeaveItAFailure()
     {
@@ -663,12 +665,21 @@ public sealed class LiveRegionContractTests
         var apply = Member(window, @"void ApplySessionStatus\(\)");
         Assert.Equal(1, Regex.Count(apply, "RaiseAutomationEvent"));
         Assert.Matches(
-            @"if \(changed && VoiceOrder\.TitleBarSessionStatusSpeaks\(FirstRunSetupCard\.Visibility == Visibility\.Visible\)\)\s*" +
+            @"if \(titleBarVoice\.Speaks\(\s*input,\s*status\.AutomationName,\s*" +
+            @"FirstRunSetupCard\.Visibility == Visibility\.Visible,\s*OperationWorks,\s*NoticeShowsFailure\)\)\s*" +
             @"\(FrameworkElementAutomationPeer\.FromElement\(SessionStatusButton\)[^;]*RaiseAutomationEvent",
             apply);
         Assert.True(apply.IndexOf("ApplyFirstRunSetup();", StringComparison.Ordinal) <
-            apply.IndexOf("VoiceOrder.TitleBarSessionStatusSpeaks(", StringComparison.Ordinal),
+            apply.IndexOf("titleBarVoice.Speaks(", StringComparison.Ordinal),
             "The card is placed first, so the title bar can tell whether it is on screen.");
+        // The notice covers the title bar while an operation runs, because its notice comes when the operation ends, and
+        // after it opened as a warning or an error. Nothing else decides it.
+        Assert.Matches(@"private bool OperationWorks => busy \|\| sessionFlow\.IsBusy;", window);
+        Assert.Matches(
+            @"private bool NoticeShowsFailure =>\s*Notice\.IsOpen && Notice\.Severity is InfoBarSeverity\.Warning or " +
+            @"InfoBarSeverity\.Error;", window);
+        Assert.Equal(1, Regex.Count(window, @"\btitleBarVoice\b\s*\.Speaks\("));
+        Assert.DoesNotMatch(@"AutomationProperties\.GetName\(\s*SessionStatusButton\s*\)", window);
         // Nothing else raises the event for the card's line: the helper does, after a pause, if a voice above is silent.
         Assert.DoesNotMatch(@"FromElement\(\s*FirstRunSessionStatusText\s*\)", window);
     }

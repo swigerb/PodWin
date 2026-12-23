@@ -181,15 +181,24 @@ Shell notice        result banner           A failure or an unknown result opens
                     (``InfoBarVoice``)      A result that replaces an open one is said
                                             as a notification.
 Title-bar status    status line             The session status changes while the card       The setup card is on screen: it is the
-                    (peer event)            is not on screen, such as on another page.      status line then (``VoiceOrder``).
+                    (peer event)            is not on screen, such as on another page.      status line then. The status shows a new
+                                            A step on its way and a success that has        failure while an operation runs or while
+                                            no notice are said, too.                        the notice is open as a warning or an
+                                                                                            error: the notice says it (``VoiceOrder``).
 ==================  ======================  ==============================================  ==============================================
 
-A failure that ends an operation is said by the notice and never by the card: the
-card shows the same failure in its own words, and what it shows counts as read
-(``LiveText.ShowQuietly``), so the last step and a closing result never speak
-together. A second failed check that finds the same as before is said again by the
-notice, because the bar stays open and ``InfoBarVoice`` says the new result. The
-card has nothing new then and stays silent.
+A failure that ends an operation is said by the notice and never by the card or the
+title bar. The card shows the same failure in its own words, and what it shows
+counts as read (``LiveText.ShowQuietly``), so the last step and a closing result
+never speak together. The title bar sets its new name without raising its event
+while an operation runs, because the notice comes when the operation ends, and
+while the notice is open as a warning or an error. A failure that was already
+there when the status changed for another reason, such as a connection to another
+session, is not new, so the title bar says that change. This holds also when a
+switch fails, because the card is not on screen during a switch. A second failed
+check that finds the same as before is said again by the notice, because the bar
+stays open and ``InfoBarVoice`` says the new result. The card has nothing new then
+and stays silent.
 
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again

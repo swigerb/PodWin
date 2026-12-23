@@ -4,9 +4,11 @@ namespace PodWin.Core.Tests;
 
 // One voice per moment while PodWin sets up its session (#336). The setup card's line is a real LiveLine over the real
 // FirstRunSetupViewModel, with the clock under the test's control, and the notice is a voice that the test lets speak
-// when the shell's SetNotice does: it says the failure and tells the card's line that the failure was said. What a
-// person hears is the list of who spoke and when. The wiring in MainWindow, which no test can run without WinUI, is
-// pinned by LiveRegionContractTests and checked by the harness in the VM.
+// when the shell's SetNotice does: it says the failure and tells the card's line that the failure was said. The title bar
+// is a third voice: the real TitleBarStatusVoice decides over the real SessionStatusViewModel whether each new status
+// speaks, with the card on screen and off screen. What a person hears is the list of who spoke and when. The wiring in
+// MainWindow, which no test can run without WinUI, is pinned by LiveRegionContractTests and checked by the harness in the
+// VM.
 public sealed class SessionSpokenMomentsTests
 {
     private static readonly IUiStrings english = LocalizationTests.English;
@@ -172,23 +174,193 @@ public sealed class SessionSpokenMomentsTests
         Assert.Empty(screen.Stage.Heard);
     }
 
-    // The window: the card with its line, a clock, and the notice as a voice.
+    // ---- The setup card is not on screen: another page is open, or PodWin is connected to another program's session ----
+
+    // The title bar says each step on its way. A failure that ends the operation is the result, and the notice says it, so
+    // the title bar keeps the new name quietly and the person hears the failure once. This is the case that said it twice.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFailureThatEndsAnOperationWhileTheCardIsOffScreenIsSpokenOnceByTheNoticeAndNotByTheTitleBar(
+        bool resultIsUnknown)
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        var before = Status();
+        var starting = Status(SessionStatusOperation.Starting);
+        var ended = Status(unknown: resultIsUnknown, failed: !resultIsUnknown);
+        screen.Apply(before);
+        screen.Stage.Heard.Clear();
+
+        screen.Apply(starting, operationRuns: true);
+        screen.Apply(ended, operationRuns: true);
+        screen.NoticeSaysFailure("PodWin could not confirm the outcome.");
+        // The shell updates its controls when the operation is over. Nothing changed, so nothing is said.
+        screen.Apply(ended);
+        screen.Stage.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.Equal([titleBarLine, "Notice"], screen.Stage.HeardLines);
+        Assert.Equal(AutomationNameOf(starting), screen.Stage.Heard[0].Text);
+        Assert.NotEqual(AutomationNameOf(ended), AutomationNameOf(starting));
+    }
+
+    // During every switch the card is gone, because PodWin is connected to another program's session. The title bar goes
+    // back to that connection when the switch fails, and the notice says what failed and which connection is still open.
+    [Fact]
+    public void AFailedSwitchIsSpokenOnceByTheNoticeAndTheTitleBarStaysSilentAboutTheConnectionItGoesBackTo()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        var connection = Status(connectedTo: "UI smoke");
+        var preparing = connection with { OwnedOperation = SessionStatusOperation.Starting, HasOwnedTarget = true };
+        var failed = connection with { OwnedFlowFailed = true, HasOwnedTarget = true };
+        screen.Apply(connection);
+        screen.Stage.Heard.Clear();
+
+        screen.Apply(preparing, operationRuns: true);
+        screen.Apply(failed, operationRuns: true);
+        screen.NoticeSaysFailure("Couldn't switch to the PodWin session. You are still connected to UI smoke.");
+        screen.Apply(failed);
+
+        Assert.Equal([titleBarLine, "Notice"], screen.Stage.HeardLines);
+        Assert.Equal(AutomationNameOf(preparing), screen.Stage.Heard[0].Text);
+        Assert.DoesNotContain(screen.Stage.Heard, heard => heard.Text == AutomationNameOf(failed));
+    }
+
+    // The notice that a failed discovery ends with is open before the status shows the failure, because the shell updates
+    // its controls after the operation. It covers the title bar all the same.
+    [Fact]
+    public void AFailureThatTheOpenNoticeAlreadySaidIsNotSaidAgainByTheTitleBar()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        screen.Apply(Status());
+        screen.Stage.Heard.Clear();
+
+        screen.NoticeSaysFailure("PodWin could not check WSLc.");
+        screen.Apply(Status(discoveryFailed: true));
+
+        Assert.Equal(["Notice"], screen.Stage.HeardLines);
+    }
+
+    // A failure that no notice says, because the notice that came is only informational, is still news, and the title bar
+    // says it.
+    [Fact]
+    public void AFailureThatNoNoticeSaysIsSpokenByTheTitleBar()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        screen.Apply(Status());
+        screen.Stage.Heard.Clear();
+
+        screen.Apply(Status(discoveryFailed: true));
+
+        Assert.Equal([titleBarLine], screen.Stage.HeardLines);
+    }
+
+    // The title bar is the only voice of a success that comes without a notice, and says each step as before.
+    [Fact]
+    public void ASuccessThatComesWithoutANoticeIsSpokenByTheTitleBarWhileTheCardIsOffScreen()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        var steps = new[]
+        {
+            Status(SessionStatusOperation.Starting),
+            Status(SessionStatusOperation.Checking),
+            Status(connectedTo: "PodWin", owned: true, hasTarget: true, state: SessionState.Running)
+        };
+        screen.Apply(Status());
+        screen.Stage.Heard.Clear();
+
+        foreach (var step in steps)
+            screen.Apply(step, operationRuns: true);
+        screen.Apply(steps[^1]);
+
+        Assert.Equal([titleBarLine, titleBarLine, titleBarLine], screen.Stage.HeardLines);
+        Assert.Equal(steps.Select(AutomationNameOf), screen.Stage.Heard.Select(heard => heard.Text));
+    }
+
+    // A failure that stays behind in the session flow is old news. A connection to another session that comes later is a
+    // success without a notice, so the title bar says it, also while that operation runs.
+    [Fact]
+    public void AFailureThatIsStillThereDoesNotSilenceTheNextConnection()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None, cardIsShown: false);
+        var failed = Status(failed: true);
+        screen.Apply(Status());
+        screen.Apply(failed, operationRuns: true);
+        screen.NoticeSaysFailure("PodWin session unavailable.");
+        screen.Stage.Heard.Clear();
+
+        var other = Status(connectedTo: "Other") with { OwnedFlowFailed = true };
+        screen.Apply(other, operationRuns: true);
+
+        Assert.Equal([titleBarLine], screen.Stage.HeardLines);
+        Assert.Equal(AutomationNameOf(other), screen.Stage.Heard[0].Text);
+    }
+
+    // While the card is on screen it says the session, so the title bar stays silent, and a success has no second voice.
+    [Fact]
+    public void TheTitleBarSaysNothingWhileTheCardIsOnScreen()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None);
+        screen.Apply(Status());
+
+        screen.Apply(Status(SessionStatusOperation.Starting), operationRuns: true);
+        screen.Apply(Status(SessionStatusOperation.Checking), operationRuns: true);
+        screen.Apply(Status(failed: true), operationRuns: true);
+        screen.NoticeSaysFailure();
+        screen.Apply(Status(connectedTo: "UI smoke"));
+
+        Assert.Equal(["Notice"], screen.Stage.HeardLines);
+    }
+
+    // What the title bar showed while the card was on screen counts as read, so it is not said again when the card is gone.
+    [Fact]
+    public void AStatusThatTheCardCoveredIsNotSaidAgainWhenTheCardIsGone()
+    {
+        var screen = new Screen(FirstRunSessionSetupState.None);
+        screen.Apply(Status(SessionStatusOperation.Starting), operationRuns: true);
+
+        screen.CardIsShown = false;
+        screen.Apply(Status(SessionStatusOperation.Starting));
+
+        Assert.Empty(screen.Stage.Heard);
+    }
+
+    private const string titleBarLine = "TitleBar";
+
+    private static string AutomationNameOf(SessionStatusInput status) =>
+        SessionStatusViewModel.Calculate(status, english).AutomationName;
+
+    // What the shell knows about the session, as it hands it to the title-bar status. PodWin has no session and is
+    // connected to nothing unless a test says otherwise.
+    private static SessionStatusInput Status(
+        SessionStatusOperation operation = SessionStatusOperation.None, string? connectedTo = null, bool owned = false,
+        bool hasTarget = false, SessionState state = SessionState.Unknown, bool unknown = false, bool failed = false,
+        bool discoveryFailed = false) =>
+        new(connectedTo, owned, ContainerInventoryState.Ready, null, hasTarget, state, operation, unknown, failed,
+            false, discoveryFailed, true, true, true);
+
+    // The window: the card with its line, a clock, the title bar and the notice as voices.
     private sealed class Screen
     {
         private readonly FirstRunSetupViewModel card = new(english);
         private readonly StageLine line;
+        private readonly TitleBarStatusVoice titleBar = new();
         private bool connected;
+        private bool noticeIsOpen;
 
-        public Screen(FirstRunSessionSetupState first)
+        public Screen(FirstRunSessionSetupState first, bool cardIsShown = true)
         {
+            CardIsShown = cardIsShown;
             Update(first, SetupCheckReport.None, 0);
             // The line is visible while the card is, and the card is gone once PodWin is connected.
-            line = Stage.Add(cardLine, () => card.SessionStatus, () => !connected, phase: () => card.SessionPhase);
+            line = Stage.Add(cardLine, () => card.SessionStatus, () => CardIsShown && !connected, phase: () => card.SessionPhase);
             Stage.Watch(card);
             Stage.Load();
         }
 
         public Stage Stage { get; } = new();
+
+        /// <summary>The card is on screen. It is not when another page is open or PodWin is connected.</summary>
+        public bool CardIsShown { get; set; }
 
         public void Show(
             FirstRunSessionSetupState state, SetupCheckReport report = SetupCheckReport.None, int serial = 0,
@@ -199,11 +371,22 @@ public sealed class SessionSpokenMomentsTests
             Stage.Changed();
         }
 
-        // What SetNotice does for a failure: the notice says it, and the card's line counts what it shows as said.
-        public void NoticeSaysFailure()
+        // What SetNotice does for a failure: the notice says it, and the card's line counts what it shows as said. The
+        // notice stays open until the next result replaces it.
+        public void NoticeSaysFailure(string? text = null)
         {
-            Stage.Heard.Add(new(Stage.Elapsed, "Notice", card.SessionStatus));
-            line.Line.Quiet(card.SessionStatus);
+            noticeIsOpen = true;
+            Stage.Heard.Add(new(Stage.Elapsed, "Notice", text ?? card.SessionStatus));
+            if (CardIsShown)
+                line.Line.Quiet(card.SessionStatus);
+        }
+
+        // What ApplySessionStatus does: the title bar says the new name unless the card or the notice does.
+        public void Apply(SessionStatusInput status, bool operationRuns = false)
+        {
+            var summary = SessionStatusViewModel.Calculate(status, english);
+            if (titleBar.Speaks(status, summary.AutomationName, CardIsShown, operationRuns, noticeIsOpen))
+                Stage.Heard.Add(new(Stage.Elapsed, titleBarLine, summary.AutomationName));
         }
 
         private void Update(FirstRunSessionSetupState state, SetupCheckReport report, int serial) =>
