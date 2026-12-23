@@ -3173,6 +3173,11 @@ public sealed class DocsContractTests
                 : message.Length)];
             Assert.Contains($"**{firstSentence}**", troubleshooting, StringComparison.Ordinal);
         }
+
+        // A reading that hangs fails after the limit of the read itself, so the guide names that number.
+        var seconds = (int)OwnedRuntimeTelemetry.StatsReadLimit.TotalSeconds;
+        Assert.Contains($"took longer than {seconds} seconds", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains($"takes longer than {seconds} seconds", Flat(Read("docs", "user-guide.rst")), StringComparison.Ordinal);
     }
 
     [Fact]

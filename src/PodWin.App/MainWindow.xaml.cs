@@ -139,7 +139,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             IsWindowMinimized = () => AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
             {
                 State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
-            }
+            },
+            // A failed reading leaves the owner unconfirmed. Looking again stops a run that has no session left.
+            RefreshContext = UpdateResourceUsageContext
         };
 #if PODWIN_UI_SMOKE
         resourceUsage.PropertyChanged += (_, args) =>
@@ -1477,6 +1479,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        finally
+        {
+            // The dialog is the only place that shows a live run and can stop it. When no dialog is left, the run ends.
+            resourceUsage.StopLive(LiveStopReason.DialogClosed);
+        }
     }
 
     // Live usage asks its own confirmation after the dialog stepped aside, and starts only for the exact session that
@@ -1504,6 +1511,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
     {
+        // A window that is closing has no run left to stop, and its AppWindow may already be going away.
+        if (closing)
+            return;
         if (sender.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
             {
                 State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized

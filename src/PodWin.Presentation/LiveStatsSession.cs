@@ -56,6 +56,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
     private readonly Func<LiveStopReason?>? externalStop;
     private readonly Lock gate = new();
     private readonly CancellationTokenSource stopSource = new();
+    private readonly CancellationTokenSource readSource = new();
     private CancellationTokenSource? currentWake;
     private Task? loop;
     private LiveRunState state = LiveRunState.Stopped;
@@ -67,7 +68,10 @@ public sealed class LiveStatsSession : IAsyncDisposable
     private int skipped;
     private int completed;
 
-    /// <param name="read">One reading. It reports its outcome and throws only to cancel.</param>
+    /// <param name="read">
+    /// One reading. It reports its outcome, and an exception it throws is a failed reading. Its token is canceled only
+    /// when the session is disposed: a stop lets a reading in flight finish and drops what it read.
+    /// </param>
     /// <param name="externalStop">Asked before every turn: a reason to stop now, such as a changed session.</param>
     public LiveStatsSession(
         TimeProvider timeProvider, TimeSpan interval,
@@ -163,7 +167,11 @@ public sealed class LiveStatsSession : IAsyncDisposable
         Raise();
     }
 
-    /// <summary>Ends the run. The first reason wins. A reading in flight is canceled.</summary>
+    /// <summary>
+    /// Ends the run. The first reason wins. A reading in flight is not canceled: it ends by itself and its result is
+    /// dropped. Canceling it would make Core forget that the session is running, so a stop would leave the session
+    /// unknown.
+    /// </summary>
     public void Stop(LiveStopReason reason)
     {
         Finish(reason);
@@ -183,10 +191,15 @@ public sealed class LiveStatsSession : IAsyncDisposable
             await running.ConfigureAwait(false);
     }
 
+    /// <summary>The only thing that cancels a reading: tearing the session down.</summary>
     public async ValueTask DisposeAsync()
     {
-        await StopAsync(LiveStopReason.DialogClosed);
+        Stop(LiveStopReason.DialogClosed);
+        await readSource.CancelAsync().ConfigureAwait(false);
+        if (loop is { } running)
+            await running.ConfigureAwait(false);
         stopSource.Dispose();
+        readSource.Dispose();
     }
 
     private async Task RunAsync()
@@ -228,7 +241,7 @@ public sealed class LiveStatsSession : IAsyncDisposable
                 {
                     if (running && now >= readAt)
                     {
-                        await TakeTurnAsync(token);
+                        await TakeTurnAsync();
                     }
                     else
                     {
@@ -252,14 +265,14 @@ public sealed class LiveStatsSession : IAsyncDisposable
         }
     }
 
-    private async Task TakeTurnAsync(CancellationToken token)
+    private async Task TakeTurnAsync()
     {
         LiveReadOutcome outcome;
         try
         {
-            outcome = await read(token);
+            outcome = await read(readSource.Token);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (readSource.IsCancellationRequested)
         {
             throw;
         }
@@ -271,6 +284,9 @@ public sealed class LiveStatsSession : IAsyncDisposable
         var pausedByFailures = false;
         lock (gate)
         {
+            // A run that ended while the reading was in flight takes nothing from it.
+            if (state == LiveRunState.Stopped)
+                return;
             nextReadAt = time.GetUtcNow() + interval;
             switch (outcome)
             {

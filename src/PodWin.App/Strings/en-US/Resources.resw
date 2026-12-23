@@ -1358,7 +1358,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Live usage is off. PodWin reads again only when you ask.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Live usage stopped because the dialog was closed. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Live usage stopped because the window was minimized. Turn it on again to continue.</value></data>
-  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed or ended. Connect to the session and turn it on again.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Live usage stopped because the session changed, ended or is no longer confirmed running. Close this dialog, use the session button in the title bar to connect or check the session, then choose Read resource usage again.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Live usage stopped after {0} minutes without input. Turn it on again to continue.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Refresh is off while live usage is on. Turn live usage off to take a snapshot.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>The interval and Refresh are off while live usage is on. Turn it off to change them.</value></data>
@@ -1389,7 +1389,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Interval</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Live usage interval</value></data>
   <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Old values</value></data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>The last reading failed, so these values are from an earlier reading.</value></data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>These values are from an earlier reading. Read again to update them.</value></data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live resource usage by container</value></data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve"><value>Running only</value></data>
   <data name="ContainerOnlyRunning.AutomationProperties.Name" xml:space="preserve"><value>Running only</value></data>

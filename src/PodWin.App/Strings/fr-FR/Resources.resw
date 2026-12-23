@@ -3366,7 +3366,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>L'utilisation en temps réel s'est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>L'utilisation en temps réel s'est arrêtée parce que la session a changé ou s'est terminée. Connectez-vous à la session et réactivez-la.</value>
+    <value>L'utilisation en temps réel s'est arrêtée parce que la session a changé, s'est terminée ou n'est plus confirmée en cours d'exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l'utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>L'utilisation en temps réel s'est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
@@ -3462,7 +3462,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Valeurs anciennes</value>
   </data>
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
-    <value>La dernière lecture a échoué ; ces valeurs proviennent donc d'une lecture précédente.</value>
+    <value>Ces valeurs proviennent d'une lecture précédente. Relisez pour les mettre à jour.</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation des ressources en temps réel par conteneur</value>

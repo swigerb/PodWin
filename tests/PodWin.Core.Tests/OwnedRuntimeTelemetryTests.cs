@@ -345,6 +345,45 @@ public sealed class OwnedRuntimeTelemetryTests
     }
 
     [Fact]
+    public async Task AStatsSnapshotThatRunsPastItsLimitStopsTheChildAndFailsWithTheTimeoutMessage()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script($"[Console]::Write({Quote(Fixture(false))}); Start-Sleep -Seconds 60");
+        var clock = new LiveClock(DateTimeOffset.UnixEpoch);
+        var pending = harness.CreateTelemetry(harness.Prerequisites, clock)
+            .ReadStatsSnapshotAsync(harness.Target, default);
+        await WaitForFile(harness.Marker);
+        using var child = Process.GetProcessById(int.Parse(await ReadMarkerWithRetryAsync(harness.Marker), CultureInfo.InvariantCulture));
+
+        clock.Advance(OwnedRuntimeTelemetry.StatsReadLimit - TimeSpan.FromSeconds(1));
+        Assert.False(pending.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var error = await Assert.ThrowsAsync<TimeoutException>(() => pending.WaitAsync(timeout));
+        Assert.Equal("WSLc did not finish within 30 seconds.", error.Message);
+        await child.WaitForExitAsync().WaitAsync(timeout);
+        Assert.True(child.HasExited);
+        Assert.Equal(SessionState.Unknown, harness.Owner.Lifecycle!.State);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AStatsSnapshotThatFinishesInTimeLeavesNoTimerAndIgnoresALaterClock()
+    {
+        await using var harness = await Harness.CreateAsync();
+        harness.Script($"[Console]::Write({Quote(Fixture(false))})");
+        var clock = new LiveClock(DateTimeOffset.UnixEpoch);
+
+        var rows = await harness.CreateTelemetry(harness.Prerequisites, clock)
+            .ReadStatsSnapshotAsync(harness.Target, default).WaitAsync(timeout);
+        clock.Advance(OwnedRuntimeTelemetry.StatsReadLimit * 2);
+
+        Assert.Equal(["synthetic-a", "synthetic-b"], rows.Select(row => row.ID));
+        Assert.Equal(0, clock.PendingTimers);
+        Assert.Equal(SessionState.Running, harness.Owner.Lifecycle!.State);
+    }
+
+    [Fact]
     public async Task SuccessfulStatsSnapshotCanBeEmpty()
     {
         await using var harness = await Harness.CreateAsync();
@@ -543,10 +582,11 @@ public sealed class OwnedRuntimeTelemetryTests
             Telemetry = CreateTelemetry(Prerequisites);
         }
 
-        public OwnedRuntimeTelemetry CreateTelemetry(IRuntimePrerequisites prerequisites) =>
+        public OwnedRuntimeTelemetry CreateTelemetry(IRuntimePrerequisites prerequisites, TimeProvider? timeProvider = null) =>
             new(Owner, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
                 "WindowsPowerShell", "v1.0", "powershell.exe"), prerequisites,
-                ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script]);
+                ["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script],
+                timeProvider: timeProvider);
 
         public static async Task<Harness> CreateAsync(bool running = true)
         {

@@ -285,7 +285,7 @@ public sealed class LiveStatsSessionTests
     [InlineData(LiveStopReason.WindowMinimized)]
     [InlineData(LiveStopReason.SessionChanged)]
     [InlineData(LiveStopReason.Inactive)]
-    public async Task EachPushedStopReasonEndsTheRunCancelsTheReadAndSchedulesNothing(LiveStopReason reason)
+    public async Task EachPushedStopReasonEndsTheRunLeavesTheReadAloneAndSchedulesNothing(LiveStopReason reason)
     {
         var clock = new LiveClock(start);
         var reads = ScriptedReads.Manual();
@@ -297,12 +297,51 @@ public sealed class LiveStatsSessionTests
 
         Assert.Equal(LiveRunState.Stopped, session.State);
         Assert.Equal(reason, session.StopReason);
-        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        // Canceling a read would make Core forget that the session is running, so a stop never cancels one.
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
         var stop = Assert.Single(transitions, transition => transition.State == LiveRunState.Stopped);
         Assert.Equal(reason, stop.StopReason);
         await clock.WhenPendingAsync(0);
         clock.Advance(TimeSpan.FromHours(1));
         Assert.Equal(1, reads.Started);
+        reads.Complete(1, LiveReadOutcome.Succeeded);
+    }
+
+    [Fact]
+    public async Task AReadThatEndsAfterTheStopCountsNothingAndRaisesNothing()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        await using var session = await StartedAsync(clock, reads);
+        var transitions = Record(session);
+        await reads.StartedAsync(1);
+        session.Stop(LiveStopReason.DialogClosed);
+
+        reads.Complete(1, LiveReadOutcome.Failed);
+        await session.StopAsync(LiveStopReason.Person);
+
+        Assert.Equal(0, session.ConsecutiveFailures);
+        Assert.Equal(0, session.SucceededReads);
+        Assert.Equal(0, session.SkippedTurns);
+        Assert.Equal(LiveStopReason.DialogClosed, session.StopReason);
+        Assert.Single(transitions);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task TearingTheSessionDownIsTheOnlyThingThatCancelsAReadInFlight()
+    {
+        var clock = new LiveClock(start);
+        var reads = ScriptedReads.Manual();
+        var session = await StartedAsync(clock, reads);
+        await reads.StartedAsync(1);
+        Assert.False(reads.TokenOf(1).IsCancellationRequested);
+
+        await session.DisposeAsync();
+
+        Assert.True(reads.TokenOf(1).IsCancellationRequested);
+        Assert.Equal(LiveRunState.Stopped, session.State);
+        Assert.Equal(0, clock.PendingTimers);
     }
 
     [Fact]
@@ -340,7 +379,7 @@ public sealed class LiveStatsSessionTests
     }
 
     [Fact]
-    public async Task AHungReadThatIgnoresCancellationStillEndsTheRunAndNothingStartsAgain()
+    public async Task AReadThatNeverEndsStillLetsTheRunStopAndNothingStartsAgain()
     {
         var clock = new LiveClock(start);
         var reads = ScriptedReads.Manual();

@@ -241,9 +241,12 @@ retaining text, and bounds cleanup waits. ``OwnedRuntimeTelemetry`` binds the
 typed parsers to reviewed exact-session commands, readiness and specific read
 consent, and a retained Running owner's helper lease. Tests exercise that real
 adapter with fake owners and harmless children, including cancellation,
-early disposal, owner loss, malformed output and unsuccessful exit.
+early disposal, owner loss, malformed output and unsuccessful exit. A stats snapshot
+that runs past its limit (30 seconds, on an injected clock in the tests) is stopped
+and fails with a timeout.
 
-Remaining: App DI/read-consent UI binding, inventory refresh scheduling, charts,
-and owner-run native/real-runtime acceptance. No automatic navigation/background
+Remaining: inventory refresh scheduling and owner-run native/real-runtime
+acceptance. Live usage (#342) repeats the stats snapshot on a timer, but only in
+the resource usage dialog after its own consent. No automatic navigation/background
 read or SDK change is included. Source framing is not installed-runtime
 equivalence; issue #28 remains open.

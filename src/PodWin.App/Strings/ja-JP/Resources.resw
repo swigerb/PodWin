@@ -3365,7 +3365,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>ウィンドウが最小化されたため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>セッションが変わったか終了したため、ライブ使用状況を停止しました。セッションに接続して、もう一度オンにしてください。</value>
+    <value>セッションが変わった、終了した、または実行中であることを確認できなくなったため、ライブ使用状況を停止しました。このダイアログを閉じ、タイトル バーのセッション ボタンでセッションに接続するか状態を確認してから、もう一度「リソース使用状況を読み取る」を選んでください。</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>入力がないまま {0} 分たったため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
@@ -3461,7 +3461,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>古い値</value>
   </data>
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
-    <value>最後の読み取りに失敗したため、これらの値は以前の読み取りのものです。</value>
+    <value>これらの値は以前の読み取りのものです。更新するには、もう一度読み取ってください。</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーごとのライブ リソース使用状況</value>

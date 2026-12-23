@@ -166,6 +166,13 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.WindowMinimized)", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.DialogClosed)", window);
         Assert.Contains("IsWindowMinimized", window);
+        // A failed reading leaves the owner unconfirmed in Core. The window looks again, and the run stops for that.
+        Assert.Contains("RefreshContext = UpdateResourceUsageContext", window);
+
+        // A run whose dialog could not reopen, or is gone, has nobody to see it or stop it, so it ends with the method.
+        var reading = window[window.IndexOf("private async Task ReadResourceUsageAsync()", StringComparison.Ordinal)..];
+        reading = reading[..reading.IndexOf("private async Task StartLiveUsageAsync()", StringComparison.Ordinal)];
+        Assert.Matches(@"finally\s*\{[^}]*resourceUsage\.StopLive\(LiveStopReason\.DialogClosed\);", reading);
         var dialog = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
         Assert.Contains("ViewModel.StopLive(LiveStopReason.DialogClosed)", dialog);
         Assert.Contains("if (!RefreshRequested && !LiveRequested)", dialog);

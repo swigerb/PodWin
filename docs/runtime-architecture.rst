@@ -451,7 +451,9 @@ test children, not runtime shell invocation.
 The fixed commands are ``--session <name> container stats --no-trunc --format
 json`` and ``--session <name> system events --format json``. Stats never adds a
 follow flag, repeat loop or chart-counter conversion; the complete bounded list
-is returned only after a successful exit. A stats read never waits for another
+is returned only after a successful exit. A stats read stops after 30 seconds,
+like every other one-shot WSLc read, and fails with a ``TimeoutException``, so a
+hung process cannot freeze a live run. A stats read never waits for another
 owner operation: while one holds the owner gate it refuses with
 ``SessionOperationBusyException``, which a live turn counts as skipped, not as
 a failure. Events remain provisional until

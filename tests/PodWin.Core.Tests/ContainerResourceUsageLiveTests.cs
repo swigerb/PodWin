@@ -117,6 +117,31 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
+    public async Task AStartRunsTheIntervalThatTheConfirmationNamedOrReadsNothing()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+
+        // The confirmation said every 2 seconds. Another interval chosen after it must not start under it.
+        Assert.Contains("every 2 seconds", model.LiveConsent(target).Explanation);
+        model.LiveIntervalSeconds = 5;
+        Assert.False(model.StartLive(target));
+        Assert.Equal(0, reads.Calls);
+        Assert.False(model.IsLive);
+
+        // A new confirmation names the new interval, and that one starts.
+        Assert.Contains("every 5 seconds", model.LiveConsent(target).Explanation);
+        Assert.True(model.StartLive(target));
+        await clock.WhenPendingAsync(1);
+        clock.Advance(TimeSpan.FromMilliseconds(4_900));
+        Assert.Equal(1, reads.Calls);
+        await StepAsync(clock, reads, 2, TimeSpan.FromMilliseconds(100));
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    [Fact]
     public async Task TheIntervalIsRememberedButCannotChangeWhileLiveIsOn()
     {
         var clock = new LiveClock(start);
@@ -331,16 +356,52 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.False(model.IsLive);
         Assert.Equal(english.GetString("ResourceUsageLiveStoppedSessionChanged"), model.Status);
         Assert.Equal(1, reads.Calls);
-        Assert.True(model.IsSnapshotStale);
+        // The status line speaks for the stop, so the stale fact is the silent old-values bar.
+        Assert.True(model.IsLiveValuesOld);
+        Assert.False(model.IsSnapshotStale);
         Assert.False(model.CanRead);
     }
 
     [Fact]
-    public async Task AChangeOfSessionDuringAReadCancelsItAndKeepsItsValuesOut()
+    public async Task TheSpeakingStaleWarningWaitsForTheLiveStatusToLeaveSoNoEventHasTwoVoices()
     {
         var clock = new LiveClock(start);
-        var pending = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
+        var model = Create(reads, clock);
+        Eligible(model);
+        var speaking = new List<bool>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsSnapshotStale))
+                speaking.Add(model.IsSnapshotStale);
+        };
+        model.StartLive(target);
+        await clock.WhenPendingAsync(1);
+        await StepAsync(clock, reads, 2);
+        model.StopLive(LiveStopReason.Person);
+
+        // A failed reading and the stop that followed were told by the status line alone.
+        Assert.True(model.IsStale);
+        Assert.True(model.IsLiveValuesOld);
+        Assert.DoesNotContain(true, speaking);
+
+        // A snapshot read takes the status line back, and the warning is the snapshot's again.
+        Assert.False(await model.ReadWithConsentAsync((_, _) => Task.FromResult(false), default));
+        Assert.True(model.IsSnapshotStale);
+        Assert.False(model.IsLiveValuesOld);
+    }
+
+    [Theory]
+    [InlineData(LiveStopReason.Person)]
+    [InlineData(LiveStopReason.DialogClosed)]
+    [InlineData(LiveStopReason.WindowMinimized)]
+    [InlineData(LiveStopReason.SessionChanged)]
+    public async Task AStopDuringAReadLeavesTheReadAloneAndKeepsItsValuesOut(LiveStopReason reason)
+    {
+        var clock = new LiveClock(start);
+        // The run starts off the test's context and the source completes inline, so the run has handled the end of
+        // the read when TrySetResult returns.
+        var pending = new TaskCompletionSource<IReadOnlyList<ContainerStatsSample>>();
         CancellationToken readToken = default;
         var model = new ContainerResourceUsageViewModel(english, (_, token) =>
         {
@@ -348,15 +409,85 @@ public sealed class ContainerResourceUsageLiveTests
             return pending.Task.WaitAsync(token);
         }, clock);
         Eligible(model);
-        model.StartLive(target);
+        await Task.Run(() => model.StartLive(target));
 
-        model.UpdateContext(new(target, target, SessionState.Stopped, true));
+        if (reason == LiveStopReason.SessionChanged)
+            model.UpdateContext(new(target, target, SessionState.Stopped, true));
+        else
+            model.StopLive(reason);
 
-        Assert.True(readToken.IsCancellationRequested);
+        // Canceling a read would make Core forget that the session is running. The read ends by itself.
+        Assert.False(readToken.IsCancellationRequested);
         Assert.Empty(model.LiveRows);
         Assert.False(model.IsLive);
+        var status = model.Status;
         pending.TrySetResult(Rows(1));
         Assert.Empty(model.LiveRows);
+        Assert.False(model.HasRows);
+        Assert.Equal(status, model.Status);
+        Assert.Equal(0, clock.PendingTimers);
+    }
+
+    [Fact]
+    public async Task AFailedReadingAsksTheWindowToLookAgainAndARunWhoseSessionIsGoneStopsWithThatReasonAlone()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
+        var model = Create(reads, clock);
+        Eligible(model);
+        var looks = 0;
+        // As in the window: after a failed read Core no longer confirms the owner as running.
+        model.RefreshContext = () =>
+        {
+            looks++;
+            model.UpdateContext(new(target, target, SessionState.Unknown, true));
+        };
+        var spoken = new List<string>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.Status) &&
+                (spoken.Count == 0 || spoken[^1] != model.Status))
+                spoken.Add(model.Status);
+        };
+        model.StartLive(target);
+        await clock.WhenPendingAsync(1);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive) && !model.IsLive)
+                ended.TrySetResult();
+        };
+
+        clock.Advance(TimeSpan.FromSeconds(2));
+        await ended.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(1, looks);
+        Assert.False(model.IsLive);
+        Assert.Equal(
+            [Format("ResourceUsageLiveStarted", 2), english.GetString("ResourceUsageLiveStoppedSessionChanged")], spoken);
+        clock.Advance(TimeSpan.FromMinutes(15));
+        Assert.Equal(2, reads.Calls);
+    }
+
+    [Fact]
+    public async Task AFailedReadingOfASessionThatIsStillConfirmedKeepsTheRunAndSaysSoOnce()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads { Respond = call => call >= 2 ? throw new IOException("failed") : Rows(call) };
+        var model = Create(reads, clock);
+        Eligible(model);
+        var looks = 0;
+        model.RefreshContext = () => looks++;
+        model.StartLive(target);
+        await clock.WhenPendingAsync(1);
+
+        await StepAsync(clock, reads, 2);
+
+        Assert.Equal(1, looks);
+        Assert.True(model.IsLive);
+        Assert.True(model.IsLiveValuesOld);
+        Assert.Equal(Format("ResourceUsageLiveFailing", 2), model.Status);
+        model.StopLive(LiveStopReason.Person);
     }
 
     [Theory]
@@ -461,6 +592,32 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Equal([10d, null, 14d], row.CpuSeries.Values.ToArray());
         Assert.Equal([10d * 1_048_576, null, 14d * 1_048_576], row.MemorySeries.Values.ToArray());
         Assert.Contains("lowest 10%", row.CpuChartText);
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    [Theory]
+    [InlineData("12.5%", "10MiB/1GiB", 12.5, 10d)]
+    [InlineData(" 12.5% ", "10MiB /1GiB", 12.5, 10d)]
+    [InlineData("12.5%", "10MiB/ 1GiB", 12.5, 10d)]
+    [InlineData("12.5%", "10 MiB / 1 GiB", 12.5, 10d)]
+    [InlineData("12.5%", "10MiB", 12.5, 10d)]
+    [InlineData("12.5 %", "10MiB / 1GiB", null, 10d)]
+    [InlineData("12.5", "MiB / 1GiB", null, null)]
+    [InlineData("%", "10MiB//1GiB", null, null)]
+    [InlineData("-1%", "-10MiB / 1GiB", null, null)]
+    public void TheChartsReadTheValuesWhateverSpacesSurroundTheSignsAndNeverMakeAZeroOfWhatIsNotAValue(
+        string cpu, string memory, double? expectedCpu, double? expectedMebibytes)
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads { Respond = _ => [Sample("a", "web", cpu, memory)] };
+        var model = Create(reads, clock);
+        Eligible(model);
+
+        model.StartLive(target);
+
+        var row = Assert.Single(model.LiveRows);
+        Assert.Equal([expectedCpu], row.CpuSeries.Values.ToArray());
+        Assert.Equal([expectedMebibytes * 1_048_576], row.MemorySeries.Values.ToArray());
         model.StopLive(LiveStopReason.Person);
     }
 

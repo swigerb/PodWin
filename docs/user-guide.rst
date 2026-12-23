@@ -336,9 +336,10 @@ finite read.
   stops leaves the list.
 * **Pause** stops reading until you choose **Resume**, which reads at once. The values stay on
   the screen.
-* If a reading fails, the last values stay on the screen and an **Old values** bar says that they
-  are old. PodWin tries again after the interval. After three failed readings in a row, live
-  usage pauses and says so. **Resume** tries again.
+* If a reading fails, or takes longer than 30 seconds, the last values stay on the screen and an
+  **Old values** bar says that they are old. PodWin tries again after the interval, unless the
+  failure made it lose track of the session: then live usage stops and says so. After three
+  failed readings in a row, live usage pauses and says so. **Resume** tries again.
 * Live usage stops, and the status line says why, when you turn the switch off, close the dialog,
   minimize the window, change or lose the session, or give no input for 10 minutes. The last
   values stay on the screen until you read again. **Refresh** and **Interval** are off while live

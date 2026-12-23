@@ -14,6 +14,7 @@ public sealed partial class ContainerResourceUsageViewModel
     private readonly Dictionary<string, LiveUsageRow> liveRowsById = new(StringComparer.Ordinal);
     private LiveStatsSession? live;
     private int liveIntervalSeconds = ShortLiveIntervalSeconds;
+    private int? consentedIntervalSeconds;
     private string liveStatus = "";
     private bool liveStatusShown;
     private bool liveFailureShown;
@@ -38,10 +39,19 @@ public sealed partial class ContainerResourceUsageViewModel
     /// <summary>Asked before every live turn. The window sets it so that a minimized window ends the run.</summary>
     public Func<bool>? IsWindowMinimized { get; set; }
 
-    /// <summary>The stale warning of a snapshot. A live run that has old values says so in its own words.</summary>
-    public bool IsSnapshotStale => IsStale && !IsLive;
+    /// <summary>
+    /// Asked after a failed reading, so that the window looks at the session again. Core does not confirm a session as
+    /// running after a failed read, and a run for such a session stops with the session as its reason.
+    /// </summary>
+    public Action? RefreshContext { get; set; }
 
-    public bool IsLiveValuesOld => IsStale && IsLive;
+    /// <summary>
+    /// The stale warning of a snapshot, which speaks. While the status line of a live run is shown it speaks for the
+    /// run, so the same fact is the silent old-values bar instead: one voice for one event.
+    /// </summary>
+    public bool IsSnapshotStale => IsStale && !liveStatusShown;
+
+    public bool IsLiveValuesOld => IsStale && liveStatusShown;
 
     /// <summary>The interval is remembered for the next live run. It cannot change while live usage is on.</summary>
     public int LiveIntervalSeconds
@@ -74,25 +84,33 @@ public sealed partial class ContainerResourceUsageViewModel
         ? strings.GetString("ResourceUsageEmpty")
         : "";
 
-    public ConsentContent LiveConsent(RuntimeSession target) => new(
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentTitle"), target.Name, target.Id),
-        [
-            new(strings.GetString("ResourceUsageConsentSessionLabel"), target.Name),
-            new(strings.GetString("ResourceUsageConsentIdLabel"), target.Id.ToString(CultureInfo.InvariantCulture)),
-            new(strings.GetString("ResourceUsageLiveIntervalLabel"), LiveConsentSummary)
-        ],
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentExplanation"),
-            liveIntervalSeconds, (int)LiveStatsSession.InactivityLimit.TotalMinutes),
-        strings.GetString("ResourceUsageLiveConsentConfirm"),
-        strings.GetString("ResourceUsageCancel"));
+    public ConsentContent LiveConsent(RuntimeSession target)
+    {
+        // What the person reads is what starts: the interval of this text is the one StartLive will run.
+        consentedIntervalSeconds = liveIntervalSeconds;
+        return new(
+            string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentTitle"), target.Name, target.Id),
+            [
+                new(strings.GetString("ResourceUsageConsentSessionLabel"), target.Name),
+                new(strings.GetString("ResourceUsageConsentIdLabel"), target.Id.ToString(CultureInfo.InvariantCulture)),
+                new(strings.GetString("ResourceUsageLiveIntervalLabel"), LiveConsentSummary)
+            ],
+            string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentExplanation"),
+                liveIntervalSeconds, (int)LiveStatsSession.InactivityLimit.TotalMinutes),
+            strings.GetString("ResourceUsageLiveConsentConfirm"),
+            strings.GetString("ResourceUsageCancel"));
+    }
 
     /// <summary>
-    /// Starts live usage for the exact session that the person confirmed. Nothing reads before this call, and a
-    /// refused start reads nothing.
+    /// Starts live usage for the exact session that the person confirmed, at the interval that the confirmation named.
+    /// Nothing reads before this call, and a refused start reads nothing.
     /// </summary>
     public bool StartLive(RuntimeSession confirmedTarget)
     {
-        if (live is not null || !CanRead || !MatchesTarget(confirmedTarget))
+        var shownInterval = consentedIntervalSeconds;
+        consentedIntervalSeconds = null;
+        if (live is not null || !CanRead || !MatchesTarget(confirmedTarget) ||
+            (shownInterval is { } shown && shown != liveIntervalSeconds))
             return false;
 
         ClearLiveRows();
@@ -162,8 +180,8 @@ public sealed partial class ContainerResourceUsageViewModel
         try
         {
             var samples = await read(target, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!MatchesTarget(target))
+            // A run that ended during the reading takes nothing from it.
+            if (!RunIsGoing || !MatchesTarget(target))
                 return LiveReadOutcome.Skipped;
             ApplyLiveSamples(samples);
             SetTurnSkipped(false);
@@ -181,25 +199,36 @@ public sealed partial class ContainerResourceUsageViewModel
         }
         catch (SessionOperationBusyException)
         {
-            SetTurnSkipped(true);
+            if (RunIsGoing)
+                SetTurnSkipped(true);
             return LiveReadOutcome.Skipped;
         }
         catch (Exception)
         {
-            // The last values stay, marked old. The first failure of a run is said once.
-            SetTurnSkipped(false);
-            IsStale = true;
-            OnPropertyChanged(nameof(IsStale));
-            OnPropertyChanged(nameof(IsSnapshotStale));
-            OnPropertyChanged(nameof(IsLiveValuesOld));
-            if (!liveFailureShown)
-            {
-                liveFailureShown = true;
-                SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
-                    strings.GetString("ResourceUsageLiveFailing"), liveIntervalSeconds));
-            }
+            // Core no longer confirms the session as running after a failed read. The window looks again, and a run
+            // that stops for that has no failed reading to show: its stop is the one message.
+            RefreshContext?.Invoke();
+            if (RunIsGoing)
+                MarkLiveReadingFailed();
             return LiveReadOutcome.Failed;
         }
+    }
+
+    private bool RunIsGoing => live is { State: not LiveRunState.Stopped };
+
+    /// <summary>The last values stay, marked old. The first failure of a run is said once.</summary>
+    private void MarkLiveReadingFailed()
+    {
+        SetTurnSkipped(false);
+        IsStale = true;
+        OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
+        if (liveFailureShown)
+            return;
+        liveFailureShown = true;
+        SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
+            strings.GetString("ResourceUsageLiveFailing"), liveIntervalSeconds));
     }
 
     private void ApplyLiveSamples(IReadOnlyList<ContainerStatsSample> samples)
@@ -287,6 +316,8 @@ public sealed partial class ContainerResourceUsageViewModel
         ClearLiveRows();
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(LiveEmptyNote));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
     }
 
     private void ClearLiveRows()

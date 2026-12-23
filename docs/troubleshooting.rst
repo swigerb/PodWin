@@ -194,15 +194,19 @@ Resource usage and live usage
 -----------------------------
 
 **Live usage stopped because the dialog was closed.**, **Live usage stopped because the window
-was minimized.**, **Live usage stopped because the session changed or ended.** and **Live usage
-stopped after 10 minutes without input.** name why live usage ended. Turn it on again to
-continue. Live usage never starts again by itself, and it reads nothing while it is stopped or
-paused. After a changed or ended session, connect to the session first.
+was minimized.**, **Live usage stopped because the session changed, ended or is no longer
+confirmed running.** and **Live usage stopped after 10 minutes without input.** name why live
+usage ended. Turn it on again to continue. Live usage never starts again by itself, and it reads
+nothing while it is stopped or paused. After a changed, ended or unconfirmed session, close the
+dialog, use the session button in the title bar to connect or check the session, then choose
+**Read resource usage** again. A failed reading can make PodWin lose track of the session, so
+this is the usual way for a run to end after a failure.
 
-**A reading failed.** means that the last reading did not work. PodWin keeps the last values,
-marks them as old, and tries again after the interval. **Live usage paused after 3 failed
-readings in a row.** means that PodWin stopped reading. Choose **Resume** to try again. If the
-session is no longer running, close the dialog, connect again, and turn live usage on.
+**A reading failed.** means that the last reading did not work or took longer than 30 seconds.
+PodWin keeps the last values, marks them as old, and tries again after the interval, unless the
+failure made it lose track of the session. Then live usage stops for the session reason above.
+**Live usage paused after 3 failed readings in a row.** means that PodWin stopped reading. Choose
+**Resume** to try again.
 
 **PodWin is busy with another operation, so it skips this reading.** means that a pull, a run, a
 stop, or another action holds the session. The skipped reading is not a failure, and live usage

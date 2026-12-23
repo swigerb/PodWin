@@ -5624,7 +5624,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve"><value>Die Live-Nutzung ist aus. PodWin liest erst wieder, wenn Sie es verlangen.</value></data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Dialogfeld geschlossen wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil das Fenster minimiert wurde. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
-  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat oder beendet wurde. Verbinden Sie sich mit der Sitzung und schalten Sie sie erneut ein.</value></data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve"><value>Die Live-Nutzung wurde beendet, weil sich die Sitzung geändert hat, beendet wurde oder nicht mehr als ausgeführt bestätigt ist. Schließen Sie dieses Dialogfeld, verbinden oder prüfen Sie die Sitzung über die Sitzungsschaltfläche in der Titelleiste und wählen Sie dann erneut „Ressourcenverbrauch lesen“.</value></data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve"><value>Die Live-Nutzung wurde nach {0} Minuten ohne Eingabe beendet. Schalten Sie sie erneut ein, um fortzufahren.</value></data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve"><value>Aktualisieren ist aus, solange die Live-Nutzung an ist. Schalten Sie die Live-Nutzung aus, um eine Momentaufnahme zu erstellen.</value></data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve"><value>Intervall und Aktualisieren sind aus, solange die Live-Nutzung an ist. Schalten Sie sie aus, um sie zu ändern.</value></data>
@@ -5655,7 +5655,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerResourceUsageInterval.Header" xml:space="preserve"><value>Intervall</value></data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve"><value>Intervall der Live-Nutzung</value></data>
   <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve"><value>Veraltete Werte</value></data>
-  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>Der letzte Lesevorgang ist fehlgeschlagen. Diese Werte stammen deshalb aus einem früheren Lesevorgang.</value></data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve"><value>Diese Werte stammen aus einem früheren Lesevorgang. Lesen Sie erneut, um sie zu aktualisieren.</value></data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve"><value>Live-Ressourcenverbrauch nach Container</value></data>
   <!-- AUD-19 (Track 4) -->
   <data name="DirectStartupConsentCommandLabel" xml:space="preserve"><value>Befehl</value></data>

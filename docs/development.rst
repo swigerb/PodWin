@@ -40,7 +40,8 @@ dialog, minimize the window, change the session or give no input for 10 minutes;
 runtime metrics that are not reported are shown as "Not reported". WSLc has no
 stats stream, so live usage repeats the finite read: the next one starts one
 interval after the previous one ended, a turn that finds another owner operation
-running is skipped, and three failed readings in a row pause it. Open Watch
+running is skipped, and three failed readings in a row pause it. A reading that
+takes longer than 30 seconds fails. Open Watch
 session events from the session status flyout in the title bar. Choose Start
 watching in the dialog to start the stream; events from before Start are not
 available. Pause stops showing events, not reading them: the stream keeps

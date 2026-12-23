@@ -3366,7 +3366,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>El uso en vivo se detuvo porque se minimizó la ventana. Actívelo de nuevo para continuar.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>El uso en vivo se detuvo porque la sesión cambió o terminó. Conéctese a la sesión y actívelo de nuevo.</value>
+    <value>El uso en vivo se detuvo porque la sesión cambió, terminó o ya no se confirma como en ejecución. Cierre este cuadro de diálogo, conecte o compruebe la sesión con el botón de sesión de la barra de título y elija de nuevo Leer el uso de recursos.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
     <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>
@@ -3462,7 +3462,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
     <value>Valores antiguos</value>
   </data>
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
-    <value>La última lectura falló, así que estos valores proceden de una lectura anterior.</value>
+    <value>Estos valores proceden de una lectura anterior. Vuelva a leer para actualizarlos.</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Uso de recursos en vivo por contenedor</value>

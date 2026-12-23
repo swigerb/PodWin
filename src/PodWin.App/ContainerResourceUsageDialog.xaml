@@ -20,7 +20,7 @@
                      IsClosable="False" Severity="Warning"
                      AutomationProperties.AutomationId="ContainerResourceUsageStale"
                      AutomationProperties.LiveSetting="Polite" />
-            <!-- No LiveSetting: the status line says once that a reading failed. -->
+            <!-- No LiveSetting: while a live run's status line is shown it speaks, and this is the same fact, silently. -->
             <InfoBar x:Uid="ContainerResourceUsageLiveOld"
                      IsOpen="{x:Bind ViewModel.IsLiveValuesOld, Mode=OneWay}"
                      IsClosable="False" Severity="Warning"
