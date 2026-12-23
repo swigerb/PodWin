@@ -98,6 +98,26 @@ public sealed class InventoryRowLayoutTests
         Assert.DoesNotContain("list.SelectedItem ??", code, StringComparison.Ordinal);
     }
 
+    // The anchor row goes back to the top of the list. The default alignment scrolls the least, which leaves a row that
+    // moved down below the view at the bottom edge, and the person's place is lost. A row that is still whole stays.
+    [Fact]
+    public void TheRowThatHoldsThePlaceGoesBackToTheTopOnlyWhenTheLayoutMovedIt()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\InventoryRows.cs").ReplaceLineEndings("\n");
+        var bringBack = code[code.IndexOf("    private void BringBack(", StringComparison.Ordinal)..];
+        bringBack = bringBack[..bringBack.IndexOf("\n    }\n", StringComparison.Ordinal)];
+
+        Assert.Contains("list.ScrollIntoView(anchor, ScrollIntoViewAlignment.Leading);", bringBack, StringComparison.Ordinal);
+        Assert.DoesNotContain("ScrollIntoView(anchor);", code, StringComparison.Ordinal);
+        Assert.Contains("list.Items.Contains(anchor) && !IsWhollyVisible(anchor)", bringBack, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueuePriority.Low", bringBack, StringComparison.Ordinal);
+        // A layout switch and a change of the page's split use the same place.
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(code, @"BringBack\(anchor\);"));
+        Assert.Contains("public void KeepPlace(Action change)", code, StringComparison.Ordinal);
+        Assert.True(code.IndexOf("AnchorOf(panel) : null;", StringComparison.Ordinal) <
+            code.IndexOf("change();", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void AnOpenRowStaysOpenOnlyWhileTheSameItemIsInTheList()
     {

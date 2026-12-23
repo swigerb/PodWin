@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using PodWin.App.Controls;
 using PodWin.Presentation;
+using Windows.Foundation;
 
 namespace PodWin.App;
 
@@ -55,13 +56,8 @@ internal sealed class InventoryRows
             return;
 
         var focused = FocusManager.GetFocusedElement(list.XamlRoot) as DependencyObject;
-        var containers = panel.Children.OfType<ListViewItem>().ToArray();
-        var withFocus = containers.FirstOrDefault(container => VisualTree.IsWithin(focused, container));
-        var anchorIndex = InventoryRowLayout.ScrollAnchor(
-            withFocus is null ? null : list.IndexFromContainer(withFocus), list.SelectedIndex,
-            panel.FirstVisibleIndex, panel.LastVisibleIndex);
-        var anchor = anchorIndex is { } index ? list.Items[index] : null;
-        foreach (var container in containers)
+        var anchor = AnchorOf(panel);
+        foreach (var container in panel.Children.OfType<ListViewItem>().ToArray())
         {
             if (list.ItemFromContainer(container) is not { } item)
                 continue;
@@ -71,12 +67,48 @@ internal sealed class InventoryRows
             Show(container, item);
         }
         // Rows changed height, so bring the user's place back after the new layout.
+        BringBack(anchor);
+    }
+
+    /// <summary>
+    /// Runs a change that makes the list taller or shorter, then keeps the person's place: the focused row, the
+    /// selected row or the first row on screen stays in view, and nothing else scrolls.
+    /// </summary>
+    public void KeepPlace(Action change)
+    {
+        var anchor = list.ItemsPanelRoot is ItemsStackPanel panel && list.XamlRoot is not null ? AnchorOf(panel) : null;
+        change();
+        BringBack(anchor);
+    }
+
+    // The row that holds the person's place. A row that is off screen never does.
+    private object? AnchorOf(ItemsStackPanel panel)
+    {
+        var focused = FocusManager.GetFocusedElement(list.XamlRoot) as DependencyObject;
+        var withFocus = panel.Children.OfType<ListViewItem>().FirstOrDefault(container => VisualTree.IsWithin(focused, container));
+        return InventoryRowLayout.ScrollAnchor(
+            withFocus is null ? null : list.IndexFromContainer(withFocus), list.SelectedIndex,
+            panel.FirstVisibleIndex, panel.LastVisibleIndex) is { } index ? list.Items[index] : null;
+    }
+
+    // After the new layout the row goes back to the top of the list, so the place stays where the person left it. A row
+    // that is still whole on screen stays where it is.
+    private void BringBack(object? anchor)
+    {
         if (anchor is not null)
             list.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
             {
-                if (list.Items.Contains(anchor))
-                    list.ScrollIntoView(anchor);
+                if (list.Items.Contains(anchor) && !IsWhollyVisible(anchor))
+                    list.ScrollIntoView(anchor, ScrollIntoViewAlignment.Leading);
             });
+    }
+
+    private bool IsWhollyVisible(object item)
+    {
+        if (list.ContainerFromItem(item) is not FrameworkElement container || container.ActualHeight <= 0)
+            return false;
+        var bounds = container.TransformToVisual(list).TransformBounds(new Rect(0, 0, container.ActualWidth, container.ActualHeight));
+        return bounds.Top >= -0.5 && bounds.Bottom <= list.ActualHeight + 0.5;
     }
 
     private void Show(SelectorItem container, object item)
