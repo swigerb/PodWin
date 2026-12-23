@@ -3016,13 +3016,23 @@ public sealed class DocsContractTests
             Assert.True(Record.Exception(() => AssertStoreOnly(text + "\n" + mutant)) is Xunit.Sdk.XunitException, mutant);
     }
 
+    // Ordinary sentences that share a word with the Direct text: direct, Directory, setup and Setup.
+    [Theory]
+    [InlineData("Follow the official WSLc setup guide.")]
+    [InlineData("Setup is complete when the **Set up PodWin** card closes.")]
+    [InlineData("The Windows setup installer for WSL is not part of PodWin.")]
+    [InlineData("Open the web page directly in your browser, or check the working directory.")]
+    public void TheStoreDocsCheckLeavesOrdinarySentencesAlone(string sentence) => AssertStoreOnly(sentence);
+
     // The word Direct names the unpublished channel. Everything else here is something only that channel had.
+    // Setup names its installer only with a capital S next to a word for a download. The lowercase noun is ordinary.
     // The one WinGet command a Store user may see installs from the Store source.
     private static void AssertStoreOnly(string text)
     {
         var direct = Regex.Match(
             text,
-            @"\bDirect\b|(?i:velopack|\bportable\b|\bsetup\.exe\b|\bsetup (?:assets?|packages?|installers?)\b|\bGitHub Releases\b|%LOCALAPPDATA%\\PodWin\b)");
+            @"\bDirect\b|\bSetup (?:assets?|packages?|installers?)\b" +
+            @"|(?i:velopack|\bportable\b|\bsetup\.exe\b|\bGitHub Releases\b|%LOCALAPPDATA%\\PodWin\b)");
         Assert.False(direct.Success, $"This text describes the Direct distribution: '{direct.Value}'.");
         var winget = Regex.Match(text, @"(?i)\bwinget\b(?! install --id 9P48Q1CXZ8KH --source msstore)");
         Assert.False(winget.Success, $"This text names WinGet outside the Store command: '{winget.Value}'.");
