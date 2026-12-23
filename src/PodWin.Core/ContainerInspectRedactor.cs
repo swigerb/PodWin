@@ -95,7 +95,8 @@ public sealed class ContainerInspectRedactor
             using var rawStream = new MemoryStream();
             using (var rawWriter = new Utf8JsonWriter(rawStream, indentedWriterOptions))
             {
-                document.RootElement.WriteTo(rawWriter);
+                // Revealing environment values never reveals what a health command printed.
+                WriteRoot(document.RootElement, rawWriter, null, redactedValue);
             }
             using var redactedStream = new MemoryStream();
             using (var redactedWriter = new Utf8JsonWriter(redactedStream, indentedWriterOptions))
@@ -115,46 +116,114 @@ public sealed class ContainerInspectRedactor
         }
     }
 
+    // A null environment list writes the environment values as they are. Health output is hidden either way.
     private static void WriteRoot(
         JsonElement element,
-        Utf8JsonWriter redactedWriter,
-        List<EnvironmentEntry> environment,
+        Utf8JsonWriter writer,
+        List<EnvironmentEntry>? environment,
         string redactedValue)
     {
         if (element.ValueKind == JsonValueKind.Array)
         {
-            redactedWriter.WriteStartArray();
+            writer.WriteStartArray();
             foreach (var item in element.EnumerateArray())
-                WriteContainer(item, redactedWriter, environment, redactedValue);
-            redactedWriter.WriteEndArray();
+                WriteContainer(item, writer, environment, redactedValue);
+            writer.WriteEndArray();
             return;
         }
 
-        WriteContainer(element, redactedWriter, environment, redactedValue);
+        WriteContainer(element, writer, environment, redactedValue);
     }
 
     private static void WriteContainer(
         JsonElement element,
-        Utf8JsonWriter redactedWriter,
-        List<EnvironmentEntry> environment,
+        Utf8JsonWriter writer,
+        List<EnvironmentEntry>? environment,
         string redactedValue)
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            element.WriteTo(redactedWriter);
+            element.WriteTo(writer);
             return;
         }
 
-        redactedWriter.WriteStartObject();
+        writer.WriteStartObject();
         foreach (var property in element.EnumerateObject())
         {
-            redactedWriter.WritePropertyName(property.Name);
-            if (property.NameEquals("Config"))
-                WriteConfig(property.Value, redactedWriter, environment, redactedValue);
+            writer.WritePropertyName(property.Name);
+            if (environment is not null && property.NameEquals("Config"))
+                WriteConfig(property.Value, writer, environment, redactedValue);
+            else if (property.NameEquals("State"))
+                WriteState(property.Value, writer, redactedValue);
             else
-                property.Value.WriteTo(redactedWriter);
+                property.Value.WriteTo(writer);
         }
-        redactedWriter.WriteEndObject();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteState(JsonElement element, Utf8JsonWriter writer, string redactedValue)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            element.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            writer.WritePropertyName(property.Name);
+            if (property.NameEquals("Health"))
+                WriteHealth(property.Value, writer, redactedValue);
+            else
+                property.Value.WriteTo(writer);
+        }
+        writer.WriteEndObject();
+    }
+
+    private static void WriteHealth(JsonElement element, Utf8JsonWriter writer, string redactedValue)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            element.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            writer.WritePropertyName(property.Name);
+            if (property.NameEquals("Log") && property.Value.ValueKind == JsonValueKind.Array)
+            {
+                writer.WriteStartArray();
+                foreach (var result in property.Value.EnumerateArray())
+                    WriteHealthResult(result, writer, redactedValue);
+                writer.WriteEndArray();
+            }
+            else
+                property.Value.WriteTo(writer);
+        }
+        writer.WriteEndObject();
+    }
+
+    private static void WriteHealthResult(JsonElement element, Utf8JsonWriter writer, string redactedValue)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            element.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var property in element.EnumerateObject())
+        {
+            writer.WritePropertyName(property.Name);
+            if (property.NameEquals("Output"))
+                writer.WriteStringValue(redactedValue);
+            else
+                property.Value.WriteTo(writer);
+        }
+        writer.WriteEndObject();
     }
 
     private static void WriteConfig(
