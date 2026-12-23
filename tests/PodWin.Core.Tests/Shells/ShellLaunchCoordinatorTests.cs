@@ -81,7 +81,8 @@ public sealed class ShellLaunchCoordinatorTests
 
         Assert.Equal(new ShellLaunchResult(expected, ShellLaunchReason.None, exitCode), result);
         Assert.DoesNotContain(ShellLaunchState.Opened, harness.Progress.States);
-        Assert.Equal(exitCode, brokerExit);
+        // PodWin got the code over the pipe. The window ends with 0 after the person pressed Enter.
+        Assert.Equal(0, brokerExit);
         Assert.Equal(windowStays ? 1 : 0, harness.Console.EnterWaits);
         var lines = harness.Console.Lines;
         Assert.Equal("Banner line", lines[0]);
@@ -109,7 +110,7 @@ public sealed class ShellLaunchCoordinatorTests
         var (result, brokerExit) = await FinishAsync(harness, run);
 
         Assert.Equal(new ShellLaunchResult(ShellLaunchState.Ended, ShellLaunchReason.None, 127), result);
-        Assert.Equal(127, brokerExit);
+        Assert.Equal(0, brokerExit);
         Assert.Equal(["Banner line"], harness.Console.Lines);
         Assert.Equal(0, harness.Console.EnterWaits);
     }
@@ -140,23 +141,24 @@ public sealed class ShellLaunchCoordinatorTests
         var (result, brokerExit) = await FinishAsync(harness, run);
 
         Assert.Equal(new ShellLaunchResult(ShellLaunchState.StartFailed), result);
-        Assert.Equal(ShellBrokerExitCodes.StartFailed, brokerExit);
+        Assert.Equal(0, brokerExit);
         Assert.Equal(["Banner line", "Could not start", "Press Enter to close."], harness.Console.Lines);
         Assert.Equal(1, harness.Console.EnterWaits);
         Assert.DoesNotContain(ShellLaunchState.Running, harness.Progress.States);
     }
 
     [Fact]
-    public async Task AWindowWithoutAKeyboardDoesNotWaitForEnter()
+    public async Task AWindowWithoutAKeyboardDoesNotWaitForEnterAndEndsWithTheCodeOfTheFailure()
     {
         await using var harness = new ShellHarness();
         harness.Console.IsInteractive = false;
         harness.Wslc.StartFailure = new ShellProcessStartException("blocked");
 
-        await FinishAsync(harness, harness.RunAsync());
+        var (_, brokerExit) = await FinishAsync(harness, harness.RunAsync());
 
         Assert.Equal(0, harness.Console.EnterWaits);
         Assert.Contains("Could not start", harness.Console.Lines);
+        Assert.Equal(ShellBrokerExitCodes.StartFailed, brokerExit);
     }
 
     [Fact]
@@ -174,8 +176,8 @@ public sealed class ShellLaunchCoordinatorTests
         Assert.Equal(new ShellLaunchResult(ShellLaunchState.ConnectionLost), result);
         harness.Wslc.Exit.SetResult(3);
 
-        // The broker does not end or touch wslc. It reports into the void and ends when wslc ends.
-        Assert.Equal(3, await harness.BrokerExit!.WaitAsync(patience));
+        // The broker does not end or touch wslc. It reports into the void and ends when wslc ends, with 0 like any shell window.
+        Assert.Equal(0, await harness.BrokerExit!.WaitAsync(patience));
         Assert.Equal(1, harness.Wslc.StartCount);
     }
 
@@ -309,7 +311,7 @@ public sealed class ShellLaunchCoordinatorTests
 
         Assert.Equal(new ShellLaunchResult(ShellLaunchState.Declined, ShellLaunchReason.ContainerChanged), result);
         Assert.Equal(1, guard.Calls);
-        Assert.Equal(ShellBrokerExitCodes.Declined, brokerExit);
+        Assert.Equal(0, brokerExit);
         Assert.Equal(["Not started", "Press Enter to close."], harness.Console.Lines);
         Assert.Equal(0, harness.Wslc.StartCount);
     }

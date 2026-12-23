@@ -78,7 +78,9 @@ public sealed class ShellLaunchRefusalTests
 
         Assert.True(result == new ShellLaunchResult(state, reason), $"{name}: {result}");
         Assert.Equal(0, harness.Wslc.StartCount);
-        Assert.Equal(ShellBrokerExitCodes.ProtocolError, brokerExit);
+        // The person read the sentence and pressed Enter, so the window ends with 0 and Windows Terminal closes it.
+        Assert.Equal(0, brokerExit);
+        Assert.Equal(1, harness.Console.EnterWaits);
         Assert.Equal([ShellBrokerSession.NotStartedSentence], harness.Console.Lines);
         Assert.DoesNotContain(ShellLaunchState.Running, harness.Progress.States);
     }
@@ -94,7 +96,8 @@ public sealed class ShellLaunchRefusalTests
 
         Assert.True(
             result == new ShellLaunchResult(ShellLaunchState.Refused, ShellLaunchReason.PeerClosedEarly), $"{name}: {result}");
-        Assert.Equal(ShellBrokerExitCodes.PodWinRefused, brokerExit);
+        Assert.Equal(0, brokerExit);
+        Assert.Equal(1, harness.Console.EnterWaits);
         Assert.Equal(0, harness.Wslc.StartCount);
         Assert.Equal([ShellBrokerSession.NotStartedSentence], harness.Console.Lines);
     }
@@ -112,7 +115,7 @@ public sealed class ShellLaunchRefusalTests
 
         Assert.Equal(new ShellLaunchResult(ShellLaunchState.Refused, ShellLaunchReason.PeerUnverifiable), app);
         Assert.Equal(ShellLaunchReason.PeerClosedEarly, broker.Reason);
-        Assert.Equal(ShellBrokerExitCodes.PodWinRefused, brokerExit);
+        Assert.Equal(0, brokerExit);
         Assert.Equal(0, appSide.Wslc.StartCount + brokerSide.Wslc.StartCount);
     }
 
@@ -212,15 +215,15 @@ public sealed class ShellLaunchRefusalTests
         var console = new FakeBrokerConsole();
 
         var late = new ShellBrokerSession(
-            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time,
-            new ShellLaunchOptions { BrokerConnectTimeout = TimeSpan.FromMilliseconds(300) });
+            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time);
 
         Assert.False(PipeExists(harness.Terminal.Token!));
-        Assert.Equal(
-            ShellBrokerExitCodes.PodWinUnreachable,
-            await late.RunAsync(harness.Terminal.Token!, CancellationToken.None).WaitAsync(patience));
+        // Windows Terminal offers to restart a window that stayed open. The restarted broker says at once that the shell
+        // has ended, and after Enter it ends with 0, so the window closes.
+        Assert.Equal(0, await late.RunAsync(harness.Terminal.Token!, CancellationToken.None).WaitAsync(patience));
         Assert.Equal(0, second.StartCount);
-        Assert.Equal([ShellBrokerSession.NotStartedSentence], console.Lines);
+        Assert.Equal([ShellBrokerSession.EndedSentence], console.Lines);
+        Assert.Equal(1, console.EnterWaits);
     }
 
     [Fact]
@@ -236,14 +239,12 @@ public sealed class ShellLaunchRefusalTests
         var console = new FakeBrokerConsole();
 
         var late = new ShellBrokerSession(
-            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time,
-            new ShellLaunchOptions { BrokerConnectTimeout = TimeSpan.FromMilliseconds(300) });
+            new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, second, console, harness.Time);
 
         Assert.False(PipeExists(harness.Terminal.Token!));
-        Assert.Equal(
-            ShellBrokerExitCodes.PodWinUnreachable,
-            await late.RunAsync(harness.Terminal.Token!, CancellationToken.None).WaitAsync(patience));
+        Assert.Equal(0, await late.RunAsync(harness.Terminal.Token!, CancellationToken.None).WaitAsync(patience));
         Assert.Equal(0, second.StartCount);
+        Assert.Equal([ShellBrokerSession.EndedSentence], console.Lines);
     }
 
     private static async Task Send(IShellPipeConnection connection, ShellMessage message) =>

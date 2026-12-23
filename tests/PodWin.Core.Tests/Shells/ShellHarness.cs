@@ -229,9 +229,28 @@ internal sealed class CapturingClient(IShellPipeClient inner) : IShellPipeClient
 {
     public IShellPipeConnection? Connection { get; private set; }
 
+    public bool Exists(ShellLaunchToken token) => inner.Exists(token);
+
     public async Task<IShellPipeConnection> ConnectAsync(
         ShellLaunchToken token, TimeSpan timeout, CancellationToken cancellationToken) =>
         Connection = await inner.ConnectAsync(token, timeout, cancellationToken);
+}
+
+/// <summary>A pipe client for tests of the broker alone: the pipe is there or not, and it never takes a connection.</summary>
+internal sealed class FakePipeClient : IShellPipeClient
+{
+    public bool PipeExists { get; set; } = true;
+
+    public int ConnectCount { get; private set; }
+
+    public bool Exists(ShellLaunchToken token) => PipeExists;
+
+    public Task<IShellPipeConnection> ConnectAsync(
+        ShellLaunchToken token, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ConnectCount++;
+        throw new ShellPipeException("The shell pipe could not be reached.");
+    }
 }
 
 /// <summary>A connection whose stream breaks the way a named pipe does while its other end closes.</summary>

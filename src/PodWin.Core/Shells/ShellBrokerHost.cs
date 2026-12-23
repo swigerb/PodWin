@@ -27,18 +27,21 @@ public static class ShellBrokerHost
     }
 
     [SupportedOSPlatform("windows")]
-    public static Task<int> RunAsync(IReadOnlyList<string> arguments) =>
-        RunAsync(arguments, Console.Error, token =>
+    public static Task<int> RunAsync(IReadOnlyList<string> arguments)
+    {
+        var console = new WindowsBrokerConsole();
+        return RunAsync(arguments, Console.Error, token =>
         {
             var environment = new WindowsShellEnvironment();
             var session = new ShellBrokerSession(
-                new WindowsShellPipeClient(), new WindowsShellPeerInspector(),
-                new WslcProcessLauncher(environment), new WindowsBrokerConsole());
+                new WindowsShellPipeClient(), new WindowsShellPeerInspector(), new WslcProcessLauncher(environment), console);
             return session.RunAsync(token, CancellationToken.None);
-        });
+        }, console);
+    }
 
     internal static async Task<int> RunAsync(
-        IReadOnlyList<string> arguments, TextWriter error, Func<ShellLaunchToken, Task<int>> run)
+        IReadOnlyList<string> arguments, TextWriter error, Func<ShellLaunchToken, Task<int>> run,
+        IShellBrokerConsole? console = null)
     {
         if (!TryParse(arguments, out var token))
         {
@@ -51,9 +54,25 @@ public static class ShellBrokerHost
         }
         catch (Exception)
         {
-            // A broken window shows one sentence, not a stack trace.
-            await error.WriteLineAsync(ShellBrokerSession.NotStartedSentence).ConfigureAwait(false);
-            return ShellBrokerExitCodes.Unexpected;
+            // A broken window shows one sentence, not a stack trace, and it ends like every other screen of the broker.
+            return await ShowUnexpectedAsync(error, console).ConfigureAwait(false);
         }
+    }
+
+    private static async Task<int> ShowUnexpectedAsync(TextWriter error, IShellBrokerConsole? console)
+    {
+        try
+        {
+            if (console is not null)
+                return await ShellBrokerScreen.ShowAsync(
+                    console, ShellBrokerSession.NotStartedSentence, ShellBrokerExitCodes.Unexpected, CancellationToken.None)
+                    .ConfigureAwait(false);
+            await error.WriteLineAsync(ShellBrokerSession.NotStartedSentence).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // A window that cannot show anything is left with its exit code.
+        }
+        return ShellBrokerExitCodes.Unexpected;
     }
 }

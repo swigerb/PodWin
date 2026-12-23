@@ -37,6 +37,12 @@ public interface IShellPipeServerFactory
 
 public interface IShellPipeClient
 {
+    /// <summary>
+    /// True when the pipe of the token is in the list of pipes. A token works once, so a broker that runs again after its
+    /// shell ended, for example because Windows Terminal offered to restart it, finds none.
+    /// </summary>
+    bool Exists(ShellLaunchToken token);
+
     /// <exception cref="ShellPipeException">There is no pipe for the token, or it refused this process.</exception>
     Task<IShellPipeConnection> ConnectAsync(ShellLaunchToken token, TimeSpan timeout, CancellationToken cancellationToken);
 }
@@ -172,6 +178,20 @@ public sealed class WindowsShellPipeServer : IShellPipeServer
 public sealed class WindowsShellPipeClient(TimeProvider? timeProvider = null) : IShellPipeClient
 {
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
+
+    public bool Exists(ShellLaunchToken token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        try
+        {
+            return Directory.EnumerateFiles(@"\\.\pipe\", token.PipeName).Any();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // If the list cannot be read, the connect decides.
+            return true;
+        }
+    }
 
     public async Task<IShellPipeConnection> ConnectAsync(
         ShellLaunchToken token, TimeSpan timeout, CancellationToken cancellationToken)

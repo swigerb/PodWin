@@ -32,7 +32,7 @@ public sealed class ShellBrokerProcessTests
     [InlineData(0, ShellLaunchState.Ended)]
     [InlineData(1, ShellLaunchState.StartFailed)]
     [InlineData(127, ShellLaunchState.ShellNotFound)]
-    public async Task TheExitCodeOfARealChildReachesPodWinAndTheBrokerEndsWithTheSameCode(int exitCode, ShellLaunchState expected)
+    public async Task TheExitCodeOfARealChildReachesPodWinOverThePipeAndTheBrokerEndsWithZero(int exitCode, ShellLaunchState expected)
     {
         await using var harness = new ShellHarness();
         var child = new HarmlessProcessLauncher(exitCode);
@@ -41,7 +41,8 @@ public sealed class ShellBrokerProcessTests
         var (result, brokerExit) = await RunToTheEndAsync(harness, child);
 
         Assert.Equal(new ShellLaunchResult(expected, ShellLaunchReason.None, exitCode), result);
-        Assert.Equal(exitCode, brokerExit);
+        // PodWin has the code of the child from the pipe. The broker itself ends with 0, like a shell window that closes.
+        Assert.Equal(0, brokerExit);
         Assert.Equal(
             ["--session", "PodWin", "container", "exec", "--interactive", "--tty", ShellTestData.ContainerId, "/bin/sh"],
             Assert.Single(child.Arguments));
@@ -59,7 +60,7 @@ public sealed class ShellBrokerProcessTests
 
         Assert.Equal(ShellLaunchState.Ended, result.State);
         Assert.Equal(127, result.ExitCode);
-        Assert.Equal(127, brokerExit);
+        Assert.Equal(0, brokerExit);
         Assert.Equal(["Banner line"], harness.Console.Lines);
         Assert.Equal(0, harness.Console.EnterWaits);
     }
@@ -83,7 +84,7 @@ public sealed class ShellBrokerProcessTests
         });
 
         Assert.Equal(ShellLaunchState.ConnectionLost, result.State);
-        Assert.Equal(5, brokerExit);
+        Assert.Equal(0, brokerExit);
     }
 
     [Fact]

@@ -84,4 +84,34 @@ public sealed class ShellBrokerHostTests
         Assert.Equal(ShellBrokerExitCodes.Unexpected, exit);
         Assert.Equal(ShellBrokerSession.NotStartedSentence + Environment.NewLine, output.ToString());
     }
+
+    [Fact]
+    public async Task AnUnexpectedFailureInAWindowWithAKeyboardWaitsForEnterAndThenEndsWithZero()
+    {
+        var console = new FakeBrokerConsole();
+        var output = new StringWriter();
+
+        var exit = await ShellBrokerHost.RunAsync(
+            ["--shell-broker", token], output,
+            _ => throw new InvalidOperationException(@"secret detail at C:\private\path"), console);
+
+        // The sentence tells the person to press Enter. A nonzero exit would make Windows Terminal offer a restart instead.
+        Assert.Equal(0, exit);
+        Assert.Equal([ShellBrokerSession.NotStartedSentence], console.Lines);
+        Assert.Equal(1, console.EnterWaits);
+        Assert.Equal(string.Empty, output.ToString());
+    }
+
+    [Fact]
+    public async Task AnUnexpectedFailureInAWindowWithoutAKeyboardKeepsItsExitCode()
+    {
+        var console = new FakeBrokerConsole { IsInteractive = false };
+
+        var exit = await ShellBrokerHost.RunAsync(
+            ["--shell-broker", token], new StringWriter(), _ => throw new InvalidOperationException(), console);
+
+        Assert.Equal(ShellBrokerExitCodes.Unexpected, exit);
+        Assert.Equal([ShellBrokerSession.NotStartedSentence], console.Lines);
+        Assert.Equal(0, console.EnterWaits);
+    }
 }

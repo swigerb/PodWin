@@ -46,6 +46,21 @@ public sealed class ShellPipeTests
     }
 
     [Fact]
+    public async Task TheClientSeesThePipeInTheListOfPipesOnlyWhileItExists()
+    {
+        var token = ShellLaunchToken.Create();
+        var client = new WindowsShellPipeClient();
+        Assert.False(client.Exists(token));
+
+        await using (var server = new WindowsShellPipeServer(token, TimeSpan.FromSeconds(30)))
+        {
+            Assert.True(client.Exists(token));
+        }
+
+        Assert.False(client.Exists(token));
+    }
+
+    [Fact]
     public async Task AProgramThatConnectsAndClosesBeforeTheServerWaitsIsRefusedAndUsesUpTheToken()
     {
         var token = ShellLaunchToken.Create();

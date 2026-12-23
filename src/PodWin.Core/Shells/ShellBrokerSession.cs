@@ -31,7 +31,12 @@ public interface IShellProcessLauncher
     IShellProcess Start(IReadOnlyList<string> arguments);
 }
 
-/// <summary>The exit codes of the broker itself. When <c>wslc</c> runs, the broker ends with the exit code of <c>wslc</c>.</summary>
+/// <summary>
+/// The exit codes of the broker for a window that nobody can press Enter in, and for hand starts. When a person presses
+/// Enter on a screen of the broker, or a shell ran, the broker ends with 0. PodWin gets the exit code of <c>wslc</c> over
+/// the pipe, not from the process. Windows Terminal keeps the window of a nonzero exit open and offers to restart it, and a
+/// broker that starts again finds its token used up.
+/// </summary>
 public static class ShellBrokerExitCodes
 {
     public const int Usage = 2;
@@ -41,12 +46,37 @@ public static class ShellBrokerExitCodes
     public const int ProtocolError = 6;
     public const int StartFailed = 7;
     public const int Unexpected = 8;
+    public const int ShellEnded = 9;
+}
+
+/// <summary>
+/// How every screen of the broker ends. The person reads it and presses Enter, and then the broker ends with 0, so that
+/// Windows Terminal closes the window. A window without a keyboard ends at once with the code of the failure.
+/// </summary>
+internal static class ShellBrokerScreen
+{
+    public static Task<int> ShowAsync(
+        IShellBrokerConsole console, string text, int failureCode, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(console);
+        console.WriteLine(text);
+        return EndAsync(console, failureCode, cancellationToken);
+    }
+
+    public static async Task<int> EndAsync(IShellBrokerConsole console, int failureCode, CancellationToken cancellationToken)
+    {
+        if (!console.IsInteractive)
+            return failureCode;
+        await console.WaitForEnterAsync(cancellationToken).ConfigureAwait(false);
+        return 0;
+    }
 }
 
 /// <summary>
 /// What the broker does in its window: it connects to the pipe, checks that PodWin is at the other end, receives the
 /// request, starts <c>wslc</c> in this console, and reports when it started and ended. If the pipe breaks after
-/// <c>wslc</c> started, the broker does not touch <c>wslc</c>: it waits and ends when <c>wslc</c> ends.
+/// <c>wslc</c> started, the broker does not touch <c>wslc</c>: it waits and ends when <c>wslc</c> ends. The broker ends
+/// with 0 after a shell and after any screen that a person closed with Enter (see <see cref="ShellBrokerExitCodes"/>).
 /// </summary>
 public sealed class ShellBrokerSession(
     IShellPipeClient pipe,
@@ -57,11 +87,17 @@ public sealed class ShellBrokerSession(
     ShellLaunchOptions? options = null)
 {
     /// <summary>
-    /// The only text of the broker's own, for when PodWin could not send its texts. PodWin's banner says why. The rest
-    /// of what the window shows comes from PodWin in the person's language.
+    /// The text of the broker's own, for when PodWin could not send its texts. PodWin's banner says why. The rest of what
+    /// the window shows comes from PodWin in the person's language.
     /// </summary>
     public const string NotStartedSentence =
         "PodWin could not start the shell. Press Enter to close this window, then try again from PodWin.";
+
+    /// <summary>
+    /// The other text of the broker's own, for a broker that runs again after its shell ended or its token ran out. The
+    /// pipe is gone, so there is nothing to wait for.
+    /// </summary>
+    public const string EndedSentence = "This shell has ended. Open a new one from PodWin.";
 
     private readonly TimeProvider time = timeProvider ?? TimeProvider.System;
     private readonly ShellLaunchOptions settings = options ?? new();
@@ -69,6 +105,11 @@ public sealed class ShellBrokerSession(
     public async Task<int> RunAsync(ShellLaunchToken token, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(token);
+        // PodWin opens the pipe before Windows Terminal starts the broker, and a token works once. A broker without a pipe
+        // is one that Windows Terminal started again, so it does not wait ten seconds for a pipe that will not come back.
+        if (!pipe.Exists(token))
+            return await ShellBrokerScreen.ShowAsync(
+                console, EndedSentence, ShellBrokerExitCodes.ShellEnded, cancellationToken).ConfigureAwait(false);
         IShellPipeConnection connection;
         try
         {
@@ -92,9 +133,8 @@ public sealed class ShellBrokerSession(
                 case ShellStartMessage start:
                     return await RunShellAsync(connection.Stream, start, cancellationToken).ConfigureAwait(false);
                 case ShellDeclinedMessage declined:
-                    console.WriteLine(declined.Text);
-                    await WaitForEnterAsync(declined.PressEnter, cancellationToken).ConfigureAwait(false);
-                    return ShellBrokerExitCodes.Declined;
+                    return await ShowAsync(
+                        declined.Text, declined.PressEnter, ShellBrokerExitCodes.Declined, cancellationToken).ConfigureAwait(false);
                 default:
                     return await GiveUpAsync(ShellBrokerExitCodes.ProtocolError, cancellationToken).ConfigureAwait(false);
             }
@@ -178,9 +218,9 @@ public sealed class ShellBrokerSession(
         if (!started)
         {
             await TrySendAsync(stream, new ShellStartFailedMessage()).ConfigureAwait(false);
-            console.WriteLine(start.Texts.StartFailed);
-            await WaitForEnterAsync(start.Texts.PressEnter, cancellationToken).ConfigureAwait(false);
-            return ShellBrokerExitCodes.StartFailed;
+            return await ShowAsync(
+                start.Texts.StartFailed, start.Texts.PressEnter, ShellBrokerExitCodes.StartFailed, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         await TrySendAsync(stream, new ShellEndedMessage(
@@ -189,25 +229,22 @@ public sealed class ShellBrokerSession(
         if (state is ShellLaunchState.ShellNotFound or ShellLaunchState.StartFailed)
         {
             // wslc already wrote its own message. The window stays so that it can be read.
-            console.WriteLine(state == ShellLaunchState.ShellNotFound ? start.Texts.ShellNotFound : start.Texts.EarlyExit);
-            await WaitForEnterAsync(start.Texts.PressEnter, cancellationToken).ConfigureAwait(false);
+            await ShowAsync(
+                state == ShellLaunchState.ShellNotFound ? start.Texts.ShellNotFound : start.Texts.EarlyExit,
+                start.Texts.PressEnter, 0, cancellationToken).ConfigureAwait(false);
         }
-        return exitCode;
+        // PodWin got the exit code of wslc over the pipe. The window ends like the window of any shell that closes: with 0.
+        return 0;
     }
 
-    private async Task<int> GiveUpAsync(int exitCode, CancellationToken cancellationToken)
-    {
-        console.WriteLine(NotStartedSentence);
-        if (console.IsInteractive)
-            await console.WaitForEnterAsync(cancellationToken).ConfigureAwait(false);
-        return exitCode;
-    }
+    private Task<int> GiveUpAsync(int failureCode, CancellationToken cancellationToken) =>
+        ShellBrokerScreen.ShowAsync(console, NotStartedSentence, failureCode, cancellationToken);
 
-    private async Task WaitForEnterAsync(string prompt, CancellationToken cancellationToken)
+    // A text from PodWin, in the person's language, and its line that says how to close the window.
+    private Task<int> ShowAsync(string text, string prompt, int failureCode, CancellationToken cancellationToken)
     {
-        console.WriteLine(prompt);
-        if (console.IsInteractive)
-            await console.WaitForEnterAsync(cancellationToken).ConfigureAwait(false);
+        console.WriteLine(text);
+        return ShellBrokerScreen.ShowAsync(console, prompt, failureCode, cancellationToken);
     }
 
     // A broken pipe is not an error here: once wslc runs, the broker only waits for it.
