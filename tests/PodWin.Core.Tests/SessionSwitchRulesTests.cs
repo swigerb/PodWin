@@ -24,7 +24,7 @@ public sealed class SessionSwitchRulesTests
         return new ResourceStrings(key => table.TryGetValue(key, out var value) ? value : "");
     }
 
-    private static readonly IUiStrings english = StringsFor("en-US");
+    private static readonly ResourceStrings english = StringsFor("en-US");
 
     // ---- What the review names -----------------------------------------------------------------------------------
 
