@@ -58,7 +58,15 @@ distinct IDs. The tag under each Kill Switch button uses
 ``AgentSandboxKillTag_<id>``, and the tag under each Remove retained data button
 uses ``RetainedSandboxRemoveTag_<id>``. Each tag is visible text and is also part
 of its button's accessible description, so it is read out with the action. The
-Agent connection card's copy actions use ``AgentMcpCopyJson``,
+**Storage** card on the Environment page uses ``EnvironmentStorageMeasure``,
+``EnvironmentStorageCancel``, ``EnvironmentStorageProgress`` (the text that says a
+measurement runs; Cancel is off when none runs), ``EnvironmentStorageOutcome`` (the
+page's one result banner), ``EnvironmentStorageMeasured`` and ``EnvironmentStorageTotal``.
+Each row uses ``EnvironmentStorageTitle_<suffix>``, ``EnvironmentStorageSize_<suffix>``,
+``EnvironmentStorageCaption_<suffix>`` and ``EnvironmentStorageDetail_<suffix>``, where
+``<suffix>`` is ``Session`` or the sandbox's full 32-hex compact GUID. The size's accessible
+name repeats the item and says the unit ("PodWin session: 5.00 GB on disk"). A size that
+PodWin could not read says "size not measured", never a number. The Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
 ``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled

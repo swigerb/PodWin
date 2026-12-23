@@ -107,6 +107,27 @@ To remove your PodWin session's data:
 
 Never remove the whole ``.podwin`` directory. It also holds your sandboxes.
 
+Storage use
+-----------
+
+The **Storage** card on the **Environment** page shows how much disk space your PodWin
+session and each retained sandbox use on this PC. It lists every item with its size, the time
+of the measurement, and a total. Opening the page measures. **Measure again** measures anew,
+and **Cancel** ends a measurement that is running.
+
+PodWin reads file sizes only. It starts no VM, opens no virtual disk, and runs no ``wslc``
+command. Each size is the space that the files take on disk. A virtual disk can grow to a
+larger size, and when PodWin knows that largest size, the card shows it under the item.
+
+PodWin never shows a size that it could not read as 0. The item says **Not measured** and gives
+the reason, for example that another program has the data open or that the folder holds a link.
+PodWin never follows a link. When the card leaves items out, the total says **At least** and
+how many items it left out. If a measurement fails or you cancel it, the earlier sizes stay on
+screen and a notice says that nothing was changed.
+
+A PodWin session that was never created shows 0 bytes and says that no session is stored on
+this PC. A sandbox that is running is not retained data, so the card does not list it.
+
 Retained session storage access repair
 --------------------------------------
 
@@ -877,7 +898,8 @@ example, Windows may have no local user profile. If the folder exists
 but PodWin can't read it, it shows the read-failure error instead. Stopped
 sandboxes keep their disk and ownership record on this PC. This list reads only
 PodWin's sandbox storage folder. Opening the page does not read WSLc, start a VM, or
-enable MCP.
+enable MCP. The **Storage** card on the **Environment** page shows the same sizes with a
+total (see `Storage use`_).
 
 Each item shows a short sandbox ID, status, disk space, and last-used time. Under
 **Remove retained data**, a removable item shows that action's tag: Deletes files for good.
