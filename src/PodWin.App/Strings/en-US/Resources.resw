@@ -717,7 +717,7 @@
   <data name="McpCopyNoteOn" xml:space="preserve"><value>Valid until you turn off MCP or close PodWin.</value></data>
   <data name="McpCopyNoteOff" xml:space="preserve"><value>Turn on MCP to copy a configuration. A copied configuration works only while MCP is on.</value></data>
   <data name="McpCopyNoteUnavailable" xml:space="preserve"><value>MCP is unavailable, so there is no configuration to copy.</value></data>
-  <data name="McpCopyAccessNote" xml:space="preserve"><value>Any program that has this configuration can ask for sandboxes while MCP is on. Every request still needs your approval.</value></data>
+  <data name="McpCopyAccessNote" xml:space="preserve"><value>Any program that has this configuration can ask for sandboxes while MCP is on. Creating a sandbox, running a command in it and destroying it still need your approval. Listing sandboxes doesn't.</value></data>
   <data name="McpCopyLifetime" xml:space="preserve"><value>It works until you turn off MCP or close PodWin.</value></data>
   <data name="McpCopiedJson" xml:space="preserve"><value>Copied the JSON configuration.</value></data>
   <data name="McpCopiedRaw" xml:space="preserve"><value>Copied the raw command.</value></data>

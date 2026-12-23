@@ -2039,7 +2039,7 @@
     <value>MCP ist nicht verfügbar, daher gibt es keine Konfiguration zum Kopieren.</value>
   </data>
   <data name="McpCopyAccessNote" xml:space="preserve">
-    <value>Jedes Programm, das diese Konfiguration hat, kann Sandboxes anfordern, solange MCP eingeschaltet ist. Jede Anforderung braucht weiterhin Ihre Genehmigung.</value>
+    <value>Jedes Programm, das diese Konfiguration hat, kann Sandboxes anfordern, solange MCP eingeschaltet ist. Das Erstellen einer Sandbox, das Ausführen eines Befehls darin und das Zerstören der Sandbox brauchen weiterhin Ihre Genehmigung. Das Auflisten von Sandboxes braucht sie nicht.</value>
   </data>
   <data name="McpCopyLifetime" xml:space="preserve">
     <value>Sie funktioniert, bis Sie MCP ausschalten oder PodWin schließen.</value>

@@ -1232,6 +1232,41 @@ public sealed partial class WslcSandboxManagerTests
         Assert.Empty(h.Scopes.Scopes[0].Owner.ExecuteCalls);
     }
 
+    // The Agent Sandboxes page, the guide and the integration page say that creating a sandbox, running a command in it and
+    // destroying it need the person's approval, and that listing sandboxes doesn't. This is what the four tools do.
+    [Fact]
+    public async Task CreateExecuteAndDestroyAskForApprovalAndListingNeverDoes()
+    {
+        var h = Harness();
+        var tools = new SandboxMcpTools(h.Manager);
+        async Task<JsonElement> CallAsync(string tool, string arguments)
+        {
+            using var document = JsonDocument.Parse(arguments);
+            var result = await tools.CallAsync(tool, document.RootElement, CancellationToken.None);
+            Assert.NotEqual(true, result.IsError);
+            return result.StructuredContent!.Value.Clone();
+        }
+
+        var id = (await CallAsync("create_sandbox", """{"image":"nginx"}""")).GetProperty("sandbox_id").GetGuid();
+        Assert.Equal([SandboxOperation.Create], h.Authorizer.Operations);
+        await CallAsync("exec_command", $$"""{"sandbox_id":"{{id}}","command":["echo","hi"]}""");
+        Assert.Equal([SandboxOperation.Create, SandboxOperation.Execute], h.Authorizer.Operations);
+
+        var owner = h.Scopes.Scopes[0].Owner;
+        var nativeCalls = owner.CreateContainerCalls.Count + owner.ExecuteCalls.Count + owner.KillCalls.Count +
+            owner.DestroyCalls.Count;
+        var listed = await CallAsync("list_sandboxes", "{}");
+
+        Assert.Equal(id, Assert.Single(listed.GetProperty("sandboxes").EnumerateArray()).GetProperty("sandbox_id").GetGuid());
+        Assert.Equal([SandboxOperation.Create, SandboxOperation.Execute], h.Authorizer.Operations);
+        Assert.Single(h.Scopes.Scopes);
+        Assert.Equal(nativeCalls, owner.CreateContainerCalls.Count + owner.ExecuteCalls.Count + owner.KillCalls.Count +
+            owner.DestroyCalls.Count);
+
+        await CallAsync("destroy_sandbox", $$"""{"sandbox_id":"{{id}}"}""");
+        Assert.Equal([SandboxOperation.Create, SandboxOperation.Execute, SandboxOperation.Destroy], h.Authorizer.Operations);
+    }
+
     [Fact]
     public async Task ExecuteRefusesWhenTokenUsageUnavailable()
     {
