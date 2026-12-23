@@ -143,8 +143,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             {
                 State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
             },
-            // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible.
-            RefreshContext = UpdateResourceUsageContext
+            // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible. The
+            // reading can end after the window is gone, so the look is late work: it does nothing in a closing window.
+            RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)
         };
 #if PODWIN_UI_SMOKE
         resourceUsage.PropertyChanged += (_, args) =>
@@ -1470,19 +1471,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 (!resourceUsage.HasRows || !resourceUsage.HasCapture))
                 return;
 
+            // What the person confirmed for live usage. The dialog that opens next starts it once it is on screen.
+            RuntimeSession? confirmedLive = null;
             while (!lifetime.IsCancellationRequested)
             {
                 ContainerResourceUsageDialog? completed = null;
+                var startLive = confirmedLive;
+                confirmedLive = null;
                 if (!await ContentDialogPresenter.ShowOwnedAsync(
                         Root.XamlRoot,
-                        () => completed = new(resourceUsage),
+                        () => completed = new(resourceUsage, startLive),
                         null, lifetime.Token))
                     return;
                 if (lifetime.IsCancellationRequested)
                     return;
                 if (completed is { LiveRequested: true })
                 {
-                    await StartLiveUsageAsync();
+                    confirmedLive = await ConfirmLiveUsageStartAsync();
                     continue;
                 }
                 if (completed is not { RefreshRequested: true })
@@ -1506,17 +1511,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
     }
 
-    // Live usage asks its own confirmation after the dialog stepped aside, and starts only for the exact session and
-    // interval that the confirmation named. The dialog reopens with the run going, or without one when the person said no.
-    private async Task StartLiveUsageAsync()
+    // Live usage asks its own confirmation after the dialog stepped aside. It starts nothing: it returns the exact session
+    // that the person confirmed, or nothing when they said no. The dialog that opens next starts the run when its status
+    // line is on screen, for that session and the interval that the confirmation named.
+    private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()
     {
         UpdateResourceUsageContext();
-#if PODWIN_UI_SMOKE
-        if (!await resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token))
-            NativeSmokeRuntime.Instance.NoteLiveUsageEnded();
-#else
-        await resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token);
-#endif
+        return await resourceUsage.ConfirmLiveAsync(ConfirmLiveUsageAsync, lifetime.Token);
     }
 
     private async Task<bool> ConfirmLiveUsageAsync(ConsentContent content, CancellationToken token)
@@ -1528,9 +1529,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return false;
         // The session may have changed while the confirmation was open. The run starts only if it still matches.
         UpdateResourceUsageContext();
-#if PODWIN_UI_SMOKE
-        NativeSmokeRuntime.Instance.NoteLiveUsageStarting();
-#endif
         return true;
     }
 

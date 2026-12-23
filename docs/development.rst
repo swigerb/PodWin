@@ -1171,6 +1171,14 @@ reading canceled, so that one that hangs does not hold up what follows.
 A reading belongs to the run that began it. ``ContainerResourceUsageViewModel`` passes
 the session into the reading, and a reading that ends after its run stopped, after a
 newer run began, or while its run is paused is dropped.
+The status line of a live run announces through ``controls:LiveText.Announces``, and a
+line takes the text that it finds when its dialog opens for old news. So the window
+confirms live usage and starts nothing: ``ConfirmLiveAsync`` returns the exact confirmed
+session, the next ``ContainerResourceUsageDialog`` gets it, and the dialog calls
+``StartLive`` after its content has loaded (``ContentLoadedGate``), while it is still
+open and the window is not closing. The **Old values** bar has no ``LiveSetting`` and no
+``InfoBarVoice``, so a failed reading is said once, by the status line. The reading
+that fails calls ``RefreshContext``, which the window runs as ``AppShutdown`` late work.
 ``ContainerResourceUsageViewModel`` owns the decisions (the switch, Pause, the
 confirmation, the stop reasons and the one status line), and ``UsageSeries`` keeps the
 60 readings of each chart. The fake owner of the unit tests does what Core does: a
@@ -1179,7 +1187,10 @@ unconfirmed. One test uses the real ``OwnedSessionService``, its helper lease an
 harmless child process. ``-OwnedSession`` proves the journey against a scripted
 fake: run 1 has three busy turns, run 2 has a failed reading that ends it with the text
 that says how to go on, run 3 is stopped by a
-minimized window and run 4 by closing the dialog. That fake does not drop Running
+minimized window and run 4 by closing the dialog. One live-region listener serves the
+runs. It must hear the start, pause, resume and stop of run 1, and the start and the failed
+reading of run 2, from ``ContainerResourceUsageStatus``, once each and in order, and
+nothing for a reading. That fake does not drop Running
 evidence after a failed reading, as Core does, so that the journey can go on with the
 next run. The real host decides what a failed reading does to the session.
 

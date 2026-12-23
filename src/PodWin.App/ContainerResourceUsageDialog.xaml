@@ -5,7 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:PodWin.App"
     xmlns:controls="using:PodWin.App.Controls"
-    xmlns:presentation="using:PodWin.Presentation">
+    xmlns:presentation="using:PodWin.Presentation"
+    Opened="Dialog_Opened">
     <Grid x:Name="DialogBody" MinWidth="560" MaxHeight="720"
           RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>

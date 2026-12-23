@@ -438,12 +438,23 @@ public sealed class SessionEventsPauseTests
         Assert.Null(dropped.Attribute("AutomationProperties.LiveSetting"));
         Assert.Contains("ViewModel.PausedDroppedNote", (string?)dropped.Attribute("Text"));
 
+        // Pause is said by the status line that the dialog already has, through the shared helper that reads a change once.
+        // The warning that replaces the line while the stream is broken is a bar with its own live setting, and the note
+        // about the cap is plain text. Nothing of the pause button's own is live.
+        var status = Assert.Single(dialog.Descendants(), element => (string?)element.Attribute(automationId) == "SessionEventsStatus");
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.Null(status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal(
+            ["SessionEventsStatus"],
+            dialog.Descendants().Where(element => LiveRegionSource.Announces(element) is not null)
+                .Select(element => (string?)element.Attribute(automationId) ?? "(no AutomationId)"));
         var live = dialog.Descendants()
             .Where(element => element.Attribute("AutomationProperties.LiveSetting") is not null)
             .Select(element => (string?)element.Attribute(automationId) ?? "(no AutomationId)")
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["SessionEventsCapNotice", "SessionEventsStatus", "SessionEventsStreamWarning"], live);
+        Assert.Equal(["SessionEventsStreamWarning"], live);
     }
 
     private static string Fixture(string name) =>

@@ -346,10 +346,12 @@ finite read.
   **Interval** are off while live usage is on.
 
 Readings stay in memory. PodWin never logs or saves them, and the charts show only the readings
-of the current run. The status line tells a screen reader when live usage starts, pauses, resumes,
-or stops, and why it stopped. It does not read out the values or the charts as
-they change. The values and the chart texts are ordinary text in each row, so you can read them
-when you want.
+of the current run. A screen reader reads the status line when live usage starts, pauses,
+resumes, or stops, and says why it stopped. After you confirm, the dialog opens again and the
+status line says that live usage is on a moment later, so that it is read. It does not read out
+the values or the charts as they change, and the **Old values** bar stays silent, because the
+status line already said why the values are old. The values and the chart texts are ordinary
+text in each row, so you can read them when you want.
 
 Images
 ------

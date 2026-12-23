@@ -891,7 +891,7 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.FromResult(rows);
     }
 
-    // The window tells the fake that a live run is about to start, before its first reading. Each run then follows
+    // The dialog tells the fake that a live run is about to start, before its first reading. Each run then follows
     // a fixed script, so the -OwnedSession journey needs no timing: run 1 has three busy turns (5 to 7), and run 2
     // has one failed reading, its second, which ends it. The CPU of the first container is 10 plus the reading.
     // Unlike Core, this fake keeps the owner confirmed after a failed reading, so that the journey can go on.

@@ -30,9 +30,12 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Equal("LiveToggle_Toggled", (string?)toggle.Attribute("Toggled"));
         var code = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
         // The decisions are the view model's and are tested there: the dialog only passes the switch on and steps aside.
+        // A move of the switch asks the window for a confirmation. It never starts a run itself.
         Assert.Contains("ViewModel.SwitchMoved(((ToggleSwitch)sender).IsOn)", code);
         Assert.Contains("LiveRequested = true;", code);
-        Assert.DoesNotContain("StartLive(", code);
+        var toggled = code[code.IndexOf("private void LiveToggle_Toggled(", StringComparison.Ordinal)..];
+        toggled = toggled[..toggled.IndexOf("private void IntervalBox_SelectionChanged(", StringComparison.Ordinal)];
+        Assert.DoesNotContain("StartLive(", toggled);
         Assert.DoesNotContain("StopLive(", code);
     }
 
@@ -54,25 +57,70 @@ public sealed class ContainerResourceUsageLiveUiContractTests
         Assert.Contains("ViewModel.IsLive", (string?)pause.Attribute("Visibility"));
     }
 
+    // The status line says what changes about the run, through the helper that reads a change once. A LiveSetting alone is
+    // silent on a TextBlock, and WinUI makes an InfoBar say that it opened when its automation peer exists, so the bar that
+    // marks old values has no LiveSetting and nothing gives it a peer: one voice for one event.
     [Fact]
-    public void OnlyTheStatusLineAndTheSnapshotWarningAreLiveRegionsSoNoValueIsAnnouncedPerReading()
+    public void OnlyTheStatusLineAndTheSnapshotWarningSpeakSoNoValueIsAnnouncedPerReading()
     {
         var dialog = Dialog();
 
+        var status = ById(dialog, "ContainerResourceUsageStatus");
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
+        Assert.Null(status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
+        Assert.Equal(
+            ["ContainerResourceUsageStatus"],
+            dialog.Descendants().Where(element => LiveRegionSource.Announces(element) is not null)
+                .Select(element => (string?)element.Attribute(automationId) ?? "(no AutomationId)"));
         var live = dialog.Descendants()
             .Where(element => element.Attribute("AutomationProperties.LiveSetting") is not null)
             .Select(element => (string?)element.Attribute(automationId) ?? "(no AutomationId)")
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["ContainerResourceUsageStale", "ContainerResourceUsageStatus"], live);
-        // The failure of a live reading is said once by the status line, so its warning has no live region of its own.
-        Assert.Null(ById(dialog, "ContainerResourceUsageLiveOld").Attribute("AutomationProperties.LiveSetting"));
-        Assert.Equal("{x:Bind ViewModel.IsLiveValuesOld, Mode=OneWay}",
-            (string?)ById(dialog, "ContainerResourceUsageLiveOld").Attribute("IsOpen"));
+        Assert.Equal(["ContainerResourceUsageStale"], live);
+
+        var old = ById(dialog, "ContainerResourceUsageLiveOld");
+        Assert.Equal("InfoBar", old.Name.LocalName);
+        Assert.Null(old.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Null(LiveRegionSource.Announces(old));
+        Assert.Equal("{x:Bind ViewModel.IsLiveValuesOld, Mode=OneWay}", (string?)old.Attribute("IsOpen"));
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ContainerResourceUsageDialog.xaml.cs");
+        Assert.DoesNotContain("InfoBarVoice", code);
+        Assert.DoesNotContain("CreatePeerForElement", code);
+        Assert.DoesNotContain("RaiseNotificationEvent", code);
+        Assert.DoesNotContain("RaiseAutomationEvent", code);
+
         Assert.Equal("{x:Bind ViewModel.IsSnapshotStale, Mode=OneWay}",
             (string?)ById(dialog, "ContainerResourceUsageStale").Attribute("IsOpen"));
-        Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}",
-            (string?)ById(dialog, "ContainerResourceUsageStatus").Attribute("Text"));
+    }
+
+    // The status line takes the text that it finds when its dialog opens for old news (see LiveText), so the run that the
+    // person confirmed starts after the content of the reopened dialog has loaded. "Live usage is on" is then a change that
+    // is said, and it is not set while the dialog is hidden behind the confirmation.
+    [Fact]
+    public void TheDialogStartsTheConfirmedRunOnlyAfterItsContentHasLoadedAndWhileItIsStillOpen()
+    {
+        Assert.Equal("Dialog_Opened", (string?)Dialog().Root!.Attribute("Opened"));
+        var code = SourceTree.ReadCode(@"src\PodWin.App\ContainerResourceUsageDialog.xaml.cs");
+        Assert.Contains("DialogBody.Loaded += (_, _) => contentLoaded.Loaded();", Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs"));
+
+        var opened = code[code.IndexOf("async void Dialog_Opened(", StringComparison.Ordinal)..];
+        opened = opened[..opened.IndexOf("private void CopySnapshot_Click(", StringComparison.Ordinal)];
+        // The dialog of a snapshot, of a refresh and of a declined confirmation has no confirmed session and starts nothing.
+        Assert.Matches(@"if \(startLive is not \{ \} target\)\s*return;", opened);
+        var wait = opened.IndexOf("await contentLoaded.WaitAsync(cancellationToken);", StringComparison.Ordinal);
+        var closed = opened.IndexOf("cancellationToken.ThrowIfCancellationRequested();", StringComparison.Ordinal);
+        var closing = opened.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal);
+        var begin = opened.IndexOf("ViewModel.StartLive(target)", StringComparison.Ordinal);
+        var smoke = opened.IndexOf("NativeSmokeRuntime.Instance.NoteLiveUsageStarting();", StringComparison.Ordinal);
+        Assert.True(wait >= 0 && wait < closed && closed < closing && closing < begin,
+            "Dialog_Opened starts the run before its content has loaded, or without asking whether it is still open.");
+        Assert.True(smoke > closing && smoke < begin, "The fake of the smoke build is told before the first reading.");
+        // Nothing else in the dialog starts a run.
+        Assert.DoesNotContain("StartLive(", code.Replace(opened, "", StringComparison.Ordinal));
+        // Closing the dialog ends the wait for its content.
+        Assert.Matches(@"Closed \+= \(_, _\) =>\s*\{\s*EndLifetime\(\);", code);
     }
 
     [Fact]
@@ -183,24 +231,28 @@ public sealed class ContainerResourceUsageLiveUiContractTests
     {
         var window = Source("PodWin.App", "MainWindow.xaml.cs");
 
-        // Cancel starts nothing, and what starts is what was confirmed: the view model decides, and its tests prove it.
-        var start = window[window.IndexOf("private async Task StartLiveUsageAsync()", StringComparison.Ordinal)..];
-        start = start[..start.IndexOf("private void AppWindow_Changed", StringComparison.Ordinal)];
-        Assert.Contains("resourceUsage.StartLiveWithConsentAsync(ConfirmLiveUsageAsync, lifetime.Token)", start);
-        Assert.Contains("ContentDialogPresenter.ConfirmAsync", start);
-        Assert.DoesNotContain("resourceUsage.StartLive(", window);
+        // Cancel confirms nothing, and what is confirmed is the exact session that was read out: the view model decides,
+        // and its tests prove it. The window starts nothing. The dialog that opens next starts the run once it is on screen.
+        var confirm = window[window.IndexOf("private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()", StringComparison.Ordinal)..];
+        confirm = confirm[..confirm.IndexOf("private void AppWindow_Changed", StringComparison.Ordinal)];
+        Assert.Contains("resourceUsage.ConfirmLiveAsync(ConfirmLiveUsageAsync, lifetime.Token)", confirm);
+        Assert.Contains("ContentDialogPresenter.ConfirmAsync", confirm);
+        Assert.DoesNotContain("StartLive(", window);
+        Assert.Contains("confirmedLive = await ConfirmLiveUsageStartAsync();", window);
+        Assert.Contains("completed = new(resourceUsage, startLive)", window);
         Assert.Contains("AppWindow.Changed += AppWindow_Changed;", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.WindowMinimized)", window);
         Assert.Contains("resourceUsage.StopLive(LiveStopReason.DialogClosed)", window);
         // PodWin closing cancels a reading that may hang, when the person confirmed the close and when the window is gone.
         Assert.Equal(2, window.Split("resourceUsage.StopLive(LiveStopReason.DialogClosed, cancelReading: true)").Length - 1);
         Assert.Contains("IsWindowMinimized", window);
-        // A failed reading leaves the owner unconfirmed in Core. The window looks again, and the run stops for that.
-        Assert.Contains("RefreshContext = UpdateResourceUsageContext", window);
+        // A failed reading leaves the owner unconfirmed in Core. The window looks again, and the run stops for that. The
+        // reading can end after the window is gone, so the look is late work and does nothing in a closing window.
+        Assert.Contains("RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)", window);
 
         // A run whose dialog could not reopen, or is gone, has nobody to see it or stop it, so it ends with the method.
         var reading = window[window.IndexOf("private async Task ReadResourceUsageAsync()", StringComparison.Ordinal)..];
-        reading = reading[..reading.IndexOf("private async Task StartLiveUsageAsync()", StringComparison.Ordinal)];
+        reading = reading[..reading.IndexOf("private async Task<RuntimeSession?> ConfirmLiveUsageStartAsync()", StringComparison.Ordinal)];
         Assert.Matches(@"finally\s*\{[^}]*resourceUsage\.StopLive\(LiveStopReason\.DialogClosed\);", reading);
         var dialog = Source("PodWin.App", "ContainerResourceUsageDialog.xaml.cs");
         Assert.Contains("ViewModel.DialogClosed(steppedAside: RefreshRequested || LiveRequested)", dialog);

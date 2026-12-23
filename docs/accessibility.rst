@@ -226,9 +226,10 @@ These checks stay unchecked until that evidence exists.
 Session events Pause (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The Session events dialog offers **Pause** while a watch runs. Its status line is the
-only live text: it says that the watch is paused or watching once, when you press the
-button. The button's accessible name changes only between Pause and Resume, because a
+The Session events dialog offers **Pause** while a watch runs. Its status line is the only
+line of the dialog that announces, through ``controls:LiveText.Announces`` (see above): it
+says that the watch is paused or watching once, a moment after you press the button. The
+button's accessible name changes only between Pause and Resume, because a
 name that counted would be read again for every event. The count is in the visible
 label (**Resume (12 new)**) and in the button's description, and a note below the
 status says how many events were dropped when more than the list holds arrived.
@@ -242,17 +243,23 @@ and Resume.
 Live resource usage (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The Resource usage dialog's status line is the only live text of a live run. It changes when
-the run starts, pauses, resumes, or stops, and it names the reason. A failed reading stops the
-run, so a failure is one change of the status line like any other stop. It never changes for a reading. The values, the chart texts, the row names and the
-**Old values** bar are not live regions, and a row keeps the same name, so Narrator does not read
-them again for every reading. Each chart is hidden from UI Automation, because the text under it
-gives the current, lowest, and highest value and the scale. Charts use theme colors and never
-animate, so the Windows animation setting does not change them. Source contracts and the
-``-OwnedSession`` harness check these bindings and the one-voice rule. They do not prove what
-Narrator says or how the charts look. An authorized owner confirms with Narrator what turning
-live usage on, pausing, resuming, and stopping say, and that readings say nothing. The aim is one
-message each: the status line speaks, and the switch or button also announces its own state.
+The Resource usage dialog's status line is the only line of a live run that announces, through
+``controls:LiveText.Announces`` (see above). It changes when the run starts, pauses, resumes, or
+stops, and it names the reason. A failed reading stops the run, so a failure is one change of the
+status line like any other stop. It never changes for a reading. A line takes the text that it
+finds when its dialog opens for old news, so the run that you confirmed starts after the content
+of the reopened dialog has loaded (``ContentLoadedGate``), and "Live usage is on" is a change
+that is read. The **Old values** bar has no ``LiveSetting`` and no automation peer
+(``InfoBarVoice`` is not used for it), so it stays silent while the status line speaks for the
+same event. The values, the chart texts and the row names are not live regions, and a row keeps
+the same name, so Narrator does not read them again for every reading. Each chart is hidden from UI
+Automation, because the text under it gives the current, lowest, and highest value and the
+scale. Charts use theme colors and never animate, so the Windows animation setting does not
+change them. Source contracts and the ``-OwnedSession`` harness check these bindings and the
+one-voice rule. They do not prove what Narrator says or how the charts look. An authorized owner
+confirms with Narrator what turning live usage on, pausing, resuming, and stopping say, and
+that readings say nothing. The aim is one message each: the status line speaks, and the switch
+or button also announces its own state.
 The owner also records the charts in light, dark, and high contrast at 100 and 200 percent text.
 
 Settings verification (owner-gated)

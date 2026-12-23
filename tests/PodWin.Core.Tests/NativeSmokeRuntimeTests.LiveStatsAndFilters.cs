@@ -109,7 +109,8 @@ public sealed partial class NativeSmokeRuntimeTests
     public void OwnedSessionHarnessProvesLiveUsageIsOffByDefaultAndEveryWayItEnds()
     {
         var script = HarnessSource.ReadSource().ReplaceLineEndings("\n");
-        var journey = FunctionBody(script, "function Assert-LiveUsageJourney(");
+        var wrapper = FunctionBody(script, "function Assert-LiveUsageJourney(");
+        var journey = wrapper + FunctionBody(script, "function Assert-LiveUsageRuns(");
         var owned = FunctionBody(script, "function Assert-OwnedSessionJourney {");
         var english = LocalizationTests.English;
 
@@ -129,13 +130,17 @@ public sealed partial class NativeSmokeRuntimeTests
         {
             "Live usage was on before anyone confirmed it.",
             "Declining the confirmation turned live usage on.",
+            "$run1Mark = Get-LiveRegionMark",
             "Confirm-LiveUsageStart $consentTitle 'run 1'",
             "A skipped turn was shown as a failed reading.",
             "Assert-NoLiveUsageReads 'while paused'",
+            "Assert-LiveUsageSaid @($started, $paused, $resumed, $off)",
+            "$run2Mark = Get-LiveRegionMark",
             "Confirm-LiveUsageStart $consentTitle 'run 2'",
             "a failed reading ends live usage and the text says how to go on",
             "Live usage stayed on after a failed reading.",
             "Assert-NoLiveUsageReads 'after a failed reading'",
+            "Assert-LiveUsageSaid @($started, $failed)",
             "Confirm-LiveUsageStart $consentTitle 'run 3'",
             "Assert-NoLiveUsageReads 'after the window was minimized'",
             "Confirm-LiveUsageStart $consentTitle 'run 4'",
@@ -149,6 +154,10 @@ public sealed partial class NativeSmokeRuntimeTests
             Assert.True(next > position, $"'{step}' is missing or out of order in the live usage journey.");
             position = next;
         }
+        // One listener serves the runs and is stopped in a finally, whatever the runs do.
+        Assert.Matches(
+            @"Start-LiveRegionListener\n\s*try \{\n\s*return Assert-LiveUsageRuns \$BaseTrace\n\s*\}\n\s*finally \{\n\s*Stop-LiveRegionListener\n\s*\}",
+            wrapper);
         // The retry and the pause after three failures are gone, and so are their texts.
         foreach (var retired in new[] { "ResourceUsageLiveFailing", "ResourceUsageLivePausedFailures", "ResourceUsageLiveRecovered" })
         {
@@ -168,6 +177,82 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Matches(
             @"\$statsTrace = ""\$statsTrace,owned:stats""\s+Assert-Calls 0 \$statsTrace\s+\$statsTrace = Assert-LiveUsageJourney \$statsTrace\s+Assert-Calls 0 \$statsTrace\s+Invoke-Button 'ContainerResourceUsageClose'",
             owned);
+    }
+
+    // The check runs only in the VM. Here the listener is a list, and the check is the one that the harness uses.
+    [Fact]
+    public async Task TheLiveUsageAnnouncementCheckNeedsEveryChangeOfTheRunOnceInOrderAndNothingMoreFromTheLine()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-LiveRegionListener", "Get-LiveRegionMark", "Get-LiveRegionEvents", "Format-LiveRegionEvents",
+                "Throw-LiveRegionFailure", "Assert-LiveUsageSaid"],
+            """
+            $script:waited = 0
+            function Wait-LiveRegionQuiet([int] $Milliseconds) { $script:waited += $Milliseconds }
+            function Start-Fake {
+                $script:liveRegionListener = [pscustomobject]@{ Events = [System.Collections.ArrayList]::new() }
+                $script:liveRegionListener | Add-Member -MemberType ScriptProperty -Name Count -Value { $this.Events.Count }
+                $script:liveRegionListener | Add-Member -MemberType ScriptMethod -Name Since -Value {
+                    param([int] $index)
+                    @($this.Events | Select-Object -Skip $index)
+                }
+            }
+            function Hear([string] $Id, [string] $Name) {
+                [void] $script:liveRegionListener.Events.Add(
+                    [pscustomobject]@{ Utc = [DateTime]::UtcNow; AutomationId = $Id; Name = $Name })
+            }
+            function Try-Case([string] $Name, [scriptblock] $Body) {
+                Start-Fake
+                try { & $Body *> $null; "$Name=passed" }
+                catch { "$Name=failed: $($_.Exception.Message)" }
+            }
+            $line = 'ContainerResourceUsageStatus'
+            $texts = @('on', 'paused', 'resumed', 'off')
+
+            Try-Case 'exact' {
+                foreach ($text in $texts) { Hear $line $text }
+                Assert-LiveUsageSaid $texts 'case' 0
+            }
+            Try-Case 'other-lines-and-earlier-events-are-not-the-line' {
+                Hear $line 'before the mark'
+                $mark = Get-LiveRegionMark
+                Hear 'SnapshotText' 'Containers read'
+                foreach ($text in $texts) { Hear $line $text; Hear 'NetworksStatus' 'something else' }
+                Assert-LiveUsageSaid $texts 'case' $mark
+            }
+            Try-Case 'a-reading-said-something' {
+                Hear $line 'on'; Hear $line 'reading 2'; Hear $line 'paused'; Hear $line 'resumed'; Hear $line 'off'
+                Assert-LiveUsageSaid $texts 'case' 0
+            }
+            Try-Case 'the-same-text-twice' {
+                Hear $line 'on'; Hear $line 'on'; Hear $line 'paused'; Hear $line 'resumed'; Hear $line 'off'
+                Assert-LiveUsageSaid $texts 'case' 0
+            }
+            Try-Case 'a-change-is-missing' {
+                Hear $line 'on'; Hear $line 'resumed'; Hear $line 'off'
+                Assert-LiveUsageSaid $texts 'case' 0
+            }
+            Try-Case 'in-the-wrong-order' {
+                Hear $line 'on'; Hear $line 'resumed'; Hear $line 'paused'; Hear $line 'off'
+                Assert-LiveUsageSaid $texts 'case' 0
+            }
+            Try-Case 'a-listener-that-heard-nothing' { Assert-LiveUsageSaid $texts 'case' 0 }
+            "waited=$script:waited"
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var results = run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .ToDictionary(line => line[..line.IndexOf('=')], line => line[(line.IndexOf('=') + 1)..]);
+        Assert.Equal("passed", results["exact"]);
+        Assert.Equal("passed", results["other-lines-and-earlier-events-are-not-the-line"]);
+        foreach (var name in new[]
+                 {
+                     "a-reading-said-something", "the-same-text-twice", "a-change-is-missing", "in-the-wrong-order",
+                     "a-listener-that-heard-nothing"
+                 })
+            Assert.StartsWith("failed: case : ContainerResourceUsageStatus said [", results[name], StringComparison.Ordinal);
+        // The check waits for an announcement that is still to come before it counts, once per call.
+        Assert.Equal((1500 * 7).ToString(CultureInfo.InvariantCulture), results["waited"]);
     }
 
     [Fact]

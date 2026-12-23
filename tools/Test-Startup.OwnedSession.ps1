@@ -295,9 +295,34 @@ function Assert-NoLiveUsageReads([string] $Description) {
     if ((Get-CloseConsentOwnerTrace).Trace -cne $before) { throw "Live usage kept reading $Description." }
 }
 
-# The dialog is open on a snapshot. The fake gives run 1 three busy turns (readings 5 to 7) and run 2 a failed
-# second reading; every other reading succeeds and the CPU of smoke-live-web is 10 plus the reading.
+# What the status line said to a screen reader since the mark, in order. The line changes only when the run changes, so a
+# reading adds nothing to the list. Every text is required, so a listener that hears nothing cannot pass the check.
+function Assert-LiveUsageSaid([string[]] $Texts, [string] $Description, [int] $Since) {
+    Wait-LiveRegionQuiet 1500
+    $events = @(Get-LiveRegionEvents $Since)
+    $heard = (@($events | Where-Object { $_.AutomationId -ceq 'ContainerResourceUsageStatus' } |
+        ForEach-Object { $_.Name }) -join ' | ')
+    $wanted = $Texts -join ' | '
+    if ($heard -cne $wanted) {
+        Throw-LiveRegionFailure $Description "ContainerResourceUsageStatus said [$heard] instead of [$wanted]" $events
+    }
+    Write-Host "PASS: $Description was announced once each, in order, by ContainerResourceUsageStatus."
+}
+
+# The dialog is open on a snapshot. One listener serves the runs and is stopped whatever happens.
 function Assert-LiveUsageJourney([string] $BaseTrace) {
+    Start-LiveRegionListener
+    try {
+        return Assert-LiveUsageRuns $BaseTrace
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
+}
+
+# The fake gives run 1 three busy turns (readings 5 to 7) and run 2 a failed
+# second reading; every other reading succeeds and the CPU of smoke-live-web is 10 plus the reading.
+function Assert-LiveUsageRuns([string] $BaseTrace) {
     $started = (Get-ResourceValue 'ResourceUsageLiveStarted') -f 2
     $paused = Get-ResourceValue 'ResourceUsageLivePaused'
     $resumed = (Get-ResourceValue 'ResourceUsageLiveResumed') -f 2
@@ -329,6 +354,7 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
         [System.Windows.Automation.ToggleState]::Off) { throw 'Declining the confirmation turned live usage on.' }
 
     # Run 1: start, values, charts, locked controls, busy turns, pause, resume, stop.
+    $run1Mark = Get-LiveRegionMark
     Confirm-LiveUsageStart $consentTitle 'run 1'
     $null = Wait-LiveUsageStatus $started 'live usage start status'
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'live container row'
@@ -383,9 +409,13 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     } 'Refresh and the interval after live usage is off'
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'the last values after live usage is off'
     Assert-NoLiveUsageReads 'after it was turned off'
+    # The start, the pause, the resume and the stop each reached a screen reader once, and the readings between them
+    # reached it with nothing.
+    Assert-LiveUsageSaid @($started, $paused, $resumed, $off) 'the start, pause, resume and stop of live usage' $run1Mark
 
     # Run 2: the second reading fails. A failed reading ends live usage, the last values stay marked old, nothing reads
     # again, and the status line says how to go on. The fake keeps the session confirmed, so run 3 can start.
+    $run2Mark = Get-LiveRegionMark
     Confirm-LiveUsageStart $consentTitle 'run 2'
     $null = Wait-LiveUsageStatus $failed 'a failed reading ends live usage and the text says how to go on'
     $null = Wait-ForUi { By-Id 'ContainerResourceUsageLiveOld' } 'the old values bar after a failed reading'
@@ -398,6 +428,8 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     if (By-Id 'ContainerResourceUsageLivePause') { throw 'Pause was offered after a failed reading ended live usage.' }
     Save-DetailsScreenshot 'resource-usage-live-failed'
     Assert-NoLiveUsageReads 'after a failed reading'
+    # The failure is said once, by the status line. The bar that marks the old values says nothing of its own.
+    Assert-LiveUsageSaid @($started, $failed) 'the start and the failed reading of live usage' $run2Mark
 
     # Run 3: minimizing the window ends the run, and the status line says why.
     Confirm-LiveUsageStart $consentTitle 'run 3'
@@ -934,7 +966,7 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'ContainerResourceUsageClose'
     $networkTrace = $statsTrace
     $terminateTrace = "$networkTrace,owner:terminate"
-    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; live usage was off until confirmed, paused, resumed and stopped, skipped busy turns, ended at a failed reading with the text that says how to go on, stopped for a minimized window and a closed dialog, and read nothing when it was off; $statsTrace"
+    Write-Host "PASS: resource usage opened without a sample; Cancel dispatched zero; each confirmed read dispatched exactly once; live usage was off until confirmed, paused, resumed and stopped, skipped busy turns, ended at a failed reading with the text that says how to go on, stopped for a minimized window and a closed dialog, and read nothing when it was off; the status line announced the start, pause, resume, stop and failure once each and nothing for a reading; $statsTrace"
 
     Open-SessionFlyout
     Invoke-Button 'DisconnectButton'

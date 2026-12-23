@@ -103,7 +103,8 @@ public sealed partial class ContainerResourceUsageViewModel
 
     /// <summary>
     /// Starts live usage for the exact session that the person confirmed, at the interval that the confirmation named.
-    /// Nothing reads before this call, and a refused start reads nothing.
+    /// Nothing reads before this call, and a refused start reads nothing. The dialog calls it once its status line is on
+    /// screen (see <see cref="ConfirmLiveAsync"/>), so that "Live usage is on" is a change that a screen reader hears.
     /// </summary>
     public bool StartLive(RuntimeSession confirmedTarget)
     {
@@ -126,7 +127,8 @@ public sealed partial class ContainerResourceUsageViewModel
         session.Transitioned += OnLiveTransition;
         live = session;
         liveStatusShown = true;
-        NotifyLiveChanged();
+        // The start of the run is the first transition, and it says everything that changes: the switch is not on
+        // before it, so nothing says "not live" for a run that is about to begin.
         session.Start();
         return true;
     }
@@ -169,19 +171,22 @@ public sealed partial class ContainerResourceUsageViewModel
     }
 
     /// <summary>
-    /// Asks for the confirmation of live usage and starts it. Cancel starts nothing, and what starts is what the person
-    /// read: the exact session and the interval of the confirmation. Nothing is read before the person confirms.
+    /// Asks for the confirmation of live usage. Cancel starts nothing, and a yes starts nothing yet: it returns the exact
+    /// session that the person read, and the window gives it to the dialog that opens next. That dialog calls
+    /// <see cref="StartLive"/> once its status line is on screen. A status line takes the text that it shows when it
+    /// opens for old news, so a run that started while the dialog was away would never be announced. What starts is what
+    /// the person read: that session and the interval of the confirmation. Nothing is read before the person confirms.
     /// </summary>
-    public async Task<bool> StartLiveWithConsentAsync(
+    public async Task<RuntimeSession?> ConfirmLiveAsync(
         Func<ConsentContent, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (LiveTarget is not { } target)
-            return false;
+            return null;
         if (!await confirm(LiveConsent(target), cancellationToken))
-            return false;
+            return null;
         cancellationToken.ThrowIfCancellationRequested();
-        return StartLive(target);
+        return target;
     }
 
     /// <summary>

@@ -144,7 +144,7 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task CancelStartsNothingAndConfirmStartsTheExactSessionAtTheConfirmedInterval()
+    public async Task CancelConfirmsNothingAndAConfirmationNamesTheExactSessionButStartsNothingYet()
     {
         var clock = new LiveClock(start);
         var reads = new CountingReads();
@@ -154,7 +154,7 @@ public sealed class ContainerResourceUsageLiveTests
         ConsentContent? shown = null;
 
         // Cancel: the confirmation is on screen before any reading, and nothing reads after it.
-        Assert.False(await model.StartLiveWithConsentAsync((content, _) =>
+        Assert.Null(await model.ConfirmLiveAsync((content, _) =>
         {
             shown = content;
             Assert.Equal(0, reads.Calls);
@@ -165,13 +165,21 @@ public sealed class ContainerResourceUsageLiveTests
         Assert.Equal(0, reads.Calls);
         Assert.Equal(0, clock.PendingTimers);
 
-        // Confirm: it starts at the interval the confirmation named, and the first reading comes at once.
-        Assert.True(await model.StartLiveWithConsentAsync((content, _) =>
+        // Confirm: the answer is the exact session that was read out, and still nothing runs. The dialog that opens next
+        // starts it once its status line is on screen.
+        var confirmed = await model.ConfirmLiveAsync((content, _) =>
         {
             Assert.Equal(0, reads.Calls);
             Assert.Contains("every 5 seconds", content.Explanation);
             return Task.FromResult(true);
-        }, default));
+        }, default);
+        Assert.Equal(target, confirmed);
+        Assert.False(model.IsLive);
+        Assert.Equal(0, reads.Calls);
+        Assert.Equal(0, clock.PendingTimers);
+
+        // It starts at the interval the confirmation named, and the first reading comes at once.
+        Assert.True(model.StartLive(confirmed!));
         Assert.True(model.IsLive);
         Assert.Equal(1, reads.Calls);
         await clock.WhenPendingAsync(1);
@@ -180,13 +188,65 @@ public sealed class ContainerResourceUsageLiveTests
         model.StopLive(LiveStopReason.Person);
     }
 
+    // The status line of a dialog takes the text that it shows when it opens for old news, so "Live usage is on" must be
+    // a change that happens after the dialog is on screen. The confirmation, which is shown while the dialog is hidden,
+    // changes nothing that the dialog shows.
+    [Fact]
+    public async Task TheConfirmationChangesNothingTheDialogShowsAndOnlyTheStartSaysThatLiveUsageIsOn()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+        var status = model.Status;
+        var raised = new List<string?>();
+        model.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
+
+        var confirmed = await model.ConfirmLiveAsync((_, _) => Task.FromResult(true), default);
+
+        Assert.Equal(status, model.Status);
+        Assert.DoesNotContain(nameof(ContainerResourceUsageViewModel.Status), raised);
+        Assert.DoesNotContain(nameof(ContainerResourceUsageViewModel.IsLive), raised);
+
+        Assert.True(model.StartLive(confirmed!));
+        Assert.Equal(Format("ResourceUsageLiveStarted", 2), model.Status);
+        Assert.Contains(nameof(ContainerResourceUsageViewModel.Status), raised);
+        await clock.WhenPendingAsync(1);
+        model.StopLive(LiveStopReason.Person);
+    }
+
+    // The window turns the switch off, and a harness that follows a run reads "off" as "the run ended". Whatever is said
+    // about the switch while a run starts says that it is on.
+    [Fact]
+    public async Task NothingSaysThatTheSwitchIsOffWhileARunStartsSoNoOneTakesTheStartForAnEnd()
+    {
+        var clock = new LiveClock(start);
+        var reads = new CountingReads();
+        var model = Create(reads, clock);
+        Eligible(model);
+        var told = new List<bool>();
+        model.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ContainerResourceUsageViewModel.IsLive))
+                told.Add(model.IsLive);
+        };
+
+        Assert.True(model.StartLive(target));
+        await clock.WhenPendingAsync(1);
+
+        Assert.NotEmpty(told);
+        Assert.All(told, isLive => Assert.True(isLive));
+        model.StopLive(LiveStopReason.Person);
+        Assert.False(told[^1]);
+    }
+
     [Fact]
     public async Task NothingIsAskedWhereNothingCanStart()
     {
         var model = Create(new CountingReads(), new LiveClock(start));
         var asked = false;
 
-        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
+        Assert.Null(await model.ConfirmLiveAsync((_, _) =>
         {
             asked = true;
             return Task.FromResult(true);
@@ -197,24 +257,24 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task ASessionOrAnIntervalThatChangedWhileTheConfirmationWasOpenStartsNothing()
+    public async Task ASessionOrAnIntervalThatChangedAfterTheConfirmationStartsNothing()
     {
         var clock = new LiveClock(start);
         var reads = new CountingReads();
         var model = Create(reads, clock);
         Eligible(model);
 
-        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
+        // The session changed while the confirmation was open, or while the dialog was reopening: the start refuses it.
+        var confirmed = await model.ConfirmLiveAsync((_, _) =>
         {
             model.UpdateContext(new(target, target, SessionState.Stopped, true));
             return Task.FromResult(true);
-        }, default));
+        }, default);
+        Assert.False(model.StartLive(confirmed!));
         Eligible(model);
-        Assert.False(await model.StartLiveWithConsentAsync((_, _) =>
-        {
-            model.LiveIntervalSeconds = 5;
-            return Task.FromResult(true);
-        }, default));
+        confirmed = await model.ConfirmLiveAsync((_, _) => Task.FromResult(true), default);
+        model.LiveIntervalSeconds = 5;
+        Assert.False(model.StartLive(confirmed!));
 
         Assert.False(model.IsLive);
         Assert.Equal(0, reads.Calls);
@@ -222,7 +282,7 @@ public sealed class ContainerResourceUsageLiveTests
     }
 
     [Fact]
-    public async Task AClosingWindowStartsNothingBeforeOrAfterTheConfirmation()
+    public async Task AClosingWindowConfirmsNothingBeforeOrAfterTheConfirmation()
     {
         var reads = new CountingReads();
         var model = Create(reads, new LiveClock(start));
@@ -231,9 +291,9 @@ public sealed class ContainerResourceUsageLiveTests
         before.Cancel();
         using var during = new CancellationTokenSource();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.StartLiveWithConsentAsync(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.ConfirmLiveAsync(
             (_, _) => throw new InvalidOperationException("Nothing is asked of a closing window."), before.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.StartLiveWithConsentAsync(
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => model.ConfirmLiveAsync(
             (_, _) =>
             {
                 during.Cancel();
