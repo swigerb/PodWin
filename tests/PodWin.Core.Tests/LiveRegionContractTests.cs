@@ -63,6 +63,7 @@ public sealed class LiveRegionContractTests
         new("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageStatus"),
         Code("ContainerRunDialog.xaml", "ContainerRunReviewHint"),
         Code("ContainersPage.xaml", "ContainerActionStatus"),
+        new("ContainersPage.xaml", "ContainerShellStatus"),
         Code("ContainersPage.xaml", "ContainersInventoryCount"),
         Code("ContainersPage.xaml", "InventoryStatus"),
         new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),

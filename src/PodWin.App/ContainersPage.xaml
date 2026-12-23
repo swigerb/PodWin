@@ -156,7 +156,7 @@
                        TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                        AutomationProperties.AutomationId="ContainerActionStatus" />
             <TextBlock x:Name="ShellStatus" Text="{x:Bind ViewModel.ShellStatus, Mode=OneWay}"
-                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                       TextWrapping="Wrap" controls:LiveText.Announces="Polite"
                        Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ViewModel.ShellStatus), Mode=OneWay}"
                        AutomationProperties.AutomationId="ContainerShellStatus" />
         </StackPanel>

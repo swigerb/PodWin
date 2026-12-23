@@ -300,9 +300,13 @@ path that can't be used shows its reason beside the field, linked to it as its d
 **Open shell** stays off until the path is valid. The reasons are an empty path, a space at an
 end, a control character, and the general rule; a space that came with a paste is taken off when
 the field loses the focus. When the review closes, the focus returns to where it came from, or to the
-row if that is gone. **Opening shell…** is a polite status line on Containers, announced once when
-the shell starts; no dialog blocks while a shell opens, and the result uses the page's result
-banner. Verify the menu, the review, the status line and the banner in the native app at 200
+row if that is gone. **Opening shell…** is a status line on Containers that speaks through
+``controls:LiveText.Announces`` like the other lines: it is read once when it has been showing for
+the pause, it waits while a dialog is open, such as the review that has just closed, and it is not
+read at all when the shell opens within the pause. Each shell that starts is read once. No dialog
+blocks while a shell opens. The result uses the page's result banner, which speaks at once, as above.
+A shell that ends or is lost later shows its report in that banner like any other late result:
+the latest result owns the banner. Verify the menu, the review, the status line and the banner in the native app at 200
 percent text scaling and in high contrast, and with Narrator.
 
 Contributor review checklist
