@@ -980,9 +980,9 @@ function Assert-AgentConnectionActions([bool] $Serving) {
     }
 }
 
-# Turning MCP on says that earlier configurations no longer work. The result line carries the sentence and is the one voice.
-# The notice repeats it on the connection card and is not a live region. Nothing is copied in these journeys,
-# so the sentence is the one for a configuration from an earlier launch.
+# Turning MCP on says that earlier configurations no longer work. The notice on the connection card is the one voice for that
+# sentence: its bar says it when it opens, and the result line says only that the preference was saved. Nothing is copied in
+# these journeys, so the sentence is the one for a configuration from an earlier launch.
 function Assert-EarlierConfigurationsNotice([bool] $Visible) {
     $launch = Get-ResourceValue 'McpEarlierConfigurationsLaunch'
     if (-not $Visible) {
@@ -1009,14 +1009,15 @@ function Assert-EarlierConfigurationsNotice([bool] $Visible) {
         [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=NoticeName; Name=$($notice.Current.Name)")
         throw 'The notice did not give its title and its message as its accessible name.'
     }
-    $expectedLine = (Get-ResourceValue 'AgentSandboxesPreferenceSaved') + ' ' + $launch
+    $saved = Get-ResourceValue 'AgentSandboxesPreferenceSaved'
     $line = Wait-ForUiOptional {
         $element = By-Id 'AgentSandboxesLastAction'
-        if ($element -and $element.Current.Name -ceq $expectedLine) { $element }
+        if ($element -and $element.Current.Name -ceq $saved) { $element }
     } 5000
     if (-not $line) {
-        [Console]::Error.WriteLine('AgentEarlierConfigurationsFailed; Step=ResultLine')
-        throw 'Turning MCP on did not say in the result line that a configuration from an earlier launch no longer works.'
+        $actual = By-Id 'AgentSandboxesLastAction'
+        [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=ResultLine; RepeatsNotice=$([bool] ($actual -and $actual.Current.Name.Contains($launch)))")
+        throw 'Turning MCP on did not say in the result line that the preference was saved, and nothing else. The notice is the one voice for the earlier configurations.'
     }
 }
 

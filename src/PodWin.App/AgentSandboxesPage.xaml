@@ -93,7 +93,8 @@
                                  Message="{x:Bind ViewModel.HostStatus, Mode=OneWay}"
                                  AutomationProperties.Name="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
                                  Severity="{x:Bind local:AgentSandboxesPage.McpSeverity(ViewModel.McpState, ViewModel.RuntimeAvailability), Mode=OneWay}" />
-                        <InfoBar IsOpen="{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}" IsClosable="True"
+                        <InfoBar x:Name="EarlierConfigurationsNotice"
+                                 IsOpen="{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}" IsClosable="True"
                                  AutomationProperties.AutomationId="AgentMcpEarlierConfigurations"
                                  Title="{x:Bind ViewModel.EarlierConfigurationsTitle}"
                                  Message="{x:Bind ViewModel.EarlierConfigurationsMessage, Mode=OneWay}"

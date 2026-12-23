@@ -25,11 +25,12 @@ public sealed partial class AgentSandboxesPage : Page
     public AgentSandboxesPage()
     {
         InitializeComponent();
-        // InfoBar says that it opened only if its automation peer exists. These two bars open with a result that nothing
-        // else says, and a result that replaces an open one is said through the same shared voice. The peer comes when a bar
-        // has loaded, so the old result that this page shows again when it is visited is not read again.
+        // InfoBar says that it opened only if its automation peer exists. These three bars open with a result or a notice that
+        // nothing else says, and one that replaces an open one is said through the same shared voice. The peer comes when a
+        // bar has loaded, so the old result that this page shows again when it is visited is not read again.
         InfoBarVoice.Prepare(AgentSandboxesLastAction);
         InfoBarVoice.Prepare(RetainedNotice);
+        InfoBarVoice.Prepare(EarlierConfigurationsNotice);
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 
@@ -39,6 +40,7 @@ public sealed partial class AgentSandboxesPage : Page
         ViewModel = pages.AgentSandboxes;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged += LastAction_OpenResultChanged;
+        ViewModel.OpenEarlierConfigurationsChanged += EarlierConfigurations_OpenChanged;
         pages.Main.Containers.PropertyChanged += Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
@@ -84,6 +86,11 @@ public sealed partial class AgentSandboxesPage : Page
     private void LastAction_OpenResultChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
             AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, InfoBarVoice.AgentSandboxesAction);
+
+    private void EarlierConfigurations_OpenChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            EarlierConfigurationsNotice, ViewModel.EarlierConfigurationsTitle, ViewModel.EarlierConfigurationsMessage,
+            InfoBarVoice.EarlierConfigurationsNotice);
 
     private void RetainedStorage_OpenNoticeChanged(object? sender, EventArgs e) =>
         InfoBarVoice.SayChange(
@@ -297,6 +304,7 @@ public sealed partial class AgentSandboxesPage : Page
         uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
+        ViewModel.OpenEarlierConfigurationsChanged -= EarlierConfigurations_OpenChanged;
         pages.Main.Containers.PropertyChanged -= Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {

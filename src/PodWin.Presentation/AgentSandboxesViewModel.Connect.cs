@@ -34,6 +34,13 @@ public sealed partial class AgentSandboxesViewModel
     [ObservableProperty]
     public partial bool IsEarlierConfigurationsVisible { get; set; }
 
+    /// <summary>
+    /// The notice about earlier configurations was already open and now says something else, because MCP turned on while the
+    /// notice from the start of the launch was showing. People who listen must hear it. Opening the notice is announced by its
+    /// bar itself, and the result line never repeats what the notice says.
+    /// </summary>
+    public event EventHandler? OpenEarlierConfigurationsChanged;
+
     // The copy actions are offered wherever MCP can run; while it is off they stay visible and say why they are off.
     public bool IsClientCopyVisible => RuntimeAvailability != RuntimeAvailability.UnavailableOnThisPc &&
         channelCapabilities.SupportsMcp;
@@ -178,8 +185,12 @@ public sealed partial class AgentSandboxesViewModel
     // just turned on: each start issues a new connection, so a configuration from before can't work, and if nothing was
     // copied in this launch, it is from an earlier launch. The second cause needs no saved value, because it is said when
     // MCP turns on and not at the start of the next launch, which can't know, because Disable MCP saves that MCP is off.
+    // The notice is the one voice for its sentence: its bar says it when it opens, and through OpenEarlierConfigurationsChanged
+    // when it stays open and says something else.
     private void TrackEarlierConfigurations()
     {
+        var wasOpen = IsEarlierConfigurationsVisible;
+        var previousKey = earlierConfigurationsKey;
         var serving = McpState == AgentMcpState.Serving;
         if (serving && !wasServing)
         {
@@ -201,10 +212,10 @@ public sealed partial class AgentSandboxesViewModel
         }
         OnPropertyChanged(nameof(EarlierConfigurationsMessage));
         OnPropertyChanged(nameof(EarlierConfigurationsName));
+        if (wasOpen && IsEarlierConfigurationsVisible &&
+            !string.Equals(previousKey, earlierConfigurationsKey, StringComparison.Ordinal))
+            OpenEarlierConfigurationsChanged?.Invoke(this, EventArgs.Empty);
     }
-
-    // The result line is the one message that is announced when MCP turns on, so it carries what the notice says.
-    private string EarlierConfigurationsSaid => IsEarlierConfigurationsVisible ? EarlierConfigurationsMessage : "";
 
     private string FormatText(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
