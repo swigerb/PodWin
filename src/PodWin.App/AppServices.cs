@@ -179,9 +179,10 @@ internal static partial class AppServices
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>())
         {
-            // The operation-consent scenario drives the destination layout of the Create dialog with synthetic requests.
+            // The operation-consent scenario asks for each synthetic request in the layout that the request names, so that the
+            // journey sees both the 1.6.0 layout that ships while the switch is off and the destinations layout.
             DestinationsAvailable = static () =>
-                SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.IsAgentOperationConsent
+                SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations
         });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());

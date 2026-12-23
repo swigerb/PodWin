@@ -711,7 +711,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var runtime = NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.AgentOperationConsentArgument]);
         var session = new AgentSandboxSession();
-        var dialogs = new AgentOperationDialogs([false, false, false, false, false, true]);
+        var dialogs = new AgentOperationDialogs([false, false, false, false, false, false, true], runtime);
         var consent = new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher());
         var manager = new AgentOperationManager(() => consent, runtime);
         var scenario = new NativeSmokeAgentOperationConsentScenario(session, manager, runtime);
@@ -720,11 +720,45 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Equal(
             [SandboxOperation.Create, SandboxOperation.Execute, SandboxOperation.Destroy,
-                SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create],
+                SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create],
             dialogs.RequestedOperations.ToArray());
         Assert.Equal(1, runtime.AgentSandboxOperations);
         Assert.True(NativeSmokeRuntime.AgentOperationArgv.SequenceEqual(dialogs.Requests[1].Argv));
         Assert.True(session.IsEnabled);
+    }
+
+    // The Create dialog that ships while the switch is off must keep a check in the journey: the first three requests are asked
+    // in the 1.6.0 layout, and only the Create requests after them in the destinations layout. The layout is the answer that the
+    // dialogs read when they are built, so it is read here at the moment each dialog is asked for.
+    [Fact]
+    public async Task AgentOperationConsentAsksTheFirstCreateExecuteAndDestroyInTheLayoutThatShipsAndTheRestWithDestinations()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs([false, false, false, false, false, false, true], runtime);
+        var manager = new AgentOperationManager(
+            () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
+        Assert.False(runtime.AgentOperationDestinations);
+
+        await new NativeSmokeAgentOperationConsentScenario(session, manager, runtime).RunAsync(default);
+
+        Assert.Equal([false, false, false, true, true, true, true], dialogs.Requests.Select(request => request.Destinations));
+        Assert.False(runtime.AgentOperationDestinations);
+        var legacy = AgentMcpText.Operation(
+            LocalizationTests.English, SandboxOperation.Create, dialogs.Requests[0].Config, dialogs.Requests[0].Id, null, [],
+            RuntimeChannel.Direct, dialogs.Requests[0].Destinations);
+        Assert.Null(legacy.HostList);
+        Assert.False(legacy.RequiresReadingToEnd);
+        Assert.Contains(legacy.Fields, field => field.Label == "Allowed hosts" &&
+            field.Value == "api.github.com (agent request for this sandbox only)");
+        Assert.Contains("networking disabled", legacy.Explanation, StringComparison.Ordinal);
+        foreach (var request in dialogs.Requests.Where(request => request.Destinations))
+        {
+            Assert.Equal(SandboxOperation.Create, request.Operation);
+            Assert.True(SandboxRequestedDestinations.TryGet(request.Config, out _),
+                "A Create in the destinations layout must come with the hosts that the agent asked for.");
+        }
     }
 
     [Fact]
@@ -733,7 +767,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var runtime = NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.AgentOperationConsentArgument]);
         var session = new AgentSandboxSession();
-        var dialogs = new AgentOperationDialogs([false, false, false, false, false, true]);
+        var dialogs = new AgentOperationDialogs([false, false, false, false, false, false, true], runtime);
         var manager = new AgentOperationManager(
             () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
 
@@ -745,13 +779,36 @@ public sealed partial class NativeSmokeRuntimeTests
             .HostList!.Hosts.Select(host => (host.Host, host.Mark)).ToArray();
         Assert.Equal(
             [("api.github.com", ConsentHostMark.Allowed), ("internal.example.com", ConsentHostMark.NotAllowed)],
-            Rows(0));
-        Assert.Equal([("internal.example.com", ConsentHostMark.NotAllowed)], Rows(3));
-        Assert.Empty(Rows(4));
-        Assert.Equal([("api.github.com", ConsentHostMark.Allowed)], Rows(5));
-        Assert.Equal(["api.github.com"], dialogs.Requests[5].Config.NetworkPolicy.AllowedHosts.ToArray());
-        Assert.Empty(dialogs.Requests[3].Config.NetworkPolicy.AllowedHosts);
-        Assert.Equal(NativeSmokeRuntime.AgentOperationConfig, dialogs.Requests[5].Config);
+            Rows(3));
+        Assert.Equal([("internal.example.com", ConsentHostMark.NotAllowed)], Rows(4));
+        Assert.Empty(Rows(5));
+        Assert.Equal([("api.github.com", ConsentHostMark.Allowed)], Rows(6));
+        Assert.Equal(["api.github.com"], dialogs.Requests[6].Config.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Empty(dialogs.Requests[4].Config.NetworkPolicy.AllowedHosts);
+        Assert.Same(NativeSmokeRuntime.AgentOperationAllowedConfig, dialogs.Requests[6].Config);
+    }
+
+    // The journey asks the first Create without hosts to be listed, and then requires what the layout that ships has and
+    // has not: none of the destinations controls, the text that says that networking is disabled, the primary action on.
+    [Fact]
+    public void TheOperationConsentJourneyChecksTheCreateDialogThatShipsBeforeTheDestinationsRequests()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentOperationConsentJourney {");
+        var legacy = journey.IndexOf("Assert-LegacyCreateDialogLayout $createTitle", StringComparison.Ordinal);
+        var firstDialog = journey.IndexOf("Assert-AgentOperationDialog", StringComparison.Ordinal);
+        var firstHosts = journey.IndexOf("-Hosts", StringComparison.Ordinal);
+        Assert.True(firstDialog >= 0 && legacy > firstDialog && firstHosts > legacy,
+            "the first Create is checked in the layout that ships, before any request that lists its hosts");
+        Assert.DoesNotContain("-Hosts", journey[firstDialog..legacy], StringComparison.Ordinal);
+
+        var check = FunctionBody(harness, "function Assert-LegacyCreateDialogLayout(");
+        foreach (var id in new[]
+            { "ConsentHostsHeading", "ConsentHostsNote", "ConsentHostsNone", "ConsentHost0", "ConsentReadToEnd" })
+            Assert.Contains($"'{id}'", check, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'AgentSandboxesCapability'", check, StringComparison.Ordinal);
+        Assert.DoesNotContain("AgentSandboxesCapabilityDestinations", check, StringComparison.Ordinal);
+        Assert.Contains("-not $primary.Current.IsEnabled", check, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -932,18 +989,20 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     }
 
-    private sealed class AgentOperationDialogs(IEnumerable<bool> decisions) : IAgentSandboxDialogs
+    private sealed class AgentOperationDialogs(IEnumerable<bool> decisions, NativeSmokeRuntime? runtime = null)
+        : IAgentSandboxDialogs
     {
         private readonly Queue<bool> decisions = new(decisions);
         internal List<(SandboxOperation Operation, SandboxConfig Config, Guid Id,
-            ImmutableArray<string> Argv)> Requests { get; } = [];
+            ImmutableArray<string> Argv, bool Destinations)> Requests { get; } = [];
         internal ImmutableArray<SandboxOperation> RequestedOperations =>
             Requests.Select(request => request.Operation).ToImmutableArray();
         public Task<bool> ConfirmEnableAsync(CancellationToken token) => Task.FromResult(false);
         public Task<bool> ConfirmOperationAsync(SandboxOperation operation, SandboxConfig config, Guid id,
             ImmutableArray<string> argv, CancellationToken token)
         {
-            Requests.Add((operation, config, id, argv));
+            // The real dialogs read the layout at this moment, when the dialog is built.
+            Requests.Add((operation, config, id, argv, runtime?.AgentOperationDestinations == true));
             return Task.FromResult(decisions.Dequeue());
         }
     }

@@ -36,7 +36,7 @@ public sealed class SandboxDestinationsDarkGateTests
     public void OnlyTheNativeSmokeCompositionTurnsTheDialogsOnWithoutTheSwitch()
     {
         var services = Read(@"src\PodWin.App\AppServices.cs");
-        var smokeOnly = "SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.IsAgentOperationConsent";
+        var smokeOnly = "SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.AgentOperationDestinations";
 
         var at = services.IndexOf(smokeOnly, StringComparison.Ordinal);
         Assert.True(at >= 0, "The smoke override was not found.");

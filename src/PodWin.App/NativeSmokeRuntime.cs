@@ -45,48 +45,62 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
             return;
         token.ThrowIfCancellationRequested();
         session.SetEnabled(true);
-        foreach (var request in Requests)
+        try
         {
-            try
+            foreach (var request in Requests)
             {
-                switch (request.Operation)
+                runtime.SetAgentOperationDestinations(request.Destinations);
+                try
                 {
-                    case SandboxOperation.Create:
-                        await manager.CreateAsync(request.Config ?? NativeSmokeRuntime.AgentOperationConfig, token);
-                        break;
-                    case SandboxOperation.Execute:
-                        await manager.ExecuteAsync(request.Id, request.Argv, token);
-                        break;
-                    case SandboxOperation.Destroy:
-                        await manager.DestroyAsync(request.Id, token);
-                        break;
-                    default:
-                        throw new InvalidOperationException("The NativeSmoke operation request is unsupported.");
+                    switch (request.Operation)
+                    {
+                        case SandboxOperation.Create:
+                            await manager.CreateAsync(request.Config ?? NativeSmokeRuntime.AgentOperationConfig, token);
+                            break;
+                        case SandboxOperation.Execute:
+                            await manager.ExecuteAsync(request.Id, request.Argv, token);
+                            break;
+                        case SandboxOperation.Destroy:
+                            await manager.DestroyAsync(request.Id, token);
+                            break;
+                        default:
+                            throw new InvalidOperationException("The NativeSmoke operation request is unsupported.");
+                    }
                 }
+                catch (SandboxConsentRequiredException) { }
             }
-            catch (SandboxConsentRequiredException) { }
+        }
+        finally
+        {
+            runtime.SetAgentOperationDestinations(false);
         }
     }
 
-    // The Create requests name hosts so that the dialog shows allowed, not allowed and mixed requests and a request without
-    // a network. The last request is the one that the journey accepts.
+    // The first three requests are the dialogs that ship while the switch is off: a Create with its hosts in a field, Execute and
+    // Destroy, as the journey has always asked for them. The Create requests after them name hosts so that the destinations
+    // layout shows a mixed request, a request for a host that is not allowed, a request without a network, and last the
+    // allowed request that the journey accepts.
     internal static ImmutableArray<NativeSmokeAgentOperationRequest> Requests =>
     [
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
-            NativeSmokeRuntime.AgentOperationMixedConfig),
+            NativeSmokeRuntime.AgentOperationConfig, Destinations: false),
         new(SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationExistingId,
-            NativeSmokeRuntime.AgentOperationArgv),
-        new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, []),
+            NativeSmokeRuntime.AgentOperationArgv, Destinations: false),
+        new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, [], Destinations: false),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
             NativeSmokeRuntime.AgentOperationNotAllowedConfig),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
             NativeSmokeRuntime.AgentOperationNoNetworkConfig),
-        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [])
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationAllowedConfig)
     ];
 }
 
 internal sealed record NativeSmokeAgentOperationRequest(
-    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv, SandboxConfig? Config = null);
+    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv, SandboxConfig? Config = null,
+    bool Destinations = true);
 
 internal sealed class NativeSmokeSandboxOperationGate(
     Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
@@ -235,10 +249,14 @@ internal sealed partial class NativeSmokeRuntime(
     internal static readonly SandboxConfig AgentOperationNotAllowedConfig = RequestedAgentConfig(
         [], [AgentOperationUnallowedHost]);
     internal static readonly SandboxConfig AgentOperationNoNetworkConfig = RequestedAgentConfig([], []);
+    // The allowed request that the journey accepts: the person allowed this host and the agent asked for exactly it.
+    internal static readonly SandboxConfig AgentOperationAllowedConfig = RequestedAgentConfig(
+        ["api.github.com"], ["api.github.com"]);
     internal static bool IsAgentOperationCreateConfig(SandboxConfig config) =>
         config == AgentOperationConfig || ReferenceEquals(config, AgentOperationMixedConfig) ||
         ReferenceEquals(config, AgentOperationNotAllowedConfig) ||
-        ReferenceEquals(config, AgentOperationNoNetworkConfig);
+        ReferenceEquals(config, AgentOperationNoNetworkConfig) ||
+        ReferenceEquals(config, AgentOperationAllowedConfig);
     private static SandboxConfig RequestedAgentConfig(string[] allowed, string[] requested)
     {
         var config = new SandboxConfig(
@@ -354,6 +372,12 @@ internal sealed partial class NativeSmokeRuntime(
         humanSandboxTrialScenario;
     internal bool IsAgentOperationConsent => agentSandboxScenarioMode ==
         NativeSmokeAgentSandboxScenario.OperationConsent;
+    // Which layout the Create dialog has while the scenario asks for a request: the destinations layout, or the 1.6.0 layout
+    // that ships while the switch is off. The scenario sets it for each request, so the answer is the one in force when the
+    // dialog is built, and it is false whenever no scenario request is being asked.
+    private volatile bool agentOperationDestinations;
+    internal bool AgentOperationDestinations => agentOperationDestinations;
+    internal void SetAgentOperationDestinations(bool value) => agentOperationDestinations = value;
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool IsSandboxDestinations => sandboxDestinationsMode;
     internal bool HasRetainedSandboxStorage => retainedSandboxStorage;

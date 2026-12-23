@@ -875,6 +875,28 @@ function Assert-AgentOperationDialog(
     if ($ReadWithKeyboard) { Read-ConsentTextWithKeyboard "$Title consent" }
 }
 
+# The Create dialog that ships while the switch is off lists no destinations: the hosts are one field, the primary action is on
+# at once, and the explanation says that the container has networking disabled. It is the dialog that people have, so it is
+# checked in the real UI beside the destinations layout.
+function Assert-LegacyCreateDialogLayout([string] $Title) {
+    foreach ($id in 'ConsentHostsHeading', 'ConsentHostsNote', 'ConsentHostsNone', 'ConsentHost0', 'ConsentReadToEnd') {
+        if (By-Id $id) { throw "$Title showed '$id', which belongs to the destinations layout, in the layout that ships." }
+    }
+    $capability = Get-ResourceValue 'AgentSandboxesCapability'
+    $note = ((Get-ResourceValue 'AgentSandboxAuthorizeCreateNote') -f $capability) + ' ' +
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreateNetworkNote')
+    $expected = (Get-ResourceValue 'AgentSandboxAuthorizeExplanation') -f $note
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "$Title explanation"
+    if ($explanation.Current.Name -cne $expected) {
+        [Console]::Error.WriteLine(
+            "AgentOperationConsentLegacyExplanationFailed; Title=$Title; Expected=$expected; Actual=$($explanation.Current.Name)")
+        throw "$Title explanation was not the text that ships, which says that the container has networking disabled."
+    }
+    $primary = Wait-ForUi { By-Id 'PrimaryButton' } "$Title primary action"
+    if (-not $primary.Current.IsEnabled) { throw "$Title primary action was off in the layout that ships, which has no text to read to the end." }
+    Write-Host "PASS: $Title kept the layout that ships: its hosts in one field, no list of destinations, the primary action on at once, and the text that says that networking is disabled."
+}
+
 function Assert-AgentOperationConsentJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
@@ -882,15 +904,18 @@ function Assert-AgentOperationConsentJourney {
     $existingId = '95a95a95-0000-0000-0000-000000000002'
     $containerId = [string]::new([char] 'd', 64)
     $argv = '["/usr/bin/printf","%s","native-smoke-execute"]'
-    # The scenario asks for a mixed request, Execute, Destroy, a request for a host that is not allowed, a request without
-    # hosts, and last the allowed request that this journey accepts. Destinations are available in this scenario, so every
-    # Create dialog lists its hosts first.
+    # The scenario asks for the three dialogs that ship while the switch is off first (a Create with its hosts in one field,
+    # Execute and Destroy), then, with destinations available, a mixed request, a request for a host that is not allowed, a
+    # request without hosts, and last the allowed request that this journey accepts. The destinations Create dialogs list
+    # their hosts first.
     $allowedRequest = @(@{ Host = 'api.github.com'; Allowed = $true })
     $notAllowedRequest = @(@{ Host = 'internal.example.com'; Allowed = $false })
     $mixedRequest = @($allowedRequest[0], $notAllowedRequest[0])
+    $createTitle = Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle'
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary')
+    Assert-LegacyCreateDialogLayout $createTitle
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
@@ -905,17 +930,22 @@ function Assert-AgentOperationConsentJourney {
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        $createTitle $createId 'not created' `
+        (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $mixedRequest
+    Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
+
+    Assert-AgentOperationDialog `
+        $createTitle $createId 'not created' `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $notAllowedRequest
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        $createTitle $createId 'not created' `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts @()
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
-        (Get-ResourceValue 'AgentSandboxAuthorizeCreateTitle') $createId 'not created' `
+        $createTitle $createId 'not created' `
         (Get-ResourceValue 'AgentSandboxAuthorizeCreatePrimary') -Hosts $allowedRequest
     if ((Get-AgentOperationCount) -ne 0) {
         throw 'A canceled synthetic agent operation was recorded.'

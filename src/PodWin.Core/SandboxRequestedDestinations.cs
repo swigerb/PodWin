@@ -21,6 +21,22 @@ public static class SandboxRequestedDestinations
     }
 
     /// <summary>
+    /// What the agent named, and whether this config was built from an agent request at all. A config that was not (the human
+    /// trial, a copy made by a later <c>with</c>) has no entry, and a dialog that needs the request must not guess it.
+    /// </summary>
+    public static bool TryGet(SandboxConfig config, out ImmutableArray<string> hosts)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        if (requested.TryGetValue(config, out var recorded))
+        {
+            hosts = recorded.Hosts;
+            return true;
+        }
+        hosts = [];
+        return false;
+    }
+
+    /// <summary>
     /// What the request named. A config that was not built from an agent request asked for exactly the hosts that it has.
     /// </summary>
     public static ImmutableArray<string> For(SandboxConfig config)
