@@ -781,13 +781,16 @@ function Assert-CommandPalette {
     Send-Chord @($control) ([uint16] 0x41)
     $script:phase = 'command palette filter'
     Send-Text 'Volumes'
-    $null = Wait-ForUi {
+    # The list is built again while the text is typed, so the one row is read in the same look that finds it.
+    $volumesResult = Wait-ForUi {
         try {
             $rows = @(Get-PaletteResults)
-            $rows.Count -eq 1 -and $rows[0].Current.Name.StartsWith('Volumes', [StringComparison]::Ordinal)
-        } catch [System.Windows.Automation.ElementNotAvailableException] { $false }
+            if ($rows.Count -ne 1) { return $null }
+            $name = $rows[0].Current.Name
+            if ($name.StartsWith('Volumes', [StringComparison]::Ordinal)) { [pscustomobject]@{ Name = $name } }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { $null }
     } 'the palette filtered to the single Volumes result'
-    if (-not (@(Get-PaletteResults)[0].Current.Name).Contains('Ctrl+3')) { throw 'The filtered Volumes result should show Ctrl+3.' }
+    if (-not $volumesResult.Name.Contains('Ctrl+3')) { throw 'The filtered Volumes result should show Ctrl+3.' }
     Write-Host "PASS: typing 'Volumes' narrowed the palette from $all results to 1 with its Ctrl+3 shortcut."
 
     $script:phase = 'command palette Enter navigation'
