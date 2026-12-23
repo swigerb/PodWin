@@ -51,6 +51,14 @@ public sealed class ShippedSafeStartersCatalogTests
         Assert.True(mongo["MONGO_INITDB_ROOT_PASSWORD"].IsSecret);
         Assert.Equal("", mongo["MONGO_INITDB_ROOT_PASSWORD"].DefaultValue);
 
+        // RabbitMQ gives an unset user the name guest and an unset password the password guest, and its loopback rule
+        // restricts only the user named guest. With a blank password, dev would sign in as dev/guest from any container.
+        var rabbit = items["rabbitmq-4"].RunPreset.Environment.ToDictionary(variable => variable.Name);
+        Assert.True(rabbit["RABBITMQ_DEFAULT_USER"].Required);
+        Assert.True(rabbit["RABBITMQ_DEFAULT_PASS"].Required);
+        Assert.True(rabbit["RABBITMQ_DEFAULT_PASS"].IsSecret);
+        Assert.Equal("", rabbit["RABBITMQ_DEFAULT_PASS"].DefaultValue);
+
         // PodWin must not accept the SQL Server license for the person.
         var license = items["mssql-server-2022"].RunPreset.Environment.Single(variable => variable.Name == "ACCEPT_EULA");
         Assert.Equal("", license.DefaultValue);
@@ -75,6 +83,19 @@ public sealed class ShippedSafeStartersCatalogTests
         // Quay.io documents no endorsement program, so its entries name the publisher.
         Assert.All(items.Values.Where(item => item.Registry == "quay.io"),
             item => Assert.Equal(StarterTrustBadge.Publisher, item.TrustBadge));
+    }
+
+    // A secret that may stay blank leaves the answer to the image, and an image can answer with a known login (RabbitMQ
+    // answers guest). The other starters refuse to start, or create no account, when their secret is blank.
+    [Fact]
+    public void NoShippedSecretMayStayBlank()
+    {
+        var optional = Shipped().Catalog!.Items
+            .SelectMany(item => item.RunPreset.Environment.Where(variable => variable.IsSecret && !variable.Required)
+                .Select(variable => $"{item.Id}: {variable.Name}"))
+            .ToArray();
+
+        Assert.Empty(optional);
     }
 
     // Reads the names of the reference only. A floating tag such as latest can still point to an old preview, which only

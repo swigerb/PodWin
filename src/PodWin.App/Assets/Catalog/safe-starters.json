@@ -505,8 +505,8 @@
           { "containerPort": 5672, "suggestedHostPort": 5672, "protocol": "tcp", "browserScheme": null, "label": "AMQP" }
         ],
         "environment": [
-          { "name": "RABBITMQ_DEFAULT_USER", "defaultValue": "dev", "required": false, "isSecret": false, "description": "Initial management username." },
-          { "name": "RABBITMQ_DEFAULT_PASS", "defaultValue": "", "required": false, "isSecret": true, "description": "Initial management password." }
+          { "name": "RABBITMQ_DEFAULT_USER", "defaultValue": "dev", "required": true, "isSecret": false, "description": "Initial management username. Required, because the image would otherwise create the user guest." },
+          { "name": "RABBITMQ_DEFAULT_PASS", "defaultValue": "", "required": true, "isSecret": true, "description": "Initial management password. Required, because the image would otherwise use the well-known password guest." }
         ],
         "mounts": [
           { "containerPath": "/var/lib/rabbitmq", "purpose": "Broker state and queues" }
