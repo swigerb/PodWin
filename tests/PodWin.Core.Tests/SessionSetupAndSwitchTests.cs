@@ -44,6 +44,8 @@ public sealed class SessionSetupAndSwitchTests
         Assert.Contains(FirstRunSessionSetupState.ReadFailed, checkedStates);
         Assert.Contains(FirstRunSessionSetupState.ResultUnknown, checkedStates);
         Assert.Contains(FirstRunSessionSetupState.NameInUse, checkedStates);
+        Assert.Contains(FirstRunSessionSetupState.ResultUnknownHeld, checkedStates);
+        Assert.Contains(FirstRunSessionSetupState.NameInUseHeld, checkedStates);
     }
 
     [Fact]
@@ -339,12 +341,15 @@ public sealed class SessionSetupAndSwitchTests
     }
 
     [Fact]
-    public async Task RefusedNameIsAKnownResultAndHoldsCreateUntilCheckedAgain()
+    public async Task RefusedNameIsAKnownResultAndPodWinKeepsHoldingTheAttemptUntilItCloses()
     {
+        // WSLc refuses a taken name when the session starts, which is after PodWin took its storage. PodWin holds that
+        // attempt until it closes, as the real service does.
         var actions = new Fake
         {
             LaunchOutcome = new(SessionLaunchFailureKind.Failed, null, "refused", null,
-                WslcSdkFailure.SessionNameInUse)
+                WslcSdkFailure.SessionNameInUse),
+            FailureHoldsAttempt = true
         };
         var flow = CreateFlow(actions);
 
@@ -354,18 +359,19 @@ public sealed class SessionSetupAndSwitchTests
         // A refusal is not an unknown result: WSLc created nothing.
         Assert.Equal(SessionLaunchFlowState.Failed, state);
         Assert.Equal(SessionSetupHold.NameInUse, flow.SetupHold);
+        Assert.True(flow.SetupHoldHeldByPodWin);
         Assert.Equal(
-            "The session PodWin is still running, because another program has it open. " +
-            "Close that program, then connect again.", flow.StatusText);
+            "The session PodWin is still running, because another program has it open. PodWin still holds this " +
+            "attempt. Close that program, close PodWin, then open PodWin again.", flow.StatusText);
         Assert.Equal(SessionState.Unknown, flow.State);
-        Assert.Equal(FirstRunSessionSetupState.NameInUse,
+        Assert.Equal(FirstRunSessionSetupState.NameInUseHeld,
             FirstRunSetupViewModel.SessionStateFrom(CardFacts(flow, running: false)));
         Assert.Single(actions.Calls);
 
-        // The name frees up: the next check lifts the hold and Create comes back.
-        Assert.Equal(SetupHoldCheckOutcome.Cleared,
+        // The name frees up, but PodWin still holds the attempt, so no check can lift the hold.
+        Assert.Equal(SetupHoldCheckOutcome.HeldByPodWin,
             flow.CompleteSetupHoldCheck(flow.BeginSetupHoldCheck(), RetainedSessionProbeResult.None, []));
-        Assert.Equal(SessionSetupHold.None, flow.SetupHold);
+        Assert.Equal(SessionSetupHold.NameInUse, flow.SetupHold);
     }
 
     [Fact]
@@ -711,6 +717,7 @@ public sealed class SessionSetupAndSwitchTests
         foreach (var step in Enum.GetValues<SessionSetupStep>())
         foreach (var failed in Enum.GetValues<SessionSetupFailedStep>())
         foreach (var hold in Enum.GetValues<SessionSetupHold>())
+        foreach (var heldByPodWin in new[] { false, true })
         foreach (var hasTarget in new[] { false, true })
         foreach (var running in new[] { false, true })
         foreach (var stopped in new[] { false, true })
@@ -734,7 +741,8 @@ public sealed class SessionSetupAndSwitchTests
                 IsRetainedProbeExhausted = exhausted,
                 Step = step,
                 FailedStep = failed,
-                Hold = hold
+                Hold = hold,
+                HoldHeldByPodWin = heldByPodWin
             };
     }
 
@@ -751,7 +759,8 @@ public sealed class SessionSetupAndSwitchTests
         Retained = RetainedSessionProbeResult.None,
         Step = flow.SetupStep,
         FailedStep = flow.FailedStep,
-        Hold = flow.SetupHold
+        Hold = flow.SetupHold,
+        HoldHeldByPodWin = flow.SetupHoldHeldByPodWin
     };
 
     private static SessionStatusInput Status(
@@ -778,6 +787,10 @@ public sealed class SessionSetupAndSwitchTests
         public event Action<SessionState>? StateChanged { add { } remove { } }
         public RuntimeSession? Target { get; set; }
         public SessionState State { get; set; }
+        // A create or reopen that fails after PodWin took its storage leaves PodWin holding the attempt, as the real
+        // service does until PodWin closes. Nothing is held before such a failure.
+        public bool FailureHoldsAttempt { get; set; }
+        public bool HoldsUnfinishedAttempt { get; private set; }
         public SessionState Observation { get; set; } = SessionState.Running;
         public Exception? Failure { get; set; }
         public SessionLaunchOutcome LaunchOutcome { get; set; } = new(SessionLaunchFailureKind.Failed, null, "x");
@@ -789,6 +802,8 @@ public sealed class SessionSetupAndSwitchTests
             Calls.Add(new("create"));
             if (LaunchOutcome.Succeeded)
                 Target = LaunchOutcome.Target;
+            else if (FailureHoldsAttempt)
+                HoldsUnfinishedAttempt = true;
             return Task.FromResult(LaunchOutcome);
         }
 
@@ -798,6 +813,8 @@ public sealed class SessionSetupAndSwitchTests
             Calls.Add(new("reconnect"));
             if (LaunchOutcome.Succeeded)
                 Target = LaunchOutcome.Target;
+            else if (FailureHoldsAttempt)
+                HoldsUnfinishedAttempt = true;
             return Task.FromResult(LaunchOutcome);
         }
 

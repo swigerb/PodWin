@@ -293,8 +293,15 @@ before the connection closes. No launch stops or changes the external session. W
 ``session-switch-networks-light.png``, ``session-switch-images-bar-light.png``,
 ``session-switch-review-light.png``, ``session-switch-closed-light.png``,
 ``session-flyout-switched-podwin-light.png`` and ``session-picker-podwin-only-light.png``.
-``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png``, then checks that
-**Check again** reads discovery only and brings **Create session** back.
+``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png`` and
+``owned-start-failure-card-reported.png``. The start fails after PodWin took its storage, so
+PodWin holds the attempt. The fake storage keeps what real storage keeps: while the lease is
+held, the kept-session folder is locked and its probe answers Unknown, and a lease that never
+became ready leaves a folder that is unusable once it is released. The scenario checks that
+the notice, the flyout and the card say that PodWin holds the attempt and say to close and
+reopen PodWin, that **Check again** reads discovery only, says what it found each time and
+cannot bring **Create session** back, and that closing still asks for the unknown-outcome
+consent.
 
 ``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
 from the normal shell without opening the session flyout.

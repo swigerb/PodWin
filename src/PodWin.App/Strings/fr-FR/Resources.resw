@@ -1082,7 +1082,7 @@
     <value>Un dossier de session privé vide bloque la configuration. Supprimez-le avant de créer la session.</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>Les données de session conservées nécessitent une attention manuelle.</value>
+    <value>PodWin a trouvé un dossier de session qu'il ne peut pas réutiliser, par exemple après une configuration inachevée. PodWin ne le supprime jamais. Pour recommencer, fermez PodWin et supprimez le dossier indiqué ci-dessous. Les étapes sont dans la section « Stored data » du guide de l'utilisateur.</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>L'action de session confirmée est en cours.</value>
@@ -1155,6 +1155,30 @@
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
     <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. Fermez ce programme, puis reconnectez-vous.</value>
+  </data>
+  <data name="SessionNameInUseHeld" xml:space="preserve">
+    <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. PodWin détient encore cette tentative. Fermez ce programme, fermez PodWin, puis rouvrez PodWin.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
+    <value>PodWin ne peut pas dire si une session a été créée, et il détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve">
+    <value>PodWin détient encore cette tentative. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
+    <value>PodWin ne suppose pas que la session est en cours d'exécution ou arrêtée. Tant que PodWin détient cette tentative, Vérifier à nouveau ne peut pas savoir ce qu'elle a laissé. Quand vous rouvrez PodWin, il vérifie ce qui a été conservé.</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
+    <value>Extraire, Charger, Exécuter et les réseaux nécessitent la session PodWin. PodWin détient encore une tentative de la créer. Fermez PodWin, puis rouvrez-le.</value>
+  </data>
+  <data name="SessionCheckDone" xml:space="preserve">
+    <value>Vérifié à nouveau.</value>
+  </data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve">
+    <value>Vérifié à nouveau. Rien n'a changé.</value>
+  </data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve">
+    <value>Vérifié à nouveau, mais PodWin n'a pas pu tout lire.</value>
   </data>
   <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
     <value>Vérifier et connecter {0} (ID {1}) ?</value>

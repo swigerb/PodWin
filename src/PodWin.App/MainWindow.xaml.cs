@@ -63,7 +63,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
     private FrameworkElement? shownFirstRunStep;
-    private string announcedSessionStep = string.Empty;
+    private readonly AnnouncementGate sessionStepGate = new();
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -2036,7 +2036,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             HasPendingSessionSwitch,
             sessionFlyout.IsRetainedSessionProbeInFlight,
             sessionFlyout.RetainedSessionProbeExhausted,
-            sessionFlow.SetupHold);
+            sessionFlow.SetupHold,
+            sessionFlow.SetupHoldHeldByPodWin);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
         // The pages that need the PodWin session read the same plan as the flyout, so every entry point agrees.
@@ -2104,7 +2105,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             IsRetainedProbeExhausted = retainedProbeExhausted,
             Step = sessionFlow.SetupStep,
             FailedStep = sessionFlow.FailedStep,
-            Hold = sessionFlow.SetupHold
+            Hold = sessionFlow.SetupHold,
+            HoldHeldByPodWin = sessionFlow.SetupHoldHeldByPodWin
         });
         var prerequisitePanelVisible = PrerequisiteNoticeVisibility.For(
             noticeIsDiscovery, viewModel.Discovery.HasChecklist,
@@ -2121,7 +2123,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 ? sessionFlyout.RetainedSessionBlockingPath
                 : null,
             PrerequisitePanelVisible: prerequisitePanelVisible,
-            SessionName: sessionFlow.SetupHoldName));
+            SessionName: sessionFlow.SetupHoldName,
+            CheckReport: sessionFlow.SetupCheckReport,
+            CheckSerial: sessionFlow.SetupCheckSerial));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
             firstRun.SuppressPrerequisiteBlockedEmptyState;
@@ -2148,10 +2152,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var announcement = FirstRunSetupCard.Visibility == Visibility.Visible
             ? firstRun.SessionAnnouncement
             : string.Empty;
-        if (string.Equals(announcement, announcedSessionStep, StringComparison.Ordinal))
-            return;
-        announcedSessionStep = announcement;
-        if (announcement.Length == 0)
+        if (!sessionStepGate.ShouldAnnounce(announcement, firstRun.SessionAnnouncementSerial))
             return;
         (FrameworkElementAutomationPeer.FromElement(FirstRunSessionStatusText)
             ?? FrameworkElementAutomationPeer.CreatePeerForElement(FirstRunSessionStatusText))

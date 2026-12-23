@@ -1081,7 +1081,7 @@
     <value>空のプライベート セッション フォルダーがあるため、セットアップできません。セッションを作成する前に、このフォルダーを削除してください。</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>保存されたセッション データには手動での対応が必要です。</value>
+    <value>PodWin が再利用できないセッション フォルダーが見つかりました。完了しなかったセットアップの後などに起こります。PodWin はこのフォルダーを削除しません。最初からやり直すには、PodWin を閉じて、下に表示されているフォルダーを削除してください。手順は、ユーザー ガイドの「Stored data」セクションにあります。</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>承認されたセッション操作を実行しています。</value>
@@ -1154,6 +1154,30 @@
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
     <value>セッション {0} は、ほかのプログラムが開いているため、まだ実行中です。そのプログラムを閉じてから、もう一度接続してください。</value>
+  </data>
+  <data name="SessionNameInUseHeld" xml:space="preserve">
+    <value>セッション {0} は、ほかのプログラムが開いているため、まだ実行中です。PodWin もこの試行をまだ保持しています。そのプログラムと PodWin を閉じてから、PodWin をもう一度開いてください。</value>
+  </data>
+  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
+    <value>セッションが作成されたかどうか、PodWin では判断できません。PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
+  </data>
+  <data name="SessionAttemptHeldHint" xml:space="preserve">
+    <value>PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
+  </data>
+  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
+    <value>PodWin は、セッションが実行中か停止済みかを推測しません。PodWin がこの試行を保持している間は、[再確認] でも、試行が残したものを確認できません。PodWin をもう一度開くと、PodWin が保持されたものを確認します。</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は、その作成の試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
+  </data>
+  <data name="SessionCheckDone" xml:space="preserve">
+    <value>再確認しました。</value>
+  </data>
+  <data name="SessionCheckNothingChanged" xml:space="preserve">
+    <value>再確認しました。変更はありません。</value>
+  </data>
+  <data name="SessionCheckCouldNotRead" xml:space="preserve">
+    <value>再確認しましたが、PodWin は必要な情報をすべて読み取れませんでした。</value>
   </data>
   <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
     <value>{0} (ID {1}) を確認して接続しますか？</value>

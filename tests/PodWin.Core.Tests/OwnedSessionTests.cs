@@ -3071,22 +3071,26 @@ public sealed class OwnedSessionTests
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, result);
         Assert.Null(flow.Target);
         Assert.Equal(SessionState.Unknown, flow.State);
-        var recovery = LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery");
-        Assert.Equal(recovery, flow.RecoveryText);
+        // The start failed after PodWin took its storage, so PodWin holds the attempt until it releases the owner.
+        var held = LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecoveryHeld");
+        Assert.True(service.HoldsUnfinishedAttempt);
+        Assert.Equal(held, flow.RecoveryText);
 
         factory.Owner.SignalTerminated();
 
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, flow.FlowState);
         Assert.Equal(SessionState.Unknown, flow.State);
-        Assert.Equal(recovery, flow.RecoveryText);
+        Assert.Equal(held, flow.RecoveryText);
         Assert.Equal(Request, await service.GetUnconfirmedOwnerRequestAsync(CancellationToken.None));
 
         await new SessionShutdownCoordinator(service)
             .ShutdownAsync(null, CancellationToken.None, Request);
         Assert.True(factory.Owner.Disposed);
         Assert.True(storage.Disposed);
+        Assert.False(service.HoldsUnfinishedAttempt);
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, flow.FlowState);
-        Assert.Equal(recovery, flow.RecoveryText);
+        // PodWin let go of the attempt, so a check can answer again.
+        Assert.Equal(LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery"), flow.RecoveryText);
     }
 
     [Fact]
@@ -3340,7 +3344,10 @@ public sealed class OwnedSessionTests
         public Exception? CreateError { get; set; }
         public RetainedSessionProbeResult ProbeResult { get; set; } = RetainedSessionProbeResult.None;
         private SessionCreationRequest? request;
-        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) => ProbeResult;
+        private bool leaseHeld;
+        // Real storage can't answer while PodWin holds its lease: the ownership record is open without sharing.
+        public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
+            leaseHeld ? RetainedSessionProbeResult.Unknown : ProbeResult;
         public ISessionStorageLease CreateNew(SessionCreationRequest request)
         {
             Calls++;
@@ -3349,6 +3356,7 @@ public sealed class OwnedSessionTests
             this.request = request;
             ExpectedSession = null;
             Disposed = false;
+            leaseHeld = true;
             return this;
         }
         public ISessionStorageLease OpenExisting(SessionCreationRequest request)
@@ -3359,6 +3367,7 @@ public sealed class OwnedSessionTests
             if (ExpectedSession is null || this.request != request)
                 throw new IOException("No matching retained session exists.");
             Disposed = false;
+            leaseHeld = true;
             OnOpen?.Invoke();
             return this;
         }
@@ -3375,7 +3384,11 @@ public sealed class OwnedSessionTests
             Rebinds.Add(session);
             ExpectedSession = session;
         }
-        public void Dispose() => Disposed = true;
+        public void Dispose()
+        {
+            Disposed = true;
+            leaseHeld = false;
+        }
     }
 
     private sealed class Factory : ISessionOwnerFactory
@@ -3541,6 +3554,7 @@ public sealed class OwnedSessionTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         public RuntimeSession? Target => actions.Target;
         public SessionState State => actions.State;
+        public bool HoldsUnfinishedAttempt => actions.HoldsUnfinishedAttempt;
 
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request,
@@ -3591,6 +3605,7 @@ public sealed class OwnedSessionTests
 
         public RuntimeSession? Target => actions.Target;
         public SessionState State => actions.State;
+        public bool HoldsUnfinishedAttempt => actions.HoldsUnfinishedAttempt;
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request,
             SessionCreationRequest? confirmedRequest,

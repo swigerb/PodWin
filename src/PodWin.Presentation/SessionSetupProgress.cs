@@ -40,9 +40,52 @@ public enum SetupHoldCheckOutcome
     /// <summary>The check couldn't read everything it needs, so the hold stays.</summary>
     Inconclusive,
 
+    /// <summary>
+    /// PodWin still holds the attempt, so its own lock keeps the folder unreadable. Only closing PodWin lets go, and
+    /// no check can lift the hold before that.
+    /// </summary>
+    HeldByPodWin,
+
     /// <summary>No session is registered under the name. The folder check decides the next offer.</summary>
     Cleared,
 
     /// <summary>A registered session has the name, so another program still has it open.</summary>
     NameInUse
+}
+
+/// <summary>
+/// What the last <b>Check again</b> found, for the card to say next to its own text. A check always reports, also when
+/// it changed nothing, so the person is never left with a button that did nothing.
+/// </summary>
+public enum SetupCheckReport
+{
+    /// <summary>No check has finished since the last attempt.</summary>
+    None,
+
+    /// <summary>The check finished and the card now shows what it found.</summary>
+    Checked,
+
+    /// <summary>The check finished and found the same as before.</summary>
+    NothingChanged,
+
+    /// <summary>The check couldn't read the folder or the session list, so it proved nothing.</summary>
+    CouldNotRead
+}
+
+/// <summary>The one sentence that a check puts before the text of the card or the flyout.</summary>
+public static class SetupCheckReportText
+{
+    public static string? Key(SetupCheckReport report) => report switch
+    {
+        SetupCheckReport.Checked => "SessionCheckDone",
+        SetupCheckReport.NothingChanged => "SessionCheckNothingChanged",
+        SetupCheckReport.CouldNotRead => "SessionCheckCouldNotRead",
+        _ => null
+    };
+
+    public static string Compose(IUiStrings strings, SetupCheckReport report, string text)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        return Key(report) is { } key ? string.Concat(strings.GetString(key), " ", text) : text;
+    }
 }

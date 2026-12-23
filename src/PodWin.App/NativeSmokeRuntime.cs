@@ -292,6 +292,10 @@ internal sealed partial class NativeSmokeRuntime(
     private int imageMutations;
     private int ownedStage;
     private bool ownedRegistered;
+    // What the kept-session folder is like. See CreateNew.
+    private bool ownedLeaseHeld;
+    private bool ownedFolderKept;
+    private bool ownedFolderReady;
     private int eventSubscriptions;
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
@@ -1525,27 +1529,57 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.CompletedTask;
     }
 
-    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host.
+    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host. The
+    // fake keeps what real storage keeps. While its lease is held, the kept-session folder is locked and no read can
+    // answer. A lease that never became ready leaves a folder that PodWin can't reuse once the lease is released.
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
     {
         AdvanceOwned(request, null, 1, "storage:create", "Native smoke cannot create storage.");
+        lock (gate)
+        {
+            ownedLeaseHeld = true;
+            ownedFolderKept = true;
+            ownedFolderReady = false;
+        }
         return new OwnedLease(this);
     }
 
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
         throw new NotSupportedException("Native smoke cannot reopen storage.");
 
-    public SessionCreationRequest? ReadRetainedSessionRequest() =>
-        retainedReusable ? OwnedRequest : null;
+    public SessionCreationRequest? ReadRetainedSessionRequest()
+    {
+        lock (gate)
+        {
+            // Real storage can't open the ownership record while PodWin holds it.
+            if (ownedLeaseHeld)
+                throw new IOException("The kept-session folder is locked by this process.");
+            if (ownedFolderKept)
+                return OwnedRequest;
+        }
+        return retainedReusable ? OwnedRequest : null;
+    }
 
-    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request; never opens anything.
-    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
-        !retainedReusable
+    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request, Unknown while
+    // PodWin itself holds the folder, and Unusable for a folder that never became ready; never opens anything.
+    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
+    {
+        lock (gate)
+        {
+            if (ownedLeaseHeld)
+                return RetainedSessionProbeResult.Unknown;
+            if (ownedFolderKept)
+                return ownedFolderReady && request == OwnedRequest
+                    ? RetainedSessionProbeResult.Reusable
+                    : RetainedSessionProbeResult.Unusable;
+        }
+        return !retainedReusable
             ? RetainedSessionProbeResult.None
             : request == OwnedRequest
                 ? RetainedSessionProbeResult.Reusable
                 // An existing root with a request mismatch fails ownership validation.
                 : RetainedSessionProbeResult.Unusable;
+    }
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
@@ -1598,6 +1632,8 @@ internal sealed partial class NativeSmokeRuntime(
         public void MarkReady(RuntimeSession session)
         {
             ExpectedSession = session;
+            lock (fixture.gate)
+                fixture.ownedFolderReady = true;
             fixture.Record(FormattableString.Invariant($"storage:ready:{session.Id}"));
         }
 
@@ -1607,7 +1643,12 @@ internal sealed partial class NativeSmokeRuntime(
             fixture.Record(FormattableString.Invariant($"storage:rebind:{session.Id}"));
         }
 
-        public void Dispose() => fixture.Record("storage:release");
+        public void Dispose()
+        {
+            lock (fixture.gate)
+                fixture.ownedLeaseHeld = false;
+            fixture.Record("storage:release");
+        }
     }
 
     private async Task<ImageLoadNativeResult> LoadSyntheticImageAsync(string stagedPath, CancellationToken cancellationToken)

@@ -193,17 +193,25 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var source = SessionSwitchHarness();
 
-        // -OwnedStartFailure: an unknown result sends the person to Check again, which finds nothing and brings Create back.
+        // -OwnedStartFailure: PodWin holds the attempt, so the card says to close and reopen PodWin. Check again reports
+        // each time, and Create session never comes back.
         var failure = FunctionBody(source, "function Assert-OwnedStartFailure {");
         var hold = failure.IndexOf("Assert-SessionFlyoutActions -Present 'CheckAgainButton' -Absent 'CreateOwnedSessionButton'",
             StringComparison.Ordinal);
-        var card = failure.IndexOf("Get-ResourceValue 'FirstRunSessionResultUnknown'", hold, StringComparison.Ordinal);
+        var card = failure.IndexOf("Get-ResourceValue 'FirstRunSessionResultUnknownHeld'", hold, StringComparison.Ordinal);
         var capture = failure.IndexOf("Save-DetailsScreenshot 'owned-start-failure-card-check-again'", card,
             StringComparison.Ordinal);
         var checkAgain = failure.IndexOf("Invoke-Button 'FirstRunSessionAction'", capture, StringComparison.Ordinal);
-        var create = failure.IndexOf("Get-ResourceValue 'FirstRunActionCreate'", checkAgain, StringComparison.Ordinal);
-        Assert.True(hold >= 0 && card > hold && capture > card && checkAgain > capture && create > checkAgain);
+        var reported = failure.IndexOf("Get-ResourceValue 'SessionCheckNothingChanged'", checkAgain,
+            StringComparison.Ordinal);
+        var again = failure.IndexOf("Invoke-Button 'FirstRunSessionAction'", reported, StringComparison.Ordinal);
+        Assert.True(hold >= 0 && card > hold && capture > card && checkAgain > capture && reported > checkAgain &&
+            again > reported);
+        Assert.DoesNotContain("Get-ResourceValue 'FirstRunActionCreate'", failure, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'SessionLaunchOutcomeUnknownRecoveryHeld'", failure, StringComparison.Ordinal);
         Assert.Contains("$afterCheckTrace = \"$startFailureTrace,gate:Discover,info\"", failure, StringComparison.Ordinal);
+        Assert.Contains("$afterSecondCheckTrace = \"$afterCheckTrace,gate:Discover,info\"", failure,
+            StringComparison.Ordinal);
 
         // -MinimumSize: the card keeps the 12 DIP gutter between its button and the scroll bar.
         Assert.Contains("$scrollBarGutter = 12 * $scale.Rasterization", source, StringComparison.Ordinal);
