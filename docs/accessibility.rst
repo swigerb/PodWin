@@ -130,9 +130,9 @@ dialog-geometry journey (Down arrow moves to the next section; Tab moves into th
 text), which does not prove Narrator or theme rendering.
 An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, image pull
-confirmation, owned-session confirmation, update confirmation, container
-details, container logs, image details, network read confirmation, agent
-sandbox consent, launch-at-sign-in confirmation, startup confirmation):
+confirmation, owned-session confirmation, container details, container logs,
+image details, network read confirmation, agent sandbox consent,
+launch-at-sign-in confirmation):
 
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;
@@ -145,24 +145,24 @@ Settings verification (owner-gated)
 
 Source contracts pin the Windows Settings card pattern: each setting is one
 card with a header, a description, and at most one control on its own row below
-the description, and binary choices use toggle switches. The update and
-start-at-sign-in cards keep their primary control in a right-hand column, with
-status and step actions below. Every section after **Appearance** is a
-collapsed expander: **Updates and startup**, **Agent sandbox defaults**,
-**Privacy and diagnostics**, and **About PodWin**. Direct update actions are
-bound to their applicable states, and the Store build shows a text-only
-**Microsoft Store updates** card with no update action. These contracts do not
-prove native behavior. An authorized owner records, for the Direct and Store
-builds:
+the description, and binary choices use toggle switches. The start-at-sign-in
+card keeps its toggle in a right-hand column, with its status below. Every
+section after **Appearance** is a collapsed expander: **Updates and startup**,
+**Agent sandbox defaults**, **Privacy and diagnostics**, and **About PodWin**.
+The Microsoft Store build is the one that is distributed. It shows a text-only
+**Microsoft Store updates** card with no update action, and one **Start at
+sign-in** toggle. The Direct build's update actions and its own start-at-sign-in
+toggle belong to legacy code that is not distributed, so the owner run covers
+the Store build only. These contracts do not prove native behavior. An
+authorized owner records, for the Store build:
 
 * [ ] Tab and Shift+Tab reach the **Appearance** list, each section expander,
-  and, with the sections expanded, each visible update action, the
-  start-at-sign-in toggle, the sandbox CPU and memory boxes, **Open logs
-  folder**, and the About actions in reading order, and each access key
-  reaches its control.
+  and, with the sections expanded, the start-at-sign-in toggle, the sandbox CPU
+  and memory boxes, **Open logs folder**, and the About actions in reading
+  order, and each access key reaches its control.
 * [ ] Narrator announces each control's role, state, and a name that includes
-  its card header or visible label, and announces update and start-at-sign-in
-  status changes.
+  its card header or visible label, and announces start-at-sign-in status
+  changes.
 * [ ] Card borders, toggle on and off states, and focus visuals remain distinct
   in light, dark, and high-contrast themes.
 * [ ] At 200 percent text scale and the 900 by 640 minimum window, headers and
@@ -189,14 +189,14 @@ establish Narrator announcements or native UIA behavior.
 High-contrast and text-scale owner run book
 -------------------------------------------
 
-Owner-only NativeSmoke run. A pass proves only what each ``run.log`` marker line prints. Automation and
+Owner-only NativeSmoke run against the Store smoke build. A pass proves only what each ``run.log`` marker line prints. Automation and
 Accessibility Insights FastPass find some failures; neither proves accessibility, speech, announcement
 timing, or usable high-contrast visuals, and a clean run is not an accessibility claim.
 
 Precheck; stop on any failure. From the repo root on an unlocked, exclusive desktop,
 ``(Get-Command .\tools\Test-Startup.ps1).Parameters.Keys`` must include ``MinimumSize``, ``ContainerDetails``,
 ``DialogGeometry``, ``ExpectHighContrast``, ``ExpectTextScale``, and ``EvidenceDirectory``, and the harness must
-print the marker names used below. Build and gate the payload as the "Native UI Automation" section of
+print the marker names used below. Build and gate the Store smoke payload as the "Native UI Automation" section of
 the development guide (``docs/development.rst``) describes; the harness refuses a wrong payload. Record Contrast themes, Text size, Narrator, and display scale
 (Settings > System > Display > Scale) before run A.
 
@@ -210,7 +210,7 @@ case-sensitive match (``Select-String -CaseSensitive``), so a similar line or di
         $exe = (Resolve-Path -LiteralPath 'artifacts\qualification\native-smoke\PodWin.exe' -ErrorAction Stop).Path
         $ev = (New-Item -ItemType Directory -Path "artifacts\qualification\q65f\$RunId" -ErrorAction Stop).FullName
         $log = Join-Path $ev 'run.log'
-        powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\tools\Test-Startup.ps1 -Executable $exe $Flags -EvidenceDirectory $ev 2>&1 | Tee-Object -FilePath $log
+        powershell.exe -NoProfile -NonInteractive -STA -ExecutionPolicy Bypass -File .\tools\Test-Startup.ps1 -Executable $exe -ExpectChannel Store $Flags -EvidenceDirectory $ev 2>&1 | Tee-Object -FilePath $log
         $code = $LASTEXITCODE
         if ($code -ne 0) { throw "${RunId} exited with code $code" }
         if (-not (Get-Content -LiteralPath $log | Select-String -CaseSensitive -Pattern $Marker -Quiet)) { throw "${RunId}: marker $Marker not logged" }
