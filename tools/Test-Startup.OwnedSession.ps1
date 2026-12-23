@@ -334,15 +334,16 @@ function Assert-LiveUsageJourney([string] $BaseTrace) {
     $null = Wait-LiveUsageStatus $started 'live usage start status'
     $null = Wait-ForUi { By-Name 'smoke-live-web' } 'live container row'
     # The chart text says the newest, lowest and highest value and the scale. The first four readings have no gap.
+    # At 200 percent text the second row of the list can lie below the fold, so the text is looked up, not measured.
     $cpuTexts = @(1..4 | ForEach-Object {
         $chartText -f $cpuLabel, ('{0}%' -f (10 + $_)), '11%', ('{0}%' -f (10 + $_)), '20%', $_ })
     $memoryTexts = @(1..4 | ForEach-Object {
         $chartText -f $memoryLabel, ('{0} MiB' -f (20 + $_)), '21 MiB', ('{0} MiB' -f (20 + $_)), '32 MiB', $_ })
     $null = Wait-ForUi {
-        foreach ($text in $cpuTexts) { $element = Visible-Name $text; if ($element) { return $element } }
+        foreach ($text in $cpuTexts) { $element = By-Name $text; if ($element) { return $element } }
     } 'the CPU chart text with the newest, lowest and highest value and the scale'
     $null = Wait-ForUi {
-        foreach ($text in $memoryTexts) { $element = Visible-Name $text; if ($element) { return $element } }
+        foreach ($text in $memoryTexts) { $element = By-Name $text; if ($element) { return $element } }
     } 'the memory chart text with the newest, lowest and highest value and the scale'
     $lockedInterval = Wait-ForUi { By-Id 'ContainerResourceUsageInterval' } 'the live usage interval while live usage is on'
     if ($lockedInterval.Current.IsEnabled) { throw 'The interval stayed open while live usage was on.' }
