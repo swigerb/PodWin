@@ -88,7 +88,8 @@ public sealed record ShellLaunchRequest(
 
 /// <summary>
 /// Asks the interface, just before the request is sent, whether the session and container are still the reviewed ones.
-/// No, a failure, and no answer within 15 seconds all decline the launch, because nothing was confirmed.
+/// No, a failure, and no answer within 15 seconds all decline the launch, because nothing was confirmed. The limit holds
+/// for a guard that ignores its cancellation token too, but a guard should honor it so that its work stops.
 /// </summary>
 public interface IShellLaunchGuard
 {

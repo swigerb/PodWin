@@ -248,9 +248,10 @@ public sealed class ShellLaunchCoordinator(
         using var deadline = new Deadline(settings.GuardTimeout, time, cancellationToken);
         try
         {
-            return await guard.IsStillValidAsync(deadline.Token).ConfigureAwait(false)
-                ? ShellLaunchReason.None
-                : ShellLaunchReason.ContainerChanged;
+            // The wait ends at the deadline even for a guard that ignores its token. That guard is left to finish alone.
+            var stillValid = await guard.IsStillValidAsync(deadline.Token).AsTask().WaitAsync(deadline.Token)
+                .ConfigureAwait(false);
+            return stillValid ? ShellLaunchReason.None : ShellLaunchReason.ContainerChanged;
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {

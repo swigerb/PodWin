@@ -121,6 +121,31 @@ public sealed class ShellLaunchEndTests
         Assert.False(PipeExists(harness.Terminal.Token));
     }
 
+    [Fact]
+    public async Task AGuardThatIgnoresItsTokenIsStillDeclinedWhenTheLimitEnds()
+    {
+        await using var harness = new ShellHarness();
+        // Only the limit of the guard may end this launch, so the other timers are far away.
+        harness.Options = new ShellLaunchOptions
+        {
+            TokenLifetime = TimeSpan.FromHours(1),
+            BrokerRequestTimeout = TimeSpan.FromHours(1)
+        };
+        var guard = new StubbornGuard();
+        var run = harness.RunAsync(guard: guard);
+        await guard.Asked.WaitAsync(patience);
+
+        // The guard never answers and never looks at its token.
+        await harness.AdvanceUntilAsync(() => run.IsCompleted, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(10));
+        var result = await FinishAsync(harness, run);
+
+        Assert.Equal(new ShellLaunchResult(ShellLaunchState.Declined, ShellLaunchReason.NotConfirmed), result);
+        Assert.Equal(["Not started", "Press Enter to close."], harness.Console.Lines);
+        Assert.Equal(0, harness.Wslc.StartCount);
+        Assert.Equal(ShellLaunchState.Declined, harness.Progress.States.Last());
+        Assert.False(PipeExists(harness.Terminal.Token));
+    }
+
     public static TheoryData<string> FailuresBeforeTheRequest() => new()
     {
         "the broker locator", "the check of Terminal", "the own process", "the creation of the pipe",
