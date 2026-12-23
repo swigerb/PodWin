@@ -4,7 +4,8 @@ namespace PodWin.Presentation;
 
 /// <summary>
 /// The words that say which of the two steps of "Pull &amp; run" a dialog belongs to: step 1 pulls the image and step 2 runs it.
-/// Every dialog and every status line of the flow carries its step, so a person always knows where they are.
+/// Every dialog of the flow carries its step in its title, so a person always knows where they are. The status of the pull on the
+/// toolbar does not: it is the status of any pull, and it names no step.
 /// </summary>
 public static class StarterLaunchText
 {
