@@ -26,6 +26,8 @@ public sealed partial class InventoryRow : Grid
 {
     // Long names wrap instead of being cut off, but one row can't fill the list.
     private const int stackedTextLines = 3;
+    // The list's scroll bar opens over the right edge of its rows. In a stacked row that is where the buttons are.
+    private const double scrollBarWidth = 12;
     public static readonly DependencyProperty PlaceProperty = DependencyProperty.RegisterAttached(
         "Place", typeof(StackedPlace), typeof(InventoryRow), new PropertyMetadata(StackedPlace.Detail));
     private readonly List<(TextBlock Label, FrameworkElement Cell)> details = [];
@@ -105,7 +107,7 @@ public sealed partial class InventoryRow : Grid
     {
         if (!IsStacked)
             return base.MeasureOverride(availableSize);
-        var width = Math.Max(0, availableSize.Width - Padding.Left - Padding.Right);
+        var width = StackedWidth(availableSize.Width);
         var height = MeasureLine(Cell(StackedPlace.Name), [Cell(StackedPlace.Actions), toggle], width) + RowSpacing +
             MeasureLine(Cell(StackedPlace.Subtitle), [Cell(StackedPlace.SubtitleEnd)], width);
         if (toggle!.IsExpanded)
@@ -127,7 +129,7 @@ public sealed partial class InventoryRow : Grid
     {
         if (!IsStacked)
             return base.ArrangeOverride(finalSize);
-        var width = Math.Max(0, finalSize.Width - Padding.Left - Padding.Right);
+        var width = StackedWidth(finalSize.Width);
         var top = Padding.Top;
         top += ArrangeLine(Cell(StackedPlace.Name), [Cell(StackedPlace.Actions), toggle], top, width) + RowSpacing;
         top += ArrangeLine(Cell(StackedPlace.Subtitle), [Cell(StackedPlace.SubtitleEnd)], top, width);
@@ -146,6 +148,9 @@ public sealed partial class InventoryRow : Grid
         }
         return finalSize;
     }
+
+    private double StackedWidth(double rowWidth) =>
+        Math.Max(0, rowWidth - Padding.Left - Math.Max(Padding.Right, scrollBarWidth));
 
     private FrameworkElement? Cell(StackedPlace place) => Cells.FirstOrDefault(cell => GetPlace(cell) == place);
 
