@@ -127,6 +127,19 @@ public sealed class ImageArchiveFormatsTests
     }
 
     [Theory]
+    [MemberData(nameof(Layouts))]
+    public void ATarOfAFolderWithDotSlashNamesIsTheSameImageInEveryLayout(string layout)
+    {
+        // `tar -C folder .` writes the folder itself first and starts every name with "./". The names in the manifest do not.
+        var model = ArchiveLayouts.Model(layout, image);
+        foreach (var member in model.Members)
+            member.Name = "./" + member.Name;
+        model.Members.Insert(0, Member.Dir("."));
+
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(ArchiveLayouts.Pack(layout, model)));
+    }
+
+    [Theory]
     [InlineData(RuntimeArchitecture.X64, "amd64", null, ArchitectureSupport.Supported)]
     [InlineData(RuntimeArchitecture.X64, "arm64", "v8", ArchitectureSupport.NotSupported)]
     [InlineData(RuntimeArchitecture.Arm64, "arm64", "v8", ArchitectureSupport.Supported)]

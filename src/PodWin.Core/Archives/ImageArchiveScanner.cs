@@ -153,31 +153,26 @@ internal sealed class ImageArchiveScanner(
         var (outer, gzip) = ImageArchiveInput.OpenOuter(reporting ?? source, limits, token);
         var scan = new ArchiveScan { OuterGzip = gzip };
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        ImageArchiveRefusedException? deferredName = null;
         var reader = new TarHeaderReader(outer, limits, token);
         while (reader.ReadNext() is { } entry)
         {
             if (entry.Number > limits.MaxOuterMembers)
             {
-                if (scan.LooksLikeRootFilesystem || deferredName is not null)
+                if (scan.LooksLikeRootFilesystem)
                     throw new ImageArchiveRefusedException(ImageArchiveRefusal.RootFilesystemExport);
                 throw new ImageArchiveRefusedException(ImageArchiveRefusal.TooManyMembers, detail: ScanBudget.Digits(limits.MaxOuterMembers));
             }
 
-            var name = DecodeName(entry.Name, out var nameProblem);
-            if (name is not null)
-                NoteRootFilesystem(scan, name);
-            if (name is null || !IsSafeOuterName(name, entry.Kind == TarKind.Directory))
-            {
-                // A tar of a folder often starts every name with "./". Judge those at the end, when the manifest is known.
-                if (name is not null && name.StartsWith("./", StringComparison.Ordinal))
-                {
-                    NoteRootFilesystem(scan, name[2..]);
-                    deferredName ??= new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
-                    continue;
-                }
+            var decoded = DecodeName(entry.Name, out var nameProblem);
+            if (decoded is null)
                 throw nameProblem ?? new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
-            }
+            var name = OuterName(decoded, entry.Kind == TarKind.Directory, out var isFolder);
+            // The folder itself, which `tar -C folder .` writes first, is no member.
+            if (isFolder)
+                continue;
+            if (name is null)
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.UnsafeName);
+            NoteRootFilesystem(scan, name);
             if (entry.Kind == TarKind.Directory)
                 name = name.TrimEnd('/');
             if (!names.Add(name))
@@ -200,13 +195,6 @@ internal sealed class ImageArchiveScanner(
             scan.Add(member);
         }
 
-        if (deferredName is not null)
-        {
-            var hasManifest = scan.Find("manifest.json") is not null || scan.Find("index.json") is not null;
-            throw scan.LooksLikeRootFilesystem && !hasManifest
-                ? new ImageArchiveRefusedException(ImageArchiveRefusal.RootFilesystemExport)
-                : deferredName;
-        }
         Report(source, length, force: true);
         return scan;
     }
@@ -343,6 +331,21 @@ internal sealed class ImageArchiveScanner(
         var first = slash < 0 ? name : name[..slash];
         if (rootFilesystemNames.Contains(first))
             scan.LooksLikeRootFilesystem = true;
+    }
+
+    /// <summary>
+    /// The name of a member as the rest of the check knows it, or null when it is no safe name. <c>tar -C folder .</c> starts
+    /// every name with <c>./</c>, and that one prefix is taken off when what is left is a safe name. The folder itself, written
+    /// as <c>./</c> or <c>.</c>, has no name: <paramref name="isFolder"/> is set and the result is null.
+    /// </summary>
+    internal static string? OuterName(string name, bool directory, out bool isFolder)
+    {
+        isFolder = directory && name is "." or "./";
+        if (isFolder)
+            return null;
+        if (name.StartsWith("./", StringComparison.Ordinal))
+            name = name[2..];
+        return IsSafeOuterName(name, directory) ? name : null;
     }
 
     /// <summary>

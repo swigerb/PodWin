@@ -167,7 +167,7 @@ internal static class ImageArchiveWriter
                     continue;
                 var layer = target.Layer!;
                 if (entry.Kind != TarKind.Regular || entry.Size != layer.SourceSize ||
-                    !entry.Name.SequenceEqual(Encoding.UTF8.GetBytes(layer.SourceName)))
+                    ImageArchiveScanner.OuterName(Encoding.UTF8.GetString(entry.Name), directory: false, out _) != layer.SourceName)
                     throw Changed();
                 output.Position = target.DataOffset;
                 using var data = reader.OpenData();

@@ -1216,7 +1216,9 @@ one, to count its entries, check its structure and hash the unpacked bytes. A la
 is damaged is not an error of the archive until a manifest names it. The outer archive
 holds regular files and folders (and the layer links above), no absolute name, no ``..``
 part, no backslash, no colon except in ``sha256:``, and
-no two names that differ only by upper and lower case. A name that is a hash has to match
+no two names that differ only by upper and lower case. One leading ``./``, as
+``tar -C folder .`` writes it, is taken off before a name is judged and compared, and the
+entry for the folder itself, ``./``, is skipped. A name that is a hash has to match
 the SHA-256 of the file as it is stored; the folder of a layer ``<id>/layer.tar`` is an ID
 and not such a hash. In a layer, links, long names and device entries are normal, as in
 real images, and WSLc unpacks them inside the session as after a pull. PodWin checks

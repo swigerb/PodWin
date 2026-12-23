@@ -281,7 +281,11 @@ public sealed class ImageArchiveRefusalTests
         Name("colon-that-is-not-a-hash", "sha256:abc", ImageArchiveRefusal.UnsafeName),
         Name("empty-part", "docs//notes", ImageArchiveRefusal.UnsafeName),
         Name("control-character", "docs/no\u0001tes", ImageArchiveRefusal.UnsafeName),
-        Name("starts-with-dot-slash", "./notes", ImageArchiveRefusal.UnsafeName),
+        Name("starts-with-dot-slash-and-a-parent", "./../notes", ImageArchiveRefusal.UnsafeName),
+        Name("starts-with-dot-slash-twice", "././notes", ImageArchiveRefusal.UnsafeName),
+        Name("starts-with-dot-slash-and-a-slash", ".//notes", ImageArchiveRefusal.UnsafeName),
+        Name("the-folder-itself-as-a-file", "./", ImageArchiveRefusal.UnsafeName),
+        Name("one-dot-as-a-file", ".", ImageArchiveRefusal.UnsafeName),
         new("name-is-not-utf-8", ImageArchiveRefusal.UnsafeName,
             Model: model => model.Members.Insert(0, new Member { Name = "x", Data = [1], Patch = h => h[0] = 0xFF })),
         new("name-in-a-pax-record-has-a-parent", ImageArchiveRefusal.UnsafeName,
@@ -289,6 +293,8 @@ public sealed class ImageArchiveRefusalTests
         new("same-name-twice", ImageArchiveRefusal.DuplicateName, Model: model => model.Members.Add(Member.File(model.Manifest.Name, [1]))),
         new("same-name-by-case", ImageArchiveRefusal.DuplicateName,
             Model: model => model.Members.Add(Member.File(model.Manifest.Name.ToUpperInvariant(), [1]))),
+        new("same-name-with-and-without-dot-slash", ImageArchiveRefusal.DuplicateName,
+            Model: model => model.Members.Add(Member.File("./" + model.Manifest.Name, [1]))),
         new("file-and-folder-with-one-name", ImageArchiveRefusal.DuplicateName,
             Model: model => { model.Members.Add(Member.File("docs", [1])); model.Members.Add(Member.Dir("docs")); }),
         new("too-many-members", ImageArchiveRefusal.TooManyMembers,
@@ -934,15 +940,6 @@ public sealed class ImageArchiveRefusalTests
     {
         var other = new RawTar().File("notes.txt", TestArchive.Utf8("hello")).Dir("docs").ToArray();
         Assert.Equal(ImageArchiveRefusal.NotAnImageArchive, ArchiveRun.Refusal(other).Reason);
-    }
-
-    [Fact]
-    public void AFolderTarWithDotSlashNamesAndAManifestIsRefusedForTheNames()
-    {
-        var model = ImageArchiveBuilder.Flat(new TinyImage());
-        foreach (var member in model.Members)
-            member.Name = "./" + member.Name;
-        Assert.Equal(ImageArchiveRefusal.UnsafeName, ArchiveRun.Refusal(model.ToTar()).Reason);
     }
 
     [Fact]
