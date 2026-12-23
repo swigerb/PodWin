@@ -368,7 +368,7 @@ public sealed class OperationOutcomeTests
         // Other scrolls that follow it, such as focus returning to the toolbar, replace it. The About reveal left it too.
         Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
         Assert.Contains("ScrollRevealOffset.CalculateWhole(", once, StringComparison.Ordinal);
-        Assert.Contains("viewer.ChangeView(null, offset, null, disableAnimation: true);", once, StringComparison.Ordinal);
+        Assert.Contains("viewer.ChangeView(null, requested, null, disableAnimation: true);", once, StringComparison.Ordinal);
 
         // It checks from the first layout on and every few frames after, for a bounded time. A change to the result right
         // after it opened gets a fresh window.
@@ -386,15 +386,39 @@ public sealed class OperationOutcomeTests
         // Work that was queued for a window that has ended must not scroll the person's view.
         Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);
         Assert.Contains("revealGeneration++;", stopReveal, StringComparison.Ordinal);
+        Assert.Contains("revealLook = null;", stopReveal, StringComparison.Ordinal);
         Assert.Contains("UnwatchInput();", stopReveal, StringComparison.Ordinal);
 
-        // Whoever scrolls, clicks or types in the viewer has taken over, handled or not.
-        foreach (var input in new[] { "PointerPressedEvent", "PointerWheelChangedEvent", "KeyDownEvent" })
+        // Whoever scrolls, clicks or types in the viewer has taken over, handled or not. WinUI removes a routed handler by
+        // the COM object that it was given, and every new delegate is a new COM object, so the delegates that are added
+        // are fields and the same ones are removed. A pan or assistive technology that scrolls sends none of these.
+        Assert.DoesNotContain("new PointerEventHandler(", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("new KeyEventHandler(", code, StringComparison.Ordinal);
+        Assert.Contains("private readonly PointerEventHandler revealPointerInput;", code, StringComparison.Ordinal);
+        Assert.Contains("private readonly KeyEventHandler revealKeyInput;", code, StringComparison.Ordinal);
+        Assert.Contains("revealPointerInput = RevealInput;\n        revealKeyInput = RevealInput;\n        InitializeComponent();", code, StringComparison.Ordinal);
+        foreach (var (input, handler) in new[]
+                 {
+                     ("PointerPressedEvent", "revealPointerInput"), ("PointerWheelChangedEvent", "revealPointerInput"),
+                     ("KeyDownEvent", "revealKeyInput")
+                 })
         {
-            Assert.Matches($@"viewer\.AddHandler\({input}, new \w+Handler\(RevealInput\), true\);", watch);
-            Assert.Matches($@"viewer\.RemoveHandler\({input}, new \w+Handler\(RevealInput\)\);", unwatch);
+            Assert.Contains($"viewer.AddHandler({input}, {handler}, true);", watch, StringComparison.Ordinal);
+            Assert.Contains($"viewer.RemoveHandler({input}, {handler});", unwatch, StringComparison.Ordinal);
         }
         Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();", code, StringComparison.Ordinal);
+
+        // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
+        // changes move the view too, and the window is there to correct those.
+        Assert.Contains("ScrollRevealGuard.IsForeignScroll(", once, StringComparison.Ordinal);
+        Assert.Contains("viewer.VerticalOffset, look.Offset, look.Requested,", once, StringComparison.Ordinal);
+        Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
+        Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
+        Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
+        Assert.True(once.IndexOf("StopReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
+            once.IndexOf("ChangeView(", StringComparison.Ordinal));
+        Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
+            once, StringComparison.Ordinal);
 
         // Focus stays where it is.
         Assert.DoesNotContain("Focus(", once + startReveal + tick, StringComparison.Ordinal);

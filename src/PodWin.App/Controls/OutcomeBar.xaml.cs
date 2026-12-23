@@ -24,16 +24,28 @@ public sealed partial class OutcomeBar : UserControl
     private bool wrapsLongWords;
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
-    // So the scroll that shows the result is checked again for a moment. It ends at once when the person scrolls or types.
+    // So the scroll that shows the result is checked again for a moment. It ends at once when the person takes over, by
+    // a key, a click or the wheel, or by a pan or an assistive technology that scrolls, which leave only a view that moved.
     private static readonly TimeSpan revealWindow = TimeSpan.FromMilliseconds(1500);
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
+    // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
+    // So the delegates that were added are the ones that are removed.
+    private readonly PointerEventHandler revealPointerInput;
+    private readonly KeyEventHandler revealKeyInput;
     private DispatcherQueueTimer? revealTimer;
     private Stopwatch? revealClock;
     private ScrollViewer? revealViewer;
+    private RevealLook? revealLook;
     private int revealGeneration;
+
+    // What the bar saw and asked for at its last look, so that the next look can tell who moved the view.
+    private readonly record struct RevealLook(
+        double Offset, double? Requested, double Extent, double Viewport, object? Focus);
 
     public OutcomeBar()
     {
+        revealPointerInput = RevealInput;
+        revealKeyInput = RevealInput;
         InitializeComponent();
         RefreshFocusReturn.Attach(RefreshButton);
         // InfoBar announces that it opened only if its automation peer already exists.
@@ -177,6 +189,7 @@ public sealed partial class OutcomeBar : UserControl
         }
         revealTimer = null;
         revealClock = null;
+        revealLook = null;
         UnwatchInput();
     }
 
@@ -199,10 +212,24 @@ public sealed partial class OutcomeBar : UserControl
             UpdateLayout();
         if (viewer.Content is not UIElement content || Bar.ActualHeight <= 0)
             return;
+        var focus = FocusManager.GetFocusedElement(XamlRoot);
+        // The page's own changes move the view too: a content that grows or shrinks, a viewport that gets its cap and
+        // focus that scrolls into view. Only a view that moved without any of them was moved by the person.
+        if (revealLook is { } look && ScrollRevealGuard.IsForeignScroll(
+                viewer.VerticalOffset, look.Offset, look.Requested,
+                pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||
+                    Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,
+                focusMoved: !ReferenceEquals(focus, look.Focus)))
+        {
+            StopReveal();
+            return;
+        }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
-        if (ScrollRevealOffset.CalculateWhole(
-                top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight) is { } offset)
-            viewer.ChangeView(null, offset, null, disableAnimation: true);
+        var offset = ScrollRevealOffset.CalculateWhole(
+            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight);
+        if (offset is { } requested)
+            viewer.ChangeView(null, requested, null, disableAnimation: true);
+        revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);
     }
 
     private ScrollViewer? FindViewer()
@@ -220,9 +247,9 @@ public sealed partial class OutcomeBar : UserControl
             return;
         UnwatchInput();
         revealViewer = viewer;
-        viewer.AddHandler(PointerPressedEvent, new PointerEventHandler(RevealInput), true);
-        viewer.AddHandler(PointerWheelChangedEvent, new PointerEventHandler(RevealInput), true);
-        viewer.AddHandler(KeyDownEvent, new KeyEventHandler(RevealInput), true);
+        viewer.AddHandler(PointerPressedEvent, revealPointerInput, true);
+        viewer.AddHandler(PointerWheelChangedEvent, revealPointerInput, true);
+        viewer.AddHandler(KeyDownEvent, revealKeyInput, true);
     }
 
     private void UnwatchInput()
@@ -230,9 +257,9 @@ public sealed partial class OutcomeBar : UserControl
         if (revealViewer is not { } viewer)
             return;
         revealViewer = null;
-        viewer.RemoveHandler(PointerPressedEvent, new PointerEventHandler(RevealInput));
-        viewer.RemoveHandler(PointerWheelChangedEvent, new PointerEventHandler(RevealInput));
-        viewer.RemoveHandler(KeyDownEvent, new KeyEventHandler(RevealInput));
+        viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
+        viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
+        viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
     }
 
     private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();
