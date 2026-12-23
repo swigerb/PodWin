@@ -6446,6 +6446,7 @@ ID: {1}
   <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>最上位のフォルダー</value></data>
   <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}：{1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
   <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>このイメージには {0} がありません。</value><comment>{0} is the program that the command needs, such as df.</comment></data>
+  <data name="HumanSandboxTrialProbeNotStarted" xml:space="preserve"><value>このイメージは {0} を起動できませんでした。含まれていない可能性があります。</value><comment>{0} is the program that the command needs, such as df. An image without a shell answers a missing program this way.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>コマンドは終了コード 0 で完了しました。</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>コマンドは、観測された終了コード {0} で完了しました。</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>返された出力は上限に合わせて切り詰められました。</value></data>

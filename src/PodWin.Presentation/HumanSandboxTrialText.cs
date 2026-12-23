@@ -62,9 +62,11 @@ public static class HumanSandboxTrialText
     }
     internal static string Result(IUiStrings strings, ExecResult result, SandboxTrialProbe? probe = null)
     {
-        // The image does not have the program: say so plainly, as the result that it is.
+        // The image does not have the program, or its engine could not start it: say so plainly, as the result that it is.
         if (probe is not null && SandboxTrialProbes.IsProgramMissing(result))
             return Format(strings, "HumanSandboxTrialProbeMissing", probe.Program);
+        if (probe is not null && SandboxTrialProbes.CouldNotStartProgram(result))
+            return Format(strings, "HumanSandboxTrialProbeNotStarted", probe.Program);
         var status = result.ExitCode == 0
             ? strings.GetString("HumanSandboxTrialSucceeded")
             : Format(strings, "HumanSandboxTrialNonzero", result.ExitCode);

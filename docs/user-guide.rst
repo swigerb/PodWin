@@ -611,9 +611,12 @@ requested but not yet confirmed, or that the stop was confirmed.
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent.
 
-An image that does not have the program gives a plain result, for example "This image
-doesn't have df." That is not an error in PodWin. Small images leave out programs that
-larger ones include.
+An image that does not have the program, or whose engine can't start it, gives a plain
+result, for example "This image doesn't have df." or "This image couldn't start df. It may
+not have it." The exit code (127 or 126) and the engine's own message stay in the result.
+That is not an error in PodWin. Small images leave out programs that larger ones include.
+An image without a shell runs the command directly, and the engine then reports a program
+that is missing as one that couldn't start.
 
 PodWin runs one trial sandbox at a time. A stopped trial sandbox keeps the one place until
 you close PodWin. Until then, a new trial says that a stopped sandbox holds the single
@@ -1199,6 +1202,8 @@ Limits
 * Network allowlisting is deny-all only: any listed host is refused.
 * **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
   type a command, mount a folder, set an environment value or publish a port.
+* A trial starts its sandbox with the image's own ``sleep`` program. An image without it
+  can't run a trial, and PodWin shows a general failure message.
 * Token metering and VHDX compaction are unavailable.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and

@@ -228,8 +228,9 @@ function Select-HumanTrialProbe([string] $Id, [string] $Command) {
 }
 
 # One launch has one sandbox, so the journey reaches both sides of the choice with two reviews. The first review offers the
-# default and the five commands, and the person picks Disk space and cancels. The second starts with that choice, and the
-# image of the fake has no df: that is a result, with exit code 127, that offers Stop and says nothing failed.
+# default and the five commands, and the person picks Disk space and cancels. The second starts with that choice. The image of
+# the fake has no shell and no df: the engine answers 126 with its own message, and that is a result, not an error. It shows
+# the exit code and the message, offers Stop and says nothing failed.
 function Assert-HumanSandboxTrialProbesJourney {
     $probes = @(Get-HumanTrialProbeList)
     $defaultProbe = $probes[0]
@@ -252,8 +253,13 @@ function Assert-HumanSandboxTrialProbesJourney {
     Assert-HumanTrialProbeReview $diskProbe.Command 'second probes review'
     Invoke-Button 'PrimaryButton'
     $null = Wait-HumanTrialAppearance 'HumanSandboxTrialDialog' 'probes result dialog'
-    Assert-HumanTrialStatus ((Get-ResourceValue 'HumanSandboxTrialProbeMissing') -f 'df') 'missing program result'
-    Assert-HumanTrialExitCode '127'
+    Assert-HumanTrialStatus ((Get-ResourceValue 'HumanSandboxTrialProbeNotStarted') -f 'df') 'missing program result'
+    Assert-HumanTrialExitCode '126'
+    $null = Wait-ForUi {
+        $candidate = By-Id 'HumanSandboxTrialStandardOutput'
+        if ($candidate -and (Get-HumanTrialText $candidate).IndexOf(
+            'executable file not found', [StringComparison]::Ordinal) -ge 0) { $candidate }
+    } 'the message of the engine in the output of the missing program'
     $stop = Wait-ForUi { By-Id 'HumanSandboxTrialStop' } 'missing program Stop action'
     if (-not $stop.Current.IsEnabled) { throw 'The result of a missing program did not keep an enabled Stop action.' }
     Invoke-Button 'CloseButton'

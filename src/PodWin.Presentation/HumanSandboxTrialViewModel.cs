@@ -303,10 +303,10 @@ public sealed partial class HumanSandboxTrialViewModel(
         var executeApproval = SandboxUserApproval.ForExecute(confirmed.Config, Sandbox.Id, confirmed.Argv);
         executeDispatched = true;
         Result = await human.ExecuteAsync(executeApproval, token);
-        // A program that the image does not have is an answer about the image, not a failure of PodWin.
-        var missing = SandboxTrialProbes.IsProgramMissing(Result);
+        // A program that the image does not have, or that its engine could not start, is an answer about the image and not a
+        // failure of PodWin.
         Status = HumanSandboxTrialText.Result(strings, Result, probe);
-        HasError = Result.ExitCode != 0 && !missing;
+        HasError = Result.ExitCode != 0 && !SandboxTrialProbes.IsProgramUnavailable(Result);
     }
 
     [RelayCommand(CanExecute = nameof(CanStop))]

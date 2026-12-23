@@ -633,6 +633,7 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 HumanSandboxTrialProbeChoice = '{0}: {1}'
                 HumanSandboxTrialCanceled = 'Canceled'
                 HumanSandboxTrialProbeMissing = "This image doesn't have {0}."
+                HumanSandboxTrialProbeNotStarted = "This image couldn't start {0}. It may not have it."
                 HumanSandboxTrialProbeLinuxRelease = 'Linux release'
                 HumanSandboxTrialProbeKernelAndArchitecture = 'Kernel and architecture'
                 HumanSandboxTrialProbeCurrentUser = 'Current user'
@@ -734,8 +735,9 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $expected = switch ($script:resultKind) {
                     'canceled' { 'Canceled' }
                     'missing' {
-                        if ($script:fault -ceq 'MissingAsError') { 'The command completed with observed exit code 127.' }
-                        else { "This image doesn't have df." }
+                        if ($script:fault -ceq 'MissingAsError') { 'The command completed with observed exit code 126.' }
+                        elseif ($script:fault -ceq 'WrongWords') { "This image doesn't have df." }
+                        else { "This image couldn't start df. It may not have it." }
                     }
                     default { 'Succeeded' }
                 }
@@ -777,8 +779,15 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                     'HumanSandboxTrialDialog' { if ($resultShown) { return (New-Element $Id) } }
                     'HumanSandboxTrialExitCode' {
                         if ($resultShown) {
-                            $code = if ($script:resultKind -ceq 'missing' -and $script:fault -cne 'ExitZero') { '127' } else { '0' }
+                            $code = if ($script:resultKind -ceq 'missing' -and $script:fault -cne 'ExitZero') { '126' } else { '0' }
                             return (New-Element $Id 'Observed command exit code' $code)
+                        }
+                    }
+                    'HumanSandboxTrialStandardOutput' {
+                        if ($resultShown) {
+                            $output = if ($script:resultKind -ceq 'missing' -and $script:fault -cne 'OutputHidden') {
+                                'OCI runtime exec failed: exec: "df": executable file not found in $PATH: unknown' } else { '' }
+                            return (New-Element $Id 'Standard output' $output)
                         }
                     }
                     'HumanSandboxTrialStop' {
@@ -802,7 +811,8 @@ public sealed class NativeSmokeHumanTrialHarnessTests
 
             foreach ($fault in @(
                     'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
-                    'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable')) {
+                    'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable', 'WrongWords',
+                    'OutputHidden')) {
                 Reset-Probes $fault
                 try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
                 catch { continue }

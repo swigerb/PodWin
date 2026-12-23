@@ -185,15 +185,16 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
             throw new TimeoutException("The NativeSmoke human sandbox command timed out.");
         return probeAnswer ?? new ExecResult(0, "NAME=NativeSmoke\n", "", false);
     }
-    // One fixed answer for each fixed command. The image of this fake has no df, so a journey sees how a program that the
-    // image does not have comes back: as an ordinary result with exit code 127 and the message of the engine, never as a failure.
+    // One fixed answer for each fixed command. The image of this fake has no shell and no df, so the command runs directly and the
+    // engine answers as WSLc 3.1.0 does: an ordinary result, never a failure, with exit code 126 and its own message. A journey
+    // sees how a program that the image does not have comes back.
     private static ExecResult ProbeResult(ImmutableArray<string> argv) => SandboxTrialProbes.Find(argv)?.Id switch
     {
         SandboxTrialProbeId.LinuxRelease => new(0, "NAME=NativeSmoke\n", "", false),
         SandboxTrialProbeId.KernelAndArchitecture =>
             new(0, "Linux native-smoke 6.6.0-smoke #1 SMP x86_64 GNU/Linux\n", "", false),
         SandboxTrialProbeId.CurrentUser => new(0, "uid=0(root) gid=0(root) groups=0(root)\n", "", false),
-        SandboxTrialProbeId.DiskSpace => new(SandboxTrialProbes.ProgramNotFoundExitCode,
+        SandboxTrialProbeId.DiskSpace => new(SandboxTrialProbes.ProgramCouldNotStartExitCode,
             "OCI runtime exec failed: exec failed: unable to start container process: " +
             "exec: \"df\": executable file not found in $PATH: unknown\r\n", "", false),
         SandboxTrialProbeId.TopLevelFolders => new(0, "total 8\ndrwxr-xr-x 2 root root 4096 etc\n", "", false),

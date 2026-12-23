@@ -125,19 +125,30 @@ public sealed class HumanSandboxTrialProbeReviewTests
     }
 
     [Theory, MemberData(nameof(Locales))]
-    public void AMissingProgramNamesTheProgramInEveryLanguageAndIsNoErrorText(string locale)
+    public void AProgramThatIsMissingOrCouldNotStartNamesTheProgramInEveryLanguageAndIsNoErrorText(string locale)
     {
         var strings = Strings(locale);
 
         foreach (var probe in SandboxTrialProbes.All)
         {
-            var text = HumanSandboxTrialText.Result(strings, new(SandboxTrialProbes.ProgramNotFoundExitCode, "", "", false), probe);
-            Assert.Contains(probe.Program, text, StringComparison.Ordinal);
-            Assert.DoesNotContain("{", text, StringComparison.Ordinal);
-            Assert.NotEqual(HumanSandboxTrialText.Result(strings, new(2, "", "", false), probe), text);
+            var missing = HumanSandboxTrialText.Result(
+                strings, new(SandboxTrialProbes.ProgramNotFoundExitCode, "", "", false), probe);
+            var couldNotStart = HumanSandboxTrialText.Result(
+                strings, new(SandboxTrialProbes.ProgramCouldNotStartExitCode, "", "", false), probe);
+            foreach (var text in new[] { missing, couldNotStart })
+            {
+                Assert.Contains(probe.Program, text, StringComparison.Ordinal);
+                Assert.DoesNotContain("{", text, StringComparison.Ordinal);
+                Assert.NotEqual(HumanSandboxTrialText.Result(strings, new(2, "", "", false), probe), text);
+            }
+            // The two answers are two sentences: one says what the image lacks, the other what the engine could not do.
+            Assert.NotEqual(missing, couldNotStart);
         }
-        Assert.Equal("This image doesn't have df.", HumanSandboxTrialText.Result(
-            Strings("en-US"), new(127, "", "", false), SandboxTrialProbes.Find(SandboxTrialProbeId.DiskSpace)));
+        var english = Strings("en-US");
+        var disk = SandboxTrialProbes.Find(SandboxTrialProbeId.DiskSpace);
+        Assert.Equal("This image doesn't have df.", HumanSandboxTrialText.Result(english, new(127, "", "", false), disk));
+        Assert.Equal("This image couldn't start df. It may not have it.",
+            HumanSandboxTrialText.Result(english, new(126, "", "", false), disk));
     }
 
     // The words that name a PC are the same in every language: the processor and the build. The text can't lose them.

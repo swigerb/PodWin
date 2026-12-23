@@ -136,23 +136,36 @@ public sealed class SandboxTrialProbeTests
             SandboxTrialProbes.OutputLimitBytes));
     }
 
-    // 127 is the code that Docker and a shell give a program that is not there. 126 means that it is there and can't run.
+    // 127 is the code that a shell gives a program that is not there. 126 is the code that the engine of WSLc records when a command
+    // that runs directly can't start. Both are an answer about the image. Every other code belongs to the program itself.
     [Theory]
-    [InlineData(127, true)]
-    [InlineData(0, false)]
-    [InlineData(1, false)]
-    [InlineData(2, false)]
-    [InlineData(126, false)]
-    [InlineData(128, false)]
-    [InlineData(255, false)]
-    [InlineData(-1, false)]
-    public void OnlyExitCode127MeansThatTheProgramIsMissing(int exitCode, bool missing) =>
-        Assert.Equal(missing, SandboxTrialProbes.IsProgramMissing(new(exitCode, "", "", false)));
+    [InlineData(127, true, false)]
+    [InlineData(126, false, true)]
+    [InlineData(0, false, false)]
+    [InlineData(1, false, false)]
+    [InlineData(2, false, false)]
+    [InlineData(125, false, false)]
+    [InlineData(128, false, false)]
+    [InlineData(255, false, false)]
+    [InlineData(-1, false, false)]
+    public void TheTwoExitCodesOfAProgramThatCantRunAreTheOnlyAnswersAboutTheImage(
+        int exitCode, bool missing, bool couldNotStart)
+    {
+        var result = new ExecResult(exitCode, "", "", false);
+
+        Assert.Equal(missing, SandboxTrialProbes.IsProgramMissing(result));
+        Assert.Equal(couldNotStart, SandboxTrialProbes.CouldNotStartProgram(result));
+        Assert.Equal(missing || couldNotStart, SandboxTrialProbes.IsProgramUnavailable(result));
+    }
 
     // WSLc reports a program that can't start as a process that exited, not as a failed call. The real command runner has to
-    // hand it back as a result, in an image that has no shell and in one that has. A fake that threw would be kinder than that.
+    // hand it back as a result, in an image that has no shell and in one that has. The engine answers the two differently: an
+    // image without a shell runs the command directly, and the engine records 126 with its own message (Docker 25.0.3, which
+    // WSLc bundles, sets 126 for every process that could not start). An image with a shell runs it through the wrapper, and
+    // the shell answers 127 with its own message.
     [Theory, MemberData(nameof(EveryProbe))]
-    public async Task AMissingProgramInAnImageWithoutAShellComesBackAsAnOrdinaryResult(SandboxTrialProbeId id)
+    public async Task AMissingProgramInAnImageWithoutAShellComesBackAsAnOrdinaryResultWithTheCodeOfTheEngine(
+        SandboxTrialProbeId id)
     {
         var probe = SandboxTrialProbes.Find(id)!;
         var container = new MissingProgramContainer(hasShell: false, probe);
@@ -160,14 +173,18 @@ public sealed class SandboxTrialProbeTests
         var result = await SandboxCommandRunner.RunAsync(
             container, probe.Argv, SandboxTrialProbes.CreateLimits(), CancellationToken.None);
 
-        Assert.True(SandboxTrialProbes.IsProgramMissing(result));
+        Assert.Equal(SandboxTrialProbes.ProgramCouldNotStartExitCode, result.ExitCode);
+        Assert.True(SandboxTrialProbes.CouldNotStartProgram(result));
+        Assert.False(SandboxTrialProbes.IsProgramMissing(result));
+        Assert.True(SandboxTrialProbes.IsProgramUnavailable(result));
         Assert.Contains("executable file not found", result.StandardOutput, StringComparison.Ordinal);
         // The control probe for a shell fails, so the command reaches the image as its fixed list, with nothing around it.
         Assert.Equal(probe.Argv.ToArray(), container.Calls[^1].ToArray());
     }
 
     [Theory, MemberData(nameof(EveryProbe))]
-    public async Task AMissingProgramInAnImageWithAShellComesBackAsAnOrdinaryResult(SandboxTrialProbeId id)
+    public async Task AMissingProgramInAnImageWithAShellComesBackAsAnOrdinaryResultWithTheCodeOfTheShell(
+        SandboxTrialProbeId id)
     {
         var probe = SandboxTrialProbes.Find(id)!;
         var container = new MissingProgramContainer(hasShell: true, probe);
@@ -175,7 +192,10 @@ public sealed class SandboxTrialProbeTests
         var result = await SandboxCommandRunner.RunAsync(
             container, probe.Argv, SandboxTrialProbes.CreateLimits(), CancellationToken.None);
 
+        Assert.Equal(SandboxTrialProbes.ProgramNotFoundExitCode, result.ExitCode);
         Assert.True(SandboxTrialProbes.IsProgramMissing(result));
+        Assert.False(SandboxTrialProbes.CouldNotStartProgram(result));
+        Assert.True(SandboxTrialProbes.IsProgramUnavailable(result));
         Assert.Contains("not found", result.StandardError, StringComparison.Ordinal);
         // The shell of the image only passes the fixed list on: the arguments of the probe are the last ones, unchanged.
         var command = container.Calls[^1].ToArray();
@@ -208,8 +228,9 @@ public sealed class SandboxTrialProbeTests
         public void Delete(bool force) => throw new NotSupportedException();
         public void Dispose() { }
 
-        // What the Docker engine of WSLc writes to the stream when it can't start a process, and the code that it records.
-        private static Exiting NotFound(string program) => new(127,
+        // What the Docker engine of WSLc writes to the stream when it can't start a process, and the code that it ends with: its exec
+        // handler records 127 and then sets 126 for every process that could not start (moby 25.0.3, daemon/exec.go).
+        private static Exiting NotFound(string program) => new(SandboxTrialProbes.ProgramCouldNotStartExitCode,
             "OCI runtime exec failed: exec failed: unable to start container process: " +
             $"exec: \"{program}\": executable file not found in $PATH: unknown\r\n", "");
     }

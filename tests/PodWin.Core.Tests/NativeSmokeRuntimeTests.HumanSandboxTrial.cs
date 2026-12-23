@@ -194,8 +194,9 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Empty(fixture.Runtime.Trace);
     }
 
-    // The fake answers each fixed command the way a real image would, and its image has no df: that comes back as an
-    // ordinary result, so that the journey can see what a person sees.
+    // The fake answers each fixed command the way a real image would, and its image has no shell and no df: the command runs
+    // directly, and the engine answers 126 with its own message. That comes back as an ordinary result, so that the journey can
+    // see what a person sees.
     [Theory]
     [InlineData(false, SandboxTrialProbeId.LinuxRelease, 0, "NAME=NativeSmoke\n", "The command completed with exit code 0.")]
     [InlineData(true, SandboxTrialProbeId.LinuxRelease, 0, "NAME=NativeSmoke\n", "The command completed with exit code 0.")]
@@ -205,12 +206,12 @@ public sealed partial class NativeSmokeRuntimeTests
         "The command completed with exit code 0.")]
     [InlineData(false, SandboxTrialProbeId.TopLevelFolders, 0, "total 8\ndrwxr-xr-x 2 root root 4096 etc\n",
         "The command completed with exit code 0.")]
-    [InlineData(false, SandboxTrialProbeId.DiskSpace, 127,
+    [InlineData(false, SandboxTrialProbeId.DiskSpace, 126,
         "OCI runtime exec failed: exec failed: unable to start container process: exec: \"df\": executable file not found in $PATH: unknown\r\n",
-        "This image doesn't have df.")]
-    [InlineData(true, SandboxTrialProbeId.DiskSpace, 127,
+        "This image couldn't start df. It may not have it.")]
+    [InlineData(true, SandboxTrialProbeId.DiskSpace, 126,
         "OCI runtime exec failed: exec failed: unable to start container process: exec: \"df\": executable file not found in $PATH: unknown\r\n",
-        "This image doesn't have df.")]
+        "This image couldn't start df. It may not have it.")]
     public async Task HumanSandboxTrialProbesAnswerEveryFixedCommandAndAMissingProgramIsAResult(
         bool store, SandboxTrialProbeId id, int exitCode, string output, string status)
     {

@@ -831,47 +831,63 @@ public sealed class HumanSandboxTrialViewModelTests
         Assert.Contains("bounded and truncated", h.Vm.Status, StringComparison.Ordinal);
     }
 
-    // The image does not have the program: that is an answer about the image, so it reads as one and is not an error.
+    // The image does not have the program, or its engine could not start it: that is an answer about the image, so it reads as one
+    // and is not an error. An image with a shell answers 127 in the words of the shell. An image without one runs the command
+    // directly, and its engine records 126 in its own words. Each keeps its exit code and its message for the person to read.
     [Theory]
-    [InlineData(SandboxTrialProbeId.LinuxRelease, "cat")]
-    [InlineData(SandboxTrialProbeId.KernelAndArchitecture, "uname")]
-    [InlineData(SandboxTrialProbeId.CurrentUser, "id")]
-    [InlineData(SandboxTrialProbeId.DiskSpace, "df")]
-    [InlineData(SandboxTrialProbeId.TopLevelFolders, "ls")]
+    [InlineData(SandboxTrialProbeId.LinuxRelease, "cat", 127)]
+    [InlineData(SandboxTrialProbeId.KernelAndArchitecture, "uname", 127)]
+    [InlineData(SandboxTrialProbeId.CurrentUser, "id", 127)]
+    [InlineData(SandboxTrialProbeId.DiskSpace, "df", 127)]
+    [InlineData(SandboxTrialProbeId.TopLevelFolders, "ls", 127)]
+    [InlineData(SandboxTrialProbeId.LinuxRelease, "cat", 126)]
+    [InlineData(SandboxTrialProbeId.KernelAndArchitecture, "uname", 126)]
+    [InlineData(SandboxTrialProbeId.CurrentUser, "id", 126)]
+    [InlineData(SandboxTrialProbeId.DiskSpace, "df", 126)]
+    [InlineData(SandboxTrialProbeId.TopLevelFolders, "ls", 126)]
     public async Task AnImageWithoutTheProgramIsAResultNotAnErrorAndNothingIsRetried(
-        SandboxTrialProbeId id, string program)
+        SandboxTrialProbeId id, string program, int exitCode)
     {
         var h = Harness.Create();
-        h.Manager.ExecutionResult = new(127, $"OCI runtime exec failed: exec: \"{program}\": executable file not found\r\n", "", false);
+        h.Manager.ExecutionResult = exitCode == SandboxTrialProbes.ProgramCouldNotStartExitCode
+            ? new(exitCode, $"OCI runtime exec failed: exec: \"{program}\": executable file not found\r\n", "", false)
+            : new(exitCode, "", $"podwin-command: line 29: exec: {program}: not found\n", false);
         h.Confirmation.Confirmed = offered => offered.Choices.Single(choice => choice.Probe!.Id == id);
         h.Vm.SelectedImage = Image();
 
         await h.Vm.RunAsync(CancellationToken.None);
 
-        Assert.Equal($"This image doesn't have {program}.", h.Vm.Status);
+        Assert.Equal(exitCode == SandboxTrialProbes.ProgramNotFoundExitCode
+            ? $"This image doesn't have {program}."
+            : $"This image couldn't start {program}. It may not have it.", h.Vm.Status);
         Assert.False(h.Vm.HasError);
         // The exit code and the output stay in the result for the person to read, and the sandbox is still the person's to stop.
-        Assert.Equal(127, h.Vm.Result!.ExitCode);
-        Assert.Contains("executable file not found", h.Vm.Result.StandardOutput, StringComparison.Ordinal);
+        Assert.Equal(exitCode, h.Vm.Result!.ExitCode);
+        Assert.Contains("not found", h.Vm.Result.StandardOutput + h.Vm.Result.StandardError, StringComparison.Ordinal);
         Assert.True(h.Vm.CanStop);
         Assert.Equal(1, h.Manager.CreateCalls);
         Assert.Equal(1, h.Manager.ExecuteCalls);
         Assert.Equal(SandboxTrialProbes.Find(id)!.Argv.ToArray(), h.Manager.ExecuteApproval!.Argv.ToArray());
     }
 
-    // 126 is a program that is there and can't run. That is not "doesn't have", so it stays an observed exit code.
-    [Fact]
-    public async Task ExitCode126IsNotReportedAsAMissingProgram()
+    // Only those two codes are answers about the image. A code next to them is the program's own, so it stays an error that
+    // names the code.
+    [Theory]
+    [InlineData(1)]
+    [InlineData(125)]
+    [InlineData(128)]
+    [InlineData(255)]
+    public async Task AnExitCodeNextToTheTwoAnswersAboutTheImageStaysAnError(int exitCode)
     {
         var h = Harness.Create();
-        h.Manager.ExecutionResult = new(126, "", "permission denied", false);
+        h.Manager.ExecutionResult = new(exitCode, "", "permission denied", false);
         h.Vm.SelectedImage = Image();
 
         await h.Vm.RunAsync(CancellationToken.None);
 
         Assert.True(h.Vm.HasError);
-        Assert.Contains("observed exit code 126", h.Vm.Status, StringComparison.Ordinal);
-        Assert.DoesNotContain("doesn't have", h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains($"observed exit code {exitCode}", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("This image", h.Vm.Status, StringComparison.Ordinal);
     }
 
     // Choosing a probe is the first control of the review, and what the review shows is what runs.
