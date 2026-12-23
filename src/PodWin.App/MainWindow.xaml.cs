@@ -139,10 +139,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         })
         {
             // A minimized window ends a live run. The run asks before every reading, and the window also tells it.
-            IsWindowMinimized = () => AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
-            {
-                State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
-            },
+            IsWindowMinimized = () => IsMinimized(AppWindow),
             // A failed reading leaves the owner unconfirmed. Looking again shows the dialog what is still possible. The
             // reading can end after the window is gone, so the look is late work: it does nothing in a closing window.
             RefreshContext = () => AppShutdown.Run(Root, UpdateResourceUsageContext)
@@ -1537,12 +1534,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         // A window that is closing has no run left to stop, and its AppWindow may already be going away.
         if (closing)
             return;
-        if (sender.Presenter is Microsoft.UI.Windowing.OverlappedPresenter
-            {
-                State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
-            })
+        if (IsMinimized(sender))
             resourceUsage.StopLive(LiveStopReason.WindowMinimized);
     }
+
+    // The decision is WindowStates', which the unit tests move through every state of the presenter.
+    private static bool IsMinimized(Microsoft.UI.Windowing.AppWindow window) =>
+        window.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter &&
+        WindowStates.IsMinimized(presenter.State);
 
     private async Task LogsAsync()
     {
