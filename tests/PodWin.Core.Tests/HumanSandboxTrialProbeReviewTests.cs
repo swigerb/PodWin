@@ -86,8 +86,8 @@ public sealed class HumanSandboxTrialProbeReviewTests
     {
         var source = SourceTree.Read(@"src\PodWin.App\HumanSandboxTrialReview.cs").ReplaceLineEndings("\n");
 
-        Assert.True(source.IndexOf("layout.Children.Add(probes);", StringComparison.Ordinal) <
-            source.IndexOf("layout.Children.Add(ConsentLayout.Build(", StringComparison.Ordinal));
+        // The list is the control above the first field, and a new choice replaces only the fields below it.
+        Assert.Contains("ConsentLayout.Around(choice.Current.Confirmation, above: probes);", source, StringComparison.Ordinal);
         foreach (var expected in new[]
                  {
                      "new ComboBox", "IsTabStop = false,", "dialog.Opened += (_, _) => probes.IsTabStop = true;",
@@ -95,7 +95,7 @@ public sealed class HumanSandboxTrialProbeReviewTests
                      "AutomationProperties.SetName(probes, header);", "\"HumanSandboxTrialProbe\"",
                      "HumanSandboxTrialText.ProbeChoice(strings, option.Probe!)",
                      "if (choice.TrySelect(probes.SelectedIndex))",
-                     "layout.Children[1] = ConsentLayout.Build(choice.Current.Confirmation);"
+                     "panel.Show(choice.Current.Confirmation);", "dialog.Content = panel;"
                  })
             Assert.Contains(expected, source, StringComparison.Ordinal);
         // Nothing that a person types can reach the command: the control only picks one of the offered proposals.

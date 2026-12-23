@@ -193,7 +193,9 @@ function Wait-HumanTrialCommand([string] $Expected, [string] $Description) {
     } $Description
 }
 
-# The choice of command is the first control of the review: named, above the first field, and Cancel keeps the focus.
+# The choice of command is the first control of the review: named, above the first field, and Cancel keeps the focus. The
+# review is read whole at any size of text: its fields scroll, the keyboard reaches them, and the explanation ends inside the
+# dialog. The first field is the image that the fake inventory offers.
 function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) {
     $combo = Wait-HumanTrialAppearance 'HumanSandboxTrialProbe' "$Description probe choice"
     $header = Get-ResourceValue 'HumanSandboxTrialProbeHeader'
@@ -209,6 +211,7 @@ function Assert-HumanTrialProbeReview([string] $Command, [string] $Description) 
         if ($close -and $close.Current.HasKeyboardFocus) { $close }
     } "$Description Cancel focus"
     Wait-HumanTrialCommand $Command "$Description command"
+    Assert-ConsentReadable "Sandbox trial $Description" 'smoke:latest'
 }
 
 function Select-HumanTrialProbe([string] $Id, [string] $Command) {

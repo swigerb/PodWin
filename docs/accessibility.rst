@@ -266,10 +266,12 @@ These checks stay unchecked until that evidence exists.
 
 The review of a sandbox trial has a **What to run** list as its first control, above the
 fields. The list stays out of the Tab order until the dialog is open, so the review opens
-on **Cancel**. The ``-HumanTrialProbes`` scenario drives the list with a fake runtime. An
-authorized owner also records that Narrator reads the list's name and the chosen command,
-and that the fields below the list show that command, at 100 percent and 200 percent text
-and in high contrast.
+on **Cancel**. The list keeps its place and the fields scroll beneath it, as the fields of
+the other consent dialogs do. Tab reaches the text after the list, and Home and End move
+it. The ``-HumanTrialProbes`` scenario drives the list with a fake runtime and reads both
+reviews to their end. An authorized owner also records that Narrator reads the list's name
+and the chosen command, and that the fields below the list show that command, at 100 percent
+and 200 percent text and in high contrast.
 
 Pull image dialog verification (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

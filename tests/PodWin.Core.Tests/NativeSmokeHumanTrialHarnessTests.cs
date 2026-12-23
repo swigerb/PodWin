@@ -692,9 +692,15 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 $script:stopEnabled = $false
                 $script:connected = 0
                 $script:buttonCalls = [Collections.Generic.List[string]]::new()
+                $script:readable = [Collections.Generic.List[string]]::new()
             }
 
             function Assert-Running { }
+            # The reading of the review is checked by its own test. Here it has to be asked for, for each review.
+            function Assert-ConsentReadable([string] $Label, [string] $FirstValue) {
+                $script:readable.Add("$Label|$FirstValue")
+                if ($script:fault -ceq 'Unreadable') { throw 'Injected: the review is cut off.' }
+            }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
                 $value = & $Condition
                 if ($value) { return $value }
@@ -789,15 +795,207 @@ public sealed class NativeSmokeHumanTrialHarnessTests
                 throw "The journey pressed '$($script:buttonCalls -join ',')'."
             }
             if ($script:memory -cne 'DiskSpace') { throw 'The journey did not choose Disk space.' }
+            $expectedReadable = 'Sandbox trial probes review|smoke:latest,Sandbox trial second probes review|smoke:latest'
+            if (($script:readable -join ',') -cne $expectedReadable) {
+                throw "The journey checked the reading of '$($script:readable -join ',')', not '$expectedReadable'."
+            }
 
             foreach ($fault in @(
                     'NoChoice', 'ChoiceNotNamed', 'ChoiceBelow', 'NoCancelFocus', 'CommandStuck', 'NoMemory',
-                    'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete')) {
+                    'MissingAsError', 'ExitZero', 'StopDisabled', 'ListIncomplete', 'Unreadable')) {
                 Reset-Probes $fault
                 try { Assert-HumanSandboxTrialJourney 'HumanTrialProbes' }
                 catch { continue }
                 throw "The probes journey accepted the fault '$fault'."
             }
+            'ok'
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Failure);
+        Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
+    }
+
+    // The check that finds a review which is cut off. After the keyboard has read the text and the layout is measured, the explanation
+    // has to end inside the content area of the dialog: by the margin that every harness check allows, not beyond it.
+    [Fact]
+    public async Task AConsentThatEndsBelowTheContentAreaOfItsDialogFailsTheReadabilityCheck()
+    {
+        var result = await RunPowerShellAsync("""
+            $ErrorActionPreference = 'Stop'
+            $tokens = $null
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            $definition = @($ast.FindAll({
+                param($node)
+                $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                    $node.Name -ceq 'Assert-ConsentReadable'
+            }, $true))
+            if ($definition.Count -ne 1) { throw "Expected one Assert-ConsentReadable definition; found $($definition.Count)." }
+            . ([scriptblock]::Create($definition[0].Extent.Text))
+
+            $dialogTolerance = 4.0
+            $script:calls = [Collections.Generic.List[string]]::new()
+            function Read-ConsentTextWithKeyboard([string] $Label) { $script:calls.Add("keyboard:$Label") }
+            function Assert-ConsentLayout([string] $Label, [string] $FirstValue) { $script:calls.Add("layout:$Label|$FirstValue") }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $value = & $Condition
+                if ($value) { return $value }
+                throw "Timed out: $Description"
+            }
+            function Get-DialogParts {
+                [pscustomobject]@{ Host = [pscustomobject]@{ Current = [pscustomobject]@{
+                    BoundingRectangle = [pscustomobject]@{ Bottom = 500.0 } } } }
+            }
+            function By-Id([string] $Id) {
+                if ($Id -ceq 'ConsentExplanation') {
+                    [pscustomobject]@{ Current = [pscustomobject]@{
+                        BoundingRectangle = [pscustomobject]@{ Bottom = $script:explanationBottom } } }
+                }
+            }
+
+            foreach ($bottom in @(120.0, 500.0, 504.0)) {
+                $script:explanationBottom = $bottom
+                $script:calls.Clear()
+                Assert-ConsentReadable 'Review' 'smoke:latest'
+                if (($script:calls -join ',') -cne 'keyboard:Review,layout:Review|smoke:latest') {
+                    throw "The check ran '$($script:calls -join ',')'."
+                }
+            }
+            foreach ($bottom in @(504.5, 560.0, 900.0)) {
+                $script:explanationBottom = $bottom
+                try { Assert-ConsentReadable 'Review' 'smoke:latest' }
+                catch {
+                    if ($_.Exception.Message -notlike 'Review is cut off:*') {
+                        throw "Unexpected failure: $($_.Exception.Message)"
+                    }
+                    continue
+                }
+                throw "A consent that ends at $bottom, below its content area at 500, was accepted."
+            }
+            'ok'
+            """);
+
+        Assert.True(result.ExitCode == 0, result.Failure);
+        Assert.EndsWith("ok", result.Output.Trim(), StringComparison.Ordinal);
+    }
+
+    // The layout check of a consent has to measure one that scrolls: what is in view is then the end of it. The first field is out
+    // of view, and a row at the top edge can show its value without its label. It must still fail a consent that does not scroll
+    // and misses a label, a wrong first field, a label that runs into its value, and an explanation above the fields.
+    [Fact]
+    public async Task TheConsentLayoutCheckMeasuresAScrolledConsentAndStillCatchesALayoutFault()
+    {
+        var result = await RunPowerShellAsync("""
+            $ErrorActionPreference = 'Stop'
+            Add-Type -AssemblyName WindowsBase
+            Add-Type -AssemblyName UIAutomationClient
+            Add-Type -AssemblyName UIAutomationTypes
+            $tokens = $null
+            $errors = $null
+            $ast = [Management.Automation.Language.Parser]::ParseFile(
+                $env:PODWIN_HARNESS, [ref] $tokens, [ref] $errors)
+            if ($errors.Count) { throw ($errors | Out-String) }
+            foreach ($functionName in @('Get-RectMargins', 'Assert-RectInside', 'Assert-ConsentLayout')) {
+                $definition = @($ast.FindAll({
+                    param($node)
+                    $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                        $node.Name -ceq $functionName
+                }, $true))
+                if ($definition.Count -ne 1) { throw "Expected one $functionName definition; found $($definition.Count)." }
+                . ([scriptblock]::Create($definition[0].Extent.Text))
+            }
+
+            $dialogTolerance = 4.0
+            $RightToLeft = $false
+            $script:dialogMargins = [Collections.Generic.List[double]]::new()
+            function New-Text([string] $Id, [string] $Name, [double] $Left, [double] $Top, [double] $Right, [double] $Bottom) {
+                [pscustomobject]@{ Current = [pscustomobject]@{
+                    AutomationId = $Id; Name = $Name
+                    BoundingRectangle = [System.Windows.Rect]::new($Left, $Top, $Right - $Left, $Bottom - $Top) } }
+            }
+            function New-Label([int] $Row, [double] $Right = 250) {
+                New-Text "ConsentFieldLabel$Row" "Label $Row" 110 (100 + 50 * $Row) $Right (140 + 50 * $Row)
+            }
+            function New-Value([int] $Row) {
+                New-Text "ConsentFieldValue$Row" "Value $Row" 270 (100 + 50 * $Row) 590 (140 + 50 * $Row)
+            }
+            function New-Explanation([double] $Top = 500) { New-Text 'ConsentExplanation' 'Explanation' 110 $Top 590 600 }
+
+            function Get-DialogParts {
+                [pscustomobject]@{
+                    Host = [pscustomobject]@{ Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(100, 50, 500, 400) } }
+                    Root = [pscustomobject]@{ Current = [pscustomobject]@{
+                        BoundingRectangle = [System.Windows.Rect]::new(0, 0, 800, 700) } } }
+            }
+            function Get-DialogElements($Root, $Types) { $script:visible }
+            function Scroll-ConsentContentToEnd([string] $Label) { $script:scrolls++; $script:visible = $script:endVisible }
+            function Get-ConsentScroll { if ($script:scrollable) { [pscustomobject]@{} } }
+            function By-Id([string] $Id) {
+                if ($Id -ceq 'ConsentFieldValue0' -and $null -ne $script:firstName) {
+                    [pscustomobject]@{ Current = [pscustomobject]@{ Name = $script:firstName } }
+                }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                $value = & $Condition
+                if ($value) { return $value }
+                throw "Timed out: $Description"
+            }
+
+            function Test-Layout([hashtable] $Case) {
+                $script:visible = $Case.Initial
+                $script:endVisible = $Case.End
+                $script:scrollable = $Case.Scrollable
+                $script:firstName = if ($Case.ContainsKey('First')) { $Case.First } else { 'smoke:latest' }
+                $script:scrolls = 0
+                Assert-ConsentLayout 'Consent' 'smoke:latest'
+                $script:scrolls
+            }
+            function Expect-Pass([string] $Name, [hashtable] $Case, [int] $Scrolls) {
+                $scrolled = Test-Layout $Case
+                if ($scrolled -ne $Scrolls) { throw "$Name scrolled $scrolled times, expected $Scrolls." }
+            }
+            function Expect-Failure([string] $Name, [hashtable] $Case, [string] $Pattern) {
+                try { $null = Test-Layout $Case }
+                catch {
+                    if ($_.Exception.Message -notlike $Pattern) {
+                        throw "$Name failed with '$($_.Exception.Message)', expected '$Pattern'."
+                    }
+                    return
+                }
+                throw "$Name was accepted."
+            }
+
+            $firstRows = 0..3
+            $lastRows = 3..7
+            $everything = @(0..7 | ForEach-Object { New-Label $_ }) + @(0..7 | ForEach-Object { New-Value $_ }) + @(New-Explanation)
+            $top = @($firstRows | ForEach-Object { New-Label $_ }) + @($firstRows | ForEach-Object { New-Value $_ })
+            $end = @($lastRows | ForEach-Object { New-Label $_ }) + @($lastRows | ForEach-Object { New-Value $_ }) + @(New-Explanation)
+            $endLabelCut = @(4..7 | ForEach-Object { New-Label $_ }) + @($lastRows | ForEach-Object { New-Value $_ }) + @(New-Explanation)
+
+            Expect-Pass 'A consent that fits' @{ Initial = $everything; End = $everything; Scrollable = $false } 0
+            Expect-Pass 'A consent that scrolls to its end' @{ Initial = $top; End = $end; Scrollable = $true } 1
+            Expect-Pass 'A scrolled consent whose top row shows only its value' @{ Initial = $top; End = $endLabelCut; Scrollable = $true } 1
+
+            Expect-Failure 'A consent that fits but shows a value without its label' @{
+                Initial = @(1..7 | ForEach-Object { New-Label $_ }) + @(0..7 | ForEach-Object { New-Value $_ }) + @(New-Explanation)
+                End = $everything; Scrollable = $false } '*field labels and*field values*'
+            Expect-Failure 'A scrolled consent with a wrong first field' @{
+                Initial = $top; End = $end; Scrollable = $true; First = 'other' } "*first field value is 'other'*"
+            Expect-Failure 'A consent that fits with a wrong first field' @{
+                Initial = $everything; End = $everything; Scrollable = $false; First = 'other' } '*first field value is*'
+            Expect-Failure 'A consent without its first field' @{
+                Initial = $everything; End = $everything; Scrollable = $false; First = $null } "*first field value is ''*"
+            Expect-Failure 'A scrolled consent with a label that runs into its value' @{
+                Initial = $top
+                End = @($lastRows | ForEach-Object { New-Label $_ 300 }) + @($lastRows | ForEach-Object { New-Value $_ }) + @(New-Explanation)
+                Scrollable = $true } '*ConsentFieldLabel3 ends at*'
+            Expect-Failure 'A scrolled consent with its explanation above its fields' @{
+                Initial = $top
+                End = @($lastRows | ForEach-Object { New-Label $_ }) + @($lastRows | ForEach-Object { New-Value $_ }) + @(New-Explanation 300)
+                Scrollable = $true } '*explanation starts at*'
             'ok'
             """);
 

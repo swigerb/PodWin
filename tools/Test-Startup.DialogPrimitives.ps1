@@ -901,11 +901,21 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     $labels = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldLabel*' } | Sort-Object { $_.Current.AutomationId })
     $values = @($texts | Where-Object { $_.Current.AutomationId -like 'ConsentFieldValue*' } | Sort-Object { $_.Current.AutomationId })
     $explanation = @($texts | Where-Object { $_.Current.AutomationId -eq 'ConsentExplanation' })[0]
+    # A consent that does not fit scrolls, and what is in view is then its end. A row at the top edge can show its value
+    # without its label when the value wraps over more lines than the label, so only a row that shows both is measured.
+    if (Get-ConsentScroll) {
+        $labelRows = @($labels | ForEach-Object { $_.Current.AutomationId.Substring('ConsentFieldLabel'.Length) })
+        $valueRows = @($values | ForEach-Object { $_.Current.AutomationId.Substring('ConsentFieldValue'.Length) })
+        $labels = @($labels | Where-Object { $valueRows -contains $_.Current.AutomationId.Substring('ConsentFieldLabel'.Length) })
+        $values = @($values | Where-Object { $labelRows -contains $_.Current.AutomationId.Substring('ConsentFieldValue'.Length) })
+    }
     if ($labels.Count -lt 1 -or $labels.Count -ne $values.Count) {
         throw "$Label shows $($labels.Count) field labels and $($values.Count) field values; expected equal counts of at least 1."
     }
-    if ($values[0].Current.Name -ne $FirstValue) {
-        throw "$Label first field value is '$($values[0].Current.Name)'; expected '$FirstValue'."
+    # The first field is found by its id, not by its place on screen: after a scroll it may be out of view.
+    $firstField = By-Id 'ConsentFieldValue0'
+    if (-not $firstField -or $firstField.Current.Name -ne $FirstValue) {
+        throw "$Label first field value is '$(if ($firstField) { $firstField.Current.Name })'; expected '$FirstValue'."
     }
     $client = $parts.Root.Current.BoundingRectangle
     $span = [System.Windows.Rect]::new($parts.Host.Current.BoundingRectangle.Left, $client.Top,
@@ -937,6 +947,24 @@ function Assert-ConsentLayout([string] $Label, [string] $FirstValue) {
     }
     Write-Host ('MEASURED: {0} consent layout fields={1}; min label-to-value gap={2:F1}px; explanation top={3:F0} vs values bottom={4:F0}' -f
         $Label, $labels.Count, $minGap, $explanationBounds.Top, $valueBottom)
+}
+
+# A consent has to be readable whole at any size of text. Its text scrolls inside the dialog, so the keyboard reaches it and
+# the mouse wheel moves it. At the end of the scroll its last line, the explanation, ends inside the area that the dialog
+# gives its content. A consent that cannot scroll is cut off below that area, and nothing brings the rest into view.
+function Assert-ConsentReadable([string] $Label, [string] $FirstValue) {
+    Read-ConsentTextWithKeyboard $Label
+    Assert-ConsentLayout $Label $FirstValue
+    $parts = Wait-ForUi { Get-DialogParts } "$Label dialog parts"
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } "the $Label explanation"
+    $area = $parts.Host.Current.BoundingRectangle
+    $end = $explanation.Current.BoundingRectangle.Bottom
+    if ($end -gt $area.Bottom + $dialogTolerance) {
+        [Console]::Error.WriteLine("ConsentCutOffFailed; $Label; ExplanationBottom=$end; ContentAreaBottom=$($area.Bottom); Tolerance=$dialogTolerance")
+        throw "$Label is cut off: its explanation ends at $end, below the content area of the dialog at $($area.Bottom), and nothing scrolls it into view."
+    }
+    Write-Host ('PASS: {0} reads to its end: the explanation ends at {1:F0}, inside the content area that ends at {2:F0}.' -f
+        $Label, $end, $area.Bottom)
 }
 
 function Assert-DetailTabStrip([string] $Label, [string] $TabsId, [string[]] $TabIds) {

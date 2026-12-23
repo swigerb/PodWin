@@ -32,15 +32,13 @@ internal static class HumanSandboxTrialReview
         AutomationProperties.SetAutomationId(probes, ProbeAutomationId);
         AutomationProperties.SetName(probes, header);
 
-        var layout = new StackPanel { Spacing = 12 };
-        layout.Children.Add(probes);
-        layout.Children.Add(ConsentLayout.Build(choice.Current.Confirmation));
+        var panel = ConsentLayout.Around(choice.Current.Confirmation, above: probes);
         probes.SelectionChanged += (_, _) =>
         {
             if (choice.TrySelect(probes.SelectedIndex))
-                layout.Children[1] = ConsentLayout.Build(choice.Current.Confirmation);
+                panel.Show(choice.Current.Confirmation);
         };
-        dialog.Content = layout;
+        dialog.Content = panel;
         dialog.Opened += (_, _) => probes.IsTabStop = true;
     }
 }
