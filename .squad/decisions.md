@@ -1066,6 +1066,19 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 - **Load now accepts WSLc 3.1.0 or later** instead of exactly 3.1.0, to follow the rule that newer versions are not blocked.
 - **No new SDK capability is switched on.** Host loopback, named networks and capability settings stay unused until their own issues.
 
+### 2026-12-23: Routes for the 2.0.0 features
+
+**By:** Copilot session working the 2.0.0 backlog
+**Status:** Accepted for development, except where an owner decision is named. Based on the published WSLc 3.1.0 source. Nothing here was tried on a real session.
+
+- **Run (#337).** The SDK stays the route. The CLI is used only when a restart policy is set, because the SDK has none. On the CLI route every environment value goes through a private temporary `--env-file`, never the command line.
+- **Create and connect (#340).** The CLI for all four actions. WSLc accepts only the `bridge` network driver, so PodWin shows it and offers no choice. The SDK can't create `guest` volumes.
+- **Copy (#339).** Only the stream forms of `container cp` (`-`). With file paths, WSLc unpacks a container's files with `tar.exe` before PodWin can check them. With a stream, PodWin checks every entry before anything is written.
+- **Open shell (#338).** An independent review approved the design with changes, and they are in. A separate broker program in the Store package, the exact package path of Windows Terminal, and an identity check on both ends of a local pipe. The token isn't a secret, because WSLc lets every normal program of a user open that user's sessions by name. **Owner decision needed:** if someone closes PodWin while a shell is open, the session runs until the shell ends and then stops with all its containers. PodWin asks first. This departs from the 2026-11-03 rule that PodWin holds the session for as long as an exec runs.
+- **Compaction (#343).** WSLc mounts its data disk with `discard`. WSL 3.1.0 compacts distributions with `CompactVirtualDisk` on a detached disk, with the rights of the person who asked. PodWin takes the same route for its own stopped disks. It stays off until a real-host check on each architecture shows that it is safe and frees space.
+- **Registry lookups (#334).** Microsoft Artifact Registry never receives the search text, because PodWin reads the public list and searches it on the PC. Docker Hub receives the exact repository name, and Quay.io the search text. Before the first lookup in each registry, PodWin says so and asks.
+- **Guide screenshots (#332)** are taken again at the release candidate, because Waves 2 to 4 change those pages.
+
 ## Governance
 
 - All meaningful changes require team consensus
