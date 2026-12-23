@@ -38,6 +38,9 @@ public sealed class HarnessParameterBindingTests
             Case("-ContainerActions", "ContainerActions"),
             Case("-ContainerStart", "ContainerStart"),
             Case("-ContainerRun", "ContainerRun"),
+            Case("-PullAndRun", "PullAndRun"),
+            Case("-PullAndRun -ExpectTextScale 2.0", "PullAndRun"),
+            Case("-PullAndRun -ExpectHighContrast", "PullAndRun"),
             Case("-PrerequisiteRetry", "PrerequisiteRetry"),
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
@@ -108,7 +111,16 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ImagePull"),
             Invalid("-ImagePicker -ImagePull"),
             Invalid("-ImagePicker -PseudoLocale"),
-            Invalid("-ContainerRun -Volumes")
+            Invalid("-ContainerRun -Volumes"),
+            Invalid("-PullAndRun -ContainerRun"),
+            Invalid("-PullAndRun -ImagePicker"),
+            Invalid("-PullAndRun -ImagePull"),
+            Invalid("-PullAndRun -OwnedSession"),
+            Invalid("-PullAndRun -PseudoLocale"),
+            Invalid("-PullAndRun -MinimumSize"),
+            Invalid("-PullAndRun -UnknownArchitecture"),
+            Invalid("-PullAndRun -RightToLeft"),
+            Invalid("-PullAndRun -Language de-DE")
         };
 
         var script = """
