@@ -78,11 +78,14 @@ public interface IContainerRunOwner
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken);
 }
 
-public sealed class SessionOwnerException(string operation, Exception innerException)
+public sealed class SessionOwnerException(string operation, Exception innerException, bool startingSession = false)
     : IOException($"SDK session operation '{operation}' failed; the outcome is unknown.", innerException)
 {
     public string Operation { get; } = operation;
     public int NativeHResult { get; } = innerException.HResult;
+
+    /// <summary>True only when the failed call was the one that starts the session.</summary>
+    public bool StartingSession { get; } = startingSession;
 }
 
 /// <summary>
@@ -145,6 +148,16 @@ public sealed class OwnedSessionService(
 
     public SessionLifecycle? Lifecycle { get; private set; }
 
+    /// <summary>
+    /// True while this service still holds the storage lease or the owner of a create or reopen that produced no session.
+    /// PodWin lets go of both only when it closes, because nothing proves that WSLc has finished with the disk. While
+    /// this is true, PodWin itself keeps the kept-session folder locked, so a read of that folder says nothing and a
+    /// second create or reopen can't work.
+    /// </summary>
+    public bool HoldsUnfinishedAttempt =>
+        !Volatile.Read(ref disposed) && Lifecycle is null &&
+        (Volatile.Read(ref lease) is not null || Volatile.Read(ref owner) is not null);
+
     public async Task<SessionLifecycle> CreateAsync(
         SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken cancellationToken)
     {
@@ -197,7 +210,7 @@ public sealed class OwnedSessionService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try { owner.Start(); }
-                catch (Exception ex) { throw new SessionOwnerException("start", ex); }
+                catch (Exception ex) { throw new SessionOwnerException("start", ex, startingSession: true); }
             }, CancellationToken.None).ConfigureAwait(false);
             try
             {
@@ -278,7 +291,7 @@ public sealed class OwnedSessionService(
                 await Task.Run(() =>
                 {
                     try { owner.Start(); }
-                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex); }
+                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex, startingSession: true); }
                 }, CancellationToken.None).ConfigureAwait(false);
                 try
                 {

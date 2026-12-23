@@ -50,10 +50,9 @@ Get started
    <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_, or run
    ``winget install --id 9P48Q1CXZ8KH --source msstore``.
 2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
-   then **Create & connect**. This sets up a private WSL environment for your
-   containers. If the card shows **Reconnect** instead, select that, then
-   **Reconnect & connect**. If the card stays open, use **Check state**, then
-   **Connect**.
+   then **Create & connect**. This sets up your private PodWin session. If the
+   card shows **Reconnect** instead, select that, then **Reconnect & connect**.
+   If a step fails, select **Check & connect** or **Connect**.
 3. On **Images**, select **Pull image…**. Enter a public image, such as
    ``docker.io/library/nginx:alpine``, then select **Review pull…** and
    **Pull image**. When the pull finishes, select **Refresh inventory**.

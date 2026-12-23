@@ -33,12 +33,12 @@ has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
 ``RuntimeOperation.VhdVolumes`` is only a route-table entry. Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
-containers in the exact PodWin-owned session after consent. This is a single
+containers in the exact PodWin session after consent. This is a single
 snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that
 are not reported are shown as "Not reported". Open Watch session events from the
 session status flyout in the title bar. Choose Start watching in the dialog to
 start the stream; events from before Start are not available. If the stream ends
-or fails, or the PodWin-owned session or owner changes, the dialog marks the watch
+or fails, or the PodWin session or owner changes, the dialog marks the watch
 disconnected and the timeline incomplete.
 An installed CLI alone does not guarantee healthy WSL components.
 
@@ -245,7 +245,7 @@ The default scenario (default 1200 x 800 effective-pixel window) also asserts, o
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
 ``-ContainerDetails`` runs alone except with ``-PseudoLocale``.
 
-The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailure``,
+The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-Volumes``,
 ``-AgentSandboxes``, ``-AgentSandboxKill``, ``-AgentSandboxMcpEnable``,
 ``-AgentOperationConsent``,
@@ -275,6 +275,38 @@ exit with no remaining windows. It then relaunches with
 ``--native-smoke-owned-session``, creates, observes, and terminates that owner.
 The first Alt+F4 opens **Close PodWin and release its session?**; Cancel must
 leave PodWin running. A second Alt+F4 and **Release and close** must exit cleanly.
+
+``-SessionSwitch`` checks Switch to PodWin session with three fake-only launches.
+``--native-smoke-session-switch`` connects to the external fake session and cancels the
+switch from Networks and the Pull dialog at the settings form and from Images at the
+review. It also opens Load and Run, which explain that the connected session belongs to
+another program, offer the same action, and change nothing on Cancel or at the settings
+form (a channel or fixture that offers neither prints ``SKIP:``). Each cancel adds no fake
+call and leaves the connection to the external session.
+It then accepts from the flyout. One review names the connection that closes and the
+PodWin session and opens on Cancel. PodWin creates and checks the session while the
+external connection remains connected, and only then connects. The picker lists the PodWin
+session first, then the external session. The scenario repeats the switch to a PodWin
+session that already runs. ``--native-smoke-session-switch-connect-failure`` fails the
+read of the PodWin session after the external connection closed. The notice says that
+the connection closed, and one action connects again. ``--native-smoke-retained-reusable``
+reviews reopening a kept session that cannot be opened and requires the switch to fail
+before the connection closes. No launch stops or changes the external session. With
+``-EvidenceDirectory`` it saves ``networks-external-session-switch.png``,
+``session-switch-networks-light.png``, ``session-switch-images-bar-light.png``,
+``session-switch-review-light.png``, ``session-switch-closed-light.png``,
+``session-flyout-switched-podwin-light.png`` and ``session-picker-podwin-only-light.png``.
+``-EmptyPicker`` with ``-OwnedSession`` checks that the disabled picker names the PodWin
+session once, keeps its help text, header and empty list, and does the same in Dark.
+``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png`` and
+``owned-start-failure-card-reported.png``. The start fails after PodWin took its storage, so
+PodWin holds the attempt. The fake storage keeps what real storage keeps: while the lease is
+held, the kept-session folder is locked and its probe answers Unknown, and a lease that never
+became ready leaves a folder that is unusable once it is released. The scenario checks that
+the notice, the flyout and the card say that PodWin holds the attempt and say to close and
+reopen PodWin, that **Check again** reads discovery only, says what it found each time and
+cannot bring **Create session** back, and that closing still asks for the unknown-outcome
+consent.
 
 ``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
 from the normal shell without opening the session flyout.

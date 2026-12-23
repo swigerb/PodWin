@@ -33,9 +33,11 @@ Then run your first container:
 1. Open PodWin. It checks Windows and WSL, and changes nothing. If something is missing, a
    checklist says what to do.
 2. On the **Set up PodWin** card, select **Create session**, then **Continue**, then
-   **Create & connect**. PodWin creates a private WSLc session for your containers, starts
-   it, and connects to it. If the card offers **Reconnect** instead, select that, then
-   **Reconnect & connect**.
+   **Create & connect**. PodWin creates your private PodWin session, starts it, checks that
+   it runs, and reads its lists. The card shows each of these three steps. If the card
+   offers **Reconnect** instead, select that, then **Reconnect & connect**. If a step
+   fails, PodWin keeps the session. Select **Check & connect**, or **Connect** after
+   step 3.
 3. On **Images**, select **Pull image…** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
    the pull finishes, select **Refresh inventory**.
@@ -162,7 +164,42 @@ Your PodWin session
 ~~~~~~~~~~~~~~~~~~~
 
 PodWin creates one private session for your containers and keeps it until you delete it. You
-need it to pull images, run containers from images, and read networks.
+need it to pull images, load images, run containers from images, and read networks. This
+guide calls it the *PodWin session*. The session whose lists you are viewing is the
+*connection*. A *sandbox* is a separate, short-lived session for an agent or a trial.
+
+The **Set up PodWin** card shows one step and one action at a time:
+
+1. **Starting:** PodWin creates the session, or reopens the one it kept.
+2. **Checking:** PodWin confirms that the session runs.
+3. **Reading:** PodWin reads its containers, images, and volumes.
+
+PodWin announces each step once, as it starts. One voice speaks at a time: while the card is on
+screen, it speaks for the session and the title-bar status stays quiet, and a failure is spoken
+once, by the notice that the operation ends with. If a step fails, the card says which one
+and that PodWin keeps the session:
+
+* After step 2, select **Check & connect**. One confirmation covers the check and the
+  connection.
+* After step 3, the session runs. Select **Connect** to read its lists again.
+* If PodWin can't tell whether it created a session, the card says so and offers **Check
+  again**. **Create session** stays away until a check that began later finds no kept session
+  and no session with the requested name. That check reads folders and session names. It
+  doesn't start a VM. Every check says what it found, also when nothing changed.
+* If the request failed after PodWin took its session folder, the card says that PodWin
+  still holds that attempt. PodWin lets go only when it closes, because nothing proves that
+  WSLc has finished with the disk. Until then no check can read the folder, so **Check
+  again** can only tell you that nothing changed, and **Create session** and **Reconnect**
+  stay away. Close PodWin, then open it again. PodWin then finds the folder that the attempt
+  left. It can't reuse that folder, and it never deletes it. The card shows the folder. To
+  start over, remove it as `Stored data`_ describes, then select **Create session**.
+* If WSLc refuses the name, the card says that the session is still running, because
+  another program has it open. After a failed request, PodWin still holds the attempt (see
+  above), so close that program and PodWin, then open PodWin again. If a check finds the
+  name taken while PodWin holds nothing, close that program, then select **Check again**.
+  PodWin never creates a session under another name, and never deletes anything.
+
+PodWin counts the PodWin session as running only after a check that you confirmed.
 
 * **Create session** (M) opens **Set up your PodWin session**. The name defaults to
   ``PodWin``. You can also choose 1 to the logical processor count and at least
@@ -176,8 +213,9 @@ need it to pull images, run containers from images, and read networks.
   its contents. PodWin opens only a disk that its own ownership record describes. If there is
   no saved request, PodWin uses the name ``PodWinStore``, 2 CPUs, and 2048 MiB, so that a
   session from an early version still opens.
-* **Check state** (H) reads the state again if PodWin has lost track of it. This can start
-  the session's VM.
+* **Check state** (H) reads the state of your connected PodWin session again if PodWin has
+  lost track of it. This can start the session's VM. The card uses **Check & connect**
+  instead.
 * **Terminate** (Y) stops this session and every container in it. The disks stay, and no
   other session is affected. The action is hidden once PodWin has confirmed that the session
   stopped. A stopped session stays with PodWin until you close the app. After that,
@@ -193,7 +231,8 @@ start a VM:
   **Create session**, because a new session can't use the same folder.
 * **Empty private root:** Only an empty folder is there. Use **Remove empty folder** first.
 * **Unusable** hides both Create session and Reconnect, because PodWin can't safely use or
-  replace what it found. To start over, follow the steps in `Stored data`_.
+  replace what it found. A setup that didn't finish leaves such a folder, and the card shows
+  where it is. To start over, follow the steps in `Stored data`_.
 * **Unknown:** PodWin couldn't check, for example because another program held a file. It
   keeps the last known state.
 
@@ -210,17 +249,39 @@ You can connect to a WSLc session that another tool created. Pick it in the flyo
 **Connect** (T), and confirm. Reading its containers and images can start its VM. Connecting
 never creates, starts, stops, or removes a container.
 
-A session that PodWin didn't create shows **External · Read-only**. To pull images or read
-networks, select **Disconnect**, then create or reconnect your PodWin session. The pill tells you
-the exact steps.
+A session that PodWin didn't create shows **External · Read-only**. To pull images, load
+images, run containers, or read networks, switch to the PodWin session.
 
+* **Switch to PodWin session** is in the flyout. **Networks** and **Images** offer the same
+  button, and so do the Pull dialog and the dialogs that **Load** and **Run** open while the
+  connection can't serve them. PodWin shows one review that names the connection that
+  closes and the PodWin session. If PodWin must create the session, you choose its name and
+  size first, and a PC that can't run a PodWin session is told so before PodWin asks anything.
+  **Cancel** is the default and changes nothing. After you confirm, PodWin creates or reopens
+  the PodWin session with exactly the settings that the review showed, and checks that it
+  runs, while you stay connected to the other session. Only then does it close that
+  connection and connect to the PodWin session. The other session keeps running with its
+  containers. PodWin never stops or changes it. While the switch runs, Images and Networks
+  say that PodWin is working and offer no button, Pull and Load are disabled, and Run
+  explains the wait, so nothing can start in the middle of it. If the connection or the
+  session changes while you review, PodWin stops before it changes anything and says so.
+  If a step fails before the connection closes, you are still connected to the other
+  session, and the message names the connection that really exists. If connecting fails
+  after it closes, the message says so and offers **Connect**.
+  PodWin doesn't offer the switch while the kept session can't be reused or its folder needs
+  repair. The flyout shows the text and action for that case.
 * **Switch session** (J) appears when you pick a different session while one is connected.
   Your current connection stays until you confirm. If you cancel, nothing changes.
 * **Disconnect** (Z) only clears PodWin's connection. It asks nothing, because nothing in the
   session is read, stopped, or changed.
 
+When the PodWin session is the connection, the picker lists it first as **PodWin session**
+with its exact name, selected. The other sessions follow. The picker never shows
+**Connected** next to **Choose a session**.
+
 While a session is connected, **Create session**, **Reconnect**, and **Discover** are hidden.
-Disconnect to use them.
+To create or reopen your PodWin session, use **Switch to PodWin session**. To discover
+sessions again, disconnect first.
 
 What PodWin reads, and when
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -280,7 +341,7 @@ health.
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
   you share them. A successful refresh keeps unchanged rows selected and drops changed or
   removed rows. A failed or stale read, or a connection change, clears the selection.
-* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin-owned session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin-owned session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
+* Choose **Read resource usage** on the Containers page. The action asks for consent for the exact PodWin session and defaults to **Cancel**. One confirmed read lists CPU and memory for every running container in the PodWin session; the dialog does not live-update or stream stats. Choose **Refresh** only to prompt for consent again and take another snapshot. If the runtime does not report CPU or memory, PodWin shows **Not reported**. A stale banner and stale status mean the displayed snapshot is no longer current for the session context.
 
 Rows are point-in-time results. After a failed refresh, retained rows are labeled last known
 or **Stale**. Copy and log actions need a current successful snapshot.
@@ -337,10 +398,17 @@ and **Show containers using this image**. Copy actions exclude the value from cl
 history and device sync.
 
 **Pull image…** is visible while a session is connected, and disabled while a pull runs. Images
-go into your PodWin session, so PodWin must know that it is running. **Create & connect** and
-**Reconnect & connect** confirm that. Until then, **Review pull…** stays disabled and the
-dialog shows a **Pull unavailable** warning. **Open session controls** in the warning takes you
-to the session flyout. Only public image references are supported.
+go into your PodWin session, so PodWin must know that it is running. **Create & connect**,
+**Reconnect & connect**, **Check & connect**, and **Switch to PodWin session** confirm that.
+While another program's session is the connection, one bar above the list says that the session
+belongs to another program, so it is read-only, and that Pull, Load, and Run need the PodWin
+session. The bar has **Switch to PodWin session**, or **Open session controls** when PodWin
+can't offer the switch. If the PodWin session is the connection but PodWin couldn't confirm
+that it runs, the bar says so and offers **Open session controls**. While PodWin works on its
+session, the bar says that and has no button. **Load** and **Run** open a short dialog with
+the same text and the same button instead of starting. **Review pull…** stays disabled and the
+dialog shows a **Pull unavailable** warning with the same text and button. Only public image
+references are supported.
 
 Select **Pull image…** to open the pull dialog, enter the image reference, and select
 **Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open
@@ -363,7 +431,7 @@ Load a saved image
 earlier WSLc SDK, and PodWin keeps it off until the same check passes with the SDK
 that PodWin is built with. When Load is on, it is available in the Microsoft Store
 app on native x64 PCs with Windows 11 build 26300 and WSLc client and runtime 3.1.0 or later.
-Other builds, versions and Arm64 PCs are not yet supported for Load. Connect to
+Other builds, versions and Arm64 PCs are not yet supported for Load. Switch to
 your PodWin session first. A session that PodWin didn't create cannot receive a load.
 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
@@ -546,8 +614,9 @@ Stopping a sandbox does not delete its disk or prove that a volume is unused or 
 to remove.
 
 **Networks** reads only your PodWin session, only while it is confirmed running, and asks before
-each read. If another session is connected, **Open session controls** opens the session flyout.
-Disconnect, then create or reconnect your PodWin session. After a read, **Delete** is available
+each read. If another session is connected, **Networks** says that it needs the PodWin session
+and offers **Switch to PodWin session**. If PodWin can't offer the switch, it offers **Open
+session controls** instead. After a read, **Delete** is available
 for an unused, non-reserved network. PodWin shows
 **Delete network {name}?** with the exact network name, short ID, driver, and session, and
 makes **Cancel** the default. PodWin must re-read the network inventory and confirm the exact
@@ -566,7 +635,7 @@ reference inventory. Observed endpoints, including none, never prove that a netw
 or safe to delete. Visiting these pages performs no runtime operation.
 
 .. figure:: images/synthetic/networks-light.png
-   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Open session controls action and the Owned session required state with guidance to disconnect, create or reconnect the PodWin session, and check its state.
+   :alt: PodWin title bar reading "WSLc container manager"; Networks page in light theme showing the centered Switch to PodWin session action and the PodWin session required state with guidance that Network reads need the PodWin session.
    :width: 100%
 
 Settings, navigation and keyboard
@@ -585,7 +654,7 @@ keyboard-accessible sections:
   and **Sandbox output budget (MiB)** for each new agent sandbox. The output budget is
   a cumulative output allowance in MiB. It accepts whole-number values from 1 through
   64 MiB. These defaults apply to new agent sandboxes only; changes do not resize or
-  alter running sandboxes or the PodWin-owned session. Saved preferences do not enable
+  alter running sandboxes or the PodWin session. Saved preferences do not enable
   an MCP server, start a sandbox runtime, or authorize agent actions.
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
@@ -836,7 +905,7 @@ For a removable item, PodWin shows a confirmation dialog with the full sandbox I
 **Cancel** is the default. Pressing Enter or Escape cancels. Choose **Remove permanently** to continue.
 
 After confirmation, PodWin deletes only the listed record and disk files, then
-the exact sandbox folder. The files don't go to the Recycle Bin, and this can't be undone. It does not change your PodWin-owned session, another sandbox, or
+the exact sandbox folder. The files don't go to the Recycle Bin, and this can't be undone. It does not change your PodWin session, another sandbox, or
 the sandbox storage folder itself. Agents can't request this action, and no MCP tool removes retained data.
 
 While checking, the card shows **Checking…** and offers **Cancel**. Once deletion
@@ -943,6 +1012,10 @@ Limits
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
 * Token metering and VHDX compaction are unavailable.
+* If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
+  until you close it, because it can't prove that WSLc has finished with the disk. Closing and
+  reopening PodWin is the only way to check what the attempt kept. A request that fails before
+  PodWin took the folder holds nothing.
 * PodWin runs on x64 and Arm64. If PodWin cannot recognize the processor architecture,
   every WSLc runtime operation is unavailable. `Compatibility`_ lists what was tested.
 

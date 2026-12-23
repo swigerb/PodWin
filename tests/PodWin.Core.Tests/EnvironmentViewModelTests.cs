@@ -56,7 +56,7 @@ public sealed class EnvironmentViewModelTests
         Assert.False(model.HasSessions);
         Assert.Empty(model.Sessions);
         Assert.Equal(
-            "No external WSLc sessions found. PodWin's managed session is shown above.",
+            "No external WSLc sessions found. The PodWin session is shown above.",
             model.SessionsText);
         Assert.True(model.IsDiscoverVisible);
         Assert.False(model.IsDiscoverEnabled);

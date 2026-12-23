@@ -30,7 +30,9 @@ public sealed record SessionStatusInput(
     RetainedSessionProbeResult RetainedSession = RetainedSessionProbeResult.None,
     bool HasPendingSessionSwitch = false,
     bool RetainedSessionProbeInFlight = false,
-    bool RetainedSessionProbeFailed = false);
+    bool RetainedSessionProbeFailed = false,
+    SessionSetupHold SetupHold = SessionSetupHold.None,
+    bool SetupHoldHeldByPodWin = false);
 
 public sealed record RetainedSessionProbeOutcome(
     RetainedSessionProbeResult State,
@@ -211,12 +213,17 @@ public sealed partial class SessionStatusViewModel(IUiStrings strings) : Observa
             input.RetainedSession == RetainedSessionProbeResult.EmptyPrivateRoot)
             return Create(strings.GetString("SessionStatusEmptyPrivateRoot"),
                 SessionStatusTone.Caution, cautionGlyph, SessionStatusPrimaryAction.RemoveEmptyRoot, strings);
+        // Create and Check state need a session. After an unknown result or a taken name, neither is the next step.
+        var heldWithoutSession = input.SetupHold != SessionSetupHold.None && !input.HasOwnedTarget;
         if (ownedStateUnknown)
             return Create(strings.GetString("ShellSessionStatusUnknown"), SessionStatusTone.Caution, cautionGlyph,
-                SessionStatusPrimaryAction.CheckState, strings);
+                heldWithoutSession ? SessionStatusPrimaryAction.None : SessionStatusPrimaryAction.CheckState, strings);
         if (input.OwnedFlowFailed)
             return Create(strings.GetString("ShellSessionStatusAttention"), SessionStatusTone.Caution, cautionGlyph,
-                input.HasOwnedTarget ? SessionStatusPrimaryAction.CheckState : SessionStatusPrimaryAction.Create, strings);
+                input.HasOwnedTarget
+                    ? SessionStatusPrimaryAction.CheckState
+                    : heldWithoutSession ? SessionStatusPrimaryAction.None : SessionStatusPrimaryAction.Create,
+                strings);
         // Reconnect is disabled while the retained owner exists, so a running detached owner offers Connect instead.
         if (input.HasOwnedTarget && input.OwnedState == SessionState.Running)
             return Create(strings.GetString("SessionStatusRunningDetached"), SessionStatusTone.Caution, cautionGlyph,

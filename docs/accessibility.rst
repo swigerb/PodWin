@@ -83,12 +83,12 @@ containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
 characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
 
-The shell's PodWin-owned session actions use localized accessible names and
+The shell's PodWin session actions use localized accessible names and
 stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
 **Terminate** (Y). The flyout shows only the actions that apply to the current
 state. Create session and Reconnect are shown only when discovery shows a
-baseline-meeting environment, no session is connected, and no owned session is
-held; Check state and Terminate are shown only when an owned session is held.
+baseline-meeting environment, no session is connected, and no PodWin session is
+held; Check state and Terminate are shown only when a PodWin session is held.
 Each shown action is disabled while an operation is in progress. The session-state line
 is a polite live region and includes the exact session name and ID when
 available, as does the separate recovery hint after an unknown outcome. Each
@@ -96,6 +96,12 @@ action opens a default-Cancel dialog naming that target and its effects before
 any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
+
+**Switch to PodWin session** has the same label and accessible name in the
+flyout, on Networks, on Images, and in the Pull dialog. It opens one
+default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
+that closes and the PodWin session. The **Set up PodWin** card keeps a gutter
+beside its scroll bar so that the bar never covers the step's button.
 
 Status lines are announced through one helper, ``controls:LiveText.Announces``.
 A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
@@ -233,7 +239,7 @@ dialog-geometry journey (Down arrow moves to the next section; Tab moves into th
 text), which does not prove Narrator or theme rendering.
 An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, image pull
-confirmation, owned-session confirmation, container details, container logs,
+confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
 launch-at-sign-in confirmation):
 
