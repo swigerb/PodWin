@@ -86,6 +86,11 @@ public sealed record DiscoveryNotice(string Title, string Message, bool IsError,
     {
         if (error is RuntimePrerequisiteException prerequisite)
             return FromPrerequisites(strings, prerequisite.Report);
+        // A policy that turns off WSL containers stops the WSLc client itself, so this is where users meet it first.
+        var classified = WslcSdkFailures.Classify(error);
+        if (classified == WslcSdkFailure.ContainersBlockedByPolicy &&
+            WslcSdkFailureText.MessageKey(classified) is { } reasonKey)
+            return Notice(strings, "DiscoveryNoticeContainersBlockedTitle", reasonKey, isError: true, retry: true);
         var (title, message) = error switch
         {
             FileNotFoundException or DirectoryNotFoundException or Win32Exception { NativeErrorCode: 2 or 3 } =>

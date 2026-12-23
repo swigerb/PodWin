@@ -2531,6 +2531,11 @@ public sealed class LocalizationTests
             (new WslcCommandException(1, "x"), "RuntimeFailed"), (new IOException(), "Unknown")
         })
             Assert.Equal(N(stem, true, true), DiscoveryNotice.FromFailure(strings, error));
+        Assert.Equal(
+            new DiscoveryNotice(pseudo["DiscoveryNoticeContainersBlockedTitle"], pseudo["WslcFailureContainersBlocked"],
+                true, pseudo["DiscoveryNoticeRetry"]),
+            DiscoveryNotice.FromFailure(strings,
+                new WslcCommandException(1, "Error code: WSLC_E_CONTAINER_DISABLED")));
 
         var helpLabels = pseudo.Where(pair => pair.Key.StartsWith("DiscoveryHelp", StringComparison.Ordinal))
             .Select(pair => pair.Value).ToArray();

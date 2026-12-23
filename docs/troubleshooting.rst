@@ -80,9 +80,13 @@ elevate or start a session as part of these checks.
   CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
 * **The installed version of WSL is too old for this action:** Run ``wsl --update``
   in a terminal, then try again. PodWin never updates WSL for you.
-* **Your organization has turned off WSL containers, or does not allow images from
-  a registry:** A policy on this PC blocks the action. PodWin cannot change it. Ask
-  your administrator.
+* **WSL containers are turned off:** A Windows policy (``AllowWSLContainer``) turns
+  off WSL containers on this PC, so the WSLc client stops before it lists anything.
+  PodWin cannot change the policy. Ask your administrator, then choose **Retry
+  discovery**.
+* **Your organization does not allow images from a registry:** A policy on this PC
+  limits which registries WSLc may use, so an image pull from another registry stops
+  with this reason. Use an allowed registry or ask your administrator.
 * **No existing WSLc sessions:** Discovery succeeded but found none. Discovery
   cannot create one; **Create session** can, after you confirm its dialog. Review
   `Choose the intended runtime and session

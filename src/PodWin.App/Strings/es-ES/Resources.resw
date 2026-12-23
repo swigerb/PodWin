@@ -1378,6 +1378,9 @@
   <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve">
     <value>WSLc notificó un error de detección. Revise la guía de configuración oficial y vuelva a intentar la detección. Esto no significa que no haya sesiones.</value>
   </data>
+  <data name="DiscoveryNoticeContainersBlockedTitle" xml:space="preserve">
+    <value>Los contenedores de WSL están desactivados</value>
+  </data>
   <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve">
     <value>Se desconoce si WSLc está listo</value>
   </data>

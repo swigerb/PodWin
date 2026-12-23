@@ -63,6 +63,24 @@ public sealed class WslcSdkFailureTests
     }
 
     [Fact]
+    public void ACliFailureThatNamesThePolicyIsClassifiedLikeTheSdkCode()
+    {
+        var strings = LocalizationTests.English;
+        var cli = new WslcCommandException(1, "Error code: WSLC_E_CONTAINER_DISABLED");
+
+        Assert.Equal(WslcSdkFailure.ContainersBlockedByPolicy, WslcSdkFailures.Classify(cli));
+        Assert.Equal(WslcSdkFailure.ContainersBlockedByPolicy,
+            WslcSdkFailures.Classify(new InvalidOperationException("outer", cli)));
+        Assert.Equal(strings.GetString("WslcFailureContainersBlocked"),
+            OperationErrorBoundary.OperationFailureNotice(cli, strings).Message);
+
+        var unrelated = new WslcCommandException(1, "unrelated stderr");
+        Assert.Equal(WslcSdkFailure.None, WslcSdkFailures.Classify(unrelated));
+        Assert.Equal(strings.GetString("OperationFailedRuntime"),
+            OperationErrorBoundary.OperationFailureNotice(unrelated, strings).Message);
+    }
+
+    [Fact]
     public void OtherCodesKeepTheGeneralMessage()
     {
         var strings = LocalizationTests.English;

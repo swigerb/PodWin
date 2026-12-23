@@ -1378,6 +1378,9 @@
   <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve">
     <value>WSLc a signalé un échec de découverte. Consultez les instructions de configuration officielles et réessayez la découverte. Cela ne veut pas dire qu'il n'y a pas de sessions.</value>
   </data>
+  <data name="DiscoveryNoticeContainersBlockedTitle" xml:space="preserve">
+    <value>Les conteneurs WSL sont désactivés</value>
+  </data>
   <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve">
     <value>L'état de préparation de WSLc est inconnu</value>
   </data>

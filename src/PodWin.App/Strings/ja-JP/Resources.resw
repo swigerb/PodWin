@@ -1377,6 +1377,9 @@
   <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve">
     <value>WSLc から検出の失敗が報告されました。公式のセットアップ ガイドを確認し、検出を再試行してください。セッションが存在しないという意味ではありません。</value>
   </data>
+  <data name="DiscoveryNoticeContainersBlockedTitle" xml:space="preserve">
+    <value>WSL コンテナーが無効です</value>
+  </data>
   <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve">
     <value>WSLc を使用できるかどうかは不明です</value>
   </data>

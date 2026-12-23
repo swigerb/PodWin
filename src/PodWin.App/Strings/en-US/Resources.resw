@@ -487,6 +487,7 @@
   <data name="DiscoveryNoticeUnreadableMessage" xml:space="preserve"><value>WSLc returned an unreadable or unsupported discovery response. Review official setup guidance and retry discovery. No inventory result was applied.</value></data>
   <data name="DiscoveryNoticeRuntimeFailedTitle" xml:space="preserve"><value>WSLc discovery failed</value></data>
   <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve"><value>WSLc reported a discovery failure. Review official setup guidance and retry discovery. This does not mean there are no sessions.</value></data>
+  <data name="DiscoveryNoticeContainersBlockedTitle" xml:space="preserve"><value>WSL containers are turned off</value></data>
   <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve"><value>WSLc readiness is unknown</value></data>
   <data name="DiscoveryNoticeUnknownMessage" xml:space="preserve"><value>PodWin could not verify WSLc. Review official setup guidance and retry discovery. No inventory result was applied.</value></data>
   <data name="DiscoveryNoticeConfigurationDetail" xml:space="preserve"><value>{0} Review Microsoft WSLc setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>

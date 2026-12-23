@@ -1,6 +1,9 @@
 namespace PodWin.Core;
 
-/// <summary>WSLc SDK failures whose cause the user or their administrator can fix.</summary>
+/// <summary>
+/// WSLc failures whose cause the user or their administrator can fix. They come from the SDK's error codes or, for a
+/// failed CLI call, from the code name that the CLI prints.
+/// </summary>
 public enum WslcSdkFailure
 {
     None,
@@ -27,7 +30,13 @@ public static class WslcSdkFailures
     {
         for (Exception? current = failure; current is not null; current = current.InnerException)
         {
-            var known = Classify(current is ImagePullException pull ? pull.NativeHResult : current.HResult);
+            var known = current switch
+            {
+                WslcCommandException { FailureKind: WslcCommandFailureKind.ContainersBlockedByPolicy } =>
+                    WslcSdkFailure.ContainersBlockedByPolicy,
+                ImagePullException pull => Classify(pull.NativeHResult),
+                _ => Classify(current.HResult)
+            };
             if (known != WslcSdkFailure.None)
                 return known;
         }

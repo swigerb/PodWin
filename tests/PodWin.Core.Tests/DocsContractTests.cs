@@ -3185,6 +3185,19 @@ public sealed class DocsContractTests
         Assert.Contains("abb47e97b490c78ceefb931a824c52c3d0a47fb7", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TroubleshootingNamesTheNoticeThatAPolicyBlockShows()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+
+        Assert.Contains(
+            $"**{LocalizationTests.English.GetString("DiscoveryNoticeContainersBlockedTitle")}:** A Windows policy",
+            troubleshooting,
+            StringComparison.Ordinal);
+        Assert.Contains("choose **Retry discovery**", troubleshooting, StringComparison.Ordinal);
+        Assert.DoesNotContain("or does not allow images from a registry:", troubleshooting, StringComparison.Ordinal);
+    }
+
     private static string Read(params string[] relative) =>
         File.ReadAllText(Path.Combine([Root(), .. relative])).Replace("\r\n", "\n");
 

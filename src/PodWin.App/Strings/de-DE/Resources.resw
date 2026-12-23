@@ -1342,6 +1342,9 @@
   <data name="DiscoveryNoticeRuntimeFailedMessage" xml:space="preserve">
     <value>WSLc hat einen Fehler bei der Laufzeitermittlung gemeldet. Prüfen Sie die offizielle Einrichtungsanleitung, und wiederholen Sie die Ermittlung. Das bedeutet nicht, dass keine Sitzungen vorhanden sind.</value>
   </data>
+  <data name="DiscoveryNoticeContainersBlockedTitle" xml:space="preserve">
+    <value>WSL-Container sind deaktiviert</value>
+  </data>
   <data name="DiscoveryNoticeUnknownTitle" xml:space="preserve">
     <value>WSLc Bereitschaft ist unbekannt</value>
   </data>
