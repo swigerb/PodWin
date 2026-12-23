@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.UI.ViewManagement;
 using PodWin.Core;
@@ -14,6 +15,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private readonly UISettings uiSettings = new();
     private readonly InventoryRows rows;
     private CancellationTokenSource? activeRead;
+    private int interactions;
     public NetworksViewModel ViewModel { get; private set; } = null!;
     public NetworksPage()
     {
@@ -31,6 +33,9 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         rows = new(NetworksColumnHeaders, NetworksList, InventoryRowLayout.NetworksColumnsWidth,
             item => InventoryRowIdentity.For((NetworkListItem)item, pages.Strings));
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
+        // Whatever the person presses or clicks on this page chooses where focus goes.
+        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkInteraction), true);
+        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkInteraction), true);
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -140,14 +145,18 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 item.IsEnabled = ViewModel.CanDelete(row);
     }
 
+    private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;
+
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
             return;
         await Task.Yield();
+        var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
+        // The person may have gone elsewhere while the delete ran. Focus stays where they put it.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh();
+            NetworksOutcomeBar.FocusRefresh(() => interactions == before);
     }
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();

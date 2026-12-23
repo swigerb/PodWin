@@ -81,11 +81,12 @@ public sealed partial class OutcomeBar : UserControl
 
     /// <summary>
     /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
-    /// result out of view, and its button is the only next step.
+    /// result out of view, and its button is the only next step. Focus moves only while <paramref name="isStillWanted"/>
+    /// says that the person hasn't chosen another place since the operation began.
     /// </summary>
-    public void FocusRefresh() => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+    public void FocusRefresh(Func<bool> isStillWanted) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
     {
-        if (IsLoaded && RefreshButton is { Visibility: Visibility.Visible, IsEnabled: true })
+        if (IsLoaded && isStillWanted() && RefreshButton is { Visibility: Visibility.Visible, IsEnabled: true })
             RefreshButton.Focus(FocusState.Programmatic);
     });
 

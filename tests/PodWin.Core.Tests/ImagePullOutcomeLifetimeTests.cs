@@ -253,4 +253,28 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.Contains("args.Reason == InfoBarCloseReason.CloseButton", code, StringComparison.Ordinal);
         Assert.Contains("outcome?.Dismiss();", code, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void FocusMovesToRefreshInventoryOnlyIfNobodyChoseAnotherPlaceWhileTheDeleteRan()
+    {
+        var bar = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var page = SourceTree.Read(Path.Combine("src", "PodWin.App", "NetworksPage.xaml.cs")).ReplaceLineEndings("\n");
+        var focus = bar[bar.IndexOf("    public void FocusRefresh(", StringComparison.Ordinal)..];
+        focus = focus[..focus.IndexOf("\n    });\n", StringComparison.Ordinal)];
+
+        // The question is asked when focus would move, not when the delete ends: the callback is queued behind other work.
+        Assert.Contains("public void FocusRefresh(Func<bool> isStillWanted)", focus, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueuePriority.Low", focus, StringComparison.Ordinal);
+        Assert.True(focus.IndexOf("isStillWanted()", StringComparison.Ordinal) < focus.IndexOf("RefreshButton.Focus(", StringComparison.Ordinal));
+
+        // A press or a key on the page, handled or not, is the person choosing. It is counted from the start of the delete.
+        Assert.Contains("AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkInteraction), true);", page, StringComparison.Ordinal);
+        Assert.Contains("AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkInteraction), true);", page, StringComparison.Ordinal);
+        Assert.Contains("private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;", page, StringComparison.Ordinal);
+        var delete = page[page.IndexOf("private async void Delete_Click(", StringComparison.Ordinal)..];
+        delete = delete[..delete.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.True(delete.IndexOf("var before = interactions;", StringComparison.Ordinal) <
+            delete.IndexOf("await pages.DeleteNetworkAsync(", StringComparison.Ordinal));
+        Assert.Contains("NetworksOutcomeBar.FocusRefresh(() => interactions == before);", delete, StringComparison.Ordinal);
+    }
 }
