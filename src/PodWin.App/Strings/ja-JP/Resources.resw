@@ -6071,7 +6071,7 @@ ID: {1}
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>新しい一覧を許可</value></data>
   <data name="ConsentReadToEndHint" xml:space="preserve"><value>「{0}」を使うには、このテキストを最後までスクロールしてください。キャンセルはいつでも使えます。</value></data>
   <data name="ConsentReadToEndDone" xml:space="preserve"><value>テキストの最後まで到達しました。「{0}」を使えます。</value></data>
-  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。新しいサンドボックスは、下で許可した接続先にのみ接続できます。</value></data>
+  <data name="AgentSandboxSettingsDisclosureDestinations.Text" xml:space="preserve"><value>起動するたびに、[エージェント サンドボックス] (Ctrl+6) で MCP を有効にしてください。設定を保存しても、リスナーは起動せず、操作に同意したことにもなりません。PodWin は、新しいサンドボックスが、下で許可した接続先にのみ接続することを許可します。</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>ネットワークの接続先</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>ユーザーが許可</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>許可されていません</value></data>
@@ -6079,7 +6079,7 @@ ID: {1}
   <data name="AgentSandboxHostsNotAllowedNote" xml:space="preserve"><value>承認しても、許可されていないホストは追加されません。サンドボックスはそれらなしで起動します。</value></data>
   <data name="AgentSandboxHostRowName" xml:space="preserve"><value>{0}、{1}</value></data>
   <data name="AgentSandboxAuthorizeCreateNoteDestinations" xml:space="preserve"><value>作成すると、レジストリから新しい専用の WSLc セッションにこのイメージをプルし、コンテナーを 1 つ起動します。コンテナー自体にはネットワークがありません。{0}</value></data>
-  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、このサンドボックス内のプログラムは、上に表示された許可済みの接続先にだけ、ポート 443 の HTTPS でデータを送信できます。</value></data>
+  <data name="AgentSandboxAuthorizeCreateNetworkNoteDestinations" xml:space="preserve"><value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、PodWin は、このサンドボックス内のプログラムが、上に表示された許可済みの接続先に、ポート 443 の HTTPS でデータを送信することを許可します。ほかの接続先は許可しません。</value></data>
   <data name="AgentSandboxesCapabilityDestinations" xml:space="preserve"><value>コマンドは、専用の WSLc セッションのコンテナー内で実行されます。使用する SDK の固定バージョンでは、トークン使用量の計測とディスク領域の解放は利用できません。分離は独立した検証を受けていません。分離の安全性は保証せず、解放したバイト数も示しません。</value></data>
   <data name="AgentSandboxNetworkOff" xml:space="preserve"><value>ネットワーク: オフ</value></data>
   <data name="AgentSandboxNetworkUnknown" xml:space="preserve"><value>ネットワーク: 不明</value></data>

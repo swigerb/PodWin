@@ -53,7 +53,7 @@ public sealed class SandboxDestinationRequestTests
             content.ReadToEndHint);
         Assert.Equal("You reached the end of the text. Create sandbox is now available.", content.ReadToEndDone);
         Assert.Contains(
-            "programs in this sandbox can send data to the allowed destinations above, over HTTPS on port 443, and nowhere else.",
+            "PodWin lets programs in this sandbox send data to the allowed destinations above, over HTTPS on port 443. PodWin allows no other destination.",
             content.Explanation, StringComparison.Ordinal);
         Assert.Contains("This is an agent request, not user consent.", content.Explanation, StringComparison.Ordinal);
     }
