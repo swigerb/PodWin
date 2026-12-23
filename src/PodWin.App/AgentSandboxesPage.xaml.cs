@@ -37,6 +37,8 @@ public sealed partial class AgentSandboxesPage : Page
         {
             retained.AttachConfirmation(new RetainedStorageConfirmation(this));
             retained.OperationEnded += RetainedStorage_OperationEnded;
+            retained.SelectionEnded += RetainedStorage_SelectionEnded;
+            retained.PropertyChanged += RetainedStorage_PropertyChanged;
         }
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
@@ -165,6 +167,57 @@ public sealed partial class AgentSandboxesPage : Page
         ViewModel.RetainedStorage?.CopyPath(item, WindowsClipboardWriter.Instance);
     }
 
+    // Ticking a box runs the checks of the removal first. A sandbox that fails one is left unticked, with the reason.
+    private async void RetainedSelect_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not CheckBox { Tag: RetainedSandboxStorageItemViewModel item } box)
+            return;
+        await item.RequestSelectionAsync(box.IsChecked == true);
+    }
+
+    // While a removal of several sandboxes runs, Remove selected is off. Its Cancel takes the focus, so that a person who
+    // started it by keyboard stays in the section and can stop it.
+    private void RetainedStorage_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(RetainedSandboxStorageViewModel.IsBatchRunning) ||
+            ViewModel.RetainedStorage is not { IsBatchRunning: true })
+            return;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (IsLoaded)
+                FocusRestorer.Restore(retainedFocus, RetainedStorageBatchCancel);
+        });
+    }
+
+    // A check that turns the check boxes off ends: the focus goes back to the box that was ticked, or to Select all.
+    private void RetainedStorage_SelectionEnded(Guid id)
+    {
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (!IsLoaded)
+                return;
+            RetainedStorageList.UpdateLayout();
+            var box = id == Guid.Empty ? null : FindCheckBox(
+                RetainedStorageList, RetainedSandboxStorageItemViewModel.SelectAutomationId(id));
+            Control target = box is not null && box.IsEnabled && box.Visibility == Visibility.Visible
+                ? box : RetainedStorageSelectAll;
+            FocusRestorer.Restore(retainedFocus, target);
+        });
+    }
+
+    private static CheckBox? FindCheckBox(DependencyObject parent, string automationId)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is CheckBox box && AutomationProperties.GetAutomationId(box) == automationId)
+                return box;
+            if (FindCheckBox(child, automationId) is { } descendant)
+                return descendant;
+        }
+        return null;
+    }
+
     private void LogsButton_Loaded(object sender, RoutedEventArgs args)
     {
         if (sender is Button button)
@@ -283,6 +336,8 @@ public sealed partial class AgentSandboxesPage : Page
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.OperationEnded -= RetainedStorage_OperationEnded;
+            retained.SelectionEnded -= RetainedStorage_SelectionEnded;
+            retained.PropertyChanged -= RetainedStorage_PropertyChanged;
             retained.AttachConfirmation(null);
         }
         ViewModel.Deactivate();

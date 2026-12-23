@@ -39,6 +39,11 @@
                                AutomationProperties.AutomationId="EnvironmentStorageProgress" />
                 </StackPanel>
             </controls:WrapRow>
+            <TextBlock Text="{x:Bind ViewModel.WaitingText}"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap"
+                       Visibility="{x:Bind ViewModel.IsWaitingForOther, Mode=OneWay}"
+                       AutomationProperties.AutomationId="EnvironmentStorageWaiting" />
             <controls:OutcomeBar x:Name="StorageOutcomeBar" OutcomeId="EnvironmentStorageOutcome" />
             <TextBlock Text="{x:Bind ViewModel.NotMeasuredText}"
                        Style="{StaticResource PodWinUnknownValueStyle}"

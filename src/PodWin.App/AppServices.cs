@@ -176,6 +176,7 @@ internal static partial class AppServices
         }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
+        services.AddSingleton<StorageOperationGate>();
         services.AddSingleton<StorageInsightsService>();
         services.AddSingleton<StorageInsightsViewModel>();
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
