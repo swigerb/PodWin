@@ -178,12 +178,25 @@ public sealed class ShellAccessibilityTests
             compact);
         Assert.DoesNotContain("ConfirmOwnedSessionActionAsync", compact);
         // The only answer-yes-at-once confirm is the switch's, and it runs only after the one review was accepted:
-        // SessionSwitchFlow calls PrepareAsync after ReviewAsync returns true, and Cancel never reaches it.
-        Assert.Equal(1, Regex.Count(compact, Regex.Escape("Task.FromResult(true)")));
+        // SessionSwitchFlow calls PrepareAsync after ReviewAsync returns true, and Cancel never reaches it. It lives in
+        // SessionSwitchPreparation, and only that port of the presenter calls it.
+        Assert.Equal(0, Regex.Count(compact, Regex.Escape("Task.FromResult(true)")));
+        Assert.DoesNotContain("PrepareSwitchTargetAsync", compact);
+        var preparation = Regex.Replace(SourceTree.Read(@"src\PodWin.App\Shell\SessionSwitchPreparation.cs"), @"\s+", "");
+        Assert.Equal(1, Regex.Count(preparation, Regex.Escape("Task.FromResult(true)")));
         Assert.Contains(
             "staticTask<bool>Reviewed(SessionLaunchConfirmationconfirmation,CancellationTokentoken)=>Task.FromResult(true);",
-            compact);
-        Assert.Contains("privateasyncTask<RuntimeSession>PrepareSwitchTargetAsync(", compact);
+            preparation);
+        Assert.Contains("publicasyncTask<RuntimeSession>PrepareAsync(SessionSwitchReviewreview,", preparation);
+        var appRoot = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var users = Directory.EnumerateFiles(appRoot, "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Contains(@"\obj\", StringComparison.Ordinal) &&
+                !file.Contains(@"\bin\", StringComparison.Ordinal))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\bSessionSwitchPreparation\b"))
+            .Select(file => Path.GetRelativePath(appRoot, file))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal([@"Shell\SessionFlyoutPresenter.cs", @"Shell\SessionSwitchPreparation.cs"], users);
     }
 
     [Fact]

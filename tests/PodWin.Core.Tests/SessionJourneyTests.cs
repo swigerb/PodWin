@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using PodWin.App;
+using PodWin.App.Shell;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -277,6 +278,39 @@ public sealed class SessionJourneyTests
         Assert.Equal(row.Path, seen);
     }
 
+    // The review showed settings, and those run. Another PodWin replaces the kept folder while the person reads the review,
+    // so the folder has other settings by the time PodWin prepares the session. A preparation that read the folder again
+    // would reopen the session under settings that nobody reviewed. The real preparation reopens only what was reviewed,
+    // which the folder no longer has: it refuses, nothing starts, and the connection stays open.
+    [Fact]
+    public async Task AKeptFolderThatChangesWhileTheReviewIsOpenIsNeverReopenedUnderSettingsNobodyReviewed()
+    {
+        await using var pc = await Pc.OpenAsync(Before.Kept, external: true);
+        var other = new SessionCreationRequest(request.Name, request.CpuCount + 2, request.MemorySizeInMB * 2);
+
+        var result = await pc.SwitchAsync(whileReviewing: () => pc.ReplaceTheKeptFolder(other));
+
+        Assert.Equal(SessionSwitchOutcome.FailedBeforeClose, result.Outcome);
+        Assert.IsType<SessionSwitchPrepareException>(result.Failure);
+        Assert.Equal("external", pc.Connection);
+        Assert.Equal(0, pc.World.Starts);
+        Assert.Empty(pc.World.Created);
+    }
+
+    // A session that the switch creates has the settings that the person chose, which are the ones that the review showed.
+    [Fact]
+    public async Task ASessionThatTheSwitchCreatesHasExactlyTheSettingsThatThePersonChoseAndTheReviewShowed()
+    {
+        await using var pc = await Pc.OpenAsync(Before.Fresh, external: true);
+        var chosen = new SessionCreationRequest(request.Name, 3, 3072);
+
+        var result = await pc.SwitchAsync(settingsToChoose: chosen);
+
+        Assert.Equal(SessionSwitchOutcome.Switched, result.Outcome);
+        Assert.Equal(chosen, Assert.Single(pc.World.Created));
+        Assert.Equal("podwin", pc.Connection);
+    }
+
     // A screen reader says each text of the card. Each button that a text names must be one that the card or the flyout
     // offers right then, or the text sends the person to a button that isn't there. A state that offers nothing says what
     // to do in words, such as "Restart PodWin, then choose Reconnect", and names buttons that come after the restart.
@@ -408,6 +442,15 @@ public sealed class SessionJourneyTests
             using var lease = Storage.CreateNew(request);
             if (ready)
                 lease.MarkReady(new RuntimeSession(keptId, request.Name));
+        }
+
+        // The kept folder is replaced by one that has other settings, as when another PodWin made it while the person
+        // read a review.
+        public void ReplaceTheKeptFolder(SessionCreationRequest settings)
+        {
+            Directory.Delete(Root, recursive: true);
+            using var lease = Storage.CreateNew(settings);
+            lease.MarkReady(new RuntimeSession(keptId, settings.Name));
         }
 
         public Task StartAsync(Way way) => way switch
@@ -669,16 +712,20 @@ public sealed class SessionJourneyTests
         }
 
         // Switch to PodWin session (SessionFlyoutPresenter.SwitchToPodWinSessionAsync).
-        public async Task SwitchAsync()
+        public async Task<SessionSwitchResult> SwitchAsync(
+            SessionCreationRequest? settingsToChoose = null, Action? whileReviewing = null)
         {
             Moves.Add("switch");
-            var result = await SessionSwitchFlow.RunAsync(new SwitchPorts(this), CancellationToken.None);
+            var result = await SessionSwitchFlow.RunAsync(
+                new SwitchPorts(this, settingsToChoose, whileReviewing), CancellationToken.None);
             if (Flow.SetupStep == SessionSetupStep.Reading)
                 Flow.EndReadingLists(failed: result.Outcome == SessionSwitchOutcome.FailedAfterClose);
             Probe();
+            return result;
         }
 
-        private sealed class SwitchPorts(Pc pc) : ISessionSwitchPorts
+        private sealed class SwitchPorts(
+            Pc pc, SessionCreationRequest? settingsToChoose = null, Action? whileReviewing = null) : ISessionSwitchPorts
         {
             public RuntimeSession? Connection => pc.Connection == "external" ? externalSession : null;
 
@@ -687,7 +734,7 @@ public sealed class SessionJourneyTests
             public string? WhyCreateIsRefused() => null;
 
             public Task<SessionCreationRequest?> ChooseSettingsAsync(CancellationToken cancellationToken) =>
-                Task.FromResult<SessionCreationRequest?>(request);
+                Task.FromResult<SessionCreationRequest?>(settingsToChoose ?? request);
 
             public SessionSwitchReview Describe(SessionSwitchPlan plan, RuntimeSession connection, SessionCreationRequest? chosen) =>
                 SessionSwitchRules.Review(
@@ -695,35 +742,17 @@ public sealed class SessionJourneyTests
                     plan == SessionSwitchPlan.Reopen ? pc.Storage.ReadRetainedSessionRequest() ?? request : null,
                     pc.Flow.Target);
 
-            public Task<bool> ReviewAsync(SessionSwitchReview review, CancellationToken cancellationToken) =>
-                Task.FromResult(true);
-
-            // SessionFlyoutPresenter.PrepareSwitchTargetAsync.
-            public async Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken)
+            // The person reads the review. Whatever changes meanwhile happens here.
+            public Task<bool> ReviewAsync(SessionSwitchReview review, CancellationToken cancellationToken)
             {
-                switch (review.Plan)
-                {
-                    case SessionSwitchPlan.Create:
-                        pc.Flow.AuthorizeConsolidatedConnect();
-                        var created = await pc.Flow.CreateAsync(review.Settings!, Accept, cancellationToken);
-                        await OwnedSessionCreateCompletionPolicy.CompleteAsync(
-                            created, false, () => Task.FromResult(true), () => Task.CompletedTask, () => { },
-                            cancellationToken);
-                        break;
-                    case SessionSwitchPlan.Reopen:
-                        pc.Flow.AuthorizeConsolidatedConnect();
-                        await pc.Flow.ReconnectAsync(review.Settings!, Accept, cancellationToken);
-                        break;
-                    case SessionSwitchPlan.Check:
-                        pc.Flow.AuthorizeConsolidatedConnect();
-                        await pc.Flow.ObserveAsync(Accept, cancellationToken);
-                        break;
-                }
-                return SessionSwitchRules.ProvenTarget(
-                        review, pc.Flow.Target, pc.Flow.State,
-                        pc.Flow.FlowState is SessionLaunchFlowState.ReadyForObservation or SessionLaunchFlowState.Running)
-                    ?? throw new SessionSwitchPrepareException(pc.Flow.StatusText);
+                whileReviewing?.Invoke();
+                return Task.FromResult(true);
             }
+
+            // The real preparation of the shell: SessionFlyoutPresenter hands the review to this very class.
+            public Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken) =>
+                new SessionSwitchPreparation(pc.Flow, (_, _) => Task.FromResult(true))
+                    .PrepareAsync(review, cancellationToken);
 
             public void CloseConnection(RuntimeSession connection) => pc.Connection = "none";
 
@@ -797,6 +826,10 @@ public sealed class SessionJourneyTests
         public bool ListsFail { get; set; }
         public bool SessionStops { get; set; }
 
+        // The settings of every owner that PodWin made, and how many of them started a session.
+        public List<SessionCreationRequest> Created { get; } = [];
+        public int Starts { get; private set; }
+
         public void AnotherProgramKeepsOpen(RuntimeSession session)
         {
             listed.Add(session);
@@ -831,8 +864,13 @@ public sealed class SessionJourneyTests
             return Task.FromResult(new CommandResult(1, "", "not allowed in a test"));
         }
 
-        public ISessionOwner Create(SessionCreationRequest creation, string storagePath) =>
-            OwnerCreationFails ? throw new IOException("no owner") : new Owner(this, creation.Name);
+        public ISessionOwner Create(SessionCreationRequest creation, string storagePath)
+        {
+            if (OwnerCreationFails)
+                throw new IOException("no owner");
+            Created.Add(creation);
+            return new Owner(this, creation.Name);
+        }
 
         // WSLc keeps the session that another program holds, and lists a new one for a session that it starts.
         private void Register(string name)
@@ -854,6 +892,7 @@ public sealed class SessionJourneyTests
 
             public void Start()
             {
+                world.Starts++;
                 if (world.StartFails is { } failure)
 #pragma warning disable CA2201 // The WinRT projection raises COMException for a failed HRESULT.
                     throw new COMException("start failed", failure);

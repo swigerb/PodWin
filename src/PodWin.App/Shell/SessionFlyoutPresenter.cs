@@ -93,6 +93,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     private readonly OwnedSessionRequestDefaults requestDefaults;
     private readonly SettingsViewModel settings;
     private readonly SessionFlyoutCallbacks callbacks;
+    private readonly SessionSwitchPreparation switchPreparation;
     private readonly double primaryRowSpacing;
     private readonly RetainedSessionProbeCoordinator retainedSessionProbeCoordinator;
     private bool isSelectingSession;
@@ -132,6 +133,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         this.requestDefaults = requestDefaults;
         this.settings = settings;
         this.callbacks = callbacks;
+        switchPreparation = new(sessionFlow, (request, token) => settings.SetOwnedSessionAsync(request, token));
         primaryRowSpacing = parts.PrimaryActions.RowSpacing;
         retainedSessionProbeCoordinator = new(
             token => Task.Run(() =>
@@ -486,7 +488,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         {
             // From here on the person has agreed, and the pages that need the PodWin session wait for the result.
             presenter.callbacks.SwitchingChanged(true);
-            return presenter.PrepareSwitchTargetAsync(review, cancellationToken);
+            // Exactly the reviewed settings run: the preparation gets the review and reads nothing again.
+            return presenter.switchPreparation.PrepareAsync(review, cancellationToken);
         }
 
         public void CloseConnection(RuntimeSession connection)
@@ -503,44 +506,6 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             presenter.sessionFlow.ConsentedConnectionCompleted(target);
             presenter.SelectConnectedSession(target);
         }
-    }
-
-    // The review already covered the exact session and its settings, so the flow's own dialogs answer yes at once, and
-    // the settings are exactly the ones that the review showed. The flow still proves that the session runs, and that it
-    // is the session that the review named, before the current connection closes.
-    private async Task<RuntimeSession> PrepareSwitchTargetAsync(
-        SessionSwitchReview review, CancellationToken cancellationToken)
-    {
-        static Task<bool> Reviewed(SessionLaunchConfirmation confirmation, CancellationToken token) =>
-            Task.FromResult(true);
-
-        switch (review.Plan)
-        {
-            case SessionSwitchPlan.Create:
-                var request = review.Settings ?? throw new InvalidOperationException();
-                if (sessionFlow.RefuseUnqualifiedCreate() is not null)
-                    throw new SessionSwitchPrepareException(sessionFlow.StatusText);
-                sessionFlow.AuthorizeConsolidatedConnect();
-                var created = await sessionFlow.CreateAsync(request, Reviewed, cancellationToken);
-                await OwnedSessionCreateCompletionPolicy.CompleteAsync(
-                    created, false, () => settings.SetOwnedSessionAsync(request, cancellationToken),
-                    () => Task.CompletedTask, () => { }, cancellationToken);
-                break;
-            case SessionSwitchPlan.Reopen:
-                sessionFlow.AuthorizeConsolidatedConnect();
-                await sessionFlow.ReconnectAsync(
-                    review.Settings ?? throw new InvalidOperationException(), Reviewed, cancellationToken);
-                break;
-            case SessionSwitchPlan.Check:
-                sessionFlow.AuthorizeConsolidatedConnect();
-                await sessionFlow.ObserveAsync(Reviewed, cancellationToken);
-                break;
-        }
-
-        return SessionSwitchRules.ProvenTarget(
-                review, sessionFlow.Target, sessionFlow.State,
-                sessionFlow.FlowState is SessionLaunchFlowState.ReadyForObservation or SessionLaunchFlowState.Running)
-            ?? throw new SessionSwitchPrepareException(sessionFlow.StatusText);
     }
 
     private async void TerminateOwnedSession_Click(object sender, RoutedEventArgs e) =>

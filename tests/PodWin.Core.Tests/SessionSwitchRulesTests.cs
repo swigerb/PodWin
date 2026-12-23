@@ -355,6 +355,32 @@ public sealed class SessionSwitchRulesTests
         Assert.Matches(@"GetString\(""ShellBusyMessage""\)\);\s*Notice\.IsOpen = true;", raw);
     }
 
+    // The review showed these settings, so these run: not the ones that the kept record or the settings say by the time
+    // the person has agreed. SessionJourneyTests run the real preparation over real storage. This pins what it can't:
+    // the preparation has nothing to read the settings from, and the presenter hands it the review as it is.
+    [Fact]
+    public void ThePreparationRunsTheReviewedSettingsAndHasNothingToReadThemFromAgain()
+    {
+        var preparation = SourceTree.ReadCode(@"src\PodWin.App\Shell\SessionSwitchPreparation.cs");
+        var presenter = SourceTree.ReadCode(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs");
+
+        Assert.Matches(@"var request = review\.Settings \?\? throw new InvalidOperationException\(\);", preparation);
+        Assert.Matches(@"sessionFlow\.CreateAsync\(request, Reviewed, cancellationToken\)", preparation);
+        Assert.Matches(
+            @"sessionFlow\.ReconnectAsync\(\s*review\.Settings \?\? throw new InvalidOperationException\(\), Reviewed, " +
+            @"cancellationToken\)", preparation);
+        Assert.DoesNotMatch(
+            @"ISessionStorage|RetainedSessionRequestResolver|SettingsViewModel|CurrentOwnedSession|" +
+            @"ReadRetainedSessionRequest|LegacyRequest", preparation);
+
+        var port = presenter[presenter.IndexOf("public Task<RuntimeSession> PrepareAsync(", StringComparison.Ordinal)..];
+        Assert.Matches(@"return presenter\.switchPreparation\.PrepareAsync\(review, cancellationToken\);", port);
+        Assert.Matches(
+            @"switchPreparation = new\(sessionFlow, \(request, token\) => settings\.SetOwnedSessionAsync\(request, token\)\);",
+            presenter);
+        Assert.DoesNotContain("PrepareSwitchTargetAsync", presenter, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheSwitchTellsEveryPageToWaitFromTheAcceptedReviewUntilItEndsWhateverWayItEnds()
     {
@@ -363,7 +389,7 @@ public sealed class SessionSwitchRulesTests
 
         var prepare = presenter.IndexOf("public Task<RuntimeSession> PrepareAsync(", StringComparison.Ordinal);
         var begins = presenter.IndexOf("presenter.callbacks.SwitchingChanged(true);", prepare, StringComparison.Ordinal);
-        var preparing = presenter.IndexOf("presenter.PrepareSwitchTargetAsync(", prepare, StringComparison.Ordinal);
+        var preparing = presenter.IndexOf("presenter.switchPreparation.PrepareAsync(", prepare, StringComparison.Ordinal);
         Assert.True(prepare >= 0 && begins > prepare && preparing > begins,
             "The pages wait from the moment that the review was accepted, before anything runs.");
         var run = presenter.IndexOf("result = await SessionSwitchFlow.RunAsync(", StringComparison.Ordinal);
