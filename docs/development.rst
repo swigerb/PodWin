@@ -60,8 +60,10 @@ when unknown; the evaluator performs no probes or SDK compatibility negotiation.
 This allowlist does not replace the SDK's runtime negotiation or prove runtime health.
 JSON stats/events use CLI; GPU, VHD volumes, environment creation,
 pull, container create/start/stop/delete, and non-TTY process APIs use the SDK owner.
-Restart policies, HostLoopback, SDK network inventory, SDK TTY, and the unimplemented
-external Terminal integration are unavailable; there is no route substitution.
+Restart policies, HostLoopback, SDK network inventory, and SDK TTY are unavailable; there is
+no route substitution. External Terminal (Open shell) uses the CLI route when the WSLc client and
+the installed runtime are both 3.1.0 or later (``ShellQualification``); a newer version never
+turns it off.
 Windows build 22621 is the Direct app and code-policy floor, not a verified SDK
 minimum. The Store manifest requires Windows 11 24H2 (build 26100). Store
 packaged SDK activation and PodWin-owned sessions are qualified on Windows 11
@@ -344,6 +346,22 @@ and rejects ``-Maximize``.
 It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volumes``.
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
+
+``-ContainerShell`` launches ``--native-smoke-container-shell`` (NativeSmoke build only). The
+fake runtime reports WSLc 3.1.0 with a running, a stopped and a stopping container, and
+``NativeSmokeShellLauncher`` stands in for Windows Terminal and ``wslc``: it starts no process,
+and the shell that the review picks selects the outcome (``/bin/bash`` is not found,
+``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
+``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
+until the window closes). In the
+connected PodWin session the scenario checks the row menu (its access key on a running container,
+the reason on an exited one), the review (exact session, container, full ID and user, the shell
+choice, Cancel as the default, and a path that can't be used), Esc and Cancel with no launch and
+the focus back on the row, a shell that is not found, a container that stopped after the list was
+read, a shell that opens with its status line, Windows Terminal that goes missing, and the
+question on closing PodWin while a shell is open. It runs alone, rejects ``-UnknownArchitecture``,
+``-RightToLeft`` and ``-Language``, and is the scenario for ``-ExpectTextScale 2`` and
+``-ExpectHighContrast``.
 
 Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete) and ``-OwnedSession`` (network Delete). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
@@ -1160,6 +1178,43 @@ Delete requires the exact target name to be confirmed and WSLc CLI
 3.0.3 or later (the supported floor). Network creation and pruning
 remain unavailable. A connected read supplies fresh attachment evidence immediately
 before the Delete plan is executed.
+
+Open shell
+~~~~~~~~~~
+
+Open shell starts a shell in Windows Terminal for one running container. Three layers
+share the work:
+
+* ``PodWin.Core.Shells`` holds the token, the pipe, the identity checks of both ends, the typed
+  messages, the argument builders for ``wslc`` and ``wt.exe``, the launcher that finds Windows
+  Terminal through its package, and ``ShellLaunchCoordinator``, which runs one launch and
+  always reports one end state. The broker is a mode of the packaged MCP program
+  (``podwin-mcp.exe --shell-broker <token>``), because MakeAppx accepts one execution alias per
+  application.
+* ``PodWin.Presentation`` holds ``OpenShellList`` (the open and pending shells, names and a state
+  only), ``OpenShellText`` (every sentence of the feature, in one place),
+  ``ContainersViewModel.Shell.cs`` (when the action is offered, the review, the checks after it
+  and the launch) and ``ShellLaunchDiagnostics``. It uses only the pure Core types, and a
+  source test enforces that.
+* ``PodWin.App`` holds the row and Details items, ``ShellReviewDialog`` and
+  ``ContainerShells\WindowsContainerShellLauncher``, the only app code that uses the Windows
+  implementations. The NativeSmoke configuration leaves that folder out and compiles
+  ``NativeSmokeShellLauncher`` instead, so the interface-test build can't start a terminal.
+
+Where the action is shown is a separate switch from the capability, like Load:
+``ShellQualification.IsHostQualified`` lists the architectures that the owner proved on real
+hardware. The list is empty, so the action is hidden in production. Add a row only with the
+owner's result for that architecture. A Direct build never qualifies.
+
+The page gives one reason, in one fixed order: not offered, list not current, not the PodWin
+session, managed by Agent Sandboxes, not running, WSLc version, another capability, and then what
+Windows needs (the shell helper, its alias, Windows Terminal and its alias). After the review the
+same checks run again. Just before the request goes out, the launch's guard reads the container
+again by its full ID on the same connection and requires it running with the reviewed user. The
+launch is not an operation in the page's gate, so other actions stay available. Its result comes
+back through the page's banner, and only while PodWin is still connected to the session of the
+shell. A pending shell counts as open in every question that asks about shells. Every end state
+removes the shell from the list.
 
 Navigation, keyboard, and localization
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

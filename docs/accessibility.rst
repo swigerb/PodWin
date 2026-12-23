@@ -57,7 +57,8 @@ on the card. Two sandboxes that share a visible prefix therefore still get
 distinct IDs.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
-``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
+``ContainerCopyIdAction_``, ``ContainerLogsAction_``, ``ContainerShellAction_`` and
+``ContainerShellReason_`` prefixes followed by the
 full container ID, not the 12-character short ID shown in the row, so two
 containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
@@ -90,6 +91,18 @@ notice is shown, and the title bar only when neither the card nor a notice does.
 also when nothing changed, and the card announces that report again for each
 press. The card keeps a gutter beside its scroll bar so that the
 bar never covers the step's button.
+
+**Open shell…** (H) is in each container row's **More** menu and in the **Actions** menu of
+**Container details**. When it can't be used, the item is off, its help text and a visible line
+under it give the reason, and the line has its own AutomationId. The review
+(``ContainerShellReviewDialog``) is a default-Cancel dialog, so the focus starts on **Cancel**.
+The choice of shell is a radio group with a labeled path field. A path that can't be used shows
+its reason beside the field, linked to it as its description, and **Open shell** stays off until
+the path is valid. When the review closes, the focus returns to where it came from, or to the
+row if that is gone. **Opening shell…** is a polite status line on Containers, announced once when
+the shell starts; no dialog blocks while a shell opens, and the result uses the page's result
+banner. Verify the menu, the review, the status line and the banner in the native app at 200
+percent text scaling and in high contrast, and with Narrator.
 
 Contributor review checklist
 ----------------------------
@@ -146,7 +159,7 @@ An authorized owner records, for
 each dialog (user guide, command palette, connect confirmation, image pull
 confirmation, PodWin session confirmation, container details, container logs,
 image details, network read confirmation, agent sandbox consent,
-launch-at-sign-in confirmation):
+launch-at-sign-in confirmation, Open shell review):
 
 * no clipped title, body, or buttons at 100 percent and 200 percent text scale;
 * no clipped or unreachable controls at the 900 by 640 minimum window;

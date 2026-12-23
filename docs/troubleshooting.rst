@@ -262,6 +262,57 @@ session that PodWin didn't create doesn't enable them.
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+Open shell
+----------
+
+**Open shell…** is in the **More** menu of a running container and in the **Actions** menu of
+**Container details**. When PodWin can't open a shell, the item is off and the line under it
+says why:
+
+* **Open shell needs the connected PodWin session.** Choose **Switch to PodWin session**.
+  PodWin opens shells only in the session that it holds.
+* **Open shell isn't available for containers that Agent Sandboxes manage.** Agent Sandboxes
+  own those containers.
+* **Open shell needs a running container.** Start the container and refresh the list.
+* **Open shell needs WSLc client and runtime 3.1.0 or later.** Update WSLc. A newer version is
+  never a problem.
+* **Windows Terminal isn't installed. Get it from the Microsoft Store.** and **Turn on the
+  wt.exe app execution alias in Windows Settings.** Install Windows Terminal, or turn on its
+  alias in **Settings > Apps > Advanced app settings > App execution aliases**.
+* **Turn on the podwin-mcp.exe app execution alias in Windows Settings.** PodWin starts its
+  shell helper through the same alias that MCP clients use. Turn it on again there.
+* **PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.** means the
+  packaged program isn't where PodWin expects it.
+
+The result of a shell appears as a banner on **Containers**. It says only what PodWin saw:
+
+* **Shell opened for** *name*: the program in the container runs. PodWin can't see that Windows
+  Terminal shows it.
+* **The shell for** *name* **ended or was detached**: the shell ended, or you detached from it.
+  Programs started in it may keep running.
+* **The shell didn't start**: the terminal window shows why. **This image may not have**
+  the shell that you chose means that the program wasn't found. **The container isn't
+  running.** appears only after PodWin read that this is so.
+* **PodWin lost contact with the shell window for** *name*: the connection to the window broke,
+  or PodWin stopped following it. The shell and programs started in it may keep running.
+  Check the terminal window.
+* **The shell wasn't opened**: nothing was started in the container. The detail says whether
+  Windows Terminal didn't open the shell within 30 seconds or couldn't be started (it may be
+  blocked or removed), whether the container or the connection changed since the review, whether
+  PodWin couldn't confirm within 15 seconds that it hadn't, or whether PodWin and the terminal
+  window don't have the same rights. In that last case, check whether one of them runs as
+  administrator. PodWin doesn't say which one, because it can't tell.
+
+PodWin doesn't start a second try, another console, or an elevated process. If a terminal window
+says **This shell has ended. Open a new one from PodWin.**, press Enter to close it. Each
+confirmation opens exactly one shell, so restarting that window never starts another.
+
+``diagnostics.log`` gets one event for each way that a shell launch ends: ``ShellOpened``,
+``ShellEnded``, ``ShellNotFound``, ``ShellStartFailed``, ``ShellConnectionLost``, ``ShellNoBroker``,
+``ShellTerminalNotStarted``, ``ShellElevationDiffers``, ``ShellRefused``, ``ShellDeclined``,
+``ShellCancelled``, ``ShellAbandoned``, and ``ShellUnavailable``. The number is the reason code
+of the launch, not a Windows error, and no name, path, command, input or output is written.
+
 Closing PodWin
 --------------
 
@@ -283,6 +334,14 @@ workloads in the background is not guaranteed. Reconnect re-registers a retained
 disk.
 Without an owner or owner operation in flight, close proceeds without a
 release dialog.
+
+When a shell from **Open shell…** is open or still opening, PodWin asks before it closes,
+whatever else it holds. The question says that the session keeps running until the shell ends,
+and that the session and all its containers stop then. **Keep PodWin open** is the default.
+With no session of its own to release, PodWin asks only this question. Ending the PodWin
+session, switching to another session, and stopping, restarting or deleting the container
+already ask first; with a shell open, each question also says what happens to the shell.
+Disconnecting asks only while a shell is open.
 
 If the close confirmation cannot be shown because another dialog is open or
 the window's Xaml root is unavailable, PodWin shows **Shutdown incomplete**:

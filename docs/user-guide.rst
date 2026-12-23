@@ -335,7 +335,8 @@ health.
   Overview shows structured details, and Inspect shows a redacted inspect view.
   Environment values stay hidden until you reveal them, and closing the dialog discards
   the inspect data. The ellipsis (**More**) button offers **Copy full container ID** and
-  **View container logs**.
+  **View container logs**. For a running container in your PodWin session, it also offers
+  **Open shell…** when PodWin can open one; see `Open a shell`_.
 * Select one row to open the selection inspector with **Logs**, **Inspect**, and structured
   ID, Image, State, and Ports rows. Use the × button to clear the selection. Select multiple
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
@@ -571,6 +572,54 @@ action exports only the lines currently displayed. **Copy** places that text on
 the Windows clipboard. **Save** opens a file picker and writes a text file only
 to the location you choose. Canceling the picker writes nothing.
 
+Open a shell
+------------
+
+**Open shell…** starts a shell in Windows Terminal for one running container. It is in the
+container's **More** menu and in the **Actions** menu of **Container details**; its access key
+is **H**. PodWin offers it only for a running container in your PodWin session, with the WSLc
+client and runtime at 3.1.0 or later and Windows Terminal installed, and only on a Microsoft
+Store build that has been proven on this kind of PC. A newer WSLc never turns it off. When
+PodWin can't open a shell, the item is off and the line under it says why.
+
+The review names the session, the container, its full ID and the user that the shell runs as.
+Choose **/bin/sh** (the default), **/bin/bash**, or a path of your own that starts with ``/``.
+**Cancel** is the default button, and each shell needs its own confirmation. Nothing starts
+until you choose **Open shell**. Just before PodWin sends the request, it reads the container
+again. If the container or the connection changed since the review, PodWin opens nothing and
+says so.
+
+A shell can read and change data in the container, including secrets that the container holds,
+and data in Windows folders that are mounted in it. Windows Terminal may keep its own history.
+PodWin doesn't record what you type or see, and writes no command, input or output to its logs.
+
+What happens when the shell ends, or when you close its window:
+
+* The container keeps running. Programs that you started in the shell may keep running too, and
+  PodWin can't end them. Stop the container if you want them to end.
+* PodWin can see that the shell runs, but not that Windows Terminal shows it. A shell that
+  opened is reported as **Shell opened for** the container's name. When it ends, PodWin says
+  that it **ended or was detached**.
+* If you close PodWin while a shell is open or opening, PodWin asks first. **Keep PodWin open**
+  is the default. If you close anyway, the session keeps running until the shell ends. Then
+  the session and all its containers stop.
+* Ending your PodWin session, switching to another session, and stopping, restarting or
+  deleting the container already ask first. With a shell open, each question also says what
+  happens to the shell. Disconnecting from the session asks only while a shell is open, and
+  says that the shell stays open and keeps the session running.
+
+If a shell doesn't start, the terminal window and PodWin both say so. An image may not have
+the shell that you chose, and the message names it. When Windows Terminal is missing or its
+alias is turned off, the menu says that before you try. When Windows Terminal can't be started,
+for example because it is blocked, PodWin says so after the attempt, and nothing was started in
+the container. Nothing that PodWin didn't verify is claimed: for example, **The container isn't
+running.** appears only after PodWin read that it is so.
+
+Windows Terminal lets programs in the shell write to the Windows clipboard with a terminal
+escape sequence (OSC 52). PodWin can't filter that, and it doesn't change Windows Terminal's
+settings. PodWin's own copy and export actions need an explicit choice from you; a shell in
+Windows Terminal is outside PodWin's control.
+
 Volumes and networks
 --------------------
 
@@ -662,7 +711,9 @@ keyboard-accessible sections:
   Local diagnostics use fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
-  IDs, paths, file sizes, or event content.
+  IDs, paths, file sizes, or event content. Open shell adds one event name for each way
+  that a shell launch can end, for example ``ShellOpened``; the number in those lines is a
+  reason code, not a Windows result, and no container name, path or command is written.
   WSLc and workloads have their own storage, networking, and data handling. The in-app
   WSLc privacy note is under **Release notes** in **About PodWin**.
 * **About PodWin**: the app version appears beside the **Copy version** button.
@@ -970,6 +1021,10 @@ Limits
   are unavailable.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
+* **Open shell…** uses Windows Terminal, not a terminal inside PodWin. PodWin doesn't record or
+  limit what you do in the shell, can't end programs that you started in it, and can't stop
+  Windows Terminal from writing to the clipboard when a program asks it to. It opens a shell
+  only in a running container of your PodWin session.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.
