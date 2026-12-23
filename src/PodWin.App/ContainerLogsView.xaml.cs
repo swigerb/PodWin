@@ -52,16 +52,9 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
 
     public ContainerLogsViewModel ViewModel { get; }
     public event PropertyChangedEventHandler? PropertyChanged;
-    public string StatusText => strings is null ? "" : strings.GetString(ViewModel.State switch
-    {
-        ContainerLogsState.Reading => "ContainerLogsStateReading",
-        ContainerLogsState.Completed => "ContainerLogsStateCompleted",
-        ContainerLogsState.Stopped => "ContainerLogsStateStopped",
-        ContainerLogsState.Failed when ViewModel.Failure == ContainerLogsFailure.StopTimedOut =>
-            "ContainerLogsStateStopTimedOut",
-        ContainerLogsState.Failed => "ContainerLogsStateFailed",
-        _ => "ContainerLogsStateIdle"
-    });
+    public string StatusText => strings is null
+        ? ""
+        : strings.GetString(ContainerLogsViewModel.StatusKey(ViewModel.State, ViewModel.Failure));
     public string MatchCountText
     {
         get => strings is null

@@ -310,6 +310,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             return false;
 
         VolumeMutationExecutionResult result;
+        OperationReport? refused = null;
         try
         {
             result = await execute(
@@ -318,6 +319,14 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception exception) when (
+            PolicyRefusal.Report(strings, "VolumesDeleteFailed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why.
+            result = new([new(target.Name, VolumeMutationItemStatus.NotAttempted,
+                string.Empty)], WasCanceled: false);
+            refused = refusal;
         }
         catch
         {
@@ -340,7 +349,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         }
 
         var status = result.Items.Single().Status;
-        Outcome.Show(status switch
+        OperationReport report = refused ?? status switch
         {
             VolumeMutationItemStatus.Succeeded =>
                 new(OperationResult.Succeeded, strings.GetString("VolumesDeleteSucceeded")),
@@ -348,7 +357,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             VolumeMutationItemStatus.NotAttempted => new(OperationResult.NotStarted,
                 strings.GetString("VolumesDeleteFailed"), strings.GetString("OutcomeNothingChanged")),
             _ => OperationReport.Failed(strings, "VolumesDeleteFailed", target.Name)
-        }, plan.Session, refresh);
+        };
+        Outcome.Show(report, plan.Session, refresh);
         return status == VolumeMutationItemStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
     }
 

@@ -181,6 +181,7 @@ public sealed partial class ContainersViewModel
         }
 
         ContainerLifecycleItemStatus status;
+        OperationReport? refused = null;
         try
         {
             status = await execute(
@@ -190,12 +191,19 @@ public sealed partial class ContainersViewModel
         {
             throw;
         }
+        catch (Exception exception) when (
+            PolicyRefusal.Report(strings, VerbKey(action) + "Failed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why.
+            status = ContainerLifecycleItemStatus.NotAttempted;
+            refused = refusal;
+        }
         catch
         {
             status = ContainerLifecycleItemStatus.Unknown;
         }
 
-        var report = MutationReport(action, status, target);
+        var report = refused ?? MutationReport(action, status, target);
         try
         {
             var refreshed = await ReadInventoryAsync(read, cancellationToken);
@@ -224,13 +232,7 @@ public sealed partial class ContainersViewModel
     private OperationReport MutationReport(
         ContainerMutationAction action, ContainerLifecycleItemStatus status, ContainerSummary target)
     {
-        var verb = action switch
-        {
-            ContainerMutationAction.Start => "ContainersStart",
-            ContainerMutationAction.Stop => "ContainersStop",
-            ContainerMutationAction.Restart => "ContainersRestart",
-            _ => "ContainersDelete"
-        };
+        var verb = VerbKey(action);
         return status switch
         {
             ContainerLifecycleItemStatus.Succeeded =>
@@ -241,6 +243,14 @@ public sealed partial class ContainersViewModel
             _ => OperationReport.Failed(strings, verb + "Failed", TargetName(target))
         };
     }
+
+    private static string VerbKey(ContainerMutationAction action) => action switch
+    {
+        ContainerMutationAction.Start => "ContainersStart",
+        ContainerMutationAction.Stop => "ContainersStop",
+        ContainerMutationAction.Restart => "ContainersRestart",
+        _ => "ContainersDelete"
+    };
 
     // WSLc accepts a start before the container has proved that it can run, so only the list can confirm it.
     private OperationReport StartReport(ContainerSummary target, IReadOnlyList<ContainerSummary> rows)

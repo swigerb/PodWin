@@ -35,6 +35,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
     private readonly TimeProvider timeProvider;
     private ContainerResourceUsageContext context = new(null, null, SessionState.Unknown, false);
     private int contextVersion;
+    // WSLc refused the read because the organization turned off containers, and the status says so.
+    private bool failureRefused;
 
     public ContainerResourceUsageViewModel(
         IUiStrings strings,
@@ -63,6 +65,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         ContainerResourceUsageState.Ready => "ResourceUsageRead",
         ContainerResourceUsageState.Empty => "ResourceUsageEmpty",
         ContainerResourceUsageState.Canceled => "ResourceUsageCanceled",
+        ContainerResourceUsageState.Failed when failureRefused =>
+            WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!,
         ContainerResourceUsageState.Failed => "ResourceUsageFailed",
         ContainerResourceUsageState.Stale => HasRows || CaptureTime is not null
             ? "ResourceUsageStale"
@@ -150,9 +154,9 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
             MarkStale(ContainerResourceUsageState.Canceled);
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            MarkStale(ContainerResourceUsageState.Failed);
+            MarkStale(ContainerResourceUsageState.Failed, PolicyRefusal.Is(exception));
             return true;
         }
         finally
@@ -204,13 +208,14 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         context.ConnectedTarget == context.OwnerTarget &&
         context.OwnerState == SessionState.Running && context.IsQualified;
 
-    private void MarkStale(ContainerResourceUsageState state = ContainerResourceUsageState.Stale) =>
-        SetState(state, stale: state == ContainerResourceUsageState.Stale || HasRows || CaptureTime is not null);
+    private void MarkStale(ContainerResourceUsageState state = ContainerResourceUsageState.Stale, bool refused = false) =>
+        SetState(state, stale: state == ContainerResourceUsageState.Stale || HasRows || CaptureTime is not null, refused: refused);
 
-    private void SetState(ContainerResourceUsageState state, bool stale = false)
+    private void SetState(ContainerResourceUsageState state, bool stale = false, bool refused = false)
     {
         State = state;
         IsStale = stale;
+        failureRefused = refused;
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(IsStale));

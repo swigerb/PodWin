@@ -6,7 +6,7 @@ using PodWin.Core;
 namespace PodWin.Presentation;
 
 public enum ContainerLogsState { Idle, Reading, Completed, Stopped, Failed }
-public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut }
+public enum ContainerLogsFailure { None, SourceFailed, StopTimedOut, ContainersBlockedByPolicy }
 public sealed record LogMatch(int Start, int Length);
 public sealed record PresentedLogLine(LogLine Line, IReadOnlyList<LogMatch> Matches);
 
@@ -124,6 +124,19 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
     public bool ShowsTopBarStop => State != ContainerLogsState.Idle;
 
+    /// <summary>The resource key of the status line for a state. A refusal of WSLc says why, in the one sentence that every place uses.</summary>
+    public static string StatusKey(ContainerLogsState state, ContainerLogsFailure failure) => state switch
+    {
+        ContainerLogsState.Reading => "ContainerLogsStateReading",
+        ContainerLogsState.Completed => "ContainerLogsStateCompleted",
+        ContainerLogsState.Stopped => "ContainerLogsStateStopped",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.StopTimedOut => "ContainerLogsStateStopTimedOut",
+        ContainerLogsState.Failed when failure == ContainerLogsFailure.ContainersBlockedByPolicy =>
+            WslcSdkFailureText.MessageKey(WslcSdkFailure.ContainersBlockedByPolicy)!,
+        ContainerLogsState.Failed => "ContainerLogsStateFailed",
+        _ => "ContainerLogsStateIdle"
+    };
+
     public static string FormatMatchCount(string search, int count, IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(search);
@@ -190,7 +203,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate) State = ContainerLogsState.Stopped;
                 return;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 lock (endingGate)
                 {
@@ -200,8 +213,11 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 lock (snapshotGate)
                 {
                     State = ContainerLogsState.Failed;
+                    // WSLc refuses every call once the organization turned off containers, and the reason is plain.
                     if (Failure != ContainerLogsFailure.StopTimedOut)
-                        Failure = ContainerLogsFailure.SourceFailed;
+                        Failure = PolicyRefusal.Is(exception)
+                            ? ContainerLogsFailure.ContainersBlockedByPolicy
+                            : ContainerLogsFailure.SourceFailed;
                 }
                 return;
             }

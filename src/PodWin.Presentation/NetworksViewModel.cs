@@ -431,12 +431,13 @@ public sealed partial class NetworksViewModel(
             State = NetworkInventoryState.Canceled;
             Status = strings.GetString("NetworksCanceled");
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // Runtime payloads and endpoint metadata must not escape through diagnostics.
+            // Runtime payloads and endpoint metadata must not escape through diagnostics. A refusal of WSLc is the exception:
+            // it is one plain sentence, and it says why the read failed.
             ClearInventory();
             State = NetworkInventoryState.Failed;
-            Status = strings.GetString("NetworksReadFailed");
+            Status = PolicyRefusal.Message(strings, exception) ?? strings.GetString("NetworksReadFailed");
             Outcome.NoteRefreshFailed(target);
         }
         finally
@@ -501,6 +502,7 @@ public sealed partial class NetworksViewModel(
         }
 
         NetworkMutationExecutionResult result;
+        OperationReport? refused = null;
         try
         {
             result = await execute(
@@ -509,6 +511,13 @@ public sealed partial class NetworksViewModel(
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (Exception exception) when (
+            PolicyRefusal.Report(strings, "NetworksDeleteFailed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why.
+            result = new(NetworkMutationStatus.NotAttempted, false, "");
+            refused = refusal;
         }
         catch
         {
@@ -539,7 +548,7 @@ public sealed partial class NetworksViewModel(
             refresh = InventoryRefresh.Failed;
         }
 
-        Outcome.Show(result.Status switch
+        OperationReport report = refused ?? result.Status switch
         {
             NetworkMutationStatus.Succeeded =>
                 new(OperationResult.Succeeded, strings.GetString("NetworksDeleteSucceeded")),
@@ -547,7 +556,8 @@ public sealed partial class NetworksViewModel(
             NetworkMutationStatus.NotAttempted => new(OperationResult.NotStarted,
                 strings.GetString("NetworksDeleteFailed"), strings.GetString("OutcomeNothingChanged")),
             _ => OperationReport.Failed(strings, "NetworksDeleteFailed", target.Name)
-        }, plan.Session, refresh);
+        };
+        Outcome.Show(report, plan.Session, refresh);
         return result.Status == NetworkMutationStatus.Succeeded && refresh == InventoryRefresh.Succeeded;
     }
 

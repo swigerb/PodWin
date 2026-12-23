@@ -355,6 +355,13 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
                     ImageMutationErrorCodes.ConfirmationRequired)).ToArray(),
                 false);
         }
+        catch (Exception exception) when (PolicyRefusal.Report(
+            strings, plan.Targets.Count == 1 ? "ImagesRemoveFailedOne" : "ImagesRemoveFailed", exception) is { } refusal)
+        {
+            // WSLc refused at its first call, before it ran anything, and it says why. The list is still read.
+            await RefreshAndShowAsync(refusal, session, capabilities, read, cancellationToken);
+            return;
+        }
         catch (Exception)
         {
             result = new(plan.Targets.Select(target =>
@@ -364,12 +371,12 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
                 false);
         }
 
-        await RefreshAndShowAsync(result, statusInventory, session, capabilities, read, cancellationToken);
+        await RefreshAndShowAsync(
+            RemovalReport(result.Items, statusInventory), session, capabilities, read, cancellationToken);
     }
 
     private async Task RefreshAndShowAsync(
-        ImageMutationExecutionResult result,
-        Inventory? statusInventory,
+        OperationReport report,
         RuntimeSession session,
         RuntimeCapabilityContext capabilities,
         Func<CancellationToken, Task<Inventory>> read,
@@ -391,7 +398,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
             SetState(ContainerInventoryState.Stale);
             refresh = InventoryRefresh.Failed;
         }
-        Outcome.Show(RemovalReport(result.Items, statusInventory), session, refresh);
+        Outcome.Show(report, session, refresh);
     }
 
     private OperationReport RemovalReport(IReadOnlyList<ImageMutationItemResult> items, Inventory? statusInventory)
@@ -449,7 +456,7 @@ public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
         var result = new ImageMutationExecutionResult(plan.Targets.Select(target =>
             new ImageMutationItemResult(
                 target.ImageId, ImageMutationItemStatus.NotAttempted, errorCode)).ToArray(), false);
-        await RefreshAndShowAsync(result, null, session, capabilities, read, cancellationToken);
+        await RefreshAndShowAsync(RemovalReport(result.Items, null), session, capabilities, read, cancellationToken);
     }
 
     private string? MutationUnavailableReason()

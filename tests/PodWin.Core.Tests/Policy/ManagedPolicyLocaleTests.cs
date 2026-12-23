@@ -113,6 +113,50 @@ public sealed class ManagedPolicyLocaleTests
 
     [Theory]
     [MemberData(nameof(Locales))]
+    public async Task EverySurfaceThatMeetsTheRefusalWhileConnectedSaysItInTheLanguageOfThePerson(
+        string locale, string policyName, string administrator)
+    {
+        Assert.NotEmpty(policyName);
+        var strings = Strings(locale);
+        var expected = strings.GetString("WslcFailureContainersBlocked");
+        Assert.Contains(administrator, expected, StringComparison.Ordinal);
+
+        // The banners of the page actions: the four container actions, two image actions, a volume and a network.
+        var banners = new List<OutcomePresentation>();
+        foreach (var action in Enum.GetValues<ContainerMutationAction>())
+            banners.Add(await (await RefusedPc.OpenAsync(strings)).ContainerAsync(action));
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).ImageAsync(prune: false));
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).ImageAsync(prune: true));
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).VolumeAsync());
+        banners.Add(await (await RefusedPc.OpenAsync(strings)).NetworkAsync());
+
+        Assert.Equal(8, banners.Count);
+        Assert.All(banners, banner =>
+        {
+            Assert.Equal(expected, banner.Message);
+            Assert.Equal(OutcomeSeverity.Error, banner.Severity);
+            Assert.False(banner.OffersRefresh);
+            Assert.False(string.IsNullOrWhiteSpace(banner.Title));
+            Assert.NotEqual(strings.GetString("OutcomeUnknownTitle"), banner.Title);
+            Assert.DoesNotContain(strings.GetString("OutcomeRefreshNeeded"), banner.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("0x", banner.Message, StringComparison.OrdinalIgnoreCase);
+        });
+
+        // The dialogs that read, the Networks page, and the stream of the resource usage.
+        var dialogs = new[]
+        {
+            await (await RefusedPc.OpenAsync(strings)).ContainerDetailsAsync(),
+            await (await RefusedPc.OpenAsync(strings)).ImageDetailsAsync(),
+            await (await RefusedPc.OpenAsync(strings)).VolumeDetailsAsync(),
+            await (await RefusedPc.OpenAsync(strings)).LogsAsync(),
+            await (await RefusedPc.OpenAsync(strings)).NetworkReadAsync(),
+            await (await RefusedPc.OpenAsync(strings)).UsageAsync()
+        };
+        Assert.All(dialogs, line => Assert.Equal(expected, line));
+    }
+
+    [Theory]
+    [MemberData(nameof(Locales))]
     public void NoLanguageShowsARegistryPathOrSuggestsEditingThePolicy(string locale, string policyName, string administrator)
     {
         Assert.NotEmpty(policyName);
