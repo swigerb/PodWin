@@ -50,6 +50,8 @@ public sealed class ConsentToneTests
     [InlineData("ImageConsentText.WithRemoveForce", ConsentTone.Caution)]
     [InlineData("OpenShellText.Review", ConsentTone.Caution)]
     [InlineData("SessionConsentText.Disconnect", ConsentTone.Informational)]
+    [InlineData("SessionConsentText.DisconnectQuestion", ConsentTone.Informational)]
+    [InlineData("SessionConsentText.ConnectOrSwitch", ConsentTone.Informational)]
     [InlineData("SessionConsentText.ExitWithShells", ConsentTone.Caution)]
     public void EveryConsentFactoryUsesTheExpectedTone(string factory, ConsentTone expected)
     {
@@ -262,9 +264,20 @@ public sealed class ConsentToneTests
                 strings, ImageMutationConsent(), true, 1),
             "OpenShellText.Review" => OpenShellText.Review(strings, session, "web", new string('5', 64), "app"),
             "SessionConsentText.Disconnect" => SessionConsentText.Disconnect(strings, session, new ShellCounts(1, 0)),
+            "SessionConsentText.DisconnectQuestion" => SessionConsentText.DisconnectQuestion(
+                strings, session, ListWithAShellIn(session))!,
+            "SessionConsentText.ConnectOrSwitch" => SessionConsentText.ConnectOrSwitch(
+                strings, session, new RuntimeSession(71, "other"), ListWithAShellIn(new RuntimeSession(71, "other"))),
             "SessionConsentText.ExitWithShells" => SessionConsentText.ExitWithShells(strings, new ShellCounts(1, 0)),
             _ => throw new ArgumentOutOfRangeException(nameof(factory), factory, null)
         };
+    }
+
+    private static OpenShellList ListWithAShellIn(RuntimeSession session)
+    {
+        var list = new OpenShellList();
+        _ = list.Begin(session, new string('5', 64), "web");
+        return list;
     }
 
     private static OrdinaryContainerRunPlan ContainerRunPlan(RuntimeSession session) =>
