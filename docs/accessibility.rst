@@ -194,18 +194,18 @@ Title-bar status    status line             The session status changes while the
                                                                                             error: the notice says it (``VoiceOrder``).
 ==================  ======================  ==============================================  ==============================================
 
-A failure that ends an operation is said by the notice and never by the card or the
-title bar. The card shows the same failure in its own words, and what it shows
-counts as read (``LiveText.ShowQuietly``), so the last step and a closing result
-never speak together. The title bar sets its new name without raising its event
-while an operation runs, because the notice comes when the operation ends, and
-while the notice is open as a warning or an error. A failure that was already
-there when the status changed for another reason, such as a connection to another
-session, is not new, so the title bar says that change. This holds also when a
-switch fails, because the card is not on screen during a switch. A second failed
-check that finds the same as before is said again by the notice, because the bar
-stays open and ``InfoBarVoice`` says the new result. The card has nothing new then
-and stays silent.
+A failure that ends an operation is said by the notice, which opens as a warning or an error,
+and not again by the card or the title bar. The card shows the same failure in its own words,
+and what it shows counts as read (``LiveText.ShowQuietly``), so the last step and a closing
+result never speak together. The title bar sets its new name without raising its event while
+an operation runs, because the notice comes when the operation ends, and while the notice is
+open as a warning or an error. A failure that was already there when the status changed for
+another reason, such as a connection to another session, is not new, so the title bar says
+that change. A failure that the notice does not open for, such as a failed check of the
+prerequisites, is not covered, so the title bar says it. This holds also when a switch fails,
+because the card is not on screen during a switch. A second failed check that finds the same
+as before is said again by the notice, because the bar stays open and ``InfoBarVoice`` says
+the new result. The card has nothing new then and stays silent.
 
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
