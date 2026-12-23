@@ -844,9 +844,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     // session running, and a shell that is still opening may not open. A retained PodWin-owned session stays retained and is
     // reported as detached; the pages fall back to their existing not-connected state through the same path as a picker change.
     private Task<bool>? DisconnectQuestion(RuntimeSession session) =>
-        openShells.CountsIn(session) is { IsNone: false } shells
-            ? ContentDialogPresenter.ConfirmAsync(
-                Root.XamlRoot, SessionConsentText.Disconnect(strings, session, shells), lifetime.Token)
+        SessionConsentText.DisconnectQuestion(strings, session, openShells) is { } question
+            ? ContentDialogPresenter.ConfirmAsync(Root.XamlRoot, question, lifetime.Token)
             : null;
 
     private void DisconnectSession()
@@ -1014,9 +1013,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         var current = connectedSession;
         var accepted = await ContentDialogPresenter.ConfirmAsync(
             Root.XamlRoot,
-            current is not null && current != selected
-                ? SessionConsentText.Switch(strings, selected, current, openShells.CountsIn(current))
-                : SessionConsentText.Connect(strings, selected),
+            SessionConsentText.ConnectOrSwitch(strings, selected, current, openShells),
             cancellationToken);
         if (accepted)
         {

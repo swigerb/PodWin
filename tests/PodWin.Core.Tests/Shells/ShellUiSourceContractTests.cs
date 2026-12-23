@@ -155,4 +155,19 @@ public sealed class ShellUiSourceContractTests
         Assert.Contains("containers.RequestShell(row); Hide();", click, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"OpenShellAsync|Launcher|LaunchAsync", click);
     }
+
+    // The decisions are in Presentation and have their own tests. What a source guard can still tell is that the window and the
+    // flyout call those decisions with the list of shells and with the session that closes, and decide nothing of their own.
+    [Fact]
+    public void TheWindowAndTheFlyoutAskDisconnectAndSwitchThroughTheTestedDecisions()
+    {
+        var window = Regex.Replace(SourceTree.ReadCode(@"src\PodWin.App\MainWindow.xaml.cs"), @"\s+", " ");
+        var flyout = Regex.Replace(SourceTree.ReadCode(@"src\PodWin.App\Shell\SessionFlyoutPresenter.cs"), @"\s+", " ");
+
+        Assert.Equal(1, Regex.Count(window, Regex.Escape("SessionConsentText.DisconnectQuestion(strings, session, openShells)")));
+        Assert.Equal(1, Regex.Count(window, Regex.Escape("SessionConsentText.ConnectOrSwitch(strings, selected, current, openShells)")));
+        Assert.DoesNotMatch(@"SessionConsentText\.(Disconnect|Switch|Connect)\(", window);
+        Assert.Equal(2, Regex.Count(flyout, Regex.Escape("DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect)")));
+        Assert.DoesNotMatch(@"if \(confirmed\)", flyout);
+    }
 }

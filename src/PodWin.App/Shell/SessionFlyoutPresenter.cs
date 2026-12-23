@@ -727,44 +727,31 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     public void DisconnectFromFlyout()
     {
         Dismiss();
-        if (DisconnectQuestion() is { } question)
-        {
-            _ = DisconnectAfterQuestionAsync(question, restoreFocus: true);
-            return;
-        }
-        Disconnect();
-        RestoreFocus();
+        _ = FinishDisconnectAsync(DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect), restoreFocus: true);
     }
 
     public void DisconnectFromPage()
     {
         Dismiss();
-        if (DisconnectQuestion() is { } question)
-        {
-            _ = DisconnectAfterQuestionAsync(question, restoreFocus: false);
-            return;
-        }
-        Disconnect();
+        _ = FinishDisconnectAsync(DisconnectFlow.RunAsync(DisconnectQuestion(), Disconnect), restoreFocus: false);
     }
 
     // Disconnecting has no question, except while a shell is open or opening: an open shell stays open and keeps the session
-    // running, and a shell that is still opening may not open.
+    // running, and a shell that is still opening may not open. Only a yes disconnects; DisconnectFlow decides that.
     private Task<bool>? DisconnectQuestion() =>
         callbacks.ConnectedSession() is { } session ? callbacks.DisconnectQuestion?.Invoke(session) : null;
 
-    private async Task DisconnectAfterQuestionAsync(Task<bool> question, bool restoreFocus)
+    // With no question the disconnection already ran and this finishes at once, so the focus returns as it always did.
+    private async Task FinishDisconnectAsync(Task disconnecting, bool restoreFocus)
     {
-        var confirmed = false;
         try
         {
-            confirmed = await question;
+            await disconnecting;
         }
         catch (OperationCanceledException) when (callbacks.IsClosing())
         {
             return;
         }
-        if (confirmed)
-            Disconnect();
         if (restoreFocus)
             RestoreFocus();
     }

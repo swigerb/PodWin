@@ -30,6 +30,21 @@ public static class SessionConsentText
         };
     }
 
+    /// <summary>
+    /// The review for connecting to a session. While another session is connected it is a Switch, and it names the shells of
+    /// the session that closes: they stay open there, or may not open. Shells of any other session don't change it.
+    /// </summary>
+    public static ConsentContent ConnectOrSwitch(
+        IUiStrings strings, RuntimeSession selected, RuntimeSession? connected, OpenShellList shells)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(shells);
+        return connected is not null && connected != selected
+            ? Switch(strings, selected, connected, shells.CountsIn(connected))
+            : Connect(strings, selected);
+    }
+
     public static ConsentContent NetworkRead(IUiStrings strings, RuntimeSession target) => new(
         strings.GetString("NetworksConfirmTitle"),
         Fields(strings, target),
@@ -179,6 +194,19 @@ public static class SessionConsentText
         OpenShellText.Disconnect(strings, shells),
         strings.GetString("ContainerShellDisconnectConfirm"),
         strings.GetString("ShellDialogCancel"));
+
+    /// <summary>
+    /// The question that Disconnect asks, or null when it asks nothing: only a shell of the session that closes, open or still
+    /// opening, makes it ask. Shells of any other session don't, and neither does a missing session.
+    /// </summary>
+    public static ConsentContent? DisconnectQuestion(IUiStrings strings, RuntimeSession? session, OpenShellList shells)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(shells);
+        return session is not null && shells.CountsIn(session) is { IsNone: false } counts
+            ? Disconnect(strings, session, counts)
+            : null;
+    }
 
     /// <param name="shells">The shells that are open or opening. The question says what closing PodWin does to them.</param>
     public static ConsentContent UnknownExit(
