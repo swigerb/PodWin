@@ -43,16 +43,16 @@ public enum StarterLaunchExit
     /// <summary>The image was pulled but PodWin can't say which row of the list it is, so nothing was started.</summary>
     ImageNotIdentified,
 
-    /// <summary>The session or the list of images changed after the pull, so step 2 never came.</summary>
+    /// <summary>The session or the list of images changed after the pull, so step 2 never came. Also: the list was never read.</summary>
     SessionChanged,
 
     /// <summary>The Run form was closed without Review.</summary>
     RunFormCanceled,
 
-    /// <summary>The review of the run was declined.</summary>
+    /// <summary>The person declined the review of the run.</summary>
     RunReviewDeclined,
 
-    /// <summary>The run was refused or failed.</summary>
+    /// <summary>The run was refused, failed, or never began because another operation ran or PodWin was closing.</summary>
     RunNotStarted,
 
     /// <summary>Nobody knows whether the container exists.</summary>
@@ -187,12 +187,16 @@ public sealed class StarterLaunchFlow(StarterLaunchPorts ports, TimeProvider? ti
             ? PulledImageIdentity.Find(starter.PullReference, inventory.Images).Image
             : null;
         var result = new StarterLaunchResult(StarterLaunchExit.None, starter, target, pull.Refresh, image);
+
+        // A session that stopped or was replaced during the pull, or a window that was closing, leaves no list to search: the read was
+        // never run. That is a change of the session, and not an image that can't be found, so the words about the image would
+        // send the person to a list that they can't read. This goes before the identity for the same reason.
+        if (!ports.IsOwnerReady() || (inventory is null && pull.Refresh == InventoryRefresh.NotRun))
+            return result with { Exit = StarterLaunchExit.SessionChanged };
         if (image is null || inventory is null)
             return result with { Exit = StarterLaunchExit.ImageNotIdentified };
 
         // Step 2 never opens a dialog over another page, and never for a session that has gone.
-        if (!ports.IsOwnerReady())
-            return result with { Exit = StarterLaunchExit.SessionChanged };
         await ports.WaitUntilVisible(cancellationToken);
         if (!ports.IsOwnerReady() || ports.CreateRunModel(image) is not { IsAvailable: true } model)
             return result with { Exit = StarterLaunchExit.SessionChanged };
@@ -231,6 +235,7 @@ public sealed class StarterLaunchFlow(StarterLaunchPorts ports, TimeProvider? ti
 
     private static StarterLaunchExit ExitOf(ContainerRunFlowResult run) => run.Status switch
     {
+        // Only the person's Cancel is a declined review.
         ContainerRunFlowStatus.ConsentCanceled => StarterLaunchExit.RunReviewDeclined,
         ContainerRunFlowStatus.Busy => StarterLaunchExit.RunNotStarted,
         _ => run.Result?.Outcome switch
@@ -238,8 +243,8 @@ public sealed class StarterLaunchFlow(StarterLaunchPorts ports, TimeProvider? ti
             OrdinaryContainerRunOutcome.Running => StarterLaunchExit.Started,
             OrdinaryContainerRunOutcome.ExitedQuickly => StarterLaunchExit.ExitedQuickly,
             OrdinaryContainerRunOutcome.Unknown => StarterLaunchExit.RunUnknown,
-            // The run flow was canceled before it began, so no container was asked for.
-            OrdinaryContainerRunOutcome.NotStarted => StarterLaunchExit.RunReviewDeclined,
+            // A run that never began, because another operation was running or PodWin was closing, is not a review that the person
+            // declined. No container was asked for, and the banner says so as the error that it is.
             _ => StarterLaunchExit.RunNotStarted
         }
     };

@@ -62,6 +62,8 @@ public sealed class StarterLaunchFlowTests
         public bool ConfirmPull { get; set; } = true;
         public bool PullSucceeds { get; set; } = true;
         public bool ListReadSucceeds { get; set; } = true;
+        // The window skipped the read of the list, because the session ended or PodWin was closing while the image was pulled.
+        public bool ListNotRead { get; set; }
         public ImageSummary Pulled { get; set; }
         public Func<IReadOnlyList<ImageSummary>> ImagesAfterPull { get; set; }
         public IReadOnlyList<ContainerSummary> ContainersAfterPull { get; set; } = [];
@@ -125,6 +127,8 @@ public sealed class StarterLaunchFlowTests
             if (!PullSucceeds)
                 return Task.FromResult(StarterPullResult.NotCompleted);
             Clock.Advance(TimeSpan.FromSeconds(30));
+            if (ListNotRead)
+                return Task.FromResult(new StarterPullResult(StarterPullStatus.Pulled));
             ListReads++;
             if (!ListReadSucceeds)
                 return Task.FromResult(new StarterPullResult(StarterPullStatus.Pulled, null, InventoryRefresh.Failed));
@@ -343,6 +347,58 @@ public sealed class StarterLaunchFlowTests
         var shown = Shown(Banner(result));
         Assert.Equal(OutcomeSeverity.Warning, shown.Severity);
         Assert.Equal(T("StarterLaunchOutcomeChangedTitle"), shown.Title);
+    }
+
+    // The session ended, or PodWin was closing and the person chose to keep it open, while the image was pulled. The window then
+    // never read the list. The banner says that the session changed, and not that PodWin couldn't identify the image, which would
+    // send the person to a list that they can't read.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASessionThatEndedDuringThePullLeavesNoListAndTheBannerSaysSoAndNotThatTheImageCouldNotBeIdentified(
+        bool ownerIsReadyAgain)
+    {
+        var journey = new Journey { ListNotRead = true };
+        journey.OwnerReady = () => ownerIsReadyAgain || journey.Pulls == 0;
+
+        var result = await journey.RunAsync();
+
+        Assert.Equal(StarterLaunchExit.SessionChanged, result.Exit);
+        Assert.Equal(InventoryRefresh.NotRun, result.PullRefresh);
+        Assert.Equal((1, 0, 0, 0, 0), (journey.Pulls, journey.ListReads, journey.Waits, journey.FormsShown, journey.Dispatches));
+        var shown = Shown(Banner(result));
+        Assert.Equal(OutcomeSeverity.Warning, shown.Severity);
+        Assert.Equal("Image pulled. No container was started, because the session or its image list changed", shown.Title);
+        Assert.True(shown.OffersRefresh);
+        Assert.Contains(T("OutcomeRefreshNeeded"), shown.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("identify", shown.Title, StringComparison.Ordinal);
+    }
+
+    // The session is the first thing that the banner has to get right: when it has gone, it says so, also for an image that is not in
+    // the list.
+    [Fact]
+    public async Task ASessionThatEndedAfterTheListWasReadIsNamedBeforeAnImageThatIsNotInTheList()
+    {
+        var journey = new Journey { ImagesAfterPull = () => [Journey.Listed("alpine:3", Journey.OtherId)] };
+        journey.OwnerReady = () => journey.Pulls == 0;
+
+        var result = await journey.RunAsync();
+
+        Assert.Equal(StarterLaunchExit.SessionChanged, result.Exit);
+        Assert.Equal((0, 0), (journey.FormsShown, journey.Dispatches));
+    }
+
+    // A list that was never read because nothing could read it is not a list that was read and lacks the image: with the session still
+    // there and a read that failed, the banner stays the one about the image.
+    [Fact]
+    public async Task AReadThatFailedWhileTheSessionIsStillThereIsAnImageThatCouldNotBeIdentifiedAndNotAChangedSession()
+    {
+        var journey = new Journey { ListReadSucceeds = false };
+
+        var result = await journey.RunAsync();
+
+        Assert.Equal(StarterLaunchExit.ImageNotIdentified, result.Exit);
+        Assert.Equal(InventoryRefresh.Failed, result.PullRefresh);
     }
 
     [Theory]
@@ -692,10 +748,14 @@ public sealed class StarterLaunchFlowTests
             ("pull failed", j => j.PullSucceeds = false),
             ("image not in the list", j => j.ImagesAfterPull = () => []),
             ("list read failed", j => j.ListReadSucceeds = false),
+            ("list never read", j => j.ListNotRead = true),
             ("session ended", j => j.OwnerReady = () => j.Pulls == 0),
             ("no form", j => j.NoForm = true),
             ("form canceled", j => j.AcceptForm = false),
-            ("review declined", j => j.ConfirmRun = false)
+            ("review declined", j => j.ConfirmRun = false),
+            ("run never began", j => j.RunFlowAnswer = () => new(ContainerRunFlowStatus.Completed,
+                new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
+                null, ContainerRunPostRun.NotAttempted))
         };
 
         foreach (var (name, script) in scripts)
@@ -922,8 +982,10 @@ public sealed class StarterLaunchFlowTests
         Assert.Equal(1, journey.PullReviews);
     }
 
+    // A run that never began, because another operation was running or PodWin was closing, is not a review that the person declined: the
+    // banner is the error that no container was started, with the reason that the run gave, and not the green one of a declined step.
     [Fact]
-    public async Task ARunThatIsCanceledBeforeItBeginsIsTreatedLikeADeclinedReview()
+    public async Task ARunThatNeverBeganIsAnErrorWithTheReasonAndNotADeclinedReview()
     {
         var journey = new Journey
         {
@@ -934,8 +996,30 @@ public sealed class StarterLaunchFlowTests
 
         var result = await journey.RunAsync();
 
+        Assert.Equal(StarterLaunchExit.RunNotStarted, result.Exit);
+        Assert.Equal(0, journey.Dispatches);
+        var shown = Shown(Banner(result));
+        Assert.Equal(OutcomeSeverity.Error, shown.Severity);
+        Assert.Equal("Image pulled. The container didn't start", shown.Title);
+        Assert.StartsWith(
+            T("StarterLaunchOutcomeReason", T("ContainerRunOutcomeNotStartedTitle"), T("ContainerRunOutcomeNotStartedMessage")),
+            shown.Message, StringComparison.Ordinal);
+        Assert.Contains(T("OutcomeRefreshed"), shown.Message, StringComparison.Ordinal);
+    }
+
+    // The person's own Cancel is the only way to a declined review, in the form and in the review.
+    [Fact]
+    public async Task OnlyAConsentThatThePersonCanceledIsADeclinedReview()
+    {
+        var journey = new Journey
+        {
+            RunFlowAnswer = () => new(ContainerRunFlowStatus.ConsentCanceled, null, null, ContainerRunPostRun.NotAttempted)
+        };
+
+        var result = await journey.RunAsync();
+
         Assert.Equal(StarterLaunchExit.RunReviewDeclined, result.Exit);
-        Assert.Equal("Image pulled. No container was started", Shown(Banner(result)).Title);
+        Assert.Equal(OutcomeSeverity.Success, Shown(Banner(result)).Severity);
     }
 
     [Fact]
@@ -945,9 +1029,13 @@ public sealed class StarterLaunchFlowTests
         {
             (StarterLaunchExit.ImageNotIdentified, j => j.ImagesAfterPull = () => []),
             (StarterLaunchExit.SessionChanged, j => j.OwnerReady = () => j.Pulls == 0),
+            (StarterLaunchExit.SessionChanged, j => j.ListNotRead = true),
             (StarterLaunchExit.RunFormCanceled, j => j.AcceptForm = false),
             (StarterLaunchExit.RunReviewDeclined, j => j.ConfirmRun = false),
             (StarterLaunchExit.RunNotStarted, j => j.RunResult = _ => new(OrdinaryContainerRunOutcome.CreateFailed, OrdinaryContainerRunFailure.None, null, null, null)),
+            (StarterLaunchExit.RunNotStarted, j => j.RunFlowAnswer = () => new(ContainerRunFlowStatus.Completed,
+                new(OrdinaryContainerRunOutcome.NotStarted, OrdinaryContainerRunFailure.None, null, null, null),
+                null, ContainerRunPostRun.NotAttempted)),
             (StarterLaunchExit.RunUnknown, j => j.RunResult = _ => new(OrdinaryContainerRunOutcome.Unknown, OrdinaryContainerRunFailure.SessionLost, null, null, null)),
             (StarterLaunchExit.ExitedQuickly, j => j.RunResult = _ => new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "c1", null, null)),
             (StarterLaunchExit.Started, _ => { })
