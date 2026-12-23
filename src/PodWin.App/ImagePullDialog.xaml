@@ -10,12 +10,14 @@
     <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
         <InfoBar x:Uid="ImagePullDialogUnavailable"
                  AutomationProperties.AutomationId="ImagePullUnavailable"
+                 AutomationProperties.Name="{x:Bind SessionSwitch.PullName, Mode=OneWay}"
                  Severity="Warning" IsClosable="False"
                  IsOpen="{x:Bind ViewModel.LacksRunningOwner, Mode=OneWay}"
                  Message="{x:Bind SessionSwitch.PullMessage, Mode=OneWay}">
             <InfoBar.ActionButton>
                 <Button Content="{x:Bind SessionSwitch.ActionText, Mode=OneWay}"
                         AutomationProperties.Name="{x:Bind SessionSwitch.ActionName, Mode=OneWay}"
+                        AutomationProperties.HelpText="{x:Bind SessionSwitch.PullMessage, Mode=OneWay}"
                         Visibility="{x:Bind SessionSwitch.HasAction, Mode=OneWay}"
                         AutomationProperties.AutomationId="ImagePullOpenSessionControls"
                         Click="OpenSessionControls_Click" />

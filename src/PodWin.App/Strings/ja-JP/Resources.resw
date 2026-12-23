@@ -4709,8 +4709,8 @@ ID: {1}
     <value>プルは利用できません</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
-    <value>プルは利用できません</value>
+  <data name="ImagePullUnavailableName" xml:space="preserve">
+    <value>プルは利用できません。{0}</value>
   </data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
     <value>イメージの参照に関する問題</value>

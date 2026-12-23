@@ -4710,8 +4710,8 @@ Puertos: {5}</value>
     <value>Extracción no disponible</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
-    <value>Extracción no disponible</value>
+  <data name="ImagePullUnavailableName" xml:space="preserve">
+    <value>Extracción no disponible. {0}</value>
   </data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
     <value>Problema de referencia de imagen</value>

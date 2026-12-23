@@ -1849,7 +1849,7 @@ Metadata:
   <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
   <data name="ImagePullSignpost.Text" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin session. Nothing downloads until you confirm.</value></data>
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve"><value>Pull unavailable</value><comment>Visible title of the unavailable image-pull warning.</comment></data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
+  <data name="ImagePullUnavailableName" xml:space="preserve"><value>Pull unavailable. {0}</value><comment>The accessible name of the unavailable bar in the Pull dialog. The bar opens together with the dialog, so a screen reader hears its name, not the bar. {0} is the reason, a sentence.</comment></data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
   <data name="ImagePullCancel.Content" xml:space="preserve"><value>Cancel pull</value></data>

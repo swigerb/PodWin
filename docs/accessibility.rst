@@ -103,6 +103,11 @@ default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
 that closes and the PodWin session. The **Set up PodWin** card keeps a gutter
 beside its scroll bar so that the bar never covers the step's button.
 
+The unavailable bar of the Pull dialog opens together with the dialog, so WinUI
+never says it, and a screen reader reads what has the focus. The bar's accessible
+name is therefore "Pull unavailable." followed by the reason (``SessionSwitch.PullName``,
+no fixed ``x:Uid`` name), and its button gives the reason as help text.
+
 Status lines are announced through one helper, ``controls:LiveText.Announces``.
 A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``
 alone says how to announce but announces nothing. The helper reads a line once

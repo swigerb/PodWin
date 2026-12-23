@@ -4679,8 +4679,8 @@ Ports: {5}</value>
     <value>Abruf nicht verfügbar</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
-    <value>Abruf nicht verfügbar</value>
+  <data name="ImagePullUnavailableName" xml:space="preserve">
+    <value>Abruf nicht verfügbar. {0}</value>
   </data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
     <value>Imagereferenzproblem</value>
