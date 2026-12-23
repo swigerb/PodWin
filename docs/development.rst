@@ -658,9 +658,8 @@ back on registers this installation with consent. Portable,
 development, and folder layouts are unavailable. Windows-disabled registration
 cannot be overridden; missing/unrecognized startup approval also prevents
 enabling, even on a new install. Reopening Settings rereads Windows without WSLc
-activity. See `Direct start at sign-in <user-guide.rst#direct-start-at-sign-in>`_
-for Windows controls. Native acceptance of that path is a release gate. No resource preferences,
-tray behavior, reconnect, or update automation are implied.
+activity. No resource preferences, tray behavior, reconnect, or update automation
+are implied.
 
 Store: an unsigned, build-only MSIX slice from the same source, selected with
 ``-p:PodWinChannel=Store`` on both restore and build. Direct remains the default,
