@@ -243,7 +243,10 @@ changes. When the list got lower and the row that holds the person's place (the
 one selected row, or among several the selected row that has the focus) was
 wholly in view and is not now, the page scrolls it back without animation, as
 late work (ContainerListPlace in src\PodWin.Presentation). A row that the person
-had scrolled out of view stays where it is.
+had scrolled out of view stays where it is. When the refresh check of the large
+inventory scenario times out, its message says whether the row is missing from
+the UI Automation tree, is not selected or focused, or is selected and focused
+but not visible.
 After the failing start, closing PodWin asks for explicit consent because the
 session outcome is unknown. Declining keeps PodWin open and releases nothing.
 Confirming releases only PodWin's retained owner handle for that exact request;

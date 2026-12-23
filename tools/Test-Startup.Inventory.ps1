@@ -257,11 +257,16 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $row.SetFocus()
+    # Find-RowByText skips the rows that are off screen. One wait for the row, its selection, its focus and its place on
+    # screen timed out with the same text whether the row was not selected or only lay below the visible part, so the
+    # waits come one after another and a timeout names what was missing.
+    $null = Wait-ForUi { By-Id $rowAutomationId } "$Label row $rowText in the UI Automation tree"
     $null = Wait-ForUi {
-        $current = Find-RowByText $list $rowText
+        $current = By-Id $rowAutomationId
         $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
+    $null = Wait-ForUi { Find-RowByText $list $rowText } "$Label row $rowText to come into view (it is selected and focused, but not visible)"
     if ($SelectionAutomationId) {
         $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
         if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {
