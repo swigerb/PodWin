@@ -10,12 +10,14 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
 {
     private readonly (Control Field, TextBlock Message)[] fieldMessages;
     private readonly FormMessageAnnouncer announcer;
+    private readonly FormDialogViewport viewport;
 
     public VolumeCreateDialog(VolumeCreateViewModel viewModel)
     {
         ViewModel = viewModel;
         InitializeComponent();
         Bindings.Update();
+        viewport = new(this, DialogBody);
         SizeBox.Value = ViewModel.SizeGigabytes ?? double.NaN;
         fieldMessages = [(NameBox, NameError), (SizeBox, SizeError)];
         foreach (var (field, message) in fieldMessages)
@@ -35,6 +37,7 @@ public sealed partial class VolumeCreateDialog : ContentDialog, IAsyncDisposable
     {
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         announcer.Dispose();
+        viewport.Dispose();
         return ValueTask.CompletedTask;
     }
 

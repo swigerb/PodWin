@@ -179,6 +179,24 @@ public sealed class VolumeCreateUiContractTests
     }
 
     [Fact]
+    public void TheBodyIsKeptInsideTheWindowSoTheReasonAndTheButtonsStayInView()
+    {
+        var body = Dialog().Descendants().Single(e => (string?)e.Attribute(xaml + "Name") == "DialogBody");
+        var code = DialogCode();
+        var viewport = SourceTree.Read(@"src\PodWin.App\FormDialogViewport.cs");
+
+        Assert.Equal("560", (string?)body.Attribute("MaxHeight"));
+        Assert.Contains("viewport = new(this, DialogBody);", code, StringComparison.Ordinal);
+        Assert.Contains("viewport.Dispose();", code, StringComparison.Ordinal);
+        Assert.Contains("DialogBodyLayout.FormBodyMax(observedRoot.Size.Height, textScaleFactor, cap)", viewport,
+            StringComparison.Ordinal);
+        Assert.Contains("xamlRoot.Changed += XamlRoot_Changed;", viewport, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;", viewport, StringComparison.Ordinal);
+        Assert.Contains("observedRoot.Changed -= XamlRoot_Changed;", viewport, StringComparison.Ordinal);
+        Assert.Contains("uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;", viewport, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryInteractiveControlHasAnIdAnAccessibleNameAndTabOrder()
     {
         var doc = Dialog();

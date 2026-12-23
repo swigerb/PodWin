@@ -8,7 +8,7 @@
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsReviewEnabled, Mode=OneWay}"
     Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
-    <Grid MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
+    <Grid x:Name="DialogBody" MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
