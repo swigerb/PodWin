@@ -63,6 +63,43 @@ public sealed class ImageShortListsTests
         Assert.Throws<ArgumentException>(() => ImageShortLists.Empty.AddRecent(reference, start));
         Assert.Throws<ArgumentException>(() => ImageShortLists.Empty.Pin(reference));
     }
+
+    [Fact]
+    public void AnAllowedLookupStaysUntilThePersonTakesItBackAndNothingElseForgetsIt()
+    {
+        var allowed = ImageShortLists.Empty
+            .AllowLookup(LookupHosts.Quay)
+            .AllowLookup(LookupHosts.MicrosoftArtifactRegistry)
+            .AllowLookup(LookupHosts.Quay);
+
+        var worked = allowed.AddRecent("alpine:latest", start).Pin("nginx:alpine").Unpin("nginx:alpine");
+        var cleared = worked with { Recent = [], Pinned = [] };
+        var revoked = cleared.RevokeLookup(LookupHosts.Quay);
+
+        Assert.Equal<string>([LookupHosts.Quay, LookupHosts.MicrosoftArtifactRegistry], allowed.AllowedLookups);
+        Assert.Equal<string>(allowed.AllowedLookups, worked.AllowedLookups);
+        Assert.Equal<string>(allowed.AllowedLookups, cleared.AllowedLookups);
+        Assert.True(cleared.IsLookupAllowed(LookupHosts.Quay));
+        Assert.False(cleared.IsLookupAllowed(LookupHosts.DockerHub));
+        Assert.Equal<string>([LookupHosts.MicrosoftArtifactRegistry], revoked.AllowedLookups);
+        Assert.False(revoked.IsLookupAllowed(LookupHosts.Quay));
+        Assert.Same(revoked, revoked.RevokeLookup(LookupHosts.Quay));
+        Assert.Empty(ImageShortLists.Empty.AllowedLookups);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("docker.io")]
+    [InlineData("example.com")]
+    [InlineData("Quay.io")]
+    [InlineData("quay.io ")]
+    [InlineData("https://quay.io")]
+    public void OnlyTheThreeKnownHostsCanBeAllowed(string host)
+    {
+        Assert.Throws<ArgumentException>(() => ImageShortLists.Empty.AllowLookup(host));
+        Assert.False((ImageShortLists.Empty with { AllowedLookups = [host] }).IsLookupAllowed(host));
+        Assert.All(LookupHosts.All, known => Assert.True(ImageShortLists.Empty.AllowLookup(known).IsLookupAllowed(known)));
+    }
 }
 
 public sealed class JsonImageShortListsStoreTests : IDisposable
@@ -79,7 +116,9 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
             .AddRecent("docker.io/library/alpine:latest", start)
             .AddRecent("mcr.microsoft.com/dotnet/aspnet:10.0", start.AddMinutes(5))
             .Pin("quay.io/fedora/fedora:latest")
-            .Pin("alpine:latest");
+            .Pin("alpine:latest")
+            .AllowLookup(LookupHosts.Quay)
+            .AllowLookup(LookupHosts.MicrosoftArtifactRegistry);
 
         await Store.SaveAsync(lists, CancellationToken.None);
         await Store.SaveAsync(lists, CancellationToken.None); // Exercise replacement, not just creation.
@@ -89,8 +128,11 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
         Assert.True(loaded.CanSave);
         Assert.Equal<RecentImage>(lists.Recent, loaded.Lists.Recent);
         Assert.Equal<string>(lists.Pinned, loaded.Lists.Pinned);
+        Assert.Equal<string>(lists.AllowedLookups, loaded.Lists.AllowedLookups);
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(ListPath));
         Assert.Equal(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+        // The hosts are written as the file format keeps them, so a saved permission survives a rename of the constants.
+        Assert.Equal<string?>(["quay.io", "mcr.microsoft.com"], json.RootElement.GetProperty("AllowedLookups").EnumerateArray().Select(host => host.GetString()));
         Assert.Equal(["image-lists.json", "image-lists.json.lock"], Directory.GetFiles(directory).Select(file => Path.GetFileName(file)!).Order().ToArray());
         Assert.False(File.Exists(Path.Combine(directory, "settings.json")));
     }
@@ -228,6 +270,11 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
     [InlineData("""{"SchemaVersion":1,"Recent":[{"Reference":"alpine","PulledAt":"yesterday"}],"Pinned":[]}""")]
     [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[3]}""")]
     [InlineData("""{"SchemaVersion":1,"Recent":{},"Pinned":[]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[],"AllowedLookups":"quay.io"}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[],"AllowedLookups":null}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[],"AllowedLookups":{}}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[],"AllowedLookups":[7]}""")]
+    [InlineData("""{"SchemaVersion":1,"Recent":[],"Pinned":[],"AllowedLookups":["quay.io",null]}""")]
     public async Task ADamagedFileIsReportedNeverOverwrittenAndSavingIsRefusedUntilANewListIsStarted(string contents)
     {
         await WriteAsync(contents);
@@ -312,6 +359,62 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
         Assert.Equal(ImageShortListsLoadNotice.Unreadable, loaded.Notice);
         Assert.False(loaded.CanSave);
         Assert.True(Directory.Exists(ListPath));
+    }
+
+    [Fact]
+    public async Task AnAllowedLookupThatNamesNoKnownHostIsLeftOutWithTheNoticeOfAnInvalidEntry()
+    {
+        await WriteAsync("""
+            {"SchemaVersion":1,"Recent":[],"Pinned":["nginx:alpine"],
+             "AllowedLookups":["hub.docker.com","docker.io","Quay.io","example.com","","quay.io","hub.docker.com"]}
+            """);
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(ImageShortListsLoadNotice.ReferencesIgnored, loaded.Notice);
+        Assert.True(loaded.CanSave);
+        Assert.Equal<string>([LookupHosts.DockerHub, LookupHosts.Quay], loaded.Lists.AllowedLookups);
+        Assert.Equal<string>(["nginx:alpine"], loaded.Lists.Pinned);
+    }
+
+    [Fact]
+    public async Task AFileFromBeforeTheMemberExistedAllowsNothingAndIsNotDamaged()
+    {
+        await WriteAsync("""{"SchemaVersion":1,"Recent":[],"Pinned":["nginx:alpine"]}""");
+
+        var loaded = await Store.LoadAsync(CancellationToken.None);
+
+        Assert.Equal(ImageShortListsLoadNotice.None, loaded.Notice);
+        Assert.True(loaded.CanSave);
+        Assert.Empty(loaded.Lists.AllowedLookups);
+        Assert.Equal<string>(["nginx:alpine"], loaded.Lists.Pinned);
+    }
+
+    [Fact]
+    public async Task ASaveKeepsWhatThePersonAllowedAndAStartedNewListAllowsNothing()
+    {
+        await Store.SaveAsync(ImageShortLists.Empty.AllowLookup(LookupHosts.DockerHub), CancellationToken.None);
+        var loaded = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        // Pulling and pinning save the lists that were loaded, with what they allow.
+        await Store.SaveAsync(loaded.AddRecent("alpine:latest", start).Pin("nginx:alpine"), CancellationToken.None);
+        var afterWork = (await Store.LoadAsync(CancellationToken.None)).Lists;
+        await WriteAsync("{broken");
+        await Store.StartNewListAsync(CancellationToken.None);
+        var afterNewList = (await Store.LoadAsync(CancellationToken.None)).Lists;
+
+        Assert.Equal<string>([LookupHosts.DockerHub], afterWork.AllowedLookups);
+        Assert.Empty(afterNewList.AllowedLookups);
+    }
+
+    [Fact]
+    public async Task ASaveRefusesAnAllowedHostThatCouldNeverBeLoaded()
+    {
+        var unknown = ImageShortLists.Empty with { AllowedLookups = ["example.com"] };
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Store.SaveAsync(unknown, CancellationToken.None));
+
+        Assert.False(File.Exists(ListPath));
     }
 
     [Fact]

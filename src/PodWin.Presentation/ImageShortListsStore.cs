@@ -15,7 +15,10 @@ public enum ImageShortListsLoadNotice
     Damaged = 2,
     /// <summary>A newer PodWin wrote the file. It is left as it is.</summary>
     NewerVersion = 4,
-    /// <summary>A reference in the file no longer passes the pull validator and was left out.</summary>
+    /// <summary>
+    /// A reference in the file no longer passes the pull validator, or an allowed lookup names no known registry host. The
+    /// entry was left out.
+    /// </summary>
     ReferencesIgnored = 8
 }
 
@@ -43,15 +46,16 @@ public interface IImageShortListsStore
     Task SaveAsync(ImageShortLists lists, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The explicit request of the person to replace a file that is damaged, unreadable or newer with an empty list. Throws
+    /// The explicit request of the person to replace a file that is damaged, unreadable or newer with an empty list. The
+    /// new list also allows no lookup, because nothing can be trusted of the file that it replaces. Throws
     /// <see cref="ImageShortListsBusyException"/> while another save is running.
     /// </summary>
     Task StartNewListAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
-/// The recent and pinned references, in a small file beside <c>settings.json</c> with a schema version of its own. It is
-/// saved the way the settings are: to a staging file first, then committed in one step.
+/// The recent and pinned references and the allowed lookups, in a small file beside <c>settings.json</c> with a schema
+/// version of its own. It is saved the way the settings are: to a staging file first, then committed in one step.
 /// </summary>
 public sealed class JsonImageShortListsStore : IImageShortListsStore
 {
@@ -107,7 +111,8 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
             var notice = ImageShortListsLoadNotice.None;
             var recent = ReadRecent(root.GetProperty("Recent"), ref notice);
             var pinned = ReadPinned(root.GetProperty("Pinned"), ref notice);
-            return new(new ImageShortLists(recent, pinned), notice);
+            var allowedLookups = ReadAllowedLookups(root, ref notice);
+            return new(new ImageShortLists(recent, pinned) { AllowedLookups = allowedLookups }, notice);
         }
         catch (FileNotFoundException)
         {
@@ -132,7 +137,8 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
         ArgumentNullException.ThrowIfNull(lists);
         if (lists.Recent.Length > ImageShortLists.MaximumRecent || lists.Pinned.Length > ImageShortLists.MaximumPinned ||
             lists.Recent.Any(item => !ImageReferenceValidator.IsValid(item.Reference)) ||
-            lists.Pinned.Any(reference => !ImageReferenceValidator.IsValid(reference)))
+            lists.Pinned.Any(reference => !ImageReferenceValidator.IsValid(reference)) ||
+            lists.AllowedLookups.Any(host => !LookupHosts.IsKnown(host)))
             throw new ArgumentOutOfRangeException(nameof(lists));
         await WriteAsync(lists, mustBeWritable: true, cancellationToken).ConfigureAwait(false);
     }
@@ -157,7 +163,8 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
                 {
                     SchemaVersion = CurrentSchemaVersion,
                     Recent = lists.Recent.Select(item => new { item.Reference, item.PulledAt }),
-                    lists.Pinned
+                    lists.Pinned,
+                    lists.AllowedLookups
                 }, cancellationToken: cancellationToken).ConfigureAwait(false);
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -221,6 +228,26 @@ public sealed class JsonImageShortListsStore : IImageShortListsStore
                 notice |= ImageShortListsLoadNotice.ReferencesIgnored;
         }
         return [.. references.Distinct(StringComparer.Ordinal).Take(ImageShortLists.MaximumPinned)];
+    }
+
+    // A host that names no known registry is left out, and so is a repeat. A value of the wrong type damages the whole file.
+    // A file without the member allows nothing, which is the safe answer for a file that was saved before it existed.
+    private static ImmutableArray<string> ReadAllowedLookups(JsonElement root, ref ImageShortListsLoadNotice notice)
+    {
+        if (!root.TryGetProperty("AllowedLookups", out var element))
+            return [];
+        if (element.ValueKind != JsonValueKind.Array)
+            throw new JsonException();
+        var hosts = new List<string>();
+        foreach (var entry in element.EnumerateArray())
+        {
+            var host = entry.ValueKind == JsonValueKind.String ? entry.GetString()! : throw new JsonException();
+            if (LookupHosts.IsKnown(host))
+                hosts.Add(host);
+            else
+                notice |= ImageShortListsLoadNotice.ReferencesIgnored;
+        }
+        return [.. hosts.Distinct(StringComparer.Ordinal)];
     }
 
     private static DateTimeOffset ParseTime(JsonElement element) =>
