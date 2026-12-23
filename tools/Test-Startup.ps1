@@ -259,25 +259,38 @@ opens the Connect consent for that session without confirming it. The harness
 asserts the exact value wraps at character boundaries and that TAIL stays inside
 the dialog content viewport, then cancels. Any runtime read against it throws.
 .PARAMETER ConsentPreview
-Opts into the NativeSmoke-only consent preview fixture. The fake update feed
-reports version 1.2.3 and records only check and download calls. The harness
-opens the update download, restart, and startup confirmations, checks their
-labels, badges, and command text, then declines restart and startup. Only the
-download is confirmed. It never applies an update, never writes the Windows Run
-key, and never touches Velopack or the network. It launches alone and at
-minimum window size.
+Opts into the NativeSmoke-only consent preview fixture. It checks what the build's
+channel really has. In a Store build there is one confirmation, Start at sign-in through
+the Windows startup task. The harness opens it in Light and Dark, checks its labels,
+values, geometry, tone and focus, and always declines, so the in-memory startup task is
+never asked to enable. In a Direct build the fake update feed reports version 1.2.3 and
+records only check and download calls. The harness opens the update download, restart,
+and startup confirmations, checks their labels, badges, and command text, then declines
+restart and startup. Only the download is confirmed. It never applies an update, never
+writes the Windows Run key, and never touches Velopack or the network. It launches alone
+and at minimum window size.
 .PARAMETER UpdateRestart
-Opts into a synthetic pending Direct update and accepts "Restart and apply".
+Legacy check of code that is not distributed: the Direct updater. It runs only against a
+Direct NativeSmoke build and refuses a Store build before launch. It opts into a synthetic
+pending Direct update and accepts "Restart and apply".
 The NativeSmoke fake records one apply-on-exit request, while the production
 close and shutdown path must exit with code zero, no crash dialog, and no
 remaining top-level windows. It never runs Velopack or uses the network, runs
 alone, and cannot be combined with Maximize.
 .PARAMETER UpdateRestartFailure
-Opts into the NativeSmoke-only Direct update apply failure after an accepted
+Legacy check of code that is not distributed: the Direct updater. It runs only against a
+Direct NativeSmoke build and refuses a Store build before launch. It opts into the
+NativeSmoke-only Direct update apply failure after an accepted
 restart. The harness reaches the dark restart-failed dialog, verifies its
 resource text and close button, captures it through PrintWindow when evidence
 is requested, and requires a clean exit after Close. It runs alone and cannot
 be combined with Maximize.
+.PARAMETER ExpectChannel
+Direct or Store. Fails the run when the NativeSmoke build is the other channel. Without it
+the harness drives whichever channel the build compiles. Either way the harness reads the
+channel from the running app (the smoke status line) and checks the footer label and the
+Settings update controls against it. A Store build shows the Microsoft Store retained-storage
+folder text; a Direct build shows the Direct one. Both name a new owned session PodWin.
 .PARAMETER MissingGuide
 Copies the already compiled NativeSmoke payload into a fresh, exclusively
 acquired PodWinMissingGuide-<id> directory under the user's temporary folder,
@@ -373,6 +386,8 @@ param(
     [switch] $UpdateRestart,
     [switch] $UpdateRestartFailure,
     [switch] $MissingGuide,
+    [ValidateSet('Direct', 'Store')]
+    [string] $ExpectChannel,
     [string] $EvidenceDirectory,
     [string] $FailureRecordPath
 )
@@ -380,7 +395,8 @@ param(
 function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundParameters) {
     $nonScenarioParameters = @(
         'Executable', 'TimeoutSeconds', 'Language', 'Maximize', 'UnknownArchitecture', 'RightToLeft',
-        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'EvidenceDirectory', 'FailureRecordPath',
+        'ExpectDisplayScale', 'ExpectHighContrast', 'ExpectTextScale', 'ExpectChannel', 'EvidenceDirectory',
+        'FailureRecordPath',
         'CrashPreviewAppearance', 'CloseDialog', 'CloseDialogPath',
         'CloseDialogRepeatCount', 'CloseDialogOwnedSession', 'CloseDialogFast')
     $boundScenarios = @(
@@ -498,6 +514,8 @@ $crashPreviewDirectory = $null
 $crashPreviewOwned = $false
 $missingGuideDirectory = $null
 $missingGuideOwned = $false
+# Set from the running app once the shell is ready.
+$script:NativeSmokeChannel = $null
 function Assert-Running {
     $process.Refresh()
     if ($process.HasExited) {
@@ -1031,6 +1049,8 @@ $dialogMargins = [System.Collections.Generic.List[double]]::new()
 
 . (Join-Path $PSScriptRoot 'Test-Startup.TitleBar.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.Channel.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ConsentUpdate.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.UserGuide.ps1')
@@ -1148,7 +1168,10 @@ $assertSelectionBesideList = {
 try {
     $path = (Resolve-Path -LiteralPath $Executable).Path
     $crashPreviewDirectory = Join-Path (Split-Path -Parent $path) 'NativeSmokeCrashPreview'
-    & (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Assembly (Join-Path (Split-Path -Parent $path) 'PodWin.dll') -Mode NativeSmoke
+    $payloadReport = @(& (Join-Path $PSScriptRoot 'Test-UiSmokePayload.ps1') -Assembly (Join-Path (Split-Path -Parent $path) 'PodWin.dll') -Mode NativeSmoke)
+    $payloadReport | ForEach-Object { Write-Host $_ }
+    $payloadChannel = Get-PayloadChannel $payloadReport
+    Assert-ScenarioSupportsChannel $payloadChannel
     if ($CrashPreview -and $Maximize) { throw 'CrashPreview cannot be combined with Maximize.' }
     if ($MinimumSize -and $Maximize) { throw 'MinimumSize cannot be combined with Maximize.' }
     if ($DialogGeometry -and $Maximize) { throw 'DialogGeometry cannot be combined with Maximize.' }
@@ -1274,6 +1297,8 @@ try {
     }
     $phase = 'initial shell readiness'
     $null = Wait-ForInitialShellReadiness
+    $phase = 'distribution channel'
+    Confirm-NativeSmokeChannel $payloadChannel
     if ($Language) { Assert-LanguageResources $Language }
     Save-DetailsScreenshot '001-environment'
     $phase = 'environment'
@@ -1329,6 +1354,11 @@ try {
     $phase = 'gated startup discovery'
     Assert-Calls 0 $startupTrace
     Write-Host "PASS: startup ran the fake Discover gate before info; zero inventory reads."
+    if ($resolvedScenario -eq 'Startup') {
+        $phase = 'channel footer'
+        Assert-PaneFooterChannel
+    }
+
     if ($EmptyPicker) {
         $phase = 'disconnected empty session picker'
         Assert-EmptySessionPicker 'Disconnected with no external sessions'
@@ -1522,7 +1552,8 @@ try {
 
     if ($ConsentPreview) {
         $phase = 'channel consent preview'
-        Assert-ConsentPreviewJourney
+        if ($script:NativeSmokeChannel -eq 'Store') { Assert-StoreConsentPreviewJourney }
+        else { Assert-ConsentPreviewJourney }
         return
     }
 

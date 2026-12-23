@@ -78,6 +78,8 @@ public sealed class HarnessParameterBindingTests
             Case("-ExpectTextScale 2.0", "Startup"),
             Case("-EvidenceDirectory .", "Startup"),
             Case("-FailureRecordPath failure.json", "Startup"),
+            Case("-ExpectChannel Store", "Startup"),
+            Case("-ExpectChannel Direct -UpdateRestart", "UpdateRestart"),
             Case("-MinimumSize -FailureRecordPath failure.json", "MinimumSize"),
             Case("-TimeoutSeconds 5", "Startup"),
             Invalid("-AgentSandboxes -LargeInventory"),

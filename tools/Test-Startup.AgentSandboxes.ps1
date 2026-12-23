@@ -379,7 +379,7 @@ function Assert-RetainedStorageJourney {
             $status = Wait-InViewport { By-Id "RetainedSandboxStatus_$machineId" } "$Theme retained status $machineId"
             $folder = Wait-ForUi { By-Id "RetainedSandboxFolder_$machineId" } "$Theme retained folder $machineId"
             $folderText = Read-ElementText $folder
-            if ($folderText -cne "%LOCALAPPDATA%\PodWin.Sandboxes.Direct\$machineId") {
+            if ($folderText -cne (Get-RetainedStorageFolderText $machineId)) {
                 & $fail 'RetainedStorageFolderFailed;' "$Theme folder for $machineId was '$folderText'."
             }
         }
@@ -492,7 +492,7 @@ function Assert-RetainedStorageJourney {
             'ConsentFieldValue4', 'ConsentExplanation') -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     $expectedFields = @(
         '0f8fad5b-d9cb-469f-a165-70867728950e',
-        "%LOCALAPPDATA%\PodWin.Sandboxes.Direct\$($ids.A)",
+        (Get-RetainedStorageFolderText $ids.A),
         "owner-v2.json`r`nstorage\storage.vhdx",
         '3.00 GB (3,221,225,472 bytes)'
     )

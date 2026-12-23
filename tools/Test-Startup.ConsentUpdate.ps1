@@ -93,7 +93,13 @@ function Expand-DistributionDetails {
     if ($pattern.Current.ExpandCollapseState -eq [System.Windows.Automation.ExpandCollapseState]::Collapsed) {
         $pattern.Expand()
     }
-    $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
+    # The Direct section opens with its update check; the Store section has no updater, only start at sign-in.
+    if ($script:NativeSmokeChannel -eq 'Store') {
+        $null = Wait-ForUi { By-Id 'LaunchAtSignInToggle' } 'the Start at sign-in toggle'
+    }
+    else {
+        $null = Wait-ForUi { By-Id 'CheckUpdates' } 'the Check for updates button'
+    }
 }
 
 function Get-ResourceValue([string] $Name, [string] $Language = 'en-US') {
@@ -352,6 +358,64 @@ function Assert-ConsentPreviewJourney {
     }
 
     Write-Host "PASS: consent preview opened download, restart, and startup confirmations in Light and Dark; only the download was confirmed and no restart, startup, or Run key write occurred. trace=$downloadTrace"
+}
+
+# The Store build has one distribution confirmation: Start at sign-in through the Windows startup task. It gets the same
+# field, geometry, tone, and focus checks as the Direct startup confirmation, in Light and Dark, and is always declined,
+# so the in-memory startup task is never asked to enable.
+function Assert-StoreConsentPreviewJourney {
+    $startupTitle = 'Start PodWin when you sign in to Windows?'
+    $startupChannel = 'Microsoft Store'
+    $startupSourceEffect = 'Windows startup task'
+    $startupSummary = 'Asks Windows to start PodWin when you sign in.'
+    $startupExplanation = Get-ResourceValue 'LaunchAtSignInConsentMessage'
+    $offStatus = 'Off. PodWin does not start when you sign in.'
+
+    $script:phase = 'Store consent preview setup'
+    Set-MinimumWindow
+    Initialize-KeyboardInput
+
+    $accentButtonFills = @{}
+    foreach ($theme in @('Light', 'Dark')) {
+        Set-DialogAppearance $theme
+        $accentButtonFills[$theme] = Measure-CommandPaletteAccentFill $theme
+        $script:phase = "$theme Store consent preview startup decline"
+        Expand-DistributionDetails
+        # The switch stays disabled until the page has read the Windows setting, which the Off status shows.
+        $null = Wait-ForUi {
+            $status = By-Id 'LaunchAtSignInStatus'
+            if ($status -and $status.Current.Name -ceq $offStatus) { $status }
+        } 'the Off startup status before asking'
+        $toggle = Wait-ForUi {
+            $candidate = By-Id 'LaunchAtSignInToggle'
+            if ($candidate -and $candidate.Current.IsEnabled) { $candidate }
+        } 'the enabled Start at sign-in toggle'
+        $toggle.SetFocus()
+        $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle()
+        $null = Wait-ForUi { Visible-Name $startupTitle } 'the Store startup confirmation title'
+        Assert-ConsentFieldText $startupChannel $startupSourceEffect $startupSummary $startupExplanation
+        Assert-ConsentBoundsSettled 'Start at sign-in Store' $theme
+        Assert-DialogGeometry 'Start at sign-in Store' $theme -Ids @('ConsentFieldLabel0', 'ConsentFieldValue0', 'ConsentFieldLabel1', 'ConsentFieldValue1', 'ConsentFieldLabel2', 'ConsentFieldValue2', 'ConsentExplanation') `
+            -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
+        Assert-ConsentFocusedId 'CloseButton' "$theme Store startup consent initial focus on Close"
+        Assert-ConsentTone 'Start at sign-in Store'
+        Assert-ConfirmationCloseIsNeutral 'Start at sign-in Store' $theme $accentButtonFills[$theme]
+        Close-Dialog 'Start at sign-in Store' 'LaunchAtSignInToggle'
+        $null = Wait-ForUi {
+            $startupToggle = By-Id 'LaunchAtSignInToggle'
+            if ($startupToggle -and
+                $startupToggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq [System.Windows.Automation.ToggleState]::Off) { $startupToggle }
+        } 'the Start at sign-in toggle to return to Off'
+        Wait-ConsentOpenerSettled 'LaunchAtSignInToggle'
+        Assert-ConsentFocusRestored 'LaunchAtSignInToggle' 'Start at sign-in Store' $theme
+        $null = Wait-ForUi {
+            $status = By-Id 'LaunchAtSignInStatus'
+            if ($status -and $status.Current.Name -ceq $offStatus) { $status }
+        } 'the Off startup status after declining'
+        Assert-Calls 0 $startupTrace
+    }
+
+    Write-Host "PASS: Store consent preview opened the Start at sign-in confirmation in Light and Dark and declined it each time; the in-memory startup task was never asked to enable. trace=$startupTrace"
 }
 
 function Assert-UpdateRestartJourney {

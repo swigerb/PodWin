@@ -356,7 +356,7 @@ function Assert-SecondarySections([string] $Destination) {
         default { @() }
     }
     $requiredChildren = @{
-        SettingsDistributionDetails = @('DirectStartupToggle')
+        SettingsDistributionDetails = @(Get-DistributionControlIds $script:NativeSmokeChannel)
         SettingsSandboxDetails = @('SettingsSandboxCpuBox', 'SettingsSandboxMemoryBox')
         SettingsPrivacyDetails = @('SettingsOpenLogsFolderButton')
         SettingsAboutDetails = @(
@@ -400,6 +400,7 @@ function Assert-SecondarySections([string] $Destination) {
                     if ([string]::IsNullOrWhiteSpace($child.Current.Name)) { throw "$childId has no accessible name." }
                 }
             }
+            if ($id -eq 'SettingsDistributionDetails') { Assert-DistributionChannelControls }
             if ($id -eq 'SettingsAboutDetails' -and $MinimumSize) {
                 Assert-AboutSetupVisibleWithoutScroll 'Light first' $aboutExpandedObserved
                 Assert-AboutPublisherAttributionVisible $aboutExpandedObserved
