@@ -1363,6 +1363,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>The folder you chose doesn't exist any more.</value></data>
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>The folder you chose is inside PodWin's own storage.</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc sent something that isn't a valid archive of files.</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Something changed a folder that PodWin was writing to, so PodWin stopped.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>The file or folder doesn't exist any more.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin can't read the file or folder, or another program is writing to it.</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>It contains a link, a junction, or a cloud placeholder, and PodWin never follows links.</value></data>

@@ -42,11 +42,10 @@ internal sealed partial class NativeSmokeRuntime
         {
             // A folder named full has no room, and the staging folder of a folder named locked can't be removed.
             FreeBytes = path => IsInTargets(root, path, "full") ? 4L << 20 : ContainerCopyDisk.Real.FreeBytes(path),
-            DeleteFolder = path =>
+            BeforeRemoveFolder = path =>
             {
                 if (IsInTargets(root, path, "locked"))
                     throw new IOException("Synthetic: the temporary folder is locked.");
-                ContainerCopyDisk.Real.DeleteFolder(path);
             }
         };
         return new WindowsContainerFileCopier(new CopyProcess(this, root), disk);

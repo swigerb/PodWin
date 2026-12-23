@@ -390,7 +390,7 @@ public sealed class ContainerFileDownloaderTests
         var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/big", new byte[300_000]));
         var disk = new ContainerCopyDisk
         {
-            CreateFile = path => new FullDiskStream(new FileStream(path, FileMode.CreateNew, FileAccess.Write), 100_000)
+            OpenWriter = handle => new FullDiskStream(new FileStream(handle, FileAccess.Write, 4096, isAsync: true), 100_000)
         };
 
         var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
@@ -424,7 +424,7 @@ public sealed class ContainerFileDownloaderTests
     {
         using var folder = new CopyTestFolder();
         var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt"));
-        var disk = new ContainerCopyDisk { DeleteFolder = _ => throw new IOException("in use") };
+        var disk = new ContainerCopyDisk { BeforeRemoveFolder = _ => throw new IOException("in use") };
 
         var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
             .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
@@ -442,7 +442,7 @@ public sealed class ContainerFileDownloaderTests
     public async Task ARefusalWithAStagingFolderThatStaysNamesWhereItIs()
     {
         using var folder = new CopyTestFolder();
-        var disk = new ContainerCopyDisk { DeleteFolder = _ => throw new IOException("in use") };
+        var disk = new ContainerCopyDisk { BeforeRemoveFolder = _ => throw new IOException("in use") };
 
         var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(HostileTars.Symlink()) }, disk)
             .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);

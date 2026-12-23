@@ -3096,6 +3096,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>Der gewählte Ordner ist nicht mehr vorhanden.</value></data>
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>Der gewählte Ordner befindet sich im eigenen Speicher von PodWin.</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc hat etwas gesendet, das kein gültiges Dateiarchiv ist.</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Etwas hat einen Ordner geändert, in den PodWin geschrieben hat. PodWin wurde daher angehalten.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>Die Datei oder der Ordner ist nicht mehr vorhanden.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin kann die Datei oder den Ordner nicht lesen, oder ein anderes Programm schreibt darauf.</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Es enthält einen Link, eine Verbindung oder einen Cloud-Platzhalter, und PodWin folgt niemals Links.</value></data>

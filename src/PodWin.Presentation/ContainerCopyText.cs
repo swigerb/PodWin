@@ -203,6 +203,7 @@ public static class ContainerCopyText
             strings.GetString("ContainerCopyReasonNoSpace"), LimitText(strings, ContainerCopyLimits.DefaultMinFreeBytes)),
         ContainerCopyRefusal.TargetMissing => strings.GetString("ContainerCopyReasonTargetMissing"),
         ContainerCopyRefusal.TargetInPodWinStorage => strings.GetString("ContainerCopyReasonTargetStorage"),
+        ContainerCopyRefusal.FolderChanged => strings.GetString("ContainerCopyReasonFolderChanged"),
         _ => strings.GetString("ContainerCopyReasonNotAnArchive")
     };
 

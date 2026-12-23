@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
 
 namespace PodWin.Core.ContainerCopy;
 
@@ -40,7 +41,7 @@ public sealed record ContainerCopyProgress(long Bytes, int Files, long? TotalByt
 
 /// <summary>
 /// What a copy asks of the disk. The defaults are the real disk. A test or the native smoke fakes replace one at a time,
-/// for example to run out of space or to fail the cleanup.
+/// for example to run out of space or to hold the staging folder like another program would.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class ContainerCopyDisk
@@ -50,11 +51,20 @@ public sealed class ContainerCopyDisk
     /// <summary>The bytes that the current user can still write on the drive of this path.</summary>
     public Func<string, long> FreeBytes { get; init; } = ReadFreeBytes;
 
-    /// <summary>Creates a new file and fails when the name exists. It never opens or follows an existing one.</summary>
-    public Func<string, Stream> CreateFile { get; init; } = CreateNewFile;
+    /// <summary>
+    /// The stream that PodWin writes a new file through. The file is already created, checked and open: the default
+    /// stream writes to its handle, and a test makes one that fails like a full disk.
+    /// </summary>
+    internal Func<SafeFileHandle, Stream> OpenWriter { get; init; } = OpenWriterOn;
 
-    /// <summary>Removes a folder with everything in it. A link inside it is removed, not followed.</summary>
-    public Action<string> DeleteFolder { get; init; } = DeleteTree;
+    /// <summary>
+    /// Runs before each attempt to remove a staging folder, with its place. An exception of the disk thrown here holds
+    /// the folder like another program would, so that the attempt fails.
+    /// </summary>
+    public Action<string> BeforeRemoveFolder { get; init; } = static _ => { };
+
+    /// <summary>Asks Windows whether a folder is there, by its full place. Only "not found" is an answer that it is gone.</summary>
+    internal Func<string, FolderPresence> ProbeFolder { get; init; } = NativeFiles.Probe;
 
     private static long ReadFreeBytes(string path)
     {
@@ -63,10 +73,7 @@ public sealed class ContainerCopyDisk
         return available > long.MaxValue ? long.MaxValue : (long)available;
     }
 
-    private static FileStream CreateNewFile(string path) =>
-        new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81_920, FileOptions.Asynchronous);
-
-    private static void DeleteTree(string path) => Directory.Delete(path, recursive: true);
+    private static FileStream OpenWriterOn(SafeFileHandle handle) => new(handle, FileAccess.Write, 81_920, isAsync: true);
 
     [DllImport("kernel32.dll", EntryPoint = "GetDiskFreeSpaceExW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

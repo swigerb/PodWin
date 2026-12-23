@@ -3131,6 +3131,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>選択したフォルダーは存在しなくなりました。</value></data>
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>選択したフォルダーは PodWin 自身の保存領域内にあります。</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc から、有効なファイル アーカイブではないデータが送られました。</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>PodWin が書き込んでいたフォルダーが変更されたため、処理を停止しました。</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>ファイルまたはフォルダーは存在しなくなりました。</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin がファイルまたはフォルダーを読み取れないか、別のプログラムが書き込み中です。</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>リンク、ジャンクション、またはクラウドのプレースホルダーが含まれており、PodWin はリンクをたどりません。</value></data>

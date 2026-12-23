@@ -1,4 +1,5 @@
 using System.Runtime.Versioning;
+using Microsoft.Win32.SafeHandles;
 
 namespace PodWin.Core.ContainerCopy;
 
@@ -14,7 +15,10 @@ public enum ContainerCopyClashChoice
 }
 
 /// <summary>A name in the chosen folder that the copy would take.</summary>
-/// <param name="CanReplace">True only when both are single files and the one there is not a link.</param>
+/// <param name="CanReplace">
+/// True only when both are single files, the one there is not a link, and the name that is there is the name that the copy
+/// would take. A name that only matches a short name of another file, such as REPORT~1.PDF, can't be replaced.
+/// </param>
 public sealed record ContainerCopyClash(string Name, bool ExistingIsFolder, bool NewIsFolder, bool CanReplace);
 
 public enum ContainerCopyStatus
@@ -66,6 +70,10 @@ public sealed record ContainerDownloadResult(
 /// success is the result renamed to its place. Nothing is overwritten without asking. In every outcome the private
 /// folder is removed, and the chosen folder is the way it was unless the copy completed.
 /// </summary>
+/// <remarks>
+/// The chosen folder and the private folder are held open from the first check until the copy has ended. A folder
+/// that is exchanged meanwhile ends the copy, and nothing is written outside the folders that PodWin holds.
+/// </remarks>
 [SupportedOSPlatform("windows")]
 public sealed class ContainerFileDownloader(
     IContainerCopyProcess process, ContainerCopyDisk? disk = null, PodWinStorageGuard? storage = null)
@@ -88,16 +96,17 @@ public sealed class ContainerFileDownloader(
         var top = ContainerCopyCommandBuilder.TopLevelName(
             ContainerCopyCommandBuilder.NormalizeLinuxPath(request.LinuxPath, allowRoot: false));
 
-        if (Precheck(request, top, limits) is { } refusal)
-            return new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal);
-
-        var target = Path.GetFullPath(request.TargetFolder);
+        PinnedFolder? target = null;
         StagingFolder? staging = null;
         try
         {
-            staging = StagingFolder.Create(target);
+            if (Precheck(request, top, limits, out target) is { } refusal)
+                return new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal);
+
+            var targetText = Path.GetFullPath(request.TargetFolder);
+            staging = StagingFolder.Create(target!, targetText);
             return await RunAsync(
-                arguments, staging, target, top, limits, resolveClash, progress, cancellationToken).ConfigureAwait(false);
+                arguments, staging, target!, targetText, top, limits, resolveClash, progress, cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -108,6 +117,13 @@ public sealed class ContainerFileDownloader(
             return await FinishAsync(
                 new ContainerDownloadResult(ContainerCopyStatus.Refused, exception.Reason), staging).ConfigureAwait(false);
         }
+        catch (PinnedFolderException)
+        {
+            // A folder was exchanged or moved while the copy ran, or something was put into PodWin's temporary folder.
+            return await FinishAsync(
+                new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.FolderChanged), staging)
+                .ConfigureAwait(false);
+        }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or TimeoutException or
                 System.ComponentModel.Win32Exception)
@@ -116,23 +132,32 @@ public sealed class ContainerFileDownloader(
         }
         catch (Exception)
         {
-            // Anything else is a bug or the environment. The caller hears about it, and the folder is still left as it was.
-            await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
+            // Anything else is a bug or the environment. The folder is still removed. When it can't be, the person has
+            // to hear where it is, because nothing else will say so. Otherwise the caller hears about the failure.
+            var failed = await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
+            if (failed.Cleanup is { Succeeded: false })
+                return failed;
             throw;
+        }
+        finally
+        {
+            staging?.Dispose();
+            target?.Dispose();
         }
     }
 
     private async Task<ContainerDownloadResult> RunAsync(
         IReadOnlyList<string> arguments,
         StagingFolder staging,
-        string target,
+        PinnedFolder target,
+        string targetText,
         string top,
         ContainerCopyLimits limits,
         Func<ContainerCopyClash, CancellationToken, Task<ContainerCopyClashChoice>> resolveClash,
         IProgress<ContainerCopyProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var extractor = new ContainerDownloadExtractor(staging.Path, top, limits, copyDisk, progress);
+        var extractor = new ContainerDownloadExtractor(staging, top, limits, copyDisk, progress);
         ExtractedDownload? extracted = null;
         ContainerCopyRefusedException? endedEarly = null;
         var result = await process.RunAsync(
@@ -171,9 +196,12 @@ public sealed class ContainerFileDownloader(
         if (extracted is null)
             throw new ContainerCopyRefusedException(ContainerCopyRefusal.NoEntries);
 
+        // What moves is exactly what PodWin created: the finished tree holds nothing else and no link, and the folders
+        // that it is moved between are still the ones that PodWin holds.
+        extractor.VerifyTree();
+        target.EnsureUnchanged();
         var commit = await DownloadCommit.CommitAsync(
-            Path.Combine(staging.Path, extracted.TopLevelName), target, extracted.TopLevelName, extracted.IsFolder,
-            limits.MaxPathLength, resolveClash, cancellationToken).ConfigureAwait(false);
+            staging, target, targetText, extracted, limits.MaxPathLength, resolveClash, cancellationToken).ConfigureAwait(false);
         var done = commit.Moved
             ? new ContainerDownloadResult(
                 ContainerCopyStatus.Completed, null, commit.FinalPath, commit.KeptBoth, commit.Replaced,
@@ -186,35 +214,71 @@ public sealed class ContainerFileDownloader(
     {
         if (staging is null)
             return result with { Cleanup = ContainerCopyCleanup.Done };
-        return result with { Cleanup = await staging.DeleteAsync(copyDisk.DeleteFolder).ConfigureAwait(false) };
+        return result with { Cleanup = await staging.RemoveAsync(copyDisk).ConfigureAwait(false) };
     }
 
-    private ContainerCopyRefusal? Precheck(ContainerDownloadRequest request, string top, ContainerCopyLimits limits)
+    // Holds the chosen folder open and checks it. A refusal never leaves it held.
+    private ContainerCopyRefusal? Precheck(
+        ContainerDownloadRequest request, string top, ContainerCopyLimits limits, out PinnedFolder? target)
     {
+        target = null;
         // The name is known before anything starts, so a name that Windows can't store never wakes a session.
         if (ContainerCopyNames.CheckComponent(top, limits.MaxComponentLength) is { } nameRefusal)
             return nameRefusal;
         if (string.IsNullOrWhiteSpace(request.TargetFolder) || !Path.IsPathFullyQualified(request.TargetFolder))
             return ContainerCopyRefusal.TargetMissing;
-        string target;
+        string text;
         try
         {
-            target = Path.GetFullPath(request.TargetFolder);
+            text = Path.GetFullPath(request.TargetFolder);
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             return ContainerCopyRefusal.TargetMissing;
         }
-        if (!Directory.Exists(target))
+
+        PinnedFolder pin;
+        try
+        {
+            pin = PinnedFolder.OpenResolved(text);
+        }
+        catch (Exception exception) when (
+            exception is PinnedFolderException or IOException or UnauthorizedAccessException)
+        {
             return ContainerCopyRefusal.TargetMissing;
-        if (storageGuard.IsInside(target))
+        }
+
+        ContainerCopyRefusal? refusal;
+        try
+        {
+            refusal = CheckTarget(pin, text, top, limits);
+        }
+        catch
+        {
+            pin.Dispose();
+            throw;
+        }
+
+        if (refusal is not null)
+        {
+            pin.Dispose();
+            return refusal;
+        }
+        target = pin;
+        return null;
+    }
+
+    private ContainerCopyRefusal? CheckTarget(PinnedFolder pin, string text, string top, ContainerCopyLimits limits)
+    {
+        // The folder that is held is the one that counts, whatever the path says: links and short names are resolved.
+        if (storageGuard.IsInside(NativeFiles.ToDisplayPath(pin.FinalPath)))
             return ContainerCopyRefusal.TargetInPodWinStorage;
-        if (target.Length + 1 + top.Length > limits.MaxPathLength)
+        if (text.Length + 1 + top.Length > limits.MaxPathLength)
             return ContainerCopyRefusal.PathTooLong;
         long free;
         try
         {
-            free = copyDisk.FreeBytes(target);
+            free = copyDisk.FreeBytes(text);
         }
         catch (IOException)
         {
@@ -227,53 +291,65 @@ public sealed class ContainerFileDownloader(
 /// <param name="Moved">False when the person declined to keep both and declined to replace.</param>
 internal sealed record DownloadCommitResult(bool Moved, string? FinalPath, bool KeptBoth, bool Replaced, bool AccessRestored);
 
-/// <summary>The last step: a rename on the same drive. A name that exists is never overwritten without asking.</summary>
+/// <summary>
+/// The last step: a rename on the same drive, by the handle of the staged item into the folder that PodWin holds. A
+/// name that exists is never overwritten without asking.
+/// </summary>
 [SupportedOSPlatform("windows")]
 internal static class DownloadCommit
 {
     private const int maxNumber = 9999;
 
     public static async Task<DownloadCommitResult> CommitAsync(
-        string stagedItem,
-        string targetFolder,
-        string name,
-        bool isFolder,
+        StagingFolder staging,
+        PinnedFolder target,
+        string targetText,
+        ExtractedDownload item,
         int maxPathLength,
         Func<ContainerCopyClash, CancellationToken, Task<ContainerCopyClashChoice>> resolveClash,
         CancellationToken cancellationToken)
     {
-        var destination = Path.Combine(targetFolder, name);
+        var name = item.TopLevelName;
+        using var staged = StagedItem.Open(staging.Pin, item);
+        var destinationName = name;
         var keptBoth = false;
         for (var attempt = 0; attempt < 100; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!Exists(destination))
-            {
-                if (TryMove(stagedItem, destination, isFolder))
-                    return Moved(destination, isFolder, keptBoth, replaced: false);
-                continue;
-            }
+            target.EnsureUnchanged();
+            var error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: false);
+            if (error == 0)
+                return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth, replaced: false);
+            if (error is not (NativeFiles.ErrorAlreadyExists or NativeFiles.ErrorFileExists))
+                throw NativeFiles.ToException(error, "The copy could not be moved to its place.");
 
             if (keptBoth)
             {
                 // Somebody took the number meanwhile. The person already chose to keep both, so take the next one.
-                destination = NextFreeName(targetFolder, name, isFolder, maxPathLength);
+                destinationName = NextFreeName(target, targetText, name, item.IsFolder, maxPathLength);
                 continue;
             }
 
-            var existingIsFolder = IsFolder(destination);
-            var canReplace = !isFolder && !existingIsFolder && !IsReparsePoint(destination);
+            if (Describe(target, destinationName) is not { } existing)
+                continue;
+            var canReplace = CanReplace(item.IsFolder, existing, name);
             var choice = await resolveClash(
-                new ContainerCopyClash(name, existingIsFolder, isFolder, canReplace), cancellationToken).ConfigureAwait(false);
+                new ContainerCopyClash(name, existing.IsFolder, item.IsFolder, canReplace), cancellationToken).ConfigureAwait(false);
             switch (choice)
             {
                 case ContainerCopyClashChoice.KeepBoth:
                     keptBoth = true;
-                    destination = NextFreeName(targetFolder, name, isFolder, maxPathLength);
+                    destinationName = NextFreeName(target, targetText, name, item.IsFolder, maxPathLength);
                     break;
                 case ContainerCopyClashChoice.Replace when canReplace:
-                    File.Move(stagedItem, destination, overwrite: true);
-                    return Moved(destination, isFolder, keptBoth: false, replaced: true);
+                    // The person answered for a file. Look again right before: if the name is not that file any more,
+                    // nothing is replaced and the question is asked again.
+                    if (Describe(target, destinationName) is not { } still || !CanReplace(item.IsFolder, still, name))
+                        break;
+                    error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: true);
+                    if (error != 0)
+                        throw NativeFiles.ToException(error, "The copy could not replace the file.");
+                    return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth: false, replaced: true);
                 default:
                     return new DownloadCommitResult(false, null, false, false, false);
             }
@@ -282,26 +358,34 @@ internal static class DownloadCommit
         throw new IOException("The name in the chosen folder kept changing.");
     }
 
-    private static DownloadCommitResult Moved(string destination, bool isFolder, bool keptBoth, bool replaced) =>
-        new(true, destination, keptBoth, replaced, InheritedAccess.TryRestore(destination, isFolder));
+    // Only a plain single file may be replaced by a single file, and only when the name in the folder really is this
+    // name. A name that only matches a short name of another file would replace that other file.
+    internal static bool CanReplace(bool newIsFolder, ExistingItem existing, string name) =>
+        !newIsFolder && !existing.IsFolder && !existing.IsLink &&
+        string.Equals(existing.RealName, name, StringComparison.OrdinalIgnoreCase);
 
-    private static bool TryMove(string staged, string destination, bool isFolder)
+    private static DownloadCommitResult Moved(
+        PinnedFolder staging, PinnedFolder target, string targetText, StagedItem staged, ExtractedDownload item,
+        string destinationName, bool keptBoth, bool replaced)
     {
-        try
+        // Windows says where the item is now, and it has to be the place that PodWin named. If it is anywhere else, it
+        // goes back to the staging folder, where the cleanup removes it, and the copy is refused.
+        var final = NativeFiles.FinalPath(staged.Handle);
+        if (!target.IsChildPath(final, destinationName))
         {
-            if (isFolder)
-                Directory.Move(staged, destination);
-            else
-                File.Move(staged, destination, overwrite: false);
-            return true;
+            _ = NativeFiles.Rename(staged.Handle, staging.ChildPath(item.TopLevelName), replace: false);
+            throw new PinnedFolderException(PinProblem.Changed);
         }
-        catch (IOException) when (Exists(destination))
-        {
-            return false;
-        }
+
+        // The handle that renamed the item has the right to delete it, and a folder that is open with that right can't
+        // pass its new access list on to the files in it. So the item is let go before its access list is reset.
+        staged.Dispose();
+        return new DownloadCommitResult(
+            true, Path.Combine(targetText, destinationName), keptBoth, replaced,
+            InheritedAccess.TryRestore(NativeFiles.ToDisplayPath(final), item.IsFolder));
     }
 
-    internal static string NextFreeName(string folder, string name, bool isFolder, int maxPathLength)
+    internal static string NextFreeName(PinnedFolder target, string targetText, string name, bool isFolder, int maxPathLength)
     {
         var extension = isFolder ? "" : Path.GetExtension(name);
         var stem = name[..^extension.Length];
@@ -314,28 +398,74 @@ internal static class DownloadCommit
 
         for (var number = 2; number <= maxNumber; number++)
         {
-            var candidate = Path.Combine(folder, $"{stem} ({number}){extension}");
-            if (candidate.Length <= maxPathLength && !Exists(candidate))
+            var candidate = $"{stem} ({number}){extension}";
+            if (Path.Combine(targetText, candidate).Length <= maxPathLength && Describe(target, candidate) is null)
                 return candidate;
         }
         throw new IOException("No free name was found in the chosen folder.");
     }
 
-    // A link that points nowhere still holds its name, so existence is read from the attributes of the name itself.
-    internal static bool Exists(string path)
+    // What the folder holds under this name, asked by the item itself, never through a link. Null when nothing has this
+    // name. Short names count as names, as they do for Windows, so a short name is found, with the real name of its file.
+    private static ExistingItem? Describe(PinnedFolder target, string name)
     {
-        try
-        {
-            _ = File.GetAttributes(path);
-            return true;
-        }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        {
-            return false;
-        }
+        using var handle = NativeFiles.Open(
+            target.ChildPath(name), NativeFiles.FileReadAttributes, NativeFiles.ShareAll, NativeFiles.OpenExisting,
+            NativeFiles.FlagBackupSemantics | NativeFiles.FlagOpenReparsePoint, out var error);
+        if (error is NativeFiles.ErrorFileNotFound or NativeFiles.ErrorPathNotFound)
+            return null;
+        if (error != 0)
+            throw NativeFiles.ToException(error, "A name in the chosen folder could not be read.");
+        var facts = NativeFiles.Query(handle);
+        return new ExistingItem(facts.IsDirectory, facts.IsLink, Path.GetFileName(NativeFiles.FinalPath(handle)));
     }
 
-    private static bool IsFolder(string path) => (File.GetAttributes(path) & FileAttributes.Directory) != 0;
+    /// <param name="IsFolder">True for a folder, also for a link to one.</param>
+    /// <param name="IsLink">True for a link of any kind except a cloud placeholder.</param>
+    /// <param name="RealName">The name that Windows says the item has, whatever name it was found by.</param>
+    internal sealed record ExistingItem(bool IsFolder, bool IsLink, string RealName);
 
-    private static bool IsReparsePoint(string path) => (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+    /// <summary>The staged file or folder, held open with the right to rename it, and checked to be the one that PodWin wrote.</summary>
+    private sealed class StagedItem : IDisposable
+    {
+        private readonly IDisposable owner;
+
+        private StagedItem(SafeFileHandle handle, IDisposable owner)
+        {
+            Handle = handle;
+            this.owner = owner;
+        }
+
+        public SafeFileHandle Handle { get; }
+
+        public static StagedItem Open(PinnedFolder staging, ExtractedDownload item)
+        {
+            const uint renameAccess = NativeFiles.DeleteAccess | NativeFiles.ReadControl;
+            if (item.IsFolder)
+            {
+                var folder = staging.OpenChild(item.TopLevelName, item.TopIdentity, renameAccess);
+                return new StagedItem(folder.Handle, folder);
+            }
+
+            var path = staging.ChildPath(item.TopLevelName);
+            var handle = NativeFiles.OpenOrThrow(
+                path, renameAccess | NativeFiles.FileReadAttributes, NativeFiles.ShareRead, NativeFiles.OpenExisting,
+                NativeFiles.FlagBackupSemantics | NativeFiles.FlagOpenReparsePoint);
+            try
+            {
+                var facts = NativeFiles.Query(handle);
+                if (facts.IsDirectory || facts.IsReparsePoint || !facts.Identity.SameFileAs(item.TopIdentity) ||
+                    !staging.IsChildPath(NativeFiles.FinalPath(handle), item.TopLevelName))
+                    throw new PinnedFolderException(PinProblem.Changed);
+                return new StagedItem(handle, handle);
+            }
+            catch
+            {
+                handle.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose() => owner.Dispose();
+    }
 }

@@ -1128,10 +1128,42 @@ refuses every name that Windows can't store as it is, and the archive must hold 
 top-level name, the one that was reviewed (``ContainerCopyRefusal`` lists every reason).
 ``ContainerFileDownloader`` writes into a ``.podwin-copy-<16 hex digits>`` folder inside the
 chosen folder, created with a private access list in one call (``StagingFolder``), and renames
-the result into place only after the process ended with 0 and the archive ended in order. The
-folder is removed in every outcome, a name that exists is resolved by the person
-(``ContainerCopyClashChoice``), and the mark of the web and the modification time are the last
-steps for a file. ``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
+the result into place only after the process ended with 0 and the archive ended in order. A name
+that exists is resolved by the person (``ContainerCopyClashChoice``). The mark of the web is written
+while the file is held open and is checked to belong to that file, and the modification time is set
+through its handle.
+
+Nothing on disk is trusted after it was checked, because another program that writes in the chosen
+folder, for example a container with a bind mount of it, can exchange a folder between a check and
+its use. ``PinnedFolder`` opens a folder itself and never through a link, checks it (a folder, no
+link, the file ID that PodWin recorded, and the real place that ``GetFinalPathNameByHandleW``
+returns, not the text of the path) and keeps it open without delete sharing. A held folder can't be
+renamed or deleted, and neither can the folders above it. The chosen folder is held from the first
+check until the copy has ended, the staging folder from its creation until it is removed, and each
+folder of the tree while a file is written in it. A folder that is used again later has to be the one
+that PodWin created. Every file is created with ``CREATE_NEW``, and Windows has to say that it is in
+the folder that is held; otherwise it is deleted again and the copy is refused
+(``ContainerCopyRefusal.FolderChanged``). Before the rename, the finished tree is walked: it has to
+hold exactly what PodWin created, so nothing may be a link, nothing may be missing and nothing else
+may be there. The rename goes through the handle of the staged item, and a name that exists is never
+replaced without the person's answer. **Replace** needs the real long name of the file that is there
+to be the name of the copy, so a name that only matches a short name such as ``REPORT~1.PDF`` is
+offered **Keep both** only.
+
+The cleanup opens every item with ``FILE_FLAG_OPEN_REPARSE_POINT``, never enters a link and deletes by
+handle. It says that the folder is gone only when Windows answers "file not found" or "path not
+found" and the folder around it still answers (``ContainerCopyDisk.ProbeFolder``). Every other answer
+names the folder in the result.
+
+Plain Win32 has two limits here. A held folder can still be changed into a link where it stands when it
+is empty, and there is no call to create a file "below this handle" without ``NtCreateFile``, which the
+Store package avoids. So a folder is asked again what it is before something is created in it, and
+the place of every new file is checked afterwards. The reset of the access list of the moved item
+(``InheritedAccess``) also works on a path: Windows passes the new list on to the files only through
+the path, and only when no handle with the right to delete the folder is open, so the item is let go
+first.
+
+``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
 and ``ContainerUploadRefusal``) and checks the identity and size of every file again when it
 opens it. ``PodWinStorageGuard`` keeps copies out of PodWin's own storage.
 

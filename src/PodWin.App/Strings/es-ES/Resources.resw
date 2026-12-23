@@ -3132,6 +3132,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>La carpeta que eligió ya no existe.</value></data>
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>La carpeta que eligió está dentro del almacenamiento propio de PodWin.</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc envió algo que no es un archivo comprimido válido.</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Algo cambió una carpeta en la que PodWin estaba escribiendo, por lo que PodWin se detuvo.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>El archivo o la carpeta ya no existe.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin no puede leer el archivo o la carpeta, o bien otro programa está escribiendo en él.</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Contiene un vínculo, una unión o un marcador de posición de la nube, y PodWin nunca sigue vínculos.</value></data>

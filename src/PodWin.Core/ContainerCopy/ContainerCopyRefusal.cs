@@ -42,7 +42,13 @@ public enum ContainerCopyRefusal
 
     // The folder that the person chose.
     TargetMissing,
-    TargetInPodWinStorage
+    TargetInPodWinStorage,
+
+    /// <summary>
+    /// A folder that PodWin was writing into, or the folder that it chose, was exchanged or moved while the copy ran, or
+    /// something was put into PodWin's temporary folder. PodWin stops and keeps nothing.
+    /// </summary>
+    FolderChanged
 }
 
 /// <summary>PodWin stopped a copy from a container and kept nothing of it. The message is the fixed reason, never data.</summary>

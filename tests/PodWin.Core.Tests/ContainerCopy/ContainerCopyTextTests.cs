@@ -78,6 +78,7 @@ public sealed class ContainerCopyTextTests
     [InlineData(ContainerCopyRefusal.CaseCollision, "two names that Windows treats as the same")]
     [InlineData(ContainerCopyRefusal.TooManyEntries, "files and folders")]
     [InlineData(ContainerCopyRefusal.TarDamaged, "isn't a valid archive")]
+    [InlineData(ContainerCopyRefusal.FolderChanged, "changed a folder that PodWin was writing to")]
     public void ARefusedDownloadSaysWhyAndThatTheFolderIsUnchanged(ContainerCopyRefusal refusal, string reason)
     {
         var result = new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal, Cleanup: new ContainerCopyCleanup(true));

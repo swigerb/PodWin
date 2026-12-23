@@ -3132,6 +3132,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyReasonTargetMissing" xml:space="preserve"><value>Le dossier que vous avez choisi n'existe plus.</value></data>
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>Le dossier que vous avez choisi se trouve dans le stockage propre de PodWin.</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc a envoyé quelque chose qui n'est pas une archive de fichiers valide.</value></data>
+  <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Quelque chose a modifié un dossier dans lequel PodWin écrivait ; PodWin s'est donc arrêté.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>Le fichier ou le dossier n'existe plus.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin ne peut pas lire le fichier ou le dossier, ou un autre programme y écrit.</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Il contient un lien, une jonction ou un espace réservé cloud, et PodWin ne suit jamais les liens.</value></data>
