@@ -173,6 +173,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             CreateContainerRunViewModel = CreateContainerRunViewModel,
             RunContainerAsync = RunContainerAsync,
             RunStarterLaunchAsync = RunStarterLaunchAsync,
+            CanOfferPullAndRun = CanOfferPullAndRun,
             LaunchPortLinkAsync = portLinkLauncher.LaunchAsync,
             PodWinVersion = CurrentPodWinVersion(channelCapabilities.Channel),
             DiagnosticsChannel = channelCapabilities.Channel,

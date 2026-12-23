@@ -36,6 +36,7 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     // Pull & run: the page that shows the dialogs, the root they open on, and the lifetime of the app. The flow is the window's.
     internal Func<StarterImageItem, IStarterLaunchPage, XamlRoot?, CancellationToken, Task<StarterLaunchResult>>
         RunStarterLaunchAsync { get; init; } = null!;
+    internal Func<bool> CanOfferPullAndRun { get; init; } = null!;
     internal Func<Uri, CancellationToken, Task<PortLinkLaunchResult>> LaunchPortLinkAsync { get; init; } = null!;
     internal Func<ImageListItem?, XamlRoot?, Task> MutateImagesAsync { get; init; } = null!;
     internal Func<Task> RefreshVolumesAsync { get; init; } = null!;

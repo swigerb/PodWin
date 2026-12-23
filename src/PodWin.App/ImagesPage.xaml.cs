@@ -624,7 +624,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh, 
         timer.Tick += (_, _) => ViewModel.Pull.UpdateProgress();
         ImagePullDialog? dialog = null;
         using var picker = ViewModel.CreatePicker();
-        picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun;
+        picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun && pages.CanOfferPullAndRun();
         try
         {
             // Three local reads, so the dialog opens complete: the catalog, the saved lists and the policy.

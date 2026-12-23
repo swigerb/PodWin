@@ -32,6 +32,20 @@ public sealed partial class MainWindow
         ownedSession.Lifecycle is { State: SessionState.Running } owner &&
         owner.Target == target && target == connectedSession;
 
+    // Whether Pull & run can be offered at all: the build can pull and run, and the runtime, as far as PodWin knows it, can create and start
+    // a container. Where the second step could not work, the first would only fill the disk, so the picker offers no second step.
+    private bool CanOfferPullAndRun()
+    {
+        if (!channelCapabilities.SupportsImagePull || !channelCapabilities.SupportsContainerRun)
+            return false;
+#if PODWIN_UI_SMOKE
+        var context = NativeSmokeRuntime.Instance.ContainerRunCapabilityContext(AppServices.DistributionChannel);
+#else
+        var context = ContainerCapabilityContext();
+#endif
+        return RuntimeCapabilities.Evaluate(context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable;
+    }
+
     // The form of step 2 is made for exactly the row of the list that the pull produced. The list may have handed out new copies of
     // its rows since, so the row is found by what it says, and the form takes the copy that the list holds now.
     private ContainerRunViewModel? CreateStarterRunViewModel(ImageSummary image) =>

@@ -86,6 +86,22 @@ public sealed class StarterLaunchWiringTests
         Assert.Contains("target == connectedSession", ready, StringComparison.Ordinal);
     }
 
+    // Where the second step could not work, the first would only fill the disk, so the picker is told whether the runtime can run a
+    // container, in the real context for the build and the synthetic one for the NativeSmoke build.
+    [Fact]
+    public void PullAndRunIsOfferedOnlyWhereTheBuildAndTheRuntimeCanRunAContainer()
+    {
+        var offer = Body(Launch, "private bool CanOfferPullAndRun()");
+
+        Assert.Contains("channelCapabilities.SupportsImagePull", offer, StringComparison.Ordinal);
+        Assert.Contains("channelCapabilities.SupportsContainerRun", offer, StringComparison.Ordinal);
+        Assert.Contains("ContainerRunCapabilityContext(AppServices.DistributionChannel)", offer, StringComparison.Ordinal);
+        Assert.Contains("ContainerCapabilityContext()", offer, StringComparison.Ordinal);
+        Assert.Contains(
+            "RuntimeCapabilities.Evaluate(context, RuntimeOperation.ContainerCreateStartStopDelete).IsAvailable", offer, StringComparison.Ordinal);
+        Assert.Equal(1, Count(Window, "CanOfferPullAndRun = CanOfferPullAndRun,"));
+    }
+
     // The flow is given the target that the window was connected to when the person chose Pull & run, so a later connection to another
     // session is a different session as far as the flow is concerned.
     [Fact]
@@ -128,7 +144,7 @@ public sealed class StarterLaunchWiringTests
         var form = Body(page, "public async Task<bool> ShowRunFormAsync(");
 
         AssertInOrder(click, "dialog.StarterToRun is { } starter", "await LaunchStarterAsync(starter)", "await pages.PullImageAsync()");
-        Assert.Contains("picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun", click, StringComparison.Ordinal);
+        Assert.Contains("picker.OffersRun = pages.ChannelCapabilities.ShowsContainerRun && pages.CanOfferPullAndRun()", click, StringComparison.Ordinal);
         Assert.Contains("Interlocked.CompareExchange(ref launchInFlight, 1, 0) != 0", launch, StringComparison.Ordinal);
         Assert.Contains("Volatile.Write(ref launchInFlight, 0)", launch, StringComparison.Ordinal);
         AssertInOrder(launch,
