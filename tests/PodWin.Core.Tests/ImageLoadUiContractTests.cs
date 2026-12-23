@@ -74,7 +74,7 @@ public sealed class ImageLoadUiContractTests
         {
             var strings = Strings(locale);
             Assert.False(string.IsNullOrWhiteSpace(strings["ImagesLoadOpenAvailableTooltip"]));
-            Assert.False(string.IsNullOrWhiteSpace(strings["SessionSwitchImagesBar"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["SessionNeedAnotherProgram"]));
         }
     }
 

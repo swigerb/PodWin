@@ -1210,8 +1210,20 @@ Cela utilise du processeur et de la mémoire sur ce PC. La session par défaut e
   <data name="SessionSwitchOpenControlsName" xml:space="preserve">
     <value>Ouvrir les contrôles de session dans la barre de titre</value>
   </data>
-  <data name="SessionSwitchImagesBar" xml:space="preserve">
-    <value>Cette connexion est en lecture seule. Extraire, Charger et Exécuter nécessitent la session PodWin.</value>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve">
+    <value>La session connectée appartient à un autre programme ; elle est donc en lecture seule. Extraire, Charger et Exécuter nécessitent la session PodWin.</value>
+  </data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve">
+    <value>PodWin n'a pas pu confirmer que sa session est en cours d'exécution. Extraire, Charger et Exécuter nécessitent une session PodWin en cours d'exécution.</value>
+  </data>
+  <data name="SessionNeedWorking" xml:space="preserve">
+    <value>PodWin travaille sur sa session. Extraire, Charger et Exécuter seront de nouveau disponibles quand il aura terminé.</value>
+  </data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve">
+    <value>Chargement indisponible</value>
+  </data>
+  <data name="SessionNeedRunTitle" xml:space="preserve">
+    <value>Exécution indisponible</value>
   </data>
   <data name="SessionSwitchTitle" xml:space="preserve">
     <value>Passer à la session PodWin ?</value>
@@ -4686,9 +4698,6 @@ Ports : {5}</value>
     <value>Extraction indisponible</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>L'extraction nécessite la session PodWin, et cette connexion est en lecture seule. Passez à la session PodWin pour extraire une image.</value>
-  </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Extraction indisponible</value>
   </data>
@@ -4711,7 +4720,10 @@ Ports : {5}</value>
     <value>Extraction de l'image en cours</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>L'extraction nécessite la session PodWin, connectée et en cours d'exécution. L'extraction ne crée ni ne démarre jamais de session. Utilisez Passer à la session PodWin pour vous y connecter.</value>
+    <value>L'extraction nécessite la session PodWin, connectée et en cours d'exécution. L'extraction ne crée ni ne démarre jamais de session.</value>
+  </data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve">
+    <value>PodWin est occupé par une autre opération. L'extraction sera de nouveau disponible quand elle sera terminée.</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>L'extraction nécessite une session PodWin confirmée.</value>

@@ -1174,8 +1174,20 @@ Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und extern
   <data name="SessionSwitchOpenControlsName" xml:space="preserve">
     <value>Sitzungssteuerelemente in der Titelleiste öffnen</value>
   </data>
-  <data name="SessionSwitchImagesBar" xml:space="preserve">
-    <value>Diese Verbindung ist schreibgeschützt. Abrufen, Laden und Ausführen benötigen die PodWin-Sitzung.</value>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve">
+    <value>Die verbundene Sitzung gehört zu einem anderen Programm und ist schreibgeschützt. Abrufen, Laden und Ausführen benötigen die PodWin-Sitzung.</value>
+  </data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve">
+    <value>PodWin konnte nicht bestätigen, dass die PodWin-Sitzung läuft. Abrufen, Laden und Ausführen benötigen eine laufende PodWin-Sitzung.</value>
+  </data>
+  <data name="SessionNeedWorking" xml:space="preserve">
+    <value>PodWin arbeitet an der PodWin-Sitzung. Abrufen, Laden und Ausführen sind wieder verfügbar, sobald das abgeschlossen ist.</value>
+  </data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve">
+    <value>Laden nicht verfügbar</value>
+  </data>
+  <data name="SessionNeedRunTitle" xml:space="preserve">
+    <value>Ausführen nicht verfügbar</value>
   </data>
   <data name="SessionSwitchTitle" xml:space="preserve">
     <value>Zur PodWin-Sitzung wechseln?</value>
@@ -4655,9 +4667,6 @@ Ports: {5}</value>
     <value>Abruf nicht verfügbar</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>Zum Abrufen ist die PodWin-Sitzung erforderlich, und diese Verbindung ist schreibgeschützt. Wechseln Sie zur PodWin-Sitzung, um ein Image abzurufen.</value>
-  </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Abruf nicht verfügbar</value>
   </data>
@@ -4680,7 +4689,10 @@ Ports: {5}</value>
     <value>Image wird heruntergeladen</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>Der Abruf erfordert die PodWin-Sitzung, verbunden und laufend. Der Abruf erstellt oder startet nie eine Sitzung. Verbinden Sie sich mit „Zur PodWin-Sitzung wechseln“ mit ihr.</value>
+    <value>Der Abruf erfordert die PodWin-Sitzung, verbunden und laufend. Der Abruf erstellt oder startet nie eine Sitzung.</value>
+  </data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve">
+    <value>PodWin führt gerade einen anderen Vorgang aus. Der Abruf ist wieder verfügbar, sobald dieser abgeschlossen ist.</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>Der Abruf erfordert eine bestätigte PodWin-Sitzung.</value>

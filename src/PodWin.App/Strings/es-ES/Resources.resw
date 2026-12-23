@@ -1210,8 +1210,20 @@ Esto usa CPU y memoria de este equipo. No se usan la sesión predeterminada ni l
   <data name="SessionSwitchOpenControlsName" xml:space="preserve">
     <value>Abrir los controles de sesión en la barra de título</value>
   </data>
-  <data name="SessionSwitchImagesBar" xml:space="preserve">
-    <value>Esta conexión es de solo lectura. Extraer, Cargar y Ejecutar necesitan la sesión de PodWin.</value>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve">
+    <value>La sesión conectada pertenece a otro programa, así que es de solo lectura. Extraer, Cargar y Ejecutar necesitan la sesión de PodWin.</value>
+  </data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve">
+    <value>PodWin no pudo confirmar que su sesión esté en ejecución. Extraer, Cargar y Ejecutar necesitan una sesión de PodWin en ejecución.</value>
+  </data>
+  <data name="SessionNeedWorking" xml:space="preserve">
+    <value>PodWin está trabajando en su sesión. Extraer, Cargar y Ejecutar vuelven a estar disponibles cuando termine.</value>
+  </data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve">
+    <value>Cargar no está disponible</value>
+  </data>
+  <data name="SessionNeedRunTitle" xml:space="preserve">
+    <value>Ejecutar no está disponible</value>
   </data>
   <data name="SessionSwitchTitle" xml:space="preserve">
     <value>¿Cambiar a la sesión de PodWin?</value>
@@ -4686,9 +4698,6 @@ Puertos: {5}</value>
     <value>Extracción no disponible</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>La extracción necesita la sesión de PodWin, y esta conexión es de solo lectura. Cambie a la sesión de PodWin para extraer una imagen.</value>
-  </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Extracción no disponible</value>
   </data>
@@ -4711,7 +4720,10 @@ Puertos: {5}</value>
     <value>Extracción de imagen en curso</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>La extracción requiere la sesión de PodWin, conectada y en ejecución. La extracción nunca crea ni inicia una sesión. Use Cambiar a la sesión de PodWin para conectarse a ella.</value>
+    <value>La extracción requiere la sesión de PodWin, conectada y en ejecución. La extracción nunca crea ni inicia una sesión.</value>
+  </data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve">
+    <value>PodWin está ocupado con otra operación. La extracción vuelve a estar disponible cuando termine.</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>La extracción requiere una sesión de PodWin confirmada.</value>

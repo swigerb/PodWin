@@ -173,6 +173,27 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         else
             pages.OpenSessionControls();
     }
+
+    // Load and Run need the PodWin session. While the connection can't serve them, one dialog says why, names the real
+    // cause, and offers the same action as the bar and the Pull dialog. Cancel is the default and changes nothing. True
+    // means that the person chose the action, which moves focus itself, so the caller must not restore it.
+    private async Task<bool> ExplainSessionNeedAsync(string titleKey)
+    {
+        try
+        {
+            var chosen = await ContentDialogPresenter.ConfirmAsync(
+                XamlRoot, SessionConsentText.SessionNeeded(pages.Strings, titleKey, SessionSwitch),
+                pages.AppLifetimeToken,
+                dialog => AutomationProperties.SetAutomationId(dialog, "SessionNeededDialog"));
+            if (chosen)
+                RequestSessionSwitchAction();
+            return chosen;
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            return true;
+        }
+    }
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
     private async void Outcome_RefreshRequested(object? sender, EventArgs e)
@@ -195,6 +216,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         var lifetime = pages.AppLifetimeToken;
         pullFocus.Cancel();
+        if (SessionSwitch.Need != SessionNeed.None)
+        {
+            if (!await ExplainSessionNeedAsync("SessionNeedLoadTitle"))
+                FocusRestorer.Restore(pullFocus, ImagesLoadOpenButton);
+            return;
+        }
         var timer = DispatcherQueue.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(200);
         timer.Tick += (_, _) => ViewModel.Load.UpdateProgress();
@@ -384,6 +411,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         try
         {
             ImagesActionStatus.Text = "";
+            if (SessionSwitch.Need != SessionNeed.None)
+            {
+                await ExplainSessionNeedAsync("SessionNeedRunTitle");
+                return;
+            }
             var model = pages.CreateContainerRunViewModel(row);
             ContainerRunDialog? dialog = null;
             await ContentDialogPresenter.ShowOwnedAsync(XamlRoot, () => dialog = new ContainerRunDialog(model) { RequestedTheme = ActualTheme },
