@@ -32,18 +32,24 @@ function Get-ImagesSplit {
     }
 }
 
-# An open result takes the room that it needs, and never less than the usual split. The result has to need more than the
-# usual split, or its closing returns nothing that Assert-ImagesSplitReturns could see.
+# An open result takes the room that it needs, and never less than the usual split. A result that needs more than the usual
+# split gets it, and the page gives it back when the result closes (Assert-ImagesSplitReturns). One that needs no more
+# leaves the split as it is: a failed pull does at 100% text, where the usual split is far taller than the result. The split
+# has to be the usual one then. The function says so with a NOTE, and it returns $false so that the caller skips the checks
+# that only a larger split can show. It returns $true when the result got more than the usual split.
 function Assert-ImagesSplitGivesTheResultRoom([string] $Label) {
     $split = Wait-ForUi {
         $reading = Get-ImagesSplit
         if ($reading -and $reading.ResultOpen -and $reading.Cap -ge $reading.Usual - 0.6) { $reading }
     } "the Images page to give the $Label result its room"
-    if ($split.Cap -le $split.Usual + 0.6) {
-        throw "The $Label result needed no more than the usual $($split.Usual) DIP for the controls, so what the page does when it closes can't be shown with it."
+    if ([Math]::Abs($split.Cap - $split.Usual) -le 0.6) {
+        Write-Host ('NOTE: the {0} result needs no more than the usual {1:F1} DIP for the controls, so the split stays the usual one ({2:F1} DIP; the page is {3:F1} DIP high). The checks that the page gives it more room, and takes that back when it closes, are skipped.' -f
+            $Label, $split.Usual, $split.Cap, $split.Host)
+        return $false
     }
     Write-Host ('MEASURED: the {0} result has {1:F1} DIP for the controls, which is {2:F1} more than the usual {3:F1}; the page is {4:F1} DIP high.' -f
         $Label, $split.Cap, ($split.Cap - $split.Usual), $split.Usual, $split.Host)
+    return $true
 }
 
 # The list keeps one whole stacked row wherever the open result leaves the room for it, and half a row at the least, by the
@@ -566,10 +572,11 @@ function Assert-ImagePullJourney {
     Invoke-Button 'PrimaryButton'
     $operationFailedTitle = Get-OutcomeText 'ImagePullOutcomeFailedTitle'
     Assert-OperationOutcome 'ImagesOutcome' 'Error' $operationFailedTitle $failedNotice 'failed pull' -OffersRefresh -Framing $failedPullFraming
-    # This is the longest result of the page. It takes more than the usual split for the controls, and the page gives that
-    # back when the result closes (below). The framing checked it as the room allows. Where the harness checks no framing,
-    # all of it has to show.
-    Assert-ImagesSplitGivesTheResultRoom 'failed pull'
+    # This is the longest result of the page. Where it needs more than the usual split for the controls, the page gives it
+    # that, and gives it back when the result closes (below). Where it needs no more, as at 100% text, the split has to be
+    # the usual one and those two checks are skipped. The framing checked the result as the room allows. Where the harness
+    # checks no framing, all of it has to show.
+    $failedPullNeededRoom = Assert-ImagesSplitGivesTheResultRoom 'failed pull'
     if ((Get-OutcomeFramingNow $failedPullFraming) -eq 'Legacy' -and -not $PseudoLocale) {
         Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' 'failed pull' $failedNotice
     }
@@ -593,7 +600,7 @@ function Assert-ImagePullJourney {
     $null = Wait-ForUi {
         -not (By-Id 'ImagesOutcome') -and -not (By-Name $failedNotice)
     } 'the declined new pull draft leaves no stale outcome'
-    Assert-ImagesSplitReturns 'failed pull'
+    if ($failedPullNeededRoom) { Assert-ImagesSplitReturns 'failed pull' }
     Assert-Calls 2 $failTrace
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'

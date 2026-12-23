@@ -37,8 +37,9 @@ public sealed partial class NativeSmokeRuntimeTests
             foreach ($status in $Statuses) { $script:queue.Enqueue($status) }
             $script:log.Clear()
             $failure = ''
-            try { & $Body } catch { $failure = $_.Exception.Message }
-            [pscustomobject]@{ Failure = $failure; Log = @($script:log) }
+            $value = $null
+            try { $value = & $Body } catch { $failure = $_.Exception.Message }
+            [pscustomobject]@{ Failure = $failure; Log = @($script:log); Value = $value }
         }
         """;
 
@@ -65,7 +66,14 @@ public sealed partial class NativeSmokeRuntimeTests
 
                 # The failed pull takes more than the usual split while it is open.
                 Room = Try-Run @((Status 279 279 'closed'), (Status 320.5 279 'open')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
+                # At 100% text the usual split is taller than the result needs, so the page keeps it: the split has to be the
+                # usual one, and the two checks that only a larger split can show are skipped. A reading that differs by less
+                # than the 0.6 DIP of tolerance is the usual split too.
                 NoMoreThanUsual = Try-Run @((Status 279 279 'open')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
+                WithinTolerance = Try-Run @((Status 279.5 279 'open')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
+                JustMore = Try-Run @((Status 279.7 279 'open')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
+                # Less than the usual split is never right.
+                LessThanUsual = Try-Run @((Status 250 279 'open')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
                 NeverOpen = Try-Run @((Status 279 279 'closed')) { Assert-ImagesSplitGivesTheResultRoom 'failed pull' }
 
                 # Once it closed, the controls have the usual split again.
@@ -81,6 +89,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = document.RootElement;
         string Failure(string name) => result.GetProperty(name).GetProperty("Failure").GetString()!;
         string[] Log(string name) => result.GetProperty(name).GetProperty("Log").EnumerateArray().Select(e => e.GetString()!).ToArray();
+        bool Value(string name) => result.GetProperty(name).GetProperty("Value").GetBoolean();
 
         Assert.Equal("320.5|279|465|100|56|True", result.GetProperty("Open").GetString());
         // A page that has applied no cap yet has an unlimited one, and a status of another kind is no reading.
@@ -95,8 +104,25 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(" DIP for the controls, which is 41", measured, StringComparison.Ordinal);
         Assert.Contains(" more than the usual 279", measured, StringComparison.Ordinal);
         Assert.EndsWith(" DIP high.", measured, StringComparison.Ordinal);
-        Assert.Contains("needed no more than the usual 279 DIP for the controls", Failure("NoMoreThanUsual"), StringComparison.Ordinal);
-        Assert.Equal("Timed out waiting for the Images page to give the failed pull result its room.", Failure("NeverOpen"));
+        Assert.True(Value("Room"));
+
+        // A result that needs no more than the usual split is no failure: it gets a note, the caller is told to skip what only
+        // a larger split can show, and the split must equal the usual one.
+        foreach (var name in new[] { "NoMoreThanUsual", "WithinTolerance" })
+        {
+            Assert.Equal("", Failure(name));
+            Assert.False(Value(name), name);
+            var note = Assert.Single(Log(name));
+            Assert.StartsWith("NOTE: the failed pull result needs no more than the usual 279", note, StringComparison.Ordinal);
+            Assert.Contains("so the split stays the usual one (279", note, StringComparison.Ordinal);
+            Assert.Contains("are skipped.", note, StringComparison.Ordinal);
+        }
+        Assert.Equal("", Failure("JustMore"));
+        Assert.True(Value("JustMore"));
+        Assert.StartsWith("MEASURED:", Assert.Single(Log("JustMore")), StringComparison.Ordinal);
+        const string notGiven = "Timed out waiting for the Images page to give the failed pull result its room.";
+        Assert.Equal(notGiven, Failure("LessThanUsual"));
+        Assert.Equal(notGiven, Failure("NeverOpen"));
 
         Assert.Equal("", Failure("Returned"));
         Assert.Equal("PASS: the Images page took the usual split back after the failed pull result closed.", Assert.Single(Log("Returned")));
@@ -169,9 +195,9 @@ public sealed partial class NativeSmokeRuntimeTests
         var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
         var pull = FunctionBody(source, "function Assert-ImagePullJourney {");
         var failure = pull.IndexOf("$script:phase = 'owned image pull failure'", StringComparison.Ordinal);
-        var open = pull.IndexOf("Assert-ImagesSplitGivesTheResultRoom 'failed pull'", failure, StringComparison.Ordinal);
+        var open = pull.IndexOf("$failedPullNeededRoom = Assert-ImagesSplitGivesTheResultRoom 'failed pull'", failure, StringComparison.Ordinal);
         var cancellation = pull.IndexOf("$script:phase = 'owned image pull cancellation'", open, StringComparison.Ordinal);
-        var closed = pull.IndexOf("} 'the declined new pull draft leaves no stale outcome'\n    Assert-ImagesSplitReturns 'failed pull'", cancellation, StringComparison.Ordinal);
+        var closed = pull.IndexOf("} 'the declined new pull draft leaves no stale outcome'\n    if ($failedPullNeededRoom) { Assert-ImagesSplitReturns 'failed pull' }", cancellation, StringComparison.Ordinal);
         var pullStarts = pull.IndexOf("'pull consent title (cancel)'", closed, StringComparison.Ordinal);
         Assert.True(failure > 0 && open > failure && cancellation > open && closed > cancellation && pullStarts > closed,
             "the failed pull's room is read while it is open, and the usual split after the new draft closed it");
