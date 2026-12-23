@@ -1057,14 +1057,15 @@ Reproduced locally: SDK 11.0.100 passes the check; a portable SDK 11.0.101 resto
 
 ### 2026-12-22: WSLc SDK 3.1.0 is bundled and its version lives in one place
 
-**By:** Copilot session working #333
-**Status:** Accepted, pending the real-host checks in #333
+**By:** Copilot session working #333, corrected in the revision after review
+**Status:** Provisional. These are defaults that let the work continue. The owner was told the two defaults below and did not object, but has not confirmed them. The real-host checks in #333 are also pending.
 
-- **One source.** `WslcSdk.PackageVersion` is the only SDK version in code. Tests keep it equal to `Directory.Packages.props` and reject a second literal. The exact SDK gate stays, because PodWin ships the SDK.
-- **WSLc minimums are unchanged.** 3.0.3, or 3.0.5 for SDK routes on Windows builds 26100 and 26200. Newer WSLc versions are never blocked.
-- **Load archive is off with SDK 3.1.0.** Its x64 proof used SDK 3.0.3. `ImageLoadQualification.QualifiedSdkVersion` records that. Repeating the check and changing that one line turns Load back on. 2.0.0 must not ship before that.
+- **One source.** `WslcSdk.PackageVersion` is the only SDK version in code. Tests keep it equal to `Directory.Packages.props`, reject a second literal, and scan the docs and all five languages of text for a stated SDK version. The exact SDK gate stays, because PodWin ships the SDK.
+- **Owner decisions 1 and 2 above stay open.** The package moved to 3.1.0 on the default that NuGet's stable listing is enough, although GitHub marked the WSL 3.1.0 release as a pre-release on 2026-12-22. The minimums below are also a default: 3.0.3, or 3.0.5 for SDK routes on Windows builds 26100 and 26200. Newer WSLc versions are never blocked. If the owner decides differently, the package or the minimums change.
+- **Load archive is off with SDK 3.1.0.** Its x64 proof used SDK 3.0.3. `ImageLoadQualification.QualifiedSdkVersion` records that. Repeating the check and changing that one line turns Load back on. The user guide says Load is off while it is. A session wrote that 2.0.0 must not ship before Load is proven again, and no owner decision records that. `ImageLoadTests` holds 2.0.0 to it, and the owner can change that test on purpose.
 - **Load now accepts WSLc 3.1.0 or later** instead of exactly 3.1.0, to follow the rule that newer versions are not blocked.
 - **No new SDK capability is switched on.** Host loopback, named networks and capability settings stay unused until their own issues.
+
 ## Governance
 
 - All meaningful changes require team consensus
