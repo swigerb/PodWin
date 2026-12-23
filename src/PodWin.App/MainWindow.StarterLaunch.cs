@@ -29,8 +29,7 @@ public sealed partial class MainWindow
     private bool IsStarterOwnerReady(RuntimeSession target) =>
         !closing && !closePending &&
         channelCapabilities.SupportsImagePull && channelCapabilities.SupportsContainerRun &&
-        ownedSession.Lifecycle is { State: SessionState.Running } owner &&
-        owner.Target == target && target == connectedSession;
+        StarterPullRules.IsChosenOwnerRunning(ownedSession.Lifecycle, target, connectedSession);
 
     // Whether Pull & run can be offered at all: the build can pull and run, and the runtime, as far as PodWin knows it, can create and start
     // a container. Where the second step could not work, the first would only fill the disk, so the picker offers no second step.
@@ -68,7 +67,7 @@ public sealed partial class MainWindow
             if (!channelCapabilities.SupportsImagePull || !channelCapabilities.SupportsContainerRun)
                 throw new ImagePullRefusedException(model.UnavailableMessage);
             var lifecycle = ownedSession.Lifecycle;
-            if (lifecycle?.State != SessionState.Running || lifecycle.Target != connectedSession || lifecycle.Target != starter.Target)
+            if (lifecycle is null || !StarterPullRules.IsChosenOwnerRunning(lifecycle, starter.Target, connectedSession))
                 throw new ImagePullRefusedException(model.UnavailableMessage);
             var target = lifecycle.Target;
             var dialog = new ContentDialog
@@ -89,8 +88,7 @@ public sealed partial class MainWindow
             }
             token.ThrowIfCancellationRequested();
             var current = new ImagePullRequest(model.Reference);
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } confirmed ||
-                confirmed.Target != target || target != connectedSession)
+            if (ownedSession.Lifecycle is not { } confirmed || !StarterPullRules.IsChosenOwnerRunning(confirmed, target, connectedSession))
                 throw new ImagePullRefusedException(model.UnavailableMessage);
             CloseStalePullFailureNotice();
             viewModel.Containers.Invalidate(InventoryStaleReason.ImagePull);
@@ -99,13 +97,8 @@ public sealed partial class MainWindow
             pullConfirmed();
             var report = await model.RunAsync(target, (progress, cancellation) =>
                 ownedSession.PullImageAsync(current, request, target, progress, cancellation), token, continuesOnSuccess: true);
-            if (report.Result != OperationResult.Succeeded)
-            {
-                // The pull showed its own result.
-                result = StarterPullResult.NotCompleted;
-                return;
-            }
-            result = await ReadStarterInventoryAsync(confirmed, target, token);
+            // The pull showed its own result. Only a pull that succeeded reads the list, and so goes on towards step 2.
+            result = await StarterPullRules.AfterPullAsync(report.Result, () => ReadStarterInventoryAsync(confirmed, target, token));
         }, validation: true);
         return result ?? StarterPullResult.NotCompleted;
     }
@@ -117,8 +110,8 @@ public sealed partial class MainWindow
     {
         bool SameOwner() =>
             !closing && !closePending && !token.IsCancellationRequested &&
-            ReferenceEquals(ownedSession.Lifecycle, confirmed) && confirmed.State == SessionState.Running &&
-            confirmed.Target == target && connectedSession == target;
+            ReferenceEquals(ownedSession.Lifecycle, confirmed) &&
+            StarterPullRules.IsChosenOwnerRunning(confirmed, target, connectedSession);
         if (!SameOwner())
             return new(StarterPullStatus.Pulled);
         try

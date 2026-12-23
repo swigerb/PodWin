@@ -1431,15 +1431,15 @@ internal sealed partial class NativeSmokeRuntime(
     }
     // "Pull & run": starters of the shipped catalog that each end in their own way. The references are the pull references of the
     // catalog, and Docker lists them by their short names. Every ID is a full digest. Nothing here uses the network or a real runtime.
-    internal enum PullAndRunPull { Succeeds, Fails, ListFails, NotListed }
+    internal enum PullAndRunPull { Succeeds, Fails, ListFails, NotListed, Unknown }
 
     internal enum PullAndRunRun { Runs, ExitsQuickly, StartFails, ImageChanges }
 
     private sealed record PullAndRunStarter(string Reference, PullAndRunPull Pull, PullAndRunRun Run);
 
     // NGINX is the whole journey. Caddy exits at once, Apache is created and can't start, Prometheus can't be pulled, Redis is pulled and
-    // its list can't be read, Valkey is pulled and is not in the list, Memcached changes its ID before it is created, and PostgreSQL
-    // needs a password.
+    // its list can't be read, Valkey is pulled and is not in the list, Memcached changes its ID before it is created, PostgreSQL
+    // needs a password, and the pull of MongoDB ends without an answer.
     private static readonly PullAndRunStarter[] pullAndRunStarters =
     [
         new("docker.io/library/nginx:alpine", PullAndRunPull.Succeeds, PullAndRunRun.Runs),
@@ -1449,7 +1449,8 @@ internal sealed partial class NativeSmokeRuntime(
         new("docker.io/library/redis:7-alpine", PullAndRunPull.ListFails, PullAndRunRun.Runs),
         new("docker.io/valkey/valkey:8-alpine", PullAndRunPull.NotListed, PullAndRunRun.Runs),
         new("docker.io/library/memcached:alpine", PullAndRunPull.Succeeds, PullAndRunRun.ImageChanges),
-        new("docker.io/library/postgres:17-alpine", PullAndRunPull.Succeeds, PullAndRunRun.Runs)
+        new("docker.io/library/postgres:17-alpine", PullAndRunPull.Succeeds, PullAndRunRun.Runs),
+        new("docker.io/library/mongo:8", PullAndRunPull.Unknown, PullAndRunRun.Runs)
     ];
 
     // The port that the web starters suggest is in use on this PC, so their forms move to the next one.
@@ -1491,6 +1492,15 @@ internal sealed partial class NativeSmokeRuntime(
         {
             Record("owned:image-pull-fail");
             throw new ImagePullException(unchecked((int)0x80070057));
+        }
+        if (starter.Pull == PullAndRunPull.Unknown)
+        {
+            // The runtime stopped answering after the pull began, so nobody can say whether it finished. It did: the image is in the
+            // list that follows. A flow that went on after an unknown pull would find it, and open step 2 for it.
+            lock (gate)
+                pulledStarters.Add(starter.Reference);
+            Record("owned:image-pull-unknown");
+            throw new TimeoutException("The synthetic pull ended without an answer.");
         }
         progress.Report(new(ImagePullStage.Complete, 2048, 2048));
         lock (gate)

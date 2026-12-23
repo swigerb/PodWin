@@ -1,6 +1,6 @@
 ﻿# "Pull & run": from a starter in the Pull image dialog to a running app, in two steps that each need their own confirmation.
-# The fixture (--native-smoke-pull-and-run) pulls eight starters that each end in their own way. The exact fake trace is the oracle:
-# owned:image-pull and owned:image-pull-fail count the pulls, and owned:run-create and owned:run-start count what a Run dispatched.
+# The fixture (--native-smoke-pull-and-run) pulls nine starters that each end in their own way. The exact fake trace is the oracle:
+# owned:image-pull, owned:image-pull-fail and owned:image-pull-unknown count the pulls, and owned:run-create and owned:run-start count what a Run dispatched.
 # Nothing is created before the second confirmation, so every journey that ends before it must leave the creates as they were.
 
 # The shipped catalog, read once. The harness reads it from the package, so it sees exactly what the dialog lists.
@@ -47,17 +47,20 @@ function Get-PullAndRunCounts {
     [pscustomobject]@{
         Pulls = @($trace | Where-Object { $_ -ceq 'owned:image-pull' }).Count
         PullFailures = @($trace | Where-Object { $_ -ceq 'owned:image-pull-fail' }).Count
+        PullUnknowns = @($trace | Where-Object { $_ -ceq 'owned:image-pull-unknown' }).Count
         Creates = @($trace | Where-Object { $_ -ceq 'owned:run-create' }).Count
         Starts = @($trace | Where-Object { $_ -ceq 'owned:run-start' }).Count
     }
 }
 
 # A container that was created was also asked to start, so the starts follow the creates.
-function Assert-PullAndRunCounts([int] $Pulls, [int] $PullFailures, [int] $Creates, [string] $Step) {
+function Assert-PullAndRunCounts([int] $Pulls, [int] $PullFailures, [int] $Creates, [string] $Step, [int] $PullUnknowns = 0) {
     Start-Sleep -Milliseconds 500
     $now = Get-PullAndRunCounts
-    if ($now.Pulls -ne $Pulls -or $now.PullFailures -ne $PullFailures -or $now.Creates -ne $Creates -or $now.Starts -ne $Creates) {
+    if ($now.Pulls -ne $Pulls -or $now.PullFailures -ne $PullFailures -or $now.PullUnknowns -ne $PullUnknowns -or
+        $now.Creates -ne $Creates -or $now.Starts -ne $Creates) {
         throw ("$Step changed state: pulls=$($now.Pulls) (expected $Pulls), failed pulls=$($now.PullFailures) (expected $PullFailures), " +
+            "pulls without an answer=$($now.PullUnknowns) (expected $PullUnknowns), " +
             "creates=$($now.Creates) and starts=$($now.Starts) (expected $Creates of each).")
     }
 }
@@ -244,6 +247,7 @@ function Assert-PullAndRunJourney {
     $valkey = Get-PullAndRunStarter 'docker.io/valkey/valkey:8-alpine'
     $memcached = Get-PullAndRunStarter 'docker.io/library/memcached:alpine'
     $postgres = Get-PullAndRunStarter 'docker.io/library/postgres:17-alpine'
+    $mongo = Get-PullAndRunStarter 'docker.io/library/mongo:8'
     $stopsByItself = Get-PullAndRunStarterWithoutRun
     $refreshed = Get-ResourceValue 'OutcomeRefreshed'
     $refreshFailed = Get-ResourceValue 'OutcomeRefreshFailed'
@@ -367,6 +371,19 @@ function Assert-PullAndRunJourney {
     if (By-Id 'ContainerRunDialog') { throw 'The form of step 2 opened for a pull that failed.' }
     Assert-PullAndRunCounts 6 1 3 'The failed pull'
 
+    # The runtime stopped answering, so nobody can say whether the pull finished. The fixture did pull the image, and its list has it:
+    # a flow that went on after an unknown pull would find the row and open step 2 for an image that this pull may not have made.
+    $script:phase = 'a pull whose outcome is unknown'
+    Close-PullAndRunBanner
+    Open-PullAndRunChoice $mongo
+    Wait-PullAndRunButtons
+    Confirm-PullAndRunStepOne $mongo
+    Assert-PullAndRunBanner 'Warning' (Get-ResourceValue 'OutcomeUnknownTitle') @(
+        ((Get-ResourceValue 'OutcomeUnknownMessage') -f $mongo.pullReference), (Get-ResourceValue 'OutcomeRefreshNeeded')) 'unknown pull' -OffersRefresh
+    if (By-Id 'ContainerRunDialog') { throw 'The form of step 2 opened for a pull whose outcome is unknown.' }
+    Assert-PullAndRunCounts 6 1 3 'The pull whose outcome is unknown' -PullUnknowns 1
+    Write-Host 'PASS: a pull whose outcome is unknown showed its own result, asked for a look at the list and went no further.'
+
     $script:phase = 'an image that is not in the list'
     Close-PullAndRunBanner
     Open-PullAndRunChoice $valkey
@@ -375,7 +392,7 @@ function Assert-PullAndRunJourney {
     Assert-PullAndRunBanner 'Warning' (Get-ResourceValue 'StarterLaunchOutcomeNotIdentifiedTitle') @(
         (Get-ResourceValue 'StarterLaunchOutcomeNotIdentifiedMessage'), $refreshed) 'image not in the list'
     if (By-Id 'ContainerRunDialog') { throw 'The form of step 2 opened for an image that PodWin could not identify.' }
-    Assert-PullAndRunCounts 7 1 3 'The image that is not in the list'
+    Assert-PullAndRunCounts 7 1 3 'The image that is not in the list' -PullUnknowns 1
 
     $script:phase = 'a list that cannot be read after the pull'
     Close-PullAndRunBanner
@@ -385,7 +402,7 @@ function Assert-PullAndRunJourney {
     Assert-PullAndRunBanner 'Warning' (Get-ResourceValue 'StarterLaunchOutcomeNotIdentifiedTitle') @(
         (Get-ResourceValue 'StarterLaunchOutcomeNotIdentifiedMessage'), $refreshFailed) 'unreadable list' -OffersRefresh
     if (By-Id 'ContainerRunDialog') { throw 'The form of step 2 opened although the list could not be read.' }
-    Assert-PullAndRunCounts 8 1 3 'The list that could not be read'
+    Assert-PullAndRunCounts 8 1 3 'The list that could not be read' -PullUnknowns 1
     Write-Host 'PASS: an image that PodWin could not identify, in a list that was read or was not, stopped before the second review and created nothing.'
 
     $script:phase = 'a password that the person has to enter'
@@ -408,7 +425,7 @@ function Assert-PullAndRunJourney {
     Assert-ContainerRunOutcome @{ Name = 'pull and run database'; Id = $true; Link = $false; Texts = @('ContainerRunOutcomeRunningTitle') }
     Assert-PullAndRunBanner 'Success' ((Get-ResourceValue 'StarterLaunchOutcomeStartedTitle') -f $postgresName) @($refreshed) 'database'
     Assert-NoSecretInWindow $secret 'after the Run'
-    Assert-PullAndRunCounts 9 1 4 'The database run'
+    Assert-PullAndRunCounts 9 1 4 'The database run' -PullUnknowns 1
     Write-Host 'PASS: a required password kept Review off, with its reason beside the field and next to Review, until the person typed it, and no UI Automation text held it.'
 
     # The smallest window comes last: it is not undone, and the dialog has to keep its three buttons whole there. Run it at 200 percent
@@ -422,6 +439,6 @@ function Assert-PullAndRunJourney {
     Assert-ImagePickerOneWholeRow 'Safe starters at 900 x 640'
     Save-DetailsScreenshot 'pull-and-run-minimum'
     Close-ImagePickerDialog
-    Assert-PullAndRunCounts 9 1 4 'Cancel on the Pull image dialog at the minimum window'
+    Assert-PullAndRunCounts 9 1 4 'Cancel on the Pull image dialog at the minimum window' -PullUnknowns 1
     Write-Host 'PASS: at the 900 x 640 minimum window the dialog kept Pull & run, Pull only, Cancel and the line above them whole, with one whole row of the list.'
 }

@@ -28,13 +28,17 @@ public sealed class StarterLaunchWiringTests
         Assert.Contains("model.ConfirmationMessage(request, target, startsRun: true)", body, StringComparison.Ordinal);
         AssertInOrder(body,
             "ContentDialogPresenter.ShowAsync(dialog, token)",
-            "ownedSession.Lifecycle is not { State: SessionState.Running } confirmed",
+            "StarterPullRules.IsChosenOwnerRunning(confirmed, target, connectedSession)",
             "CloseStalePullFailureNotice();",
             "pullConfirmed();",
             "model.RunAsync(",
+            "StarterPullRules.AfterPullAsync(report.Result,",
             "ReadStarterInventoryAsync(");
         Assert.Contains("continuesOnSuccess: true", body, StringComparison.Ordinal);
-        Assert.Contains("report.Result != OperationResult.Succeeded", body, StringComparison.Ordinal);
+        // Whether the pull goes on is decided in Presentation, where a failed, a canceled and an unknown pull are tested. The window
+        // only hands over what the pull reported, and reads the list in a callback that the rule calls after a success.
+        Assert.Equal(1, Count(body, "report.Result"));
+        Assert.DoesNotContain("OperationResult.", body, StringComparison.Ordinal);
         Assert.DoesNotContain("RunContainerAsync", body, StringComparison.Ordinal);
         Assert.DoesNotContain("ContainerRunComposition", body, StringComparison.Ordinal);
         Assert.DoesNotContain("ContainerRunHostPorts", body, StringComparison.Ordinal);
@@ -52,7 +56,7 @@ public sealed class StarterLaunchWiringTests
         Assert.Contains("model.Reference = starter.Starter.PullReference", body, StringComparison.Ordinal);
         Assert.Contains("new ImagePullRequest(model.Reference);", body, StringComparison.Ordinal);
         Assert.DoesNotContain("AllTags", body, StringComparison.Ordinal);
-        Assert.Contains("lifecycle.Target != starter.Target", body, StringComparison.Ordinal);
+        Assert.Contains("StarterPullRules.IsChosenOwnerRunning(lifecycle, starter.Target, connectedSession)", body, StringComparison.Ordinal);
     }
 
     // The one list read after the pull runs inside the same operation, so it never waits for the busy flag that it holds, and it is
@@ -67,10 +71,22 @@ public sealed class StarterLaunchWiringTests
         Assert.DoesNotContain("RefreshAsync", read, StringComparison.Ordinal);
         Assert.DoesNotContain("TryReadResultInventoryAsync(", read, StringComparison.Ordinal);
         Assert.Contains("ReferenceEquals(ownedSession.Lifecycle, confirmed)", read, StringComparison.Ordinal);
-        Assert.Contains("confirmed.State == SessionState.Running", read, StringComparison.Ordinal);
-        Assert.Contains("connectedSession == target", read, StringComparison.Ordinal);
+        Assert.Contains("StarterPullRules.IsChosenOwnerRunning(confirmed, target, connectedSession)", read, StringComparison.Ordinal);
         Assert.Contains("!closing && !closePending", read, StringComparison.Ordinal);
         Assert.Contains("ReadResultInventoryAsync(target, SameOwner, token)", read, StringComparison.Ordinal);
+    }
+
+    // Who the owner is, and whether it is still the chosen one, is decided in one tested function. The window compares no session by
+    // hand, in any of the four places that ask.
+    [Fact]
+    public void EveryCheckOfTheChosenOwnerInTheLaunchGoesThroughOneTestedFunction()
+    {
+        Assert.Equal(4, Count(Launch, "StarterPullRules.IsChosenOwnerRunning("));
+        Assert.DoesNotContain("SessionState.", Launch, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Target ==", Launch, StringComparison.Ordinal);
+        Assert.DoesNotContain(".Target !=", Launch, StringComparison.Ordinal);
+        Assert.DoesNotContain("== connectedSession", Launch, StringComparison.Ordinal);
+        Assert.DoesNotContain("!= connectedSession", Launch, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,9 +97,7 @@ public sealed class StarterLaunchWiringTests
         Assert.Contains("!closing && !closePending", ready, StringComparison.Ordinal);
         Assert.Contains("channelCapabilities.SupportsImagePull", ready, StringComparison.Ordinal);
         Assert.Contains("channelCapabilities.SupportsContainerRun", ready, StringComparison.Ordinal);
-        Assert.Contains("ownedSession.Lifecycle is { State: SessionState.Running } owner", ready, StringComparison.Ordinal);
-        Assert.Contains("owner.Target == target", ready, StringComparison.Ordinal);
-        Assert.Contains("target == connectedSession", ready, StringComparison.Ordinal);
+        Assert.Contains("StarterPullRules.IsChosenOwnerRunning(ownedSession.Lifecycle, target, connectedSession)", ready, StringComparison.Ordinal);
     }
 
     // Where the second step could not work, the first would only fill the disk, so the picker is told whether the runtime can run a

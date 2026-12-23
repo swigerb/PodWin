@@ -20,6 +20,11 @@ public sealed partial class NativeSmokeRuntimeTests
         "docker.io/library/memcached:alpine", "docker.io/library/postgres:17-alpine"
     ];
 
+    // The pull of this starter ends without an answer. It is apart from the others because it throws where they succeed.
+    private const string pullAndRunUnknownReference = "docker.io/library/mongo:8";
+
+    private static IEnumerable<string> PullAndRunAllReferences => pullAndRunReferences.Append(pullAndRunUnknownReference);
+
     private static (NativeSmokeRuntime Fake, IImagePullOwner Pull, IContainerRunOwner Run) PullAndRunFixture()
     {
         var fake = new NativeSmokeRuntime(
@@ -83,7 +88,7 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var items = ShippedSafeStartersCatalogTests.Shipped().Catalog!.Items.ToDictionary(item => item.PullReference);
 
-        Assert.All(pullAndRunReferences, reference =>
+        Assert.All(PullAndRunAllReferences, reference =>
         {
             Assert.True(items.TryGetValue(reference, out var item), $"The shipped catalog has no starter for {reference}.");
             Assert.Equal(StarterLaunchKind.Service, item!.LaunchKind);
@@ -171,6 +176,25 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(0, fake.ContainerRunCreates);
         Assert.DoesNotContain("owned:run-create", trace);
         Assert.DoesNotContain("owned:run-start", trace);
+    }
+
+    // The pull of MongoDB ends without an answer, as a pull does when the runtime stops answering: it throws a timeout, which the pull
+    // reports as unknown. The image did arrive and is in the next list, so a flow that took an unknown pull for a success would find it.
+    [Fact]
+    public async Task PullAndRunAPullThatEndsWithoutAnAnswerIsUnknownAndLeavesTheImageInTheListAndCreatesNothing()
+    {
+        var (fake, pull, _) = PullAndRunFixture();
+
+        await Assert.ThrowsAsync<TimeoutException>(() => PullStarterAsync(pull, pullAndRunUnknownReference));
+
+        var trace = fake.Trace.Split(',');
+        Assert.Contains("owned:image-pull-unknown", trace);
+        Assert.DoesNotContain("owned:image-pull", trace);
+        Assert.DoesNotContain("owned:image-pull-fail", trace);
+        var listed = PullAndRunListed(await PullAndRunInventoryAsync(fake), pullAndRunUnknownReference);
+        Assert.NotNull(listed);
+        Assert.Matches("^sha256:[0-9a-f]{64}$", listed!.Id);
+        Assert.Equal(0, fake.ContainerRunCreates);
     }
 
     [Fact]
@@ -310,11 +334,12 @@ public sealed partial class NativeSmokeRuntimeTests
         var named = Regex.Matches(script, @"Get-PullAndRunStarter\s+'(?<reference>[^']+)'").Select(match => match.Groups["reference"].Value)
             .ToArray();
 
-        Assert.Equal(pullAndRunReferences.Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
+        Assert.Equal(PullAndRunAllReferences.Order(StringComparer.Ordinal), named.Order(StringComparer.Ordinal));
         foreach (var key in new[]
         {
             "StarterLaunchOutcomeDeclinedTitle", "StarterLaunchOutcomeStartedTitle", "StarterLaunchOutcomeExitedTitle",
-            "StarterLaunchOutcomeNotStartedTitle", "StarterLaunchOutcomeNotIdentifiedTitle", "ImagePullOutcomeFailedTitle"
+            "StarterLaunchOutcomeNotStartedTitle", "StarterLaunchOutcomeNotIdentifiedTitle", "ImagePullOutcomeFailedTitle",
+            "OutcomeUnknownTitle"
         })
             Assert.Contains($"'{key}'", script, StringComparison.Ordinal);
         // Every launch is followed by the trace: the creates must be as the exit says, and the starts follow the creates.
