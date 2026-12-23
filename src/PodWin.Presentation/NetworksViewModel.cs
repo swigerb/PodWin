@@ -410,7 +410,7 @@ public sealed partial class NetworksViewModel(
             capturedAt = now();
             State = NetworkInventoryState.Ready;
             Status = SnapshotCaption();
-            Outcome.NoteRefreshed(capturedAt);
+            Outcome.NoteRefreshed(target, capturedAt);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -423,7 +423,7 @@ public sealed partial class NetworksViewModel(
             ClearInventory();
             State = NetworkInventoryState.Failed;
             Status = strings.GetString("NetworksReadFailed");
-            Outcome.NoteRefreshFailed();
+            Outcome.NoteRefreshFailed(target);
         }
         finally
         {

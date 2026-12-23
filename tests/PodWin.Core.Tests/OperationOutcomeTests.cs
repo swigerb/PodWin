@@ -131,13 +131,13 @@ public sealed class OperationOutcomeTests
         Assert.Empty(announced);
 
         // The user asked for this read, so its failure is said again although the text is the same.
-        outcome.NoteRefreshFailed();
-        outcome.NoteRefreshed(Later());
+        outcome.NoteRefreshFailed(session);
+        outcome.NoteRefreshed(session, Later());
         Assert.Equal(["Archive loaded. Inventory refresh failed.", "Archive loaded"], announced);
 
         outcome.SetConnectedSession(null);
-        outcome.NoteRefreshed(Later(2));
-        outcome.NoteRefreshFailed();
+        outcome.NoteRefreshed(session, Later(2));
+        outcome.NoteRefreshFailed(session);
         Assert.Equal(2, announced.Count);
     }
 
@@ -147,9 +147,35 @@ public sealed class OperationOutcomeTests
         var outcome = Banner();
         outcome.Show(new(OperationResult.Succeeded, "Volume deleted"), session, InventoryRefresh.Succeeded);
 
-        outcome.NoteRefreshFailed();
+        outcome.NoteRefreshFailed(session);
 
         Assert.Equal(new(OutcomeSeverity.Success, "Volume deleted", "Inventory refreshed.", false), outcome.Current);
+    }
+
+    [Fact]
+    public void OnlyAReadOfTheResultsOwnSessionConfirmsItOrBlamesIt()
+    {
+        var other = new RuntimeSession(71, "PodWin");
+        var outcome = Banner();
+        outcome.Show(new(OperationResult.Succeeded, "Image pulled"), session);
+        var announced = 0;
+        outcome.OpenResultChanged += (_, _) => announced++;
+        var unread = new OutcomePresentation(OutcomeSeverity.Success, "Image pulled", "Refresh inventory to see the current list.", true);
+
+        // Another session has the same name but isn't the one that was changed, and a read that names no session
+        // can't be placed anywhere.
+        outcome.NoteRefreshFailed(other);
+        outcome.NoteRefreshed(other, Later());
+        outcome.NoteRefreshFailed(null);
+        outcome.NoteRefreshed(null, Later());
+        Assert.Equal(unread, outcome.Current);
+        Assert.Equal(0, announced);
+
+        outcome.NoteRefreshFailed(session);
+        Assert.Equal(OutcomeSeverity.Warning, outcome.Severity);
+        outcome.NoteRefreshed(session, Later(2));
+        Assert.Equal(new(OutcomeSeverity.Success, "Image pulled", "Inventory refreshed.", false), outcome.Current);
+        Assert.Equal(2, announced);
     }
 
     [Fact]
@@ -178,21 +204,63 @@ public sealed class OperationOutcomeTests
     }
 
     [Fact]
-    public void ImagesHearsEveryFailedReadOfTheSharedList()
+    public async Task ImagesHearsEveryFailedReadOfTheSharedList()
     {
         var containers = new ContainersViewModel(strings);
         var images = new ImagesViewModel(strings, containers);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply([Container("running")], DateTimeOffset.UtcNow);
         Connected(images.Outcome).Show(new(OperationResult.Succeeded, "Image pulled"), session);
         var announced = 0;
         images.Outcome.OpenResultChanged += (_, _) => announced++;
 
         containers.Invalidate(InventoryStaleReason.ImagePull);
         Assert.Equal(OutcomeSeverity.Success, images.Outcome.Severity);
-        containers.Invalidate();
-        containers.Invalidate();
+        // Refresh runs with CanRefresh off, and a failed read keeps the last list.
+        for (var read = 0; read < 2; read++)
+        {
+            containers.CanRefresh = images.CanRefresh = false;
+            await Assert.ThrowsAsync<IOException>(() =>
+                containers.ReadInventoryAsync(_ => Task.FromException<Inventory>(new IOException()), default));
+            containers.CanRefresh = images.CanRefresh = true;
+        }
 
         Assert.Equal("Image pulled. Inventory refresh failed.", images.Outcome.Title);
         Assert.Equal(2, announced);
+    }
+
+    [Fact]
+    public void AFailedConnectToAnotherSessionDoesNotBlameTheResultsOfTheFirst()
+    {
+        var other = new RuntimeSession(69, "UI smoke");
+        var containers = new ContainersViewModel(strings);
+        var images = new ImagesViewModel(strings, containers);
+        var snapshot = new Inventory([Container("running")], [], DateTimeOffset.UtcNow);
+        containers.SetMutationContext(session, session, capabilities);
+        containers.Apply(snapshot.Containers, snapshot.CapturedAt);
+        images.SetMutationContext(snapshot, session, capabilities);
+        images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);
+        images.Outcome.Show(new(OperationResult.Succeeded, "Image pulled"), session);
+        containers.Outcome.Show(new(OperationResult.Succeeded, "Container stopped"), session);
+
+        // Switching sessions clears the connection while the app is busy, and then reads the other session.
+        containers.CanRefresh = images.CanRefresh = false;
+        containers.Apply(null);
+        containers.SetMutationContext(null, null, null);
+        images.Apply(null);
+        containers.Invalidate(InventoryStaleReason.ReadFailed, other);
+
+        foreach (var (outcome, title) in new[] { (images.Outcome, "Image pulled"), (containers.Outcome, "Container stopped") })
+        {
+            Assert.Equal(title, outcome.Title);
+            Assert.Equal("Connect to PodWin again to see the current list.", outcome.Message);
+            Assert.Equal(OutcomeSeverity.Success, outcome.Severity);
+        }
+
+        // A failed read of the result's own session is still its failure.
+        containers.Invalidate(InventoryStaleReason.ReadFailed, session);
+        Assert.Equal("Image pulled. Inventory refresh failed.", images.Outcome.Title);
+        Assert.Equal("Container stopped. Inventory refresh failed.", containers.Outcome.Title);
     }
 
     [Fact]
@@ -302,9 +370,9 @@ public sealed class OperationOutcomeTests
             }
         }, default);
         if (refresh == InventoryRefresh.Succeeded)
-            outcome.NoteRefreshed(Later());
+            outcome.NoteRefreshed(session, Later());
         else if (refresh == InventoryRefresh.Failed)
-            outcome.NoteRefreshFailed();
+            outcome.NoteRefreshFailed(session);
         return outcome;
     }
 

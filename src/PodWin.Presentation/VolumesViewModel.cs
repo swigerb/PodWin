@@ -21,6 +21,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     private VolumeInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private DateTimeOffset? capturedAt;
+    private RuntimeSession? connectedSession;
     private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
 
@@ -187,7 +188,8 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public void SetSessionConnected(bool connected, RuntimeSession? session = null)
     {
         DeleteStatus = "";
-        Outcome.SetConnectedSession(connected ? session : null);
+        connectedSession = connected ? session : null;
+        Outcome.SetConnectedSession(connectedSession);
         if (IsSessionConnected == connected)
             return;
         IsSessionConnected = connected;
@@ -242,13 +244,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.CapturedAt);
+            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt);
             return snapshot;
         }
         catch
         {
             SetState(volumes is null ? VolumeInventoryState.Failed : VolumeInventoryState.Stale);
-            Outcome.NoteRefreshFailed();
+            Outcome.NoteRefreshFailed(connectedSession);
             throw;
         }
     }

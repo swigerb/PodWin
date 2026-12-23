@@ -525,7 +525,7 @@ public sealed class ContainerRunUiContractTests
 
         Assert.Contains("var refresh = await pages.RefreshResultAsync(target);", code, StringComparison.Ordinal);
         Assert.Contains("outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);", code, StringComparison.Ordinal);
-        Assert.Contains("outcome.NoteRefreshFailed();", code, StringComparison.Ordinal);
+        Assert.Contains("outcome.NoteRefreshFailed(target);", code, StringComparison.Ordinal);
         Assert.DoesNotContain("RunContainerAsync", code, StringComparison.Ordinal);
     }
 

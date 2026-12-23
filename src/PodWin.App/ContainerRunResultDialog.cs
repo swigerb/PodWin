@@ -39,9 +39,9 @@ internal static class ContainerRunResultDialog
             var refresh = await pages.RefreshResultAsync(target);
             outcome.SetConnectedSession(pages.IsConnectedTo(target) ? target : null);
             if (refresh == InventoryRefresh.Succeeded)
-                outcome.NoteRefreshed(DateTimeOffset.UtcNow);
+                outcome.NoteRefreshed(target, DateTimeOffset.UtcNow);
             else if (refresh == InventoryRefresh.Failed)
-                outcome.NoteRefreshFailed();
+                outcome.NoteRefreshFailed(target);
             bar.CanRead = true;
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };

@@ -857,7 +857,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         }
         catch
         {
-            viewModel.Containers.Invalidate();
+            viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);
             throw;
         }
         if (snapshot is null)

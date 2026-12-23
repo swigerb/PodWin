@@ -143,13 +143,16 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     }
 
     /// <summary>
-    /// A list read finished. Only a read that is newer than the operation proves anything about it. Once that is
-    /// known, a success has nothing left to say, so the next read closes it. Other results stay until they are closed.
+    /// A list read finished. Only a read of this result's own session that is newer than the operation proves anything
+    /// about it. Once that is known, a success has nothing left to say, so the next read closes it. Other results stay
+    /// until they are closed.
     /// </summary>
+    /// <param name="read">The session whose list was read. A read that doesn't say which one proves nothing.</param>
     /// <param name="observed">What the new list shows about the operation, when the list can tell.</param>
-    public void NoteRefreshed(DateTimeOffset? capturedAt, OperationReport? observed = null)
+    public void NoteRefreshed(RuntimeSession? read, DateTimeOffset? capturedAt, OperationReport? observed = null)
     {
-        if (report is not { MayHaveChanged: true } || capturedAt is not { } captured || captured <= settledAt)
+        if (read is null || read != Session || report is not { MayHaveChanged: true } ||
+            capturedAt is not { } captured || captured <= settledAt)
             return;
         settledAt = captured;
         if (refresh == InventoryRefresh.Succeeded)
@@ -163,10 +166,14 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
         Update(announce: true);
     }
 
-    /// <summary>A list read failed. It says nothing new once a read has already confirmed the result.</summary>
-    public void NoteRefreshFailed()
+    /// <summary>
+    /// A list read failed. A read of another session says nothing about this result, and once a read has confirmed the
+    /// result a later failure says nothing new about it.
+    /// </summary>
+    /// <param name="read">The session whose list was read. A read that doesn't say which one proves nothing.</param>
+    public void NoteRefreshFailed(RuntimeSession? read)
     {
-        if (report is not { MayHaveChanged: true } || refresh == InventoryRefresh.Succeeded)
+        if (read is null || read != Session || report is not { MayHaveChanged: true } || refresh == InventoryRefresh.Succeeded)
             return;
         refresh = InventoryRefresh.Failed;
         Update(announce: true);

@@ -31,7 +31,7 @@ public sealed partial class ImagesViewModel : ObservableObject
         if (inventory is not null)
         {
             inventory.PropertyChanged += OnInventoryPropertyChanged;
-            inventory.ReadFailed += (_, _) => Outcome.NoteRefreshFailed();
+            inventory.ReadFailed += (_, read) => Outcome.NoteRefreshFailed(read);
             InventoryState = inventory.InventoryState;
         }
         UpdateStatus();
@@ -210,7 +210,7 @@ public sealed partial class ImagesViewModel : ObservableObject
             Outcome.SetConnectedSession(null);
         }
         else
-            Outcome.NoteRefreshed(capturedAt);
+            Outcome.NoteRefreshed(mutationSession, capturedAt);
         var counts = rows is null ? null : ImageUsage.CountContainers(rows, containers);
         var keys = rows is null ? null : ImageRowKeys.Assign(rows);
         var previousItems = new Dictionary<ImageSummary, ImageListItem>(ReferenceEqualityComparer.Instance);

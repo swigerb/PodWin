@@ -34,9 +34,9 @@ public sealed partial class ContainersViewModel : ObservableObject
 
     /// <summary>
     /// A read of the shared inventory failed. Unlike a state change, it's raised for every failure, so a second
-    /// failed refresh is still reported.
+    /// failed refresh is still reported. The argument is the session that was read.
     /// </summary>
-    public event EventHandler? ReadFailed;
+    public event EventHandler<RuntimeSession?>? ReadFailed;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
@@ -359,7 +359,7 @@ public sealed partial class ContainersViewModel : ObservableObject
             // Do not display exception content: runtime output is untrusted.
             StaleReason = InventoryStaleReason.ReadFailed;
             SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
-            NoteReadFailed();
+            NoteReadFailed(inventorySession);
             throw;
         }
     }
@@ -375,7 +375,8 @@ public sealed partial class ContainersViewModel : ObservableObject
         StaleReason = null;
         SetState(rows is null ? ContainerInventoryState.Unknown : ContainerInventoryState.Ready);
         if (rows is not null)
-            Outcome.NoteRefreshed(capturedAt, unconfirmedStart is { } start ? StartReport(start, rows) : null);
+            Outcome.NoteRefreshed(
+                inventorySession, capturedAt, unconfirmedStart is { } start ? StartReport(start, rows) : null);
     }
 
     public void MarkSessionStopped(DateTimeOffset stoppedAt)
@@ -405,18 +406,21 @@ public sealed partial class ContainersViewModel : ObservableObject
         return identical ? containers : reused;
     }
 
-    public void Invalidate(InventoryStaleReason reason = InventoryStaleReason.ReadFailed)
+    /// <param name="read">
+    /// The session whose read failed, when it isn't the one that this list belongs to, as in a failed connect.
+    /// </param>
+    public void Invalidate(InventoryStaleReason reason = InventoryStaleReason.ReadFailed, RuntimeSession? read = null)
     {
         StaleReason = reason;
         SetState(containers is null ? ContainerInventoryState.Failed : ContainerInventoryState.Stale);
         if (reason == InventoryStaleReason.ReadFailed)
-            NoteReadFailed();
+            NoteReadFailed(read ?? inventorySession);
     }
 
-    private void NoteReadFailed()
+    private void NoteReadFailed(RuntimeSession? read)
     {
-        Outcome.NoteRefreshFailed();
-        ReadFailed?.Invoke(this, EventArgs.Empty);
+        Outcome.NoteRefreshFailed(read);
+        ReadFailed?.Invoke(this, read);
     }
 
     private void SetState(ContainerInventoryState state)

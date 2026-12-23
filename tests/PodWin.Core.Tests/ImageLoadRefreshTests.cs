@@ -98,7 +98,7 @@ public sealed class ImageLoadRefreshTests
             "Refresh inventory to see the current list.", true), outcome.Current);
         Assert.True(model.CleanupWarningVisible);
 
-        outcome.NoteRefreshed(DateTimeOffset.UtcNow.AddSeconds(1));
+        outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddSeconds(1));
         Assert.Equal(new(OutcomeSeverity.Success, "Archive loaded", "Inventory refreshed.", false), outcome.Current);
         model.DismissCleanupWarning();
         Assert.False(model.IsActivityVisible);

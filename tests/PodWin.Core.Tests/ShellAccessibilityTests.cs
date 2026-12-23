@@ -996,7 +996,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains("viewModel.Images.Apply(snapshot.Images, snapshot.Containers, snapshot.CapturedAt);", source);
         var connect = source.Split("private Task RunConnectAsync", 2)[1]
             .Split("// Only the retained owner", 2)[0];
-        Assert.Contains("viewModel.Containers.Invalidate();", connect);
+        Assert.Contains("viewModel.Containers.Invalidate(InventoryStaleReason.ReadFailed, selected);", connect);
     }
 
     [Fact]

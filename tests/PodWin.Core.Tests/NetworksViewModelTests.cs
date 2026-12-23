@@ -856,6 +856,50 @@ public sealed class NetworksViewModelTests
     }
 
     [Fact]
+    public async Task AReadOfAnotherSessionDoesNotConfirmAResultOfTheFirst()
+    {
+        var source = new Reader();
+        var model = new NetworksViewModel(LocalizationTests.English, source, () => true);
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+        model.Apply(DeleteInventory(), context);
+        var row = Assert.Single(model.Items);
+
+        // WSLc doesn't answer and the list can't be read, so nobody knows what happened to the network.
+        var deleted = await model.DeleteAsync(
+            row, (_, _) => Task.FromResult(true),
+            (_, _, _) => throw new InvalidOperationException("executor failed"),
+            _ => throw new IOException("refresh failed"),
+            context, default);
+        Assert.False(deleted);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+
+        // The person disconnects, and PodWin's session is replaced by a new one with the same name.
+        var replacement = new RuntimeSession(target.Id + 1, target.Name);
+        model.SetSessionConnected(null);
+        source.Target = replacement;
+        source.ExpectedTarget = replacement;
+        model.UpdateAvailability();
+        var unknown = model.Outcome.Current;
+        Assert.True(model.Outcome.OffersRefresh);
+
+        // Its list says nothing about the network that was deleted in the first session.
+        await model.RefreshAsync(context, new Consent(true), default);
+        Assert.Equal(NetworkInventoryState.Ready, model.State);
+        Assert.Equal(unknown, model.Outcome.Current);
+
+        // The first session's own list does.
+        source.Target = target;
+        source.ExpectedTarget = target;
+        model.SetSessionConnected(target);
+        model.UpdateAvailability();
+        await model.RefreshAsync(context, new Consent(true), (_, _, _) => Task.FromResult(DeleteInventory()), default);
+        Assert.Equal("Result unknown", model.Outcome.Title);
+        Assert.False(model.Outcome.OffersRefresh);
+        Assert.EndsWith("Inventory refreshed.", model.Outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task SessionChangeBetweenConfirmAndDispatchRecordsNoMutation()
     {
         var (model, row) = await DeleteModelAsync();
@@ -1268,13 +1312,14 @@ public sealed class NetworksViewModelTests
     private sealed class Reader : INetworkReader
     {
         public RuntimeSession? Target { get; set; } = target;
+        public RuntimeSession ExpectedTarget { get; set; } = target;
         public NetworkInspect[] Rows { get; set; } = [Detail()];
         public int Calls { get; private set; }
         public Action? OnRead { get; set; }
         public Task<IReadOnlyList<NetworkInspect>> ReadAsync(
             RuntimeSession confirmedTarget, RuntimeCapabilityContext capability, CancellationToken token)
         {
-            Assert.Equal(target, confirmedTarget);
+            Assert.Equal(ExpectedTarget, confirmedTarget);
             Assert.Equal(context, capability);
             Calls++;
             OnRead?.Invoke();
