@@ -1033,6 +1033,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Volumes.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.LiveRegions.ps1')
+
 $startupTrace = if ($UnknownArchitecture) {
     'gate:Discover,prerequisite:UnsupportedArchitecture'
 } else {

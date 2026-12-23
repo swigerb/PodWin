@@ -541,6 +541,7 @@ function Assert-DialogGeometryJourney {
         } 'smoke image row for details'
         (Get-SelectionItemFromAncestor $smokeImage 'The smoke image row').Select()
         $inspectBefore = Get-ImageInspectCount
+        Start-LiveRegionListener
         Invoke-Button 'ImagesRowActions_' -Prefix
         Invoke-Button 'ImageDetailsAction_' -Prefix -Popup
         $null = Wait-ForUi { By-Id 'ImageDetailsTabs' } 'the image details tabs'
@@ -559,8 +560,13 @@ function Assert-DialogGeometryJourney {
         Assert-DetailTabStrip 'Image details' 'ImageDetailsTabs' $imageTabIds
         Assert-DetailDialogPinnedResizeCycle 'Image details' $theme `
             'ImageDetailsHeaderName' 'ImageDetailsTabs'
+        Assert-ImageDetailsStatusAnnounced $theme
+        $imageTabMark = Get-LiveRegionMark
         Select-DialogTab 'ImageDetailsConfigurationTab'
         $null = Wait-ForUi { By-Id 'ImageDetailsConfigurationValue_Command' } 'the image command configuration value'
+        Assert-LiveRegionSilent @('ImageDetailsOverviewStatus', 'ImageDetailsConfigurationStatus', 'ImageDetailsEnvironmentStatus') `
+            "$theme image details after another tab was shown" -Since $imageTabMark
+        Stop-LiveRegionListener
         foreach ($tabAndList in @(
                 @('ImageDetailsEnvironmentTab', 'ImageDetailsEnvironmentList'),
                 @('ImageDetailsLayersTab', 'ImageDetailsLayerList'),

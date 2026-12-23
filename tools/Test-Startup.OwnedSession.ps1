@@ -623,6 +623,7 @@ function Assert-OwnedSessionJourney {
         (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
+        Start-LiveRegionListener
         (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $revisitedRow = Wait-ForUi {
@@ -631,6 +632,7 @@ function Assert-OwnedSessionJourney {
             if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
         } "$endpointTheme connected owned network row"
         $revisitedList = & $networkViewport $revisitedRow
+        Assert-NetworksReopenedSilently $endpointTheme
         Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
     }
 

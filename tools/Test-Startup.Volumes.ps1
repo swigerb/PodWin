@@ -652,11 +652,14 @@ function Assert-VolumesJourney {
     $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Invoke-Button $deleteId -Popup
     $null = Wait-ForUi { Visible-Name $deleteTitle } 'the confirmed volume Delete dialog'
+    Start-LiveRegionListener
     Invoke-Button 'PrimaryButton'
     $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
     $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
     Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
         'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize
+    Assert-VolumesStatusAnnouncedOnce
+    Stop-LiveRegionListener
     if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
         throw 'The deleted volume is still listed after the refresh.'
     }

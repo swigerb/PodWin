@@ -271,6 +271,7 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
     } else { throw "$Theme endpoint clipboard write count was missing before Copy ID." }
     $resolvableCopy.SetFocus()
     Assert-FocusedId $resolvableCopyId "$Theme endpoint Copy ID focus"
+    Start-LiveRegionListener
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $null = Wait-ForUi {
         $status = Get-UiDiagnosticItemStatus
@@ -280,6 +281,10 @@ function Assert-OwnedNetworkEndpoints($NetworkList, [string] $Theme, [string] $T
             [int]$clipboardMatch.Groups['Writes'].Value -eq $beforeClipboardWrites + 1) { $resolvableCopy }
     } "$Theme endpoint Copy ID full clipboard projection"
     Assert-Calls 0 $Trace
+    Assert-LiveRegionAnnouncedOnce 'NetworksCopyStatus' `
+        ((Get-ExpectedUiText (Get-ResourceValue 'NetworksEndpointCopyIdCopied')) -f 'smoke-endpoint') `
+        "$Theme network endpoint Copy ID" -Final
+    Stop-LiveRegionListener
     Write-Host "PASS: $Theme endpoint Copy ID projected the full 64-character ID through the fake clipboard seam with zero runtime calls."
 
 }

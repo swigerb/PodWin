@@ -146,6 +146,13 @@ function Assert-SandboxDestinationsJourney {
     Assert-SandboxDestinationCanceled 'crates.io' 'SandboxDestinationAddTitle' 'crates.io' ([uint16] 0x0D)
     Assert-SandboxDestinationsTabOrder
 
+    # The valid entries before this cleared the error, so the same message is new again and is read once.
+    Start-LiveRegionListener
+    Assert-SandboxDestinationRejected 'https://pypi.org/simple' 'SandboxDestinationErrorUrl'
+    Assert-LiveRegionAnnouncedOnce 'SettingsSandboxDestinationInputError' `
+        (Get-ExpectedUiText (Get-ResourceValue 'SandboxDestinationErrorUrl')) 'the rejected sandbox destination' -Final
+    Stop-LiveRegionListener
+
     Add-SandboxDestinationViaUi $entry
 
     $item = Wait-ForUi { By-Id $removeId } 'the confirmed sandbox destination row'
