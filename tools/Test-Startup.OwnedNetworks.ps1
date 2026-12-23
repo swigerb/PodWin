@@ -807,9 +807,22 @@ function Test-NetworkAttachReview([bool] $Enabled) {
 function Open-NetworkAttachPicker([string] $Network, [string] $Action) {
     $suffix = Open-NetworkRowMenu $Network
     Invoke-Button "Network${Action}_$suffix" -Popup
-    $title = Get-NetworkCreateText "Networks${Action}DialogTitle" @($Network)
+    # The title is the same for every network. The network is the first line of the scrolling body, so a long name never
+    # pushes the buttons or the reason that Review is off out of view. The line may be scrolled away once the list has
+    # the focus, so it is found by its ID and read, and never asked to be on screen.
+    $title = Get-NetworkCreateText "Networks${Action}DialogTitle"
+    $line = Get-NetworkCreateText 'NetworkAttachNetworkLine' @($Network)
     $null = Wait-ForUi { By-Id 'NetworkAttachDialog' } "the $Action dialog of $Network"
-    $null = Wait-ForUi { Visible-Name $title } "the title of the $Action dialog of $Network"
+    $null = Wait-ForUi { Visible-Name $title } "the title of the $Action dialog"
+    $null = Wait-ForUi {
+        try {
+            $element = By-Id 'NetworkAttachNetwork'
+            if ($element -and $element.Current.Name -ceq $line) { $element }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the network $Network in the $Action dialog"
 }
 
 function Close-NetworkAttachPicker([string] $Label) {

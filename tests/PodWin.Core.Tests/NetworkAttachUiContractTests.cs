@@ -63,7 +63,7 @@ public sealed class NetworkAttachUiContractTests
         Assert.Equal("NetworkAttachDialog", (string?)root.Attribute(automationId));
         Assert.Equal("PodWin.App.NetworkAttachDialog", (string?)root.Attribute(xaml + "Class"));
         Assert.Equal("{x:Bind ViewModel.Title}", (string?)root.Attribute("Title"));
-        Assert.Equal("{x:Bind ViewModel.Title}", (string?)root.Attribute("AutomationProperties.Name"));
+        Assert.Equal("{x:Bind ViewModel.AccessibleName}", (string?)root.Attribute("AutomationProperties.Name"));
         foreach (var locale in locales)
         {
             Assert.False(string.IsNullOrWhiteSpace(Resources(locale)["NetworkAttachDialog.PrimaryButtonText"]), locale);
@@ -72,6 +72,21 @@ public sealed class NetworkAttachUiContractTests
 
         Assert.Equal("Review", Resources("en-US")["NetworkAttachDialog.PrimaryButtonText"]);
         Assert.Equal("Cancel", Resources("en-US")["NetworkAttachDialog.CloseButtonText"]);
+    }
+
+    // The title is the one that every network shares. The network has its own first line in the scrolling body: a name of 255
+    // characters wraps and scrolls there, and never takes room from the buttons or the reason that Review is off.
+    [Fact]
+    public void TheNetworkIsNamedInTheFirstLineOfTheScrollingBody()
+    {
+        var doc = Dialog();
+        var line = ById(doc, "NetworkAttachNetwork");
+
+        Assert.Equal("{x:Bind ViewModel.NetworkLine}", (string?)line.Attribute("Text"));
+        Assert.Equal("Wrap", (string?)line.Attribute("TextWrapping"));
+        Assert.Contains(line.Ancestors(), element => element.Name.LocalName == "ScrollViewer");
+        Assert.Same(line, line.Parent!.Elements().First());
+        Assert.Same(ById(doc, "NetworkAttachInstruction"), line.ElementsAfterSelf().First());
     }
 
     [Fact]

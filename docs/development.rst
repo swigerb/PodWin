@@ -269,7 +269,8 @@ sends (``--network-alias`` before the two full IDs when there is an alias). It t
 list fails the run. Like Docker, it keeps for each container the network mode that the container was made with and the
 entry of each network that it is on: a connect adds an entry, a disconnect removes one and the mode never changes, so a
 container can leave the network that it was made on. It refuses a connect to a network that the container is on and a
-disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net`` and requires the reason that ``smoke-host``
+disconnect from one that it is not on. The journey opens the Connect dialog of ``zz-net``, requires the title that every
+network shares and the first line that names the network (**Network: zz-net**), and requires the reason that ``smoke-host``
 can't be chosen, with **Review** off. It requires an alias of ``-bad``, ``bad-`` or ``a b`` to be refused beside its
 field and next to **Review**, and it puts the window at 900 x 640 to require the reason, **Review** and **Cancel**
 inside it. Cancel is the focused default in each review, dispatches nothing and leaves no result: the Connect review of

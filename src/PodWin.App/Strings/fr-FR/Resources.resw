@@ -5690,12 +5690,22 @@ Ports : {5}</value>
     <value>Annuler</value>
   </data>
   <data name="NetworksConnectDialogTitle" xml:space="preserve">
-    <value>Connecter un conteneur à {0}</value>
-    <comment>{0} is the network name.</comment>
+    <value>Connecter un conteneur</value>
   </data>
   <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>Déconnecter un conteneur</value>
+  </data>
+  <data name="NetworksConnectDialogName" xml:space="preserve">
+    <value>Connecter un conteneur à {0}</value>
+    <comment>Accessible name of the Connect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve">
     <value>Déconnecter un conteneur de {0}</value>
-    <comment>{0} is the network name.</comment>
+    <comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve">
+    <value>Réseau : {0}</value>
+    <comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment>
   </data>
   <data name="NetworksConnectInstruction" xml:space="preserve">
     <value>Choisissez le conteneur à connecter. La liste affiche les conteneurs de cette session qui ne sont pas encore sur le réseau.</value>

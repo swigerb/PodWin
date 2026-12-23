@@ -2170,8 +2170,11 @@ Metadata:
   <data name="NetworksEndpointDisconnectUnavailableUnknown" xml:space="preserve"><value>PodWin can't find this container in the session's list, so it can't disconnect it. Refresh to read the list again.</value></data>
   <data name="NetworkAttachDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>
   <data name="NetworkAttachDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
-  <data name="NetworksConnectDialogTitle" xml:space="preserve"><value>Connect a container to {0}</value><comment>{0} is the network name.</comment></data>
-  <data name="NetworksDisconnectDialogTitle" xml:space="preserve"><value>Disconnect a container from {0}</value><comment>{0} is the network name.</comment></data>
+  <data name="NetworksConnectDialogTitle" xml:space="preserve"><value>Connect container</value></data>
+  <data name="NetworksDisconnectDialogTitle" xml:space="preserve"><value>Disconnect container</value></data>
+  <data name="NetworksConnectDialogName" xml:space="preserve"><value>Connect a container to {0}</value><comment>Accessible name of the Connect container dialog. {0} is the network name.</comment></data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve"><value>Disconnect a container from {0}</value><comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment></data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve"><value>Network: {0}</value><comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment></data>
   <data name="NetworksConnectInstruction" xml:space="preserve"><value>Choose the container to connect. The list shows the containers of this session that aren't on the network yet.</value></data>
   <data name="NetworksDisconnectInstruction" xml:space="preserve"><value>Choose the container to disconnect. The list shows the containers that are on the network.</value></data>
   <data name="NetworkAttachList.AutomationProperties.Name" xml:space="preserve"><value>Containers</value></data>

@@ -5659,12 +5659,22 @@ Ports: {5}</value>
     <value>Abbrechen</value>
   </data>
   <data name="NetworksConnectDialogTitle" xml:space="preserve">
-    <value>Container mit {0} verbinden</value>
-    <comment>{0} is the network name.</comment>
+    <value>Container verbinden</value>
   </data>
   <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>Container trennen</value>
+  </data>
+  <data name="NetworksConnectDialogName" xml:space="preserve">
+    <value>Container mit {0} verbinden</value>
+    <comment>Accessible name of the Connect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve">
     <value>Container von {0} trennen</value>
-    <comment>{0} is the network name.</comment>
+    <comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve">
+    <value>Netzwerk: {0}</value>
+    <comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment>
   </data>
   <data name="NetworksConnectInstruction" xml:space="preserve">
     <value>Wählen Sie den Container aus, der verbunden werden soll. Die Liste zeigt die Container dieser Sitzung, die noch nicht im Netzwerk sind.</value>

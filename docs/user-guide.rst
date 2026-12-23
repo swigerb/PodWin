@@ -834,6 +834,10 @@ it: it uses the host network, no network, or the network of another container. T
 **Disconnect container…** in the menu opens a list of the containers that are on the network. In the endpoint list
 the container is already chosen, and the list closes before the review opens.
 
+Both dialogs have the same title for every network, **Connect container** or **Disconnect container**. Their first line
+says which network they change (**Network: {name}**). A long name wraps there, so it never pushes **Review**, **Cancel**
+or the reason that **Review** is off out of view.
+
 Choose **Review** to see **Connect container {container} to network {network}?** or **Disconnect container
 {container} from network {network}?** with the session, the network and its full ID, the container and its full ID,
 its state, and the alias (connect) or the published ports (disconnect). It says what the change does: a connected

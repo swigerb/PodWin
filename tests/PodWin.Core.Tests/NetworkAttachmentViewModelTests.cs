@@ -395,7 +395,9 @@ public sealed class NetworkAttachmentViewModelTests
         var picker = model.AttachmentPicker(Row(model, "data"), NetworkAttachmentAction.Connect)!;
 
         Assert.Equal(["hosted", "isolated", "shared", "web", "web-twin"], picker.Candidates.Select(candidate => candidate.Name));
-        Assert.Equal("Connect a container to data", picker.Title);
+        Assert.Equal("Connect container", picker.Title);
+        Assert.Equal("Connect a container to data", picker.AccessibleName);
+        Assert.Equal("Network: data", picker.NetworkLine);
         Assert.Equal(["Uses the host network, so it can't join another network.",
             "Uses no network, so it can't join another network.",
             "Shares the network of another container, so it can't join another network.", "", ""],
@@ -421,9 +423,31 @@ public sealed class NetworkAttachmentViewModelTests
 
         Assert.Equal(["db", "web"], picker.Candidates.Select(candidate => candidate.Name));
         Assert.All(picker.Candidates, candidate => Assert.True(candidate.CanChoose));
-        Assert.Equal("Disconnect a container from data", picker.Title);
+        Assert.Equal("Disconnect container", picker.Title);
+        Assert.Equal("Disconnect a container from data", picker.AccessibleName);
+        Assert.Equal("Network: data", picker.NetworkLine);
         Assert.False(picker.IsAliasVisible);
         Assert.False(picker.IsAliasNoteVisible);
+    }
+
+    // A title with the name of the network wraps, and the template keeps two lines of it, so a name of 255 characters
+    // pushed the buttons and the reason that Review is off out of the window and was cut off itself. The title is the same
+    // for every network. The name is in the first line of the scrolling body and in the accessible name.
+    [Theory]
+    [InlineData(NetworkAttachmentAction.Connect, "Connect container", "Connect a container to ")]
+    [InlineData(NetworkAttachmentAction.Disconnect, "Disconnect container", "Disconnect a container from ")]
+    public void ALongNetworkNameIsInTheBodyAndTheAccessibleNameAndNeverInTheTitle(
+        NetworkAttachmentAction action, string title, string namePrefix)
+    {
+        var longName = new string('n', 255);
+        var model = Model(Inv([Net(longName, dataId, dbId)],
+            Ctr(webId, "web"), Ctr(dbId, "db", mode: longName, networks: [longName])));
+
+        var picker = model.AttachmentPicker(Row(model, longName), action)!;
+
+        Assert.Equal(title, picker.Title);
+        Assert.Equal(namePrefix + longName, picker.AccessibleName);
+        Assert.Equal("Network: " + longName, picker.NetworkLine);
     }
 
     [Fact]

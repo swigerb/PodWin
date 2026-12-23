@@ -5689,12 +5689,22 @@ ID: {1}
     <value>キャンセル</value>
   </data>
   <data name="NetworksConnectDialogTitle" xml:space="preserve">
-    <value>{0} にコンテナーを接続</value>
-    <comment>{0} is the network name.</comment>
+    <value>コンテナーを接続</value>
   </data>
   <data name="NetworksDisconnectDialogTitle" xml:space="preserve">
+    <value>コンテナーを切断</value>
+  </data>
+  <data name="NetworksConnectDialogName" xml:space="preserve">
+    <value>{0} にコンテナーを接続</value>
+    <comment>Accessible name of the Connect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworksDisconnectDialogName" xml:space="preserve">
     <value>{0} からコンテナーを切断</value>
-    <comment>{0} is the network name.</comment>
+    <comment>Accessible name of the Disconnect container dialog. {0} is the network name.</comment>
+  </data>
+  <data name="NetworkAttachNetworkLine" xml:space="preserve">
+    <value>ネットワーク: {0}</value>
+    <comment>The first line of the Connect and Disconnect container dialogs. {0} is the network name, which can be long, so it is not in the title.</comment>
   </data>
   <data name="NetworksConnectInstruction" xml:space="preserve">
     <value>接続するコンテナーを選択してください。一覧には、このセッションのコンテナーのうち、まだネットワークに接続されていないものが表示されます。</value>

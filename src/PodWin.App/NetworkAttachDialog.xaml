@@ -6,7 +6,7 @@
     xmlns:local="using:PodWin.App"
     xmlns:presentation="using:PodWin.Presentation"
     AutomationProperties.AutomationId="NetworkAttachDialog"
-    AutomationProperties.Name="{x:Bind ViewModel.Title}"
+    AutomationProperties.Name="{x:Bind ViewModel.AccessibleName}"
     Title="{x:Bind ViewModel.Title}"
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsReviewEnabled, Mode=OneWay}"
@@ -19,6 +19,10 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="NetworkAttachScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
+                <!-- In the scrolling body and not in the title, so that a long name never pushes the buttons or the reason away. -->
+                <TextBlock x:Name="NetworkText" Text="{x:Bind ViewModel.NetworkLine}" TextWrapping="Wrap"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}"
+                           AutomationProperties.AutomationId="NetworkAttachNetwork" />
                 <TextBlock x:Name="InstructionText" Text="{x:Bind ViewModel.Instruction}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="NetworkAttachInstruction" />
                 <ListView x:Name="ContainerList" x:Uid="NetworkAttachList" MaxHeight="260"

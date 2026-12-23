@@ -66,8 +66,20 @@ public sealed partial class NetworkAttachmentPickerViewModel : ObservableObject
     public IReadOnlyList<NetworkAttachCandidate> Candidates { get; }
     public RuntimeSession Session => inventory.Session;
 
-    public string Title => string.Format(CultureInfo.CurrentCulture, strings.GetString(
-        Action == NetworkAttachmentAction.Connect ? "NetworksConnectDialogTitle" : "NetworksDisconnectDialogTitle"), NetworkName);
+    /// <summary>
+    /// The same title for every network. The name of the network is in the first line of the body instead, where a long
+    /// name scrolls, because a title that wraps takes room from the buttons and the reason that Review is off.
+    /// </summary>
+    public string Title => strings.GetString(
+        Action == NetworkAttachmentAction.Connect ? "NetworksConnectDialogTitle" : "NetworksDisconnectDialogTitle");
+
+    /// <summary>What a person who hears the dialog open is told. Unlike the title, it names the network.</summary>
+    public string AccessibleName => string.Format(CultureInfo.CurrentCulture, strings.GetString(
+        Action == NetworkAttachmentAction.Connect ? "NetworksConnectDialogName" : "NetworksDisconnectDialogName"), NetworkName);
+
+    /// <summary>The first line of the body: the network that the dialog changes.</summary>
+    public string NetworkLine => string.Format(
+        CultureInfo.CurrentCulture, strings.GetString("NetworkAttachNetworkLine"), NetworkName);
 
     public string Instruction => strings.GetString(
         Action == NetworkAttachmentAction.Connect ? "NetworksConnectInstruction" : "NetworksDisconnectInstruction");

@@ -133,14 +133,17 @@ window runs, the items are off without one, because the whole window waits. The 
 endpoint-count button has a **Disconnect…**
 button for each container (``NetworkEndpointDisconnect_<id>_<container id>``). Its name says the container, the network
 and the container's full ID, and the reason is text right below it while it is off. The dialog (``NetworkAttachDialog``)
-opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Each row's name says
+opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Its title is the
+same for every network (**Connect container** or **Disconnect container**), because a network name can have 255
+characters and a title that wraps takes room from the buttons and the reason. The first line of the scrolling body names
+the network (``NetworkAttachNetwork``, **Network: {name}**), and so does the dialog's accessible name. Each row's name says
 the container, its short ID, its state and, for a container that can't be chosen, why (``NetworkAttachCandidate_<id>``).
 **Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
 reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``),
 outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
 text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
-the reason, **Review** and **Cancel** stay in view, and that an open endpoint list's **Disconnect…** buttons turn off and
-on again while another operation of the window runs.
+the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
+endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 
 Contributor review checklist
 ----------------------------

@@ -154,7 +154,11 @@ public sealed class NativeSmokeNetworkAttachTests
             ["smoke-endpoint", "smoke-fails", "smoke-host", "smoke-lag", "smoke-refresh-fails", "smoke-stopped", "smoke-unknown", "smoke-web"],
             picker.Candidates.Select(candidate => candidate.Name));
         Assert.Equal(["smoke-host"], picker.Candidates.Where(candidate => !candidate.CanChoose).Select(candidate => candidate.Name));
-        Assert.Equal("Connect a container to zz-net", picker.Title);
+        Assert.Equal("Connect container", picker.Title);
+        Assert.Equal("Network: zz-net", picker.NetworkLine);
+        AssertHarnessHas("$title = Get-NetworkCreateText \"Networks${Action}DialogTitle\"");
+        AssertHarnessHas("$line = Get-NetworkCreateText 'NetworkAttachNetworkLine' @($Network)");
+        AssertHarnessHas("$element = By-Id 'NetworkAttachNetwork'");
         Assert.False(picker.IsReviewEnabled);
         Assert.Equal("Choose a container to continue.", picker.ReviewHint);
         var host = picker.Candidates.Single(candidate => candidate.Name == "smoke-host");
