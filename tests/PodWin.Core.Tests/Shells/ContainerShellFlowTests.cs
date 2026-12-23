@@ -35,6 +35,15 @@ public sealed class ContainerShellFlowTests
     // ---- When the action is offered
 
     [Fact]
+    public void TheActionIsShownOnlyWhereTheHostSwitchIsOn()
+    {
+        Assert.False(PodWinChannelCapabilities.Store.ShowsOpenShell);
+        Assert.False(PodWinChannelCapabilities.Direct.ShowsOpenShell);
+        Assert.True(new PodWinChannelCapabilities(RuntimeChannel.Store, supportsOpenShell: true).ShowsOpenShell);
+        Assert.False(new PodWinChannelCapabilities(RuntimeChannel.Store, supportsOpenShell: false).ShowsOpenShell);
+    }
+
+    [Fact]
     public void ARunningContainerOfThePodWinSessionCanOpenAShell()
     {
         var model = new ShellUiKit().Model();

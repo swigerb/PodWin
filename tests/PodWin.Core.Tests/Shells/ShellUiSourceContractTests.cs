@@ -122,6 +122,22 @@ public sealed class ShellUiSourceContractTests
     }
 
     [Fact]
+    public void TheRealHostSwitchComesFromTheQualificationAndTheInterfaceTestBuildGetsItsFake()
+    {
+        var services = Regex.Replace(SourceTree.Read(@"src\PodWin.App\AppServices.cs"), @"\s+", " ");
+
+        Assert.Contains(
+            "SupportsOpenShell => #if PODWIN_UI_SMOKE true; #else " +
+            "PodWin.Core.Shells.ShellQualification.IsHostQualified(DistributionChannel, HostArchitecture.Current()); #endif",
+            services, StringComparison.Ordinal);
+        Assert.Contains(
+            "services.AddSingleton<IContainerShellLauncher>(NativeSmokeRuntime.Instance.CreateShellLauncher());",
+            services, StringComparison.Ordinal);
+        Assert.Contains("new ContainerShells.WindowsContainerShellLauncher(", services, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(services, @"IContainerShellLauncher>\("));
+    }
+
+    [Fact]
     public void TheReviewGivesTheFocusBackToTheRowThatOpenedIt()
     {
         var code = Regex.Replace(SourceTree.Read(@"src\PodWin.App\ContainersPage.xaml.cs"), @"\s+", " ");
