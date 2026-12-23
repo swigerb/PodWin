@@ -22,7 +22,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.modes }}-${{ inputs.scenarios }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.modes || 'Light100,Text200,HighContrastText200' }}-${{ inputs.scenarios }}
   cancel-in-progress: false
 jobs:
   plan:
@@ -112,7 +112,7 @@ jobs:
         run: |
           $minutes = 10
           $expect = @('-ExpectDisplayScale', '1')
-          if ($env:MODE -like '*Text200') { $expect += '-ExpectTextScale', '2' }
+          $expect += '-ExpectTextScale', $(if ($env:MODE -like '*Text200') { '2' } else { '1' })
           if ($env:MODE -like 'HighContrast*') { $expect += '-ExpectHighContrast' }
           $sweep = (Resolve-Path .\tools\Stop-HostedForegroundIntruders.ps1).Path
           $startedWsl = $false
