@@ -174,6 +174,8 @@ Drives the shipped Images pull journey against the owned-session fixture (it reu
 rediscovers and connects to the exact PodWin session, then on Images enters one synthetic reference and declines the pull confirmation with no dispatch. It confirms
 the second attempt and requires the completion status, the exact fake dispatch (owned:image-pull), and, after the Refresh the status asks for, the synthetic pulled image
 on screen inside the inventory list. It then pulls a synthetic failing reference (owned:image-pull-fail) and requires the single shell Operation failed notice with the exact failure message, no page failure banner, and no completion text, then pulls a synthetic cancelable reference, invokes Cancel pull, and requires the exact cancellation status (owned:image-pull-cancel). After a final Refresh neither reference may be listed. The owner is released by the normal-close consent. Fake-only; it never touches real WSL or a registry.
+.PARAMETER ImagePicker
+Drives the Pull image dialog against the owned-session fixture. The launch starts the dialog's lists file damaged, lets policy block Quay.io and makes this PC ARM64, all from memory: no file, registry key or network is touched. It opens the dialog and checks the Safe starters list, its pills, the filter, the reading order of a row, the damaged-file notice with Start a new list, and that every one of these dispatches nothing (the exact fake trace stays as it was). It chooses a starter with Down and Enter, reviews it and declines the confirmation with no dispatch, then chooses an x64-only starter and requires the architecture notice in the line above the buttons and again in the confirmation. Under Type a reference it requires the reason for an empty, an invalid and a blocked reference and the notice for a typed starter. It requires a blocked row that cannot be chosen, pins and unpins after Start a new list, confirms one synthetic pull (owned:image-pull) and requires it under Recent. In Light and Dark it requires the line above the buttons and both buttons fully visible and at least one whole row. Add -MinimumSize, and run it at 200 percent text size with -ExpectTextScale 2, for the 900 x 640 requirement. Fake-only.
 .PARAMETER ImageLoad
 Drives the dark image archive load journey against the owned-session fixture with a fake file picker and fake staging (no real picker, disk copy or WSLc). On Images it declines the load confirmation (no owned:image-load), then loads a synthetic archive that fails (owned:image-load-fail), one that is canceled with Cancel load (owned:image-load-cancel), and one that succeeds (owned:image-load), requiring the exact outcome text each time and one owned:image-load-cleanup per dispatched load.
 It checks the after-load snapshot message and verifies that the synthetic image appears only after Refresh. Fake-only.
@@ -352,6 +354,7 @@ param(
     [switch] $CloseDialogOwnedSession,
     [switch] $CloseDialogFast,
     [switch] $ImagePull,
+    [switch] $ImagePicker,
     [switch] $ImageTag,
     [switch] $ImageLoad,
     [switch] $Volumes,
@@ -471,6 +474,7 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
         'ContainerDetails+PseudoLocale' = 'ContainerDetailsPseudoLocale'
         'EmptyPicker+OwnedSession' = 'OwnedSessionEmptyPicker'
         'ImagePull+PseudoLocale' = 'ImagePull'
+        'ImagePicker+MinimumSize' = 'ImagePicker'
         'MinimumSize+Volumes' = 'Volumes'
         'PseudoLocale+Volumes' = 'Volumes'
     }
@@ -1011,6 +1015,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Images.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ImagePicker.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.ImageLoad.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.WindowPointer.ps1')
@@ -1231,6 +1237,7 @@ try {
     }
     if ($Events) { $startInfo.Arguments = '--native-smoke-events' }
     if ($ImagePull) { $startInfo.Arguments = '--native-smoke-owned-session' }
+    if ($ImagePicker) { $startInfo.Arguments = '--native-smoke-owned-session --native-smoke-image-picker' }
     if ($resolvedScenario -eq 'ImageTag') { $startInfo.Arguments = '--native-smoke-image-tag' }
     if ($resolvedScenario -eq 'ImageLoad') { $startInfo.Arguments = '--native-smoke-image-load' }
     if ($AgentSandboxes) { $startInfo.Arguments = '--native-smoke-agent-sandboxes-populated' }
@@ -1454,6 +1461,12 @@ try {
     if ($ImagePull) {
         $phase = 'owned image pull journey'
         Assert-ImagePullJourney
+        return
+    }
+
+    if ($ImagePicker) {
+        $phase = 'pull image dialog journey'
+        Assert-ImagePickerJourney
         return
     }
 
@@ -2390,7 +2403,7 @@ finally {
                         Assert-ConsentTone 'Unknown-outcome exit consent' -Caution
                         Invoke-Button 'PrimaryButton'
                     }
-                    elseif ($OwnedSession -or $Events -or $ImagePull -or
+                    elseif ($OwnedSession -or $Events -or $ImagePull -or $ImagePicker -or
                             $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
