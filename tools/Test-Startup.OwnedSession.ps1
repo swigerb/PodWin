@@ -472,7 +472,7 @@ function Assert-OwnedSessionJourney {
     # Light declines and Dark confirms, so each appearance's dialog is measured without changing the dispatch sequence.
     & $showNetworks 'Light'
     Invoke-Button 'NetworksEmptyStateRead'
-    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title'
+    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'network read consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Network read consent (Light)'
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
@@ -481,8 +481,8 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { By-Name 'Network read canceled. No current network inventory is available.' } 'network read canceled status'
     Assert-Calls 0 $rediscoveredTrace
     & $showNetworks 'Dark'
-    Invoke-NamedButton 'Read networks of the owned session'
-    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title (confirm)'
+    Invoke-NamedButton 'Read networks of the PodWin session'
+    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'network read consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Network read consent (Dark)'
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
@@ -494,7 +494,7 @@ function Assert-OwnedSessionJourney {
     } 'the singular network snapshot caption with time'
     $networkRead = Wait-ForUi {
         $button = By-Id 'NetworksRead'
-        if ($button -and $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
+        if ($button -and $button.Current.Name -ceq 'Refresh networks of the PodWin session') { $button }
     } 'the populated Networks Refresh button'
     $networkFilterName = Get-ExpectedUiText (
         Get-ResourceValue 'NetworksSearch.AutomationProperties.Name')
@@ -609,8 +609,8 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     Assert-Calls 0 $ownedReconnectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
-    Invoke-NamedButton 'Refresh networks of the owned session'
-    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'connected network re-read consent title'
+    Invoke-NamedButton 'Refresh networks of the PodWin session'
+    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'connected network re-read consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Connected network re-read consent'
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {

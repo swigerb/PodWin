@@ -98,11 +98,11 @@ public sealed class ShellAccessibilityTests
             ("DiscoverButton", "Discover sessions", "D"),
             ("ConnectButton", "Connect to selected session", "T"),
             ("SwitchSessionButton", "Switch session: connect to the selected session", "J"),
-            ("CreateOwnedSessionButton", "Create session owned by PodWin", "M"),
-            ("ReconnectOwnedSessionButton", "Reconnect to the retained PodWin-owned session", "F"),
+            ("CreateOwnedSessionButton", "Create session for PodWin", "M"),
+            ("ReconnectOwnedSessionButton", "Reconnect to the retained PodWin session", "F"),
             ("CheckAgainButton", "Check again for a retained PodWin session", "1"),
-            ("ObserveOwnedSessionButton", "Check state of the PodWin-owned session", "H"),
-            ("TerminateOwnedSessionButton", "Terminate the PodWin-owned session", "Y")
+            ("ObserveOwnedSessionButton", "Check state of the PodWin session", "H"),
+            ("TerminateOwnedSessionButton", "Terminate the PodWin session", "Y")
         })
         {
             var control = Named(shell, name);
