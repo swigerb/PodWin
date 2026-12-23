@@ -1241,7 +1241,7 @@ Esto usa CPU y memoria de este equipo. No se usan la sesión predeterminada ni l
 Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
-    <value>La sesión de PodWin ya está en ejecución. PodWin leerá su inventario de contenedores, imágenes y volúmenes, lo que usa algo de CPU y memoria.</value>
+    <value>La sesión de PodWin ya está en ejecución. PodWin leerá su inventario de contenedores, imágenes y volúmenes. WSLc puede iniciar su VM y consumir recursos del sistema. No se creará, iniciará, detendrá ni eliminará ningún contenedor.</value>
   </data>
   <data name="SessionSwitchFieldConnection" xml:space="preserve">
     <value>Conexión que se cierra</value>
@@ -1260,6 +1260,24 @@ Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
   </data>
   <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
     <value>{0} Sigue conectado a {1}.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve">
+    <value>{0} PodWin no está conectado a ninguna sesión ahora.</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve">
+    <value>{0} PodWin está conectado ahora a {1}.</value>
+  </data>
+  <data name="SessionSwitchConnectionChanged" xml:space="preserve">
+    <value>La conexión cambió mientras PodWin preparaba la sesión de PodWin, así que no se cambió.</value>
+  </data>
+  <data name="SessionSwitchStoppedTitle" xml:space="preserve">
+    <value>No se cambió nada</value>
+  </data>
+  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve">
+    <value>Cambiar a la sesión de PodWin no está disponible ahora, así que PodWin no cambió nada. Abra los controles de sesión de la barra de título para ver qué hacer a continuación.</value>
+  </data>
+  <data name="SessionSwitchChangedMessage" xml:space="preserve">
+    <value>La conexión o la sesión de PodWin cambió mientras la revisaba, así que PodWin se detuvo antes de cambiar nada. Abra los controles de sesión de la barra de título para ver qué se ofrece ahora.</value>
   </data>
   <data name="SessionSwitchClosedTitle" xml:space="preserve">
     <value>Conexión con {0} cerrada</value>
@@ -5253,6 +5271,12 @@ Puertos: {5}</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
     <value>Las lecturas de redes requieren la sesión de PodWin. Esta conexión sigue en ejecución cuando cambie a ella.</value>
+  </data>
+  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve">
+    <value>Las lecturas de redes requieren una sesión de PodWin en ejecución. Abra los controles de sesión de la barra de título para ver cómo conseguir una.</value>
+  </data>
+  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve">
+    <value>PodWin está cambiando a su sesión. Las lecturas de redes vuelven a estar disponibles cuando termine.</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>Aún no se han leído las redes</value>
