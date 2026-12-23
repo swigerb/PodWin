@@ -1,6 +1,7 @@
 <UserControl x:Class="PodWin.App.StoreStartup.LaunchAtSignInSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:PodWin.App.Controls">
     <Border Style="{StaticResource PodWinCardStyle}">
         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
             <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}">
@@ -23,7 +24,7 @@
                        Text="{x:Bind ViewModel.Status, Mode=OneWay}"
                        TextWrapping="Wrap"
                        AutomationProperties.AutomationId="LaunchAtSignInStatus"
-                       AutomationProperties.LiveSetting="Polite" />
+                       controls:LiveText.Announces="Polite" />
             <InfoBar x:Name="StartupNotice"
                      AutomationProperties.Name="{x:Bind ViewModel.StatusTitle}"
                      AutomationProperties.AutomationId="LaunchAtSignInNotice"

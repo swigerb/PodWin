@@ -82,7 +82,7 @@
                                      RefreshRequested="Outcome_RefreshRequested" />
                 <TextBlock x:Name="ImagesActionStatus"
                            AutomationProperties.AutomationId="ImagesActionStatus"
-                           AutomationProperties.LiveSetting="Polite"
+                           controls:LiveText.Announces="Polite"
                            Style="{StaticResource PodWinCaptionStyle}"
                            TextWrapping="Wrap"
                            Visibility="{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}" />
@@ -113,7 +113,8 @@
                                     <TextBlock Text="{x:Bind ViewModel.Pull.Status, Mode=OneWay}" TextWrapping="Wrap"
                                                VerticalAlignment="Center"
                                                AutomationProperties.AutomationId="ImagePullStatus"
-                                               AutomationProperties.LiveSetting="Polite" />
+                                               controls:LiveText.Announces="Polite"
+                                               controls:LiveText.Phase="{x:Bind ViewModel.Pull.StatusPhase, Mode=OneWay}" />
                                     <Button Grid.Column="1" x:Uid="ImagePullCancel"
                                             Command="{x:Bind ViewModel.Pull.CancelCommand}"
                                             AutomationProperties.AutomationId="ImagePullCancel"
@@ -127,7 +128,7 @@
                         <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                                    Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
                                    AutomationProperties.AutomationId="ImagesPullInventoryStatus"
-                                   AutomationProperties.LiveSetting="Polite"
+                                   controls:LiveText.Announces="Polite"
                                    Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
@@ -147,7 +148,8 @@
                                     <TextBlock Text="{x:Bind ViewModel.Load.Status, Mode=OneWay}" TextWrapping="Wrap"
                                                VerticalAlignment="Center"
                                                AutomationProperties.AutomationId="ImageLoadStatus"
-                                               AutomationProperties.LiveSetting="Polite" />
+                                               controls:LiveText.Announces="Polite"
+                                               controls:LiveText.Phase="{x:Bind ViewModel.Load.StatusPhase, Mode=OneWay}" />
                                     <Button Grid.Column="1" x:Uid="ImageLoadCancel"
                                             Command="{x:Bind ViewModel.Load.CancelCommand}"
                                             AutomationProperties.AutomationId="ImageLoadCancel"
@@ -209,7 +211,7 @@
                                Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
-                               AutomationProperties.LiveSetting="Polite" />
+                               controls:LiveText.Announces="Polite" />
                 </controls:WrapRow>
             </StackPanel>
         </ScrollViewer>

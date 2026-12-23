@@ -654,7 +654,7 @@ function Assert-ContainerDetails {
         $naturalEndStop.SetFocus()
         Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'
         $null = Wait-ForUi {
-            $status = By-Name 'Log stream status'
+            $status = By-Id 'ContainerLogsState'
             if ($status -and -not $status.Current.IsOffscreen -and
                 (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
         } 'completed status after natural stream end'
@@ -788,7 +788,8 @@ function Assert-ContainerDetails {
                 $null = Wait-ForUi { (Read-ElementText $json).Contains('SMOKE_TOKEN=synthetic-inspect-secret') } 'explicit reveal'
                 $null = Wait-ForUi {
                     $status = By-Id 'ContainerDetailsInspectStatus'
-                    if ($status -and $status.Current.Name -ceq 'Inspect status') {
+                    if ($status -and $status.Current.Name -ceq
+                        (Get-ExpectedUiText (Get-ResourceValue 'ContainerDetailsRevealed'))) {
                         $status
                     }
                 } 'sane reveal status'

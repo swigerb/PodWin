@@ -1,6 +1,7 @@
 <UserControl x:Class="PodWin.App.DirectUpdates.UpdatesSection"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:PodWin.App.Controls">
     <Border Style="{StaticResource PodWinCardStyle}">
         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
             <Grid Style="{StaticResource PodWinSettingsCardLayoutStyle}">
@@ -42,8 +43,9 @@
             </Grid>
             <ProgressBar x:Uid="UpdatesDownloadProgress" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.Progress, Mode=OneWay}"
                          Visibility="{x:Bind ViewModel.IsDownloading, Mode=OneWay}" />
-            <TextBlock x:Uid="UpdatesStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="UpdatesStatus"
+                       controls:LiveText.Announces="Polite" />
         </StackPanel>
     </Border>
 </UserControl>

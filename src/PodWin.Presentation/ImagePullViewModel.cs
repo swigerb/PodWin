@@ -41,6 +41,11 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("ImagePullUnavailable");
 
+    // The status carries a byte count that keeps changing, so assistive technology is told when the step changes
+    // and not for every count.
+    [ObservableProperty]
+    public partial string StatusPhase { get; private set; } = "";
+
     public bool IsIdle => !IsPulling;
     public bool CanPull => HasRunningOwner && !IsPulling;
     // Why the pull dialog cannot continue: there is no confirmed running owned environment.
@@ -116,6 +121,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
         IsCancelRequested = false;
         IsPulling = true;
         Status = strings.GetString("ImagePullStarting");
+        StatusPhase = "Starting";
         // Callbacks only replace one slot. The UI samples it, avoiding an unbounded
         // dispatcher queue if the native SDK reports progress faster than rendering.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
@@ -143,6 +149,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
             IsCancelRequested = false;
             IsPulling = false;
             Status = strings.GetString("ImagePullUnavailable");
+            StatusPhase = "";
         }
         // The pull never reads the list on its own, so the result asks for that read.
         outcome.Show(report, target);
@@ -181,6 +188,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
                 BinarySizeFormatter.Format(total, CultureInfo.CurrentCulture))
             : string.Format(CultureInfo.CurrentCulture, strings.GetString("ImagePullProgressUnknownFormatted"), stage,
                 BinarySizeFormatter.Format(update.CurrentBytes, CultureInfo.CurrentCulture));
+        StatusPhase = "Pulling";
     }
 
     [RelayCommand]
@@ -188,6 +196,7 @@ public sealed partial class ImagePullViewModel(IUiStrings strings, OutcomeBanner
     {
         if (cancellation is null) return;
         Status = strings.GetString("ImagePullCanceling");
+        StatusPhase = "Canceling";
         IsCancelRequested = true;
         cancellation.Cancel();
     }

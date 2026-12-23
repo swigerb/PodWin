@@ -316,7 +316,7 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
         Assert.Contains(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText" &&
-            (string?)element.Attribute("AutomationProperties.LiveSetting") == "Polite");
+            LiveRegionSource.Announces(element) == "Polite");
         var copyPath = Assert.Single(page.Descendants(ui + "Button"), element =>
             (string?)element.Attribute("Click") == "CopyRetainedPath_Click");
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",

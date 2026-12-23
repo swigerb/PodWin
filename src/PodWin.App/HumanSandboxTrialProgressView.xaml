@@ -2,6 +2,7 @@
     x:Class="PodWin.App.HumanSandboxTrialProgressView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
     AutomationProperties.AutomationId="HumanSandboxTrialProgressView">
     <Border x:Uid="HumanSandboxTrialProgress" Style="{StaticResource PodWinCardStyle}">
         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
@@ -10,7 +11,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite"
+                       controls:LiveText.Announces="Polite"
                        AutomationProperties.AutomationId="HumanSandboxTrialRunStatus" />
             <ProgressBar Grid.Column="1" x:Uid="HumanSandboxTrialRunProgress"
                          AutomationProperties.AutomationId="HumanSandboxTrialRunProgress"

@@ -3,6 +3,7 @@
     x:Uid="UserGuideDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
     xmlns:presentation="using:PodWin.Presentation"
     AutomationProperties.AutomationId="UserGuideDialog"
     Opened="Dialog_Opened"
@@ -90,7 +91,7 @@
                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                       Visibility="{x:Bind ViewModel.IsLoadFailed, Mode=OneWay}" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
-                       AutomationProperties.LiveSetting="Polite" />
+                       controls:LiveText.Announces="Polite" />
         </Grid>
         <TextBox Grid.Row="1" x:Name="FilterBox" x:Uid="UserGuideFilter"
                  AutomationProperties.AutomationId="UserGuideFilter"

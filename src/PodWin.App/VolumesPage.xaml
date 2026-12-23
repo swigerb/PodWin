@@ -87,11 +87,11 @@
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                            AutomationProperties.AutomationId="VolumesInventoryStatus"
-                           AutomationProperties.LiveSetting="Polite"
+                           controls:LiveText.Announces="Polite"
                            Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
                 <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
