@@ -243,9 +243,26 @@ public sealed class StarterLaunchWiringTests
         AssertInOrder(presenter,
             "ContainerRunResultDialog.PresentAsync(",
             "StarterLaunchOutcome.For(pages.Strings, result)",
-            "images.Outcome.Show(banner.Report, result.Target, banner.Refresh)");
+            "images.Outcome.Show(banner.Report, result.Target, InventoryRefreshReads.After(banner.Refresh, readInDialog))");
         Assert.Equal(1, Count(presenter, "Outcome.Show("));
         Assert.Equal(2, Count(presenter, "pages.AppLifetimeToken.IsCancellationRequested"));
+        // A read that the person made in the dialog of the run is newer than the one that the banner would report.
+        Assert.Contains("readInDialog = await ContainerRunResultDialog.PresentAsync(", presenter, StringComparison.Ordinal);
+    }
+
+    // The dialog of the run hands over what the person's own reads found, so the banner that follows does not offer a read that was made.
+    [Fact]
+    public void TheDialogOfTheRunHandsTheBannerWhatTheReadsInItFound()
+    {
+        var dialog = SourceTree.Read(@"src\PodWin.App\ContainerRunResultDialog.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("public static async Task<InventoryRefresh> PresentAsync(", dialog, StringComparison.Ordinal);
+        AssertInOrder(dialog,
+            "var readHere = InventoryRefresh.NotRun;",
+            "var refresh = await pages.RefreshResultAsync(target);",
+            "readHere = InventoryRefreshReads.After(readHere, refresh);",
+            "ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Result, cancellationToken);",
+            "return readHere;");
     }
 
     private static void AssertInOrder(string text, params string[] parts)
