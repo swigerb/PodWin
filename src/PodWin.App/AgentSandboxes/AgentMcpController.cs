@@ -1,5 +1,4 @@
 using System.Runtime.Versioning;
-using System.Text.Json;
 using PodWin.Core;
 using PodWin.McpServer;
 using PodWin.Presentation;
@@ -9,7 +8,6 @@ namespace PodWin.App.AgentSandboxes;
 [SupportedOSPlatform("windows")]
 internal sealed class AgentMcpController : IAgentMcpController, IDisposable
 {
-    private static readonly JsonSerializerOptions jsonOptions = new() { WriteIndented = true };
     private readonly AgentMcpHost host;
     private readonly AgentSandboxSession session;
     private readonly IUiStrings strings;
@@ -39,11 +37,8 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
         : "";
 
     internal static string BuildClientConfiguration(RuntimeChannel channel, string pipeName, string appExecutable) =>
-        JsonSerializer.Serialize(new
-        {
-            command = McpClientLaunch.CommandFor(channel),
-            args = new[] { "--pipe", pipeName, "--app-executable", appExecutable }
-        }, jsonOptions);
+        McpClientConfigurations.Build(McpClientFormat.Json, McpClientLaunch.CommandFor(channel),
+            ["--pipe", pipeName, "--app-executable", appExecutable]);
 
     public Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
     {
