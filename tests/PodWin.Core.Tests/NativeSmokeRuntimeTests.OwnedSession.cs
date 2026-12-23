@@ -504,6 +504,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
     [Theory]
     [InlineData("OwnedSession")]
+    [InlineData("SessionSwitch")]
     [InlineData("OwnedStartFailure")]
     [InlineData("LateTermination")]
     [InlineData("ConsentPreview")]
@@ -516,6 +517,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var constant = switchName switch
         {
             "OwnedSession" => NativeSmokeRuntime.OwnedSessionArgument,
+            "SessionSwitch" => NativeSmokeRuntime.SessionSwitchArgument,
             "OwnedStartFailure" => NativeSmokeRuntime.OwnedStartFailureArgument,
             "LateTermination" => NativeSmokeRuntime.LateTerminationArgument,
             "ConsentPreview" => NativeSmokeRuntime.ConsentPreviewArgument,

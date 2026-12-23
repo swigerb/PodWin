@@ -245,7 +245,7 @@ The default scenario (default 1200 x 800 effective-pixel window) also asserts, o
 The Default, ``-Maximize``, ``-LargeInventory``, and ``-ContainerDetails`` scenarios require an effective display work area of at least 1920 x 1080, measured from the monitor owning PodWin at its native rasterization scale. The harness fails before scenario checks with ``DisplayTooSmall`` when that minimum is unavailable; qualification covers a clean 1920 x 1080 display at 100% and the 2560 x 1440 effective-pixel runner.
 ``-ContainerDetails`` runs alone except with ``-PseudoLocale``.
 
-The scenario switches are ``-OwnedSession``, ``-AltF4Close``, ``-OwnedStartFailure``,
+The scenario switches are ``-OwnedSession``, ``-SessionSwitch``, ``-AltF4Close``, ``-OwnedStartFailure``,
 ``-LateTermination``, ``-MinimumSize``, ``-LargeInventory``, ``-ImagePull``, ``-Volumes``,
 ``-AgentSandboxes``, ``-AgentSandboxKill``, ``-AgentSandboxMcpEnable``,
 ``-AgentOperationConsent``,
@@ -275,6 +275,26 @@ exit with no remaining windows. It then relaunches with
 ``--native-smoke-owned-session``, creates, observes, and terminates that owner.
 The first Alt+F4 opens **Close PodWin and release its session?**; Cancel must
 leave PodWin running. A second Alt+F4 and **Release and close** must exit cleanly.
+
+``-SessionSwitch`` checks Switch to PodWin session with three fake-only launches.
+``--native-smoke-session-switch`` connects to the external fake session and cancels the
+switch from Networks and the Pull dialog at the settings form and from Images at the
+review. Each cancel adds no fake call and leaves the connection to the external session.
+It then accepts from the flyout. One review names the connection that closes and the
+PodWin session and opens on Cancel. PodWin creates and checks the session while the
+external connection remains connected, and only then connects. The picker lists the PodWin
+session first, then the external session. The scenario repeats the switch to a PodWin
+session that already runs. ``--native-smoke-session-switch-connect-failure`` fails the
+read of the PodWin session after the external connection closed. The notice says that
+the connection closed, and one action connects again. ``--native-smoke-retained-reusable``
+reviews reopening a kept session that cannot be opened and requires the switch to fail
+before the connection closes. No launch stops or changes the external session. With
+``-EvidenceDirectory`` it saves ``networks-external-session-switch.png``,
+``session-switch-networks-light.png``, ``session-switch-images-bar-light.png``,
+``session-switch-review-light.png``, ``session-switch-closed-light.png``,
+``session-flyout-switched-podwin-light.png`` and ``session-picker-podwin-only-light.png``.
+``-OwnedStartFailure`` saves ``owned-start-failure-card-check-again.png``, then checks that
+**Check again** reads discovery only and brings **Create session** back.
 
 ``-RetainedReusablePlainClose`` launches the retained-reusable fixture and closes
 from the normal shell without opening the session flyout.

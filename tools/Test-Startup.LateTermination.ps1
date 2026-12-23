@@ -306,6 +306,37 @@ function Assert-OwnedStartFailure {
     Assert-ButtonAbsentOrDisabled 'TerminateOwnedSessionButton' 'Terminate enabled after an unknown start outcome.'
     Write-Host "PASS: owned-session start failure shows unknown state, recovery text, and disabled follow-up; $startFailureTrace"
 
+    # An unknown result never leads to Create. The flyout and the card send the person to Check again instead.
+    $script:phase = 'unknown create result holds Create session back'
+    Assert-SessionFlyoutActions -Present 'CheckAgainButton' -Absent 'CreateOwnedSessionButton', 'ReconnectOwnedSessionButton' `
+        'unknown create result'
+    Close-SessionFlyout
+    Select-Navigation 'NavigateContainers' 'Containers navigation for the unknown create result card'
+    $cardStatus = Wait-ForUi { By-Id 'FirstRunSessionStatus' } 'the setup card status after an unknown create result'
+    $unknownCardText = Get-ExpectedUiText (Get-ResourceValue 'FirstRunSessionResultUnknown')
+    if ($cardStatus.Current.Name -cne $unknownCardText) {
+        throw "The setup card says '$($cardStatus.Current.Name)' after an unknown create result, expected '$unknownCardText'."
+    }
+    $checkAgainName = Get-ExpectedUiText (Get-ResourceValue 'FirstRunActionCheckAgain')
+    $cardAction = Wait-ForUi { By-Id 'FirstRunSessionAction' } 'the setup card action after an unknown create result'
+    if ($cardAction.Current.Name -cne $checkAgainName) {
+        throw "The setup card offers '$($cardAction.Current.Name)' after an unknown create result, expected '$checkAgainName'."
+    }
+    Save-DetailsScreenshot 'owned-start-failure-card-check-again'
+    Write-Host 'PASS: after an unknown create result the card says that PodWin cannot tell whether a session was created and offers only Check again.'
+
+    # Check again reads the folders and runs discovery. It starts no VM, and it finds nothing, so Create returns.
+    $script:phase = 'Check again lifts the hold after it finds nothing'
+    $afterCheckTrace = "$startFailureTrace,gate:Discover,info"
+    Invoke-Button 'FirstRunSessionAction'
+    Assert-Calls 0 $afterCheckTrace
+    $createName = Get-ExpectedUiText (Get-ResourceValue 'FirstRunActionCreate')
+    $null = Wait-ForUi {
+        $action = By-Id 'FirstRunSessionAction'
+        if ($action -and $action.Current.Name -ceq $createName) { $action }
+    } 'Create session on the setup card after a check that found nothing'
+    Write-Host "PASS: Check again ran discovery only and offered Create session once it found nothing; $afterCheckTrace"
+
     if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request close after the unknown start outcome.' }
     $null = Wait-ForUi { Visible-Name 'Close PodWin and release its session after an unknown outcome?' } 'unknown-outcome close title'
     $null = Wait-ForUi { By-NamePrefix 'PodWin could not confirm the runtime identity or state of its requested session' } 'unknown-outcome close warning'
@@ -318,6 +349,6 @@ function Assert-OwnedStartFailure {
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Invoke-Button 'CloseButton'
     Assert-Running
-    Assert-Calls 0 $startFailureTrace
-    Write-Host "PASS: declining the unknown-outcome close keeps PodWin running with no owner release; $startFailureTrace"
+    Assert-Calls 0 $afterCheckTrace
+    Write-Host "PASS: declining the unknown-outcome close keeps PodWin running with no owner release; $afterCheckTrace"
 }

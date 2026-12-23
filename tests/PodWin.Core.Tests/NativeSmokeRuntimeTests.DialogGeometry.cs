@@ -1269,8 +1269,10 @@ public sealed partial class NativeSmokeRuntimeTests
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
         Assert.Contains("session-flyout-capability-owned-light", owned, StringComparison.Ordinal);
-        Assert.Equal(2, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
+        Assert.Equal(3, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
         Assert.Contains("session-flyout-capability-light", source, StringComparison.Ordinal);
+        var switched = FunctionBody(source, "function Assert-SessionSwitchAcceptAndCancel {");
+        Assert.Contains("session-flyout-switched-podwin-light", switched, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1858,13 +1860,17 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(cancel >= 0 && trace > cancel,
             "Cancel must restore the opener before the no-new-dispatch assertion");
         var openAction = unavailable.IndexOf("ImagePullOpenSessionControls", trace, StringComparison.Ordinal);
-        var openFlyout = unavailable.IndexOf("Find-VisibleSessionFlyoutElement 'SessionFlyout'", openAction,
-            StringComparison.Ordinal);
-        var noConsent = unavailable.IndexOf("if (Visible-Name 'Pull this image?')", openFlyout,
+        var settingsForm = unavailable.IndexOf("Visible-Name $setupFormTitle", openAction, StringComparison.Ordinal);
+        var noConsent = unavailable.IndexOf("if (Visible-Name 'Pull this image?')", settingsForm,
             StringComparison.Ordinal);
         var noDispatch = unavailable.IndexOf("Assert-Calls $Calls $Trace", noConsent, StringComparison.Ordinal);
-        Assert.True(openAction > trace && openFlyout > openAction && noConsent > openFlyout && noDispatch > noConsent,
-            "Open session controls must dismiss the warning and open the flyout without consent or dispatch");
+        var cancelSwitch = unavailable.IndexOf("Invoke-Button 'CloseButton'", noDispatch, StringComparison.Ordinal);
+        var stillNoDispatch = unavailable.IndexOf("Assert-Calls $Calls $Trace", cancelSwitch,
+            StringComparison.Ordinal);
+        Assert.True(openAction > trace && settingsForm > openAction && noConsent > settingsForm &&
+            noDispatch > noConsent && cancelSwitch > noDispatch && stillNoDispatch > cancelSwitch,
+            "The switch action must hand over from the warning to the settings form without consent or dispatch, " +
+            "and Cancel must change nothing");
         var pullCall = journey.IndexOf("Assert-ImagePullUnavailable $theme 2 $trace", StringComparison.Ordinal);
         Assert.True(pullCall >= 0 && journey.IndexOf(
             "Select-Navigation 'NavigateContainers'", pullCall, StringComparison.Ordinal) > pullCall,

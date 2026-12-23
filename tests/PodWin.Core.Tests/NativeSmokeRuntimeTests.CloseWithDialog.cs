@@ -118,21 +118,22 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public void DefaultJourneyOpensTheExternalNetworksSessionFlyoutFromTheEmptyState()
+    public void DefaultJourneyStartsTheSwitchFromTheExternalNetworksEmptyStateAndCancelsWithoutDispatch()
     {
         var source = File.ReadAllText(Path.Combine(
             HarnessSource.ExpandedOutputPath())).ReplaceLineEndings("\n");
         var phase = source.IndexOf("$script:phase = 'external network session action'", StringComparison.Ordinal);
         var navigation = source.IndexOf("Select-Navigation 'NavigateNetworks'", phase, StringComparison.Ordinal);
-        var action = source.IndexOf("Wait-ForUi { By-Id 'NetworksOpenSessionControls' }", navigation, StringComparison.Ordinal);
-        var invoke = source.IndexOf("Invoke-Button 'NetworksOpenSessionControls'", action, StringComparison.Ordinal);
-        var flyout = source.IndexOf("Find-VisibleSessionFlyoutElement 'SessionFlyout'", invoke, StringComparison.Ordinal);
-        var trace = source.IndexOf("Assert-Calls 2 $connectedTrace", flyout, StringComparison.Ordinal);
-        var close = source.IndexOf("Close-SessionFlyout", trace, StringComparison.Ordinal);
+        var action = source.IndexOf("Wait-ForUi { By-Id 'NetworksSwitchToPodWinSession' }", navigation, StringComparison.Ordinal);
+        var invoke = source.IndexOf("Invoke-Button 'NetworksSwitchToPodWinSession'", action, StringComparison.Ordinal);
+        var form = source.IndexOf("Visible-Name $setupFormTitle", invoke, StringComparison.Ordinal);
+        var trace = source.IndexOf("Assert-Calls 2 $connectedTrace", form, StringComparison.Ordinal);
+        var cancel = source.IndexOf("Invoke-Button 'CloseButton'", trace, StringComparison.Ordinal);
+        var traceAfterCancel = source.IndexOf("Assert-Calls 2 $connectedTrace", cancel, StringComparison.Ordinal);
 
         Assert.True(phase >= 0 && navigation > phase && action > navigation && invoke > action &&
-            flyout > invoke && trace > flyout && close > trace,
-            "the external Networks CTA must open and close only the session flyout without dispatch");
+            form > invoke && trace > form && cancel > trace && traceAfterCancel > cancel,
+            "the external Networks CTA must start the switch at its settings form, and Cancel must add no call");
         Assert.Contains("foreach ($readId in 'NetworksRead', 'NetworksEmptyStateRead')", source, StringComparison.Ordinal);
     }
 

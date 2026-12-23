@@ -3106,7 +3106,7 @@ public sealed class DocsContractTests
         Assert.Matches(@"(?m)^Continuous integration$", text);
         foreach (var name in new[]
                  {
-                     "OwnedSession", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
+                     "OwnedSession", "SessionSwitch", "AltF4Close", "OwnedStartFailure", "LateTermination", "MinimumSize", "LargeInventory",
                      "ImagePull", "Volumes", "AgentSandboxes", "AgentSandboxKill", "AgentSandboxMcpEnable",
                      "RetainedStorage",
                      "RetainedReusablePlainClose", "RetainedReusableClose", "RetainedReusableSettingsClose",

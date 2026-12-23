@@ -146,7 +146,8 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct)
+    RuntimeChannel channel = RuntimeChannel.Direct, bool sessionSwitchConnectFailure = false,
+    bool sessionSwitch = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -171,6 +172,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string ImageTagArgument = "--native-smoke-image-tag";
     internal const string ImageLoadArgument = "--native-smoke-image-load";
     internal const string EmptyPickerArgument = "--native-smoke-empty-picker";
+    internal const string SessionSwitchArgument = "--native-smoke-session-switch";
+    internal const string SessionSwitchConnectFailureArgument = "--native-smoke-session-switch-connect-failure";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -301,6 +304,10 @@ internal sealed partial class NativeSmokeRuntime(
     private bool imageTagStaleInventory;
     private int imageTagMutations;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
+    private readonly bool sessionSwitchConnectFailureMode = sessionSwitchConnectFailure;
+    // The switch journeys connect to the external session more than once, so its reads never start failing.
+    private readonly bool sessionSwitchMode = sessionSwitch || sessionSwitchConnectFailure;
+    private int ownedContainerReads;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
@@ -432,6 +439,12 @@ internal sealed partial class NativeSmokeRuntime(
         if (imageLoad && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
+        var sessionSwitch = arguments.Contains(SessionSwitchArgument, StringComparer.Ordinal);
+        var sessionSwitchConnectFailure =
+            arguments.Contains(SessionSwitchConnectFailureArgument, StringComparer.Ordinal);
+        if ((sessionSwitch || sessionSwitchConnectFailure) && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The session-switch native smoke scenarios run alone.", nameof(arguments));
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
@@ -507,7 +520,8 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario || sessionSwitch ||
+                sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -527,7 +541,8 @@ internal sealed partial class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
+            sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -970,7 +985,7 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
-                injectedFailure = TakeReadFailure(owned.Entry);
+                injectedFailure = TakeReadFailure(owned.Entry) || SessionSwitchConnectReadFails(owned.Entry);
                 trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);
                 if (owned.Entry == "owned:network-remove")
                 {
@@ -1078,7 +1093,7 @@ internal sealed partial class NativeSmokeRuntime(
             containerGone = containerRemoved;
             failRead = TakeReadFailure(containers ? "containers" : "images") ||
                        !largeInventory && !volumesScenario && !imageRemove && !imagePrune &&
-                       !containerStart && !containerActions && read > 2;
+                       !containerStart && !containerActions && !sessionSwitchMode && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
@@ -1373,6 +1388,12 @@ internal sealed partial class NativeSmokeRuntime(
         failingRead = null;
         return true;
     }
+
+    // The switch journey reads the PodWin session twice before the person asks again: the check, then the connection.
+    // The second read fails once, so the old connection is already closed when the connection to the PodWin session
+    // fails. Call this while holding the gate.
+    private bool SessionSwitchConnectReadFails(string entry) =>
+        sessionSwitchConnectFailureMode && entry == "owned:containers" && ++ownedContainerReads == 2;
 
     private void Record(string entry)
     {
