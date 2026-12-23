@@ -41,6 +41,27 @@ internal sealed class Stage
     /// <summary>The open dialog gives the result of what finished behind it, as the result of a Run does.</summary>
     public bool DialogGivesResult { get; set; }
 
+    /// <summary>
+    /// The window is closing for good, as <c>AppShutdown.HasBegun</c> says. Its elements answer nothing from then on:
+    /// each of them raises the error that WinUI raises, and the test counts every time that one is asked.
+    /// </summary>
+    public bool WindowIsClosing { get; private set; }
+
+    /// <summary>How many times a line asked an element of the closing window for anything. It must stay zero.</summary>
+    public int TouchesAfterClose { get; private set; }
+
+    public void CloseWindow() => WindowIsClosing = true;
+
+    internal T Ask<T>(Func<T> answer)
+    {
+        if (WindowIsClosing)
+        {
+            TouchesAfterClose++;
+            throw new InvalidOperationException("The object has been closed.");
+        }
+        return answer();
+    }
+
     public List<Heard> Heard { get; } = [];
 
     public IEnumerable<string> HeardLines => Heard.Select(item => item.Line);
@@ -119,8 +140,12 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
     private readonly Func<string> text;
     private readonly Func<bool> visible;
     private readonly Func<string> phase;
+    private readonly string subject;
+    private readonly IPageVoices? page;
     private readonly bool insideDialog;
     private readonly Func<bool> parentVisible;
+    private bool isLoaded = true;
+    private bool hasHeight = true;
 
     public StageLine(
         Stage stage, string name, Func<string> text, Func<bool> visible, string subject, IPageVoices? page,
@@ -133,8 +158,8 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
         this.phase = phase;
         this.insideDialog = insideDialog;
         this.parentVisible = parentVisible;
-        Subject = subject;
-        Page = page;
+        this.subject = subject;
+        this.page = page;
         Line = new LiveLine(this, this, stage.Clock);
     }
 
@@ -149,46 +174,71 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
     /// <summary>How many places listen for a change. It is one while the line is attached and none after.</summary>
     public int Observers { get; private set; }
 
-    public bool IsLoaded { get; set; } = true;
+    /// <summary>
+    /// What the element does when the platform asks it to lay itself out or to raise the event. A test sets it to close the
+    /// window right there, at the worst moment, and to fail as an element of a closed window does.
+    /// </summary>
+    public Action? WhenLayoutIsUpdated { get; set; }
 
-    public bool HasHeight { get; set; } = true;
+    public Action? WhenRaised { get; set; }
+
+    public bool IsLoaded
+    {
+        get => stage.Ask(() => isLoaded);
+        set => isLoaded = value;
+    }
+
+    public bool HasHeight
+    {
+        get => stage.Ask(() => hasHeight);
+        set => hasHeight = value;
+    }
 
     /// <summary>The visibility of the parents, nearest first.</summary>
     public List<bool> ParentsVisible { get; } = [];
 
-    public string Text => text();
+    public string Text => stage.Ask(text);
 
-    public string Phase => phase();
+    public string Phase => stage.Ask(phase);
 
-    public string Subject { get; }
+    public string Subject => stage.Ask(() => subject);
 
-    public IPageVoices? Page { get; }
+    public IPageVoices? Page => stage.Ask(() => page);
 
-    public bool IsVisible => visible();
+    public bool IsVisible => stage.Ask(visible);
 
-    public bool IsInsideDialog => insideDialog;
+    public bool WindowIsClosing => stage.WindowIsClosing;
 
-    public bool DialogIsOpen => stage.DialogIsOpen;
+    public bool IsInsideDialog => stage.Ask(() => insideDialog);
 
-    public bool DialogGivesResult => stage.DialogGivesResult;
+    public bool DialogIsOpen => stage.Ask(() => stage.DialogIsOpen);
+
+    public bool DialogGivesResult => stage.Ask(() => stage.DialogGivesResult);
 
     public IEnumerable<bool> VisibleSelfAndParents()
     {
         yield return IsVisible;
-        yield return parentVisible();
+        yield return stage.Ask(parentVisible);
         foreach (var parent in ParentsVisible)
             yield return parent;
     }
 
-    public void Observe() => Observers++;
+    public void Observe() => stage.Ask(() => ++Observers);
 
-    public void StopObserving() => Observers = 0;
+    public void StopObserving() => stage.Ask(() => Observers = 0);
 
-    public void UpdateLayout()
+    public void UpdateLayout() => stage.Ask(() =>
     {
-    }
+        WhenLayoutIsUpdated?.Invoke();
+        return 0;
+    });
 
-    public void Raise() => stage.Heard.Add(new(stage.Elapsed, Name, Text));
+    public void Raise() => stage.Ask(() =>
+    {
+        WhenRaised?.Invoke();
+        stage.Heard.Add(new(stage.Elapsed, Name, Text));
+        return 0;
+    });
 
     public void Start(TimeSpan delay) => Due = stage.Clock.GetUtcNow() + delay;
 

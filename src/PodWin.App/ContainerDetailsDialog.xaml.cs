@@ -104,13 +104,16 @@ public sealed partial class ContainerDetailsDialog : ContentDialog, IAsyncDispos
 
     public void SelectLogsTab() => SelectSection(ContainerDetailsSection.Logs);
 
-    // The status line reads text that it finds at load as old news, so the data loads after the content has.
+    // The status line reads text that it finds at load as old news, so the data loads after the content has. The wait can
+    // end with the window closing, and then nothing is loaded.
     private async void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         var cancellationToken = lifetime.Token;
         try
         {
             await contentLoaded.WaitAsync(cancellationToken);
+            if (AppShutdown.HasBegun)
+                return;
             await ViewModel.LoadAsync(cancellationToken);
             ViewModel.LoadPublishedPortLinks(PortLinks);
         }

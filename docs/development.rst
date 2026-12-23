@@ -618,6 +618,16 @@ raises ResultChanged, and the Images page measures the result again and gives
 it the room that it needs. The image pull scenario leaves for Settings while the
 failed pull is open and requires the same framing when Images is shown again.
 
+The status lines that screen readers hear follow the same rule. LiveLine in
+src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
+its host whether the window is closing (ILiveLineHost.WindowIsClosing, which
+LiveText answers from AppShutdown). The footer's timer, the Containers lines'
+queued callbacks and their wait for a dialog, InfoBarVoice, and the details
+dialogs after their wait for their content run through AppShutdown too.
+StatusLineClosingTests closes a window while a line's pause runs, while a line
+waits behind a dialog, in the middle of the tick and right before the event is
+raised, and fails when an element is asked for anything after the close.
+
 EnableMsixTooling remains enabled even in the unpackaged direct build: its
 SDK targets include the compiled WinUI resources in folder publishing.
 Publishing fails explicitly if PodWin.pri is missing. This tooling flag

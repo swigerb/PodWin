@@ -88,7 +88,8 @@ and is read when the phase changes, not for each count. The counts, which arrive
 every 200 ms, never move the pause, so "Starting" and then "Pulling" are each
 read once while the bytes move. Lines that change by themselves, such as
 container state labels, the log match count and the buffer size, are not live
-regions.
+regions. A timer or a callback of a status line that comes after the window began
+to close does nothing and stops its timer (``LateWork``, see ``development.rst``).
 
 One voice speaks at each moment. In this order: an open dialog, then a result
 banner, then a status line, then the footer. A voice that sits below one that

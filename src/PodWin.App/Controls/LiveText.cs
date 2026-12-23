@@ -102,7 +102,8 @@ public static class LiveText
 
     // Connects one line to its LiveLine. It holds no decision: it answers questions about the element, forwards the
     // events and runs the timer. Listening starts when the line loads and ends when it leaves the tree, so a page that is
-    // cached or dropped is not kept busy or alive by a line that no longer shows.
+    // cached or dropped is not kept busy or alive by a line that no longer shows. Every event and every tick goes to the
+    // controller, which runs it as late work: a window that is closing gets none of it.
     private sealed class Announcer : ILiveLineHost, IPauseTimer
     {
         private readonly TextBlock text;
@@ -141,6 +142,9 @@ public static class LiveText
         bool ILiveLineHost.IsLoaded => text.IsLoaded;
 
         bool ILiveLineHost.HasHeight => text.ActualHeight > 0;
+
+        // Read from the window and not from the element: a closing window's elements answer nothing.
+        bool ILiveLineHost.WindowIsClosing => AppShutdown.HasBegun;
 
         bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowing(root);
 

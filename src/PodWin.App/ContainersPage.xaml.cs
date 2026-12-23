@@ -653,9 +653,11 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject));
     }
 
-    private void AnnounceStatus(TextBlock status, int version, string? subject)
+    // The queue and the wait for a dialog deliver this late, so it is late work: it runs only while the window is open and
+    // the page is in it, and the wait ends with either.
+    private void AnnounceStatus(TextBlock status, int version, string? subject) => AppShutdown.Run(this, () =>
     {
-        if (announcementVersions[status] != version || !IsLoaded)
+        if (announcementVersions[status] != version)
             return;
         status.UpdateLayout();
         if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
@@ -668,15 +670,27 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             return;
         if (cover == StatusLineCover.Dialog)
         {
-            _ = Task.Delay(StatusLineAnnouncement.Pause).ContinueWith(
-                _ => DispatcherQueue.TryEnqueue(() => AnnounceStatus(status, version, subject)),
-                TaskScheduler.Default);
+            AskAgainAfterThePause(status, version, subject);
             return;
         }
         status.StartBringIntoView();
         (FrameworkElementAutomationPeer.FromElement(status)
             ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
             ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    });
+
+    // The pause runs on a pool thread. It takes the queue now, while the page can still say it, and a closing window gets
+    // nothing from it.
+    private void AskAgainAfterThePause(TextBlock status, int version, string? subject)
+    {
+        var queue = DispatcherQueue;
+        _ = Task.Delay(StatusLineAnnouncement.Pause).ContinueWith(
+            _ =>
+            {
+                if (!AppShutdown.HasBegun)
+                    queue.TryEnqueue(() => AnnounceStatus(status, version, subject));
+            },
+            TaskScheduler.Default);
     }
 
     private void ClearSelection_Click(object sender, RoutedEventArgs e)

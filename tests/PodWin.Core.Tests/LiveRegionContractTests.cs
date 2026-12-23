@@ -126,7 +126,8 @@ public sealed class LiveRegionContractTests
             [@"sessionFlow\.PropertyChanged\s*\+=\s*SessionFlow_PropertyChanged"]),
         new("SnapshotText", "MainWindow.xaml.cs", "AnnounceSnapshot",
             [@"FromElement\(\s*SnapshotText\s*\)"],
-            [@"\bScheduleSnapshotAnnouncement\(\s*snapshotText\s*\)", @"footerAnnouncement\.Tick\s*\+=\s*\(_,\s*_\)\s*=>\s*AnnounceSnapshot\(\)"]),
+            [@"\bScheduleSnapshotAnnouncement\(\s*snapshotText\s*\)",
+                @"footerAnnouncement\.Tick\s*\+=\s*\(_,\s*_\)\s*=>\s*AppShutdown\.Tick\(\s*AnnounceSnapshot\s*,"]),
         new("SettingsSandboxDestinationCount", "SettingsPage.xaml.cs", "Destinations_PropertyChanged",
             [@"FromElement\(\s*SandboxDestinationCount\s*\)"],
             [@"Destinations\.PropertyChanged\s*\+=\s*Destinations_PropertyChanged"])
@@ -337,6 +338,8 @@ public sealed class LiveRegionContractTests
         // WinUI keeps the parent and the XamlRoot of a line that leaves the tree, so the controller tells a removed line
         // from a late Unloaded only by IsLoaded. A check on either of them would never see a line leave.
         Assert.Matches(@"text\.IsLoaded", Member(code, @"bool ILiveLineHost\.IsLoaded\b", inClass));
+        // A closing window's elements answer nothing, so the window says that it is closing, and nothing else does.
+        Assert.Matches(@"=>\s*AppShutdown\.HasBegun", Member(code, @"bool ILiveLineHost\.WindowIsClosing\b", inClass));
         Assert.DoesNotContain("IsInTree", code, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"text\.XamlRoot is not null\s*&&", code);
         Assert.Matches(@"text\.ActualHeight\s*>\s*0", Member(code, @"bool ILiveLineHost\.HasHeight\b", inClass));
@@ -432,7 +435,8 @@ public sealed class LiveRegionContractTests
             @"public static bool IsGivingResult\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&.*ActiveGivesResult",
             presenter);
 
-        var containers = Member(Stripped("ContainersPage.xaml.cs"), @"void AnnounceStatus\(", 4);
+        var containersCode = Stripped("ContainersPage.xaml.cs");
+        var containers = Member(containersCode, @"void AnnounceStatus\(", 4);
         Assert.Matches(@"VoiceOrder\.Cover\(", containers);
         Assert.Matches(@"subject is null \? null : ViewModel", containers);
         Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*XamlRoot\s*\)", containers);
@@ -442,10 +446,14 @@ public sealed class LiveRegionContractTests
         // A dialog that hides the line makes it ask again after the pause, for as long as the line is the newest one.
         Assert.Matches(@"if \(cover == StatusLineCover\.Said\)\s*return;", containers);
         Assert.Matches(
-            @"if \(cover == StatusLineCover\.Dialog\)\s*\{\s*_ = Task\.Delay\(StatusLineAnnouncement\.Pause\)\.ContinueWith\(" +
-            @"[^;]*AnnounceStatus\(\s*status\s*,\s*version\s*,\s*subject\s*\)", containers);
-        Assert.Matches(@"if \(announcementVersions\[status\]\s*!=\s*version\s*\|\|\s*!IsLoaded\)\s*return;", containers);
-        var scheduled = Member(Stripped("ContainersPage.xaml.cs"), @"void ScheduleStatusAnnouncement\(", 4);
+            @"if \(cover == StatusLineCover\.Dialog\)\s*\{\s*AskAgainAfterThePause\(\s*status\s*,\s*version\s*,\s*subject\s*\);" +
+            @"\s*return;\s*\}", containers);
+        var again = Member(containersCode, @"void AskAgainAfterThePause\(", 4);
+        Assert.Matches(@"Task\.Delay\(StatusLineAnnouncement\.Pause\)\.ContinueWith\(", again);
+        Assert.Matches(
+            @"queue\.TryEnqueue\(\(\)\s*=>\s*AnnounceStatus\(\s*status\s*,\s*version\s*,\s*subject\s*\)\)", again);
+        Assert.Matches(@"if \(announcementVersions\[status\]\s*!=\s*version\)\s*return;", containers);
+        var scheduled = Member(containersCode, @"void ScheduleStatusAnnouncement\(", 4);
         Assert.Matches(
             @"DispatcherQueue\.TryEnqueue\(\(\)\s*=>\s*AnnounceStatus\(\s*status\s*,\s*version\s*,\s*subject\s*\)\)", scheduled);
 
@@ -480,6 +488,40 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"countSnapshot = ViewModel\.CapturedAt;\s*ViewModel\.PropertyChanged \+= Inventory_PropertyChanged;", calls);
     }
 
+    // A timer or a queued callback can run after its window has closed, and an element answers "The object has been
+    // closed" from then on (see LateWork). The lines of the helper get the guard from LiveLine, which StatusLineClosingTests
+    // closes at the worst moments. These are the callbacks that live in the app: each one runs as late work, so a close at
+    // the worst moment ends it silently, and none starts while the window is closing.
+    [Fact]
+    public void EveryTimerAndQueuedCallbackOfTheStatusLinesRunsAsLateWork()
+    {
+        var window = Stripped("MainWindow.xaml.cs");
+        var schedule = Member(window, @"void ScheduleSnapshotAnnouncement\(", 4);
+        Assert.True(schedule.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) is var begun and >= 0 &&
+            begun < schedule.IndexOf("CreateTimer()", StringComparison.Ordinal));
+        Assert.Matches(
+            @"footerAnnouncement\.Tick\s*\+=\s*\(_,\s*_\)\s*=>\s*AppShutdown\.Tick\(\s*AnnounceSnapshot\s*,\s*" +
+            @"\(\)\s*=>\s*footerAnnouncement\?\.Stop\(\)\s*\)", schedule);
+
+        // The Containers lines: the queued callback is late work of the page. The wait for a dialog runs on a pool thread, so
+        // it takes the queue first, while the page can still say it, and it asks the window before it queues anything.
+        var containers = Stripped("ContainersPage.xaml.cs");
+        Assert.Matches(@"=>\s*AppShutdown\.Run\(\s*this\s*,", Member(containers, @"void AnnounceStatus\(", 4));
+        var again = Member(containers, @"void AskAgainAfterThePause\(", 4);
+        Assert.True(again.IndexOf("var queue = DispatcherQueue;", StringComparison.Ordinal) is var taken and >= 0 &&
+            taken < again.IndexOf("Task.Delay(", StringComparison.Ordinal));
+        Assert.Matches(@"if \(!AppShutdown\.HasBegun\)\s*queue\.TryEnqueue\(", again);
+        Assert.DoesNotMatch(@"\bDispatcherQueue\b", again[(again.IndexOf("Task.Delay(", StringComparison.Ordinal))..]);
+
+        // The adapter of the lines of the helper has no callback of its own: every one goes to LiveLine.
+        var adapter = Stripped(@"Controls\LiveText.cs");
+        Assert.Matches(@"line\.Tick\(\)", Member(adapter, @"private void Timer_Tick\(", 8));
+        Assert.Matches(@"line\.Changed\(\)", Member(adapter, @"private void Changed\(", 8));
+        Assert.Matches(@"line\.Loaded\(\)", Member(adapter, @"private void Text_Loaded\(", 8));
+        Assert.Matches(@"line\.Unloaded\(\)", Member(adapter, @"private void Text_Unloaded\(", 8));
+        Assert.Matches(@"line\.Enable\(", Member(adapter, @"public void Enable\(", 8));
+    }
+
     // Three bars can show a new result while they are open: the result banner and the two notices of Agent Sandboxes.
     // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them creates
     // its peer when it is built and says a replaced result through one shared voice. No other file raises a
@@ -491,7 +533,8 @@ public sealed class LiveRegionContractTests
         Assert.Matches(
             @"FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*bar\s*\)", Member(voice, @"\bPrepare\s*\("));
         var say = Member(voice, @"\bSayChange\s*\(");
-        Assert.Matches(@"if \(!bar\.IsLoaded\)\s*return;", say);
+        // A bar that is not on screen stays silent, and so does a window that is closing: both are what AppShutdown.Run asks.
+        Assert.Matches(@"AppShutdown\.Run\(\s*bar\s*,", say);
         Assert.Matches(@"FrameworkElementAutomationPeer\.FromElement\(\s*bar\s*\)", say);
         Assert.Matches(
             @"RaiseNotificationEvent\(\s*AutomationNotificationKind\.ActionCompleted,\s*" +
@@ -608,6 +651,11 @@ public sealed class LiveRegionContractTests
         var wait = opened.IndexOf("await contentLoaded.WaitAsync(cancellationToken);", StringComparison.Ordinal);
         var load = opened.IndexOf("await ViewModel.LoadAsync(cancellationToken);", StringComparison.Ordinal);
         Assert.True(wait >= 0 && load > wait, $"{file}: Dialog_Opened loads before the content has loaded.");
+        // The wait can last two seconds, and the window can begin to close in them: a dialog that wakes in a closing window
+        // loads nothing.
+        var closing = Regex.Match(opened, @"if \(AppShutdown\.HasBegun\)\s*return;");
+        Assert.True(closing.Success && closing.Index > wait && closing.Index < load,
+            $"{file}: Dialog_Opened loads in a window that is closing.");
     }
 
     // Members of these classes start at the indent that they are given, so a member ends where the next line at that

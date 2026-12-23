@@ -28,6 +28,12 @@ public interface ILiveLineHost
     /// <summary>The line has a size on screen.</summary>
     bool HasHeight { get; }
 
+    /// <summary>
+    /// The window is closing for good, so its elements answer nothing and whatever still runs for the line must touch none
+    /// of them (see <see cref="LateWork"/>). It must never throw.
+    /// </summary>
+    bool WindowIsClosing { get; }
+
     /// <summary>The line is part of the open dialog.</summary>
     bool IsInsideDialog { get; }
 
@@ -62,7 +68,9 @@ public interface IPauseTimer
 /// <summary>
 /// One status line, from the moment it loads to the moment it unloads. It decides nothing about the screen: it asks
 /// its <see cref="ILiveLineHost"/>, lets <see cref="StatusLineAnnouncement"/> time the pause, and asks
-/// <see cref="VoiceOrder"/> whether a louder voice speaks for the line. It listens only while the line is loaded.
+/// <see cref="VoiceOrder"/> whether a louder voice speaks for the line. It listens only while the line is loaded. Every
+/// way in is work that an event or the timer delivers, possibly late, so each one runs as <see cref="LateWork"/>: when
+/// the window is closing the line touches nothing and the timer stops.
 /// </summary>
 public sealed class LiveLine
 {
@@ -83,28 +91,28 @@ public sealed class LiveLine
     public bool IsAttached => attached;
 
     /// <summary>The line was told to announce, or not to.</summary>
-    public void Enable(bool value)
+    public void Enable(bool value) => Guarded(() =>
     {
         enabled = value;
         if (!enabled)
             Detach();
         else if (host.IsLoaded)
             Attach();
-    }
+    });
 
-    public void Loaded()
+    public void Loaded() => Guarded(() =>
     {
         if (enabled)
             Attach();
-    }
+    });
 
     // A late Unloaded can arrive after the line has already gone back into the tree. It would silence a line that is on
     // screen, so it counts only when the line is really out.
-    public void Unloaded()
+    public void Unloaded() => Guarded(() =>
     {
         if (!host.IsLoaded)
             Detach();
-    }
+    });
 
     /// <summary>The line is about to show this text and the person has already heard it from somewhere else.</summary>
     public void Quiet(string text) => announcement.Quiet(text, host.Phase);
@@ -115,7 +123,7 @@ public sealed class LiveLine
     /// </summary>
     public void Confirm() => announcement.ConfirmNext();
 
-    public void Changed()
+    public void Changed() => Guarded(() =>
     {
         if (!attached)
             return;
@@ -128,10 +136,10 @@ public sealed class LiveLine
                 timer.Cancel();
                 break;
         }
-    }
+    });
 
     /// <summary>The pause ended.</summary>
-    public void Tick()
+    public void Tick() => Guarded(() =>
     {
         timer.Cancel();
         if (!attached)
@@ -150,7 +158,11 @@ public sealed class LiveLine
                 host.Raise();
                 break;
         }
-    }
+    });
+
+    // The window can close between any two steps, and an element answers "The object has been closed" from then on. A
+    // closing window gets no work, and the timer that delivers it stops. Any other failure is a fault and goes on.
+    private void Guarded(Action work) => LateWork.Run(() => host.WindowIsClosing, () => true, work, timer.Cancel);
 
     private void Attach()
     {

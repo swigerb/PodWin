@@ -2153,15 +2153,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     // The footer is the last voice. It waits until no operation runs and then for the pause that every status line waits,
-    // so that a dialog or a result that the same operation ends in speaks first. Only the latest text is kept.
+    // so that a dialog or a result that the same operation ends in speaks first. Only the latest text is kept. A tick of a
+    // window that is closing ends the timer and touches nothing.
     private void ScheduleSnapshotAnnouncement(string expectedText)
     {
+        if (AppShutdown.HasBegun)
+            return;
         footerAnnouncementText = expectedText;
         if (footerAnnouncement is null)
         {
             footerAnnouncement = DispatcherQueue.CreateTimer();
             footerAnnouncement.IsRepeating = false;
-            footerAnnouncement.Tick += (_, _) => AnnounceSnapshot();
+            footerAnnouncement.Tick += (_, _) => AppShutdown.Tick(AnnounceSnapshot, () => footerAnnouncement?.Stop());
         }
         footerAnnouncement.Stop();
         footerAnnouncement.Interval = StatusLineAnnouncement.Pause;
