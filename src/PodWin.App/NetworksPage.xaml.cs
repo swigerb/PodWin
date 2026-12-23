@@ -213,8 +213,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (activeRead is not null)
             return;
-        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one.
-        LiveText.Confirm(NetworksStatusLine);
         using var cancellation = new CancellationTokenSource();
         activeRead = cancellation;
         try
@@ -222,8 +220,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var context = new RuntimeCapabilityContext(
                 pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
                 HostArchitecture.Current(), AppServices.DistributionChannel);
-            await ViewModel.RefreshAsync(
-                context, this, pages.ReadNetworkInventoryAsync, cancellation.Token);
+            // The person asked for this read, so the line that reports it says it even when it reads the same as the last
+            // one. A read that they refuse in the consent dialog leaves nothing behind.
+            await LiveText.Confirming(
+                () => ViewModel.RefreshAsync(context, this, pages.ReadNetworkInventoryAsync, cancellation.Token),
+                NetworksStatusLine);
         }
         finally { activeRead = null; }
     }

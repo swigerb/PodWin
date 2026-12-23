@@ -81,10 +81,26 @@ public static class LiveText
     }
 
     /// <summary>
-    /// The person asked for what the line reports, such as a read of its list. The next text that the line settles on is
-    /// said, also when it is the same as the text that it said last.
+    /// Runs what the person asked for, such as a read of a list, and has the lines that report it say its result, also when
+    /// it looks the same as the last one. The confirmation lasts as long as the request. When the request ends and a line
+    /// has not changed for it, because the request was refused, canceled or ran no read, the line drops the confirmation,
+    /// so that a later read that nobody asked for says nothing new.
     /// </summary>
-    public static void Confirm(TextBlock element) => (element.GetValue(announcerProperty) as Announcer)?.Confirm();
+    public static async Task Confirming(Func<Task> request, params TextBlock[] lines)
+    {
+        var announcers = lines.Select(line => line.GetValue(announcerProperty)).OfType<Announcer>().ToArray();
+        foreach (var announcer in announcers)
+            announcer.Confirm();
+        try
+        {
+            await request();
+        }
+        finally
+        {
+            foreach (var announcer in announcers)
+                announcer.EndConfirm();
+        }
+    }
 
     private static void OnAnnouncesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
@@ -124,6 +140,8 @@ public static class LiveText
         public void Quiet(string value) => line.Quiet(value);
 
         public void Confirm() => line.Confirm();
+
+        public void EndConfirm() => line.EndConfirm();
 
         private void Text_Loaded(object sender, RoutedEventArgs args) => line.Loaded();
 

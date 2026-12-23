@@ -202,13 +202,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
 
-    public Task ExecuteAsync()
-    {
-        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one.
-        LiveText.Confirm(ImagesInventoryStatusLine);
-        LiveText.Confirm(ImagesPullInventoryStatusLine);
-        return pages.RefreshAsync();
-    }
+    public Task ExecuteAsync() =>
+        // The person asked for this read, so the lines that report it say it even when it reads the same as the last one,
+        // for as long as the request lasts.
+        LiveText.Confirming(pages.RefreshAsync, ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);

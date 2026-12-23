@@ -203,6 +203,66 @@ public sealed class LiveLineTests
         Assert.Empty(stage.Heard);
     }
 
+    // The person pressed Refresh, but no read ran: the consent dialog was refused, or another operation was running. The
+    // confirmation ends with the request, so a read that nobody pressed and that looks the same says nothing.
+    [Fact]
+    public void APressThatRanNoReadLeavesNoConfirmationBehind()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+        stage.Load();
+
+        line.Line.Confirm();
+        line.Line.EndConfirm();
+        shown = "Refreshing";
+        stage.Changed();
+        shown = "Snapshot 9:00";
+        stage.Changed();
+        stage.Advance(second);
+
+        Assert.Empty(stage.Heard);
+    }
+
+    // The request returns when the read is done and the pause that says the result is still running. It is confirmed once.
+    [Fact]
+    public void APressThatRanAReadIsConfirmedOnceAfterTheRequestEnded()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+        stage.Load();
+
+        line.Line.Confirm();
+        shown = "Refreshing";
+        stage.Changed();
+        shown = "Snapshot 9:00";
+        stage.Changed();
+        line.Line.EndConfirm();
+        stage.Advance(second);
+
+        Assert.Equal(["Snapshot 9:00"], stage.Heard.Select(item => item.Text));
+    }
+
+    // A page that was asked to confirm before its line was in the tree does not keep that for the line that loads.
+    [Fact]
+    public void AConfirmationAskedBeforeTheLineLoadedIsNotKept()
+    {
+        var stage = new Stage();
+        var shown = "Snapshot 9:00";
+        var line = stage.Add("Status", () => shown);
+
+        line.Line.Confirm();
+        stage.Load();
+        shown = "Refreshing";
+        stage.Changed();
+        shown = "Snapshot 9:00";
+        stage.Changed();
+        stage.Advance(second);
+
+        Assert.Empty(stage.Heard);
+    }
+
     [Fact]
     public void ALineThatIsToldNotToAnnounceStopsListeningAndStaysSilent()
     {

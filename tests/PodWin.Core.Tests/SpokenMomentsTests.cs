@@ -207,8 +207,7 @@ public sealed class SpokenMomentsTests
         Assert.True(model.Outcome.ReportsRead);
         Assert.False(model.Outcome.OffersRefresh);
 
-        Press(stage, "VolumesInventoryCount");
-        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2));
+        await Pressed(stage, ["VolumesInventoryCount"], () => Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2)));
         stage.Advance(second);
 
         Assert.True(model.Outcome.IsOpen);
@@ -226,18 +225,30 @@ public sealed class SpokenMomentsTests
             model, stage, TimeSpan.Zero, _ => throw new IOException("Inventory refresh failed."),
             VolumeMutationItemStatus.Failed);
         stage.Advance(second);
-        Press(stage, "VolumesInventoryCount");
-        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2));
+        await Pressed(stage, ["VolumesInventoryCount"], () => Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2)));
         stage.Advance(second);
         Assert.Equal(["Banner", "Banner"], stage.HeardLines);
         Assert.True(model.Outcome.ReportsRead);
 
-        Press(stage, "VolumesInventoryCount");
-        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 3));
+        await Pressed(stage, ["VolumesInventoryCount"], () => Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 3)));
         stage.Advance(second);
 
         Assert.Equal(["Banner", "Banner", "VolumesInventoryCount"], stage.HeardLines);
         Assert.False(model.Outcome.ReportsRead);
+    }
+
+    // The person pressed Refresh and no read ran: the app was busy, or the request was refused. The confirmation ends with
+    // the request, so a read that nobody pressed and that shows the same caption says nothing.
+    [Fact]
+    public async Task APressThatRanNoReadLeavesNothingForALaterReadThatNobodyPressed()
+    {
+        var (model, stage) = Volumes();
+
+        await Pressed(stage, ["VolumesInventoryCount"], () => Task.CompletedTask);
+        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0));
+        stage.Advance(second);
+
+        Assert.Empty(stage.Heard);
     }
 
     // ---- Networks ----
@@ -299,10 +310,9 @@ public sealed class SpokenMomentsTests
         Assert.True(model.Outcome.ReportsRead);
 
         time.Advance(second);
-        Press(stage, "NetworksStatus");
-        await model.RefreshAsync(
+        await Pressed(stage, ["NetworksStatus"], () => model.RefreshAsync(
             networkCapability, new ApprovingConsent(), (_, _, _) => Task.FromResult(NetworkInventory(names: ["alpha", "beta"])),
-            default);
+            default));
         stage.Advance(second);
 
         Assert.True(model.Outcome.IsOpen);
@@ -928,11 +938,22 @@ public sealed class SpokenMomentsTests
 
     // ---- helpers ----
 
-    // The person presses Refresh: the lines that report the read are asked to confirm it, as the pages do.
-    private static void Press(Stage stage, params string[] lines)
+    // The person presses Refresh: the lines that report the read are asked to confirm it for as long as the request lasts,
+    // as LiveText.Confirming does for a page.
+    private static async Task Pressed(Stage stage, string[] lines, Func<Task> request)
     {
-        foreach (var name in lines)
-            stage.Lines.Single(line => line.Name == name).Line.Confirm();
+        var pressed = lines.Select(name => stage.Lines.Single(line => line.Name == name).Line).ToArray();
+        foreach (var line in pressed)
+            line.Confirm();
+        try
+        {
+            await request();
+        }
+        finally
+        {
+            foreach (var line in pressed)
+                line.EndConfirm();
+        }
     }
 
     private static bool Presentation_DialogGaveTheStatus(bool presented) =>

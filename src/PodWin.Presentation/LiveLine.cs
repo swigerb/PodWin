@@ -119,9 +119,13 @@ public sealed class LiveLine
 
     /// <summary>
     /// The person asked for what this line reports, such as a read of its list. The next text that it settles on is read,
-    /// also when it is the same as the one that was read last.
+    /// also when it is the same as the one that was read last. The confirmation lasts as long as the request: see
+    /// <see cref="EndConfirm"/>.
     /// </summary>
     public void Confirm() => announcement.ConfirmNext();
+
+    /// <summary>The request ended. A confirmation that no read used is dropped.</summary>
+    public void EndConfirm() => announcement.EndConfirm();
 
     public void Changed() => Guarded(() =>
     {

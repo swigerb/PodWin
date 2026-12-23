@@ -142,11 +142,11 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
 
     public async Task ExecuteAsync()
     {
-        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one.
-        LiveText.Confirm(VolumesCountLine);
         var focusResult = focusEmptyStateReadResult;
         focusEmptyStateReadResult = false;
-        await pages.RefreshVolumesAsync();
+        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one,
+        // for as long as the request lasts.
+        await LiveText.Confirming(pages.RefreshVolumesAsync, VolumesCountLine);
         if (focusResult)
         {
             var target = ViewModel.Items.Count > 0

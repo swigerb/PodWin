@@ -91,6 +91,17 @@ public sealed class StatusLineAnnouncement(TimeProvider clock)
     public void ConfirmNext() => confirmNext = true;
 
     /// <summary>
+    /// The request that the person made has ended. A confirmation that the line did not start to use, because no read ran
+    /// (the request was refused, canceled or blocked), is dropped, so that a later read that nobody asked for says nothing
+    /// new. One that a pause already carries stays with that pause, which may still be running when the request ends.
+    /// </summary>
+    public void EndConfirm()
+    {
+        if (!pending)
+            confirmNext = false;
+    }
+
+    /// <summary>
     /// The line is about to show a text that another voice has just said, such as a result that a dialog gave. It
     /// shows the text and does not read it.
     /// </summary>

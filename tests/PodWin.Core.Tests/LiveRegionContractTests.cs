@@ -349,9 +349,14 @@ public sealed class LiveRegionContractTests
             @"ContentDialogPresenter\.IsGivingResult\(",
             Member(code, @"bool ILiveLineHost\.DialogGivesResult\b", inClass));
         Assert.Matches(@"line\.Confirm\(\)", Member(code, @"public void Confirm\(\)", inClass));
-        Assert.Matches(
-            @"element\.GetValue\(announcerProperty\) as Announcer\)\?\.Confirm\(\)",
-            Member(code, @"public static void Confirm\(", 4));
+        Assert.Matches(@"line\.EndConfirm\(\)", Member(code, @"public void EndConfirm\(\)", inClass));
+        // The confirmation lasts as long as the request, and it ends in a finally, whatever the request did.
+        var confirming = Member(code, @"public static async Task Confirming\(", 4);
+        Assert.Matches(@"line\.GetValue\(announcerProperty\)", confirming);
+        Assert.True(Regex.IsMatch(
+            confirming,
+            @"announcer\.Confirm\(\);.*try\s*\{\s*await request\(\);\s*\}\s*finally\s*\{.*announcer\.EndConfirm\(\);",
+            RegexOptions.Singleline));
         Assert.Matches(@"is ContentDialog", Member(code, @"private bool IsInsideDialog\(\)", inClass));
         Assert.Matches(@"=>\s*IsInsideDialog\(\)", Member(code, @"bool ILiveLineHost\.IsInsideDialog\b", inClass));
 
@@ -606,23 +611,33 @@ public sealed class LiveRegionContractTests
     }
 
     // A pressed Refresh is confirmed once by whichever voice reports the read, also when the read looks the same as the last
-    // one. Each page tells the line that reports its read before it starts, and the shell does the same for the footer,
-    // which is the voice of the Containers page. The line that a page names must be the live read line of that page.
+    // one. Each page asks the lines that report its read to confirm it for as long as the request lasts (LiveText.Confirming
+    // drops what no read used), and the shell does the same for the footer, which is the voice of the Containers page. The
+    // line that a page names must be the live read line of that page.
     [Fact]
     public void EveryPressedRefreshConfirmsTheVoiceThatReportsItsRead()
     {
         var images = Member(Stripped("ImagesPage.xaml.cs"), @"\bTask ExecuteAsync\(");
         Assert.Matches(
-            @"LiveText\.Confirm\(\s*ImagesInventoryStatusLine\s*\);\s*LiveText\.Confirm\(\s*ImagesPullInventoryStatusLine\s*\);" +
-            @"\s*return pages\.RefreshAsync\(\);", images);
+            @"LiveText\.Confirming\(\s*pages\.RefreshAsync\s*,\s*ImagesInventoryStatusLine\s*,\s*ImagesPullInventoryStatusLine\s*\);",
+            images);
         var volumes = Member(Stripped("VolumesPage.xaml.cs"), @"\basync Task ExecuteAsync\(");
-        Assert.True(Regex.IsMatch(
-            volumes, @"LiveText\.Confirm\(\s*VolumesCountLine\s*\);.*await pages\.RefreshVolumesAsync\(\);",
-            RegexOptions.Singleline));
+        Assert.Matches(
+            @"await LiveText\.Confirming\(\s*pages\.RefreshVolumesAsync\s*,\s*VolumesCountLine\s*\);", volumes);
         var networks = Member(Stripped("NetworksPage.xaml.cs"), @"\basync Task ReadAsync\(");
         Assert.True(Regex.IsMatch(
-            networks, @"LiveText\.Confirm\(\s*NetworksStatusLine\s*\);.*ViewModel\.RefreshAsync\(",
+            networks,
+            @"await LiveText\.Confirming\(\s*\(\)\s*=>\s*ViewModel\.RefreshAsync\(.*\)\s*,\s*NetworksStatusLine\s*\);",
             RegexOptions.Singleline));
+        // Nothing confirms a line by hand: the confirmation would outlive a request that ran no read.
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var byHand = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(Path.GetRelativePath(root, path)))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bLiveText\.Confirm\s*\("))
+            .Select(path => Path.GetRelativePath(root, path))
+            .ToArray();
+        Assert.Empty(byHand);
 
         var window = Stripped("MainWindow.xaml.cs");
         Assert.True(Regex.IsMatch(

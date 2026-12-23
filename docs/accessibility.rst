@@ -123,9 +123,11 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
   code: the footer says a read of that page, and the page says only the count that
   filtering changed.
 * A pressed **Refresh** or **Read** is confirmed once by whichever voice reports
-  the read, also when the read looks the same as the last one: the page tells its
-  read line before it starts, and the shell does the same for the footer. A read
-  that nobody pressed and that looks the same says nothing.
+  the read, also when the read looks the same as the last one: the page asks its
+  read line to confirm for as long as the request lasts, and the shell does the
+  same for the footer. A request that ran no read, because the person refused it
+  or the app was busy, leaves nothing behind. A read that nobody pressed and that
+  looks the same says nothing.
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 

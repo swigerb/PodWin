@@ -459,6 +459,74 @@ public sealed class StatusLineAnnouncementTests
         Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
+    // The request ended and no read ran: it was refused, canceled, or blocked by something else that was running. Nothing
+    // used the confirmation, so a read that nobody pressed and that looks the same says nothing.
+    [Fact]
+    public void AConfirmationThatNoReadUsedIsDroppedWhenTheRequestEnds()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+
+        line.EndConfirm();
+
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    // The request returns when the read is done, and the pause that says the result is still running then. The pause
+    // carries the confirmation, so ending the request does not take it away.
+    [Fact]
+    public void AConfirmationThatAPauseCarriesSurvivesTheEndOfTheRequest()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+
+        line.EndConfirm();
+
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    [Fact]
+    public void AConfirmationThatWaitsBehindADialogSurvivesTheEndOfTheRequest()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Wait, line.Settle(true, true, StatusLineCover.Dialog, out _));
+
+        line.EndConfirm();
+
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+    }
+
+    // A line that loads starts without the confirmation that was asked for before it was in the tree.
+    [Fact]
+    public void ALineThatOpensStartsWithoutAConfirmation()
+    {
+        var (line, clock) = Open();
+        Read(line, clock, "Snapshot 9:00");
+        line.ConfirmNext();
+
+        line.Open("Snapshot 9:00", "", isShown: true);
+
+        line.Change("Refreshing", "", isShown: true);
+        line.Change("Snapshot 9:00", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
     [Fact]
     public void AQuietMarkForOneTextDoesNotSilenceAnotherText()
     {
