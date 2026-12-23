@@ -75,13 +75,16 @@ public sealed partial class MainWindow
                 XamlRoot = Root.XamlRoot,
                 RequestedTheme = DialogTheme.Of(Root.XamlRoot),
                 Title = model.StarterConfirmationTitle,
-                Content = model.ConfirmationMessage(request, target, startsRun: true),
+                // The review is only text, and at 200% text in a small window it is taller than the dialog: it scrolls.
+                Content = ScrollingReviewText.Build(
+                    model.ConfirmationMessage(request, target, startsRun: true), strings.GetString("StarterLaunchPullScrollName")),
                 PrimaryButtonText = model.ConfirmButton,
                 CloseButtonText = model.CancelButton,
                 DefaultButton = ContentDialogButton.Close
             };
             AutomationProperties.SetName(dialog, model.StarterConfirmationTitle);
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
+            // A consent: the keyboard focus starts on Cancel even though the scrolling text is a tab stop.
+            if (await ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Consent, token) != ContentDialogResult.Primary)
             {
                 result = StarterPullResult.Declined;
                 return;

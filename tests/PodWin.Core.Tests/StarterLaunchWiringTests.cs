@@ -27,7 +27,7 @@ public sealed class StarterLaunchWiringTests
         Assert.Contains("Title = model.StarterConfirmationTitle", body, StringComparison.Ordinal);
         Assert.Contains("model.ConfirmationMessage(request, target, startsRun: true)", body, StringComparison.Ordinal);
         AssertInOrder(body,
-            "ContentDialogPresenter.ShowAsync(dialog, token)",
+            "ContentDialogPresenter.ShowAsync(dialog, ContentDialogPresentationKind.Consent, token)",
             "StarterPullRules.IsChosenOwnerRunning(confirmed, target, connectedSession)",
             "CloseStalePullFailureNotice();",
             "pullConfirmed();",
@@ -45,6 +45,49 @@ public sealed class StarterLaunchWiringTests
         Assert.DoesNotContain("ContainerRunViewModel", body, StringComparison.Ordinal);
         Assert.Equal(1, Count(body, "RunOperationAsync("));
         Assert.Contains("validation: true", body, StringComparison.Ordinal);
+    }
+
+    // At 900 x 640 with 200% text, in the longest language, the review of step 1 is taller than the dialog. The template of a dialog does
+    // not scroll its content, so the text is the content of a scroll viewer that takes the keyboard, and the dialog is a consent, so
+    // the focus still starts on Cancel although the text is a tab stop.
+    [Fact]
+    public void TheReviewOfStepOneScrollsAndTakesTheKeyboardAndStillStartsOnCancel()
+    {
+        var body = Body(Launch, "private async Task<StarterPullResult> PullStarterAsync(");
+        var scroll = SourceTree.Read(@"src\PodWin.App\ScrollingReviewText.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("Content = ScrollingReviewText.Build(", body, StringComparison.Ordinal);
+        Assert.Contains("strings.GetString(\"StarterLaunchPullScrollName\")", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Content = model.ConfirmationMessage(", body, StringComparison.Ordinal);
+        Assert.Contains("IsTabStop = true", scroll, StringComparison.Ordinal);
+        Assert.Contains("VerticalScrollBarVisibility = ScrollBarVisibility.Auto", scroll, StringComparison.Ordinal);
+        Assert.Contains("VerticalScrollMode = ScrollMode.Auto", scroll, StringComparison.Ordinal);
+        Assert.Contains("HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled", scroll, StringComparison.Ordinal);
+        Assert.Contains("TextWrapping = TextWrapping.Wrap", scroll, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetName(scroll, name)", scroll, StringComparison.Ordinal);
+        // A scroll viewer in a vertical StackPanel measures its content with unlimited height and never scrolls.
+        Assert.DoesNotContain("StackPanel", scroll, StringComparison.Ordinal);
+        Assert.DoesNotContain("StackPanel", body, StringComparison.Ordinal);
+        // The kinds that start the focus on Cancel are the ones that the presenter attaches its guard to.
+        Assert.True(PodWin.Presentation.ContentDialogInitialCloseFocusAttachment.ShouldAttach(
+            PodWin.Presentation.ContentDialogPresentationKind.Consent, closeIsDefault: true));
+    }
+
+    // The scroll area says what it is in every language, in the same words as the shared consent layout.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void TheScrollAreaOfTheReviewOfStepOneHasTheNameOfTheSharedConsentLayout(string language)
+    {
+        var resources = System.Xml.Linq.XDocument.Load(
+            Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings", language, "Resources.resw"));
+        string Text(string key) => resources.Root!.Elements("data")
+            .Single(element => (string?)element.Attribute("name") == key).Element("value")!.Value;
+
+        Assert.Equal(Text("ConsentContentScroll.AutomationProperties.Name"), Text("StarterLaunchPullScrollName"));
     }
 
     // The window takes the pulled starter's request from the starter alone, and never the picker's own checkbox for all tags.

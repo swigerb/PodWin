@@ -134,7 +134,9 @@ function Wait-PullAndRunReviewOnly([string] $Description) {
 }
 
 # The review of step 1. It names the exact reference and the environment, has Cancel as its default, and says which step it is.
-function Confirm-PullAndRunStepOne($Starter, [switch] $Decline) {
+# With -CheckFit it also requires that the text that the person confirms can be read to its end: it is whole, or the scroll area that
+# holds it takes it to the end, and both buttons of the dialog are inside the window.
+function Confirm-PullAndRunStepOne($Starter, [switch] $Decline, [switch] $CheckFit) {
     $stepTitle = Get-PullAndRunStepTitle 1 (Get-ResourceValue 'ImagePullConfirmationTitle')
     $stepMessage = (Get-ResourceValue 'StarterLaunchPullMessage') -f $Starter.pullReference, 'PodWin'
     $null = Restore-PodWinForegroundForUiCheck 'open the step 1 review of Pull & run'
@@ -142,6 +144,7 @@ function Confirm-PullAndRunStepOne($Starter, [switch] $Decline) {
     $null = Wait-ForUi { Visible-Name $stepTitle } 'the step 1 review of the pull'
     $null = Wait-ForUi { By-Name $stepMessage } 'the step 1 review naming the exact reference and the environment'
     Assert-ConsentFocusedId 'CloseButton' 'the keyboard focus on Cancel in the step 1 review'
+    if ($CheckFit) { Assert-PullAndRunStepOneReadable 'step 1 review' $stepMessage }
     if ($Decline) {
         Invoke-Button 'CloseButton'
         $null = Wait-ForUi { -not (Visible-Name $stepTitle) } 'the step 1 review to close'
@@ -150,6 +153,28 @@ function Confirm-PullAndRunStepOne($Starter, [switch] $Decline) {
         Save-DetailsScreenshot 'pull-and-run-step-1'
         Invoke-Button 'PrimaryButton'
     }
+}
+
+# The text of the review of step 1 is the content of a scroll area, because at 200 percent text in a small window it is taller than
+# the dialog. The end of the message must be reachable: after the scroll area is taken to its end, the message ends inside it.
+function Assert-PullAndRunStepOneReadable([string] $Label, [string] $Message) {
+    $scroll = Wait-ForUi { By-Id 'ReviewTextScroll' } "the scroll area of the $Label text"
+    $windowRect = $window.Current.BoundingRectangle
+    foreach ($buttonId in @('PrimaryButton', 'CloseButton')) {
+        $button = Wait-ForUi { By-Id $buttonId } "the $Label $buttonId button"
+        Assert-VisibleBounds $button $windowRect "the $Label $buttonId button"
+    }
+    $pattern = $null
+    $scrollable = $scroll.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern) -and
+        $pattern.Current.VerticallyScrollable
+    if ($scrollable) { $pattern.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 100) }
+    $null = Wait-ForUi {
+        $viewport = (By-Id 'ReviewTextScroll').Current.BoundingRectangle
+        $text = By-Name $Message
+        if ($text -and $text.Current.BoundingRectangle.Bottom -le $viewport.Bottom + 3) { $true }
+    } "the end of the $Label text inside its scroll area"
+    Save-DetailsScreenshot 'pull-and-run-step-1-readable'
+    Write-Host "PASS: the $Label text can be read to its end; its scroll area scrolls=$scrollable."
 }
 
 # The form of step 2 opens once the pull is done and the list was read. It has the step in its title and the name of the starter.
@@ -430,7 +455,7 @@ function Assert-PullAndRunJourney {
 
     # The smallest window comes last: it is not undone, and the dialog has to keep its three buttons whole there. Run it at 200 percent
     # text (-ExpectTextScale 2) and in high contrast (-ExpectHighContrast) for the 900 x 640 requirement.
-    $script:phase = 'the Pull image dialog at the minimum window'
+    $script:phase = 'the Pull image dialog and the review of step 1 at the minimum window'
     Close-PullAndRunBanner
     Set-MinimumWindow
     Open-PullAndRunChoice $nginx
@@ -438,7 +463,8 @@ function Assert-PullAndRunJourney {
     Assert-PullAndRunLayout 'Safe starters with Pull & run at 900 x 640'
     Assert-ImagePickerOneWholeRow 'Safe starters at 900 x 640'
     Save-DetailsScreenshot 'pull-and-run-minimum'
-    Close-ImagePickerDialog
-    Assert-PullAndRunCounts 9 1 4 'Cancel on the Pull image dialog at the minimum window' -PullUnknowns 1
-    Write-Host 'PASS: at the 900 x 640 minimum window the dialog kept Pull & run, Pull only, Cancel and the line above them whole, with one whole row of the list.'
+    # The review of step 1 is only text. It scrolls when it does not fit, so what the person confirms can always be read to its end.
+    Confirm-PullAndRunStepOne $nginx -Decline -CheckFit
+    Assert-PullAndRunCounts 9 1 4 'Cancel on the review of step 1 at the minimum window' -PullUnknowns 1
+    Write-Host 'PASS: at the 900 x 640 minimum window the dialog kept Pull & run, Pull only, Cancel and the line above them whole, with one whole row of the list, and the review of step 1 could be read to its end.'
 }
