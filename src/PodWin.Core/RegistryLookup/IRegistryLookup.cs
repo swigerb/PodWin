@@ -22,7 +22,9 @@ public interface IRegistryLookup
     /// <param name="page">
     /// 1 for the first page. The tags come in the order that the registry gives, except at Microsoft Artifact Registry,
     /// which lists them alphabetically: there <c>latest</c> comes first, then the tags of digits and dots only from newest
-    /// to oldest, then the rest in the registry's order.
+    /// to oldest, then the rest in the registry's order. Docker Hub serves an anonymous request only up to item 1,000: its
+    /// page 10 never says that there are more, and a higher page throws <see cref="ArgumentOutOfRangeException"/> before any
+    /// request, so the caller offers an exact tag instead.
     /// </param>
     Task<RegistryPage<RegistryTagResult>> ListTagsAsync(string repository, string? filter, int page, CancellationToken cancellationToken);
 
@@ -34,7 +36,7 @@ public interface IMcrRegistry : IRegistryLookup;
 
 /// <summary>
 /// Docker Hub. Its published API has no search and no tag filter, so <see cref="IRegistryLookup.Capabilities"/> says no to
-/// both. It pages tags, and people look up an exact tag.
+/// both. It pages tags up to page 10, the last page that an anonymous request can read, and people look up an exact tag.
 /// </summary>
 public interface IDockerHubRegistry : IRegistryLookup
 {

@@ -77,6 +77,43 @@ public sealed class DockerHubRegistryTests
         Assert.Empty(fixture.Handler.Requests);
     }
 
+    // From item 1,000 on, Docker Hub answers an anonymous request with 403 ("pagination offset too large for anonymous
+    // requests"). Page 10 of library/nginx, which has 1,465 tags, still links to a next page, so page 10 is the last page and
+    // it never says that there are more.
+    [Fact]
+    public async Task PageTenIsTheLastAnonymousPageAndNeverSaysThereAreMoreEvenWhenHubLinksANextOne()
+    {
+        using var fixture = new LookupFixture();
+        const string tags = "https://hub.docker.com/v2/namespaces/library/repositories/nginx/tags";
+        fixture.Handler.OnJson(
+            $"{tags}?page_size=100&page=9",
+            $$"""{"count":1465,"next":"{{tags}}?page=10&page_size=100","previous":"{{tags}}?page=8&page_size=100","results":[{"name":"t9","images":[]}]}""");
+        fixture.Handler.OnJson(
+            $"{tags}?page_size=100&page=10",
+            $$"""{"count":1465,"next":"{{tags}}?page=11&page_size=100","previous":"{{tags}}?page=9&page_size=100","results":[{"name":"t10","images":[]}]}""");
+
+        var ninth = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 9, CancellationToken.None);
+        var tenth = await fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, 10, CancellationToken.None);
+
+        Assert.True(ninth.HasMore);
+        Assert.Equal(["t10"], tenth.Items.Select(tag => tag.Name));
+        Assert.False(tenth.HasMore);
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    [InlineData(1000)]
+    public async Task APageBeyondTheLastAnonymousPageIsRefusedBeforeAnyRequest(int page)
+    {
+        using var fixture = new LookupFixture();
+
+        var failure = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => fixture.Lookups.DockerHub.ListTagsAsync("nginx", null, page, CancellationToken.None));
+
+        Assert.Equal("page", failure.ParamName);
+        Assert.Empty(fixture.Handler.Requests);
+    }
+
     [Fact]
     public async Task ATagListSaysThereAreMoreWhenHubGivesANextPageAndDropsTagNamesThatBreakTheGrammar()
     {

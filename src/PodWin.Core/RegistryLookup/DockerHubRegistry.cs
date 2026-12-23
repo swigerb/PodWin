@@ -7,13 +7,18 @@ namespace PodWin.Core.RegistryLookup;
 
 /// <summary>
 /// Docker Hub through its published API for an exact repository and its tags, with the documented <c>page</c> and
-/// <c>page_size</c> parameters. That API documents no search and no tag filter, so this class has no call for either. The
+/// <c>page_size</c> parameters. That API documents no search and no tag filter, so this class has no call for either. An
+/// anonymous request can read the tags only up to item 1,000, which is page 10, so nothing is asked beyond it. The
 /// remaining anonymous pulls come from the documented <c>HEAD</c> request on <c>ratelimitpreview/test</c>, which does not
 /// use up a pull; the address header of that response is never read.
 /// </summary>
 internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) : IDockerHubRegistry
 {
     private const int maximumTokenLength = 8192;
+
+    // Docker Hub answers 403 ("pagination offset too large for anonymous requests") from item 1,000 on, although page 10 of a
+    // long list still links to a next page. With 100 tags to a page, page 10 is the last that an anonymous request can read.
+    private const int lastAnonymousTagPage = 10;
 
     private static readonly Regex tokenPattern = new(
         @"\A[A-Za-z0-9._~+/=-]+\z", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
@@ -33,6 +38,8 @@ internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) 
         if (RegistryQuery.TagFilter(filter) is not null)
             throw new NotSupportedException("The published Docker Hub API has no tag filter.");
         RegistryQuery.ValidatePage(page);
+        if (page > lastAnonymousTagPage)
+            throw new ArgumentOutOfRangeException(nameof(page), "Docker Hub serves anonymous requests only up to page 10 of the tags.");
         return await cache.GetOrAddAsync($"hub:tags:{owner}/{name}:{page}", () => http.RunAsync(async scope =>
         {
             var uri = new Uri(
@@ -44,7 +51,8 @@ internal sealed class DockerHubRegistry(RegistryHttp http, RegistryCache cache) 
                 throw RegistryJson.Malformed();
 
             var tags = results.EnumerateArray().Select(ReadTag).OfType<RegistryTagResult>().ToArray();
-            var hasMore = RegistryJson.GetString(root, "next") is not null || results.GetArrayLength() > RegistryLookups.MaximumResults;
+            var hasMore = page < lastAnonymousTagPage &&
+                (RegistryJson.GetString(root, "next") is not null || results.GetArrayLength() > RegistryLookups.MaximumResults);
             return new RegistryPage<RegistryTagResult>([.. tags.Take(RegistryLookups.MaximumResults)], hasMore);
         }, cancellationToken)).ConfigureAwait(false);
     }
