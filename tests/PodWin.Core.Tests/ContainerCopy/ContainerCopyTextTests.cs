@@ -142,9 +142,26 @@ public sealed class ContainerCopyTextTests
         Assert.Equal(OperationResult.Failed, failed.Result);
         Assert.Equal("Copy didn't finish", failed.Title);
         Assert.Contains("Nothing was saved.", failed.Detail, StringComparison.Ordinal);
+        // A failed copy says how to go on, after what happened and what is left.
+        Assert.EndsWith("PodWin removed its temporary files. Check the session, then try again.", failed.Detail, StringComparison.Ordinal);
         Assert.Equal("Path not found in the container", missing.Title);
         Assert.Equal("/data/report.txt doesn't exist in the container. Check the path and try again.", missing.Detail);
         Assert.Equal("The container is gone", gone.Title);
+        Assert.Equal(
+            "web isn't in the session any more, so nothing was copied. Refresh the list to see which containers are there.",
+            gone.Detail);
+    }
+
+    [Fact]
+    public void ACopyThatCanNotStartSaysHowToGoOn()
+    {
+        var unavailable = ContainerCopyText.Unavailable(english);
+
+        Assert.Equal("Copy isn't available", unavailable.Title);
+        Assert.Equal(
+            "The session that PodWin created isn't running or can't copy files now. Nothing was copied. " +
+            "Check the session, then try again.", unavailable.Detail);
+        Assert.True(unavailable.NothingChanged);
     }
 
     [Fact]
@@ -177,6 +194,8 @@ public sealed class ContainerCopyTextTests
             new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged, PartialCopyMayRemain: true));
         var failedBeforeStart = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
             new ContainerUploadResult(ContainerCopyStatus.Failed));
+        var failedLater = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
+            new ContainerUploadResult(ContainerCopyStatus.Failed, PartialCopyMayRemain: true));
         var canceledBeforeStart = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
             new ContainerUploadResult(ContainerCopyStatus.Canceled));
         var missing = ContainerCopyText.ToResult(english, container, "/srv/app", plan,
@@ -189,11 +208,16 @@ public sealed class ContainerCopyTextTests
         Assert.Equal(
             "Something changed while PodWin was reading it, so PodWin stopped. " +
             "Some of the files may already be in /srv/app. PodWin doesn't remove them.", refusedLater.Detail);
-        Assert.Equal("WSLc stopped before the copy was complete. Nothing was sent to the container.", failedBeforeStart.Detail);
+        Assert.Equal(
+            "WSLc stopped before the copy was complete. Nothing was sent to the container. Check the session, then try again.",
+            failedBeforeStart.Detail);
+        Assert.Equal(
+            "WSLc stopped before the copy was complete. Some of the files may already be in /srv/app. " +
+            "PodWin doesn't remove them. Check the session, then try again.", failedLater.Detail);
         Assert.Equal("Nothing was sent to the container.", canceledBeforeStart.Detail);
         Assert.Equal("Folder not found in the container", missing.Title);
         Assert.Equal("/srv/app doesn't exist in the container. Choose a folder that exists.", missing.Detail);
-        Assert.All([done, refusedFirst, refusedLater, failedBeforeStart, canceledBeforeStart, missing],
+        Assert.All([done, refusedFirst, refusedLater, failedBeforeStart, failedLater, canceledBeforeStart, missing],
             report => Assert.True(report.NothingChanged));
     }
 

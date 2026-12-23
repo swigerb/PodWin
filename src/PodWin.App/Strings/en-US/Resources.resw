@@ -1323,6 +1323,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} isn't in the session any more, so nothing was copied.</value><comment>{0} is the container name.</comment></data>
   <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Start the container first</value></data>
   <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} isn't running. This version of WSLc can't reach the volumes of a container that isn't running, so a copy could miss files or put them in the wrong place. Start the container, or update WSLc to 3.0.4 or later. Nothing was copied.</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>Check the session, then try again.</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>Refresh the list to see which containers are there.</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin removed its temporary files.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin couldn't remove its temporary folder, {0}. You can delete it yourself.</value><comment>{0} is the full path of the temporary folder.</comment></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Copied from the container</value></data>

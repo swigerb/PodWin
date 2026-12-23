@@ -3056,6 +3056,8 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} ist nicht mehr in der Sitzung vorhanden, daher wurde nichts kopiert.</value></data>
   <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Starten Sie zuerst den Container</value></data>
   <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} wird nicht ausgeführt. Diese Version von WSLc kann nicht auf die Volumes eines Containers zugreifen, der nicht ausgeführt wird. Beim Kopieren könnten daher Dateien fehlen oder an der falschen Stelle landen. Starten Sie den Container, oder aktualisieren Sie WSLc auf 3.0.4 oder höher. Es wurde nichts kopiert.</value></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>Prüfen Sie die Sitzung, und versuchen Sie es dann erneut.</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>Aktualisieren Sie die Liste, um zu sehen, welche Container vorhanden sind.</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin hat seine temporären Dateien entfernt.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Aus dem Container kopiert</value></data>

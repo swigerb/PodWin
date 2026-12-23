@@ -3091,6 +3091,8 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} はセッションに存在しないため、何もコピーされませんでした。</value></data>
   <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>先にコンテナーを起動してください</value></data>
   <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} は実行されていません。このバージョンの WSLc では、実行されていないコンテナーのボリュームにアクセスできないため、コピーでファイルが漏れたり、誤った場所に置かれたりする可能性があります。コンテナーを起動するか、WSLc を 3.0.4 以降に更新してください。何もコピーされていません。</value></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>セッションを確認してから、もう一度お試しください。</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>一覧を更新して、存在するコンテナーを確認してください。</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin は一時ファイルを削除しました。</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>コンテナーからコピーしました</value></data>

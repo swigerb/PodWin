@@ -3092,6 +3092,8 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} n'est plus dans la session ; rien n'a donc été copié.</value></data>
   <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Démarrez d'abord le conteneur</value></data>
   <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} n'est pas en cours d'exécution. Cette version de WSLc ne peut pas accéder aux volumes d'un conteneur qui n'est pas en cours d'exécution ; une copie pourrait donc omettre des fichiers ou les placer au mauvais endroit. Démarrez le conteneur ou mettez WSLc à jour vers la version 3.0.4 ou ultérieure. Rien n'a été copié.</value></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>Vérifiez la session, puis réessayez.</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>Actualisez la liste pour voir quels conteneurs sont présents.</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin a supprimé ses fichiers temporaires.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin n'a pas pu supprimer son dossier temporaire, {0}. Vous pouvez le supprimer vous-même.</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Copié depuis le conteneur</value></data>

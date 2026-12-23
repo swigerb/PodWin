@@ -84,11 +84,12 @@ public static class ContainerCopyText
 
     public static OperationReport Unavailable(IUiStrings strings) => Report(
         OperationResult.NeedsAttention, strings.GetString("ContainerCopyUnavailableTitle"),
-        strings.GetString("ContainerCopyUnavailableDetail"));
+        Join(strings.GetString("ContainerCopyUnavailableDetail"), strings.GetString("ContainerCopyTryAgain")));
 
     public static OperationReport ContainerGone(IUiStrings strings, ContainerSummary container) => Report(
         OperationResult.NeedsAttention, strings.GetString("ContainerCopyContainerGoneTitle"),
-        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyContainerGoneDetail"), Name(container)));
+        Join(string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyContainerGoneDetail"), Name(container)),
+            strings.GetString("ContainerCopyRefreshHint")));
 
     public static OperationReport StoppedContainerBlocked(IUiStrings strings, ContainerSummary container) => Report(
         OperationResult.NeedsAttention, strings.GetString("ContainerCopyStoppedTitle"),
@@ -145,7 +146,7 @@ public static class ContainerCopyText
                 return ContainerGone(strings, container);
             default:
                 return Report(OperationResult.Failed, strings.GetString("ContainerCopyFromFailedTitle"),
-                    Join(strings.GetString("ContainerCopyFromFailedDetail"), cleanupText));
+                    Join(strings.GetString("ContainerCopyFromFailedDetail"), cleanupText, strings.GetString("ContainerCopyTryAgain")));
         }
     }
 
@@ -176,8 +177,9 @@ public static class ContainerCopyText
                 return ContainerGone(strings, container);
             default:
                 return Report(OperationResult.Failed, strings.GetString("ContainerCopyToFailedTitle"),
-                    strings.GetString("ContainerCopyToFailedDetail") + " " +
-                    (result.PartialCopyMayRemain ? partial : strings.GetString("ContainerCopyToRefusedUnchanged")));
+                    Join(strings.GetString("ContainerCopyToFailedDetail"),
+                        result.PartialCopyMayRemain ? partial : strings.GetString("ContainerCopyToRefusedUnchanged"),
+                        strings.GetString("ContainerCopyTryAgain")));
         }
     }
 

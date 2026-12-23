@@ -3092,6 +3092,8 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} ya no está en la sesión, por lo que no se copió nada.</value></data>
   <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Inicie primero el contenedor</value></data>
   <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} no se está ejecutando. Esta versión de WSLc no puede acceder a los volúmenes de un contenedor que no se está ejecutando, por lo que una copia podría omitir archivos o colocarlos en un lugar equivocado. Inicie el contenedor o actualice WSLc a la versión 3.0.4 o posterior. No se copió nada.</value></data>
+  <data name="ContainerCopyTryAgain" xml:space="preserve"><value>Compruebe la sesión y vuelva a intentarlo.</value></data>
+  <data name="ContainerCopyRefreshHint" xml:space="preserve"><value>Actualice la lista para ver qué contenedores hay.</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin quitó sus archivos temporales.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin no pudo quitar su carpeta temporal, {0}. Puede eliminarla usted mismo.</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Copiado desde el contenedor</value></data>
