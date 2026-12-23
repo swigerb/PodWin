@@ -161,7 +161,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void StartingTheListenerAgainKeepsTheOneThatRuns()
     {
-        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
         var start = FunctionBody(harness, "function Start-LiveRegionListener {");
 
         Assert.Contains("if ($running) { return }", start, StringComparison.Ordinal);
@@ -245,7 +245,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void TheFilterCountIsCheckedWhileTheResultIsOpenInTheNetworksAndVolumesJourneys()
     {
-        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
 
         var session = FunctionBody(harness, "function Assert-OwnedSessionJourney {");
         var recovered = session.IndexOf("Assert-FailedRefreshRecovery 'NetworksOutcome'", StringComparison.Ordinal);
@@ -272,7 +272,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void EveryCheckThatATextWasAnnouncedOnceRequiresItToBeTheLastThingTheLineSaid()
     {
-        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n").Replace("`\n", " ");
+        var harness = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n").Replace("`\n", " ");
         var calls = Regex.Matches(harness, @"(?<!function )\bAssert-LiveRegionAnnouncedOnce\b(?<rest>[^\n]*)")
             .Select(match => match.Groups["rest"].Value)
             .ToArray();
@@ -292,7 +292,7 @@ public sealed partial class NativeSmokeRuntimeTests
     [InlineData("function Assert-SandboxDestinationsJourney {", "Assert-LiveRegionAnnouncedOnce 'SettingsSandboxDestinationInputError'")]
     public void EveryLiveRegionListenerIsProvenAliveAndStoppedInAFinally(string signature, string proof)
     {
-        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
         var body = FunctionBody(harness, signature);
 
         var starts = Regex.Matches(body, @"Start-LiveRegionListener\b");
@@ -315,7 +315,7 @@ public sealed partial class NativeSmokeRuntimeTests
     {
         var name = Assert.Single(HarnessSource.IncludedParts(HarnessSource.OutputEntry),
             part => part.Contains("LiveRegions", StringComparison.Ordinal));
-        var part = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", name));
+        var part = HarnessSource.StripComments(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", name)));
         var loops = System.Text.RegularExpressions.Regex.Matches(part, @"(?m)^\s*(?:while|do|for|foreach)\b.*$")
             .Select(match => match.Value.Trim())
             .Where(line => !line.StartsWith("foreach", StringComparison.Ordinal))
@@ -325,10 +325,49 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.All(loops, loop => Assert.Contains("[DateTime]::UtcNow -lt $", loop, StringComparison.Ordinal));
     }
 
+    // The tests of this part look at the harness without its comments. What the stripper blanks has to be what PowerShell
+    // itself reads as comments, in the whole harness: all of it, and nothing else.
+    [Fact]
+    public async Task TheCommentStripperBlanksExactlyWhatPowerShellReadsAsComments()
+    {
+        var raw = HarnessSource.ReadOutput();
+        var code = HarnessSource.StripComments(raw);
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Get-ImagesSplit"],
+            """
+            foreach ($token in $tokens) {
+                if ($token.Kind -eq [System.Management.Automation.Language.TokenKind]::Comment) {
+                    '{0},{1}' -f $token.Extent.StartOffset, $token.Extent.EndOffset
+                }
+            }
+            """);
+
+        Assert.True(run.ExitCode == 0, run.Error);
+        var isComment = new bool[raw.Length];
+        var comments = 0;
+        foreach (var line in run.Output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var range = line.Split(',');
+            for (var index = int.Parse(range[0], System.Globalization.CultureInfo.InvariantCulture);
+                 index < int.Parse(range[1], System.Globalization.CultureInfo.InvariantCulture); index++)
+                isComment[index] = true;
+            comments++;
+        }
+        Assert.True(comments > 100, $"PowerShell found only {comments} comments in the harness.");
+        Assert.Equal(raw.Length, code.Length);
+        for (var index = 0; index < raw.Length; index++)
+        {
+            var expected = raw[index] is '\r' or '\n' || !isComment[index] ? raw[index] : ' ';
+            if (code[index] != expected)
+                Assert.Fail($"Line {raw.AsSpan(0, index).Count('\n') + 1}: '{raw[index]}' became '{code[index]}', " +
+                    $"which is {(isComment[index] ? "part of a comment that was not blanked" : "code that was blanked")}.");
+        }
+    }
+
     [Fact]
     public void LiveRegionChecksRunInTheJourneysThatTheIssueNames()
     {
-        var harness = HarnessSource.ReadOutput().ReplaceLineEndings("\n");
+        var harness = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
 
         var session = FunctionBody(harness, "function Assert-OwnedSessionJourney {");
         var reopened = session.IndexOf("Assert-NetworksReopenedSilently $endpointTheme", StringComparison.Ordinal);
