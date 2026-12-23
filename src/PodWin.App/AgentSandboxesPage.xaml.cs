@@ -9,16 +9,13 @@ using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
-using Windows.UI.ViewManagement;
 
 namespace PodWin.App;
 
 public sealed partial class AgentSandboxesPage : Page
 {
-    internal const double WideConnectionWidth = 560;
     private readonly Uri criticalButtonResources =
         new("ms-appx:///Styles/CriticalButtonResources.xaml", UriKind.Absolute);
-    private readonly UISettings uiSettings = new();
     private ShellPages pages = null!;
     private readonly FocusRestoration retainedFocus = new();
     public AgentSandboxesViewModel ViewModel { get; private set; } = null!;
@@ -34,7 +31,6 @@ public sealed partial class AgentSandboxesPage : Page
 #if PODWIN_UI_SMOKE
         NativeSmokeTextLayoutProbe.Attach(this, NativeSmokeTextLayoutProbe.AgentMcpBadgeAutomationId);
 #endif
-        AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -51,23 +47,12 @@ public sealed partial class AgentSandboxesPage : Page
             retained.OperationEnded += RetainedStorage_OperationEnded;
             retained.OpenNoticeChanged += RetainedStorage_OpenNoticeChanged;
         }
-        uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
 #if PODWIN_UI_SMOKE
         PublishNativeSmokeActionSeverity();
 #endif
         ViewModel.Activate();
         DispatcherQueue.TryEnqueue(UpdateLogsButtons);
-        UpdateConnectionLayout(AgentConnectionCard.ActualWidth);
-    }
-
-    private void TextScaleFactorChanged(UISettings sender, object args) =>
-        DispatcherQueue.TryEnqueue(() => UpdateConnectionLayout(AgentConnectionCard.ActualWidth));
-
-    private void UpdateConnectionLayout(double width)
-    {
-        var wide = width >= WideConnectionWidth * Math.Max(1, uiSettings.TextScaleFactor);
-        VisualStateManager.GoToState(this, wide ? "WideConnection" : "NarrowConnection", false);
     }
 
     private void ViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -304,7 +289,6 @@ public sealed partial class AgentSandboxesPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         retainedFocus.Cancel();
-        uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
         ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
         ViewModel.OpenEarlierConfigurationsChanged -= EarlierConfigurations_OpenChanged;
