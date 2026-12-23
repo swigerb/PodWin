@@ -15,9 +15,6 @@
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="2" />
                             <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="1" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="0" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="2" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="2" />
@@ -28,9 +25,6 @@
                         <VisualState.Setters>
                             <Setter Target="AgentConnectionHeading.(Grid.ColumnSpan)" Value="1" />
                             <Setter Target="AgentConnectionHeading.HorizontalAlignment" Value="Stretch" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Row)" Value="0" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.Column)" Value="1" />
-                            <Setter Target="AgentMcpBadgeContainer.(Grid.ColumnSpan)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.Row)" Value="0" />
                             <Setter Target="AgentConnectionActions.(Grid.Column)" Value="1" />
                             <Setter Target="AgentConnectionActions.(Grid.ColumnSpan)" Value="1" />
@@ -52,25 +46,20 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <Grid x:Name="AgentConnectionHeading" ColumnDefinitions="Auto,*"
-                                  ColumnSpacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+                            <!-- The status wraps below the heading when they don't fit side by side, so its text is never trimmed. -->
+                            <controls:WrapRow x:Name="AgentConnectionHeading"
+                                              ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                              RowSpacing="{StaticResource PodWinSpaceXSmall}" VerticalAlignment="Center">
                                 <TextBlock x:Uid="AgentSandboxesConnectionHeading"
                                            AutomationProperties.AutomationId="AgentSandboxesPageReady"
                                            Style="{StaticResource PodWinSectionTitleStyle}" VerticalAlignment="Center" />
-                                <Border x:Name="AgentMcpBadgeContainer" Grid.Column="1"
-                                        Style="{StaticResource PodWinPillStyle}" HorizontalAlignment="Left">
-                                <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           MaxLines="1" TextTrimming="CharacterEllipsis"
-                                           ToolTipService.ToolTip="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
-                                           AutomationProperties.AutomationId="AgentMcpBadge"
-                                           controls:LiveText.Announces="Polite" />
+                                <Border x:Name="AgentMcpBadgeContainer" Style="{StaticResource PodWinPillStyle}">
+                                    <TextBlock Text="{x:Bind ViewModel.McpBadgeText, Mode=OneWay}"
+                                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap"
+                                               AutomationProperties.AutomationId="AgentMcpBadge"
+                                               controls:LiveText.Announces="Polite" />
                                 </Border>
-                            </Grid>
+                            </controls:WrapRow>
                             <StackPanel x:Name="AgentConnectionActions" Grid.Column="1" Orientation="Horizontal"
                                         Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
                                 <Button Command="{x:Bind ViewModel.EnableCommand}"

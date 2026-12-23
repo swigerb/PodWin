@@ -16,6 +16,7 @@ internal static class NativeSmokeTextLayoutProbe
     public const string ContainerDetailsCopyJsonLabelAutomationId = "ContainerDetailsCopyJsonLabel";
     public const string NetworksEndpointsLabelAutomationId = "NetworksEndpointsLabel";
     public const string NetworksCopyIdLabelAutomationId = "NetworksCopyIdLabel";
+    public const string AgentMcpBadgeAutomationId = "AgentMcpBadge";
 
     public static void Attach(FrameworkElement root, string automationId)
     {

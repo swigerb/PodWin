@@ -31,6 +31,9 @@ public sealed partial class AgentSandboxesPage : Page
         InfoBarVoice.Prepare(AgentSandboxesLastAction);
         InfoBarVoice.Prepare(RetainedNotice);
         InfoBarVoice.Prepare(EarlierConfigurationsNotice);
+#if PODWIN_UI_SMOKE
+        NativeSmokeTextLayoutProbe.Attach(this, NativeSmokeTextLayoutProbe.AgentMcpBadgeAutomationId);
+#endif
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 

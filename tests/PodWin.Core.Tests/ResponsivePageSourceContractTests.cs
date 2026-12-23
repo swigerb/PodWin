@@ -183,27 +183,28 @@ public sealed class ResponsivePageSourceContractTests
         Assert.True(children.IndexOf(emptyState) < children.IndexOf(scopeContainer));
     }
 
+    // At narrow widths the actions of the connection card stack under the heading, and at wide widths they stand beside it. The
+    // status is not part of that: it stands in the heading's WrapRow and wraps by itself, so no state moves it.
     [Fact]
-    public void AgentSandboxesConnectionHeadingStacksItsStatusAtNarrowWidths()
+    public void AgentSandboxesConnectionActionsStackUnderTheHeadingAtNarrowWidthsAndNoStateMovesTheStatus()
     {
         var page = Load("AgentSandboxes");
         var narrow = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "NarrowConnection");
         var wide = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "WideConnection");
-        var narrowRow = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var wideRow = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Row)");
-        var narrowColumnSpan = Assert.Single(narrow.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.ColumnSpan)");
-        var wideColumn = Assert.Single(wide.Descendants(), element =>
-            (string?)element.Attribute("Target") == "AgentMcpBadgeContainer.(Grid.Column)");
+        static string? Set(XElement state, string target) => (string?)Assert.Single(state.Descendants(), element =>
+            (string?)element.Attribute("Target") == target).Attribute("Value");
 
-        Assert.Equal("1", (string?)narrowRow.Attribute("Value"));
-        Assert.Equal("2", (string?)narrowColumnSpan.Attribute("Value"));
-        Assert.Equal("0", (string?)wideRow.Attribute("Value"));
-        Assert.Equal("1", (string?)wideColumn.Attribute("Value"));
+        Assert.Equal("1", Set(narrow, "AgentConnectionActions.(Grid.Row)"));
+        Assert.Equal("0", Set(narrow, "AgentConnectionActions.(Grid.Column)"));
+        Assert.Equal("2", Set(narrow, "AgentConnectionActions.(Grid.ColumnSpan)"));
+        Assert.Equal("0", Set(wide, "AgentConnectionActions.(Grid.Row)"));
+        Assert.Equal("1", Set(wide, "AgentConnectionActions.(Grid.Column)"));
+        Assert.Equal("1", Set(wide, "AgentConnectionActions.(Grid.ColumnSpan)"));
+        Assert.DoesNotContain(
+            narrow.Descendants().Concat(wide.Descendants()),
+            element => ((string?)element.Attribute("Target") ?? "").StartsWith("AgentMcpBadgeContainer.", StringComparison.Ordinal));
     }
 
     [Fact]

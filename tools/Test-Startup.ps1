@@ -1868,6 +1868,9 @@ try {
                     $state = By-Id 'AgentMcpState'
                     $state -and $state.Current.Name -eq 'MCP is unavailable'
                 } 'the Agent Sandboxes MCP state reads MCP is unavailable'
+                # The status beside the heading wraps below it when they don't fit, so it is whole at every window size and text
+                # size. It is asked for before anything that lies below the fold.
+                Assert-AgentMcpBadgeWhole (Get-ResourceValue 'AgentSandboxesMcpBadgeUnavailable') 'the Agent Sandboxes MCP unavailable badge'
                 if (By-Id 'AgentMcpEndpoint') { throw 'Agent Sandboxes showed the MCP endpoint preview while MCP is unavailable.' }
                 if ($MinimumSize -and $EvidenceDirectory) {
                     foreach ($mcpTheme in 'Light', 'Dark') {

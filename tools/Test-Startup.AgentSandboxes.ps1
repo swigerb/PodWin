@@ -1021,6 +1021,18 @@ function Assert-EarlierConfigurationsNotice([bool] $Visible) {
     }
 }
 
+# The status beside the "Agent connection" heading wraps below the heading when they don't fit side by side, so its whole text is
+# drawn at every text size. The NativeSmoke build publishes how that text was laid out (NativeSmokeTextLayoutProbe), and the
+# check requires it not to be trimmed.
+function Assert-AgentMcpBadgeWhole([string] $ExpectedText, [string] $Label) {
+    $badge = Wait-ForUi {
+        $element = By-Id 'AgentMcpBadge'
+        if ($element -and $element.Current.Name -ceq $ExpectedText -and
+            ([string] $element.Current.ItemStatus).StartsWith('NativeSmokeTextLayout;', [StringComparison]::Ordinal)) { $element }
+    } "$Label with its text layout"
+    Assert-NativeSmokeTextElementFits $badge $Label
+}
+
 function Assert-AgentSandboxMcpEnableJourney {
     $enableTrace = "$startupTrace,agent:mcp:enable"
     $disabledTrace = "$enableTrace,agent:mcp:disable"
@@ -1060,6 +1072,7 @@ function Assert-AgentSandboxMcpEnableJourney {
                 "AgentSandboxMcpStateFailed; Theme=$Theme; Expected=$expectedOff; State=Other")
             throw 'The per-launch MCP listener did not start Disabled.'
         }
+        Assert-AgentMcpBadgeWhole $expectedOff "$Theme Agent MCP off badge"
         $endpoint = By-Id 'AgentMcpEndpoint'
         if ($endpoint -and -not $endpoint.Current.IsOffscreen) {
             [Console]::Error.WriteLine(
@@ -1176,6 +1189,7 @@ function Assert-AgentSandboxMcpEnableJourney {
         throw 'Confirming listener enablement did not expose the exact synthetic serving state.'
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle 'synthetic MCP client configuration'
+    Assert-AgentMcpBadgeWhole $expectedOn 'Dark Agent MCP on badge'
     Assert-AgentConnectionActions $true
     Assert-EarlierConfigurationsNotice $true
     $disable = Wait-ForUi { $element = By-Id 'AgentMcpDisable'; if ($element -and $element.Current.IsEnabled) { $element } } `

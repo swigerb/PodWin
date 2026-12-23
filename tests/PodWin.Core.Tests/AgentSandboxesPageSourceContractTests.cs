@@ -24,39 +24,52 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal("{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}", (string?)infoBar.Attribute("IsOpen"));
     }
 
+    // The status beside the heading is never cut: it has no line limit and no ellipsis, and it wraps when the row it stands in
+    // is narrower than it is. (It used to be trimmed to one line, and it read "MCP..." next to a heading at large text.)
     [Fact]
-    public void McpBadgeKeepsOneLineAndExposesItsFullTextInATooltip()
+    public void McpBadgeNeverTrimsItsTextAndWrapsWhenTheRowIsNarrowerThanIt()
     {
         var page = Load();
         var badge = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
         (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
 
-        Assert.Equal("1", (string?)badge.Attribute("MaxLines"));
-        Assert.Equal("CharacterEllipsis", (string?)badge.Attribute("TextTrimming"));
-        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}",
-        (string?)badge.Attribute("ToolTipService.ToolTip"));
+        Assert.Equal("Wrap", (string?)badge.Attribute("TextWrapping"));
+        Assert.Null(badge.Attribute("MaxLines"));
+        Assert.Null(badge.Attribute("TextTrimming"));
+        Assert.Equal("{x:Bind ViewModel.McpBadgeText, Mode=OneWay}", (string?)badge.Attribute("Text"));
     }
 
+    // The heading and the status stand in one WrapRow, as the toolbars of the pages do: each keeps its natural width, and the
+    // status moves below the heading when the two don't fit side by side. No Grid column and no horizontal StackPanel decides
+    // how wide the status may be.
     [Fact]
-    public void McpBadgeUsesAStarColumnSoItsBorderCanTrimWithinAvailableWidth()
+    public void TheHeadingAndTheMcpStatusShareAWrapRowSoTheStatusWrapsBelowTheHeading()
     {
         var page = Load();
-        var heading = Assert.Single(page.Descendants(ui + "Grid"), element =>
+        var heading = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute(xaml + "Name") == "AgentConnectionHeading");
         var badgeContainer = Assert.Single(heading.Descendants(ui + "Border"), element =>
             (string?)element.Attribute(xaml + "Name") == "AgentMcpBadgeContainer");
         var badge = Assert.Single(badgeContainer.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpBadge");
 
-        Assert.Equal("Auto,*", (string?)heading.Attribute("ColumnDefinitions"));
-        Assert.Equal("1", (string?)badgeContainer.Attribute("Grid.Column"));
-        Assert.Equal("Left", (string?)badgeContainer.Attribute("HorizontalAlignment"));
+        Assert.Equal("WrapRow", heading.Name.LocalName);
+        Assert.Equal(
+            ["AgentSandboxesConnectionHeading", "AgentMcpBadgeContainer"],
+            heading.Elements().Select(child =>
+                (string?)child.Attribute(xaml + "Uid") ?? (string?)child.Attribute(xaml + "Name")));
+        Assert.Null(heading.Attribute("ColumnDefinitions"));
+        Assert.Null(badgeContainer.Attribute("Grid.Column"));
+        Assert.Null(badgeContainer.Attribute("Grid.Row"));
         Assert.DoesNotContain(
-            badge.Ancestors(ui + "StackPanel"),
-            ancestor => string.Equals(
-                (string?)ancestor.Attribute("Orientation"),
-                "Horizontal",
-                StringComparison.Ordinal));
+            badge.Ancestors().TakeWhile(ancestor => ancestor != heading),
+            ancestor => ancestor.Name.LocalName == "Grid" ||
+                string.Equals((string?)ancestor.Attribute("Orientation"), "Horizontal", StringComparison.Ordinal));
+        Assert.Equal("{StaticResource PodWinPillStyle}", (string?)badgeContainer.Attribute("Style"));
+        // The visual states of the card don't move the status: it is no longer in a Grid.
+        Assert.DoesNotContain(
+            page.Descendants(ui + "Setter"),
+            setter => ((string?)setter.Attribute("Target") ?? "").StartsWith("AgentMcpBadgeContainer.", StringComparison.Ordinal));
     }
 
     [Fact]
