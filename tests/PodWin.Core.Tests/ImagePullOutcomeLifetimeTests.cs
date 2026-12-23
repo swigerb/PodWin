@@ -280,18 +280,49 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.DoesNotContain("new PointerEventHandler(", page, StringComparison.Ordinal);
         Assert.DoesNotContain("new KeyEventHandler(", page, StringComparison.Ordinal);
         Assert.Contains("private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;", page, StringComparison.Ordinal);
-        // Where focus is when it would move says nothing about the person's choice: WinUI moves it by itself when the list
-        // closes with the focused row, and sometimes to the title bar. Only keys and clicks decide, and a dialog on screen.
+        // Where focus is when it would move says nothing by itself: WinUI moves it when the list closes with the focused
+        // row, to the title bar control or to nothing. Focus on something else outside the page does say it, for Narrator,
+        // Voice Access and a click inside a popup move focus without a key or a pointer press in the window. What WinUI
+        // parks is decided in one place, FocusRestorer, and the page has no rule of its own for it.
         Assert.DoesNotContain("FocusIsOutsideThePage", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("VisualTree.IsWithin", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("GetFocusedElement", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("TitleBar", page, StringComparison.Ordinal);
+        var elsewhere = page[page.IndexOf("    private bool FocusIsElsewhere() =>", StringComparison.Ordinal)..];
+        elsewhere = elsewhere[..(elsewhere.IndexOf(";\n", StringComparison.Ordinal) + 1)];
+        Assert.Equal(
+            "    private bool FocusIsElsewhere() =>\n" +
+            "        XamlRoot is { } root &&\n" +
+            "        FocusManager.GetFocusedElement(root) is { } focused &&\n" +
+            "        !FocusRestorer.IsParkedByWinUI(focused) &&\n" +
+            "        focused is DependencyObject element &&\n" +
+            "        !VisualTree.IsWithin(element, this);",
+            elsewhere);
         var delete = page[page.IndexOf("private async void Delete_Click(", StringComparison.Ordinal)..];
         delete = delete[..delete.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.True(delete.IndexOf("var before = interactions;", StringComparison.Ordinal) <
             delete.IndexOf("await pages.DeleteNetworkAsync(", StringComparison.Ordinal));
+        // Both are asked when focus would move, inside the callback that the bar runs as late work.
         Assert.Contains(
             "NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(\n" +
-            "                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root)));",
+            "                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));",
             delete, StringComparison.Ordinal);
+    }
+
+    // One rule says that WinUI parked focus: the title bar control itself, or nothing. A person's focus anywhere else is theirs.
+    [Fact]
+    public void OneRuleTellsFocusThatWinUIParkedFromFocusThatSomeoneChose()
+    {
+        var restorer = SourceTree.Read(Path.Combine("src", "PodWin.App", "FocusRestorer.cs")).ReplaceLineEndings("\n");
+        Assert.Contains("public static bool IsParkedByWinUI(object? focused) => focused is null or TitleBar;", restorer, StringComparison.Ordinal);
+        Assert.Contains("TryRestoreAfterDialogNow(target, root, IsParkedByWinUI, closing);", restorer, StringComparison.Ordinal);
+
+        // No second copy of the rule: no other code asks whether the focused element is the title bar control.
+        var copies = Directory.EnumerateFiles(Path.Combine(SourceTree.Root(), "src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains(@"\obj\", StringComparison.OrdinalIgnoreCase) &&
+                           !path.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase))
+            .Where(path => System.Text.RegularExpressions.Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bfocused\s+is\b[^;]*\bTitleBar\b"))
+            .Select(path => Path.GetFileName(path)!)
+            .ToArray();
+        Assert.Equal(["FocusRestorer.cs"], copies);
     }
 }
