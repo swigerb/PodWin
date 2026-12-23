@@ -354,8 +354,20 @@ function Assert-ImagePickerJourney {
         $next = By-Id 'ImagePickerPill_category_languages-tools'
         if ($next -and $next.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) { $next }
     } 'the Right arrow choosing the next pill'
+    Assert-FocusedId 'ImagePickerPill_category_languages-tools' 'the focus following the Right arrow to the next pill'
     Select-ImagePickerPill 'all'
     Wait-ImagePickerRows $allIds 'every starter again for the All pill'
+    # The pills are one tab stop, and the group has its name. Tab from the filter box reaches the chosen pill, and the next Tab
+    # goes past the other pills to the first row.
+    $pillGroup = Wait-ForUi { By-Id 'ImagePickerPills' } 'the group of category pills'
+    if ($pillGroup.Current.Name -cne (Get-ResourceValue 'ImagePickerPills.AutomationProperties.Name')) {
+        throw "The group of category pills is named '$($pillGroup.Current.Name)' instead of its resource text."
+    }
+    (By-Id 'ImagePickerFilter').SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId 'ImagePickerPill_all' 'Tab from the filter box reaching the chosen pill'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x09)
+    Assert-FocusedId 'ImagePickerRow_' 'the next Tab passing the other pills and reaching the first row' -Prefix
     Assert-ImagePickerNoDispatch $observeTrace 'the filter and the pills'
 
     $script:phase = 'choose with the keyboard and review'

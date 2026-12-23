@@ -172,8 +172,9 @@ texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumS
 ``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
 stay visible. An authorized owner records, for the Store build:
 
-* [ ] Tab reaches **From**, the filter box, the category buttons as one group, the first row,
-  and each pin button. The arrow keys, Home, and End move between the category buttons, and
+* [ ] Tab reaches **From**, the filter box, the category buttons as one group (once, on the chosen
+  button, and Narrator names the group **Starter categories**), the first row, and each pin
+  button. The arrow keys, Home, and End move between the category buttons, and
   Enter on a row chooses it and never starts the review.
 * [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
   row as tag, architectures, size, date, and whether it is chosen. Badges, architectures, and a

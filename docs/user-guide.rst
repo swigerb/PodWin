@@ -350,7 +350,9 @@ the dialog opens on **Safe starters**.
   image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
   Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
   its exact reference. Use the filter box and the category buttons to narrow the list. The
-  arrow keys move between the category buttons, and Enter on a row chooses it. A row can carry
+  category buttons are one group, named **Starter categories**: Tab reaches it once, on the
+  chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
+  chooses it. A row can carry
   a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
   terminal, and an image that needs your files or code can't run without them. Choosing a
   row only fills in the reference. **Review pull…** is still what starts the review.

@@ -1259,6 +1259,7 @@ public sealed class LocalizationTests
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["ItemsControl"] = ["AutomationProperties.Name"],
             ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
             ["ProgressBar"] = ["AutomationProperties.Name"],
             ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],

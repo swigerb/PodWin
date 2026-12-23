@@ -421,6 +421,28 @@ public sealed class ImagePickerWiringTests
         });
     }
 
+    // A name reaches a screen reader through an automation peer. A panel has none, so a name on a Grid, a StackPanel or a Border is
+    // not heard. A group is named on the list or the control that holds it.
+    [Fact]
+    public void NoNameIsGivenToAPanelThatHasNoAutomationPeer()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var resources = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\Strings\en-US\Resources.resw")).Root!.Elements("data")
+            .Select(data => (string)data.Attribute("name")!).ToHashSet(StringComparer.Ordinal);
+        string[] panels = ["Grid", "StackPanel", "Border", "Canvas", "RelativePanel", "WrapRow", "ItemsStackPanel"];
+
+        var named = dialog.Descendants()
+            .Where(element => panels.Contains(element.Name.LocalName))
+            .Where(element => element.Attribute("AutomationProperties.Name") is not null ||
+                (string?)element.Attribute(xaml + "Uid") is { } uid && resources.Contains($"{uid}.AutomationProperties.Name"))
+            .Select(element => $"{element.Name.LocalName} {(string?)element.Attribute("AutomationProperties.AutomationId")}")
+            .ToArray();
+
+        Assert.Empty(named);
+        // The group of pills is named: the name is in the resources, on the list.
+        Assert.Contains("ImagePickerPills.AutomationProperties.Name", resources);
+    }
+
     [Fact]
     public void TheDialogKeepsTheReviewLineAndTheButtonsOutsideTheScrollingAreaAndTheListInsideIt()
     {
@@ -456,6 +478,17 @@ public sealed class ImagePickerWiringTests
         Assert.Equal("{x:Bind PositionInSet, Mode=OneWay}", (string?)pill.Attribute("AutomationProperties.PositionInSet"));
         Assert.Equal("{x:Bind SizeOfSet, Mode=OneWay}", (string?)pill.Attribute("AutomationProperties.SizeOfSet"));
         Assert.Equal("Pill_Checked", (string?)pill.Attribute("Checked"));
+
+        // The pills are one tab stop: the list is entered once, on the chosen pill, and the arrow keys walk the rest. The list is the
+        // element with the group's name, because it has an automation peer, and the pills sit in it.
+        var pills = ById(dialog, "ImagePickerPills");
+        Assert.Equal("ItemsControl", pills.Name.LocalName);
+        Assert.Equal("ImagePickerPills", (string?)pills.Attribute(xaml + "Uid"));
+        Assert.Equal("Once", (string?)pills.Attribute("TabFocusNavigation"));
+        Assert.Equal("False", (string?)pills.Attribute("IsTabStop"));
+        Assert.Equal("{x:Bind IsSelected, Mode=OneWay}", (string?)pill.Attribute("IsTabStop"));
+        Assert.Contains(pills, pill.Ancestors());
+        Assert.Equal("Pills_PreviewKeyDown", (string?)pills.Attribute("PreviewKeyDown"));
         Assert.Equal("None", (string?)list.Attribute("SelectionMode"));
         Assert.Equal("True", (string?)list.Attribute("IsItemClickEnabled"));
         Assert.Equal("{x:Bind PinName, Mode=OneWay}", (string?)pin.Attribute("AutomationProperties.Name"));

@@ -140,29 +140,33 @@
                              AutomationProperties.AutomationId="ImagePickerFilter"
                              Text="{x:Bind Picker.Filter, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                              PreviewKeyDown="Filter_PreviewKeyDown" />
-                    <Grid x:Uid="ImagePickerPills" AutomationProperties.AutomationId="ImagePickerPills">
-                        <ItemsControl x:Name="PillList" ItemsSource="{x:Bind Picker.Pills}" IsTabStop="False"
-                                      PreviewKeyDown="Pills_PreviewKeyDown">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceCompact}"
-                                                      RowSpacing="{StaticResource PodWinSpaceCompact}" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="presentation:ImagePickerPill">
-                                    <RadioButton Style="{StaticResource PodWinPickerPillStyle}"
-                                                 GroupName="ImagePickerPills"
-                                                 Content="{x:Bind Label}" Tag="{x:Bind}"
-                                                 IsChecked="{x:Bind IsSelected, Mode=OneWay}"
-                                                 Checked="Pill_Checked"
-                                                 AutomationProperties.AutomationId="{x:Bind AutomationId}"
-                                                 AutomationProperties.PositionInSet="{x:Bind PositionInSet, Mode=OneWay}"
-                                                 AutomationProperties.SizeOfSet="{x:Bind SizeOfSet, Mode=OneWay}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Grid>
+                    <!-- The pills are one group: Tab reaches it once, on the chosen pill, and the arrow keys move inside it. The group has its
+                         name here, on the list, because the list has an automation peer and a Grid has none, so a name on a Grid is not
+                         heard. -->
+                    <ItemsControl x:Name="PillList" x:Uid="ImagePickerPills" ItemsSource="{x:Bind Picker.Pills}"
+                                  AutomationProperties.AutomationId="ImagePickerPills"
+                                  IsTabStop="False" TabFocusNavigation="Once"
+                                  PreviewKeyDown="Pills_PreviewKeyDown">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <controls:WrapRow ColumnSpacing="{StaticResource PodWinSpaceCompact}"
+                                                  RowSpacing="{StaticResource PodWinSpaceCompact}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="presentation:ImagePickerPill">
+                                <RadioButton Style="{StaticResource PodWinPickerPillStyle}"
+                                             GroupName="ImagePickerPills"
+                                             Content="{x:Bind Label}" Tag="{x:Bind}"
+                                             IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                             IsTabStop="{x:Bind IsSelected, Mode=OneWay}"
+                                             Checked="Pill_Checked"
+                                             AutomationProperties.AutomationId="{x:Bind AutomationId}"
+                                             AutomationProperties.PositionInSet="{x:Bind PositionInSet, Mode=OneWay}"
+                                             AutomationProperties.SizeOfSet="{x:Bind SizeOfSet, Mode=OneWay}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <!-- The notice is a bordered text, not an InfoBar: an InfoBar says its own words when it opens, and this dialog says
                          each event once, through its own announcement. -->
                     <Border x:Name="ListsNotice" Style="{StaticResource PodWinValueWellStyle}"
