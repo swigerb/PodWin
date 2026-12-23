@@ -56,9 +56,11 @@ internal sealed class InventoryRows
 
         var focused = FocusManager.GetFocusedElement(list.XamlRoot) as DependencyObject;
         var containers = panel.Children.OfType<ListViewItem>().ToArray();
-        var anchor = containers.FirstOrDefault(container => VisualTree.IsWithin(focused, container)) is { } withFocus
-            ? list.ItemFromContainer(withFocus)
-            : list.SelectedItem ?? (panel.FirstVisibleIndex > 0 ? list.Items[panel.FirstVisibleIndex] : null);
+        var withFocus = containers.FirstOrDefault(container => VisualTree.IsWithin(focused, container));
+        var anchorIndex = InventoryRowLayout.ScrollAnchor(
+            withFocus is null ? null : list.IndexFromContainer(withFocus), list.SelectedIndex,
+            panel.FirstVisibleIndex, panel.LastVisibleIndex);
+        var anchor = anchorIndex is { } index ? list.Items[index] : null;
         foreach (var container in containers)
         {
             if (list.ItemFromContainer(container) is not { } item)

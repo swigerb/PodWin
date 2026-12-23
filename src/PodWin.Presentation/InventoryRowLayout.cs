@@ -28,4 +28,20 @@ public static class InventoryRowLayout
         ArgumentNullException.ThrowIfNull(naturalWidths);
         return Math.Min(naturalWidths.DefaultIfEmpty(0).Max(), Math.Max(0, (rowWidth - spacing) / 2));
     }
+
+    /// <summary>
+    /// The row to bring back into view after a layout switch changed the row heights. It is the focused row, then the
+    /// selected row, then the first row on screen. A row that is off screen never holds the place, because the person
+    /// scrolled away from it.
+    /// </summary>
+    /// <returns>The index to scroll to, or null when the list is at its start and has nothing to bring back.</returns>
+    public static int? ScrollAnchor(int? focused, int? selected, int firstVisible, int lastVisible)
+    {
+        bool OnScreen(int? index) => index is { } value && value >= 0 && value >= firstVisible && value <= lastVisible;
+        if (OnScreen(focused))
+            return focused;
+        if (OnScreen(selected))
+            return selected;
+        return firstVisible > 0 ? firstVisible : null;
+    }
 }

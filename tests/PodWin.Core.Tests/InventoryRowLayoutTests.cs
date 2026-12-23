@@ -71,6 +71,33 @@ public sealed class InventoryRowLayoutTests
         Assert.Equal(0, InventoryRowLayout.LabelWidth([40], 5, 12));
     }
 
+    [Theory]
+    // A row with focus or a selection keeps the place while it is on screen, and the focused one comes first.
+    [InlineData(5, 7, 4, 9, 5)]
+    [InlineData(null, 7, 4, 9, 7)]
+    // A row that is off screen never does, because the person scrolled away from it. The first row on screen does.
+    [InlineData(2, 7, 4, 9, 7)]
+    [InlineData(2, 80, 4, 9, 4)]
+    [InlineData(null, 80, 4, 9, 4)]
+    [InlineData(null, null, 4, 9, 4)]
+    // At the start of the list there is nothing to bring back, and an empty list has no rows to find.
+    [InlineData(null, 80, 0, 5, null)]
+    [InlineData(null, null, 0, 5, null)]
+    [InlineData(-1, -1, -1, -1, null)]
+    public void ALayoutSwitchBringsBackOnlyARowThatIsOnScreen(
+        int? focused, int? selected, int firstVisible, int lastVisible, int? expected) =>
+        Assert.Equal(expected, InventoryRowLayout.ScrollAnchor(focused, selected, firstVisible, lastVisible));
+
+    [Fact]
+    public void TheRowsUseThatRuleWhenTheyChangeHeight()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\InventoryRows.cs").ReplaceLineEndings("\n");
+
+        Assert.Contains("InventoryRowLayout.ScrollAnchor(", code, StringComparison.Ordinal);
+        Assert.Contains("panel.FirstVisibleIndex, panel.LastVisibleIndex", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("list.SelectedItem ??", code, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void AnOpenRowStaysOpenOnlyWhileTheSameItemIsInTheList()
     {
