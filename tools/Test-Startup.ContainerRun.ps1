@@ -594,7 +594,12 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     # A box that does not keep the character can't be typed into, which leaves the checks of the form alone.
     $ctrlZValue = 'smoke' + [char] 0x1A + 'tail'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) $ctrlZValue
-    if ((Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq $ctrlZValue) {
+    # A box that was just replaced reads as nothing. That is not an answer, so wait for a value.
+    $kept = (Wait-ForUi {
+        $value = Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)
+        if ($null -ne $value) { [pscustomobject]@{ Value = $value } }
+    } 'the first environment value to be readable').Value
+    if ($kept -ceq $ctrlZValue) {
         $ctrlZ = Get-ResourceValue 'ContainerRunErrorEnvironmentValueControlZ'
         $ctrlZLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $ctrlZ
         Assert-ContainerRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1) $ctrlZ $ctrlZLine 'the environment value with Ctrl+Z'
