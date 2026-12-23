@@ -257,14 +257,18 @@ Unit tests pin what the Pull image dialog decides: which key does what in each p
 (``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
 (``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
 (``DialogBodyLayout.Fit``), where the short note about the chosen image goes
-(``DialogBodyLayout.PlaceNotice``), and that no lookup starts before the person allowed that registry.
+(``DialogBodyLayout.PlaceNotice``), where the first focus goes when the dialog opens
+(``DialogFirstFocus``), and that no lookup starts before the person allowed that registry.
 They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
 texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
 ``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
 stay visible. An authorized owner records, for the Store build:
 
+* [ ] The dialog opens with the focus in the filter box (in the reference box under **Type a
+  reference**), and Narrator says that box first, never **From**.
 * [ ] Tab reaches **From**, the filter box, the category buttons as one group (once, on the chosen
-  button, and Narrator names the group **Starter categories**), the first row, and each pin
+  button, and Narrator names the group **Starter categories**), **Start a new list** while the
+  notice about a damaged list shows, the first row, and each pin
   button. The arrow keys, Home, and End move between the category buttons, and
   Enter on a row chooses it and never starts the review.
 * [ ] Narrator reads a starter row as name, publisher, architectures, and reference, and a tag
