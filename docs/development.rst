@@ -1243,7 +1243,14 @@ needs a big file:
 * JSON: 1 MiB for one document, 8 MiB for all documents held in memory together, and
   32 levels;
 * gzip: a stream is stopped when it gave out more than 256 MiB and that is more than 200
-  times its input. A gzip file may unpack to at most 33 GiB.
+  times its input. A gzip file may unpack to at most 33 GiB. A stream may have 1,024
+  blocks of dynamic codes that give out nothing, and after that each further block has
+  to bring 1 KiB of output on average. Such a block costs the work for its code tables,
+  and without this rule a file of 16 GiB could keep a check busy for hours without giving
+  out a byte. With it, the blocks of a stream are at most one for each KiB that the output
+  limits allow, which is about 34 million and a few minutes of work. The code tables have
+  two levels, a root of ten bits and small tables for longer codes, so that a block of 31
+  bytes does not cost 32,768 entries.
 
 These limits keep the memory of a check below 64 MiB for any input. Until the check is
 over, at most 20 MiB stay: 4 MiB of records for 4,096 members, 8 MiB of names and link

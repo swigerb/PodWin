@@ -52,6 +52,18 @@ internal sealed record ImageArchiveLimits
     public int GzipRatio { get; init; } = 200;
 
     /// <summary>
+    /// The blocks of dynamic codes that a gzip stream may have before each further block has to bring output with it. Such a block
+    /// costs the work of building its tables, and it can be 12 bytes long and give out nothing.
+    /// </summary>
+    public int GzipDynamicBlockAllowance { get; init; } = 1024;
+
+    /// <summary>
+    /// The output that each dynamic block over <see cref="GzipDynamicBlockAllowance"/> has to bring on average. The stream is
+    /// stopped when it has given out less than this for each block over the allowance.
+    /// </summary>
+    public int GzipBytesPerDynamicBlock { get; init; } = 1024;
+
+    /// <summary>
     /// What a gzip file may unpack to: all layers, and a little more. The ratio alone would let a file of 16 GiB give out
     /// terabytes.
     /// </summary>

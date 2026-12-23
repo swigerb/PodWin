@@ -143,6 +143,20 @@ public sealed class ImageArchiveRefusalTests
     private static Func<TinyImage, TinyImage> GzipSecond(Func<byte[], byte[]> damage) =>
         _ => new() { StoreLayer = (index, unpacked) => index == 1 ? damage(TestArchive.Gzip(unpacked)) : TestArchive.Gzip(unpacked) };
 
+    // The same bytes in a gzip member that has blocks of dynamic codes without output in front of its last part, and after the
+    // first part of the output, which is stored.
+    private static byte[] WithEmptyDynamicBlocks(byte[] gzip, int blocks, int outputFirst = 0)
+    {
+        var content = TestArchive.Gunzip(gzip);
+        var bits = new DeflateBits();
+        if (outputFirst > 0)
+            DeflateBlocks.StoredBlocks(bits, content[..outputFirst], final: false);
+        for (var i = 0; i < blocks; i++)
+            DeflateBlocks.EmptyBlock(bits);
+        DeflateBlocks.StoredBlocks(bits, content[outputFirst..], final: true);
+        return DeflateBlocks.Member(bits.ToArray(), content);
+    }
+
     // Changes the index.json of an OCI layout. No hash covers it, so no other document changes.
     private static Action<ArchiveModel> EditIndex(Action<JsonObject> edit) => model =>
     {
@@ -251,6 +265,12 @@ public sealed class ImageArchiveRefusalTests
         new("gzip-unpacks-to-more-than-the-limit-for-a-file", ImageArchiveRefusal.UnpackedTooLarge, AppliesTo: Gzipped,
             Detail: Defect.AnyDetail,
             Limits: model => Lower(limits => limits with { MaxOuterBytes = model.ToTar().Length / 2 })),
+        new("gzip-has-more-dynamic-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
+            Detail: "blocks", Gzip: gzip => WithEmptyDynamicBlocks(gzip, blocks: 3),
+            Limits: _ => Lower(limits => limits with { GzipDynamicBlockAllowance = 2 })),
+        new("gzip-has-dynamic-blocks-that-bring-less-output-than-they-must", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
+            Detail: "blocks", Gzip: gzip => WithEmptyDynamicBlocks(gzip, blocks: 1_027, outputFirst: 4_000),
+            Limits: _ => Lower(limits => limits with { GzipBytesPerDynamicBlock = 4_000 })),
 
         // Names of members of the outer archive.
         Name("absolute-name", "/etc/passwd", ImageArchiveRefusal.UnsafeName),
@@ -477,6 +497,10 @@ public sealed class ImageArchiveRefusalTests
                 StoreLayer = (_, unpacked) => TestArchive.Gzip(unpacked)
             },
             Limits: _ => Lower(limits => limits with { GzipRatioFloorBytes = 100_000, GzipRatio = 20 })),
+        new("layer-gzip-has-more-dynamic-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged,
+            AppliesTo: GzipLayers, Layer: 2, Detail: "blocks",
+            Image: GzipSecond(gzip => WithEmptyDynamicBlocks(gzip, blocks: 3)),
+            Limits: _ => Lower(limits => limits with { GzipDynamicBlockAllowance = 2 })),
 
         // Names in the layout of Docker 25, where every file is a blob named by its hash.
         new("blob-folder-has-another-hash-algorithm", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs, Layer: 1,

@@ -6,7 +6,8 @@ namespace PodWin.Core.Archives;
 /// Reads one gzip member (RFC 1952) and gives out the bytes that it holds. It decodes the deflate data (RFC 1951) itself,
 /// so that it knows exactly where the data ends. Then it checks the CRC-32 and the length that the member ends with, and
 /// requires that nothing follows. A stream of a library does not tell how far it read ahead, and so cannot do that.
-/// It stops a stream that gives out more than the limits allow for its size. A damaged stream throws
+/// It stops a stream that gives out more than the limits allow for its size, and a stream of blocks of dynamic codes that give out
+/// next to nothing, which cost the work of their tables. A damaged stream throws
 /// <see cref="ImageArchiveRefusedException"/>, and the stream cannot be used after that.
 /// </summary>
 internal sealed class GzipDecoderStream : Stream
@@ -35,8 +36,8 @@ internal sealed class GzipDecoderStream : Stream
 
     private static readonly byte[] codeLengthOrder = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    private static readonly Table fixedLiteral = BuildFixedLiteral();
-    private static readonly Table fixedDistance = BuildFixedDistance();
+    private static readonly GzipHuffmanTable fixedLiteral = BuildFixedLiteral();
+    private static readonly GzipHuffmanTable fixedDistance = BuildFixedDistance();
 
     private readonly Stream source;
     private readonly ImageArchiveLimits limits;
@@ -60,11 +61,13 @@ internal sealed class GzipDecoderStream : Stream
     private State state = State.Header;
     private bool finalBlock;
     private int storedLeft;
-    private Table literal = fixedLiteral;
-    private Table distance = fixedDistance;
-    private readonly Table dynamicLiteral = new();
-    private readonly Table dynamicDistance = new();
-    private readonly Table codeLengths = new();
+    private long dynamicBlocks;
+    private int accountedEnd;
+    private GzipHuffmanTable literal = fixedLiteral;
+    private GzipHuffmanTable distance = fixedDistance;
+    private readonly GzipHuffmanTable dynamicLiteral = new();
+    private readonly GzipHuffmanTable dynamicDistance = new();
+    private readonly GzipHuffmanTable codeLengths = new();
 
     public GzipDecoderStream(Stream source, ImageArchiveLimits limits, CancellationToken token)
     {
@@ -206,7 +209,8 @@ internal sealed class GzipDecoderStream : Stream
             outputRead = windowSize;
         }
 
-        var start = outputEnd;
+        // Output from here on was decoded in this call, and is not yet in the checksum and the total.
+        accountedEnd = outputEnd;
         while (outputEnd <= outputSize - maxMatch && state is State.BlockHeader or State.Stored or State.Codes)
         {
             switch (state)
@@ -223,10 +227,11 @@ internal sealed class GzipDecoderStream : Stream
             }
         }
 
-        if (outputEnd > start)
+        if (outputEnd > accountedEnd)
         {
-            crc = Crc32.Update(crc, output.AsSpan(start, outputEnd - start));
-            totalOut += outputEnd - start;
+            crc = Crc32.Update(crc, output.AsSpan(accountedEnd, outputEnd - accountedEnd));
+            totalOut += outputEnd - accountedEnd;
+            accountedEnd = outputEnd;
             if (totalOut > limits.GzipRatioFloorBytes && totalOut > (long)limits.GzipRatio * (inputBase + inputPos))
                 throw new ImageArchiveRefusedException(ImageArchiveRefusal.ExpansionTooLarge, detail: ScanBudget.Digits(limits.GzipRatio));
         }
@@ -302,12 +307,24 @@ internal sealed class GzipDecoderStream : Stream
                 state = State.Codes;
                 break;
             case 2:
+                CountDynamicBlock();
                 ReadDynamicTables();
                 state = State.Codes;
                 break;
             default:
                 throw Damaged("data");
         }
+    }
+
+    // A block of dynamic codes costs the work of its tables, however little it gives out, and it can be 12 bytes. Without a bound
+    // a file could keep a check busy with blocks that give out nothing for as long as it lasts. So a stream may have an allowance
+    // of such blocks, and after that each block has to bring its share of the output that came before it.
+    private void CountDynamicBlock()
+    {
+        dynamicBlocks++;
+        var excess = dynamicBlocks - limits.GzipDynamicBlockAllowance;
+        if (excess > 0 && totalOut + (outputEnd - accountedEnd) < excess * limits.GzipBytesPerDynamicBlock)
+            throw Damaged("blocks");
     }
 
     private State EndOfBlock() => finalBlock ? State.Trailer : State.BlockHeader;
@@ -392,11 +409,11 @@ internal sealed class GzipDecoderStream : Stream
         distance = dynamicDistance;
     }
 
-    private int DecodeHeaderSymbol(Table table)
+    private int DecodeHeaderSymbol(GzipHuffmanTable table)
     {
         if (bitCount < 15)
             RefillBits();
-        var entry = table.Entries[(int)bits & table.Mask];
+        var entry = table.Lookup(bits);
         var length = entry & 15;
         if (length == 0 || length > bitCount)
             throw Damaged("data");
@@ -445,6 +462,8 @@ internal sealed class GzipDecoderStream : Stream
             }
 
             int entry = literalEntries[(int)bitBuffer & literalMask];
+            if (entry < 0)
+                entry = literalEntries[GzipHuffmanTable.After(entry, bitBuffer)];
             var length = entry & 15;
             if (length == 0 || length > count)
                 throw Damaged("data");
@@ -473,6 +492,8 @@ internal sealed class GzipDecoderStream : Stream
             count -= extra;
 
             entry = distanceEntries[(int)bitBuffer & distanceMask];
+            if (entry < 0)
+                entry = distanceEntries[GzipHuffmanTable.After(entry, bitBuffer)];
             length = entry & 15;
             if (length == 0 || length > count)
                 throw Damaged("data");
@@ -533,95 +554,25 @@ internal sealed class GzipDecoderStream : Stream
         return BinaryPrimitives.ReadUInt32LittleEndian(bytes);
     }
 
-    private static Table BuildFixedLiteral()
+    private static GzipHuffmanTable BuildFixedLiteral()
     {
         var lengths = new byte[288];
         lengths.AsSpan(0, 144).Fill(8);
         lengths.AsSpan(144, 112).Fill(9);
         lengths.AsSpan(256, 24).Fill(7);
         lengths.AsSpan(280, 8).Fill(8);
-        var table = new Table();
+        var table = new GzipHuffmanTable();
         table.Build(lengths, mustBeComplete: true);
         return table;
     }
 
     // Thirty-two codes of five bits. The last two never occur in data.
-    private static Table BuildFixedDistance()
+    private static GzipHuffmanTable BuildFixedDistance()
     {
         var lengths = new byte[32];
         lengths.AsSpan().Fill(5);
-        var table = new Table();
+        var table = new GzipHuffmanTable();
         table.Build(lengths, mustBeComplete: true);
         return table;
-    }
-
-    /// <summary>A canonical Huffman code as one lookup table. The index is the next bits of the input, lowest first.</summary>
-    private sealed class Table
-    {
-        public ushort[] Entries { get; } = new ushort[1 << 15];
-
-        public int Mask { get; private set; }
-
-        // An entry is the symbol and the length of its code in four bits. An entry of 0 is a code that does not exist.
-        public void Build(ReadOnlySpan<byte> lengths, bool mustBeComplete)
-        {
-            Span<int> count = stackalloc int[16];
-            foreach (var length in lengths)
-                count[length]++;
-            count[0] = 0;
-            var max = 15;
-            while (max > 0 && count[max] == 0)
-                max--;
-            if (max == 0)
-            {
-                // No code at all.
-                Mask = 0;
-                Entries[0] = 0;
-                return;
-            }
-
-            var left = 1;
-            for (var length = 1; length <= 15; length++)
-            {
-                left = (left << 1) - count[length];
-                if (left < 0)
-                    throw Damaged("data");
-            }
-            // A set of codes must be complete. Only one code of one bit may be alone, for a block with a single symbol.
-            if (left > 0 && (mustBeComplete || max != 1))
-                throw Damaged("data");
-
-            Span<int> next = stackalloc int[16];
-            var code = 0;
-            for (var length = 1; length <= max; length++)
-            {
-                code = (code + count[length - 1]) << 1;
-                next[length] = code;
-            }
-            var size = 1 << max;
-            Array.Clear(Entries, 0, size);
-            for (var symbol = 0; symbol < lengths.Length; symbol++)
-            {
-                var length = lengths[symbol];
-                if (length == 0)
-                    continue;
-                var reversed = Reverse(next[length]++, length);
-                var entry = (ushort)((symbol << 4) | length);
-                for (var index = reversed; index < size; index += 1 << length)
-                    Entries[index] = entry;
-            }
-            Mask = size - 1;
-        }
-
-        private static int Reverse(int code, int length)
-        {
-            var result = 0;
-            for (var i = 0; i < length; i++)
-            {
-                result = (result << 1) | (code & 1);
-                code >>= 1;
-            }
-            return result;
-        }
     }
 }
