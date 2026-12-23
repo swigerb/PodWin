@@ -185,11 +185,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         root.RemoveHandler(UIElement.KeyDownEvent, keyInput);
     }
 
-    // Focus that someone else put outside this page, such as in the title-bar search, is not this page's to take.
-    private bool FocusIsOutsideThePage() =>
-        XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
-        !VisualTree.IsWithin(focused, this);
-
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanStartDelete(row))
@@ -197,9 +192,12 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await Task.Yield();
         var before = interactions;
         await pages.DeleteNetworkAsync(row, XamlRoot);
-        // The person may have gone elsewhere while the delete ran. Focus stays where they put it.
+        // The person may have gone elsewhere while the delete ran, and focus stays where they put it. A key or a click in
+        // the window says so, and so does focus that is now outside this page. WinUI moves focus by itself when the list
+        // closes with the focused row, to the title bar control or to nothing, and that says nothing about what they want.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+            NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
+                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
     }
 
     private int createInFlight;
@@ -280,9 +278,10 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await (request.Action == NetworkAttachmentAction.Connect
             ? pages.ConnectNetworkAsync(request, xamlRoot)
             : pages.DisconnectNetworkAsync(request, xamlRoot));
-        // The person may have gone elsewhere while the change ran. Focus stays where they put it.
+        // The person may have gone elsewhere while the change ran. Focus stays where they put it, like after a delete.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+            NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
+                before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
     }
 
     private async void CreateNetwork_Click(object sender, RoutedEventArgs e)
@@ -304,7 +303,8 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var before = interactions;
             await pages.CreateNetworkAsync(form.Request, xamlRoot);
             if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-                NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+                NetworksOutcomeBar.FocusRefresh(() => OutcomeFocus.ShouldMoveToRefresh(
+                    before, interactions, XamlRoot is { } root && ContentDialogPresenter.IsShowing(root), FocusIsElsewhere()));
         }
         catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
         {
@@ -323,6 +323,15 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             if (ViewModel.Items.Contains(row, ReferenceEqualityComparer.Instance))
                 NetworksList.ScrollIntoView(row);
         });
+
+    // Narrator and Voice Access move focus, and a click inside a popup does too, and none of them raises a key or a click
+    // in the window. Focus on nothing, or on the title bar control, is WinUI's doing (FocusRestorer.IsParkedByWinUI).
+    private bool FocusIsElsewhere() =>
+        XamlRoot is { } root &&
+        FocusManager.GetFocusedElement(root) is { } focused &&
+        !FocusRestorer.IsParkedByWinUI(focused) &&
+        focused is DependencyObject element &&
+        !VisualTree.IsWithin(element, this);
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();
 

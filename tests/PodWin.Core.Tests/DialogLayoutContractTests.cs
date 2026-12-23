@@ -117,6 +117,7 @@ public sealed class DialogLayoutContractTests
     [InlineData("CommandPaletteDialog")]
     [InlineData("UserGuideDialog")]
     [InlineData("ContainerRunDialog")]
+    [InlineData("ImagePullDialog")]
     [InlineData("ContainerDetailsDialog")]
     [InlineData("ImageDetailsDialog")]
     [InlineData("VolumeDetailsDialog")]

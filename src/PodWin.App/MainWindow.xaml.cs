@@ -71,6 +71,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IRunUiThread runUi;
     private readonly IImageArchivePicker? imageArchivePicker;
     private readonly IImageLoadStaging? imageLoadStaging;
+    private readonly RunFormServices runFormServices;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -90,7 +91,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
-        IPortLinkLauncher portLinkLauncher
+        IPortLinkLauncher portLinkLauncher,
+        RunFormServices runFormServices
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -106,6 +108,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         )
     {
         this.imageLoadStaging = imageLoadStaging;
+        this.runFormServices = runFormServices;
 #if PODWIN_UI_SMOKE
         this.imageArchivePicker = imageArchivePicker;
 #else
@@ -456,6 +459,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Closed += (_, _) =>
         {
             closing = true;
+            AppShutdown.Begin();
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
 #if PODWIN_UI_SMOKE
@@ -538,6 +542,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     async Task IWindowCloseHost.BeginTeardownAsync()
     {
         closing = true;
+        AppShutdown.Begin();
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)
@@ -1350,7 +1355,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
         var context = ContainerCapabilityContext();
 #endif
-        return new(strings, row.Image, target, context, isAvailable, reason);
+        // The form chooses a volume from the list that this window has read, and the window owns the folder picker.
+        var form = runFormServices with
+        {
+            CurrentVolumeNames = () => viewModel.Volumes.CurrentVolumeNames(target),
+#if !PODWIN_UI_SMOKE
+            FolderPicker = new WindowRunFolderPicker(() => AppWindow.Id)
+#endif
+        };
+        return new(strings, row.Image, target, context, isAvailable, reason, form);
     }
 
     private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
@@ -2333,6 +2346,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }, token);
         ClearConnection();
         closing = true;
+        AppShutdown.Begin();
         UpdateControls();
         await CapturePlacementAsync();
         lifetime.Cancel();

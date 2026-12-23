@@ -41,7 +41,7 @@ public sealed class ImagesVerticalBudgetTests
     }
 
     // The usual split, with no result open: at 1200x800 and 200% text the page is 465 high, the controls get 279 and one
-    // stacked row stays whole below them. An open result takes more (see AnOpenResultTakesWhatItNeedsAndTheListKeepsARow).
+    // stacked row stays whole below them. An open result takes more (see AnOpenResultTakesWhatItNeedsAndTheListKeepsAtLeastHalfARow).
     [Fact]
     public void StackedRowsLeaveRoomForPullImageAndItsResult()
     {
@@ -120,19 +120,19 @@ public sealed class ImagesVerticalBudgetTests
 
     // Measured at 200% text in the VM. The page is 465 DIP high at 1200 x 800 and 312 at 900 x 640. The button row
     // is 46.5 high, a gap of 12 follows it, and a result is 96 plus 33.2 for each line of its text: the completed pull
-    // has 2 lines, the canceled one 4 and the failed one 5 at the width of 1200 x 800.
+    // has 2 lines, the canceled one 4 and the failed one 5 at the width of 1200 x 800. The rule is on ImagesVerticalBudget.
     [Theory]
     // 1200 x 800: the failed pull is the tallest result and fits with its buttons. The completed one fits inside the
     // usual split, which stays.
     [InlineData(465, 222, 162.4, 279, ResultFit.ButtonsAndResult)]
     [InlineData(465, 286.9, 228.8, 286.9, ResultFit.ButtonsAndResult)]
     [InlineData(465, 320.5, 262, 320.5, ResultFit.ButtonsAndResult)]
-    // 900 x 640: the buttons no longer fit with the result and one row, so the whole result comes first.
+    // 900 x 640: the buttons no longer fit with the result and one row, so the whole result with its own action wins.
     [InlineData(312, 222, 162.4, 162.4, ResultFit.ResultOnly)]
     [InlineData(312, 254.1, 195.6, 195.6, ResultFit.ResultOnly)]
     // A result that doesn't fit beside half a row is cut off: its text starts at the top and the page scrolls to the rest.
     [InlineData(312, 320.5, 262, 256, ResultFit.ResultCutOff)]
-    public void AnOpenResultTakesWhatItNeedsAndTheListKeepsARow(
+    public void AnOpenResultTakesWhatItNeedsAndTheListKeepsAtLeastHalfARow(
         double host, double withButtons, double alone, double expectedCap, ResultFit expectedFit)
     {
         var space = new ResultSpace(withButtons, alone);

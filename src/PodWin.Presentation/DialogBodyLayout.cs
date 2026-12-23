@@ -47,4 +47,56 @@ public static class DialogBodyLayout
         return (Math.Min(min, max), max);
     }
 
+    /// <summary>
+    /// The body of a dialog that has a bound of its own, inside a window and inside the template of a content dialog. It is never
+    /// taller than the window leaves room for, than its own bound, or than what the template leaves after its title and buttons.
+    /// A dialog that keeps its height while a list changes gets that height as its least too, so it does not jump.
+    /// </summary>
+    public static (double Min, double Max) Fit(
+        double rootHeight, double textScaleFactor, double allowance, double templateMaxHeight, bool keepsHeight)
+    {
+        var (_, bounds) = Bounds(rootHeight, textScaleFactor);
+        var max = Math.Max(0, Math.Min(Math.Min(bounds, allowance), templateMaxHeight - ChromeAllowance(textScaleFactor)));
+        return (keepsHeight ? max : 0, max);
+    }
+
+    /// <summary>
+    /// Where the Pull image dialog shows the one short note about the chosen image. The line above the buttons never scrolls, so what
+    /// it holds takes room from the list. The note stays in the line while the list keeps at least one whole row (a tag row is about
+    /// 113 DIP at 200% text). When it would not, the note moves to the top of the scrolling area: the reference and both
+    /// buttons stay where they are.
+    /// </summary>
+    /// <remarks>
+    /// The note is laid out in two places that are a few DIP different in width, and it is measured in the place where it is, so it
+    /// can take one line more or less in the other. The note therefore goes back to the line only when the list would keep one whole
+    /// row and room for the note once more. That is more than the difference can be (a line fewer than the note has), so a note that
+    /// has moved never moves back at once, and the dialog does not jump between the two.
+    /// </remarks>
+    /// <param name="current">Where the note is now.</param>
+    /// <param name="viewport">The height of the scrolling area now, with the note where <paramref name="current"/> says.</param>
+    /// <param name="noticeSpace">What the note takes in the line, its height and the gap above it, or 0 while it has no height.</param>
+    /// <param name="wholeRow">The height of one whole row of the list in view, or 0 while the dialog shows no list. The note then stays where it is.</param>
+    public static NoticePlace PlaceNotice(NoticePlace current, double viewport, double noticeSpace, double wholeRow)
+    {
+        if (!double.IsFinite(viewport) || !double.IsFinite(noticeSpace) || !double.IsFinite(wholeRow))
+            return current;
+        // With no list to keep room for, or a note that has no height yet (it is not shown, or not laid out), the note stays where it
+        // is. A list that empties for a moment, for example under a filter that matches nothing, must not move it into the line, and
+        // the next key must not have to move it back.
+        if (wholeRow <= 0 || noticeSpace <= 0)
+            return current;
+        if (current == NoticePlace.LineAboveTheButtons)
+            return viewport >= wholeRow ? NoticePlace.LineAboveTheButtons : NoticePlace.TopOfTheList;
+        return viewport - noticeSpace >= wholeRow + noticeSpace ? NoticePlace.LineAboveTheButtons : NoticePlace.TopOfTheList;
+    }
+}
+
+/// <summary>Where the Pull image dialog shows the one short note about the chosen image. See <see cref="DialogBodyLayout.PlaceNotice"/>.</summary>
+public enum NoticePlace
+{
+    /// <summary>In the line above the buttons, under the reference.</summary>
+    LineAboveTheButtons,
+
+    /// <summary>At the top of the scrolling area, so the line holds only the reference.</summary>
+    TopOfTheList
 }

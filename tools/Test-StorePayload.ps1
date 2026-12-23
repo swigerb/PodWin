@@ -103,7 +103,7 @@ try {
     $aliasExtensions = @($application.SelectNodes(
         "*[local-name()='Extensions']/*[local-name()='Extension'][@Category='windows.appExecutionAlias']"))
     if ($aliasExtensions.Count -ne 1) {
-        throw "Store manifest must declare exactly one MCP app execution alias; found $($aliasExtensions.Count)."
+        throw "Store manifest must declare exactly one MCP app execution alias; found $($aliasExtensions.Count). MakeAppx accepts one windows.appExecutionAlias extension per application, so the shell broker is a mode of the MCP program and has no alias of its own."
     }
     $aliasExtension = $aliasExtensions[0]
     if ($aliasExtension.GetAttribute('Executable') -cne 'PodWin.McpServer.exe' -or
@@ -136,7 +136,12 @@ try {
     $appRuntimeVersion = Get-BundledDotNetRuntimeVersion `
         -Bytes (Read-EntryBytes 'PodWin.runtimeconfig.json') -Label 'Store App'
     $null = Read-EntryBytes 'PodWin.McpServer.exe'
-    $null = Read-EntryBytes 'PodWin.McpServer.dll'
+    # The shell broker is a mode of this program, started by Windows Terminal through the one alias. Without it
+    # the packaged Open shell action could not work.
+    $sidecarBytes = Read-EntryBytes 'PodWin.McpServer.dll'
+    if (-not [Text.Encoding]::UTF8.GetString($sidecarBytes).Contains('ShellBrokerHost')) {
+        throw 'Store MCP sidecar lacks the shell broker mode that Windows Terminal starts through its alias.'
+    }
     $sidecarDepsBytes = Read-EntryBytes 'PodWin.McpServer.deps.json'
     $sidecarRuntimeVersion = Get-BundledDotNetRuntimeVersion `
         -Bytes (Read-EntryBytes 'PodWin.McpServer.runtimeconfig.json') -Label 'Store MCP sidecar'
@@ -164,6 +169,13 @@ try {
     foreach ($entry in $zip.Entries) {
         $name = $entry.FullName.Replace('/', '\')
         if ($name -notmatch '[\\]') { $null = $packageRootFiles.Add($name) }
+    }
+    # The package carries exactly two PodWin programs: the App and the MCP sidecar. A separate shell broker
+    # program could not be started, because it would need a second alias.
+    foreach ($program in @($packageRootFiles | Where-Object { $_ -match '^PodWin(\..+)?\.exe$' })) {
+        if ($program -cnotin 'PodWin.exe', 'PodWin.McpServer.exe') {
+            throw "Unexpected PodWin program in Store payload: $program"
+        }
     }
     foreach ($dependencyFile in $dependencyFiles) {
         if (-not $packageRootFiles.Contains($dependencyFile)) {

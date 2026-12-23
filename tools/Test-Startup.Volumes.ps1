@@ -28,6 +28,60 @@
     Write-Host "PASS: $Theme Volume details header and all structured/redacted cards fit the dialog."
 }
 
+# The Options, Labels and Status data cards list their rows in an ItemsRepeater, which realizes a row only near the visible
+# part of the dialog's scroll viewer, and UI Automation has no element for a row that is not realized. At 900 x 640 and at
+# large text a card below the visible part has no row until a person scrolls to it. So the harness reads down the dialog
+# as a person does: to the heading of the card first, which is always there, and then to its row.
+function Get-VolumeDetailsCards {
+    @(
+        [pscustomobject]@{ Heading = 'VolumeDetailsOptions'; Value = 'VolumeDetailsOptionsValue_0'
+            Secret = 'synthetic-volume-option-secret'; What = 'volume options' }
+        [pscustomobject]@{ Heading = 'VolumeDetailsLabels'; Value = 'VolumeDetailsLabelsValue_0'
+            Secret = 'synthetic-volume-label-secret'; What = 'volume labels' }
+        [pscustomobject]@{ Heading = 'VolumeDetailsInspectStatus'; Value = 'VolumeDetailsInspectStatusValue_0'
+            Secret = 'synthetic-volume-status-secret'; What = 'volume status data' }
+    )
+}
+
+# What scrolls the details of a volume, or nothing when they fit the dialog.
+function Get-VolumeDetailsScroll {
+    $status = Wait-ForUi { By-Id 'VolumeDetailsStatus' } 'the volume details status line'
+    $viewer = @((Get-ViewportChain $status { By-Id 'VolumeDetailsStatus' } 'the volume details status line').Viewers) |
+        Select-Object -First 1
+    $scroll = $null
+    if ($viewer -and $viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $scroll) -and
+        $scroll.Current.VerticallyScrollable) { $scroll }
+}
+
+# Reads down the details from the top, a page at a time, until some of the element is on screen, and then puts all of it
+# in view. UI Automation has no rectangle for an element that is off screen, so there is no direction to scroll to
+# until a part of it shows.
+function Show-VolumeDetailsElement([string] $Id, [string] $Description) {
+    $scroll = Get-VolumeDetailsScroll
+    if ($scroll) {
+        $scroll.SetScrollPercent([System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+        $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
+        while ([DateTime]::UtcNow -lt $deadline) {
+            Start-Sleep -Milliseconds 100
+            $element = By-Id $Id
+            if ($element -and -not $element.Current.IsOffscreen) { break }
+            if ($scroll.Current.VerticalScrollPercent -ge 99) { break }
+            $scroll.ScrollVertical([System.Windows.Automation.ScrollAmount]::LargeIncrement)
+        }
+    }
+    Wait-InViewport { By-Id $Id } $Description -PreserveFocus
+}
+
+function Show-VolumeDetailsValue([string] $HeadingId, [string] $ValueId, [string] $Description) {
+    $null = Show-VolumeDetailsElement $HeadingId "the $Description card"
+    Wait-InViewport { By-Id $ValueId } $Description -PreserveFocus
+}
+
+# The overview is the first card, and its rows are there only while it is in view.
+function Show-VolumeDetailsOverview {
+    Show-VolumeDetailsElement 'VolumeDetailsOverviewValue_Mountpoint' 'the structured volume mountpoint'
+}
+
 function Assert-VolumesJourney {
     Initialize-KeyboardInput
     Initialize-PointerInput
@@ -456,25 +510,8 @@ function Assert-VolumesJourney {
         Save-DetailsScreenshot 'volumes-pseudo-locale-details'
         Write-Host 'PASS: pseudo-locale Volume details header/badge fit and Close is visible.'
     }
-    $null = Wait-InViewport { By-Id 'VolumeDetailsOptions' } 'volume options card'
-    $optionsId = 'VolumeDetailsOptionsValue_0'
-    $null = Wait-InViewport { By-Id $optionsId } 'redacted volume options'
-    $null = Wait-InViewport { By-Id 'VolumeDetailsLabels' } 'volume labels card' -PreserveFocus
-    $labelsId = 'VolumeDetailsLabelsValue_0'
-    $null = Wait-InViewport { By-Id $labelsId } 'redacted volume labels' -PreserveFocus
-    $null = Wait-InViewport {
-        By-Id 'VolumeDetailsInspectStatus'
-    } 'volume status card' -PreserveFocus
-    $statusId = 'VolumeDetailsInspectStatusValue_0'
-    $null = Wait-InViewport { By-Id $statusId } 'redacted volume status data' -PreserveFocus
     $redactedValue = Get-ExpectedUiText (Get-ResourceValue 'SensitiveValueRedacted')
-    foreach ($elementId in @($optionsId, $labelsId, $statusId)) {
-        $null = Wait-InViewport { By-Id $elementId } "redacted volume $elementId" -PreserveFocus
-        $text = & $readVolumeValueById $elementId
-        if (-not $text.Contains($redactedValue)) { throw "Volume details did not redact '$elementId'." }
-        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$elementId'." }
-    }
-    $mountpoint = Wait-ForUi { By-Id 'VolumeDetailsOverviewValue_Mountpoint' } 'structured volume mountpoint'
+    $null = Show-VolumeDetailsOverview
     if ((& $readVolumeValueById 'VolumeDetailsOverviewValue_Mountpoint') -cne
         '/synthetic/volumes/smoke-volume') {
         throw 'Volume details did not expose the structured mountpoint value.'
@@ -483,18 +520,30 @@ function Assert-VolumesJourney {
     $inspectTrace += ',copy:volume-mountpoint'
     if (By-Name 'synthetic-list-secret') { throw 'The volume list label secret leaked in the details dialog.' }
     Assert-Calls 3 $inspectTrace
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "redacted $($card.What)"
+        $text = & $readVolumeValueById $card.Value
+        if (-not $text.Contains($redactedValue)) { throw "Volume details did not redact '$($card.Value)'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Volume details leaked '$($card.Value)'." }
+    }
     Assert-H2cVolumeDetailsLayout 'Dark'
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
-    $null = Wait-ForUi {
-        (& $readVolumeValueById 'VolumeDetailsOptionsValue_0').
-            Contains('synthetic-volume-option-secret') -and
-        (& $readVolumeValueById 'VolumeDetailsLabelsValue_0').
-            Contains('synthetic-volume-label-secret') -and
-        (& $readVolumeValueById 'VolumeDetailsInspectStatusValue_0').
-            Contains('synthetic-volume-status-secret')
-    } 'explicitly revealed volume values'
+    # Reveal is disabled by the press, and the page puts focus on the Options heading. That is checked first, before
+    # anything scrolls or reads: the looks below page through the dialog for seconds, and a check that waited behind them
+    # found focus on Delete (-Volumes at 100% text).
+    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "revealed $($card.What)"
+        $null = Wait-ForUi {
+            (& $readVolumeValueById $card.Value).Contains($card.Secret)
+        } "explicitly revealed $($card.What)"
+    }
+    # The looks scroll the dialog. Where the focus is after them is measured only, so that a run says whether they moved it.
+    $focusAfterLooks = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+    Write-Host ('MEASURED: after the looks at the revealed values the focus is on [{0}].' -f
+        (Format-FocusedElementFailureDetails $focusAfterLooks))
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'
         if ($button -and -not $button.Current.IsEnabled -and
@@ -507,7 +556,6 @@ function Assert-VolumesJourney {
         Get-ExpectedUiText (Get-ResourceValue 'VolumeDetailsRevealed'))) {
         throw 'Volume details status did not reflect the revealed state.'
     }
-    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
@@ -521,13 +569,11 @@ function Assert-VolumesJourney {
     Invoke-Button 'VolumesRowDetails_' -Prefix
     $reopenedInspectTrace = "$inspectTrace,gate:Inspect,info,volume-inspect"
     $null = Wait-ForUi { By-Id 'VolumeDetailsHeaderName' } 'reopened volume details'
-    foreach ($elementId in @(
-        'VolumeDetailsOptionsValue_0',
-        'VolumeDetailsLabelsValue_0',
-        'VolumeDetailsInspectStatusValue_0')) {
-        $text = Read-ElementText (Wait-ForUi { By-Id $elementId } "redacted reopened volume $elementId")
-        if (-not $text.Contains($redactedValue)) { throw "Reopened volume details did not redact '$elementId'." }
-        if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$elementId'." }
+    foreach ($card in Get-VolumeDetailsCards) {
+        $null = Show-VolumeDetailsValue $card.Heading $card.Value "redacted reopened $($card.What)"
+        $text = & $readVolumeValueById $card.Value
+        if (-not $text.Contains($redactedValue)) { throw "Reopened volume details did not redact '$($card.Value)'." }
+        if ($text.Contains('synthetic-volume-')) { throw "Reopened volume details leaked '$($card.Value)'." }
     }
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'

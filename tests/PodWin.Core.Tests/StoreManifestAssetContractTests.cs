@@ -201,6 +201,22 @@ public sealed class StoreManifestAssetContractTests
             (string?)Assert.Single(extension.Descendants(desktop + "ExecutionAlias")).Attribute("Alias"));
     }
 
+    // MakeAppx refuses a second windows.appExecutionAlias extension on one application ("error 80080204 ... must only be
+    // declared once"), so the shell broker of #338 is a mode of the MCP program and has no alias or program of its own.
+    [Fact]
+    public void ManifestDeclaresOneAppExecutionAliasExtensionInTotal() =>
+        Assert.Single(Manifest().Descendants(), element => (string?)element.Attribute("Category") == "windows.appExecutionAlias");
+
+    [Fact]
+    public void ManifestDeclaresOneExecutionAliasInTotal() =>
+        Assert.Single(Manifest().Descendants(desktop + "ExecutionAlias"));
+
+    [Fact]
+    public void ManifestNamesNoSeparateShellBroker() =>
+        Assert.DoesNotContain(
+            Manifest().DescendantsAndSelf().Attributes(),
+            attribute => attribute.Value.Contains("ShellBroker", StringComparison.OrdinalIgnoreCase));
+
     private static XElement MainApplication(XElement package) =>
         package.Descendants(foundation + "Application").Single(application =>
             (string?)application.Attribute("Id") == "App");

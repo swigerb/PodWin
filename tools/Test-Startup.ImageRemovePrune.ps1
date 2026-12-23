@@ -139,4 +139,6 @@ function Assert-ImagePruneJourney {
     Assert-Calls 7 $prunedTrace
     Write-Host "PASS: image prune showed the exact preview; Cancel made zero mutations; consent recorded exactly one; $prunedTrace"
     Write-Host 'PASS: empty image prune preview showed Nothing to remove without another mutation.'
+    # The scenario ends with that result shown again, so that the close comes while its reveal runs.
+    Show-ResultAgainBeforeTheClose 'ImagesOutcome' { Invoke-Button 'ImagesPruneButton' } 'empty unused-image preview'
 }

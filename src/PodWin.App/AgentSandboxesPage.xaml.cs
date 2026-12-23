@@ -103,12 +103,27 @@ public sealed partial class AgentSandboxesPage : Page
             opener.Focus(FocusState.Programmatic);
     }
 
-    private void CopyConfig_Click(object sender, RoutedEventArgs e)
+    private void CopyJson_Click(object sender, RoutedEventArgs e) => CopyClientConfiguration(McpClientFormat.Json);
+
+    private void CopyRaw_Click(object sender, RoutedEventArgs e) => CopyClientConfiguration(McpClientFormat.RawCommand);
+
+    private void CopyForGitHubCopilot_Click(object sender, RoutedEventArgs e) =>
+        CopyClientConfiguration(McpClientFormat.GitHubCopilot);
+
+    private void CopyForVisualStudioCode_Click(object sender, RoutedEventArgs e) =>
+        CopyClientConfiguration(McpClientFormat.VisualStudioCode);
+
+    private void CopyForClaudeDesktop_Click(object sender, RoutedEventArgs e) =>
+        CopyClientConfiguration(McpClientFormat.ClaudeDesktop);
+
+    private void CopyClientConfiguration(McpClientFormat format)
     {
-        var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => ViewModel.ClientConfiguration,
-            ClipboardWriteOptions.Private);
-        CopyConfigStatus.Text = pages.Strings.GetString(copied
-            ? "AgentSandboxesCopyConfigCopied" : "AgentSandboxesCopyConfigFailed");
+#if PODWIN_UI_SMOKE
+        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance);
+        AutomationProperties.SetItemStatus(CopyConfigStatus, NativeSmokeRuntime.Instance.ConfigurationClipboardText);
+#else
+        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance);
+#endif
         CopyConfigStatus.Visibility = Visibility.Visible;
     }
 

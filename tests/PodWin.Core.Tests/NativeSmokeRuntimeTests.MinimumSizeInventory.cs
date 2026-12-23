@@ -1333,9 +1333,16 @@ public sealed partial class NativeSmokeRuntimeTests
             function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
                 $script:log.Add('in-view:' + $script:state.Bounds.Width)
             }
-            function Assert-OperationOutcome([string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
-                $script:log.Add("outcome:$($script:state.Bounds.Width)x$($script:state.Bounds.Height):$Label")
+            $script:mode = 'Whole'
+            $script:buttonsFail = $false
+            function Get-OutcomeFramingNow($Framing) { if ($Framing) { $script:mode } else { 'Legacy' } }
+            function Assert-OperationOutcome([string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh, $Framing = $null) {
+                $script:log.Add("outcome:$($script:state.Bounds.Width)x$($script:state.Bounds.Height):$Label$(if ($Framing) { ':framed' })")
                 if ($script:outcomeFails) { throw 'The result is cut off.' }
+            }
+            function Assert-OutcomeButtonsReachable($Framing, [string] $Label) {
+                $script:log.Add("buttons:$Label")
+                if ($script:buttonsFail) { throw 'The button is out of reach.' }
             }
             $transform = [pscustomobject]@{ Current = [pscustomobject]@{ CanResize = $true } }
             $transform | Add-Member ScriptMethod Resize {
@@ -1350,14 +1357,22 @@ public sealed partial class NativeSmokeRuntimeTests
             $window | Add-Member ScriptMethod GetCurrentPattern { param($Pattern) $transform }
             $window | Add-Member ScriptMethod FindAll { param($Scope, $Condition) @() }
 
-            function Try-Check([double] $Width, [double] $Height, [switch] $Maximized, [switch] $OutcomeFails, [switch] $CannotShrink) {
+            function Try-Check([double] $Width, [double] $Height, [switch] $Maximized, [switch] $OutcomeFails, [switch] $CannotShrink,
+                [string] $Mode = '', [switch] $ButtonsFail) {
                 $script:log.Clear()
                 $script:state.Bounds = [System.Windows.Rect]::new(0, 0, $Width, $Height)
                 $script:state.Shrinks = -not $CannotShrink
                 $script:outcomeFails = $OutcomeFails.IsPresent
+                $script:buttonsFail = $ButtonsFail.IsPresent
                 $script:Maximize = $Maximized.IsPresent
                 $failure = ''
-                try { Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' 'T' 'M' 'volume Delete' }
+                try {
+                    if ($Mode) {
+                        $script:mode = $Mode
+                        Assert-OperationOutcomeAtMinimumSize 'ImagesOutcome' 'Warning' 'T' 'M' 'pull' ([pscustomobject]@{ ButtonIds = @('ImagesPullOpenButton') })
+                    }
+                    else { Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' 'T' 'M' 'volume Delete' }
+                }
                 catch { $failure = $_.Exception.Message }
                 [pscustomobject]@{
                     Error = $failure
@@ -1371,6 +1386,10 @@ public sealed partial class NativeSmokeRuntimeTests
                 Maximized = Try-Check 1920 1080 -Maximized
                 OutcomeFails = Try-Check 1280 800 -OutcomeFails
                 CannotShrink = Try-Check 1280 800 -CannotShrink
+                Whole = Try-Check 1280 800 -Mode 'Whole'
+                First = Try-Check 1280 800 -Mode 'First'
+                FirstAlreadySmallest = Try-Check 900 640 -Mode 'First'
+                ButtonsOutOfReach = Try-Check 1280 800 -Mode 'Whole' -ButtonsFail
             } | ConvertTo-Json -Depth 5 -Compress
             """);
 
@@ -1400,5 +1419,23 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("needs a 900 x 640 window", Error("CannotShrink"), StringComparison.Ordinal);
         Assert.DoesNotContain(Log("CannotShrink"), entry => entry.StartsWith("outcome:", StringComparison.Ordinal));
         Assert.Equal("1280x800", Final("CannotShrink"));
+
+        // With a framing the result is checked in the mode that the smallest window asks for (the rule is on
+        // ImagesVerticalBudget): the whole result is scrolled into view as a person does after the window shrank, and the
+        // buttons that made it have to be reachable. A result that the page can't show whole is read from the top, so
+        // nothing is scrolled to. The window comes back in every case.
+        Assert.Equal("", Error("Whole"));
+        Assert.Equal(
+            ["resize:1 x 1", "in-view:900", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:1280 x 800"],
+            Log("Whole"));
+        Assert.Equal(
+            ["resize:1 x 1", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:1280 x 800"],
+            Log("First"));
+        Assert.Equal(
+            ["resize:1 x 1", "outcome:900x640:pull at 900 x 640:framed", "buttons:pull at 900 x 640", "resize:900 x 640"],
+            Log("FirstAlreadySmallest"));
+        Assert.Equal("The button is out of reach.", Error("ButtonsOutOfReach"));
+        Assert.Equal("resize:1280 x 800", Log("ButtonsOutOfReach")[^1]);
+        Assert.Equal("1280x800", Final("ButtonsOutOfReach"));
     }
 }

@@ -2141,7 +2141,7 @@
     <value>5</value>
   </data>
   <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Arrête maintenant le conteneur de ce bac à sable, sans deuxième boîte de dialogue. Le stockage est conservé.</value>
+    <value>Arrête immédiatement. Conserve les données. PodWin ne vous demande pas de confirmer.</value>
   </data>
   <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve">
     <value>Portée prise en charge</value>
@@ -2149,11 +2149,21 @@
   <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve">
     <value>Portée prise en charge</value>
   </data>
-  <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve">
-    <value>L'arrêt d'urgence arrête le conteneur du bac à sable sans supprimer le stockage sur disque. Ce panneau ne détruit pas les bacs à sable. Supprimer les données conservées supprime définitivement le stockage d'un bac à sable arrêté, uniquement après votre confirmation.</value>
+  <data name="AgentSandboxesScopeKillLine" xml:space="preserve">
+    <value>Arrêt d'urgence : {0} PodWin ne vous demande pas de confirmer.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeDestroyLine" xml:space="preserve">
+    <value>Détruire : {0} Seul un agent peut le demander, et vous approuvez chaque demande. Cette page n'a pas de bouton Détruire.</value>
+    <comment>{0} is the Destroy tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeRemoveLine" xml:space="preserve">
+    <value>Supprimer les données conservées : {0} PodWin vous demande d'abord de confirmer. Les agents ne peuvent pas le demander.</value>
+    <comment>{0} is the Remove retained data tag.</comment>
   </data>
   <data name="AgentSandboxesScopeCaption" xml:space="preserve">
-    <value>L'arrêt d'urgence arrête le conteneur d'un bac à sable et conserve son stockage.</value>
+    <value>Arrêt d'urgence : {0}</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve">
     <value>À propos de la portée du bac à sable</value>
@@ -2173,14 +2183,107 @@
   <data name="AgentSandboxesClientConfigurationHeading.Text" xml:space="preserve">
     <value>Configuration client pour ce lancement</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.Content" xml:space="preserve">
-    <value>Copier la configuration du client</value>
+  <data name="AgentSandboxesCopyJson.Content" xml:space="preserve">
+    <value>Copier la configuration JSON</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.AutomationProperties.Name" xml:space="preserve">
-    <value>Copier la configuration du client dans le Presse-papiers</value>
+  <data name="AgentSandboxesCopyJson.AutomationProperties.Name" xml:space="preserve">
+    <value>Copier la configuration JSON dans le Presse-papiers</value>
   </data>
-  <data name="AgentSandboxesCopyConfigCopied" xml:space="preserve">
-    <value>Configuration client copiée.</value>
+  <data name="AgentSandboxesCopyRaw.Content" xml:space="preserve">
+    <value>Copier la commande brute</value>
+  </data>
+  <data name="AgentSandboxesCopyRaw.AutomationProperties.Name" xml:space="preserve">
+    <value>Copier la commande brute dans le Presse-papiers</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.Content" xml:space="preserve">
+    <value>Copier pour</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.AutomationProperties.Name" xml:space="preserve">
+    <value>Copier pour un client d'IA précis</value>
+  </data>
+  <data name="McpCopyForName" xml:space="preserve">
+    <value>Copier pour {0}</value>
+    <comment>Accessible name of a menu item. {0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopyHelpJson" xml:space="preserve">
+    <value>Copie l'entrée de serveur au format JSON : la commande et ses arguments.</value>
+  </data>
+  <data name="McpCopyHelpRaw" xml:space="preserve">
+    <value>Copie la ligne de commande, entre guillemets pour qu'un interpréteur l'exécute comme une seule commande.</value>
+  </data>
+  <data name="McpCopyHelpFor" xml:space="preserve">
+    <value>Copie la configuration complète du client que vous choisissez et indique le fichier où elle doit aller.</value>
+  </data>
+  <data name="McpCopyHelpPreset" xml:space="preserve">
+    <value>Copie la configuration complète pour {0}. Elle doit aller dans {1}.</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpCopyNoteOn" xml:space="preserve">
+    <value>Valable jusqu'à ce que vous désactiviez MCP ou fermiez PodWin.</value>
+  </data>
+  <data name="McpCopyNoteOff" xml:space="preserve">
+    <value>Activez MCP pour copier une configuration. Une configuration copiée ne fonctionne que tant que MCP est activé.</value>
+  </data>
+  <data name="McpCopyNoteUnavailable" xml:space="preserve">
+    <value>MCP n'est pas disponible ; il n'y a donc aucune configuration à copier.</value>
+  </data>
+  <data name="McpCopyAccessNote" xml:space="preserve">
+    <value>Tout programme qui possède cette configuration peut demander des bacs à sable tant que MCP est activé. Créer un bac à sable, y exécuter une commande et le détruire nécessitent toujours votre approbation. Afficher la liste des bacs à sable n'en nécessite pas.</value>
+  </data>
+  <data name="McpCopyLifetime" xml:space="preserve">
+    <value>Elle fonctionne jusqu'à ce que vous désactiviez MCP ou fermiez PodWin.</value>
+  </data>
+  <data name="McpCopiedJson" xml:space="preserve">
+    <value>Configuration JSON copiée.</value>
+  </data>
+  <data name="McpCopiedRaw" xml:space="preserve">
+    <value>Commande brute copiée.</value>
+  </data>
+  <data name="McpCopiedPreset" xml:space="preserve">
+    <value>Configuration pour {0} copiée.</value>
+    <comment>{0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopiedPresetFile" xml:space="preserve">
+    <value>Ajoutez-la à {0}. Si ce fichier répertorie déjà d'autres serveurs, ajoutez-y uniquement l'entrée podwin.</value>
+    <comment>{0} is the path of the file that the configuration belongs in. "podwin" is the name of the server entry and isn't translated.</comment>
+  </data>
+  <data name="McpCopyRawRefused" xml:space="preserve">
+    <value>Cette commande ne peut pas s'écrire sur une seule ligne ; rien n'a donc été copié. Copiez plutôt la configuration JSON.</value>
+  </data>
+  <data name="McpPreviewJson" xml:space="preserve">
+    <value>Aperçu de la configuration JSON.</value>
+  </data>
+  <data name="McpPreviewRaw" xml:space="preserve">
+    <value>Aperçu de la commande brute.</value>
+  </data>
+  <data name="McpPreviewPreset" xml:space="preserve">
+    <value>Aperçu de la configuration pour {0}. Elle doit aller dans {1}.</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpRawShellCmdWithCallOperator" xml:space="preserve">
+    <value>Elle s'exécute telle quelle dans l'invite de commandes. Dans PowerShell, tapez &amp; et un espace devant.</value>
+  </data>
+  <data name="McpRawShellCmdOnly" xml:space="preserve">
+    <value>Elle s'exécute uniquement dans l'invite de commandes. PowerShell lit un de ses caractères différemment.</value>
+  </data>
+  <data name="McpRawShellPowerShellOnly" xml:space="preserve">
+    <value>Elle s'exécute uniquement dans PowerShell. L'invite de commandes ne peut pas mettre un de ses caractères entre guillemets.</value>
+  </data>
+  <data name="McpEarlierConfigurationsTitle" xml:space="preserve">
+    <value>Les configurations précédentes ne fonctionnent plus</value>
+  </data>
+  <data name="McpEarlierConfigurationsName" xml:space="preserve">
+    <value>{0}. {1}</value>
+    <comment>Accessible name of the notice about earlier configurations. {0} is its title and {1} is its message. The title has no end mark, so this format adds one and lets a screen reader pause before the message.</comment>
+  </data>
+  <data name="McpEarlierConfigurationsOff" xml:space="preserve">
+    <value>MCP était activé lors d'un lancement précédent de PodWin et il est désactivé maintenant. À chaque démarrage de MCP, PodWin émet une nouvelle connexion ; une configuration copiée auparavant ne fonctionne donc pas. Activez MCP, puis copiez-en une nouvelle.</value>
+  </data>
+  <data name="McpEarlierConfigurationsOn" xml:space="preserve">
+    <value>MCP est de nouveau activé avec une nouvelle connexion. Une configuration copiée auparavant ne fonctionne pas. Copiez-en une nouvelle et remplacez l'ancienne dans votre client.</value>
+  </data>
+  <data name="McpEarlierConfigurationsLaunch" xml:space="preserve">
+    <value>Si vous avez copié une configuration lors d'un lancement précédent, elle ne fonctionne plus. Copiez-en une nouvelle et remplacez l'ancienne dans votre client.</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>Le Presse-papiers n'est pas disponible. Rien n'a été copié.</value>
@@ -2218,8 +2321,15 @@
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>Supprimer les données conservées</value>
   </data>
+  <data name="RetainedSandboxRemoveTag" xml:space="preserve">
+    <value>Supprime les fichiers définitivement.</value>
+  </data>
+  <data name="RetainedSandboxRemoveHelp" xml:space="preserve">
+    <value>{0} PodWin vous demande d'abord de confirmer. Les agents ne peuvent pas le demander.</value>
+    <comment>{0} is the Remove retained data tag.</comment>
+  </data>
   <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve">
-    <value>Supprime définitivement le disque conservé et l'enregistrement de propriété de ce bac à sable après confirmation. Les agents ne peuvent pas demander cela.</value>
+    <value>Supprime les fichiers définitivement. PodWin vous demande d'abord de confirmer. Les agents ne peuvent pas le demander.</value>
   </data>
   <data name="RetainedSandboxCancelLabel.Text" xml:space="preserve">
     <value>Annuler</value>
@@ -2524,11 +2634,19 @@
   <data name="AgentSandboxKillLabel.Text" xml:space="preserve">
     <value>Arrêt d'urgence</value>
   </data>
+  <data name="AgentSandboxKillTag" xml:space="preserve">
+    <value>Arrête immédiatement. Conserve les données.</value>
+  </data>
+  <data name="AgentSandboxDestroyTag" xml:space="preserve">
+    <value>Supprime le conteneur. Conserve son disque.</value>
+  </data>
   <data name="AgentSandboxKillHelp" xml:space="preserve">
-    <value>Arrête maintenant le conteneur de ce bac à sable, sans deuxième boîte de dialogue. Le stockage est conservé.</value>
+    <value>{0} PodWin ne vous demande pas de confirmer.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillRetryHelp" xml:space="preserve">
-    <value>Arrêt demandé. Sélectionnez pour réessayer et revérifier.</value>
+    <value>{0} Un arrêt a déjà été demandé pour ce bac à sable ; Arrêt d'urgence est donc désactivé.</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillProgressName" xml:space="preserve">
     <value>Arrêt du bac à sable en cours</value>
@@ -2623,11 +2741,11 @@
     <value>Il s'agit d'une demande d'agent, et non du consentement de l'utilisateur. Si elle est approuvée, elle autorise uniquement les entrées d'hôte exactes affichées ci-dessus pour ce bac à sable.</value>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
-    <value>La destruction supprime le conteneur exact appartenant à PodWin ; ce n'est pas l'action Arrêt d'urgence de la ligne. Son disque VHDX et son enregistrement de propriété sont conservés dans %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, où &lt;id&gt; est l'ID du bac à sable de 32 caractères indiqué ci-dessus, sans tirets. La destruction ne supprime jamais ce stockage conservé. Une fois le bac à sable arrêté, vous pouvez le supprimer avec Supprimer les données conservées sur la page Bacs à sable d'agent, qui vous demande de confirmer ; les agents ne peuvent pas le demander. {0}</value>
+    <value>La destruction supprime le conteneur exact appartenant à PodWin ; ce n'est pas l'action Arrêt d'urgence. Son disque VHDX et son enregistrement de propriété sont conservés dans %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, où &lt;id&gt; est l'ID du bac à sable de 32 caractères indiqué ci-dessus, sans tirets. La destruction ne supprime jamais ce stockage conservé. Une fois le bac à sable arrêté, vous pouvez le supprimer avec Supprimer les données conservées sur la page Bacs à sable d'agent, qui vous demande de confirmer ; les agents ne peuvent pas le demander. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve">
-    <value>La destruction supprime le conteneur exact appartenant à PodWin ; ce n'est pas l'action Arrêt d'urgence de la ligne. Son disque VHDX et son enregistrement de propriété sont conservés dans %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, où &lt;id&gt; est l'ID du bac à sable de 32 caractères indiqué ci-dessus, sans tirets. La destruction ne supprime jamais ce stockage conservé. Une fois le bac à sable arrêté, vous pouvez le supprimer avec Supprimer les données conservées sur la page Bacs à sable d'agent, qui vous demande de confirmer ; les agents ne peuvent pas le demander. {0}</value>
+    <value>La destruction supprime le conteneur exact appartenant à PodWin ; ce n'est pas l'action Arrêt d'urgence. Son disque VHDX et son enregistrement de propriété sont conservés dans %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, où &lt;id&gt; est l'ID du bac à sable de 32 caractères indiqué ci-dessus, sans tirets. La destruction ne supprime jamais ce stockage conservé. Une fois le bac à sable arrêté, vous pouvez le supprimer avec Supprimer les données conservées sur la page Bacs à sable d'agent, qui vous demande de confirmer ; les agents ne peuvent pas le demander. {0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve">
@@ -4595,9 +4713,6 @@ Ports : {5}</value>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Extraction indisponible</value>
   </data>
-  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>Problème de référence d'image</value>
-  </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>Entrez un référentiel avec une balise ou un condensat sha256 facultatif, sans schéma d'URL ni informations d'identification.</value>
   </data>
@@ -4666,6 +4781,414 @@ Ports : {5}</value>
   </data>
   <data name="ImagePullStageComplete" xml:space="preserve">
     <value>Couche terminée</value>
+  </data>
+  <data name="ImagePullSourceLabel.Text" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="ImagePullSource.AutomationProperties.Name" xml:space="preserve">
+    <value>Source</value>
+  </data>
+  <data name="ImagePickerSourceStarters" xml:space="preserve">
+    <value>Images de départ sûres</value>
+  </data>
+  <data name="ImagePickerSourceDirect" xml:space="preserve">
+    <value>Saisir une référence</value>
+  </data>
+  <data name="ImagePickerFilter.PlaceholderText" xml:space="preserve">
+    <value>Filtrer les images de départ…</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrer les images de départ</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve">
+    <value>Correspond au nom, au résumé ou à la référence</value>
+  </data>
+  <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve">
+    <value>Catégories d'images de départ</value>
+  </data>
+  <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve">
+    <value>Images de départ</value>
+  </data>
+  <data name="ImagePickerListsNoticeTitle.Text" xml:space="preserve">
+    <value>Images récentes et épinglées</value>
+  </data>
+  <data name="ImagePickerStartNewList.Content" xml:space="preserve">
+    <value>Commencer une nouvelle liste</value>
+  </data>
+  <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
+    <value>Commencer une nouvelle liste d'images récentes et épinglées et de registres autorisés</value>
+  </data>
+  <data name="ImagePickerPillAll" xml:space="preserve">
+    <value>Toutes</value>
+  </data>
+  <data name="ImagePickerPillPinned" xml:space="preserve">
+    <value>Épinglées</value>
+  </data>
+  <data name="ImagePickerPillRecent" xml:space="preserve">
+    <value>Récentes</value>
+  </data>
+  <data name="CatalogCategory_MicrosoftDotNet" xml:space="preserve">
+    <value>Microsoft et .NET</value>
+  </data>
+  <data name="CatalogCategory_WebProxies" xml:space="preserve">
+    <value>Web et proxys</value>
+  </data>
+  <data name="CatalogCategory_DatabasesCaches" xml:space="preserve">
+    <value>Bases de données et caches</value>
+  </data>
+  <data name="CatalogCategory_LanguagesTools" xml:space="preserve">
+    <value>Langages et outils</value>
+  </data>
+  <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
+    <value>Systèmes de base et bacs à sable d'agent</value>
+  </data>
+  <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
+    <value>Image officielle Docker</value>
+  </data>
+  <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve">
+    <value>Open source sponsorisé par Docker</value>
+  </data>
+  <data name="ImagePickerBadgePublisher" xml:space="preserve">
+    <value>Publiée par {0}</value>
+  </data>
+  <data name="ImagePickerArchitectures" xml:space="preserve">
+    <value>Architectures : {0}</value>
+  </data>
+  <data name="ImagePickerArchBoth" xml:space="preserve">
+    <value>x64 et ARM64</value>
+  </data>
+  <data name="ImagePickerArchX64Only" xml:space="preserve">
+    <value>x64 uniquement</value>
+  </data>
+  <data name="ImagePickerArchArm64Only" xml:space="preserve">
+    <value>ARM64 uniquement</value>
+  </data>
+  <data name="ImagePickerArchNameX64" xml:space="preserve">
+    <value>x64</value>
+  </data>
+  <data name="ImagePickerArchNameArm64" xml:space="preserve">
+    <value>ARM64</value>
+  </data>
+  <data name="ImagePickerArchitectureNotice" xml:space="preserve">
+    <value>Cette image ne prend en charge que {0}. Ce PC utilise {1} ; l'image risque donc de ne pas s'exécuter.</value>
+  </data>
+  <data name="ImagePickerNoteShell" xml:space="preserve">
+    <value>Démarre un shell. L'exécution dans PodWin n'a pas de terminal ; le conteneur s'arrête donc aussitôt.</value>
+  </data>
+  <data name="ImagePickerNotePullOnly" xml:space="preserve">
+    <value>Nécessite vos fichiers ou votre code avant de pouvoir s'exécuter.</value>
+  </data>
+  <data name="ImagePickerBlocked" xml:space="preserve">
+    <value>Bloquée par votre organisation</value>
+  </data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve">
+    <value>Votre organisation bloque les images de {0}. Choisissez une autre image.</value>
+  </data>
+  <data name="ImagePickerLiveBlockedReason" xml:space="preserve">
+    <value>Votre organisation bloque les images de {0}. Choisissez une autre option sous « Source ».</value>
+  </data>
+  <data name="ImagePickerPulledOn" xml:space="preserve">
+    <value>Extraite le {0}</value>
+  </data>
+  <data name="ImagePickerPinnedReference" xml:space="preserve">
+    <value>Image épinglée</value>
+  </data>
+  <data name="ImagePickerPinName" xml:space="preserve">
+    <value>Épingler {0}</value>
+  </data>
+  <data name="ImagePickerUnpinName" xml:space="preserve">
+    <value>Désépingler {0}</value>
+  </data>
+  <data name="ImagePickerPinFull" xml:space="preserve">
+    <value>Vous pouvez épingler 50 images. Désépinglez-en une pour en épingler une autre.</value>
+  </data>
+  <data name="ImagePickerPinNotSaved" xml:space="preserve">
+    <value>PodWin n'enregistre rien tant que vous ne commencez pas une nouvelle liste.</value>
+  </data>
+  <data name="ImagePickerRowPinned" xml:space="preserve">
+    <value>épinglée</value>
+  </data>
+  <data name="ImagePickerRowChosen" xml:space="preserve">
+    <value>choisie</value>
+  </data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve">
+    <value>Aucune image ne correspond à votre filtre. Modifiez ou effacez le filtre.</value>
+  </data>
+  <data name="ImagePickerResultCount" xml:space="preserve">
+    <value>Images affichées : {0}</value>
+  </data>
+  <data name="ImagePickerCatalogUnavailable" xml:space="preserve">
+    <value>PodWin ne peut pas lire sa liste d'images de départ. Vous pouvez toujours saisir une référence : choisissez « Saisir une référence » sous « Source ».</value>
+  </data>
+  <data name="ImagePickerListsUnreadable" xml:space="preserve">
+    <value>PodWin n'a pas pu lire vos images récentes et épinglées. Il n'enregistre rien tant que vous n'avez pas rouvert cette boîte de dialogue ou commencé une nouvelle liste. Une nouvelle liste oublie aussi les registres que vous avez autorisés.</value>
+  </data>
+  <data name="ImagePickerListsDamaged" xml:space="preserve">
+    <value>PodWin ne peut pas lire vos images récentes et épinglées, car le fichier est endommagé. Il laisse le fichier tel quel et n'enregistre rien tant que vous ne commencez pas une nouvelle liste. Une nouvelle liste oublie aussi les registres que vous avez autorisés.</value>
+  </data>
+  <data name="ImagePickerListsNewerVersion" xml:space="preserve">
+    <value>Une version plus récente de PodWin a enregistré vos images récentes et épinglées. Cette version laisse le fichier tel quel et n'enregistre rien tant que vous ne commencez pas une nouvelle liste. Une nouvelle liste oublie aussi les registres que vous avez autorisés.</value>
+  </data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve">
+    <value>PodWin n'a pas pu enregistrer vos images récentes et épinglées ni les registres que vous avez autorisés. Ils restent jusqu'à la fermeture de PodWin.</value>
+  </data>
+  <data name="ImagePickerListsStartFailed" xml:space="preserve">
+    <value>PodWin n'a pas pu commencer une nouvelle liste. Réessayez.</value>
+  </data>
+  <data name="ImagePickerListsStarted" xml:space="preserve">
+    <value>Nouvelle liste commencée.</value>
+  </data>
+  <data name="ImagePickerChosenLine" xml:space="preserve">
+    <value>Image à extraire : {0}</value>
+  </data>
+  <data name="ImagePickerReasonChoose" xml:space="preserve">
+    <value>Choisissez une image pour continuer.</value>
+  </data>
+  <data name="ImagePickerReasonEnter" xml:space="preserve">
+    <value>Saisissez une référence d'image pour continuer.</value>
+  </data>
+  <data name="ImagePickerSourceMcr" xml:space="preserve">
+    <value>Microsoft Artifact Registry</value>
+  </data>
+  <data name="ImagePickerSourceDockerHub" xml:space="preserve">
+    <value>Docker Hub</value>
+  </data>
+  <data name="ImagePickerSourceQuay" xml:space="preserve">
+    <value>Quay.io</value>
+  </data>
+  <data name="ImagePickerLiveIntroSearch" xml:space="preserve">
+    <value>Recherchez un référentiel de {0} par son nom. PodWin ne contacte {0} que lorsque vous le demandez.</value>
+  </data>
+  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve">
+    <value>{0} ne publie aucune recherche d'applications. Saisissez le nom exact d'un référentiel, par exemple nginx ou bitnami/redis, puis choisissez « Consulter ». PodWin ne contacte {0} que lorsque vous le demandez.</value>
+  </data>
+  <data name="ImagePickerQuerySearchName" xml:space="preserve">
+    <value>Texte de recherche</value>
+  </data>
+  <data name="ImagePickerQueryLookUpName" xml:space="preserve">
+    <value>Nom du référentiel</value>
+  </data>
+  <data name="ImagePickerQuerySearchPlaceholder" xml:space="preserve">
+    <value>Rechercher des référentiels…</value>
+  </data>
+  <data name="ImagePickerQueryLookUpPlaceholder" xml:space="preserve">
+    <value>nginx ou bitnami/redis</value>
+  </data>
+  <data name="ImagePickerActionSearch" xml:space="preserve">
+    <value>Rechercher</value>
+  </data>
+  <data name="ImagePickerActionLookUp" xml:space="preserve">
+    <value>Consulter</value>
+  </data>
+  <data name="ImagePickerAllowedStatus" xml:space="preserve">
+    <value>Vous avez autorisé PodWin à contacter {0}.</value>
+  </data>
+  <data name="ImagePickerAllowedForNow" xml:space="preserve">
+    <value>PodWin peut contacter {0} jusqu'à la fermeture de cette boîte de dialogue. Il ne peut pas enregistrer votre choix.</value>
+  </data>
+  <data name="ImagePickerTakeBackText" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="ImagePickerTakeBackName" xml:space="preserve">
+    <value>Retirer l'autorisation de contacter {0}</value>
+  </data>
+  <data name="ImagePickerTakenBack" xml:space="preserve">
+    <value>PodWin demandera de nouveau avant de contacter {0}.</value>
+  </data>
+  <data name="ImagePickerTakeBackNotSaved" xml:space="preserve">
+    <value>PodWin n'a pas pu enregistrer ce choix. Il demandera de nouveau jusqu'à la fermeture de PodWin. Choisissez « Retirer » une nouvelle fois pour l'enregistrer.</value>
+  </data>
+  <data name="ImagePickerAllowedNotSaved" xml:space="preserve">
+    <value>PodWin peut contacter {0} jusqu'à la fermeture de PodWin. Il n'a pas pu enregistrer votre choix et vous le demandera de nouveau la prochaine fois.</value>
+  </data>
+  <data name="ImagePickerFirstUseTitle" xml:space="preserve">
+    <value>Contacter {0} ?</value>
+  </data>
+  <data name="ImagePickerFirstUseMcr" xml:space="preserve">
+    <value>PodWin lit les listes publiques de Microsoft Artifact Registry (mcr.microsoft.com) et les parcourt sur ce PC : le registre ne reçoit donc ni texte de recherche ni filtre de balises. Il reçoit le nom d'un référentiel quand vous l'ouvrez et le nom d'une balise quand vous la consultez. Comme n'importe quel site web, le registre reçoit aussi l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
+  </data>
+  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve">
+    <value>Docker Hub (hub.docker.com) reçoit le nom exact du référentiel que vous consultez et le nom d'une balise quand vous la consultez. Pour afficher votre limite d'extractions anonymes, PodWin contacte aussi auth.docker.io et registry-1.docker.io. Ils ne reçoivent qu'un nom de test fixe et aucun texte de votre part. auth.docker.io remet à PodWin un jeton anonyme, et PodWin ne le transmet qu'à registry-1.docker.io. Comme n'importe quel site web, chacun d'eux reçoit l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
+  </data>
+  <data name="ImagePickerFirstUseQuay" xml:space="preserve">
+    <value>Quay.io (quay.io) reçoit le texte que vous recherchez, le nom d'un référentiel quand vous l'ouvrez, et le filtre ou le nom de balise que vous saisissez. Comme n'importe quel site web, il reçoit aussi l'adresse IP de ce PC. PodWin n'envoie aucun compte ni aucun identifiant.</value>
+  </data>
+  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve">
+    <value>PodWin ne peut pas enregistrer votre choix, car il ne peut pas utiliser son fichier de listes. Il vous le demandera de nouveau la prochaine fois.</value>
+  </data>
+  <data name="ImagePickerAllowSearch" xml:space="preserve">
+    <value>Autoriser et rechercher</value>
+  </data>
+  <data name="ImagePickerAllowLookUp" xml:space="preserve">
+    <value>Autoriser et consulter</value>
+  </data>
+  <data name="ImagePickerNotNow.Content" xml:space="preserve">
+    <value>Pas maintenant</value>
+  </data>
+  <data name="ImagePickerLiveCancel.Content" xml:space="preserve">
+    <value>Annuler la recherche</value>
+  </data>
+  <data name="ImagePickerWorkingSearch" xml:space="preserve">
+    <value>Recherche dans {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingTags" xml:space="preserve">
+    <value>Lecture des balises de {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingMore" xml:space="preserve">
+    <value>Lecture de la suite de {0}…</value>
+  </data>
+  <data name="ImagePickerWorkingTag" xml:space="preserve">
+    <value>Consultation de la balise sur {0}…</value>
+  </data>
+  <data name="ImagePickerLookupCanceled" xml:space="preserve">
+    <value>Annulé. PodWin n'attend plus {0}.</value>
+  </data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve">
+    <value>Référentiels trouvés : {0}</value>
+  </data>
+  <data name="ImagePickerTagsFound" xml:space="preserve">
+    <value>Balises affichées : {0}</value>
+  </data>
+  <data name="ImagePickerMoreAvailable" xml:space="preserve">
+    <value>D'autres sont disponibles.</value>
+  </data>
+  <data name="ImagePickerNoRepositories" xml:space="preserve">
+    <value>Aucun référentiel ne correspond à cette recherche. Essayez d'autres mots.</value>
+  </data>
+  <data name="ImagePickerNoTags" xml:space="preserve">
+    <value>Aucune balise ne correspond. Modifiez le filtre, ou consultez une balise par son nom exact.</value>
+  </data>
+  <data name="ImagePickerTagFound" xml:space="preserve">
+    <value>Balise {0} trouvée.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeft" xml:space="preserve">
+    <value>Pour votre adresse Internet, Docker Hub indique qu'il reste {0} extractions anonymes sur {1}. D'autres appareils de votre réseau les partagent.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Pour votre adresse Internet, Docker Hub indique qu'il reste {0} extractions anonymes sur {1} par période de {2}. D'autres appareils de votre réseau les partagent.</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} heure</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} heures</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} minute</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
+    <value>Extractions anonymes restantes : non communiqué</value>
+  </data>
+  <data name="ImagePickerEnterSearch" xml:space="preserve">
+    <value>Saisissez le texte à rechercher.</value>
+  </data>
+  <data name="ImagePickerEnterRepository" xml:space="preserve">
+    <value>Saisissez le nom d'un référentiel.</value>
+  </data>
+  <data name="ImagePickerInvalidSearch" xml:space="preserve">
+    <value>Utilisez 100 caractères au maximum, sans caractère de contrôle.</value>
+  </data>
+  <data name="ImagePickerInvalidRepository" xml:space="preserve">
+    <value>Saisissez un nom de référentiel en minuscules, par exemple nginx ou bitnami/redis.</value>
+  </data>
+  <data name="ImagePickerInvalidTag" xml:space="preserve">
+    <value>Saisissez un nom de balise, par exemple latest ou 1.0.</value>
+  </data>
+  <data name="ImagePickerInvalidFilter" xml:space="preserve">
+    <value>Utilisez 128 caractères au maximum, sans caractère de contrôle.</value>
+  </data>
+  <data name="ImagePickerNotAllowed" xml:space="preserve">
+    <value>Vous n'avez pas autorisé PodWin à contacter {0}. Choisissez « {1} », et PodWin vous le demandera.</value>
+  </data>
+  <data name="ImagePickerFailOffline" xml:space="preserve">
+    <value>PodWin n'a pas pu joindre {0}. Vérifiez votre connexion réseau, puis réessayez.</value>
+  </data>
+  <data name="ImagePickerFailTimedOut" xml:space="preserve">
+    <value>{0} n'a pas répondu à temps. Réessayez dans un instant.</value>
+  </data>
+  <data name="ImagePickerFailRateLimited" xml:space="preserve">
+    <value>{0} limite les requêtes. Réessayez plus tard.</value>
+  </data>
+  <data name="ImagePickerFailRateLimitedAt" xml:space="preserve">
+    <value>{0} limite les requêtes. Réessayez après {1}.</value>
+  </data>
+  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve">
+    <value>{0} n'a aucun référentiel portant ce nom. Vérifiez le nom, puis réessayez.</value>
+  </data>
+  <data name="ImagePickerFailNotFoundTag" xml:space="preserve">
+    <value>Ce référentiel n'a aucune balise portant ce nom. Vérifiez le nom, puis réessayez.</value>
+  </data>
+  <data name="ImagePickerFailRefused" xml:space="preserve">
+    <value>{0} a refusé la requête. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
+  </data>
+  <data name="ImagePickerFailRedirected" xml:space="preserve">
+    <value>{0} a renvoyé PodWin vers une autre adresse. PodWin ne suit pas les redirections. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
+  </data>
+  <data name="ImagePickerFailUnexpected" xml:space="preserve">
+    <value>{0} a envoyé une réponse que PodWin ne peut pas utiliser. Réessayez plus tard, ou choisissez « {1} » sous « Source ».</value>
+  </data>
+  <data name="ImagePickerTagsHeading" xml:space="preserve">
+    <value>Balises de {0}</value>
+  </data>
+  <data name="ImagePickerLiveBack.Content" xml:space="preserve">
+    <value>Retour aux résultats</value>
+  </data>
+  <data name="ImagePickerTagFilter.PlaceholderText" xml:space="preserve">
+    <value>Filtrer les balises…</value>
+  </data>
+  <data name="ImagePickerTagFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>Filtrer les balises</value>
+  </data>
+  <data name="ImagePickerApplyFilter.Content" xml:space="preserve">
+    <value>Appliquer le filtre</value>
+  </data>
+  <data name="ImagePickerExactTag.PlaceholderText" xml:space="preserve">
+    <value>Nom exact de la balise…</value>
+  </data>
+  <data name="ImagePickerExactTag.AutomationProperties.Name" xml:space="preserve">
+    <value>Nom exact de la balise</value>
+  </data>
+  <data name="ImagePickerLookUpTag.Content" xml:space="preserve">
+    <value>Consulter la balise</value>
+  </data>
+  <data name="ImagePickerShowMore.Content" xml:space="preserve">
+    <value>Afficher plus</value>
+  </data>
+  <data name="ImagePickerTagsEnd" xml:space="preserve">
+    <value>Cette liste s'arrête ici. Pour utiliser une autre balise, consultez-la par son nom exact.</value>
+  </data>
+  <data name="ImagePickerRepositoryList.AutomationProperties.Name" xml:space="preserve">
+    <value>Référentiels trouvés</value>
+  </data>
+  <data name="ImagePickerTagList.AutomationProperties.Name" xml:space="preserve">
+    <value>Balises</value>
+  </data>
+  <data name="ImagePickerNotReported" xml:space="preserve">
+    <value>Non communiqué</value>
+  </data>
+  <data name="ImagePickerArchNeither" xml:space="preserve">
+    <value>aucune build Linux x64 ou ARM64</value>
+  </data>
+  <data name="ImagePickerTagSize" xml:space="preserve">
+    <value>Taille compressée : {0}</value>
+  </data>
+  <data name="ImagePickerTagUpdated" xml:space="preserve">
+    <value>Mise à jour : {0}</value>
+  </data>
+  <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
+    <value>Cette image n'a aucune build Linux pour {0}, l'architecture de ce PC ; elle risque donc de ne pas s'exécuter.</value>
+  </data>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>{0} uniquement. Ce PC utilise {1} ; l'image risque de ne pas s'exécuter.</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>Aucune build Linux pour {0} ; l'image risque de ne pas s'exécuter.</value>
+  </data>
+  <data name="ImagePullConfirmationDigest" xml:space="preserve">
+    <value>Le registre a indiqué {0} pour cette balise lors de votre consultation. Une balise peut changer, et PodWin extrait la balise, pas ce digest.</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>Demande de lancement du navigateur...</value>
@@ -5754,7 +6277,7 @@ Ports : {5}</value>
     <value>Activez MCP pour ce lancement ci-dessus, puis connectez un client MCP local. Les bacs à sable qu'il crée apparaissent ici.</value>
   </data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve">
-    <value>Utilisez Copier la configuration client ci-dessus pour connecter un client MCP local. Les bacs à sable qu'il crée apparaissent ici.</value>
+    <value>Copiez une configuration ci-dessus pour connecter un client MCP local. Les bacs à sable qu'il crée apparaissent ici.</value>
   </data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve">
     <value>Guide de configuration du MCP</value>
@@ -5977,18 +6500,6 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   </data>
   <data name="AgentSandboxesEnablingName" xml:space="preserve">
     <value>Activation de MCP pour ce lancement ; en attente de confirmation</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.AutomationProperties.Name" xml:space="preserve">
-    <value>Format de configuration : afficher la ligne de commande brute MCP</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.Header" xml:space="preserve">
-    <value>Format de configuration</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OffContent" xml:space="preserve">
-    <value>JSON</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OnContent" xml:space="preserve">
-    <value>Ligne de commande brute</value>
   </data>
   <data name="AgentSandboxesStopAlreadyStopping" xml:space="preserve">
     <value>Ce bac à sable est déjà en train de s'arrêter. Attendez que son état soit mis à jour.</value>
@@ -6445,6 +6956,8 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Une autre opération PodWin est en cours. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>Les paramètres ou la session ont changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
+  <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>Un dossier partagé a changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
+  <data name="ContainerRunOutcomeRefusedPortMessage" xml:space="preserve"><value>Un port publié n’est plus libre : un autre programme l’utilise, ou Windows le réserve. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La session PodWin n’est pas en cours d’exécution sur la cible sélectionnée. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>L’exécution n’est pas disponible sur ce PC ou cette build. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin n’a pas pu vérifier l’image. Rien n’a été modifié.</value></data>
@@ -6456,6 +6969,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin n’a pas pu créer le conteneur.</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>Le nom du conteneur est déjà utilisé. Rien n’a été créé.</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>Le port hôte demandé est déjà utilisé. Rien n’a été créé.</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin n’a pas pu créer de fichier privé pour les valeurs d’environnement. Rien n’a été créé.</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>Le conteneur a été créé mais n’a pas pu démarrer</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>Le conteneur a été créé et conservé.</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>Le conteneur est en cours d’exécution</value></data>
@@ -6476,7 +6990,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>Ce nom d’image n’est pas valide.</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>Sélectionnez une session existante.</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>Ce paramètre n’est pas disponible dans cette version de PodWin.</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Vous ne pouvez publier qu’un seul port.</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>Vous pouvez publier jusqu’à 10 ports.</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>Saisissez à la fois un port hôte et un port de conteneur.</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>Utilisez des numéros de port valides de 1 à 65535.</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>Les ports ne peuvent être publiés que sur 127.0.0.1.</value></data>
@@ -6486,7 +7000,127 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>Seuls les ports TCP sont pris en charge.</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>Ce PC ne peut pas exécuter de conteneurs avec la configuration WSLc actuelle.</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin n’a pas été vérifié avec cette version de WSLc.</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Un autre port utilise déjà ce port hôte. Saisissez-en un autre.</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Un autre programme de ce PC utilise ce port. Saisissez un autre port hôte.</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows ne permet pas à PodWin d’utiliser le port {0}. Il est réservé ou occupé par un autre programme. Saisissez un autre port hôte.</value></data>
+  <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /app.</value></data>
+  <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Vous pouvez définir jusqu’à 50 valeurs d’environnement.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Saisissez un nom ou supprimez cette valeur.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameInvalid" xml:space="preserve"><value>Utilisez uniquement des lettres, des chiffres et des traits de soulignement (_). Le nom ne doit pas commencer par un chiffre.</value></data>
+  <data name="ContainerRunErrorEnvironmentNameDuplicate" xml:space="preserve"><value>Une autre valeur utilise déjà ce nom. Saisissez un autre nom.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>Cette valeur ne peut pas être envoyée. Elle contient un caractère nul ou dépasse 32768 caractères.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>Saisissez une valeur pour {0}.</value></data>
+  <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>Acceptez la licence {0} pour continuer.</value></data>
+  <data name="ContainerRunErrorMountsTooMany" xml:space="preserve"><value>Vous pouvez ajouter jusqu’à 10 dossiers et volumes.</value></data>
+  <data name="ContainerRunErrorMountSourceRequired" xml:space="preserve"><value>Choisissez un dossier ou un volume.</value></data>
+  <data name="ContainerRunErrorMountFolderInvalid" xml:space="preserve"><value>Utilisez un chemin de dossier complet sur un lecteur local, par exemple C:\Projects\app.</value></data>
+  <data name="ContainerRunErrorMountFolderNotLocal" xml:space="preserve"><value>Les chemins réseau et de périphérique ne peuvent pas être partagés. Choisissez un dossier sur un lecteur local.</value></data>
+  <data name="ContainerRunErrorMountFolderDriveRoot" xml:space="preserve"><value>Choisissez un dossier, pas un lecteur entier.</value></data>
+  <data name="ContainerRunErrorMountFolderProtected" xml:space="preserve"><value>Ce dossier fait partie de Windows ou contient des données propres à PodWin, il ne peut donc pas être partagé. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>Ce chemin passe par un lien (un lien symbolique ou une jonction). Choisissez plutôt le vrai dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>Ce dossier n’existe pas. Choisissez un dossier existant.</value></data>
+  <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin ne peut pas lire ce dossier. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderRealPathUnknown" xml:space="preserve"><value>PodWin ne peut pas déterminer où se trouve réellement ce dossier. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Ce volume n’est pas dans la liste actuelle. Actualisez les volumes, puis choisissez-le de nouveau.</value></data>
+  <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /data. Le chemin / seul n’est pas autorisé.</value></data>
+  <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Un autre montage utilise déjà ce chemin. Saisissez-en un autre.</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Les stratégies de redémarrage nécessitent WSLc 3.1.0 ou version ultérieure. Mettez WSLc à jour ou choisissez « Pas de redémarrage ».</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Avec une stratégie de redémarrage, les valeurs sont envoyées dans un fichier : une valeur ne peut donc pas contenir de saut de ligne. Supprimez le saut de ligne ou choisissez « Pas de redémarrage ».</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>Une valeur ne peut pas contenir le caractère Ctrl+Z (U+001A). WSLc peut le lire comme la fin des valeurs et ignorer le reste. Supprimez-le.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
+  <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>Autres ports</value></data>
+  <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Valeurs d’environnement</value></data>
+  <data name="ContainerRunGroupMounts" xml:space="preserve"><value>Dossiers et volumes</value></data>
+  <data name="ContainerRunGroupAdvanced" xml:space="preserve"><value>Avancé</value></data>
+  <data name="ContainerRunGroupPresets" xml:space="preserve"><value>Préréglages</value></data>
+  <data name="ContainerRunGroupHeaderCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (à vérifier)</value></data>
+  <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>Activez d’abord « Publier un seul port sur ce PC uniquement ». Vous pourrez ensuite ajouter d’autres ports.</value></data>
+  <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>PodWin n’a pas pu lire les ports utilisés par ce PC et ne peut donc pas dire si ce port est libre.</value></data>
+  <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>Vous ne pouvez pas choisir de volume pour le moment, car la liste des volumes n’est pas à jour. Ouvrez les volumes et actualisez la liste.</value></data>
+  <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>Les stratégies de redémarrage nécessitent WSLc 3.1.0 ou version ultérieure dans PodWin et dans le runtime installé.</value></data>
+  <data name="ContainerRunRestartNote" xml:space="preserve"><value>La stratégie de redémarrage ne peut plus être modifiée une fois le conteneur créé. Pour la changer, créez à nouveau le conteneur.</value></data>
+  <data name="ContainerRunRestartNoteNo" xml:space="preserve"><value>PodWin ne redémarre pas ce conteneur de lui-même. Une stratégie de redémarrage ne peut plus être ajoutée une fois le conteneur créé.</value></data>
+  <data name="ContainerRunMountReadsFolder" xml:space="preserve"><value>Le conteneur peut lire ce dossier.</value></data>
+  <data name="ContainerRunMountChangesFolder" xml:space="preserve"><value>Le conteneur peut lire, modifier et supprimer les fichiers de ce dossier.</value></data>
+  <data name="ContainerRunBrowseFailed" xml:space="preserve"><value>PodWin n’a pas pu ouvrir le sélecteur de dossier. Saisissez plutôt le chemin du dossier.</value></data>
+  <data name="ContainerRunRestartLabelNo" xml:space="preserve"><value>Pas de redémarrage</value></data>
+  <data name="ContainerRunRestartLabelOnFailure" xml:space="preserve"><value>En cas d’échec</value></data>
+  <data name="ContainerRunRestartLabelAlways" xml:space="preserve"><value>Toujours</value></data>
+  <data name="ContainerRunRestartLabelUnlessStopped" xml:space="preserve"><value>Sauf arrêt manuel</value></data>
+  <data name="ContainerRunRowLabelPort" xml:space="preserve"><value>Port supplémentaire {0}</value></data>
+  <data name="ContainerRunRowLabelEnvironment" xml:space="preserve"><value>Valeur d’environnement {0}</value></data>
+  <data name="ContainerRunRowLabelMount" xml:space="preserve"><value>Dossier ou volume {0}</value></data>
+  <data name="ContainerRunRowMessage" xml:space="preserve"><value>{0} : {1}</value></data>
+  <data name="ContainerRunRowHostAddressName" xml:space="preserve"><value>127.0.0.1, adresse de l'hôte limitée à ce PC</value></data>
+  <data name="ContainerRunRowHostPortHeader" xml:space="preserve"><value>Port de l'hôte</value></data>
+  <data name="ContainerRunRowContainerPortHeader" xml:space="preserve"><value>Port du conteneur</value></data>
+  <data name="ContainerRunRowHostPortName" xml:space="preserve"><value>Port supplémentaire {0}, port de l’hôte sur ce PC</value></data>
+  <data name="ContainerRunRowContainerPortName" xml:space="preserve"><value>Port supplémentaire {0}, port du conteneur, TCP</value></data>
+  <data name="ContainerRunRowPortRemoveName" xml:space="preserve"><value>Supprimer le port supplémentaire {0}</value></data>
+  <data name="ContainerRunRowEnvironmentNameHeader" xml:space="preserve"><value>Nom</value></data>
+  <data name="ContainerRunRowEnvironmentValueHeader" xml:space="preserve"><value>Valeur</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenText" xml:space="preserve"><value>Garder cette valeur masquée</value></data>
+  <data name="ContainerRunRowEnvironmentRevealText" xml:space="preserve"><value>Afficher ou masquer cette valeur</value></data>
+  <data name="ContainerRunRowEnvironmentNameName" xml:space="preserve"><value>Valeur d’environnement {0}, nom</value></data>
+  <data name="ContainerRunRowEnvironmentValueName" xml:space="preserve"><value>Valeur d’environnement {0}, valeur</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenName" xml:space="preserve"><value>Valeur d’environnement {0}, garder cette valeur masquée</value></data>
+  <data name="ContainerRunRowEnvironmentRevealName" xml:space="preserve"><value>Valeur d’environnement {0}, afficher ou masquer cette valeur</value></data>
+  <data name="ContainerRunRowEnvironmentRemoveName" xml:space="preserve"><value>Supprimer la valeur d’environnement {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseText" xml:space="preserve"><value>J’accepte la licence : {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseName" xml:space="preserve"><value>Valeur d’environnement {0}, accepter la licence : {1}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLink" xml:space="preserve"><value>Lire la licence</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLinkName" xml:space="preserve"><value>Lire la licence : {0}</value></data>
+  <data name="ContainerRunRowValueRequired" xml:space="preserve"><value>Obligatoire</value></data>
+  <data name="ContainerRunRowMountFolderHeader" xml:space="preserve"><value>Dossier Windows</value></data>
+  <data name="ContainerRunRowMountVolumeHeader" xml:space="preserve"><value>Nom du volume</value></data>
+  <data name="ContainerRunRowMountTargetHeader" xml:space="preserve"><value>Chemin dans le conteneur</value></data>
+  <data name="ContainerRunRowMountReadOnlyText" xml:space="preserve"><value>Lecture seule</value></data>
+  <data name="ContainerRunRowMountBrowseText" xml:space="preserve"><value>Parcourir…</value></data>
+  <data name="ContainerRunRowMountFolderName" xml:space="preserve"><value>Dossier ou volume {0}, dossier Windows</value></data>
+  <data name="ContainerRunRowMountVolumeName" xml:space="preserve"><value>Dossier ou volume {0}, nom du volume</value></data>
+  <data name="ContainerRunRowMountTargetName" xml:space="preserve"><value>Dossier ou volume {0}, chemin dans le conteneur</value></data>
+  <data name="ContainerRunRowMountAccessName" xml:space="preserve"><value>Dossier ou volume {0}, lecture seule</value></data>
+  <data name="ContainerRunRowMountRemoveName" xml:space="preserve"><value>Supprimer le dossier ou le volume {0}</value></data>
+  <data name="ContainerRunRowMountBrowseName" xml:space="preserve"><value>Parcourir : dossier Windows pour le dossier ou le volume {0}</value></data>
+  <data name="ContainerRunApplyArgumentLineBreak" xml:space="preserve"><value>Ce préréglage contient un argument avec un saut de ligne, que le formulaire ne peut pas afficher. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunApplyTooMany" xml:space="preserve"><value>Ce préréglage contient plus de ports, de valeurs ou de dossiers que le formulaire ne peut en contenir. Rien n’a été modifié.</value></data>
+  <data name="ContainerRunPresetSaved" xml:space="preserve"><value>Le préréglage « {0} » a été enregistré.</value></data>
+  <data name="ContainerRunPresetReplaced" xml:space="preserve"><value>Le préréglage « {0} » a été remplacé.</value></data>
+  <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>Le préréglage a été renommé en « {0} ».</value></data>
+  <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>Le préréglage « {0} » a été supprimé.</value></data>
+  <data name="ContainerRunPresetApplied" xml:space="preserve"><value>Le formulaire a été rempli avec le préréglage « {0} ». Rien n’a été exécuté.</value></data>
+  <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>Saisissez un nom de 1 à 64 caractères, sans caractères de contrôle.</value></data>
+  <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>Un autre préréglage porte déjà ce nom.</value></data>
+  <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>Vous pouvez enregistrer jusqu’à 50 préréglages. Supprimez-en d’abord un.</value></data>
+  <data name="ContainerRunPresetNotFound" xml:space="preserve"><value>Ce préréglage n’existe plus.</value></data>
+  <data name="ContainerRunPresetUnavailable" xml:space="preserve"><value>PodWin ne peut pas modifier le fichier des préréglages tant que vous n’avez pas commencé une nouvelle liste.</value></data>
+  <data name="ContainerRunPresetTooLarge" xml:space="preserve"><value>Ce préréglage est trop volumineux pour être enregistré ou contient un caractère qui ne peut pas l’être.</value></data>
+  <data name="ContainerRunPresetFailed" xml:space="preserve"><value>PodWin n’a pas pu enregistrer les préréglages. Réessayez.</value></data>
+  <data name="ContainerRunPresetStartedNew" xml:space="preserve"><value>Une nouvelle liste a été commencée. PodWin a conservé l’ancien fichier à côté.</value></data>
+  <data name="ContainerRunPresetNoticeInvalid" xml:space="preserve"><value>Le fichier des préréglages est endommagé : PodWin ne peut ni l’utiliser ni le modifier. Il est conservé tel quel. Commencez une nouvelle liste pour enregistrer des préréglages.</value></data>
+  <data name="ContainerRunPresetNoticeNewer" xml:space="preserve"><value>Le fichier des préréglages a été enregistré par une version plus récente de PodWin : cette version ne peut ni l’utiliser ni le modifier. Il est conservé tel quel. Commencez une nouvelle liste pour enregistrer des préréglages.</value></data>
+  <data name="ContainerRunPresetNoticeUnreadable" xml:space="preserve"><value>PodWin ne peut pas lire le fichier des préréglages pour le moment. Il est conservé tel quel. Fermez le formulaire, puis rouvrez-le plus tard.</value></data>
+  <data name="ContainerRunPresetPromptReplace" xml:space="preserve"><value>Remplacer le préréglage « {0} » par le contenu actuel du formulaire ?</value></data>
+  <data name="ContainerRunPresetPromptDelete" xml:space="preserve"><value>Supprimer le préréglage « {0} » ? Cette action est irréversible.</value></data>
+  <data name="ContainerRunPresetPromptReplaceButton" xml:space="preserve"><value>Remplacer</value></data>
+  <data name="ContainerRunPresetPromptDeleteButton" xml:space="preserve"><value>Supprimer</value></data>
+  <data name="ContainerRunFieldPorts" xml:space="preserve"><value>Ports publiés</value></data>
+  <data name="ContainerRunFieldWorkingDirectory" xml:space="preserve"><value>Répertoire de travail</value></data>
+  <data name="ContainerRunFieldEnvironment" xml:space="preserve"><value>Valeurs d’environnement</value></data>
+  <data name="ContainerRunFieldMounts" xml:space="preserve"><value>Dossiers et volumes</value></data>
+  <data name="ContainerRunFieldRestart" xml:space="preserve"><value>Stratégie de redémarrage</value></data>
+  <data name="ContainerRunReviewEnvironmentHidden" xml:space="preserve"><value>{0} : masquée</value></data>
+  <data name="ContainerRunReviewEnvironmentVisible" xml:space="preserve"><value>{0}={1}</value></data>
+  <data name="ContainerRunReviewEnvironmentLicense" xml:space="preserve"><value>{0} : licence {1} acceptée</value></data>
+  <data name="ContainerRunReviewMountFolder" xml:space="preserve"><value>{0} → {1} ({2})</value></data>
+  <data name="ContainerRunReviewMountVolume" xml:space="preserve"><value>Volume « {0} » → {1} ({2})</value></data>
+  <data name="ContainerRunAccessReadOnly" xml:space="preserve"><value>lecture seule</value></data>
+  <data name="ContainerRunAccessReadWrite" xml:space="preserve"><value>lecture et écriture</value></data>
+  <data name="ContainerRunReviewWarnFolderRead" xml:space="preserve"><value>Le conteneur peut lire les dossiers Windows que vous partagez en lecture seule.</value></data>
+  <data name="ContainerRunReviewWarnFolderWrite" xml:space="preserve"><value>Le conteneur peut lire, modifier et supprimer les fichiers des dossiers Windows que vous partagez en lecture et écriture.</value></data>
+  <data name="ContainerRunReviewRestartNote" xml:space="preserve"><value>La stratégie de redémarrage ne peut plus être modifiée une fois le conteneur créé.</value></data>
+  <data name="ContainerRunReviewCliRoute" xml:space="preserve"><value>PodWin crée ce conteneur via la ligne de commande WSLc, car seule la ligne de commande prend en charge les stratégies de redémarrage. Pendant l’exécution de cette commande, d’autres programmes de ce PC peuvent voir ses arguments et les chemins de dossier. Les valeurs d’environnement sont transmises dans un fichier privé que PodWin supprime ensuite.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>Annuler</value></data>
@@ -6508,6 +7142,32 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>Port de l'hôte sur ce PC</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>Port du conteneur</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>Port du conteneur, TCP</value></data>
+  <data name="ContainerRunAddPort.Content" xml:space="preserve"><value>Ajouter un port</value></data>
+  <data name="ContainerRunAddEnvironment.Content" xml:space="preserve"><value>Ajouter une valeur</value></data>
+  <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>Ajouter un dossier…</value></data>
+  <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>Ajouter un volume</value></data>
+  <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>Les valeurs masquées sont cachées. PodWin ne les affiche jamais dans la vérification, ne les enregistre dans un préréglage que si vous le demandez et ne les écrit jamais dans un journal.</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>Un dossier ou un volume partagé est visible par le conteneur. Un dossier Windows est d’abord en lecture seule.</value></data>
+  <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>Répertoire de travail</value></data>
+  <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
+  <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>Répertoire de travail dans le conteneur</value></data>
+  <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>Un chemin Linux absolu, par exemple /app. Laissez ce champ vide pour utiliser le répertoire de travail de l’image.</value></data>
+  <data name="ContainerRunRestart.Header" xml:space="preserve"><value>Stratégie de redémarrage</value></data>
+  <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>Stratégie de redémarrage</value></data>
+  <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>Un préréglage enregistre le contenu de ce formulaire. Appliquer un préréglage remplit le formulaire et n’exécute rien.</value></data>
+  <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>Préréglages enregistrés</value></data>
+  <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>Choisissez un préréglage</value></data>
+  <data name="ContainerRunPresetPick.AutomationProperties.Name" xml:space="preserve"><value>Préréglages enregistrés</value></data>
+  <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>Nom du préréglage</value></data>
+  <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>Nom du préréglage</value></data>
+  <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>Enregistrer aussi les valeurs masquées</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>Les valeurs masquées ne sont pas incluses dans les préréglages. Si vous les enregistrez, elles sont écrites en texte brut dans un fichier qui n’est pas chiffré.</value></data>
+  <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>Appliquer</value></data>
+  <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>Enregistrer</value></data>
+  <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>Renommer</value></data>
+  <data name="ContainerRunPresetDelete.Text" xml:space="preserve"><value>Supprimer…</value></data>
+  <data name="ContainerRunPresetStartNew.Content" xml:space="preserve"><value>Commencer une nouvelle liste</value></data>
+  <data name="ContainerRunPresetPromptCancel.Content" xml:space="preserve"><value>Annuler</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>Exécuter…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>Exécuter l'image comme conteneur</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>Ouvrir dans le navigateur</value></data>
