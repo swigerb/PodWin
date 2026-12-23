@@ -146,7 +146,17 @@ public sealed class SafeStartersCatalogLoaderTests
         ("accepted value without a license", Edit(root => Variable(root, 2).Remove("licenseUrl")), CatalogRefusalReason.LicenseIncomplete, true),
         ("license accepted by default", Edit(root => Variable(root, 2)["defaultValue"] = "Y"), CatalogRefusalReason.LicenseAcceptedByDefault, true),
         ("mount without a leading slash", Edit(root => Preset(root)["mounts"]![0]!["containerPath"] = "data"), CatalogRefusalReason.InvalidMount, true),
-        ("empty mount purpose", Edit(root => Preset(root)["mounts"]![0]!["purpose"] = ""), CatalogRefusalReason.InvalidMount, true)
+        ("empty mount purpose", Edit(root => Preset(root)["mounts"]![0]!["purpose"] = ""), CatalogRefusalReason.InvalidMount, true),
+        ("right-to-left override in the display name", Edit(root => Item(root)["displayName"] = "Service\u202e"), CatalogRefusalReason.HiddenCharacters, false),
+        ("line break and bell in the summary", Edit(root => Item(root)["summary"] = "A service.\n\u0007"), CatalogRefusalReason.HiddenCharacters, false),
+        ("zero-width space in the publisher", Edit(root => Item(root)["publisher"] = "Docker\u200b"), CatalogRefusalReason.HiddenCharacters, false),
+        ("NUL in an argument", Edit(root => Preset(root)["args"] = new JsonArray("--serve", "--name=a\0b")), CatalogRefusalReason.HiddenCharacters, false),
+        ("blank category label", Edit(root => root["categories"]![0]!["defaultLabel"] = "  "), CatalogRefusalReason.InvalidCategory, false),
+        ("label key without the catalog prefix", Edit(root => root["categories"]![0]!["labelKey"] = "Tools"), CatalogRefusalReason.InvalidCategory, true),
+        ("label key with nothing after the prefix", Edit(root => root["categories"]![0]!["labelKey"] = "CatalogCategory_"), CatalogRefusalReason.InvalidCategory, true),
+        ("label key with a space", Edit(root => root["categories"]![0]!["labelKey"] = "CatalogCategory_Dev Tools"), CatalogRefusalReason.InvalidCategory, true),
+        ("label key with a dot", Edit(root => root["categories"]![0]!["labelKey"] = "CatalogCategory_Tools.Text"), CatalogRefusalReason.InvalidCategory, true),
+        ("label key longer than 48 characters after the prefix", Edit(root => root["categories"]![0]!["labelKey"] = "CatalogCategory_" + new string('K', 49)), CatalogRefusalReason.InvalidCategory, true)
     }.Select(row => new object[] { row.Name, row.Change, row.Reason, row.SchemaRejects });
 
     [Fact]
@@ -194,6 +204,98 @@ public sealed class SafeStartersCatalogLoaderTests
         Assert.False(result.IsLoaded);
         Assert.Null(result.Catalog);
         Assert.Equal(new CatalogRefusal(CatalogRefusalReason.InvalidItem, "box"), result.Refusal);
+    }
+
+    // Every string of the fixture, in document order, so that no string field is left without a case of its own.
+    public static IEnumerable<object[]> StringFields() =>
+        StringLeaves(JsonNode.Parse(baseCatalog)!).Select((leaf, index) => new object[] { index, leaf.GetPath() });
+
+    [Theory]
+    [MemberData(nameof(StringFields))]
+    public void AHiddenCharacterAtTheEndOfAnyStringRefusesTheCatalogAndNamesTheItem(int index, string path)
+    {
+        var root = JsonNode.Parse(baseCatalog)!;
+        var leaf = StringLeaves(root).ElementAt(index);
+        leaf.ReplaceWith(leaf.GetValue<string>() + "\u202e");
+
+        var result = Load(root.ToJsonString());
+
+        // A fixed choice fails in the serializer before any text is read.
+        var fixedChoice = path.EndsWith(".trustBadge", StringComparison.Ordinal) || path.EndsWith(".launchKind", StringComparison.Ordinal);
+        string? item = fixedChoice ? null
+            : path.StartsWith("$.items[0]", StringComparison.Ordinal) ? "svc"
+            : path.StartsWith("$.items[1]", StringComparison.Ordinal) ? "box"
+            : null;
+        if (!fixedChoice && item is not null && path.EndsWith(".id", StringComparison.Ordinal))
+            item += @"\u202e";
+        Assert.Equal(
+            new CatalogRefusal(fixedChoice ? CatalogRefusalReason.Malformed : CatalogRefusalReason.HiddenCharacters, item),
+            result.Refusal);
+        Assert.Null(result.Catalog);
+    }
+
+    [Theory]
+    [InlineData(0x0000)] // NUL, a control character
+    [InlineData(0x0007)] // bell
+    [InlineData(0x0009)] // tab
+    [InlineData(0x000A)] // line feed
+    [InlineData(0x000D)] // carriage return
+    [InlineData(0x007F)] // delete
+    [InlineData(0x0085)] // next line
+    [InlineData(0x00AD)] // soft hyphen, a format character
+    [InlineData(0x061C)] // Arabic letter mark
+    [InlineData(0x200B)] // zero-width space
+    [InlineData(0x200D)] // zero-width joiner
+    [InlineData(0x200E)] // left-to-right mark
+    [InlineData(0x202E)] // right-to-left override
+    [InlineData(0x2060)] // word joiner
+    [InlineData(0x2066)] // left-to-right isolate
+    [InlineData(0xFEFF)] // byte order mark
+    [InlineData(0xE0001)] // language tag, outside the Basic Multilingual Plane
+    [InlineData(0x2028)] // line separator
+    [InlineData(0x2029)] // paragraph separator
+    public void EveryCharacterOfTheHiddenCategoriesIsRefusedInTheMiddleOfAText(int codePoint)
+    {
+        var json = Edit(root => Item(root)["summary"] = "A serv" + char.ConvertFromUtf32(codePoint) + "ice.")(baseCatalog);
+
+        var result = Load(json);
+
+        Assert.Equal(CatalogRefusalReason.HiddenCharacters, result.Refusal?.Reason);
+        Assert.Equal("svc", result.Refusal?.ItemId);
+    }
+
+    [Fact]
+    public void NamesInOtherScriptsAndPlainSpacesStayValid()
+    {
+        var json = Edit(root =>
+        {
+            root["categories"]![0]!["defaultLabel"] = "Базы данных";
+            Item(root)["displayName"] = "ベース　画像";
+            Item(root)["publisher"] = "شركة المطورين";
+            Item(root)["summary"] = "שירות מסד נתונים, 数据库服务, डेटाबेस सेवा, 𠮷野家, e\u0301, 🚀, a\u00a0b.";
+            Preset(root)["args"] = new JsonArray("--serve", "--名前=値");
+            Variable(root, 1)["defaultValue"] = "режим";
+            Variable(root, 1)["description"] = "Режим работы.";
+            Port(root, 0)["label"] = "ポート";
+            Preset(root)["mounts"]![0]!["purpose"] = "Données";
+        })(baseCatalog);
+
+        var catalog = Load(json).Catalog;
+
+        Assert.NotNull(catalog);
+        Assert.Equal("Базы данных", catalog.Categories[0].DefaultLabel);
+        Assert.Equal("ベース　画像", catalog.Items[0].DisplayName);
+        Assert.Equal("شركة المطورين", catalog.Items[0].Publisher);
+        Assert.Equal("שירות מסד נתונים, 数据库服务, डेटाबेस सेवा, 𠮷野家, e\u0301, 🚀, a\u00a0b.", catalog.Items[0].Summary);
+        Assert.Equal<string>(["--serve", "--名前=値"], catalog.Items[0].RunPreset.Args);
+    }
+
+    [Fact]
+    public void ARefusalShowsTheIdentifierOfABrokenItemAsShortText()
+    {
+        var result = Load(Edit(root => Item(root)["id"] = new string('A', 5000))(baseCatalog));
+
+        Assert.Equal(new CatalogRefusal(CatalogRefusalReason.InvalidItem, new string('A', 64)), result.Refusal);
     }
 
     [Fact]
@@ -251,6 +353,26 @@ public sealed class SafeStartersCatalogLoaderTests
     };
 
     private static JsonObject Item(JsonNode root, int index = 0) => root["items"]![index]!.AsObject();
+
+    private static IEnumerable<JsonValue> StringLeaves(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonValue value when value.GetValueKind() == JsonValueKind.String:
+                yield return value;
+                break;
+            case JsonObject members:
+                foreach (var child in members.Select(member => member.Value).ToArray())
+                    foreach (var leaf in StringLeaves(child))
+                        yield return leaf;
+                break;
+            case JsonArray elements:
+                foreach (var child in elements.ToArray())
+                    foreach (var leaf in StringLeaves(child))
+                        yield return leaf;
+                break;
+        }
+    }
 
     private static JsonObject Preset(JsonNode root, int item = 0) => Item(root, item)["runPreset"]!.AsObject();
 

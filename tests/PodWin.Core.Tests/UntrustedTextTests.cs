@@ -1,3 +1,4 @@
+using System.Text;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -27,9 +28,60 @@ public sealed class UntrustedTextTests
     public void ALoneSurrogateBecomesTheReplacementCharacter() =>
         Assert.Equal("a\uFFFDb", UntrustedText.ShowHiddenCharacters("a\uD800b"));
 
+    [Theory]
+    [InlineData(0x0000)] // control
+    [InlineData(0x009F)] // control
+    [InlineData(0x00AD)] // format
+    [InlineData(0x200B)] // format
+    [InlineData(0x202E)] // format
+    [InlineData(0xFEFF)] // format
+    [InlineData(0xE0001)] // format, outside the Basic Multilingual Plane
+    [InlineData(0x2028)] // line separator
+    [InlineData(0x2029)] // paragraph separator
+    public void ACharacterOfAHiddenCategoryIsHiddenWhereverItStands(int codePoint)
+    {
+        var rune = new Rune(codePoint);
+
+        Assert.True(UntrustedText.IsHidden(rune));
+        Assert.True(UntrustedText.ContainsHiddenCharacters("a" + rune + "b"));
+        Assert.True(UntrustedText.ContainsHiddenCharacters(rune.ToString()));
+    }
+
+    // The category decides, so letters of any script, marks, symbols and spaces stay visible.
+    [Theory]
+    [InlineData(0x0061)] // Latin
+    [InlineData(0x042F)] // Cyrillic
+    [InlineData(0x05D0)] // Hebrew, written right to left
+    [InlineData(0x0634)] // Arabic, written right to left
+    [InlineData(0x0939)] // Devanagari
+    [InlineData(0x0301)] // combining mark
+    [InlineData(0x6F22)] // CJK
+    [InlineData(0x20BB7)] // CJK, outside the Basic Multilingual Plane
+    [InlineData(0x1F680)] // emoji
+    [InlineData(0x0020)] // space
+    [InlineData(0x00A0)] // no-break space
+    [InlineData(0x3000)] // ideographic space
+    public void ALetterMarkSymbolOrSpaceIsNotHidden(int codePoint)
+    {
+        var rune = new Rune(codePoint);
+
+        Assert.False(UntrustedText.IsHidden(rune));
+        Assert.False(UntrustedText.ContainsHiddenCharacters("a" + rune + "b"));
+    }
+
     [Fact]
-    public void NullIsRefused() =>
+    public void AnEmptyTextAndALoneSurrogateHoldNoHiddenCharacter()
+    {
+        Assert.False(UntrustedText.ContainsHiddenCharacters(""));
+        Assert.False(UntrustedText.ContainsHiddenCharacters("a\uD800b"));
+    }
+
+    [Fact]
+    public void NullIsRefused()
+    {
         Assert.Throws<ArgumentNullException>(() => UntrustedText.ShowHiddenCharacters(null!));
+        Assert.Throws<ArgumentNullException>(() => UntrustedText.ContainsHiddenCharacters(null!));
+    }
 
     [Fact]
     public void TheConsentTextShowsHiddenCharactersTheSameWay()

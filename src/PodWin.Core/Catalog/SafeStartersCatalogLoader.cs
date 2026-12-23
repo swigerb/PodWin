@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -11,6 +12,11 @@ public enum CatalogRefusalReason
     TooLarge,
     /// <summary>Not JSON, or a member is unknown, missing, null where it may not be, mistyped or repeated.</summary>
     Malformed,
+    /// <summary>
+    /// A text holds a control, format, line separator or paragraph separator character. Such a character hides or reorders
+    /// what the person reads.
+    /// </summary>
+    HiddenCharacters,
     UnsupportedSchemaVersion,
     InvalidRevision,
     NoCategories,
@@ -38,7 +44,10 @@ public enum CatalogRefusalReason
     InvalidMount
 }
 
-/// <summary>Why a catalog was refused as a whole. <see cref="ItemId"/> names the item that broke a rule, when there is one.</summary>
+/// <summary>
+/// Why a catalog was refused as a whole. <see cref="ItemId"/> names the item that broke a rule, when there is one, as
+/// visible text of limited length, because the identifier of a broken item is untrusted.
+/// </summary>
 public sealed record CatalogRefusal(CatalogRefusalReason Reason, string? ItemId = null);
 
 /// <summary>A whole catalog or a refusal, never a part of a catalog.</summary>
@@ -70,6 +79,7 @@ public static class SafeStartersCatalogLoader
     public const int MaximumBytes = 1024 * 1024;
 
     private const int maximumDepth = 16;
+    private const int maximumRefusedIdRunes = 64;
     private const string mcr = "mcr.microsoft.com";
     private const string dockerHub = "docker.io";
     private const string quay = "quay.io";
@@ -78,6 +88,7 @@ public static class SafeStartersCatalogLoader
 
     private static readonly Regex revisionPattern = Pattern(@"\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z");
     private static readonly Regex idPattern = Pattern(@"\A[a-z0-9-]+\z");
+    private static readonly Regex labelKeyPattern = Pattern(@"\ACatalogCategory_[A-Za-z0-9]{1,48}\z");
     private static readonly Regex repositoryPattern = Pattern(@"\A[a-z0-9]+(?:[._/-][a-z0-9]+)*\z");
     private static readonly Regex tagPattern = Pattern(@"\A[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}\z");
     private static readonly Regex containerNamePattern = Pattern(@"\A[a-z0-9][a-z0-9-]{0,62}\z");
@@ -89,22 +100,22 @@ public static class SafeStartersCatalogLoader
             return CatalogLoadResult.Refused(CatalogRefusalReason.TooLarge);
 
         SafeStartersCatalog? catalog;
+        CatalogRefusal? hidden;
         try
         {
             // The serializer lets the last of two equal member names win; a catalog never repeats a member.
-            using (JsonDocument.Parse(utf8Json, new JsonDocumentOptions { MaxDepth = maximumDepth, AllowDuplicateProperties = false }))
-            {
-            }
+            using var document = JsonDocument.Parse(utf8Json, new JsonDocumentOptions { MaxDepth = maximumDepth, AllowDuplicateProperties = false });
             catalog = JsonSerializer.Deserialize(utf8Json.Span, SafeStartersJsonContext.Default.SafeStartersCatalog);
+            hidden = catalog is null ? null : FindHiddenCharacters(document.RootElement);
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return CatalogLoadResult.Refused(CatalogRefusalReason.Malformed);
         }
 
         if (catalog is null)
             return CatalogLoadResult.Refused(CatalogRefusalReason.Malformed);
-        var refusal = Validate(catalog);
+        var refusal = hidden ?? Validate(catalog);
         return refusal is null ? CatalogLoadResult.Loaded(catalog) : CatalogLoadResult.Refused(refusal.Reason, refusal.ItemId);
     }
 
@@ -142,7 +153,7 @@ public static class SafeStartersCatalogLoader
         var categoryIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var category in catalog.Categories)
         {
-            if (!idPattern.IsMatch(category.Id) || IsBlank(category.LabelKey) || IsBlank(category.DefaultLabel))
+            if (!idPattern.IsMatch(category.Id) || !labelKeyPattern.IsMatch(category.LabelKey) || IsBlank(category.DefaultLabel))
                 return Refuse(CatalogRefusalReason.InvalidCategory);
             if (!categoryIds.Add(category.Id))
                 return Refuse(CatalogRefusalReason.DuplicateCategory);
@@ -256,7 +267,53 @@ public static class SafeStartersCatalogLoader
     private static bool HasLength(string value, int maximum) =>
         !IsBlank(value) && value.EnumerateRunes().Count() <= maximum;
 
-    private static CatalogRefusal Refuse(CatalogRefusalReason reason, string? itemId = null) => new(reason, itemId);
+    // Every string of the document is checked, so a field that a later schema adds is covered too. Member names are not:
+    // a name that is not one of the schema's own made the serializer refuse the catalog before this check.
+    private static CatalogRefusal? FindHiddenCharacters(JsonElement root)
+    {
+        foreach (var member in root.EnumerateObject())
+        {
+            if (member.Name == "items" && member.Value.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in member.Value.EnumerateArray())
+                {
+                    if (HasHiddenCharacters(item))
+                        return Refuse(CatalogRefusalReason.HiddenCharacters, ItemIdOf(item));
+                }
+            }
+            else if (HasHiddenCharacters(member.Value))
+                return Refuse(CatalogRefusalReason.HiddenCharacters);
+        }
+        return null;
+    }
+
+    private static bool HasHiddenCharacters(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => UntrustedText.ContainsHiddenCharacters(element.GetString()!),
+        JsonValueKind.Array => element.EnumerateArray().Any(HasHiddenCharacters),
+        JsonValueKind.Object => element.EnumerateObject().Any(member => HasHiddenCharacters(member.Value)),
+        _ => false
+    };
+
+    private static string? ItemIdOf(JsonElement item) =>
+        item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+
+    private static CatalogRefusal Refuse(CatalogRefusalReason reason, string? itemId = null) =>
+        new(reason, itemId is null ? null : DescribeItemId(itemId));
+
+    // The identifier of an item that broke a rule can be any text, so a refusal shows its first runes with visible codes.
+    private static string DescribeItemId(string itemId)
+    {
+        var shown = new StringBuilder();
+        var runes = 0;
+        foreach (var rune in itemId.EnumerateRunes())
+        {
+            if (runes++ == maximumRefusedIdRunes)
+                break;
+            shown.Append(rune);
+        }
+        return UntrustedText.ShowHiddenCharacters(shown.ToString());
+    }
 
     private static Regex Pattern(string pattern) =>
         new(pattern, RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
