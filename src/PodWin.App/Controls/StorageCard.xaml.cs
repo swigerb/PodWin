@@ -60,26 +60,21 @@ public sealed partial class StorageCard : UserControl
                 nameof(StorageInsightsViewModel.IsCompactionRunning)) ||
             attached is not { IsCompacting: true })
             return;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            if (IsLoaded)
-                FocusRestorer.Restore(focus, CompactCancelButton);
-        });
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this,
+            () => FocusRestorer.Restore(focus, CompactCancelButton)));
     }
 
     // The compaction and the measurement after it are over. The focus goes back to the button that started it, or to Measure
     // again when that row is gone.
     private void ViewModel_CompactionEnded(string suffix)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
-            if (!IsLoaded)
-                return;
             StorageList.UpdateLayout();
             var button = FindButton(StorageList, StorageRowViewModel.CompactAutomationId(suffix));
             Control target = button is { IsEnabled: true, Visibility: Visibility.Visible } ? button : MeasureButton;
             FocusRestorer.Restore(focus, target);
-        });
+        }));
     }
 
     private static Button? FindButton(DependencyObject parent, string automationId)

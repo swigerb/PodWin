@@ -51,6 +51,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Inventory? inventory;
     private bool busy;
     private bool closing;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? footerAnnouncement;
+    private string footerAnnouncementText = "";
+    private bool footerConfirmsRead;
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
@@ -73,6 +76,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private readonly IRunUiThread runUi;
     private readonly IImageArchivePicker? imageArchivePicker;
     private readonly IImageLoadStaging? imageLoadStaging;
+    private readonly RunFormServices runFormServices;
 #if PODWIN_DIRECT
     private RuntimeSession? updateConfirmedTarget;
     private readonly SessionShutdownCoordinator shutdown;
@@ -92,7 +96,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
         AgentSandboxesViewModel agentSandboxes, StorageInsightsViewModel storageInsights, IPrivateStorageRepairer storageRepairer,
-        IPortLinkLauncher portLinkLauncher
+        IPortLinkLauncher portLinkLauncher,
+        RunFormServices runFormServices
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
         , AgentSandboxConsent agentSandboxConsent
@@ -108,6 +113,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         )
     {
         this.imageLoadStaging = imageLoadStaging;
+        this.runFormServices = runFormServices;
 #if PODWIN_UI_SMOKE
         this.imageArchivePicker = imageArchivePicker;
 #else
@@ -464,6 +470,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppShutdown.Begin();
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
+            footerAnnouncement?.Stop();
 #if PODWIN_UI_SMOKE
             titleBarRegionRefresh.Stop();
 #endif
@@ -1023,13 +1030,23 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
         }
-        await RunOperationAsync(async token =>
+        // The person pressed Refresh, so the footer says the read when it is the one that does, also when the read says
+        // the same as the last one.
+        footerConfirmsRead = true;
+        try
         {
-            var read = viewModel.Containers.ReadInventoryAsync(
-                readToken => connection.RefreshAsync(session, readToken), token);
-            viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
-            ApplyInventory(await read);
-        });
+            await RunOperationAsync(async token =>
+            {
+                var read = viewModel.Containers.ReadInventoryAsync(
+                    readToken => connection.RefreshAsync(session, readToken), token);
+                viewModel.EnvironmentPage.ApplyInventory(connectedSession, inventory, viewModel.Containers.InventoryState);
+                ApplyInventory(await read);
+            });
+        }
+        finally
+        {
+            footerConfirmsRead = false;
+        }
     }
 
     private async Task RefreshVolumesAsync()
@@ -1333,7 +1350,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 #else
         var context = ContainerCapabilityContext();
 #endif
-        return new(strings, row.Image, target, context, isAvailable, reason);
+        // The form chooses a volume from the list that this window has read, and the window owns the folder picker.
+        var form = runFormServices with
+        {
+            CurrentVolumeNames = () => viewModel.Volumes.CurrentVolumeNames(target),
+#if !PODWIN_UI_SMOKE
+            FolderPicker = new WindowRunFolderPicker(() => AppWindow.Id)
+#endif
+        };
+        return new(strings, row.Image, target, context, isAvailable, reason, form);
     }
 
     private async Task<ContainerRunFlowResult> RunContainerAsync(ContainerRunViewModel model, XamlRoot? xamlRoot)
@@ -1662,6 +1687,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private void ApplyInventory(Inventory snapshot)
     {
         var previousSnapshotText = SnapshotText.Text;
+        var confirmed = footerConfirmsRead;
         inventory = snapshot;
         // The session goes first, so a result that waits for this read can tell whose list it is.
         viewModel.Containers.SetMutationContext(
@@ -1680,7 +1706,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 : strings.GetString("ShellConnectedMessage"));
         var snapshotText = SnapshotText.Text;
         if (viewModel.Containers.InventoryState == ContainerInventoryState.Ready &&
-            !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal))
+            (confirmed || !string.Equals(previousSnapshotText, snapshotText, StringComparison.Ordinal)))
             ScheduleSnapshotAnnouncement(snapshotText);
     }
 
@@ -2257,21 +2283,54 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         PaneFooterContext.Text = PaneFooterText.Compose(version, channelCapabilities.Channel, strings);
     }
 
+    // The footer is the last voice. It waits until no operation runs and then for the pause that every status line waits,
+    // so that a dialog or a result that the same operation ends in speaks first. Only the latest text is kept. A tick of a
+    // window that is closing ends the timer and touches nothing.
     private void ScheduleSnapshotAnnouncement(string expectedText)
     {
-        _ = DispatcherQueue.TryEnqueue(() =>
+        if (AppShutdown.HasBegun)
+            return;
+        footerAnnouncementText = expectedText;
+        if (footerAnnouncement is null)
         {
-            if (closing || inventory is null ||
-                viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
-                !string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal))
-                return;
-            SnapshotText.UpdateLayout();
-            if (SnapshotText.ActualHeight <= 0)
-                return;
-            (FrameworkElementAutomationPeer.FromElement(SnapshotText)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            footerAnnouncement = DispatcherQueue.CreateTimer();
+            footerAnnouncement.IsRepeating = false;
+            footerAnnouncement.Tick += (_, _) => AppShutdown.Tick(AnnounceSnapshot, () => footerAnnouncement?.Stop());
+        }
+        footerAnnouncement.Stop();
+        footerAnnouncement.Interval = StatusLineAnnouncement.Pause;
+        footerAnnouncement.Start();
+    }
+
+    private void AnnounceSnapshot()
+    {
+        if (closing || inventory is null ||
+            viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
+            !string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal))
+            return;
+        if (busy)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        // It stays silent when the page or a dialog says the same read. Any other dialog hides it, so it waits for that
+        // dialog to close, and for the pause after it.
+        var cover = VoiceOrder.FooterCover(
+            viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowingOrJustClosed(Root.XamlRoot),
+            ContentDialogPresenter.IsGivingResult(Root.XamlRoot));
+        if (cover == StatusLineCover.Dialog)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        if (cover == StatusLineCover.Said)
+            return;
+        SnapshotText.UpdateLayout();
+        if (SnapshotText.ActualHeight <= 0)
+            return;
+        (FrameworkElementAutomationPeer.FromElement(SnapshotText)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs args)

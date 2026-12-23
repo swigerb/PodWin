@@ -528,8 +528,13 @@ public sealed class ShellAccessibilityTests
         Assert.DoesNotContain("ScheduleSnapshotAnnouncement", ShellMethod(
             source, "private void ApplySessionStatus()"));
 
-        var announcement = ShellMethod(
+        // The footer waits for the end of the operation and for the pause of a status line, then asks the voice order.
+        var scheduled = ShellMethod(
             source, "private void ScheduleSnapshotAnnouncement(string expectedText)");
+        Assert.Contains("footerAnnouncementText = expectedText;", scheduled);
+        Assert.DoesNotContain("RaiseAutomationEvent", scheduled);
+
+        var announcement = ShellMethod(source, "private void AnnounceSnapshot()");
         var layout = announcement.IndexOf("SnapshotText.UpdateLayout();", StringComparison.Ordinal);
         var liveEvent = announcement.IndexOf(
             "RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);", StringComparison.Ordinal);
@@ -538,7 +543,7 @@ public sealed class ShellAccessibilityTests
         Assert.Contains(
             "viewModel.Containers.InventoryState != ContainerInventoryState.Ready", announcement);
         Assert.Contains(
-            "!string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal)", announcement);
+            "!string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal)", announcement);
         Assert.Equal(1, Regex.Count(announcement,
             @"RaiseAutomationEvent\(AutomationEvents\.LiveRegionChanged\)",
             RegexOptions.CultureInvariant));

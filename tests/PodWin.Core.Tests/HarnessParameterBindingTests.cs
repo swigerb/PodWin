@@ -47,6 +47,8 @@ public sealed class HarnessParameterBindingTests
             Case("-AltF4Close", "AltF4Close"),
             Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
             Case("-ImagePull", "ImagePull"),
+            Case("-ImagePicker", "ImagePicker"),
+            Case("-ImagePicker -MinimumSize", "ImagePicker"),
             Case("-ImageTag", "ImageTag"),
             Case("-ImageLoad", "ImageLoad"),
             Case("-ImageRemove", "ImageRemove"),
@@ -112,7 +114,9 @@ public sealed class HarnessParameterBindingTests
             Invalid("-StorageInsights -Language de-DE"),
             Invalid("-SessionSwitch -OwnedSession"),
             Invalid("-SessionSwitch -EmptyPicker"),
-            Invalid("-SessionSwitch -RetainedReusableClose")
+            Invalid("-SessionSwitch -RetainedReusableClose"),
+            Invalid("-ImagePicker -ImagePull"),
+            Invalid("-ImagePicker -PseudoLocale")
         };
 
         var script = """
@@ -322,6 +326,8 @@ public sealed class HarnessParameterBindingTests
             "default",
             "-Volumes",
             "-ImagePull",
+            "-ImagePicker",
+            "-ImagePicker -MinimumSize",
             "-Maximize",
             "-MinimumSize",
             "-MinimumSize -Volumes",

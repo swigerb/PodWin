@@ -209,6 +209,18 @@ function Assert-RetainedBatchAbsent([string] $Id, [string] $Description) {
     $null = Wait-ForUi { if (-not (By-Id $Id)) { $true } } "$Description to be absent"
 }
 
+# The notice is the message of its InfoBar, so it is found as the text inside the bar and not by an ID of its own.
+function Wait-RetainedBatchNotice([string] $Expected, [string] $Description) {
+    try {
+        $null = Wait-ForUi {
+            if (InfoBar-Message 'AgentSandboxesRetainedNotice' $Expected) { $true }
+        } $Description
+    }
+    catch {
+        Stop-RetainedBatch 'RetainedBatchTextFailed;' "$Description did not show '$Expected'."
+    }
+}
+
 # The keyboard way: the control gets the focus, and the key is pressed on it.
 function Send-RetainedBatchKey([string] $Id, [uint16] $Key, [string] $Description) {
     $element = Wait-InViewport { By-Id $Id } $Description
@@ -388,7 +400,7 @@ function Assert-RetainedBatchJourney([string] $PriorTrace) {
     Assert-RetainedBatchReview 'Light' $expected
     Save-DetailsScreenshot 'retained-storage-batch-review-Light'
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
-    Wait-RetainedBatchText 'AgentSandboxesRetainedNoticeText' $expected.Canceled 'the notice of the declined review'
+    Wait-RetainedBatchNotice $expected.Canceled 'the notice of the declined review'
     Assert-FocusedId 'AgentSandboxesRetainedRemoveSelected' 'Remove selected focus after the declined review'
     Assert-RetainedBatchBoxes 'Light after the declined review' $expected.Present $expected.Selectable $expected.Batch
     Assert-Calls 0 (Get-RetainedBatchTrace $PriorTrace $checks $false)
@@ -413,7 +425,7 @@ function Assert-RetainedBatchJourney([string] $PriorTrace) {
 
     # One result for each sandbox, in the order of the list: F removed, G refused alone because it changed, B partly
     # removed again, and H removed after them.
-    Wait-RetainedBatchText 'AgentSandboxesRetainedNoticeText' $expected.Summary 'the summary of the removal'
+    Wait-RetainedBatchNotice $expected.Summary 'the summary of the removal'
     foreach ($letter in $expected.Batch) {
         Wait-RetainedBatchText "RetainedBatchResult_$($ids[$letter])" $expected.Results[$letter] "the result for $letter"
     }

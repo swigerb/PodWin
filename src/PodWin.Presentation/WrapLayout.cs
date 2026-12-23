@@ -23,4 +23,28 @@ public static class WrapLayout
         }
         return lines;
     }
+
+    /// <summary>
+    /// Where the first line that holds one of the wanted items starts, or null when none of them is shown. Items wrap with
+    /// the width, so the line that holds the button of an operation is not always the last one.
+    /// </summary>
+    /// <param name="lines">The line of each shown item (see <see cref="Lines"/>).</param>
+    /// <param name="lineTops">Where each line starts.</param>
+    /// <param name="wanted">The indexes, among the shown items, of the items that count.</param>
+    public static double? FirstLineTop(IReadOnlyList<int> lines, IReadOnlyList<double> lineTops, IEnumerable<int> wanted)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(lineTops);
+        ArgumentNullException.ThrowIfNull(wanted);
+        double? top = null;
+        foreach (var index in wanted)
+        {
+            if (index < 0 || index >= lines.Count || lines[index] < 0 || lines[index] >= lineTops.Count)
+                continue;
+            var candidate = lineTops[lines[index]];
+            if (top is not { } best || candidate < best)
+                top = candidate;
+        }
+        return top;
+    }
 }

@@ -178,6 +178,38 @@ anything. Open the session controls in the title bar to see what is offered now.
 for example while a switch closed one connection and opened the next. PodWin changed nothing.
 Try again when that operation finishes.
 
+Pull image: finding an image
+----------------------------
+
+**Safe starters**, **Recent**, and **Pinned** come from files on this PC. PodWin contacts
+Microsoft Artifact Registry, Docker Hub, or Quay.io only after you allow that registry and ask
+it to **Search** or **Look up**. **Type a reference** works whatever a registry answers.
+
+* **PodWin couldn't reach the registry, or it didn't answer in time:** Check your network
+  connection, then choose **Search** or **Look up** again. PodWin never repeats a lookup by itself.
+* **The registry is limiting requests:** Wait for the time that the message gives, then try
+  again. For Docker Hub, the dialog also shows how many anonymous pulls are left.
+* **The registry refused the request, sent an answer that PodWin can't use, or sent PodWin to
+  another address:** Try again later, or choose **Type a reference** in **From** and enter the
+  image.
+* **No repository or tag is found:** Check the spelling. Docker Hub needs the exact name of a
+  repository, such as ``nginx`` or ``bitnami/redis``.
+* **Blocked by your organization:** A Windows policy limits the registries that WSLc may use.
+  PodWin turns off the search of a blocked registry and its rows, and **Review pull…** stays off
+  for a typed reference to it. Choose an image from an allowed registry, or ask your
+  administrator.
+* **A notice about recent and pinned images:** PodWin can't read, or can't save, the small file
+  that keeps them. It leaves the file as it is and saves nothing until you choose **Start a new
+  list**, which also forgets the registries that you allowed. If PodWin couldn't save, your lists
+  and your choices stay until you close PodWin.
+* **PodWin couldn't save this. It will ask again until you close PodWin:** You took a permission
+  back, and PodWin couldn't write its list file, for example because another copy of PodWin was
+  writing it. PodWin asks again in this run, but the file still allows the registry, so a
+  restart would search without asking. Choose **Take back** again to save it. The row beside
+  **Take back** stays until the save works.
+* **PodWin asks before it contacts a registry again:** You took the permission back, started a
+  new list, or reset PodWin. Choose **Allow** in the notice to continue.
+
 Log and inventory failures
 --------------------------
 

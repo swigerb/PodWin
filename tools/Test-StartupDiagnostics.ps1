@@ -57,6 +57,18 @@ Assert ((Get-CloseAfterResultText 400 $false) -ceq
     'A close that failed says when it came, and never passes'
 Write-Output 'PASS: a close that does not end cleanly reports the app exit code and how long after its last result it came.'
 
+# The same for a status line: its wait is 400 ms. Nothing without a mark, a pass inside the wait, a note after.
+Assert ((Get-CloseAfterStatusLineText $null $true) -ceq '') 'A run that marked no status line says nothing about it'
+Assert ((Get-CloseAfterStatusLineText 120 $true) -ceq
+    'PASS: PodWin exited cleanly although it was closed 120 ms after a status line changed, while that line still waited to be read.') `
+    'A clean close inside the wait is a pass'
+Assert ((Get-CloseAfterStatusLineText 399 $true).StartsWith('PASS: ', [StringComparison]::Ordinal)) 'The wait runs up to 400 ms'
+Assert ((Get-CloseAfterStatusLineText 400 $true).StartsWith('NOTE: ', [StringComparison]::Ordinal)) 'A close after the wait is no test of it'
+Assert ((Get-CloseAfterStatusLineText 120 $false) -ceq
+    'MEASURED: the close was requested 120 ms after a status line last changed (its wait is 400 ms).') `
+    'A close that failed says when it came, and never passes'
+Write-Output 'PASS: a close reports how long after the last change of a status line it came, and whether that was inside its wait.'
+
 function Capture-Diagnostics($Info, $Failure) {
     $writer = [IO.StringWriter]::new()
     $previous = [Console]::Error
@@ -230,7 +242,7 @@ try {
             }
             $process | Add-Member ScriptMethod Dispose { $this.Disposals++ }
             $failed = $false; $stderr = $null; $TimeoutSeconds = 1; $caught = $null
-            $OwnedSession = $false; $ImagePull = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false;
+            $OwnedSession = $false; $ImagePull = $false; $ImagePicker = $false; $ImageTag = $false; $Events = $false; $ContainerRun = $false;
             $resolvedScenario = 'Startup'
             $OwnedStartFailure = $case.Owned;
             $LateTermination = $false; $CrashPreview = $null

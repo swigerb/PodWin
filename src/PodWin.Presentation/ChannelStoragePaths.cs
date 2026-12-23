@@ -17,8 +17,29 @@ public sealed record ChannelStoragePaths(
     public const string PrivateStorageUnavailableResourceKey = "SessionStoragePrivateRootUnavailable";
 
     public string SandboxDirectory { get; init; } = "";
+
+    /// <summary>
+    /// Where the command line route keeps the private files for environment values, for a moment. Like the sessions, the Store
+    /// build keeps it outside package and AppData storage, because a package would redirect it out of WSLc's sight.
+    /// </summary>
+    public string RunFilesDirectory { get; init; } = "";
     public string? PrivateStoreDirectory { get; init; }
     public string? StorageUnavailableResourceKey { get; init; }
+
+    /// <summary>
+    /// Every folder where PodWin keeps its own data, and the folder above its logs, which holds the rest. A Run never
+    /// shares one of them, or a folder that holds one, with a container.
+    /// </summary>
+    public IReadOnlyList<string> OwnFolders() =>
+        [.. new[]
+            {
+                SettingsDirectory, DiagnosticsDirectory, SessionDirectory, CacheDirectory, ExportDirectory,
+                LegacySettingsDirectory, SandboxDirectory, RunFilesDirectory, PrivateStoreDirectory,
+                string.IsNullOrWhiteSpace(DiagnosticsDirectory) ? null : Path.GetDirectoryName(DiagnosticsDirectory)
+            }
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     public string? GetStorageUnavailableMessage(IUiStrings strings)
     {
@@ -72,6 +93,7 @@ public sealed record ChannelStoragePaths(
         var settings = packageRoot ?? Path.Combine(localAppData, DirectSettingsDirectoryName);
         string sessions;
         string sandboxes;
+        string runFiles;
         string? privateStoreDirectory = null;
         string? unavailableResourceKey = null;
         if (channel == RuntimeChannel.Store)
@@ -81,6 +103,7 @@ public sealed record ChannelStoragePaths(
                 privateStoreDirectory = Path.Combine(userProfile, ".podwin");
                 sessions = Path.Combine(privateStoreDirectory, "PodWin.Sessions.Store");
                 sandboxes = Path.Combine(privateStoreDirectory, "PodWin.Sandboxes.Store");
+                runFiles = Path.Combine(privateStoreDirectory, "PodWin.RunFiles.Store");
                 if (IsAtOrBelow(sessions, localAppData) || IsAtOrBelow(sessions, packageRoot!) ||
                     IsAtOrBelow(sandboxes, localAppData) || IsAtOrBelow(sandboxes, packageRoot!))
                     throw new ArgumentException(
@@ -91,6 +114,7 @@ public sealed record ChannelStoragePaths(
             {
                 sessions = "";
                 sandboxes = "";
+                runFiles = "";
                 unavailableResourceKey = StoreProfileUnavailableResourceKey;
             }
         }
@@ -98,6 +122,7 @@ public sealed record ChannelStoragePaths(
         {
             sessions = Path.Combine(localAppData, "PodWin.Sessions.Direct");
             sandboxes = Path.Combine(localAppData, "PodWin.Sandboxes.Direct");
+            runFiles = Path.Combine(localAppData, "PodWin.RunFiles.Direct");
         }
         if (!string.IsNullOrEmpty(sessions) &&
             (IsAtOrBelow(sessions, sandboxes) || IsAtOrBelow(sandboxes, sessions)))
@@ -113,6 +138,7 @@ public sealed record ChannelStoragePaths(
             channel == RuntimeChannel.Direct ? installRoot : null)
         {
             SandboxDirectory = sandboxes,
+            RunFilesDirectory = runFiles,
             PrivateStoreDirectory = privateStoreDirectory,
             StorageUnavailableResourceKey = unavailableResourceKey
         };

@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.WSL.Containers;
 using PodWin.Core;
-using ContainerPortMapping = Microsoft.WSL.Containers.ContainerPortMapping;
 
 namespace PodWin.App;
 
@@ -41,46 +40,27 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
                     Convert.ToHexString(image.Sha256.ToArray()).ToLowerInvariant()))
         ]);
 
+    /// <summary>Opens a container that the command line route created, so the SDK can start and watch it.</summary>
+    public IOrdinaryRunNativeContainer Open(string containerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
+
+        // An opened container always has a first process, which the SDK attaches by itself.
+        return InvokeNative<IOrdinaryRunNativeContainer>(() =>
+            new SdkOrdinaryRunNativeContainer(
+                session.OpenContainer(containerId, ProcessOutputMode.Discard), hasInitProcess: true));
+    }
+
     public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec)
     {
         ArgumentNullException.ThrowIfNull(spec);
 
         return InvokeNative(() =>
         {
-            var settings = new ContainerSettings(spec.ImageName)
-            {
-                Name = spec.Name,
-                NetworkingMode = ContainerNetworkingMode.Bridged,
-                EnableAutoRemove = false,
-                EnableGpu = false,
-                Privileged = false,
-                HostName = string.Empty,
-                DomainName = string.Empty,
-                PortMappings = spec.Port is null
-                    ? []
-                    : [new ContainerPortMapping(
-                        (ushort)spec.Port.HostPort,
-                        (ushort)spec.Port.ContainerPort,
-                        PortProtocol.TCP)
-                    {
-                        WindowsAddress = new Windows.Networking.HostName("127.0.0.1")
-                    }],
-                Volumes = [],
-                NamedVolumes = []
-            };
-            if (!spec.Command.IsEmpty)
-            {
-                settings.InitProcess = new ProcessSettings
-                {
-                    CommandLine = [.. spec.Command],
-                    OutputMode = ProcessOutputMode.Discard,
-                    EnableStandardInput = false,
-                    WorkingDirectory = string.Empty,
-                    EnvironmentVariables = new Dictionary<string, string>()
-                };
-            }
-
-            return new SdkOrdinaryRunNativeContainer(session.CreateContainer(settings));
+            var settings = SdkOrdinaryContainerSettings.Build(spec);
+            // Settings without a first process make a container without one, and the SDK has no exit code to give for it.
+            return new SdkOrdinaryRunNativeContainer(
+                session.CreateContainer(settings), hasInitProcess: settings.InitProcess is not null);
         });
     }
 
@@ -107,33 +87,21 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
 internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContainer
 {
     private readonly Container container;
+    private readonly bool hasInitProcess;
 
-    public SdkOrdinaryRunNativeContainer(Container container) =>
+    public SdkOrdinaryRunNativeContainer(Container container, bool hasInitProcess)
+    {
         this.container = container;
+        this.hasInitProcess = hasInitProcess;
+    }
 
     public string Id => InvokeNative(() => container.Id);
 
     public void Start() => InvokeNative(container.Start);
 
     public OrdinaryNativeObservation Observe() =>
-        InvokeNative(() =>
-        {
-            var state = container.State;
-            return state switch
-            {
-                ContainerState.Created =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Created, null),
-                ContainerState.Running =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Running, null),
-                ContainerState.Exited =>
-                    new OrdinaryNativeObservation(
-                        OrdinaryNativeState.Exited,
-                        container.InitProcess.ExitCode),
-                ContainerState.Deleted =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Deleted, null),
-                _ => new OrdinaryNativeObservation(OrdinaryNativeState.Unknown, null)
-            };
-        });
+        InvokeNative(() => SdkOrdinaryContainerObservation.From(
+            container.State, hasInitProcess, () => container.InitProcess.ExitCode));
 
     public void Dispose() => InvokeNative(container.Dispose);
 

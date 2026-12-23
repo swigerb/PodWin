@@ -38,7 +38,8 @@ Then run your first container:
    offers **Reconnect** instead, select that, then **Reconnect & connect**. If a step
    fails, PodWin keeps the session. Select **Check & connect**, or **Connect** after
    step 3.
-3. On **Images**, select **Pull image…** and enter a public image, such as
+3. On **Images**, select **Pull image…**. Pick an image under **Safe starters**, or
+   choose **Type a reference** in **From** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
    the pull finishes, select **Refresh inventory**.
 4. Open the image's menu, select **Run…**, and enter a container name. To open this example
@@ -78,7 +79,9 @@ Stored data
 PodWin keeps its data on this PC, in three places:
 
 * **Settings and diagnostics** are in the app's package folder. Windows removes them when
-  you uninstall or reset PodWin.
+  you uninstall or reset PodWin. Your saved Run presets are there too, in
+  ``run-presets.json``. A preset holds a hidden value only if you chose to save it, and the
+  file isn't encrypted.
 * **Your PodWin session** is in ``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. It has a
   virtual disk (VHDX) and an ownership record, ``owner-v2.json``. Both stay when you
   uninstall or reset PodWin, so you can use **Reconnect** later. PodWin never deletes them.
@@ -467,9 +470,100 @@ the same text and the same button instead of starting. **Review pull…** stays 
 dialog shows a **Pull unavailable** warning with the same text and button. Only public image
 references are supported.
 
-Select **Pull image…** to open the pull dialog, enter the image reference, and select
-**Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open
-with an inline message and starts nothing. A valid reference opens a consent dialog that
+Select **Pull image…** to open the pull dialog. **From** chooses where the image comes from, and
+the dialog opens on **Safe starters**.
+
+* **Safe starters** lists a short set of public images that PodWin ships. Each row names the
+  image, who publishes it (**Microsoft**, **Docker Official Image**, **Docker-Sponsored Open
+  Source**, or **Published by** a project), whether it has builds for x64, ARM64 or both, and
+  its exact reference. Use the filter box and the category buttons to narrow the list. The
+  category buttons are one group, named **Starter categories**: Tab reaches it once, on the
+  chosen button, and the arrow keys, Home and End move between the buttons. Enter on a row
+  chooses it. A row can carry
+  a note: an image that starts a shell stops at once in PodWin's **Run**, which has no
+  terminal, and an image that needs your files or code can't run without them. Choosing a
+  row only fills in the reference. **Review pull…** is still what starts the review.
+* The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
+  PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
+  your settings. PodWin writes that file only when you pin or unpin an image, when a pull
+  finishes, when you answer the notice of a registry or take that answer back, and when you
+  start a new list. A pull that you cancel, or that fails, is not listed. If PodWin can't read
+  that file, a notice offers **Start a new list**, and PodWin saves nothing until you select
+  it. A new list also forgets the registries that you allowed.
+* **Microsoft Artifact Registry** and **Quay.io** search by name. Select **Search**, or press
+  Enter in the search box, then choose a repository to see its tags. Each tag shows the
+  architectures, compressed size and last update that the registry reports, and **Not
+  reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
+  one tag by its exact name and also shows its architectures and its digest where the
+  registry has them, and **Show more** reads the next 100. A tag can move to another image
+  later. The review shows the digest that the registry reported when you looked, and PodWin
+  pulls the tag, not that digest.
+* **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
+  ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
+  pulls Docker Hub reports as left for your internet address, for example 87 of 100 per 6
+  hours. The window is the length of time that Docker Hub counts the pulls over, not a time
+  from now. Others on your network share those pulls. Reading that number uses none up. If
+  Docker Hub sends no window, the sentence leaves it out. After the first 1,000 tags, look a
+  tag up by its exact name.
+* **Type a reference** takes a reference that you type.
+
+The line above the buttons says which image **Review pull…** will review, or why that button
+is off. If the image has no build for this PC, the line says so in a few words, for example
+"x64 only. This PC uses ARM64, so it may not run.", and **Review pull…** stays on because you
+may want the image anyway. The review says it in full and shows the digest. When the window
+and the text size leave the list less than one whole row, PodWin moves that short note to the
+top of the list, so the line keeps the reference and the list keeps its row. If your
+organization blocks a registry through Windows policy, its rows say **Blocked by your
+organization** and can't be chosen, its search is off, and **Review pull…** is off for a typed
+reference to it. Opening the dialog, choosing a registry, typing, filtering the starters,
+choosing a row and pinning contact no registry and start nothing.
+
+What PodWin sends
+~~~~~~~~~~~~~~~~~
+
+PodWin contacts a registry only when you ask it to: you select **Search** or **Look up**, press
+Enter in that field, open a repository, apply a tag filter, look up a tag, or select **Show
+more**. It does so only after you allowed that registry. The first time, PodWin shows a notice
+instead of sending, and you choose **Allow and search** (or **Allow and look up**) or **Not
+now**. **Not now** has the focus and sends nothing. The notice says what that registry receives:
+
+* Microsoft Artifact Registry (``mcr.microsoft.com``) receives no search text and no tag
+  filter, because PodWin reads its public lists and searches them on your PC. It receives the
+  name of a repository when you open it, and the name of a tag when you look one up.
+* Docker Hub (``hub.docker.com``) receives the exact repository name that you look up,
+  and the name of a tag when you look one up. To show the anonymous pull limit, PodWin also
+  contacts ``auth.docker.io`` and ``registry-1.docker.io``, which receive only a fixed test
+  name and no text of yours. ``auth.docker.io`` gives PodWin an anonymous token, and PodWin
+  hands it only to ``registry-1.docker.io``.
+* Quay.io (``quay.io``) receives the text that you search for, the name of a repository
+  when you open it, and the tag filter or tag name that you enter.
+
+Each of them also receives the IP address of your PC, as any website does. PodWin sends no
+account, no cookie and no identifier of you or your PC, and its requests name only the program,
+PodWin. It follows no redirect, and it writes no search text and no list of results to a log or
+a file. Results stay in memory for a short time and are never saved.
+**Allowed** and **Take back** appear under **From**. PodWin keeps your answer in the file of
+the **Recent** and **Pinned** lists, so **Start a new list** and a Microsoft Store **Reset**
+forget it. If that file can't be used at all, your answer holds only until you close the
+dialog. If a save fails, for example while another copy of PodWin writes the file, PodWin
+keeps your choice in memory, and the row beside **Take back** says that it is not saved. While
+a save is still running, the row says what you did, and it says that the save failed only
+after it did. An
+answer that is not saved lasts until you close PodWin, and PodWin asks again after that. A
+**Take back** that is not saved is the one to watch: the file still allows the registry, so a
+restart would search without asking. PodWin asks again until you close it, and the row keeps
+**Take back**, so you can choose it again to try the save again. When you close PodWin, it
+waits up to 2 seconds for a save that is running, and no longer.
+Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
+codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
+itself. While a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and
+the next Escape closes the dialog. **Cancel search** stops it too. A key that you hold down counts as
+one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
+one request, not one for every repeat of the key, and holding Enter or Space on **Search**,
+**Look up** or **Show more** presses that button once. A held Escape stops a lookup once and
+does not close the dialog.
+
+**Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to
 start the pull, or **Cancel** to stop without changes. If the image or the session changes while
 that dialog is open, PodWin starts nothing and asks again.
@@ -561,17 +655,59 @@ image, it hides the action or says why.
 
 Run creates and starts one container from an image that is already in the connected
 session, after an exact-target review. The review names the image and its ID, the session,
-the container name, the arguments, the network, and the published port. PodWin never
-downloads images for Run, and never deletes or retries when something fails.
+the container name, the arguments, the network, the published ports, and every other setting
+you chose. PodWin never downloads images for Run, and never deletes or retries when
+something fails.
 
-Arguments are one per line, with no shell. V1 supports the container name, optional
-command arguments, and one optional TCP port bound to ``127.0.0.1``. It does not expose
-mounts, environment variables, TTY, Compose, network allowlisting, or disk reclamation.
-Every result is reported honestly: running, exited quickly, not created, created but
-not started (the container ID is shown and the container is left in place), or outcome
-unknown when PodWin lost contact with the operation. If the Containers list could not be
-read after the run, the result says so and offers **Refresh inventory**. Check
-**Containers** before you try again.
+The form starts with the container name, the arguments and one published port. Arguments are
+one per line, with no shell. A published port is TCP and bound to ``127.0.0.1``, so only this
+PC can reach it. Everything else is in groups that stay closed until you open them. A group
+that has a problem opens by itself. Each problem is written beside its field, and the first
+one is also written next to **Review**, which stays off until the form is valid.
+
+* **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
+  use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
+  tries the port on ``127.0.0.1`` for a moment without listening. If Windows doesn't let
+  PodWin use the port, because Windows reserves it (as Hyper-V and WSL do for whole ranges)
+  or another program holds it, PodWin refuses it and names that port. It checks the ports
+  again right before the run.
+* **Environment values:** Set up to 50 names and values. A value is masked when you turn on
+  **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
+  password, secret, token, key or credential. The review shows only the name of a hidden
+  value. PodWin does not put a hidden value in a message, a log or a preset unless you ask.
+  A value can't contain the Ctrl+Z character (U+001A), because WSLc can read it as the end
+  of the values and drop the rest.
+* **Folders and volumes:** Share up to ten Windows folders and named volumes with the
+  container. A folder starts read-only. If you let the container change a folder, the review
+  warns that it can change and delete files there. PodWin asks Windows where each folder
+  really is, so a short name such as ``PODWIN~2`` or a drive made with ``subst`` leads to the
+  same answer as the long name. The review shows that real path, and the container gets it.
+  PodWin refuses a folder on a network or device path, a whole drive, a link (a symbolic
+  link or a junction), a folder that belongs to Windows, PodWin's own data under any of its
+  names, and a folder that Windows can't place. It checks each folder again right before the
+  run, and refuses the run if one changed. To choose a volume, open **Volumes** and refresh
+  the list first.
+* **Advanced:** Set the working directory, an absolute Linux path such as ``/app``, and the
+  restart policy: no restart, on failure, always or unless stopped. A restart policy needs
+  WSLc 3.1.0 or later in PodWin and in the installed runtime, and it can't be changed after
+  the container is created. PodWin then creates the container through the WSLc command line.
+  While that command runs, other programs on this PC can see its arguments and folder paths.
+  Environment values go in a private file that PodWin deletes afterwards, so a value can't
+  have a line break.
+* **Presets:** Save what is in the form under a name, and apply it later. You can keep up to
+  50. Applying a preset fills in the form and runs nothing. A preset leaves out hidden values,
+  so you enter them again, unless you choose **Also save hidden values**. Then they are
+  written as plain text to a file that isn't encrypted. If PodWin can't use the presets file,
+  it keeps the file as it is and says so. **Start a new list** moves it aside.
+
+Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+environment file, UDP port, port range, or network choice, and it does not run Compose files.
+Every result is reported honestly: running, exited quickly (with its exit code when PodWin
+can read it), not created, refused because a shared folder changed or a published port is no
+longer free, created but not started (the container ID is shown and the container is left in
+place), or outcome unknown when PodWin lost contact with the operation. If the Containers
+list could not be read after the run, the result says so and offers **Refresh inventory**.
+Check **Containers** before you try again.
 
 Container logs
 --------------
@@ -715,7 +851,9 @@ keyboard-accessible sections:
   an MCP server, start a sandbox runtime, or authorize agent actions.
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
-  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files.
+  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
+  looks up images at a registry only when you ask it to and allowed that registry,
+  as `What PodWin sends`_ explains.
   Local diagnostics use fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
@@ -1079,6 +1217,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **WSLc 3.1.0 or later:** A restart policy for Run needs it on the WSLc client and in the
+  installed runtime. Without it, the other Run settings work, and the restart choices are off
+  with the reason.
 * **Newer versions:** PodWin does not block newer WSLc versions or newer Windows builds. After
   discovery, a "Newer than tested" notice appears when the WSLc client is newer than 3.1.0, or
   when the Windows build is 26100 or later and not one of the tested ones.
@@ -1095,7 +1236,17 @@ Limits
   them, removing one that is in use, force removal, and pruning are unavailable.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
-* Registry sign-in and pulls from private registries are not available.
+* Registry sign-in and pulls from private registries are not available. Search covers the
+  public lists of the three registries under **From**; PodWin keeps no mirror of any registry.
+  Docker Hub has no search for apps, so you type the exact repository name, and its tag list
+  ends after 1,000 tags. A digest that PodWin shows is what the registry reported when you
+  looked: PodWin pulls the tag, and a tag can move.
+* Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
+  environment file, UDP port, port range, or network choice.
+* Run can share a Windows folder only on a local drive, and never through a link, a whole
+  drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
+  gives the folder. A restart policy can't be changed after the container is created, and a
+  preset can't hold a hidden value unless you choose to save it as plain text.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration

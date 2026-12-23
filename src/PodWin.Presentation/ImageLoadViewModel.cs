@@ -11,6 +11,7 @@ public sealed record ImageLoadRefresh(InventoryRefresh Result, ImageTagCompariso
 
 public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBannerViewModel outcome) : ObservableObject
 {
+    private const string copyingPhase = "Copying";
     private CancellationTokenSource? cancellation;
     private ImageLoadProgress? latestProgress;
 
@@ -37,6 +38,11 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
 
     [ObservableProperty]
     public partial string Status { get; private set; } = "";
+
+    // The status carries a byte count that keeps changing, so assistive technology is told when the step changes
+    // and not for every count.
+    [ObservableProperty]
+    public partial string StatusPhase { get; private set; } = "";
 
     public bool IsIdle => !IsLoading;
     public bool IsActivityVisible => IsLoading || CleanupWarningVisible;
@@ -84,6 +90,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         IsRefreshing = false;
         IsLoading = true;
         Status = CopyingText(0);
+        StatusPhase = copyingPhase;
         // Callbacks only replace one slot; the UI samples it so a fast native reporter cannot flood the dispatcher.
         var progress = new LatestProgress(value => Interlocked.Exchange(ref latestProgress, value));
         OperationReport report;
@@ -99,6 +106,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
                 {
                     IsRefreshing = true;
                     Status = strings.GetString("ImagesLoadingRefresh");
+                    StatusPhase = "Refreshing";
                     read = await ReadAsync(refresh, lifetime);
                 }
             }
@@ -120,6 +128,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
             IsRefreshing = false;
             IsLoading = false;
             Status = "";
+            StatusPhase = "";
         }
         outcome.Show(report, target, read.Result, RefreshedText(read));
     }
@@ -206,6 +215,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
         Status = update.Phase == ImageLoadPhase.Staging
             ? CopyingText(update.CopiedBytes)
             : strings.GetString("ImageLoadProgressLoading");
+        StatusPhase = update.Phase == ImageLoadPhase.Staging ? copyingPhase : "Loading";
     }
 
     [RelayCommand]
@@ -215,6 +225,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
             return;
         IsCancelRequested = true;
         Status = strings.GetString("ImageLoadCanceling");
+        StatusPhase = "Canceling";
         cancellation.Cancel();
     }
 

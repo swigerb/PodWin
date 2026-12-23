@@ -263,7 +263,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Send-RetainedBatchKey 'AgentSandboxesRetainedRemoveSelected' 0x0D 'Remove selected'",
             "Assert-RetainedBatchReview 'Light' $expected",
             "Send-Chord ([uint16[]] @()) ([uint16] 0x0D)",
-            "Wait-RetainedBatchText 'AgentSandboxesRetainedNoticeText' $expected.Canceled",
+            "Wait-RetainedBatchNotice $expected.Canceled",
             "Assert-FocusedId 'AgentSandboxesRetainedRemoveSelected'",
             "Assert-Calls 0 (Get-RetainedBatchTrace $PriorTrace $checks $false)",
             "Select-RetainedBatchPage 'Dark'",
@@ -271,7 +271,7 @@ public sealed partial class NativeSmokeRuntimeTests
             "Send-RetainedBatchKey 'AgentSandboxesRetainedRemoveSelected' 0x0D 'Remove selected'",
             "Assert-RetainedBatchReview 'Dark' $expected",
             "$primary = Wait-ForUi { By-Id 'PrimaryButton' }",
-            "Wait-RetainedBatchText 'AgentSandboxesRetainedNoticeText' $expected.Summary",
+            "Wait-RetainedBatchNotice $expected.Summary",
             "$trace = Get-RetainedBatchTrace $PriorTrace $checks $true",
             "Assert-Calls 0 $trace",
             "Assert-FocusedId 'AgentSandboxesRetainedRefresh'"

@@ -111,11 +111,40 @@ public sealed class InventoryRowLayoutTests
         Assert.DoesNotContain("ScrollIntoView(anchor);", code, StringComparison.Ordinal);
         Assert.Contains("list.Items.Contains(anchor) && !IsWhollyVisible(anchor)", bringBack, StringComparison.Ordinal);
         Assert.Contains("DispatcherQueuePriority.Low", bringBack, StringComparison.Ordinal);
-        // A layout switch and a change of the page's split use the same place.
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(code, @"BringBack\(anchor\);"));
+        // A layout switch and a change of the page's split use the same place. A call that is commented out does nothing.
+        var live = SourceTree.ReadCode(@"src\PodWin.App\InventoryRows.cs");
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(live, @"BringBack\(anchor\);"));
         Assert.Contains("public void KeepPlace(Action change)", code, StringComparison.Ordinal);
         Assert.True(code.IndexOf("AnchorOf(panel) : null;", StringComparison.Ordinal) <
             code.IndexOf("change();", StringComparison.Ordinal));
+    }
+
+    // Resizing the window with a row selected keeps the selection and the keyboard focus, and the Volumes journey proves
+    // it in a live window. A layout switch only rearranges the rows that are on screen: it never selects, deselects or
+    // focuses anything itself. The one exception is a row that leaves the stacked layout with the focus on its toggle,
+    // which the columns don't have, and the focus goes to the actions beside it.
+    [Fact]
+    public void ALayoutSwitchNeverChangesTheSelectionAndOnlyMovesTheFocusOffAToggleThatTheColumnsDoNotHave()
+    {
+        var rows = SourceTree.ReadCode(@"src\PodWin.App\InventoryRows.cs").ReplaceLineEndings("\n");
+        var row = SourceTree.ReadCode(@"src\PodWin.App\Controls\InventoryRow.cs").ReplaceLineEndings("\n");
+
+        foreach (var change in new[]
+                 {
+                     ".SelectedItem =", ".SelectedIndex =", ".SelectedItems", ".SelectedRanges", ".SelectRange(",
+                     ".DeselectRange(", ".SelectAll(", ".DeselectAll(", ".Focus(", "FocusManager.TryFocus"
+                 })
+        {
+            Assert.DoesNotContain(change, rows, StringComparison.Ordinal);
+            Assert.DoesNotContain(change, row.Replace("?.Focus(toggle.FocusState)", "", StringComparison.Ordinal), StringComparison.Ordinal);
+        }
+        // The rows read the focus to find the row that holds the place, and the row moves it in one place only.
+        Assert.Contains("FocusManager.GetFocusedElement(", rows, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(row, @"\.Focus\("));
+        var columns = row[row.IndexOf("    internal void ShowColumns()", StringComparison.Ordinal)..];
+        columns = columns[..columns.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        Assert.Contains("if (toggle!.FocusState != FocusState.Unfocused && Cell(StackedPlace.Actions) is { } actions)", columns, StringComparison.Ordinal);
+        Assert.Contains("?.Focus(toggle.FocusState);", columns, StringComparison.Ordinal);
     }
 
     [Fact]

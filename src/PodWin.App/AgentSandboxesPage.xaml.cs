@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -24,6 +25,11 @@ public sealed partial class AgentSandboxesPage : Page
     public AgentSandboxesPage()
     {
         InitializeComponent();
+        // InfoBar says that it opened only if its automation peer exists. These two bars open with a result that nothing
+        // else says, and a result that replaces an open one is said through the same shared voice. The peer comes when a bar
+        // has loaded, so the old result that this page shows again when it is visited is not read again.
+        InfoBarVoice.Prepare(AgentSandboxesLastAction);
+        InfoBarVoice.Prepare(RetainedNotice);
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 
@@ -32,6 +38,7 @@ public sealed partial class AgentSandboxesPage : Page
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.AgentSandboxes;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.OpenResultChanged += LastAction_OpenResultChanged;
         pages.Main.Containers.PropertyChanged += Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
@@ -39,6 +46,7 @@ public sealed partial class AgentSandboxesPage : Page
             retained.OperationEnded += RetainedStorage_OperationEnded;
             retained.SelectionEnded += RetainedStorage_SelectionEnded;
             retained.PropertyChanged += RetainedStorage_PropertyChanged;
+            retained.OpenNoticeChanged += RetainedStorage_OpenNoticeChanged;
         }
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
@@ -74,6 +82,14 @@ public sealed partial class AgentSandboxesPage : Page
         AutomationProperties.SetItemStatus(
             AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());
 #endif
+
+    private void LastAction_OpenResultChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, InfoBarVoice.AgentSandboxesAction);
+
+    private void RetainedStorage_OpenNoticeChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            RetainedNotice, "", ViewModel.RetainedStorage!.Notice, InfoBarVoice.RetainedStorageNotice);
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -120,11 +136,12 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void CopyClientConfiguration(McpClientFormat format)
     {
+        // Every press is confirmed, also when the result is the same as the last one.
 #if PODWIN_UI_SMOKE
-        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance);
+        LiveText.Say(CopyConfigStatus, ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance));
         AutomationProperties.SetItemStatus(CopyConfigStatus, NativeSmokeRuntime.Instance.ConfigurationClipboardText);
 #else
-        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance);
+        LiveText.Say(CopyConfigStatus, ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance));
 #endif
         CopyConfigStatus.Visibility = Visibility.Visible;
     }
@@ -182,27 +199,22 @@ public sealed partial class AgentSandboxesPage : Page
         if (e.PropertyName != nameof(RetainedSandboxStorageViewModel.IsBatchRunning) ||
             ViewModel.RetainedStorage is not { IsBatchRunning: true })
             return;
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            if (IsLoaded)
-                FocusRestorer.Restore(retainedFocus, RetainedStorageBatchCancel);
-        });
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this,
+            () => FocusRestorer.Restore(retainedFocus, RetainedStorageBatchCancel)));
     }
 
     // A check that turns the check boxes off ends: the focus goes back to the box that was ticked, or to Select all.
     private void RetainedStorage_SelectionEnded(Guid id)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
-            if (!IsLoaded)
-                return;
             RetainedStorageList.UpdateLayout();
             var box = id == Guid.Empty ? null : FindCheckBox(
                 RetainedStorageList, RetainedSandboxStorageItemViewModel.SelectAutomationId(id));
             Control target = box is not null && box.IsEnabled && box.Visibility == Visibility.Visible
                 ? box : RetainedStorageSelectAll;
             FocusRestorer.Restore(retainedFocus, target);
-        });
+        }));
     }
 
     private static CheckBox? FindCheckBox(DependencyObject parent, string automationId)
@@ -269,10 +281,8 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void RetainedStorage_OperationEnded(Guid id)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(this, () =>
         {
-            if (!IsLoaded)
-                return;
             RetainedStorageList.UpdateLayout();
             var removeId = RetainedSandboxStorageItemViewModel.RemoveAutomationId(id);
             var remove = FindButton(RetainedStorageList, removeId);
@@ -284,7 +294,7 @@ public sealed partial class AgentSandboxesPage : Page
                     : id == Guid.Empty && RetainedStorageRemoveSelected.IsEnabled ? RetainedStorageRemoveSelected
                     : RetainedStorageRefresh;
             FocusRestorer.Restore(retainedFocus, target);
-        });
+        }));
     }
 
     private static Button? FindButton(DependencyObject parent, string automationId)
@@ -336,12 +346,14 @@ public sealed partial class AgentSandboxesPage : Page
         retainedFocus.Cancel();
         uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
         pages.Main.Containers.PropertyChanged -= Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.OperationEnded -= RetainedStorage_OperationEnded;
             retained.SelectionEnded -= RetainedStorage_SelectionEnded;
             retained.PropertyChanged -= RetainedStorage_PropertyChanged;
+            retained.OpenNoticeChanged -= RetainedStorage_OpenNoticeChanged;
             retained.AttachConfirmation(null);
         }
         ViewModel.Deactivate();

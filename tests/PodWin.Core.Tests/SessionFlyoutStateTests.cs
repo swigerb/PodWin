@@ -1062,7 +1062,9 @@ public sealed class SessionFlyoutStateTests
 
         Assert.Equal("RetainedSessionStatusText",
             (string?)notice.Attribute("AutomationProperties.AutomationId"));
-        Assert.Equal("Polite", (string?)notice.Attribute("AutomationProperties.LiveSetting"));
+        // The session status button announces the same change, so this line stays silent instead of repeating it.
+        Assert.Null(notice.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Null(LiveRegionSource.Announces(notice));
         Assert.Contains(
             "AutomationProperties.SetName(parts.RetainedStatusText, state.StatusText ?? string.Empty);",
             apply, StringComparison.Ordinal);

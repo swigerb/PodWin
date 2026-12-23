@@ -117,7 +117,7 @@ public sealed class OutcomeRevealTests
         Assert.DoesNotContain("pendingReveal", stopReveal, StringComparison.Ordinal);
         Assert.Contains("Unloaded += (_, _) =>\n        {\n            if (!IsLoaded)\n                StopReveal();\n        };", code, StringComparison.Ordinal);
         // Coming back starts the checks for a result that is still owed and open, unless the window is closing.
-        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);", code, StringComparison.Ordinal);
+        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, Resume);", code, StringComparison.Ordinal);
         Assert.Contains("if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))\n            StartReveal();", resume, StringComparison.Ordinal);
         // The checks end for good in EndReveal, which pays, and a window that ran out pays only if the bar was on screen.
         Assert.Contains("StopReveal();\n        pendingReveal.Pay();", endReveal, StringComparison.Ordinal);

@@ -786,7 +786,6 @@ public sealed class UpdateTests
             ("UpdatesApply", "{x:Bind ViewModel.Downloaded, Mode=OneWay}"),
             ("UpdatesCancelDownload", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
             ("UpdatesDownloadProgress", "{x:Bind ViewModel.IsDownloading, Mode=OneWay}"),
-            ("UpdatesStatus", null),
         ];
         Assert.Equal(expected, actual);
 
