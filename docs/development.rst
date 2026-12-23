@@ -826,6 +826,13 @@ bar that has not loaded can't be measured. So a bar that loads with a result
 raises ResultChanged, and the Images page measures the result again and gives
 it the room that it needs. The image pull scenario leaves for Settings while the
 failed pull is open and requires the same framing when Images is shown again.
+A result that opens while the page settles is measured in a layout that is not
+final, and the toolbar above it can grow afterwards without the result changing
+size. So the bar looks again for as long as it reveals, and raises ResultChanged
+whenever what the result needs is no longer what the page was told
+(ImagesVerticalBudget.SpaceChanged in src\PodWin.Presentation). The page also
+follows the size of its toolbar, so that the cap never stays at what an earlier
+layout needed.
 
 The header of an inventory list copies the widths of its columns from the first row
 that shows columns. A stacked row doesn't lay out its columns, and a row that was

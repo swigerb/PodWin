@@ -138,6 +138,23 @@ public static class ImagesVerticalBudget
         double.IsFinite(space.WithButtons) && double.IsFinite(space.Alone) && space.Alone > 0 &&
         space.WithButtons >= space.Alone;
 
+    /// <summary>
+    /// Whether what an open result needs is not what the page last measured, so that the page has to give the controls
+    /// another cap. A result that opens while the page around it still settles is measured in a layout that is not final,
+    /// and the toolbar above it can grow after that without the result changing size at all.
+    /// </summary>
+    /// <param name="measured">What the page was last told, or null when it was told nothing or the result was not laid out.</param>
+    /// <param name="now">What the result needs now, or null when it is not laid out.</param>
+    public static bool SpaceChanged(ResultSpace? measured, ResultSpace? now)
+    {
+        if (measured is not { } before || now is not { } after)
+            return measured.HasValue != now.HasValue;
+        return Math.Abs(before.WithButtons - after.WithButtons) >= spaceTolerance ||
+            Math.Abs(before.Alone - after.Alone) >= spaceTolerance;
+    }
+
+    private const double spaceTolerance = 0.5;
+
     public static bool ShouldRecomputeForScaleChange(
         double appliedTextScaleFactor,
         double newTextScaleFactor)

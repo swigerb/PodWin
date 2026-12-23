@@ -40,6 +40,8 @@ public sealed partial class OutcomeBar : UserControl
     private DispatcherQueueTimer? revealTimer;
     private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
+    // What the page was last told that the result needs (MeasureSpace, or the ResultChanged that the reveal raised).
+    private ResultSpace? reportedSpace;
     private RevealLook? revealLook;
     private int revealGeneration;
     // A result is owed its reveal until it was shown for good. The bar of a cached page can get a result while the page is
@@ -147,16 +149,20 @@ public sealed partial class OutcomeBar : UserControl
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
-    /// result is closed or not laid out.
+    /// result is closed or not laid out. What it says is what the page is taken to know: while the result is shown, the
+    /// bar raises <see cref="ResultChanged"/> again when the space that it needs is no longer this.
     /// </summary>
     public ResultSpace? MeasureSpace()
     {
         if (!IsLoaded || Visibility != Visibility.Visible || !Bar.IsOpen || Bar.ActualHeight <= 0 ||
             FindViewer() is not { Content: UIElement content })
-            return null;
-        var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
-        return new(top + Bar.ActualHeight - Math.Min(top, ButtonsTop(content) ?? top), Bar.ActualHeight);
+            return reportedSpace = null;
+        return reportedSpace = SpaceOf(Bar.TransformToVisual(content).TransformPoint(default).Y, ButtonsTop(content));
     }
+
+    // The room from the buttons that made the result to its bottom, and the result alone.
+    private ResultSpace SpaceOf(double top, double? buttons) =>
+        new(top + Bar.ActualHeight - Math.Min(top, buttons ?? top), Bar.ActualHeight);
 
     /// <summary>
     /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
@@ -191,6 +197,7 @@ public sealed partial class OutcomeBar : UserControl
             var wasShown = shown is not null;
             shown = null;
             EndReveal();
+            reportedSpace = null;
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
             if (wasShown)
@@ -358,6 +365,15 @@ public sealed partial class OutcomeBar : UserControl
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
         var buttons = ButtonsTop(content);
+        // The page gave the controls the room that the result needed when it measured it. A layout that was not final then,
+        // or a toolbar that grew since, leaves the result cut off at a cap that is too small, and nothing but this look sees
+        // it: the result did not change size. So the page is told whenever what the result needs is not what it was told.
+        var space = SpaceOf(top, buttons);
+        if (ResultChanged is not null && ImagesVerticalBudget.SpaceChanged(reportedSpace, space))
+        {
+            reportedSpace = space;
+            RaiseResultChanged();
+        }
         var offset = ScrollRevealOffset.CalculateWhole(
             top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight, buttons);
         if (offset is { } requested)
