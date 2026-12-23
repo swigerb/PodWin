@@ -195,6 +195,18 @@ function Assert-AgentSandboxesJourney {
                 [Console]::Error.WriteLine("AgentSandboxKillEnabledFailed; Theme=$theme; Id=$($sandbox.MachineId); Stopping=$($sandbox.Stopping); Enabled=$($kill.Current.IsEnabled)")
                 throw 'A Stopping card did not disable Kill Switch, or a runnable card did not keep it enabled.'
             }
+            # The tag is visible text under the button and part of its description, and it must not crowd the button.
+            $expectedKillTag = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxKillTag')
+            $expectedKillHelp = (Get-ExpectedUiText (Get-ResourceValue $(
+                    if ($sandbox.Stopping) { 'AgentSandboxKillRetryHelp' } else { 'AgentSandboxKillHelp' }))) -f $expectedKillTag
+            $killTag = Wait-ForUiOptional { By-Id "AgentSandboxKillTag_$($sandbox.MachineId)" } 5000
+            $killTagBounds = if ($killTag) { $killTag.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+            if (-not $killTag -or (Read-ElementText $killTag) -cne $expectedKillTag -or
+                $kill.Current.HelpText -cne $expectedKillHelp -or
+                $killTagBounds.IsEmpty -or $killTagBounds.IntersectsWith($kill.Current.BoundingRectangle)) {
+                [Console]::Error.WriteLine("AgentSandboxKillTagFailed; Theme=$theme; Id=$($sandbox.MachineId); TagPresent=$([bool]$killTag); HelpMatch=$($kill.Current.HelpText -ceq $expectedKillHelp)")
+                throw 'A populated sandbox did not show its Kill Switch tag below the button, or its button description lacked the tag.'
+            }
 
             Show-Element $copyContainer
             $copyContainer = Wait-ForUiOptional {
@@ -415,10 +427,20 @@ function Assert-RetainedStorageJourney {
                 & $fail 'RetainedStorageRemoveNameFailed;' "$Theme remove $entry was '$($button.Current.Name)'."
             }
             $null = Wait-InViewport { By-Id "RetainedSandboxRemove_$($ids[$entry])" } "$Theme remove $entry"
+            # The tag is visible text under the button and part of its description.
+            $removeTag = Get-ResourceValue 'RetainedSandboxRemoveTag'
+            $removeHelp = (Get-ResourceValue 'RetainedSandboxRemoveHelp') -f $removeTag
+            $tagElement = Wait-InViewport { By-Id "RetainedSandboxRemoveTag_$($ids[$entry])" } "$Theme remove tag $entry"
+            if ((Read-ElementText $tagElement) -cne $removeTag -or $button.Current.HelpText -cne $removeHelp) {
+                & $fail 'RetainedStorageRemoveTagFailed;' "$Theme remove $entry did not show its tag under the button and in its description."
+            }
         }
         foreach ($entry in @('D', 'E')) {
             if (By-Id "RetainedSandboxRemove_$($ids[$entry])") {
                 & $fail 'RetainedStorageUnsafeActionFailed;' "$Theme offered Remove for card $entry."
+            }
+            if (By-Id "RetainedSandboxRemoveTag_$($ids[$entry])") {
+                & $fail 'RetainedStorageUnsafeActionFailed;' "$Theme showed a Remove tag for card $entry."
             }
         }
         $linkDetail = Wait-ForUi {
@@ -442,6 +464,7 @@ function Assert-RetainedStorageJourney {
             "RetainedSandboxStatus_$($ids.C)", "RetainedSandboxStatus_$($ids.A)",
             "RetainedSandboxStatus_$($ids.B)", "RetainedSandboxStatus_$($ids.D)", "RetainedSandboxStatus_$($ids.E)",
             "RetainedSandboxRemove_$($ids.C)", "RetainedSandboxRemove_$($ids.A)", "RetainedSandboxRemove_$($ids.B)",
+            "RetainedSandboxRemoveTag_$($ids.C)", "RetainedSandboxRemoveTag_$($ids.A)", "RetainedSandboxRemoveTag_$($ids.B)",
             "RetainedSandboxFolder_$($ids.C)", "RetainedSandboxFolder_$($ids.A)",
             "RetainedSandboxFolder_$($ids.B)", "RetainedSandboxFolder_$($ids.D)", "RetainedSandboxFolder_$($ids.E)",
             "RetainedSandboxCopyPath_$($ids.C)", "RetainedSandboxCopyPath_$($ids.A)",
@@ -488,7 +511,7 @@ function Assert-RetainedStorageJourney {
     $null = Wait-ForUi { Visible-Name $title } 'Light retained removal title'
     Assert-ConsentTone 'Retained storage consent' -Caution
     Assert-DialogGeometry 'Retained storage consent' 'Light' `
-        -Ids @('ConsentFieldValue0', 'ConsentFieldValue1', 'ConsentFieldValue2', 'ConsentFieldValue3',
+        -Ids @('ConsentConsequence', 'ConsentFieldValue0', 'ConsentFieldValue1', 'ConsentFieldValue2', 'ConsentFieldValue3',
             'ConsentFieldValue4', 'ConsentExplanation') -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     $expectedFields = @(
         '0f8fad5b-d9cb-469f-a165-70867728950e',
@@ -512,6 +535,12 @@ function Assert-RetainedStorageJourney {
         $closeButton.Current.Name -cne 'Cancel') {
         & $fail 'RetainedStorageConsentButtonsFailed;' 'Light consent buttons did not use the exact labels.'
     }
+    # The dialog states what the action does in one line, and the primary action carries the same line.
+    $removeTag = Get-ResourceValue 'RetainedSandboxRemoveTag'
+    $consequence = By-Id 'ConsentConsequence'
+    if (-not $consequence -or $consequence.Current.Name -cne $removeTag -or $primaryButton.Current.HelpText -cne $removeTag) {
+        & $fail 'RetainedStorageConsentTagFailed;' 'Light consent did not show the tag as text and in the primary action description.'
+    }
     Save-DetailsScreenshot 'retained-storage-consent-Light'
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
     $canceled = Wait-ForUi {
@@ -526,7 +555,7 @@ function Assert-RetainedStorageJourney {
     & $openRemove 'A'
     $null = Wait-ForUi { Visible-Name $title } 'Dark retained removal title'
     Assert-ConsentTone 'Retained storage consent' -Caution
-    Assert-DialogGeometry 'Retained storage consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
+    Assert-DialogGeometry 'Retained storage consent' 'Dark' -Ids @('ConsentConsequence', 'ConsentFieldValue0', 'ConsentExplanation') `
         -Buttons @('PrimaryButton', 'CloseButton') -CheckTheme
     Save-DetailsScreenshot 'retained-storage-consent-Dark'
     $primary = Wait-ForUi { By-Id 'PrimaryButton' } 'Dark retained PrimaryButton'
@@ -642,7 +671,7 @@ function Read-ConsentTextWithKeyboard([string] $Label) {
 
 function Assert-AgentOperationDialog(
     [string] $Title, [string] $Id, [string] $ContainerId, [string] $Primary,
-    [string] $Command = '', [switch] $ReadWithKeyboard) {
+    [string] $Command = '', [switch] $ReadWithKeyboard, [string] $Consequence = '') {
     $null = Wait-ForUi { Visible-Name $Title } "$Title consent"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button before scrolling consent"
     Scroll-ConsentTextWithWheel "$Title consent"
@@ -678,6 +707,17 @@ function Assert-AgentOperationDialog(
     if ($primaryButton.Current.Name -cne $Primary) {
         throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
     }
+    # An action with a tag states it in one line above the fields and carries it in the primary action's description.
+    $actionTag = By-Id 'ConsentConsequence'
+    if ($Consequence) {
+        if (-not $actionTag -or $actionTag.Current.Name -cne $Consequence -or
+            $primaryButton.Current.HelpText -cne $Consequence) {
+            throw "$Title did not show its action tag as text and in the primary action description."
+        }
+    }
+    elseif ($actionTag) {
+        throw "$Title showed an action tag that this request does not have."
+    }
     $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button to receive default focus"
     if (-not $closeButton.Current.IsEnabled) {
@@ -706,7 +746,8 @@ function Assert-AgentOperationConsentJourney {
 
     Assert-AgentOperationDialog `
         (Get-ResourceValue 'AgentSandboxAuthorizeDestroyTitle') $existingId $containerId `
-        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyPrimary')
+        (Get-ResourceValue 'AgentSandboxAuthorizeDestroyPrimary') `
+        -Consequence (Get-ResourceValue 'AgentSandboxDestroyTag')
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
 
     Assert-AgentOperationDialog `
@@ -760,6 +801,19 @@ function Assert-AgentSandboxKillJourney {
         [Console]::Error.WriteLine(
             "AgentSandboxKillStateFailed; Step=Initial; SuccessPresent=$([bool]$success); FailurePresent=$([bool]$failure)")
         throw 'The kill fixture did not expose both exact, keyboard-focusable Kill Switch rows.'
+    }
+    # Each row states what Kill Switch does in one visible line and carries the same line in the button's description.
+    $expectedTag = Get-ResourceValue 'AgentSandboxKillTag'
+    $expectedHelp = (Get-ResourceValue 'AgentSandboxKillHelp') -f $expectedTag
+    foreach ($row in @(
+            @{ Button = $success; Tag = 'AgentSandboxKillTag_12345678000000000000000000000001' },
+            @{ Button = $failure; Tag = 'AgentSandboxKillTag_12345678000000000000000000000002' })) {
+        $tagElement = Wait-ForUiOptional { By-Id $row.Tag } 5000
+        if (-not $tagElement -or (Read-ElementText $tagElement) -cne $expectedTag -or
+            $row.Button.Current.HelpText -cne $expectedHelp) {
+            [Console]::Error.WriteLine("AgentSandboxKillTagFailed; Step=Initial; TagPresent=$([bool]$tagElement)")
+            throw 'A Kill Switch row did not show its tag as visible text and in the button description.'
+        }
     }
     Show-Element $success
     Assert-FocusedId $successId 'Light Kill Switch focus before cancel'
@@ -825,6 +879,31 @@ function Assert-AgentSandboxKillJourney {
     Write-Host "PASS: Agent Sandbox Kill Switch failure used the Error InfoBar detail, retained its card, and dispatched no Destroy; $failureTrace"
 }
 
+# Reads the connection card's three configuration actions without invoking them. While MCP is off they are off and say why.
+# While it is on they are on and state how long the configuration works.
+function Assert-AgentConnectionActions([bool] $Serving) {
+    $note = Get-ResourceValue $(if ($Serving) { 'McpCopyNoteOn' } else { 'McpCopyNoteOff' })
+    $noteElement = Wait-ForUi { By-Id 'AgentMcpCopyNote' } 'the connection note'
+    if ((Read-ElementText $noteElement) -cne $note) {
+        [Console]::Error.WriteLine("AgentConnectionActionsFailed; Serving=$Serving; Step=Note")
+        throw 'The connection card did not state the validity of the configuration, or why the actions are off.'
+    }
+    foreach ($id in 'AgentMcpCopyJson', 'AgentMcpCopyRaw', 'AgentMcpCopyFor') {
+        $action = Wait-ForUi { By-Id $id } "the $id action"
+        if ($action.Current.IsEnabled -ne $Serving -or
+            -not ([string] $action.Current.HelpText).EndsWith($note, [StringComparison]::Ordinal)) {
+            [Console]::Error.WriteLine("AgentConnectionActionsFailed; Serving=$Serving; Step=Action; Id=$id")
+            throw 'A configuration action was not in the expected state, or its description lacked the note.'
+        }
+    }
+    $access = Get-ResourceValue 'McpCopyAccessNote'
+    $accessElement = Wait-ForUi { By-Id 'AgentMcpAccessNote' } 'the connection access note'
+    if ((Read-ElementText $accessElement) -cne $access) {
+        [Console]::Error.WriteLine("AgentConnectionActionsFailed; Serving=$Serving; Step=Access")
+        throw 'The connection card did not say what a program with the configuration can do.'
+    }
+}
+
 function Assert-AgentSandboxMcpEnableJourney {
     $enableTrace = "$startupTrace,agent:mcp:enable"
     $disabledTrace = "$enableTrace,agent:mcp:disable"
@@ -874,6 +953,7 @@ function Assert-AgentSandboxMcpEnableJourney {
     }
 
     $enable = & $selectDisabledPage 'Light'
+    Assert-AgentConnectionActions $false
     Assert-Calls 0 $startupTrace
     Open-SessionFlyout
     Invoke-Button 'AgentMcpEnable'
@@ -979,6 +1059,7 @@ function Assert-AgentSandboxMcpEnableJourney {
         throw 'Confirming listener enablement did not expose the exact synthetic serving state.'
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle 'synthetic MCP client configuration'
+    Assert-AgentConnectionActions $true
     $disable = Wait-ForUi { $element = By-Id 'AgentMcpDisable'; if ($element -and $element.Current.IsEnabled) { $element } } `
         'enabled Agent MCP Disable action'
     Assert-Calls 0 $enableTrace
