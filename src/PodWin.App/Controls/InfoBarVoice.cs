@@ -7,9 +7,15 @@ namespace PodWin.App.Controls;
 /// How an InfoBar is heard when its result can change while it is open. WinUI makes the bar say its severity, title and
 /// message when it opens, but only if its automation peer already exists, and it says nothing when an open bar shows a
 /// new result. Closing the bar and opening it again would say it, but WinUI says "dismissed" in between. So every such
-/// bar creates its peer when it is built, which makes its first opening heard, and says a result that replaces an open
-/// one through that peer. The result banner and the two notices of Agent Sandboxes all use this one way.
+/// bar gets its peer, which makes a result that opens it heard, and a result that replaces an open one is said through
+/// that peer. The result banner and the two notices of Agent Sandboxes all use this one way.
 /// </summary>
+/// <remarks>
+/// The peer comes when the bar has loaded, not when it is built. A page that is opened again shows the result that it
+/// still has: the bar opens while the page is being built, before WinUI applies its template, and WinUI then says that
+/// the bar opened as soon as it applies the template if the peer exists by then. A peer from the constructor would read
+/// that old result aloud on every visit. Loaded comes after the template, and a result that opens later is news.
+/// </remarks>
 internal static class InfoBarVoice
 {
     // Narrator tells one kind of notification from another by this id, so each bar has its own.
@@ -17,8 +23,19 @@ internal static class InfoBarVoice
     public const string AgentSandboxesAction = "PodWinAgentSandboxesAction";
     public const string RetainedStorageNotice = "PodWinRetainedStorageNotice";
 
-    /// <summary>Creates the peer of the bar before it first opens.</summary>
-    public static void Prepare(InfoBar bar) => FrameworkElementAutomationPeer.CreatePeerForElement(bar);
+    /// <summary>
+    /// Gives the bar its peer once it has loaded, so that what the bar already shows when its page opens is not read, and
+    /// what it shows afterwards is. Call it where the bar is built.
+    /// </summary>
+    public static void Prepare(InfoBar bar)
+    {
+        bar.Loaded += (_, _) => CreatePeer(bar);
+        if (bar.IsLoaded)
+            CreatePeer(bar);
+    }
+
+    private static void CreatePeer(InfoBar bar) =>
+        AppShutdown.Run(bar, () => FrameworkElementAutomationPeer.CreatePeerForElement(bar));
 
     /// <summary>
     /// Says the result that replaced the one an open bar shows, without closing the bar and without saying it twice. A

@@ -523,15 +523,15 @@ public sealed class LiveRegionContractTests
     }
 
     // Three bars can show a new result while they are open: the result banner and the two notices of Agent Sandboxes.
-    // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them creates
-    // its peer when it is built and says a replaced result through one shared voice. No other file raises a
-    // notification for a bar.
+    // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them gets its
+    // peer from the shared voice and says a replaced result through it. No other file raises a notification for a bar.
     [Fact]
     public void BarsThatChangeWhileOpenAreHeardThroughOneSharedVoice()
     {
         var voice = Stripped(@"Controls\InfoBarVoice.cs");
         Assert.Matches(
-            @"FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*bar\s*\)", Member(voice, @"\bPrepare\s*\("));
+            @"FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*bar\s*\)",
+            Member(voice, @"private static void CreatePeer\("));
         var say = Member(voice, @"\bSayChange\s*\(");
         // A bar that is not on screen stays silent, and so does a window that is closing: both are what AppShutdown.Run asks.
         Assert.Matches(@"AppShutdown\.Run\(\s*bar\s*,", say);
@@ -568,6 +568,41 @@ public sealed class LiveRegionContractTests
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
+    }
+
+    // WinUI says that a bar opened when it applies the bar's template, but only if the bar has its peer by then. A page that
+    // is visited again shows the result that it still has in a bar that opens while the page is built, before the template,
+    // so a peer from the constructor made every visit read the old result aloud again. The peer comes with Loaded, which
+    // follows the template, and each bar asks for it where the bar is built. Nothing makes a peer for a bar before that.
+    [Fact]
+    public void ABarGetsItsPeerWhenItHasLoadedSoThatAnOldResultIsNotReadAgainWhenItsPageIsVisited()
+    {
+        var voice = Stripped(@"Controls\InfoBarVoice.cs");
+        var prepare = Member(voice, @"\bPrepare\s*\(");
+        Assert.Matches(@"bar\.Loaded\s*\+=\s*\(_,\s*_\)\s*=>\s*CreatePeer\(\s*bar\s*\);", prepare);
+        Assert.Matches(@"if \(bar\.IsLoaded\)\s*CreatePeer\(\s*bar\s*\);", prepare);
+        Assert.DoesNotContain("CreatePeerForElement", prepare, StringComparison.Ordinal);
+        Assert.Equal(2, Regex.Count(voice, @"\bCreatePeerForElement\("));
+        Assert.Matches(@"FromElement\(\s*bar\s*\)\s*\?\?\s*FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*bar\s*\)",
+            Member(voice, @"\bSayChange\s*\("));
+
+        var banner = Stripped(@"Controls\OutcomeBar.xaml.cs");
+        Assert.Matches(@"InfoBarVoice\.Prepare\(\s*Bar\s*\);", Member(banner, @"public OutcomeBar\(\)"));
+        var page = Stripped("AgentSandboxesPage.xaml.cs");
+        var built = Member(page, @"public AgentSandboxesPage\(\)");
+        foreach (var bar in new[] { "AgentSandboxesLastAction", "RetainedNotice" })
+            Assert.Matches($@"InfoBarVoice\.Prepare\(\s*{bar}\s*\);", built);
+        Assert.DoesNotContain("InfoBarVoice.Prepare", Member(page, @"override void OnNavigatedTo\("), StringComparison.Ordinal);
+
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var makers = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(Path.GetRelativePath(root, path)))
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)), @"\bCreatePeerForElement\s*\(\s*(?:Bar|bar)\s*\)"))
+            .Select(path => Path.GetRelativePath(root, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal([@"Controls\InfoBarVoice.cs"], makers);
     }
 
     // A pressed Refresh is confirmed once by whichever voice reports the read, also when the read looks the same as the last

@@ -52,7 +52,8 @@ public sealed partial class OutcomeBar : UserControl
         revealKeyInput = RevealInput;
         InitializeComponent();
         RefreshFocusReturn.Attach(RefreshButton);
-        // InfoBar announces that it opened only if its automation peer already exists.
+        // InfoBar announces that it opened only if its automation peer exists. It gets one when it has loaded, so a result
+        // that the bar opens with while its page is built is not read again, and a result that opens later is.
         InfoBarVoice.Prepare(Bar);
         Bar.Loaded += (_, _) => WrapLongWords();
         // A bar that left the tree has nothing left to check while it is away, but it keeps what it owes. Unloaded can

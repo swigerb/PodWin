@@ -25,8 +25,9 @@ public sealed partial class AgentSandboxesPage : Page
     public AgentSandboxesPage()
     {
         InitializeComponent();
-        // InfoBar says that it opened only if its automation peer already exists. These two bars open with a result that
-        // nothing else says, and a result that replaces an open one is said through the same shared voice.
+        // InfoBar says that it opened only if its automation peer exists. These two bars open with a result that nothing
+        // else says, and a result that replaces an open one is said through the same shared voice. The peer comes when a bar
+        // has loaded, so the old result that this page shows again when it is visited is not read again.
         InfoBarVoice.Prepare(AgentSandboxesLastAction);
         InfoBarVoice.Prepare(RetainedNotice);
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);

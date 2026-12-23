@@ -130,11 +130,13 @@ Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
 is not a change. Three bars show a result that can change while they are open: the
 result banner, the result of an Agent Sandboxes action and the retained-storage
-notice. Their ``InfoBar`` has an automation peer from the start
-(``InfoBarVoice``), so the first result is read when the bar opens. A result that
-replaces an open one is said through the peer as a notification, also when the
-text is the same, and the bar stays open, so WinUI does not say that it was
-dismissed in between.
+notice. Their ``InfoBar`` gets its automation peer when it has loaded
+(``InfoBarVoice``), so a result that opens it is read. A result that the page still
+holds when it is visited again is not read again: the bar opens while the page is
+built, and WinUI says that a bar opened when it applies its template if the peer
+exists by then. A result that replaces an open one is said through the peer as a
+notification, also when the text is the same, and the bar stays open, so WinUI
+does not say that it was dismissed in between.
 
 A contract test pins the list of lines that announce, with the mode, the phase
 and the subject of each. It reads the C# without comments and string literals, so
