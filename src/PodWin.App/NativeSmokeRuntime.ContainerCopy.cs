@@ -40,8 +40,10 @@ internal sealed partial class NativeSmokeRuntime
         var root = copyRoot;
         var disk = new ContainerCopyDisk
         {
-            // A folder named full has no room, and the staging folder of a folder named locked can't be removed.
+            // A folder named full has no room, the staging folder of a folder named locked can't be removed, and the
+            // drive of a folder named nomarks can't keep the mark of the web, as an exFAT drive can't.
             FreeBytes = path => IsInTargets(root, path, "full") ? 4L << 20 : ContainerCopyDisk.Real.FreeBytes(path),
+            CanMarkFilesIn = path => !IsInTargets(root, path, "nomarks"),
             BeforeRemoveFolder = path =>
             {
                 if (IsInTargets(root, path, "locked"))

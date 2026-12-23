@@ -65,6 +65,9 @@ internal sealed class PinnedFolder : IDisposable
 
     public SourceIdentity Identity { get; }
 
+    /// <summary>True when the drive of this folder keeps named streams, which the mark of the web needs. A FAT or exFAT drive does not.</summary>
+    public bool SupportsNamedStreams => NativeFiles.SupportsNamedStreams(Handle);
+
     /// <summary>
     /// Pins the folder that a person chose. A link in the path leads to the folder that Windows resolves it to, and that
     /// folder is the one that is pinned. A folder of a cloud service is a normal folder. A file is not a folder.

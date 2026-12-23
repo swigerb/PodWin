@@ -45,6 +45,12 @@ public enum ContainerCopyRefusal
     TargetInPodWinStorage,
 
     /// <summary>
+    /// The mark of the web could not be written into a file on a drive that keeps it, also after PodWin tried again, so
+    /// PodWin keeps nothing. A drive that can't keep the mark at all is no refusal: the review says so before the copy.
+    /// </summary>
+    MarkNotSaved,
+
+    /// <summary>
     /// A folder that PodWin was writing into, or the folder that it chose, was exchanged or moved while the copy ran, or
     /// something was put into PodWin's temporary folder. PodWin stops and keeps nothing.
     /// </summary>

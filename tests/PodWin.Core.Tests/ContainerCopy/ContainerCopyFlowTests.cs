@@ -62,6 +62,30 @@ public sealed class ContainerCopyFlowTests
     }
 
     [Fact]
+    public async Task ADriveThatCannotMarkFilesIsSaidInTheReviewBeforeAnythingStarts()
+    {
+        var harness = new FlowHarness();
+        harness.Copier.Target = new ContainerCopyTarget(CanMarkFiles: false);
+
+        await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, CancellationToken.None);
+
+        const string noMarks = "This drive can't mark files as downloaded, so Windows won't warn you before you open them.";
+        Assert.EndsWith(noMarks, harness.Review!.Explanation, StringComparison.Ordinal);
+        Assert.Contains("If the folder already has an item with this name", harness.Review.Explanation, StringComparison.Ordinal);
+        Assert.Equal(@"C:\Dest", harness.Copier.InspectedFolder);
+    }
+
+    [Fact]
+    public async Task ADriveThatKeepsTheMarkHasNoLineAboutIt()
+    {
+        var harness = new FlowHarness();
+
+        await harness.Flow.CopyFromAsync(FromRequest(), harness.Host, CancellationToken.None);
+
+        Assert.DoesNotContain("can't mark files as downloaded", harness.Review!.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AReviewThatIsDeclinedStartsNothingAndSaysNothing()
     {
         var harness = new FlowHarness { Confirms = false };

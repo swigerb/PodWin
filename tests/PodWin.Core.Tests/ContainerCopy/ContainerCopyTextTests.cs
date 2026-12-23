@@ -79,6 +79,7 @@ public sealed class ContainerCopyTextTests
     [InlineData(ContainerCopyRefusal.TooManyEntries, "files and folders")]
     [InlineData(ContainerCopyRefusal.TarDamaged, "isn't a valid archive")]
     [InlineData(ContainerCopyRefusal.FolderChanged, "changed a folder that PodWin was writing to")]
+    [InlineData(ContainerCopyRefusal.MarkNotSaved, "couldn't mark a file as downloaded")]
     public void ARefusedDownloadSaysWhyAndThatTheFolderIsUnchanged(ContainerCopyRefusal refusal, string reason)
     {
         var result = new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal, Cleanup: new ContainerCopyCleanup(true));
@@ -107,7 +108,7 @@ public sealed class ContainerCopyTextTests
         Assert.Equal(
             @"Saved data from web to C:\Dest\data (2). Files: 3. Folders: 2. Total size: 4.88 KB. " +
             "The item that was there is unchanged. Files without the mark of the web: 2. " +
-            "This drive may not support it, so Windows won't treat them as downloads. PodWin removed its temporary files.",
+            "This drive can't keep it, so Windows won't warn you before you open them. PodWin removed its temporary files.",
             report.Detail);
         Assert.True(report.NothingChanged);
     }

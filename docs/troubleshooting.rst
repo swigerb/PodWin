@@ -222,7 +222,11 @@ A folder named ``.podwin-copy-`` followed by 16 characters is the temporary fold
 a container. PodWin removes it when the copy ends. If it can't, the result gives its path. If
 PodWin or Windows stopped in the middle of a copy, the folder can stay in the folder that you
 chose. It holds only a partial copy, and you can delete it. **Files without the mark of the web**
-in a result means that the drive can't hold the mark, as on a FAT drive. The files are complete.
+in a result means that the drive can't hold the mark, as on a FAT or exFAT drive, and the review
+said so before you confirmed. Windows won't warn you before you open those files. The files are
+complete. **PodWin couldn't mark a file as downloaded on this drive** means that the drive can hold
+the mark but Windows refused it, for example because a program held the file. Nothing was saved.
+Try again, or choose another folder.
 
 Closing PodWin
 --------------

@@ -58,6 +58,7 @@ internal static class NativeFiles
     internal const uint ShareAll = ShareRead | ShareWrite | ShareDelete;
 
     internal const uint CreateNew = 1;
+    internal const uint CreateAlways = 2;
     internal const uint OpenExisting = 3;
 
     internal const uint FlagBackupSemantics = 0x02000000;

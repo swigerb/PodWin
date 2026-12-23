@@ -10,7 +10,7 @@ function New-ContainerCopyFixture {
     $null = New-Item -ItemType Directory -Path $root
     # The copy code names the real place of a source, so the folder is spelled the way Windows spells it (no 8.3 names).
     $root = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($root).Path
-    foreach ($name in 'out', 'full', 'locked', 'vanish') {
+    foreach ($name in 'out', 'full', 'locked', 'vanish', 'nomarks') {
         $null = New-Item -ItemType Directory -Path (Join-Path $root "targets\$name")
     }
     $null = New-Item -ItemType Directory -Path (Join-Path $root 'src\tree\sub')
@@ -371,6 +371,25 @@ function Assert-ContainerCopyFrom {
     Save-DetailsScreenshot 'container-copy-from-leftover'
     Assert-ContainerCopyFile (Join-Path $locked $reportName) $reportText -Marked
     Write-Host 'PASS: a temporary folder that could not be removed was named in the result.'
+
+    # A drive that can't keep the mark of the web: the review says so before the person confirms, and the result counts the files.
+    $script:phase = 'copy from the container: a drive without the mark of the web'
+    $unmarked = Get-ContainerCopyFolder 'nomarks'
+    Open-ContainerCopyFromDialog '/data/report.txt' 'nomarks'
+    Invoke-Button 'ContainerCopyFromReview'
+    $noMarksExplanation = $reviewExplanation + ' ' + (Get-ContainerCopyText 'ContainerCopyFromReviewNoMarks')
+    Assert-ContainerCopyReview 'From' (Get-ContainerCopyFromReviewValues '/data/report.txt' 'nomarks' '1 GB') $noMarksExplanation
+    Save-DetailsScreenshot 'container-copy-from-review-no-marks'
+    Invoke-Button 'PrimaryButton'
+    $unmarkedDone = Get-ContainerCopyText 'ContainerCopyFromDoneDetail' @($reportName, 'smoke-files', (Join-Path $unmarked $reportName), 1, 0, '25 bytes')
+    Assert-ContainerCopyOutcome 'Success' (Get-ContainerCopyText 'ContainerCopyFromDoneTitle') `
+        ($unmarkedDone + ' ' + (Get-ContainerCopyText 'ContainerCopyMarksMissing' @(1)) + ' ' + (Get-ContainerCopyText 'ContainerCopyCleanupDone')) `
+        'copy to a drive that can not keep the mark of the web'
+    Assert-ContainerCopyFile (Join-Path $unmarked $reportName) $reportText
+    if (@(Get-Item -LiteralPath (Join-Path $unmarked $reportName) -Stream * | Where-Object { $_.Stream -eq 'Zone.Identifier' }).Count -ne 0) {
+        throw 'A drive that can not keep the mark of the web still got a mark.'
+    }
+    Write-Host 'PASS: a drive that can not keep the mark of the web was said in the review, and the result counted the file.'
 }
 
 function Open-ContainerCopyToDialog([string] $Source, [string] $Folder, [switch] $Directory) {

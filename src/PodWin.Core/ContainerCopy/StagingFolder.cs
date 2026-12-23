@@ -213,7 +213,7 @@ internal static class MarkOfTheWeb
 
     /// <summary>
     /// Writes the mark into a file that PodWin created and holds open, so that nothing else can have replaced it. The
-    /// stream is checked to belong to that file. False when the drive can't hold the mark, for example a FAT drive.
+    /// stream is checked to belong to that file. False when it could not be written, so that PodWin can try again.
     /// </summary>
     /// <param name="file">The new file, open.</param>
     /// <param name="filePath">The full place of that file.</param>
@@ -222,7 +222,7 @@ internal static class MarkOfTheWeb
         try
         {
             using var stream = NativeFiles.Open(
-                filePath + ":Zone.Identifier", NativeFiles.GenericWrite, NativeFiles.ShareAll, NativeFiles.CreateNew, 0, out var error);
+                filePath + ":Zone.Identifier", NativeFiles.GenericWrite, NativeFiles.ShareAll, NativeFiles.CreateAlways, 0, out var error);
             if (error != 0 || !NativeFiles.Query(stream).Identity.SameFileAs(NativeFiles.Query(file).Identity))
                 return false;
             RandomAccess.Write(stream, content, 0);

@@ -17,6 +17,17 @@ internal sealed class FakeFileCopier(List<string> log) : IContainerFileCopier
 
     public ContainerUploadRefusal? PlanRefusal { get; set; }
 
+    /// <summary>What the drive of the chosen folder can do. The default is a drive that keeps the mark of the web.</summary>
+    public ContainerCopyTarget Target { get; set; } = new(CanMarkFiles: true);
+
+    public string? InspectedFolder { get; private set; }
+
+    public Task<ContainerCopyTarget> InspectTargetAsync(string targetFolder, CancellationToken cancellationToken)
+    {
+        InspectedFolder = targetFolder;
+        return Task.FromResult(Target);
+    }
+
     /// <summary>Runs inside the copy, for example to cancel it.</summary>
     public Func<IProgress<ContainerCopyProgress>?, CancellationToken, Task>? InsideCopy { get; set; }
 

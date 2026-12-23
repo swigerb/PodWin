@@ -202,6 +202,9 @@ public interface IContainerFileCopier
 
     Task<ContainerUploadPlan> PlanUploadAsync(string sourcePath, CancellationToken cancellationToken);
 
+    /// <summary>What the drive of the folder for a copy out can do, so that the review says it before the person confirms.</summary>
+    Task<ContainerCopyTarget> InspectTargetAsync(string targetFolder, CancellationToken cancellationToken);
+
     Task<ContainerUploadResult> UploadAsync(
         ContainerUploadRequest request, IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken);
 }
@@ -223,6 +226,9 @@ public sealed class WindowsContainerFileCopier(
 
     public Task<ContainerUploadPlan> PlanUploadAsync(string sourcePath, CancellationToken cancellationToken) =>
         uploader.PlanAsync(sourcePath, cancellationToken);
+
+    public Task<ContainerCopyTarget> InspectTargetAsync(string targetFolder, CancellationToken cancellationToken) =>
+        downloader.InspectTargetAsync(targetFolder, cancellationToken);
 
     public Task<ContainerUploadResult> UploadAsync(
         ContainerUploadRequest request, IProgress<ContainerCopyProgress>? progress, CancellationToken cancellationToken) =>

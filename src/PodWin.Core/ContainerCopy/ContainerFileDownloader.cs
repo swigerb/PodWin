@@ -48,6 +48,9 @@ public sealed record ContainerDownloadRequest(
     ContainerCopyLimits Limits,
     RuntimeCapabilityContext Capabilities);
 
+/// <param name="CanMarkFiles">False when the drive of the folder can't keep the mark of the web, as a FAT or exFAT drive can't.</param>
+public sealed record ContainerCopyTarget(bool CanMarkFiles);
+
 /// <summary>What a copy from a container did. It carries counts and fixed reasons, never a name from the container.</summary>
 /// <param name="FinalPath">Where the copied item is, after a completed copy.</param>
 /// <param name="MarksMissing">The files that could not get the mark of the web, for example on a FAT drive.</param>
@@ -80,6 +83,27 @@ public sealed class ContainerFileDownloader(
 {
     private readonly ContainerCopyDisk copyDisk = disk ?? ContainerCopyDisk.Real;
     private readonly PodWinStorageGuard storageGuard = storage ?? PodWinStorageGuard.None;
+
+    /// <summary>
+    /// What the drive of the chosen folder can do for a copy, so that the review can say it before the person confirms.
+    /// It only reads the drive. A folder that can't be read says nothing here: the copy itself reports it.
+    /// </summary>
+    public Task<ContainerCopyTarget> InspectTargetAsync(string targetFolder, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                var text = Path.GetFullPath(targetFolder);
+                using var folder = PinnedFolder.OpenResolved(text);
+                return new ContainerCopyTarget(copyDisk.CanMark(folder, text));
+            }
+            catch (Exception exception) when (
+                exception is PinnedFolderException or IOException or UnauthorizedAccessException or ArgumentException or
+                    NotSupportedException)
+            {
+                return new ContainerCopyTarget(CanMarkFiles: true);
+            }
+        }, cancellationToken);
 
     public async Task<ContainerDownloadResult> DownloadAsync(
         ContainerDownloadRequest request,
@@ -157,7 +181,8 @@ public sealed class ContainerFileDownloader(
         IProgress<ContainerCopyProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var extractor = new ContainerDownloadExtractor(staging, top, limits, copyDisk, progress);
+        var extractor = new ContainerDownloadExtractor(
+            staging, top, limits, copyDisk, copyDisk.CanMark(target, targetText), progress);
         ExtractedDownload? extracted = null;
         ContainerCopyRefusedException? endedEarly = null;
         var result = await process.RunAsync(

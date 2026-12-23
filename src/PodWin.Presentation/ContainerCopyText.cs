@@ -31,7 +31,7 @@ public static class ContainerCopyText
 
     public static ConsentContent FromReview(
         IUiStrings strings, RuntimeSession session, ContainerSummary container, string linuxPath, string targetFolder,
-        long limitBytes) => new(
+        long limitBytes, bool canMarkFiles = true) => new(
         strings.GetString("ContainerCopyFromReviewTitle"),
         ImmutableArray.Create<ConsentField>(
             new(strings.GetString("ContainerCopyFieldContainer"), Name(container)),
@@ -40,7 +40,10 @@ public static class ContainerCopyText
             new(strings.GetString("ContainerCopyFieldContainerPath"), linuxPath, true),
             new(strings.GetString("ContainerCopyFieldTargetFolder"), targetFolder, true),
             new(strings.GetString("ContainerCopyFieldLimit"), LimitText(strings, limitBytes))),
-        strings.GetString("ContainerCopyFromReviewExplanation"),
+        // A drive that can't keep the mark of the web is said before the person confirms, in one more sentence.
+        canMarkFiles
+            ? strings.GetString("ContainerCopyFromReviewExplanation")
+            : Join(strings.GetString("ContainerCopyFromReviewExplanation"), strings.GetString("ContainerCopyFromReviewNoMarks")),
         strings.GetString("ContainerCopyConfirm"),
         strings.GetString("ContainerCopyCancel"));
 
@@ -204,6 +207,7 @@ public static class ContainerCopyText
         ContainerCopyRefusal.TargetMissing => strings.GetString("ContainerCopyReasonTargetMissing"),
         ContainerCopyRefusal.TargetInPodWinStorage => strings.GetString("ContainerCopyReasonTargetStorage"),
         ContainerCopyRefusal.FolderChanged => strings.GetString("ContainerCopyReasonFolderChanged"),
+        ContainerCopyRefusal.MarkNotSaved => strings.GetString("ContainerCopyReasonMarkFailed"),
         _ => strings.GetString("ContainerCopyReasonNotAnArchive")
     };
 

@@ -3041,6 +3041,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyFieldContainerFolder" xml:space="preserve"><value>Ordner im Container</value></data>
   <data name="ContainerCopyFromReviewTitle" xml:space="preserve"><value>Aus diesem Container kopieren?</value></data>
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin fordert diesen Pfad bei WSLc an und speichert ihn in dem von Ihnen gewählten Ordner. Aus dem Container wird nichts ausgeführt. PodWin prüft alles, was aus dem Container kommt, bevor es etwas behält, und lehnt Links, Geräte, Namen, die Windows nicht speichern kann, sowie alles oberhalb des Größenlimits ab. Eine abgelehnte Kopie speichert nichts, und PodWin entfernt seinen temporären Ordner oder teilt Ihnen mit, wo er liegt. Enthält der Ordner bereits ein Element mit diesem Namen, fragt PodWin zuerst, was geschehen soll. Gespeicherte Dateien werden, wo das Laufwerk es zulässt, als heruntergeladen gekennzeichnet, sodass Windows sie mit Vorsicht behandelt.</value></data>
+  <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>Dieses Laufwerk kann Dateien nicht als heruntergeladen kennzeichnen, daher warnt Windows Sie nicht, bevor Sie sie öffnen.</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>In diesen Container kopieren?</value></data>
   <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin sendet genau diese Datei bzw. diesen Ordner in den Ordner des Containers. Dateien mit denselben Namen im Container werden ersetzt, weil WSLc nicht vorher nachfragen kann. Die Dateien gehören root mit dem Modus 0644, die Ordner mit dem Modus 0755; daher benötigen Sie im Container möglicherweise chmod oder chown. PodWin lehnt Links, Geräte und alles ab, was sich während des Lesens ändert.</value></data>
   <data name="ContainerCopyConfirm" xml:space="preserve"><value>Kopieren</value></data>
@@ -3064,7 +3065,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{0} aus {1} wurde in {2} gespeichert. Dateien: {3}. Ordner: {4}. Gesamtgröße: {5}.</value></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>Das vorhandene Element wurde nicht geändert.</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>Die vorhandene Datei wurde ersetzt.</value></data>
-  <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Dateien ohne Mark of the Web: {0}. Dieses Laufwerk unterstützt sie möglicherweise nicht, daher behandelt Windows sie nicht als Downloads.</value></data>
+  <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Dateien ohne Mark of the Web: {0}. Dieses Laufwerk kann sie nicht speichern, daher warnt Windows Sie nicht, bevor Sie die Dateien öffnen.</value></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Kopieren abgebrochen</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Es wurde nichts gespeichert, und PodWin hat seine temporären Dateien entfernt.</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Es wurde nichts gespeichert. PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
@@ -3097,6 +3098,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyReasonTargetStorage" xml:space="preserve"><value>Der gewählte Ordner befindet sich im eigenen Speicher von PodWin.</value></data>
   <data name="ContainerCopyReasonNotAnArchive" xml:space="preserve"><value>WSLc hat etwas gesendet, das kein gültiges Dateiarchiv ist.</value></data>
   <data name="ContainerCopyReasonFolderChanged" xml:space="preserve"><value>Etwas hat einen Ordner geändert, in den PodWin geschrieben hat. PodWin wurde daher angehalten.</value></data>
+  <data name="ContainerCopyReasonMarkFailed" xml:space="preserve"><value>PodWin konnte eine Datei auf diesem Laufwerk nicht als heruntergeladen kennzeichnen.</value></data>
   <data name="ContainerCopyUploadReasonMissing" xml:space="preserve"><value>Die Datei oder der Ordner ist nicht mehr vorhanden.</value></data>
   <data name="ContainerCopyUploadReasonUnreadable" xml:space="preserve"><value>PodWin kann die Datei oder den Ordner nicht lesen, oder ein anderes Programm schreibt darauf.</value></data>
   <data name="ContainerCopyUploadReasonLink" xml:space="preserve"><value>Es enthält einen Link, eine Verbindung oder einen Cloud-Platzhalter, und PodWin folgt niemals Links.</value></data>

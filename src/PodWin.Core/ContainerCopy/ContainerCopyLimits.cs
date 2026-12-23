@@ -66,6 +66,19 @@ public sealed class ContainerCopyDisk
     /// <summary>Asks Windows whether a folder is there, by its full place. Only "not found" is an answer that it is gone.</summary>
     internal Func<string, FolderPresence> ProbeFolder { get; init; } = NativeFiles.Probe;
 
+    /// <summary>
+    /// Says whether the drive of the chosen folder, by the path of that folder, can keep the mark of the web. Null asks
+    /// the drive. A native smoke run answers for the folders of its scenario.
+    /// </summary>
+    public Func<string, bool>? CanMarkFilesIn { get; init; }
+
+    /// <summary>Writes the mark into a new file, by its handle and its full place. False when that failed, and PodWin tries again.</summary>
+    internal Func<SafeFileHandle, string, bool> WriteMark { get; init; } = MarkOfTheWeb.TryApply;
+
+    /// <summary>True when files that are saved in the chosen folder get the mark of the web.</summary>
+    internal bool CanMark(PinnedFolder chosen, string chosenText) =>
+        CanMarkFilesIn is { } answer ? answer(chosenText) : chosen.SupportsNamedStreams;
+
     private static long ReadFreeBytes(string path)
     {
         if (!GetDiskFreeSpaceExW(path, out var available, out _, out _))

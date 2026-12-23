@@ -75,8 +75,11 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         var path = ContainerCopyCommandBuilder.NormalizeLinuxPath(request.LinuxPath, allowRoot: false);
         if (!host.IsOwnerReady())
             return new(ContainerCopyText.Unavailable(strings));
+        // The drive of the folder may not keep the mark of the web. The review says it, because it can't change later.
+        var target = await copier.InspectTargetAsync(request.TargetFolder, cancellationToken).ConfigureAwait(false);
         if (!await host.ConfirmAsync(
-                ContainerCopyText.FromReview(strings, request.Session, container, path, request.TargetFolder, request.LimitBytes),
+                ContainerCopyText.FromReview(
+                    strings, request.Session, container, path, request.TargetFolder, request.LimitBytes, target.CanMarkFiles),
                 cancellationToken).ConfigureAwait(false))
             return new(null);
 

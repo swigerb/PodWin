@@ -1130,8 +1130,13 @@ top-level name, the one that was reviewed (``ContainerCopyRefusal`` lists every 
 chosen folder, created with a private access list in one call (``StagingFolder``), and renames
 the result into place only after the process ended with 0 and the archive ended in order. A name
 that exists is resolved by the person (``ContainerCopyClashChoice``). The mark of the web is written
-while the file is held open and is checked to belong to that file, and the modification time is set
-through its handle.
+into the ``Zone.Identifier`` stream while the file is held open and before its first byte of data, and
+is checked to belong to that file, and the modification time is set through its handle. A mark that
+can't be written is tried again three times, and then the copy is refused
+(``ContainerCopyRefusal.MarkNotSaved``), so a file that has data never exists without its mark on a
+drive that keeps it. A drive that has no named streams, such as FAT and exFAT, is found out before
+the review (``InspectTargetAsync`` reads the volume flags through the held folder). The review says
+so, and the files are counted in the result (``MarksMissing``).
 
 Nothing on disk is trusted after it was checked, because another program that writes in the chosen
 folder, for example a container with a bind mount of it, can exchange a folder between a check and
@@ -1194,14 +1199,17 @@ The ``-ContainerCopy`` harness scenario runs alone. It launches the NativeSmoke 
 ``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
 folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
 two exact argument lists, a fake picker that reads its choices from files under the scenario
-folder, and two disk hooks: a target folder named ``full`` reports 4 MiB free, and removing the
-staging folder fails in a folder named ``locked``. The scenario covers the review (also with a
+folder, and three disk hooks: a target folder named ``full`` reports 4 MiB free, removing the
+staging folder fails in a folder named ``locked``, and the drive of a folder named ``nomarks`` can't
+keep the mark of the web. The scenario covers the review (also with a
 path of about 290 characters that must wrap inside the dialog), a name that
 exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
-review, a folder that can't be cleaned, and the same for a copy into the container. With
+review, a folder that can't be cleaned, a drive that can't keep the mark, and the same for a copy
+into the container. With
 ``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
-(``from-dialog``, ``from-review``, ``from-review-long-path``, ``to-dialog``, ``to-review``), the
+(``from-dialog``, ``from-review``, ``from-review-long-path``, ``from-review-no-marks``,
+``to-dialog``, ``to-review``), the
 name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
 ``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-done``, ``to-canceled``).
 

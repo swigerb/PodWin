@@ -554,10 +554,13 @@ alone. **Replace** is offered only when both are single files and the one that i
 link. **Cancel copy** saves nothing. PodWin never merges folders.
 
 Saved files carry the mark of the web, so Windows treats them like downloads and can warn before
-you open them. A drive that can't hold the mark, such as a FAT drive, gets none, and the result
-says how many files lack it. Files keep the modification time that the container gave them. PodWin
-doesn't copy owners or permissions: a saved item has the permissions of the folder that you chose.
-After a copy, **Open folder** in the result shows the folder in File Explorer.
+you open them. PodWin writes the mark before the data of a file. If it can't write the mark, it
+tries again and then refuses the copy, so a file is never saved without it on a drive that keeps
+it. A drive that can't hold the mark, such as a FAT or exFAT drive, gets none. The review says
+that before you confirm, and the result says how many files lack it. Files keep the modification
+time that the container gave them.
+PodWin doesn't copy owners or permissions: a saved item has the permissions of the folder that you
+chose. After a copy, **Open folder** in the result shows the folder in File Explorer.
 
 PodWin refuses the whole copy, says why and saves nothing when the container sends:
 

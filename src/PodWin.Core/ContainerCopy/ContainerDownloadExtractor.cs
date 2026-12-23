@@ -28,10 +28,16 @@ internal sealed class ContainerDownloadExtractor(
     string expectedTopLevelName,
     ContainerCopyLimits limits,
     ContainerCopyDisk disk,
+    bool markFiles,
     IProgress<ContainerCopyProgress>? progress = null)
 {
     private const long recheckAfterBytes = 64L * 1024 * 1024;
     private static readonly long progressInterval = Stopwatch.Frequency / 10;
+
+    // A mark that fails once, for example because a scanner has the new file for a moment, is tried again before the
+    // copy is refused.
+    private static readonly TimeSpan[] markRetryDelays =
+        [TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(400)];
 
     private readonly Dictionary<string, Node> nodes = new(StringComparer.Ordinal);
 
@@ -306,7 +312,8 @@ internal sealed class ContainerDownloadExtractor(
         try
         {
             identity = NativeFiles.Query(handle).Identity;
-            marked = MarkOfTheWeb.TryApply(handle, parent.ChildPath(name));
+            // The mark comes first, so that no file with data is ever without it when the drive can keep it.
+            marked = await MarkAsync(handle, parent.ChildPath(name), cancellationToken).ConfigureAwait(false);
             file = disk.OpenWriter(handle);
         }
         catch
@@ -343,6 +350,23 @@ internal sealed class ContainerDownloadExtractor(
             throw Refuse(ContainerCopyRefusal.NotEnoughSpace);
         }
         return new WrittenFile(identity, total, marked);
+    }
+
+    // False when the drive can't keep the mark at all, and the review said so. On a drive that can, the mark is written
+    // or the copy is refused: a file without it would be a file that Windows trusts more than it should.
+    private async Task<bool> MarkAsync(SafeFileHandle handle, string path, CancellationToken cancellationToken)
+    {
+        if (!markFiles)
+            return false;
+        if (disk.WriteMark(handle, path))
+            return true;
+        foreach (var delay in markRetryDelays)
+        {
+            await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+            if (disk.WriteMark(handle, path))
+                return true;
+        }
+        throw Refuse(ContainerCopyRefusal.MarkNotSaved);
     }
 
     // The free space is read once, and again after a large write or when the next write would leave too little.

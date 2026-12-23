@@ -16,7 +16,7 @@ public sealed partial class NativeSmokeRuntimeTests
         public CopyScenario()
         {
             Root = Path.Combine(Path.GetTempPath(), "podwin-smoke-copy-" + Guid.NewGuid().ToString("N")[..12]);
-            foreach (var name in new[] { "out", "full", "locked", "vanish" })
+            foreach (var name in new[] { "out", "full", "locked", "vanish", "nomarks" })
                 Directory.CreateDirectory(Path.Combine(Root, "targets", name));
             Directory.CreateDirectory(Path.Combine(Root, "src", "tree", "sub"));
             File.WriteAllText(Path.Combine(Root, "src", "notes.txt"), "twelve bytes");
@@ -257,6 +257,25 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.StartsWith(Path.Combine(scenario.Target("locked"), ".podwin-copy-"), locked.Cleanup.Path, StringComparison.Ordinal);
         Assert.True(Directory.Exists(locked.Cleanup.Path));
         Assert.Equal("hello from the container\n", File.ReadAllText(Path.Combine(scenario.Target("locked"), "report.txt")));
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task ADriveThatCannotKeepTheMarkIsFoundOutBeforeTheCopyAndTheFileIsCountedAfterIt()
+    {
+        using var scenario = new CopyScenario();
+        var file = Path.Combine(scenario.Target("nomarks"), "report.txt");
+
+        var drive = await scenario.Copier.InspectTargetAsync(scenario.Target("nomarks"), default);
+        var normal = await scenario.Copier.InspectTargetAsync(scenario.Target("out"), default);
+        var result = await scenario.Copier.DownloadAsync(
+            scenario.Download("nomarks", "/data/report.txt"), Answer(ContainerCopyClashChoice.Cancel), null, default);
+
+        Assert.False(drive.CanMarkFiles);
+        Assert.True(normal.CanMarkFiles);
+        Assert.Equal((ContainerCopyStatus.Completed, 1), (result.Status, result.MarksMissing));
+        Assert.Equal("hello from the container\n", File.ReadAllText(file));
+        Assert.False(File.Exists(file + ":Zone.Identifier"));
     }
 
     [Fact]
