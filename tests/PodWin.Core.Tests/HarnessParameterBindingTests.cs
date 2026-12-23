@@ -52,6 +52,7 @@ public sealed class HarnessParameterBindingTests
             Case("-ImageRemove", "ImageRemove"),
             Case("-ImagePrune", "ImagePrune"),
             Case("-RetainedStorage", "RetainedStorage"),
+            Case("-StorageInsights", "StorageInsights"),
             Case("-AgentSandboxKill", "AgentSandboxKill"),
             Case("-AgentSandboxMcpEnable", "AgentSandboxMcpEnable"),
             Case("-AgentOperationConsent", "AgentOperationConsent"),
@@ -106,6 +107,9 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -OwnedSession"),
             Invalid("-ContainerRun -ImagePull"),
             Invalid("-ContainerRun -Volumes"),
+            Invalid("-StorageInsights -RightToLeft"),
+            Invalid("-StorageInsights -UnknownArchitecture"),
+            Invalid("-StorageInsights -Language de-DE"),
             Invalid("-SessionSwitch -OwnedSession"),
             Invalid("-SessionSwitch -EmptyPicker"),
             Invalid("-SessionSwitch -RetainedReusableClose")
