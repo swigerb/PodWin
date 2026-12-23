@@ -6,16 +6,17 @@ using PodWin.Presentation;
 
 namespace PodWin.App;
 
-// The question that a copy from a container asks when the chosen folder already has the name. Keep both is the default
-// and loses nothing. Replace is offered only when the copy says that it is allowed, and the reply of the dialog is
-// Cancel for everything else, including a dialog that could not be shown.
+// The question that a copy from a container asks when the chosen folder already has the name. What it offers and what
+// each way of ending it means is in ContainerCopyClashQuestion, which has tests: Keep both is the default and loses
+// nothing, Replace is offered only when the copy allows it, and everything else is Cancel, including a dialog that
+// could not be shown.
 internal static class ContainerCopyClashDialog
 {
     public static async Task<ContainerCopyClashChoice> AskAsync(
         XamlRoot? xamlRoot, IUiStrings strings, ContainerCopyClash clash, string folder, CancellationToken cancellationToken)
     {
         if (xamlRoot is null)
-            return ContainerCopyClashChoice.Cancel;
+            return ContainerCopyClashQuestion.Answer(null, clash);
         var content = new StackPanel { Spacing = 12 };
         content.Children.Add(new TextBlock
         {
@@ -35,18 +36,28 @@ internal static class ContainerCopyClashDialog
             Title = new TextBlock { Text = strings.GetString("ContainerCopyClashTitle"), TextWrapping = TextWrapping.Wrap },
             Content = content,
             PrimaryButtonText = strings.GetString("ContainerCopyClashKeepBoth"),
-            SecondaryButtonText = clash.CanReplace ? strings.GetString("ContainerCopyClashReplace") : "",
+            SecondaryButtonText = ContainerCopyClashQuestion.OffersReplace(clash) ? strings.GetString("ContainerCopyClashReplace") : "",
             CloseButtonText = strings.GetString("ContainerCopyClashCancel"),
-            DefaultButton = ContentDialogButton.Primary
+            DefaultButton = ToDialog(ContainerCopyClashQuestion.DefaultButton)
         };
         AutomationProperties.SetAutomationId(dialog, "ContainerCopyClashDialog");
-        return await ContentDialogPresenter.ShowAsync(dialog, cancellationToken) switch
-        {
-            ContentDialogResult.Primary => ContainerCopyClashChoice.KeepBoth,
-            ContentDialogResult.Secondary when clash.CanReplace => ContainerCopyClashChoice.Replace,
-            _ => ContainerCopyClashChoice.Cancel
-        };
+        var result = await ContentDialogPresenter.ShowAsync(dialog, cancellationToken);
+        return ContainerCopyClashQuestion.Answer(
+            result switch
+            {
+                ContentDialogResult.Primary => ContainerCopyClashButton.Primary,
+                ContentDialogResult.Secondary => ContainerCopyClashButton.Secondary,
+                _ => ContainerCopyClashButton.Close
+            },
+            clash);
     }
+
+    private static ContentDialogButton ToDialog(ContainerCopyClashButton button) => button switch
+    {
+        ContainerCopyClashButton.Primary => ContentDialogButton.Primary,
+        ContainerCopyClashButton.Secondary => ContentDialogButton.Secondary,
+        _ => ContentDialogButton.Close
+    };
 
     private sealed class ClashDialog : ContentDialog
     {
