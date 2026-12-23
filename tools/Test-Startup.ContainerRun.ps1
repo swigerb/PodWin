@@ -524,6 +524,16 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunPresetMessage' $saved } 'the message that the preset was saved'
     Save-DetailsScreenshot 'container-run-form-groups'
 
+    # Applying the preset in this same form must not bring the hidden value back. The preset left it out, so Review goes off
+    # and the message names the value until it is typed again.
+    Invoke-Button 'ContainerRunPresetApply'
+    $needed = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 2 ((Get-ResourceValue 'ContainerRunErrorEnvironmentValueRequired') -f 'API_TOKEN')
+    $null = Wait-ForUi { Test-ContainerRunText 'ContainerRunReviewHint' $needed } 'the message that the hidden value is needed again after Apply in the same form'
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and -not $review.Current.IsEnabled) { $review } } 'Review disabled after Apply in the same form'
+    Assert-NoSecretInWindow $secret 'after Apply in the same form'
+    Send-ContainerRunHiddenValue (Get-ContainerRunRowId 'EnvValue' 2) $secret
+    $null = Wait-ForUi { $review = By-Id 'ContainerRunReview'; if ($review -and $review.Current.IsEnabled) { $review } } 'Review enabled after the hidden value was typed again'
+
     # The review lists every group and only names the hidden value. The Run then goes to the fixture.
     Invoke-Button 'ContainerRunReview'
     Assert-ContainerRunFormReview $name

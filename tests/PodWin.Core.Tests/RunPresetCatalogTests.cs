@@ -124,6 +124,50 @@ public sealed class RunPresetCatalogTests
     }
 
     [Fact]
+    public async Task AHiddenValueThatIsNotToBeSavedIsNotKeptInTheListAndNotHandedToTheStoreEither()
+    {
+        var (catalog, store) = await Open();
+        var values = new RunFormValues
+        {
+            Environment =
+            [
+                new("MODE", new RunSecretText("dev")),
+                new("DB_PASSWORD", new RunSecretText("s3cret"), Hidden: true)
+            ]
+        };
+
+        await catalog.SaveAsync("without", values, includeHiddenValues: false, replace: false, default);
+        await catalog.SaveAsync("with", values, includeHiddenValues: true, replace: false, default);
+
+        // The list holds what a restart would read from the file: a hidden value only when the person asked for it.
+        var without = catalog.Find("without")!.Values.Environment;
+        Assert.Equal("dev", without[0].Value!.Reveal());
+        Assert.Null(without[1].Value);
+        Assert.True(without[1].Hidden);
+        Assert.Equal("s3cret", catalog.Find("with")!.Values.Environment[1].Value!.Reveal());
+        Assert.Null(store.Saved![0].Values.Environment[1].Value);
+        Assert.Equal("s3cret", store.Saved![1].Values.Environment[1].Value!.Reveal());
+    }
+
+    [Fact]
+    public async Task ARequiredFlagAndALicenseBelongToAStarterAndAreNotKeptInTheListLikeInTheFile()
+    {
+        var (catalog, _) = await Open();
+        var values = new RunFormValues
+        {
+            Environment = [new("DB_PASSWORD", new RunSecretText("x"), Hidden: false, Required: true, License: new("EULA"), LicenseAccepted: true)]
+        };
+
+        await catalog.SaveAsync("db", values, includeHiddenValues: false, replace: false, default);
+
+        var kept = Assert.Single(catalog.Find("db")!.Values.Environment);
+        Assert.Equal("x", kept.Value!.Reveal());
+        Assert.False(kept.Required);
+        Assert.Null(kept.License);
+        Assert.False(kept.LicenseAccepted);
+    }
+
+    [Fact]
     public async Task ADamagedOrNewerFileMakesEveryChangeUnavailableUntilANewListIsStarted()
     {
         var store = new FakeStore { Load = new([], RunPresetLoadNotice.Invalid, CanSave: false) };
@@ -196,6 +240,49 @@ public sealed class RunPresetCatalogTests
                 Directory.Delete(root, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task TheListAfterASaveIsWhatTheFileGivesBackAtTheNextStart()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "podwin-catalog-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var values = new RunFormValues
+            {
+                Name = "db",
+                Environment =
+                [
+                    new("MODE", new RunSecretText("dev")),
+                    new("DB_PASSWORD", new RunSecretText("s3cret"), Hidden: true),
+                    new("DB_USER", new RunSecretText("admin"), Hidden: false, Required: true, License: new("EULA"), LicenseAccepted: true)
+                ]
+            };
+            var first = new RunPresetCatalog(new JsonRunPresetStore(root));
+            await first.LoadAsync(default);
+            await first.SaveAsync("without", values, includeHiddenValues: false, replace: false, default);
+            await first.SaveAsync("with", values, includeHiddenValues: true, replace: false, default);
+
+            var second = new RunPresetCatalog(new JsonRunPresetStore(root));
+            await second.LoadAsync(default);
+
+            foreach (var name in new[] { "without", "with" })
+                Assert.Equal(Describe(second.Find(name)!), Describe(first.Find(name)!));
+            Assert.Null(first.Find("without")!.Values.Environment[1].Value);
+            Assert.Equal("s3cret", first.Find("with")!.Values.Environment[1].Value!.Reveal());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string[] Describe(RunPreset preset) =>
+    [
+        preset.Name, preset.IncludesHiddenValues.ToString(),
+        .. preset.Values.Environment.Select(variable =>
+            $"{variable.Name}|{variable.Hidden}|{variable.Value?.Reveal() ?? "(null)"}|{variable.Required}|{variable.License?.Name}|{variable.LicenseAccepted}")
+    ];
 
     private static async Task<(RunPresetCatalog Catalog, FakeStore Store)> Open()
     {

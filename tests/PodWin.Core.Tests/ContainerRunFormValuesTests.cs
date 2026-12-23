@@ -196,6 +196,80 @@ public sealed class ContainerRunFormValuesTests
     }
 
     [Fact]
+    public async Task ApplyingAPresetThatWasSavedWithoutItsHiddenValueInTheSameFormAsksForTheValueAgain()
+    {
+        // A review found it: the list in memory kept the hidden value that the file left out, so after Save and then Apply in
+        // the same form the old value was back, was not marked as needed, and Review stayed on.
+        var store = new MemoryPresetStore();
+        using var catalog = new RunPresetCatalog(store);
+        var model = Create(new RunFormServices { Presets = catalog, Folders = new FakeFolders(_ => RunFolderProblem.None), CurrentVolumeNames = () => ["pgdata", "cache"] });
+        await model.LoadPresetsAsync();
+        model.Apply(Full());
+        model.PresetName = "db";
+        Assert.False(model.IncludeHiddenValues);
+        await model.SavePresetAsync();
+        model.EnvironmentValues[1].Value = "typed-after-saving";
+        model.SelectedPreset = "db";
+
+        var result = model.ApplySelectedPreset();
+
+        Assert.True(result.Applied);
+        var password = model.EnvironmentValues[1];
+        Assert.Equal("DB_PASSWORD", password.Name);
+        Assert.Equal("", password.Value);
+        Assert.True(password.Required);
+        Assert.Equal("", model.GetValues().Environment[1].Value!.Reveal());
+        Assert.Null(model.Plan);
+        Assert.False(model.IsRunEnabled);
+        Assert.Contains(T("ContainerRunErrorEnvironmentValueRequired", "DB_PASSWORD"), model.ReviewHint, StringComparison.Ordinal);
+        Assert.DoesNotContain(marker, model.ReviewHint, StringComparison.Ordinal);
+
+        password.Value = "entered-again";
+
+        Assert.NotNull(model.Plan);
+        Assert.True(model.IsRunEnabled);
+    }
+
+    [Fact]
+    public async Task ApplyingAPresetThatWasSavedWithItsHiddenValueBringsThatValueBackBecauseThePersonAskedForIt()
+    {
+        var store = new MemoryPresetStore();
+        using var catalog = new RunPresetCatalog(store);
+        var model = Create(new RunFormServices { Presets = catalog, Folders = new FakeFolders(_ => RunFolderProblem.None), CurrentVolumeNames = () => ["pgdata", "cache"] });
+        await model.LoadPresetsAsync();
+        model.Apply(Full());
+        model.PresetName = "db";
+        model.IncludeHiddenValues = true;
+        await model.SavePresetAsync();
+        model.EnvironmentValues[1].Value = "typed-after-saving";
+        model.SelectedPreset = "db";
+
+        model.ApplySelectedPreset();
+
+        Assert.Equal(marker, model.EnvironmentValues[1].Value);
+        Assert.False(model.EnvironmentValues[1].Required);
+        Assert.NotNull(model.Plan);
+    }
+
+    [Fact]
+    public async Task ReplacingAPresetInTheSameFormKeepsTheHiddenValueOutAsWell()
+    {
+        var store = new MemoryPresetStore();
+        using var catalog = new RunPresetCatalog(store);
+        var model = Create(new RunFormServices { Presets = catalog, Folders = new FakeFolders(_ => RunFolderProblem.None), CurrentVolumeNames = () => ["pgdata", "cache"] });
+        await model.LoadPresetsAsync();
+        model.Apply(Full());
+        model.PresetName = "db";
+        await model.SavePresetAsync();
+
+        await model.SavePresetAsync();
+        await model.ConfirmPresetPromptAsync();
+
+        Assert.Null(catalog.Find("db")!.Values.Environment[1].Value);
+        Assert.Null(Assert.Single(store.Saved).Values.Environment[1].Value);
+    }
+
+    [Fact]
     public async Task ReplacingAndDeletingAPresetAskFirstAndCancelChangesNothing()
     {
         var store = new MemoryPresetStore();

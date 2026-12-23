@@ -72,7 +72,7 @@ public sealed class RunPresetCatalog(IRunPresetStore store) : IDisposable
                 if (existing < 0 && presets.Length >= RunPresetLimits.MaximumPresets)
                     return (RunPresetResult.LimitReached, default);
 
-                var preset = new RunPreset(normalized, values, includeHiddenValues);
+                var preset = new RunPreset(normalized, ForTheList(values, includeHiddenValues), includeHiddenValues);
                 return existing >= 0
                     ? (RunPresetResult.Replaced, presets.SetItem(existing, preset))
                     : (RunPresetResult.Saved, presets.Add(preset));
@@ -163,6 +163,18 @@ public sealed class RunPresetCatalog(IRunPresetStore store) : IDisposable
         Notice = loaded.Notice;
         CanSave = loaded.CanSave;
     }
+
+    // The list holds what a restart would read from the file, because a preset that is applied in the same session has to be the
+    // one that the file gives later. So a hidden value is kept only when the person asked for it, and the required flag and the
+    // license, which belong to a starter and are not saved, are not kept either. The store never gets a hidden value that was
+    // not to be saved.
+    private static RunFormValues ForTheList(RunFormValues values, bool includeHiddenValues) => values with
+    {
+        Environment = [.. values.Environment.Select(variable => new RunFormEnvironmentValue(
+            variable.Name,
+            variable.Hidden && !includeHiddenValues ? null : variable.Value,
+            variable.Hidden))]
+    };
 
     private static int IndexOf(ImmutableArray<RunPreset> presets, string name)
     {
