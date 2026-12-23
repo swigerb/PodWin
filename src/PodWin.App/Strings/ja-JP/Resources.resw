@@ -1987,7 +1987,7 @@
     <value>5</value>
   </data>
   <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve">
-    <value>追加の確認を表示せず、このサンドボックスのコンテナーをすぐに停止します。ストレージは保持されます。</value>
+    <value>すぐに停止します。データは保持されます。PodWin は確認を求めません。</value>
   </data>
   <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve">
     <value>対応範囲</value>
@@ -1995,11 +1995,21 @@
   <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve">
     <value>対応範囲</value>
   </data>
-  <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve">
-    <value>キル スイッチは、ディスク ストレージを削除せずにサンドボックスのコンテナーを停止します。このパネルではサンドボックスの破棄は行いません。[保持データの削除] は、確認後に停止済みのサンドボックス 1 つのストレージだけを完全に削除します。</value>
+  <data name="AgentSandboxesScopeKillLine" xml:space="preserve">
+    <value>キル スイッチ: {0}PodWin は確認を求めません。</value>
+    <comment>{0} is the Kill Switch tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeDestroyLine" xml:space="preserve">
+    <value>破棄: {0}要求できるのはエージェントだけで、要求のたびにユーザーが承認します。このページに [破棄] ボタンはありません。</value>
+    <comment>{0} is the Destroy tag.</comment>
+  </data>
+  <data name="AgentSandboxesScopeRemoveLine" xml:space="preserve">
+    <value>保持データの削除: {0}PodWin は先に確認を求めます。エージェントはこの操作を要求できません。</value>
+    <comment>{0} is the Remove retained data tag.</comment>
   </data>
   <data name="AgentSandboxesScopeCaption" xml:space="preserve">
-    <value>キル スイッチはサンドボックスのコンテナーを停止します。ストレージは保持されます。</value>
+    <value>キル スイッチ: {0}</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve">
     <value>サンドボックスの対応範囲について</value>
@@ -2019,14 +2029,100 @@
   <data name="AgentSandboxesClientConfigurationHeading.Text" xml:space="preserve">
     <value>今回の起動で使用するクライアント構成</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.Content" xml:space="preserve">
-    <value>クライアント構成をコピー</value>
+  <data name="AgentSandboxesCopyJson.Content" xml:space="preserve">
+    <value>JSON 構成をコピー</value>
   </data>
-  <data name="AgentSandboxesCopyConfig.AutomationProperties.Name" xml:space="preserve">
-    <value>クライアント構成をクリップボードにコピー</value>
+  <data name="AgentSandboxesCopyJson.AutomationProperties.Name" xml:space="preserve">
+    <value>JSON 構成をクリップボードにコピー</value>
   </data>
-  <data name="AgentSandboxesCopyConfigCopied" xml:space="preserve">
-    <value>クライアント構成をコピーしました。</value>
+  <data name="AgentSandboxesCopyRaw.Content" xml:space="preserve">
+    <value>未加工のコマンドをコピー</value>
+  </data>
+  <data name="AgentSandboxesCopyRaw.AutomationProperties.Name" xml:space="preserve">
+    <value>未加工のコマンドをクリップボードにコピー</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.Content" xml:space="preserve">
+    <value>クライアント用にコピー</value>
+  </data>
+  <data name="AgentSandboxesCopyFor.AutomationProperties.Name" xml:space="preserve">
+    <value>特定の AI クライアント用にコピー</value>
+  </data>
+  <data name="McpCopyForName" xml:space="preserve">
+    <value>{0} 用にコピー</value>
+    <comment>Accessible name of a menu item. {0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopyHelpJson" xml:space="preserve">
+    <value>サーバー エントリを JSON でコピーします。コマンドとその引数が含まれます。</value>
+  </data>
+  <data name="McpCopyHelpRaw" xml:space="preserve">
+    <value>コマンド ラインをコピーします。シェルが 1 つのコマンドとして実行できるように引用符で囲まれます。</value>
+  </data>
+  <data name="McpCopyHelpFor" xml:space="preserve">
+    <value>選んだクライアント用の完全な構成をコピーし、保存先のファイルを示します。</value>
+  </data>
+  <data name="McpCopyHelpPreset" xml:space="preserve">
+    <value>{0} 用の完全な構成をコピーします。保存先は {1} です。</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpCopyNoteOn" xml:space="preserve">
+    <value>MCP をオフにするか PodWin を閉じるまで有効です。</value>
+  </data>
+  <data name="McpCopyNoteOff" xml:space="preserve">
+    <value>構成をコピーするには MCP をオンにしてください。コピーした構成は、MCP がオンの間だけ使えます。</value>
+  </data>
+  <data name="McpCopyNoteUnavailable" xml:space="preserve">
+    <value>MCP を使用できないため、コピーできる構成がありません。</value>
+  </data>
+  <data name="McpCopyAccessNote" xml:space="preserve">
+    <value>この構成を持つプログラムは、MCP がオンの間、サンドボックスを要求できます。ただし、すべての要求にユーザーの承認が必要です。</value>
+  </data>
+  <data name="McpCopyLifetime" xml:space="preserve">
+    <value>MCP をオフにするか PodWin を閉じるまで使えます。</value>
+  </data>
+  <data name="McpCopiedJson" xml:space="preserve">
+    <value>JSON 構成をコピーしました。</value>
+  </data>
+  <data name="McpCopiedRaw" xml:space="preserve">
+    <value>未加工のコマンドをコピーしました。</value>
+  </data>
+  <data name="McpCopiedPreset" xml:space="preserve">
+    <value>{0} 用の構成をコピーしました。</value>
+    <comment>{0} is the product name of the AI client.</comment>
+  </data>
+  <data name="McpCopiedPresetFile" xml:space="preserve">
+    <value>{0} に追加してください。このファイルにすでに他のサーバーが含まれている場合は、podwin のエントリだけを追加します。</value>
+    <comment>{0} is the path of the file that the configuration belongs in. "podwin" is the name of the server entry and isn't translated.</comment>
+  </data>
+  <data name="McpCopyRawRefused" xml:space="preserve">
+    <value>このコマンドは 1 行で書けないため、何もコピーされませんでした。代わりに JSON 構成をコピーしてください。</value>
+  </data>
+  <data name="McpPreviewJson" xml:space="preserve">
+    <value>JSON 構成のプレビュー。</value>
+  </data>
+  <data name="McpPreviewRaw" xml:space="preserve">
+    <value>未加工のコマンドのプレビュー。</value>
+  </data>
+  <data name="McpPreviewPreset" xml:space="preserve">
+    <value>{0} 用の構成のプレビュー。保存先は {1} です。</value>
+    <comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment>
+  </data>
+  <data name="McpRawShellCmdWithCallOperator" xml:space="preserve">
+    <value>コマンド プロンプトではそのまま実行できます。PowerShell では、先頭に &amp; と空白を付けてください。</value>
+  </data>
+  <data name="McpRawShellCmdOnly" xml:space="preserve">
+    <value>コマンド プロンプトでのみ実行できます。PowerShell では、含まれる文字の解釈が異なります。</value>
+  </data>
+  <data name="McpRawShellPowerShellOnly" xml:space="preserve">
+    <value>PowerShell でのみ実行できます。コマンド プロンプトでは、含まれる文字を引用符で囲めません。</value>
+  </data>
+  <data name="McpEarlierConfigurationsTitle" xml:space="preserve">
+    <value>以前の構成は使えなくなりました</value>
+  </data>
+  <data name="McpEarlierConfigurationsOff" xml:space="preserve">
+    <value>以前の起動で MCP はオンでしたが、現在はオフです。MCP が起動するたびに PodWin は新しい接続を発行するため、以前コピーした構成は使えません。MCP をオンにして、新しい構成をコピーしてください。</value>
+  </data>
+  <data name="McpEarlierConfigurationsOn" xml:space="preserve">
+    <value>MCP が新しい接続で再びオンになりました。以前コピーした構成は使えません。新しい構成をコピーし、クライアントの古い構成と置き換えてください。</value>
   </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>クリップボードを使用できません。何もコピーされませんでした。</value>
@@ -2064,8 +2160,15 @@
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve">
     <value>保持データの削除</value>
   </data>
+  <data name="RetainedSandboxRemoveTag" xml:space="preserve">
+    <value>ファイルを完全に削除します。</value>
+  </data>
+  <data name="RetainedSandboxRemoveHelp" xml:space="preserve">
+    <value>{0}PodWin は先に確認を求めます。エージェントはこの操作を要求できません。</value>
+    <comment>{0} is the Remove retained data tag.</comment>
+  </data>
   <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve">
-    <value>確認後、このサンドボックスの保持されたディスクと所有権の記録を完全に削除します。エージェントはこの操作を要求できません。</value>
+    <value>ファイルを完全に削除します。PodWin は先に確認を求めます。エージェントはこの操作を要求できません。</value>
   </data>
   <data name="RetainedSandboxCancelLabel.Text" xml:space="preserve">
     <value>キャンセル</value>
@@ -2370,11 +2473,19 @@
   <data name="AgentSandboxKillLabel.Text" xml:space="preserve">
     <value>キル スイッチ</value>
   </data>
+  <data name="AgentSandboxKillTag" xml:space="preserve">
+    <value>すぐに停止します。データは保持されます。</value>
+  </data>
+  <data name="AgentSandboxDestroyTag" xml:space="preserve">
+    <value>コンテナーを削除します。ディスクは保持されます。</value>
+  </data>
   <data name="AgentSandboxKillHelp" xml:space="preserve">
-    <value>追加の確認を表示せず、このサンドボックスのコンテナーをすぐに停止します。ストレージは保持されます。</value>
+    <value>{0}PodWin は確認を求めません。</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillRetryHelp" xml:space="preserve">
-    <value>停止を要求しました。選択すると停止を再試行し、状態を確認します。</value>
+    <value>{0}このサンドボックスにはすでに停止が要求されているため、キル スイッチは使用できません。</value>
+    <comment>{0} is the Kill Switch tag.</comment>
   </data>
   <data name="AgentSandboxKillProgressName" xml:space="preserve">
     <value>サンドボックスを停止しています</value>
@@ -2469,11 +2580,11 @@
     <value>これはエージェントの要求であり、ユーザーの同意ではありません。承認すると、このサンドボックスに対して上に表示された正確なホスト エントリだけが許可されます。</value>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve">
-    <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。一覧の行にあるキル スイッチとは異なります。VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
+    <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。キル スイッチとは異なります。VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve">
-    <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。一覧の行にあるキル スイッチとは異なります。VHDX ディスクと所有権の記録は %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
+    <value>[サンドボックスを破棄] は、アプリが所有する対象のコンテナーだけを削除します。キル スイッチとは異なります。VHDX ディスクと所有権の記録は %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt; に保持されます。&lt;id&gt; は、上に表示されているサンドボックス ID からハイフンを除いた 32 文字です。破棄しても、保持されたストレージは削除されません。サンドボックスの停止後、[エージェント サンドボックス] ページで [保持データの削除] を選択し、確認すると削除できます。エージェントはこの削除を要求できません。{0}</value>
     <comment>{0} is the operation-specific safety qualifier.</comment>
   </data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve">
@@ -5161,7 +5272,7 @@ ID: {1}
     <value>上の [今回の起動中のみ MCP を有効にする] を選択し、ローカル MCP クライアントを接続してください。クライアントが作成したサンドボックスがここに表示されます。</value>
   </data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve">
-    <value>上の [クライアント構成をコピー] を使ってローカル MCP クライアントを接続してください。クライアントが作成したサンドボックスがここに表示されます。</value>
+    <value>上で構成をコピーして、ローカル MCP クライアントを接続してください。クライアントが作成したサンドボックスがここに表示されます。</value>
   </data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve">
     <value>MCP セットアップ ガイド</value>
@@ -5384,18 +5495,6 @@ ID: {1}
   </data>
   <data name="AgentSandboxesEnablingName" xml:space="preserve">
     <value>今回の起動中のみ MCP を有効にするための確認を待っています</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.AutomationProperties.Name" xml:space="preserve">
-    <value>構成形式: MCP のコマンド ラインをそのまま表示する</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.Header" xml:space="preserve">
-    <value>構成形式</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OffContent" xml:space="preserve">
-    <value>JSON</value>
-  </data>
-  <data name="AgentSandboxesRawClientConfiguration.OnContent" xml:space="preserve">
-    <value>コマンド ライン (未加工)</value>
   </data>
   <data name="AgentSandboxesStopAlreadyStopping" xml:space="preserve">
     <value>このサンドボックスは既に停止処理中です。状態が更新されるまでお待ちください。</value>

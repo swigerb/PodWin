@@ -1615,7 +1615,7 @@ public sealed class DocsContractTests
         Assert.True(notes.IndexOf(enableTitle, StringComparison.Ordinal) <
                     notes.IndexOf(enablePrimary, StringComparison.Ordinal));
         Assert.Contains("Enablement applies only to that launch", notes, StringComparison.Ordinal);
-        Assert.Contains(resources["AgentSandboxesCopyConfig.Content"], notes, StringComparison.Ordinal);
+        Assert.Contains(resources["AgentSandboxesCopyJson.Content"], notes, StringComparison.Ordinal);
         Assert.Contains("podwin-mcp.exe alias", notes, StringComparison.Ordinal);
         Assert.Contains("Use a stdio MCP client", notes, StringComparison.Ordinal);
         Assert.Contains(

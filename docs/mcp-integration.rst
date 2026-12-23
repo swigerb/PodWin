@@ -29,9 +29,27 @@ Enable the listener and configure a client
 The listener is off by default. Confirm **Enable MCP for this launch** in
 **Agent Sandboxes** to enable it for the current launch only. The App then
 returns an ephemeral endpoint through the ``Endpoint`` property of
-``AgentMcpHost.EnableFromUserAction``. While the listener is serving, the view
-shows the sidecar command and its issued arguments on one line. **Copy client
-config** copies the full client configuration as JSON.
+``AgentMcpHost.EnableFromUserAction``. While the listener is serving, the page
+shows what its last copy action copies, and three actions copy it:
+
+* **Copy JSON config** copies the server entry as JSON: the command and its
+  arguments.
+* **Copy raw command** copies the same command as one command line. An argument
+  that needs quotes is double-quoted, so that Command Prompt and PowerShell both
+  run the line as one command. A quoted program path needs ``&`` and a space in
+  front of it in PowerShell. If a character in the line can't be quoted for both
+  shells (a ``%`` for Command Prompt, or a ``$``, a backtick or a curly double
+  quote for PowerShell), PodWin writes the line for the shell that takes it and
+  says which shell that is.
+* **Copy for** copies the complete configuration for GitHub Copilot, Visual
+  Studio Code or Claude Desktop. The message afterwards names the file that the
+  configuration belongs in.
+
+The buttons are off while MCP is off, and say why. Copying changes nothing: it
+doesn't turn MCP on, it never writes to another app's files, and PodWin saves
+nothing about it. The message afterwards names the format and says how long the
+configuration works. If the clipboard is unavailable, the message says so and
+nothing was copied.
 
 Configure a trusted local MCP client to start the sidecar with these exact
 arguments issued by the App::
@@ -49,7 +67,112 @@ The configuration uses the alias's full path::
     }
 
 Do not change the arguments that PodWin issues. Open PodWin and enable MCP for the current launch
-first. The configuration is valid only for that launch.
+first.
+
+A copied configuration works only until you turn off MCP or close PodWin. Each
+time MCP starts, PodWin issues a new pipe name, so a configuration that you
+copied before no longer works. The page says so once when MCP turns on again in
+the same launch, and once when PodWin starts with MCP off after it was on.
+PodWin saves only the fact that MCP was on. It never saves a pipe name.
+
+Any program that has the configuration can ask for sandboxes while MCP is on.
+Every request still needs your approval in PodWin.
+
+Client presets
+--------------
+
+**Copy for** writes the complete JSON for one client and names its file. You
+paste it yourself. If that file already lists other servers, add only the
+``podwin`` entry to them. PodWin isn't affiliated with these vendors. Each
+preset follows only what the vendor's own page says, as read on 2026-12-23.
+File names and JSON shapes have changed several times, so read the vendor's page
+before you paste.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 32 50
+
+   * - Client
+     - File
+     - Documentation
+   * - GitHub Copilot
+     - ``%USERPROFILE%\.copilot\mcp-config.json``
+     - `Adding MCP servers (GitHub Copilot CLI)
+       <https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers>`_
+       and `Customizing the GitHub Copilot app
+       <https://docs.github.com/en/copilot/how-tos/github-copilot-app/customize-github-copilot-app>`_
+   * - Visual Studio Code
+     - ``%USERPROFILE%\.copilot\mcp-config.json``
+     - `MCP servers in Visual Studio Code
+       <https://code.visualstudio.com/docs/agent-customization/mcp-servers>`_
+       and `MCP configuration reference
+       <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_
+   * - Claude Desktop
+     - ``%APPDATA%\Claude\claude_desktop_config.json``
+     - `Connect to local MCP servers
+       <https://modelcontextprotocol.io/docs/develop/connect-local-servers>`_
+
+GitHub Copilot and Visual Studio Code get the same text, because both pages name
+the same user file. It has a top-level ``mcpServers`` object::
+
+    {
+      "mcpServers": {
+        "podwin": {
+          "type": "stdio",
+          "command": "<command>",
+          "args": [
+            "--pipe",
+            "<exact-issued-name>",
+            "--app-executable",
+            "<absolute-PodWin.exe>"
+          ],
+          "tools": ["*"]
+        }
+      }
+    }
+
+Claude Desktop gets the shape of the Model Context Protocol page, with no
+``type`` and no ``tools``::
+
+    {
+      "mcpServers": {
+        "podwin": {
+          "command": "<command>",
+          "args": [
+            "--pipe",
+            "<exact-issued-name>",
+            "--app-executable",
+            "<absolute-PodWin.exe>"
+          ]
+        }
+      }
+    }
+
+What the vendors' pages settle, and what they leave open:
+
+* GitHub's CLI page documents ``~/.copilot/mcp-config.json`` with a top-level
+  ``mcpServers`` object, and its `CLI reference
+  <https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference>`_
+  says that ``COPILOT_HOME`` replaces ``~/.copilot``. The page's JSON example
+  writes ``"type": "local"``, while its text calls ``STDIO`` the standard
+  protocol type name, compatible with Visual Studio Code. PodWin writes
+  ``"type": "stdio"``. GitHub's page about the GitHub Copilot app says that
+  servers configured for the CLI are available in the app. GitHub's page for
+  `Copilot Chat in an IDE
+  <https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/extend-copilot-chat-with-mcp>`_
+  still shows ``.vscode/mcp.json`` with ``servers``, which disagrees with the
+  Visual Studio Code page.
+* The Visual Studio Code page lists ``~/.copilot/mcp-config.json`` and a
+  ``.mcp.json`` file in the workspace root for the Copilot harness, both with
+  ``mcpServers``. It calls the older ``.vscode/mcp.json`` format with ``servers``
+  deprecated. PodWin doesn't write that format.
+* The Model Context Protocol page opens the file with **Settings**,
+  **Developer**, **Edit Config**, puts it at
+  ``%APPDATA%\Claude\claude_desktop_config.json`` on Windows, and says that
+  Claude Desktop has to be quit and started again. No page that was read says
+  where a Microsoft Store installation of Claude Desktop keeps the file, or
+  documents a ``type`` field for a local server. If **Edit Config** opens a
+  different file, paste into that one.
 
 Run the MCP client as the same Windows user and at the same elevation as PodWin.
 If PodWin runs as administrator, start the MCP client as administrator too.
@@ -70,6 +193,41 @@ sidecar program. The configuration that a development build copies names
 ``PodWin.McpServer.exe``. Replace that command with the full path of the published
 ``PodWin.McpServer.exe``, or put its folder where the MCP client can find it. Do not change
 the arguments that PodWin issues.
+
+What each stop or erase action does
+-----------------------------------
+
+Three actions sound alike. Each carries one short tag, and the same tag appears
+next to the action on the page, in its dialog, in the user guide and here.
+
+* **Kill Switch**: *Stops now. Keeps data.* One click on a sandbox card, with no
+  second dialog. PodWin closes the sandbox to new requests, cancels the running
+  command, releases the sandbox's network relay, and sends the container a kill
+  signal. It then checks that the container is no longer running. The container
+  and its disk stay. If PodWin can't confirm the stop, the page says that it
+  couldn't stop the sandbox. While a card shows **Stopping**, Kill Switch is off
+  for it, and PodWin never infers a stopped state from a stop request.
+* **Destroy**: *Deletes the container. Keeps its disk.* Only an agent can request
+  it, through ``destroy_sandbox``, and the page has no Destroy button. You approve
+  each request in a dialog whose default is **Cancel**. PodWin then force-deletes
+  the exact container, which ends anything still running in it, and keeps the
+  sandbox folder with its VHDX and ownership record. PodWin refuses while a
+  command is running or the sandbox's identity is unproven. If the deletion
+  fails, PodWin reports the failure and the sandbox stays closed to new requests.
+* **Remove retained data**: *Deletes files for good.* Only you can do it, from the
+  retained data list, never through MCP. PodWin first checks that the sandbox
+  isn't active in this launch, that nothing is using its files and that WSLc no
+  longer lists it. The dialog names the files, and its default is **Cancel**.
+  **Remove permanently** deletes ``owner-v2.json``, ``storage\storage.vhdx``,
+  ``storage\swap.vhdx`` and the sandbox folder. The files don't go to the
+  Recycle Bin. If removal stops partway, the notice reports the verified bytes
+  that were removed, and you can try again.
+
+Other things stop sandboxes, or don't. TTL expiry and the token-budget limit stop
+the container the way Kill Switch does. A command that is canceled or times out
+stops only its own process. **Disable MCP** closes the listener and cancels
+pending requests, but it stops and deletes no sandbox. Closing PodWin releases
+its owners without proving that native cleanup happened.
 
 Sandbox data lifecycle
 ----------------------
@@ -246,8 +404,9 @@ error. The sidecar writes one sanitized category line to stderr:
   again.
 * ``AppUnavailable: PodWin's MCP listener is not reachable (enable MCP for this launch and copy fresh client configuration)``
   means that the listener is closed, unavailable, or the issued endpoint is no
-  longer current. Open PodWin, enable MCP for that launch, and copy fresh
-  client configuration.
+  longer current. This is what an old configuration reports after MCP was
+  turned off, after PodWin closed, or after MCP started again. Open PodWin,
+  enable MCP for that launch, and copy fresh client configuration.
 
 These diagnostics never include the pipe name, nonce, process ID, path, or
 exception message. They do not grant consent or authorize a sandbox operation.

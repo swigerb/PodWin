@@ -1,0 +1,612 @@
+using System.Text.Json;
+using System.Xml.Linq;
+using PodWin.Core;
+using PodWin.Core.Contracts;
+using PodWin.Presentation;
+
+namespace PodWin.Core.Tests;
+
+// Connecting an AI client in one step: what each copy action puts on the clipboard, how long it works, and the one
+// sentence that each stop or erase action carries wherever the action appears.
+public sealed class AgentSandboxesConnectTests
+{
+    private const string command =
+        @"C:\Users\Jane Doe\AppData\Local\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe";
+    private const string appExecutable =
+        @"C:\Program Files\WindowsApps\MightyB.PodWin_2.0.0.0_x64__d0y5j9g26c5nc\PodWin.exe";
+    private const string lifetime = "It works until you turn off MCP or close PodWin.";
+    private const string tagKill = "Stops now. Keeps data.";
+    private const string tagDestroy = "Deletes the container. Keeps its disk.";
+    private const string tagRemove = "Deletes files for good.";
+
+    private static IUiStrings English => LocalizationTests.English;
+    private static readonly XNamespace ui = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+    private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+    [Theory]
+    [InlineData(McpClientFormat.Json, "Copied the JSON configuration. " + lifetime)]
+    [InlineData(McpClientFormat.RawCommand,
+        "Copied the raw command. " + lifetime +
+        " It runs in Command Prompt as it is. In PowerShell, type & and a space before it.")]
+    [InlineData(McpClientFormat.GitHubCopilot,
+        "Copied the GitHub Copilot configuration. " + lifetime +
+        @" Add it to %USERPROFILE%\.copilot\mcp-config.json. If that file already lists other servers, add only the podwin entry to them.")]
+    [InlineData(McpClientFormat.VisualStudioCode,
+        "Copied the Visual Studio Code configuration. " + lifetime +
+        @" Add it to %USERPROFILE%\.copilot\mcp-config.json. If that file already lists other servers, add only the podwin entry to them.")]
+    [InlineData(McpClientFormat.ClaudeDesktop,
+        "Copied the Claude Desktop configuration. " + lifetime +
+        @" Add it to %APPDATA%\Claude\claude_desktop_config.json. If that file already lists other servers, add only the podwin entry to them.")]
+    public async Task EachCopyPutsExactlyItsPreviewOnThePrivateClipboardAndNamesItsFormat(
+        McpClientFormat format, string expectedMessage)
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var clipboard = new RecordingClipboard();
+
+        var message = view.CopyClientConfiguration(format, clipboard);
+
+        var expected = McpClientConfigurations.Build(format, command, controller.Arguments);
+        Assert.Equal(expectedMessage, message);
+        Assert.Equal(expected, clipboard.Text);
+        Assert.Equal(1, clipboard.Writes);
+        Assert.Equal(ClipboardWriteOptions.Private, clipboard.Options);
+        Assert.Equal(format, view.PreviewFormat);
+        Assert.Equal(expected, view.McpEndpointPreview);
+        Assert.Contains(controller.PipeName, clipboard.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EachPresetIsValidJsonForItsClientWithTheCurrentPipeNameAndPaths()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var clipboard = new RecordingClipboard();
+
+        foreach (var (format, hasType) in new[]
+        {
+            (McpClientFormat.GitHubCopilot, true), (McpClientFormat.VisualStudioCode, true),
+            (McpClientFormat.ClaudeDesktop, false)
+        })
+        {
+            view.CopyClientConfiguration(format, clipboard);
+            using var document = JsonDocument.Parse(clipboard.Text!);
+            var server = Assert.Single(document.RootElement.GetProperty("mcpServers").EnumerateObject());
+            Assert.Equal("podwin", server.Name);
+            Assert.Equal(hasType, server.Value.TryGetProperty("type", out _));
+            Assert.Equal(command, server.Value.GetProperty("command").GetString());
+            Assert.Equal(["--pipe", controller.PipeName, "--app-executable", appExecutable],
+                server.Value.GetProperty("args").EnumerateArray().Select(argument => argument.GetString()));
+        }
+    }
+
+    [Fact]
+    public async Task ACopyWhileMcpIsOffCopiesNothingAndChangesNothing()
+    {
+        await using var h = new SandboxUiHarness();
+        var before = h.Store.Settings;
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await ActivateAsync(view);
+        var clipboard = new RecordingClipboard();
+
+        var message = view.CopyClientConfiguration(McpClientFormat.ClaudeDesktop, clipboard);
+
+        Assert.Equal("Turn on MCP to copy a configuration. A copied configuration works only while MCP is on.", message);
+        Assert.Equal(0, clipboard.Writes);
+        Assert.Equal(0, controller.Enables);
+        Assert.False(h.Session.IsEnabled);
+        Assert.Equal(0, h.Dialogs.EnablePrompts);
+        Assert.Same(before, h.Store.Settings);
+        Assert.Equal("", view.McpEndpointPreview);
+    }
+
+    [Fact]
+    public async Task ACopyWhileMcpIsOnNeverTurnsAnythingOnOrSavesAnything()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var saved = h.Store.Settings;
+        var enables = controller.Enables;
+        var prompts = h.Dialogs.EnablePrompts;
+
+        foreach (var format in Enum.GetValues<McpClientFormat>())
+            view.CopyClientConfiguration(format, new RecordingClipboard());
+
+        Assert.Equal(enables, controller.Enables);
+        Assert.Equal(prompts, h.Dialogs.EnablePrompts);
+        Assert.Same(saved, h.Store.Settings);
+        Assert.True(h.Session.IsEnabled);
+    }
+
+    [Fact]
+    public async Task AnUnavailableClipboardSaysSoAndNothingLooksCopied()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var clipboard = new RecordingClipboard { Succeeds = false };
+
+        foreach (var format in Enum.GetValues<McpClientFormat>())
+        {
+            var message = view.CopyClientConfiguration(format, clipboard);
+            Assert.Equal("The clipboard is unavailable. Nothing was copied.", message);
+        }
+
+        Assert.Equal(0, clipboard.Writes);
+        Assert.Null(clipboard.Text);
+    }
+
+    [Fact]
+    public async Task ACommandThatNoShellCanQuoteIsNotCopiedAsARawCommand()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session) { Command = "podwin-mcp.exe", AppExecutable = "C:\\bad\npath\\PodWin.exe" };
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var clipboard = new RecordingClipboard();
+
+        var message = view.CopyClientConfiguration(McpClientFormat.RawCommand, clipboard);
+
+        Assert.Equal("This command can't be written as one line, so nothing was copied. Copy the JSON configuration instead.", message);
+        Assert.Equal(0, clipboard.Writes);
+
+        view.CopyClientConfiguration(McpClientFormat.Json, clipboard);
+        Assert.Equal(McpClientConfigurations.Build(McpClientFormat.Json, "podwin-mcp.exe", controller.Arguments), clipboard.Text);
+    }
+
+    [Fact]
+    public async Task ARawCommandNamesTheShellThatRunsIt()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+        var clipboard = new RecordingClipboard();
+
+        // A "$" can't be double-quoted for PowerShell; a "%" can't be quoted for Command Prompt.
+        Assert.Equal("Copied the raw command. " + lifetime + " It runs in Command Prompt only. PowerShell reads a character in it differently.",
+            await CopyRawAsync(controller, view, clipboard, @"C:\Tools\a$b\podwin-mcp.exe", @"C:\PodWin\PodWin.exe"));
+        Assert.Equal("Copied the raw command. " + lifetime + " It runs in PowerShell only. Command Prompt can't quote a character in it.",
+            await CopyRawAsync(controller, view, clipboard, "podwin-mcp.exe", @"C:\Program Files\100% PodWin\PodWin.exe"));
+        Assert.Equal("Copied the raw command. " + lifetime,
+            await CopyRawAsync(controller, view, clipboard, "podwin-mcp.exe", @"C:\PodWin\PodWin.exe"));
+    }
+
+    private static async Task<string> CopyRawAsync(LaunchController controller, AgentSandboxesViewModel view,
+        RecordingClipboard clipboard, string newCommand, string newAppExecutable)
+    {
+        controller.Command = newCommand;
+        controller.AppExecutable = newAppExecutable;
+        controller.Reissue();
+        await view.RefreshAsync(CancellationToken.None);
+        return view.CopyClientConfiguration(McpClientFormat.RawCommand, clipboard);
+    }
+
+    [Fact]
+    public async Task ThePreviewFollowsTheLastChosenFormat()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await EnableAsync(view);
+
+        Assert.Equal(McpClientFormat.Json, view.PreviewFormat);
+        Assert.Equal("Preview of the JSON configuration.", view.McpPreviewCaption);
+
+        view.CopyClientConfiguration(McpClientFormat.GitHubCopilot, new RecordingClipboard());
+        Assert.Equal(@"Preview of the GitHub Copilot configuration. It belongs in %USERPROFILE%\.copilot\mcp-config.json.",
+            view.McpPreviewCaption);
+        Assert.StartsWith("{\r\n  \"mcpServers\"", view.McpEndpointPreview, StringComparison.Ordinal);
+
+        view.CopyClientConfiguration(McpClientFormat.RawCommand, new RecordingClipboard());
+        Assert.StartsWith("Preview of the raw command.", view.McpPreviewCaption, StringComparison.Ordinal);
+        Assert.StartsWith("\"" + command + "\" --pipe ", view.McpEndpointPreview, StringComparison.Ordinal);
+        Assert.DoesNotContain('\n', view.McpEndpointPreview);
+    }
+
+    [Fact]
+    public async Task TheCopyButtonsAreOffWhileMcpIsOffAndSayWhyAndOnAfterwards()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out _);
+        await ActivateAsync(view);
+
+        Assert.True(view.IsClientCopyVisible);
+        Assert.False(view.CanCopyClientConfiguration);
+        const string off = "Turn on MCP to copy a configuration. A copied configuration works only while MCP is on.";
+        Assert.Equal(off, view.ClientCopyNote);
+        Assert.EndsWith(off, view.CopyJsonHelp, StringComparison.Ordinal);
+        Assert.EndsWith(off, view.CopyRawHelp, StringComparison.Ordinal);
+        Assert.EndsWith(off, view.CopyForHelp, StringComparison.Ordinal);
+        Assert.EndsWith(off, view.CopyForClaudeDesktopHelp, StringComparison.Ordinal);
+
+        await EnableAsync(view);
+
+        Assert.True(view.CanCopyClientConfiguration);
+        Assert.Equal("Valid until you turn off MCP or close PodWin.", view.ClientCopyNote);
+        Assert.Equal("Copies the server entry as JSON: the command and its arguments. Valid until you turn off MCP or close PodWin.",
+            view.CopyJsonHelp);
+        Assert.Equal(
+            @"Copies the complete Claude Desktop configuration. It belongs in %APPDATA%\Claude\claude_desktop_config.json. Valid until you turn off MCP or close PodWin.",
+            view.CopyForClaudeDesktopHelp);
+        Assert.Equal("Copy for GitHub Copilot", view.CopyForGitHubCopilotName);
+        Assert.Equal("GitHub Copilot", AgentSandboxesViewModel.GitHubCopilotName);
+        Assert.Equal("Visual Studio Code", AgentSandboxesViewModel.VisualStudioCodeName);
+        Assert.Equal("Claude Desktop", AgentSandboxesViewModel.ClaudeDesktopName);
+    }
+
+    [Fact]
+    public async Task TheCopyButtonsSayWhenMcpIsUnavailableAndHideWhereTheRuntimeIsNotThere()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session) { Failed = true };
+        using var view = Build(h, controller, out _);
+        await ActivateAsync(view);
+
+        Assert.False(view.CanCopyClientConfiguration);
+        Assert.Equal("MCP is unavailable, so there is no configuration to copy.", view.ClientCopyNote);
+
+        view.RuntimeAvailability = RuntimeAvailability.UnavailableOnThisPc;
+        Assert.False(view.IsClientCopyVisible);
+        view.RuntimeAvailability = RuntimeAvailability.Available;
+        Assert.True(view.IsClientCopyVisible);
+    }
+
+    [Fact]
+    public async Task ThePageSaysWhatAnyProgramWithTheConfigurationCanDo()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out _);
+
+        Assert.Equal(
+            "Any program that has this configuration can ask for sandboxes while MCP is on. Every request still needs your approval.",
+            view.ClientAccessNote);
+    }
+
+    [Fact]
+    public async Task TheNoticeAppearsOnceWhenPodWinStartsWithMcpOffAfterItWasOn()
+    {
+        await using var h = new SandboxUiHarness();
+        h.Store.Settings = new(Appearance.Dark, null, new(true, new NetworkPolicy([]), new SandboxLimits(), 2, 2048));
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Equal("Earlier configurations no longer work", view.EarlierConfigurationsTitle);
+        Assert.Equal(
+            "MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.",
+            view.EarlierConfigurationsMessage);
+
+        view.Deactivate();
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+
+        Assert.False(view.IsEarlierConfigurationsVisible);
+    }
+
+    [Fact]
+    public async Task TheNoticeNeverAppearsWhenPodWinStartsWithMcpOffAndItWasOff()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+
+        await EnableAsync(view);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+    }
+
+    [Fact]
+    public async Task TheNoticeAppearsWhenMcpTurnsOnAgainAndClearsWhenAFreshConfigurationIsCopiedOrMcpTurnsOff()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        await EnableAsync(view);
+        var firstPipe = controller.PipeName;
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+
+        await EnableAsync(view);
+
+        Assert.NotEqual(firstPipe, controller.PipeName);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        Assert.Equal(
+            "MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
+            view.EarlierConfigurationsMessage);
+
+        view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard());
+        Assert.False(view.IsEarlierConfigurationsVisible);
+
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        await EnableAsync(view);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        Assert.False(view.IsEarlierConfigurationsVisible);
+    }
+
+    [Fact]
+    public async Task ADismissedNoticeStaysDismissedAndOnlyTheFactThatMcpWasOnIsSaved()
+    {
+        await using var h = new SandboxUiHarness();
+        var controller = new LaunchController(h.Session);
+        using var view = Build(h, controller, out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        await EnableAsync(view);
+        await view.SetMcpEnabledAsync(false, CancellationToken.None);
+        await EnableAsync(view);
+        Assert.True(view.IsEarlierConfigurationsVisible);
+
+        view.IsEarlierConfigurationsVisible = false;
+        await view.RefreshAsync(CancellationToken.None);
+
+        Assert.False(view.IsEarlierConfigurationsVisible);
+        var saved = h.Store.Settings.ToString();
+        Assert.True(h.Store.Settings.AgentSandboxes!.Enabled);
+        Assert.DoesNotContain(controller.PipeName, saved, StringComparison.Ordinal);
+        Assert.DoesNotContain("PodWin.AgentMcp", saved, StringComparison.Ordinal);
+        Assert.DoesNotContain(appExecutable, saved, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task EachActionCarriesItsTagInEveryPlaceItAppears()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out _);
+        var instance = new SandboxInstance(Guid.NewGuid(), "cached-only", SandboxState.Running,
+            DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddMinutes(30), null);
+        var running = new AgentSandboxItemViewModel(instance, null, null, view);
+        var stopping = new AgentSandboxItemViewModel(
+            instance with { State = SandboxState.Stopping }, null, null, view);
+
+        Assert.Equal(tagKill, running.KillTag);
+        Assert.Equal(tagKill + " PodWin doesn't ask you to confirm.", running.KillHelp);
+        Assert.Equal(tagKill + " A stop was already requested for this sandbox, so Kill Switch is off.", stopping.KillHelp);
+        Assert.Equal("Kill Switch: " + tagKill, view.ScopeCaption);
+        Assert.Equal("Kill Switch: " + tagKill + " PodWin doesn't ask you to confirm.", view.ScopeKillLine);
+        Assert.StartsWith("Destroy: " + tagDestroy + " ", view.ScopeDestroyLine, StringComparison.Ordinal);
+        Assert.StartsWith("Remove retained data: " + tagRemove + " ", view.ScopeRemoveLine, StringComparison.Ordinal);
+
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        string Consequence(SandboxOperation operation) => AgentMcpText.Operation(
+            English, operation, config, id, "c1", [], RuntimeChannel.Store).Consequence;
+        Assert.Equal(tagDestroy, Consequence(SandboxOperation.Destroy));
+        Assert.Equal(tagKill, Consequence(SandboxOperation.Kill));
+        Assert.Equal("", Consequence(SandboxOperation.Create));
+        Assert.Equal("", Consequence(SandboxOperation.Execute));
+        Assert.Equal("", AgentMcpText.Enable(English).Consequence);
+    }
+
+    [Fact]
+    public void TheRetainedDataTagIsInTheCardTheHelpTextAndTheDialog()
+    {
+        var entry = new RetainedSandboxStorageEntry(
+            Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e"), RetainedSandboxStorageState.Removable,
+            RetainedSandboxStorageIssue.None, [], null);
+        var consent = RetainedSandboxStorageText.Consent(English, PodWinChannelCapabilities.Direct, entry);
+
+        Assert.Equal(tagRemove, consent.Consequence);
+        Assert.Equal(tagRemove, English.GetString("RetainedSandboxRemoveTag"));
+        Assert.Equal(tagRemove + " PodWin asks you to confirm first. Agents can't request this.",
+            string.Format(System.Globalization.CultureInfo.CurrentCulture, English.GetString("RetainedSandboxRemoveHelp"), tagRemove));
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageHasTheThreeTagsAndBuildsEveryTagTextFromThem(string locale)
+    {
+        var resources = Read(locale);
+        string[] tags = ["AgentSandboxKillTag", "AgentSandboxDestroyTag", "RetainedSandboxRemoveTag"];
+        Assert.All(tags, key => Assert.False(string.IsNullOrWhiteSpace(resources[key]), key));
+        Assert.Equal(3, tags.Select(key => resources[key]).Distinct().Count());
+        string F(string key, string tag) => string.Format(System.Globalization.CultureInfo.CurrentCulture, resources[key], tag);
+
+        // The static twin of the bound help text must say what the bound text says.
+        Assert.Equal(F("AgentSandboxKillHelp", resources["AgentSandboxKillTag"]),
+            resources["AgentSandboxKill.AutomationProperties.HelpText"]);
+        Assert.Equal(F("RetainedSandboxRemoveHelp", resources["RetainedSandboxRemoveTag"]),
+            resources["RetainedSandboxRemove.AutomationProperties.HelpText"]);
+        Assert.StartsWith(resources["AgentSandboxKillTag"], F("AgentSandboxKillRetryHelp", resources["AgentSandboxKillTag"]), StringComparison.Ordinal);
+        Assert.Contains(resources["AgentSandboxKillTag"], F("AgentSandboxesScopeCaption", resources["AgentSandboxKillTag"]), StringComparison.Ordinal);
+        Assert.Contains(resources["AgentSandboxKillTag"], F("AgentSandboxesScopeKillLine", resources["AgentSandboxKillTag"]), StringComparison.Ordinal);
+        Assert.Contains(resources["AgentSandboxDestroyTag"], F("AgentSandboxesScopeDestroyLine", resources["AgentSandboxDestroyTag"]), StringComparison.Ordinal);
+        Assert.Contains(resources["RetainedSandboxRemoveTag"], F("AgentSandboxesScopeRemoveLine", resources["RetainedSandboxRemoveTag"]), StringComparison.Ordinal);
+        // The tag is a whole sentence of its own, never spelled out again in the words around it.
+        foreach (var key in new[] { "AgentSandboxKillHelp", "AgentSandboxKillRetryHelp", "RetainedSandboxRemoveHelp",
+                     "AgentSandboxesScopeCaption", "AgentSandboxesScopeKillLine", "AgentSandboxesScopeDestroyLine",
+                     "AgentSandboxesScopeRemoveLine" })
+            Assert.Contains("{0}", resources[key], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCardsAndTheDialogsShowTheTagAsVisibleTextNextToTheAction()
+    {
+        var page = LoadPage("AgentSandboxesPage.xaml");
+        var kill = Assert.Single(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Command") == "{x:Bind KillCommand}");
+        var killTag = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute("Text") == "{x:Bind KillTag}");
+        Assert.Equal("{x:Bind presentation:AgentSandboxItemViewModel.KillTagAutomationId(Id)}",
+            (string?)killTag.Attribute("AutomationProperties.AutomationId"));
+        Assert.Same(kill.Ancestors(ui + "Grid").First(), killTag.Parent);
+        Assert.Equal("{x:Bind KillHelp, Mode=OneWay}", (string?)kill.Attribute("AutomationProperties.HelpText"));
+
+        var remove = Assert.Single(page.Descendants(ui + "Button"), element =>
+            (string?)element.Attribute("Command") == "{x:Bind RemoveCommand}");
+        var removeTag = Assert.Single(page.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute("Text") == "{x:Bind RemoveTag}");
+        Assert.Equal("{x:Bind CanRemove, Mode=OneWay}", (string?)removeTag.Attribute("Visibility"));
+        Assert.Equal("{x:Bind RemoveHelp}", (string?)remove.Attribute("AutomationProperties.HelpText"));
+        Assert.Equal("{x:Bind RemoveHelp}", (string?)remove.Attribute("ToolTipService.ToolTip"));
+        Assert.NotNull(removeTag.Attribute("AutomationProperties.AutomationId"));
+
+        var layout = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml"));
+        var consequence = Assert.Single(layout.Descendants(ui + "TextBlock"), element =>
+            (string?)element.Attribute(xaml + "Name") == "ConsequenceText");
+        Assert.Equal("ConsentConsequence", (string?)consequence.Attribute("AutomationProperties.AutomationId"));
+        Assert.Contains("ConsequenceText.Text = content.Consequence;",
+            SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
+        var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
+        Assert.Contains("DescribeWithConsequence(dialog, content.Consequence)", presenter, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.SetHelpText(primary, consequence)", presenter, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheConnectionCardOffersTheThreeCopyActionsWithoutALiteralWordAndWithoutATogglePreview()
+    {
+        var page = LoadPage("AgentSandboxesPage.xaml");
+        XElement ById(string id) => Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == id);
+
+        var row = Assert.Single(page.Descendants(), element =>
+            (string?)element.Attribute(xaml + "Name") == "ClientCopyActions");
+        foreach (var id in new[] { "AgentMcpCopyJson", "AgentMcpCopyRaw", "AgentMcpCopyFor" })
+        {
+            var element = ById(id);
+            Assert.Same(row, element.Parent);
+            Assert.Equal("{x:Bind ViewModel.CanCopyClientConfiguration, Mode=OneWay}", (string?)element.Attribute("IsEnabled"));
+            Assert.NotNull(element.Attribute("AutomationProperties.HelpText"));
+            Assert.Equal((string?)element.Attribute("AutomationProperties.HelpText"),
+                (string?)element.Attribute("ToolTipService.ToolTip"));
+        }
+
+        Assert.Equal("DropDownButton", ById("AgentMcpCopyFor").Name.LocalName);
+        var items = ById("AgentMcpCopyFor").Descendants(ui + "MenuFlyoutItem").ToArray();
+        Assert.Equal(
+            ["AgentMcpCopyForGitHubCopilot", "AgentMcpCopyForVisualStudioCode", "AgentMcpCopyForClaudeDesktop"],
+            items.Select(item => (string?)item.Attribute("AutomationProperties.AutomationId")));
+        Assert.All(items, item =>
+        {
+            Assert.StartsWith("{x:Bind presentation:AgentSandboxesViewModel.", (string?)item.Attribute("Text"), StringComparison.Ordinal);
+            Assert.StartsWith("{x:Bind ViewModel.", (string?)item.Attribute("AutomationProperties.Name"), StringComparison.Ordinal);
+        });
+        Assert.Equal("{x:Bind ViewModel.ClientCopyNote, Mode=OneWay}", (string?)ById("AgentMcpCopyNote").Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.ClientAccessNote}", (string?)ById("AgentMcpAccessNote").Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.McpPreviewCaption, Mode=OneWay}", (string?)ById("AgentMcpPreviewCaption").Attribute("Text"));
+        Assert.Equal("{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}",
+            (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsOpen"));
+        Assert.Equal("True", (string?)ById("AgentMcpEarlierConfigurations").Attribute("IsClosable"));
+
+        var code = SourceTree.Read(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        Assert.Contains("ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance)", code, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("ViewModel.ClientConfiguration,", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("() => ViewModel.ClientConfiguration", code, StringComparison.Ordinal);
+    }
+
+    private static Dictionary<string, string> Read(string locale) => XDocument.Load(Path.Combine(
+            SourceTree.Root(), "src", "PodWin.App", "Strings", locale, "Resources.resw"))
+        .Root!.Elements("data")
+        .ToDictionary(element => (string)element.Attribute("name")!, element => (string)element.Element("value")!);
+
+    private static XDocument LoadPage(string fileName)
+    {
+        using var stream = typeof(AgentSandboxesConnectTests).Assembly
+            .GetManifestResourceStream($"PodWin.UiSource.{fileName}")
+            ?? throw new InvalidOperationException($"Missing embedded source: {fileName}");
+        return XDocument.Load(stream);
+    }
+
+    private static AgentSandboxesViewModel Build(
+        SandboxUiHarness h, IAgentMcpController controller, out SettingsViewModel settings)
+    {
+        settings = new(h.Store, English);
+        return new(h.Manager, h.Consent, controller, h.Dialogs, h.Dispatcher, settings, English,
+            PodWinChannelCapabilities.Direct);
+    }
+
+    private static async Task ActivateAsync(AgentSandboxesViewModel view)
+    {
+        view.Activate();
+        await view.RefreshAsync(CancellationToken.None);
+    }
+
+    private static async Task EnableAsync(AgentSandboxesViewModel view)
+    {
+        await ActivateAsync(view);
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+        await view.RefreshAsync(CancellationToken.None);
+    }
+
+    private sealed class RecordingClipboard : IClipboardTextWriter
+    {
+        public bool Succeeds { get; init; } = true;
+        public string? Text { get; private set; }
+        public int Writes { get; private set; }
+        public ClipboardWriteOptions? Options { get; private set; }
+
+        public bool TrySetText(string text, ClipboardWriteOptions options)
+        {
+            if (!Succeeds)
+                return false;
+            Text = text;
+            Options = options;
+            Writes++;
+            return true;
+        }
+    }
+
+    // Each start of MCP issues a new pipe name, as the real listener does.
+    private sealed class LaunchController(AgentSandboxSession session) : IAgentMcpController
+    {
+        private int generation;
+        public event EventHandler? Changed;
+        public string Command { get; set; } = AgentSandboxesConnectTests.command;
+        public string AppExecutable { get; set; } = AgentSandboxesConnectTests.appExecutable;
+        public bool Failed { get; init; }
+        public int Enables { get; private set; }
+        public string PipeName => $"PodWin.AgentMcp.Store.0f1e2d.4242.{generation:D8}";
+        public string[] Arguments => ["--pipe", PipeName, "--app-executable", AppExecutable];
+        public bool IsEnabled => session.IsEnabled;
+        public string Status => IsEnabled ? "Serving" : "Disabled";
+        public AgentMcpState State => Failed ? AgentMcpState.Unavailable : IsEnabled ? AgentMcpState.Serving : AgentMcpState.Disabled;
+        public string ClientConfiguration => IsEnabled ?
+            McpClientConfigurations.Build(McpClientFormat.Json, Command, Arguments) : "";
+
+        public Task EnableAsync(Func<AgentSandboxSettings> defaults, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Enables++;
+            Reissue();
+            session.SetEnabled(true);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public Task DisableAsync(CancellationToken token)
+        {
+            session.SetEnabled(false);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public void Reissue()
+        {
+            generation++;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+}

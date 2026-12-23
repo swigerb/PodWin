@@ -690,20 +690,49 @@
   <data name="AgentSandboxesRefresh.Content" xml:space="preserve"><value>Refresh registry</value></data>
   <data name="AgentSandboxesRefresh.AutomationProperties.Name" xml:space="preserve"><value>Refresh registry</value></data>
   <data name="AgentSandboxesRefresh.AccessKey" xml:space="preserve"><value>5</value></data>
-  <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve"><value>Stops this sandbox's container now, with no second dialog. Storage is kept.</value></data>
+  <data name="AgentSandboxKill.AutomationProperties.HelpText" xml:space="preserve"><value>Stops now. Keeps data. PodWin doesn't ask you to confirm.</value></data>
   <data name="AgentSandboxesScopeInfo.Text" xml:space="preserve"><value>Supported scope</value></data>
   <data name="AgentSandboxesScopeInfo.AutomationProperties.Name" xml:space="preserve"><value>Supported scope</value></data>
-  <data name="AgentSandboxesScopeInfoMessage.Text" xml:space="preserve"><value>Kill Switch stops the sandbox container without deleting disk storage. This panel doesn't destroy sandboxes. Remove retained data permanently deletes one stopped sandbox's storage only after you confirm.</value></data>
-  <data name="AgentSandboxesScopeCaption" xml:space="preserve"><value>Kill Switch stops a sandbox's container and keeps its storage.</value></data>
+  <data name="AgentSandboxesScopeKillLine" xml:space="preserve"><value>Kill Switch: {0} PodWin doesn't ask you to confirm.</value><comment>{0} is the Kill Switch tag.</comment></data>
+  <data name="AgentSandboxesScopeDestroyLine" xml:space="preserve"><value>Destroy: {0} Only an agent can request it, and you approve each request. This page has no Destroy button.</value><comment>{0} is the Destroy tag.</comment></data>
+  <data name="AgentSandboxesScopeRemoveLine" xml:space="preserve"><value>Remove retained data: {0} PodWin asks you to confirm first. Agents can't request it.</value><comment>{0} is the Remove retained data tag.</comment></data>
+  <data name="AgentSandboxesScopeCaption" xml:space="preserve"><value>Kill Switch: {0}</value><comment>{0} is the Kill Switch tag.</comment></data>
   <data name="AgentSandboxesScopeHelp.AutomationProperties.Name" xml:space="preserve"><value>About sandbox scope</value></data>
   <data name="AgentSandboxesScopeHelp.ToolTipService.ToolTip" xml:space="preserve"><value>About sandbox scope</value></data>
   <data name="AgentSandboxesStaleNotice.Title" xml:space="preserve"><value>Registry snapshot needs attention</value></data>
   <data name="AgentSandboxesClientConfiguration.AutomationProperties.Name" xml:space="preserve"><value>MCP endpoint</value></data>
   <data name="AgentMcpStateInfo.AutomationProperties.HelpText" xml:space="preserve"><value>Agent MCP listener state</value></data>
   <data name="AgentSandboxesClientConfigurationHeading.Text" xml:space="preserve"><value>Client configuration for this launch</value></data>
-  <data name="AgentSandboxesCopyConfig.Content" xml:space="preserve"><value>Copy client config</value></data>
-  <data name="AgentSandboxesCopyConfig.AutomationProperties.Name" xml:space="preserve"><value>Copy client config to the clipboard</value></data>
-  <data name="AgentSandboxesCopyConfigCopied" xml:space="preserve"><value>Client configuration copied.</value></data>
+  <data name="AgentSandboxesCopyJson.Content" xml:space="preserve"><value>Copy JSON config</value></data>
+  <data name="AgentSandboxesCopyJson.AutomationProperties.Name" xml:space="preserve"><value>Copy JSON config to the clipboard</value></data>
+  <data name="AgentSandboxesCopyRaw.Content" xml:space="preserve"><value>Copy raw command</value></data>
+  <data name="AgentSandboxesCopyRaw.AutomationProperties.Name" xml:space="preserve"><value>Copy raw command to the clipboard</value></data>
+  <data name="AgentSandboxesCopyFor.Content" xml:space="preserve"><value>Copy for</value></data>
+  <data name="AgentSandboxesCopyFor.AutomationProperties.Name" xml:space="preserve"><value>Copy for a specific AI client</value></data>
+  <data name="McpCopyForName" xml:space="preserve"><value>Copy for {0}</value><comment>Accessible name of a menu item. {0} is the product name of the AI client.</comment></data>
+  <data name="McpCopyHelpJson" xml:space="preserve"><value>Copies the server entry as JSON: the command and its arguments.</value></data>
+  <data name="McpCopyHelpRaw" xml:space="preserve"><value>Copies the command line, quoted so that a shell runs it as one command.</value></data>
+  <data name="McpCopyHelpFor" xml:space="preserve"><value>Copies the complete configuration for the client you choose and tells you which file it belongs in.</value></data>
+  <data name="McpCopyHelpPreset" xml:space="preserve"><value>Copies the complete {0} configuration. It belongs in {1}.</value><comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment></data>
+  <data name="McpCopyNoteOn" xml:space="preserve"><value>Valid until you turn off MCP or close PodWin.</value></data>
+  <data name="McpCopyNoteOff" xml:space="preserve"><value>Turn on MCP to copy a configuration. A copied configuration works only while MCP is on.</value></data>
+  <data name="McpCopyNoteUnavailable" xml:space="preserve"><value>MCP is unavailable, so there is no configuration to copy.</value></data>
+  <data name="McpCopyAccessNote" xml:space="preserve"><value>Any program that has this configuration can ask for sandboxes while MCP is on. Every request still needs your approval.</value></data>
+  <data name="McpCopyLifetime" xml:space="preserve"><value>It works until you turn off MCP or close PodWin.</value></data>
+  <data name="McpCopiedJson" xml:space="preserve"><value>Copied the JSON configuration.</value></data>
+  <data name="McpCopiedRaw" xml:space="preserve"><value>Copied the raw command.</value></data>
+  <data name="McpCopiedPreset" xml:space="preserve"><value>Copied the {0} configuration.</value><comment>{0} is the product name of the AI client.</comment></data>
+  <data name="McpCopiedPresetFile" xml:space="preserve"><value>Add it to {0}. If that file already lists other servers, add only the podwin entry to them.</value><comment>{0} is the path of the file that the configuration belongs in. "podwin" is the name of the server entry and isn't translated.</comment></data>
+  <data name="McpCopyRawRefused" xml:space="preserve"><value>This command can't be written as one line, so nothing was copied. Copy the JSON configuration instead.</value></data>
+  <data name="McpPreviewJson" xml:space="preserve"><value>Preview of the JSON configuration.</value></data>
+  <data name="McpPreviewRaw" xml:space="preserve"><value>Preview of the raw command.</value></data>
+  <data name="McpPreviewPreset" xml:space="preserve"><value>Preview of the {0} configuration. It belongs in {1}.</value><comment>{0} is the product name of the AI client. {1} is the path of the file that the configuration belongs in.</comment></data>
+  <data name="McpRawShellCmdWithCallOperator" xml:space="preserve"><value>It runs in Command Prompt as it is. In PowerShell, type &amp; and a space before it.</value></data>
+  <data name="McpRawShellCmdOnly" xml:space="preserve"><value>It runs in Command Prompt only. PowerShell reads a character in it differently.</value></data>
+  <data name="McpRawShellPowerShellOnly" xml:space="preserve"><value>It runs in PowerShell only. Command Prompt can't quote a character in it.</value></data>
+  <data name="McpEarlierConfigurationsTitle" xml:space="preserve"><value>Earlier configurations no longer work</value></data>
+  <data name="McpEarlierConfigurationsOff" xml:space="preserve"><value>MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.</value></data>
+  <data name="McpEarlierConfigurationsOn" xml:space="preserve"><value>MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.</value></data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve"><value>The clipboard is unavailable. Nothing was copied.</value></data>
   <data name="AgentSandboxesMcpStateServing" xml:space="preserve"><value>MCP is on for this launch</value></data>
   <data name="AgentSandboxesMcpStateDisabled" xml:space="preserve"><value>MCP is off</value></data>
@@ -716,7 +745,9 @@
   <data name="AgentSandboxesRetainedRefresh.AccessKey" xml:space="preserve"><value>6</value></data>
   <data name="AgentSandboxesRetainedList.AutomationProperties.Name" xml:space="preserve"><value>Retained sandbox data</value></data>
   <data name="RetainedSandboxRemoveLabel.Text" xml:space="preserve"><value>Remove retained data</value></data>
-  <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve"><value>Permanently deletes this sandbox's retained disk and ownership record after you confirm. Agents can't request this.</value></data>
+  <data name="RetainedSandboxRemoveTag" xml:space="preserve"><value>Deletes files for good.</value></data>
+  <data name="RetainedSandboxRemoveHelp" xml:space="preserve"><value>{0} PodWin asks you to confirm first. Agents can't request this.</value><comment>{0} is the Remove retained data tag.</comment></data>
+  <data name="RetainedSandboxRemove.AutomationProperties.HelpText" xml:space="preserve"><value>Deletes files for good. PodWin asks you to confirm first. Agents can't request this.</value></data>
   <data name="RetainedSandboxCancelLabel.Text" xml:space="preserve"><value>Cancel</value></data>
   <data name="AgentSandboxesRetainedUnavailable" xml:space="preserve"><value>PodWin's sandbox storage folder is unavailable on this launch, so retained sandbox data can't be listed or removed.</value></data>
   <data name="AgentSandboxesRetainedReadFailed" xml:space="preserve"><value>PodWin couldn't read its sandbox storage folder (0x{0:X8}). Nothing was changed.</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
@@ -806,8 +837,10 @@
   <data name="AgentSandboxTtlHoursMinutes" xml:space="preserve"><value>{0} h {1:00} min left</value><comment>Hours and zero-padded minutes remaining before the sandbox TTL expires.</comment></data>
   <data name="AgentSandboxTtlExpired" xml:space="preserve"><value>Expired</value></data>
   <data name="AgentSandboxKillLabel.Text" xml:space="preserve"><value>Kill Switch</value></data>
-  <data name="AgentSandboxKillHelp" xml:space="preserve"><value>Stops this sandbox's container now, with no second dialog. Storage is kept.</value></data>
-  <data name="AgentSandboxKillRetryHelp" xml:space="preserve"><value>Stop requested. Select to retry and recheck.</value></data>
+  <data name="AgentSandboxKillTag" xml:space="preserve"><value>Stops now. Keeps data.</value></data>
+  <data name="AgentSandboxDestroyTag" xml:space="preserve"><value>Deletes the container. Keeps its disk.</value></data>
+  <data name="AgentSandboxKillHelp" xml:space="preserve"><value>{0} PodWin doesn't ask you to confirm.</value><comment>{0} is the Kill Switch tag.</comment></data>
+  <data name="AgentSandboxKillRetryHelp" xml:space="preserve"><value>{0} A stop was already requested for this sandbox, so Kill Switch is off.</value><comment>{0} is the Kill Switch tag.</comment></data>
   <data name="AgentSandboxKillProgressName" xml:space="preserve"><value>Stopping sandbox</value></data>
   <data name="AgentSandboxesCapability" xml:space="preserve"><value>Commands run in a private WSLc session container with networking disabled. Network allowlisting beyond deny-all, token metering, and disk reclamation are unavailable in the pinned SDK. Isolation has not been independently qualified; no secure isolation or reclaimed bytes are claimed.</value></data>
   <data name="AgentSandboxesNoSnapshot" xml:space="preserve"><value>Registry not read yet.</value></data>
@@ -838,8 +871,8 @@
   <data name="AgentSandboxTokenBudgetDisabled" xml:space="preserve"><value>disabled (usage unavailable)</value></data>
   <data name="AgentSandboxAuthorizeCreateNote" xml:space="preserve"><value>Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled. {0}</value></data>
   <data name="AgentSandboxAuthorizeCreateNetworkNote" xml:space="preserve"><value>This is an agent request, not user consent. If approved, it permits only the exact host entries shown above for this sandbox.</value></data>
-  <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
-  <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
+  <data name="AgentSandboxAuthorizeDestroyNote" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
+  <data name="AgentSandboxAuthorizeDestroyNoteStore" xml:space="preserve"><value>Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\&lt;id&gt;, where &lt;id&gt; is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}</value><comment>{0} is the operation-specific safety qualifier.</comment></data>
   <data name="AgentSandboxAuthorizeCreatePrimary" xml:space="preserve"><value>Create sandbox</value></data>
   <data name="AgentSandboxAuthorizeExecutePrimary" xml:space="preserve"><value>Run command</value></data>
   <data name="AgentSandboxAuthorizeKillPrimary" xml:space="preserve"><value>Stop sandbox</value></data>
@@ -2001,7 +2034,7 @@ Metadata:
   <data name="AgentSandboxesEmptyTitle" xml:space="preserve"><value>No agent sandboxes active</value></data>
   <data name="AgentSandboxesEmptySubtitle" xml:space="preserve"><value>Agent sandboxes created through MCP appear here.</value></data>
   <data name="AgentSandboxesEmptySubtitleDisabled" xml:space="preserve"><value>Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.</value></data>
-  <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Use Copy client config above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
+  <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Copy a configuration above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve"><value>MCP setup guide</value></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin-owned session</value></data>
   <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve"><value>Requires a running PodWin-owned session</value></data>
@@ -2090,10 +2123,6 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="AgentSandboxesEnableActionText" xml:space="preserve"><value>Enable MCP for this launch</value></data>
   <data name="AgentSandboxesEnabling" xml:space="preserve"><value>Enabling…</value></data>
   <data name="AgentSandboxesEnablingName" xml:space="preserve"><value>Enabling MCP for this launch; waiting for confirmation</value></data>
-  <data name="AgentSandboxesRawClientConfiguration.AutomationProperties.Name" xml:space="preserve"><value>Configuration format: show raw MCP command line</value></data>
-  <data name="AgentSandboxesRawClientConfiguration.Header" xml:space="preserve"><value>Configuration format</value></data>
-  <data name="AgentSandboxesRawClientConfiguration.OffContent" xml:space="preserve"><value>JSON</value></data>
-  <data name="AgentSandboxesRawClientConfiguration.OnContent" xml:space="preserve"><value>Raw command line</value></data>
   <data name="AgentSandboxesStopAlreadyStopping" xml:space="preserve"><value>This sandbox is already stopping. Wait for its state to update.</value></data>
   <data name="AgentSandboxesStopFailedDetail" xml:space="preserve"><value>Error code: 0x{0:X8}</value><comment>{0} is the numeric HRESULT, rendered as eight hexadecimal digits.</comment></data>
   <data name="AgentSandboxesStopFailedTitle" xml:space="preserve"><value>Sandbox stop failed</value></data>

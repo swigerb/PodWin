@@ -54,7 +54,15 @@ Repeated Agent Sandboxes card buttons use ``AgentSandboxKill_<id>``,
 ``AgentSandboxCopyId_<id>``, and ``AgentSandboxCopyContainerId_<id>``, where
 ``<id>`` is the sandbox's full 32-hex compact GUID, not the 8-hex short ID shown
 on the card. Two sandboxes that share a visible prefix therefore still get
-distinct IDs.
+distinct IDs. The tag under each Kill Switch button uses
+``AgentSandboxKillTag_<id>``, and the tag under each Remove retained data button
+uses ``RetainedSandboxRemoveTag_<id>``. Each tag is visible text and is also part
+of its button's accessible description, so it is read out with the action. The
+Agent connection card's copy actions use ``AgentMcpCopyJson``,
+``AgentMcpCopyRaw`` and ``AgentMcpCopyFor``. The menu items of **Copy for** use
+``AgentMcpCopyForGitHubCopilot``, ``AgentMcpCopyForVisualStudioCode`` and
+``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled
+and their description says why.
 
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the

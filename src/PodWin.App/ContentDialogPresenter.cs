@@ -183,10 +183,37 @@ internal static class ContentDialogPresenter
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, content.Title);
+        if (content.Consequence.Length > 0)
+            DescribeWithConsequence(dialog, content.Consequence);
         prepare?.Invoke(dialog);
         return await ShowAsync(
             dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
             ContentDialogResult.Primary;
+    }
+
+    // The action's tag is read with the dialog and with its primary button, as it is read with a button on a page.
+    private static void DescribeWithConsequence(ContentDialog dialog, string consequence)
+    {
+        AutomationProperties.SetHelpText(dialog, consequence);
+        dialog.Opened += (opened, _) =>
+        {
+            if (FindPrimaryButton(opened) is { } primary)
+                AutomationProperties.SetHelpText(primary, consequence);
+        };
+    }
+
+    private static Button? FindPrimaryButton(DependencyObject parent)
+    {
+        var primaryButtonName = string.Concat(nameof(ContentDialogButton.Primary), nameof(Button));
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button && button.Name == primaryButtonName)
+                return button;
+            if (FindPrimaryButton(child) is { } match)
+                return match;
+        }
+        return null;
     }
 
     private sealed class InitialCloseFocus : IDisposable

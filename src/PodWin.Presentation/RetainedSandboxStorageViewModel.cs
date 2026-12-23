@@ -274,6 +274,9 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
     public string FolderName => Format("RetainedSandboxFolderName", FolderText);
     public string StatusName => Format("RetainedSandboxStatusName", StatusText);
     public string RemoveName => Format("RetainedSandboxRemoveName", IdText);
+    // The tag is the one visible sentence about what removal does; the help text repeats it so that it is read with the action.
+    public string RemoveTag => Strings.GetString("RetainedSandboxRemoveTag");
+    public string RemoveHelp => Format("RetainedSandboxRemoveHelp", RemoveTag);
     public string CancelName => Format("RetainedSandboxCancelName", IdText);
     public string CopyPathName => Format("RetainedSandboxCopyPathName", FolderText);
     [ObservableProperty] public partial string StatusText { get; private set; } = "";
@@ -322,6 +325,7 @@ public sealed partial class RetainedSandboxStorageItemViewModel : ObservableObje
         string.Format(CultureInfo.CurrentCulture, Strings.GetString(key), values);
     public static string StatusAutomationId(Guid id) => "RetainedSandboxStatus_" + id.ToString("N");
     public static string RemoveAutomationId(Guid id) => "RetainedSandboxRemove_" + id.ToString("N");
+    public static string RemoveTagAutomationId(Guid id) => "RetainedSandboxRemoveTag_" + id.ToString("N");
     public static string CancelAutomationId(Guid id) => "RetainedSandboxCancel_" + id.ToString("N");
     public static string CopyPathAutomationId(Guid id) => "RetainedSandboxCopyPath_" + id.ToString("N");
     public static string FolderAutomationId(Guid id) => "RetainedSandboxFolder_" + id.ToString("N");

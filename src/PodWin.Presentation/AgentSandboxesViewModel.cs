@@ -39,7 +39,8 @@ public sealed partial class AgentSandboxesViewModel(
     public RetainedSandboxStorageViewModel? RetainedStorage => retainedStorage;
     public SandboxDestinationsViewModel? Destinations => destinations;
     public bool HasRetainedStorage => RetainedStorage is not null;
-    public string ScopeCaption { get; } = strings.GetString("AgentSandboxesScopeCaption");
+    public string ScopeCaption { get; } = string.Format(
+        CultureInfo.CurrentCulture, strings.GetString("AgentSandboxesScopeCaption"), strings.GetString("AgentSandboxKillTag"));
     // The qualifier stays visible in the page caption and is repeated in the scope flyout for context.
     public string PolicyQualifier { get; } = strings.GetString("AgentSandboxQualifier");
 
@@ -156,8 +157,6 @@ public sealed partial class AgentSandboxesViewModel(
     public partial string McpEndpointPreview { get; private set; } = "";
     [ObservableProperty]
     public partial bool HasMcpEndpointPreview { get; private set; }
-    [ObservableProperty]
-    public partial bool ShowRawClientConfiguration { get; set; }
 
     public void Activate()
     {
@@ -184,6 +183,8 @@ public sealed partial class AgentSandboxesViewModel(
         controller.Changed -= Changed;
         consent.Session.CreateFailureChanged -= CreateFailureChanged;
         awaitingActivationRefresh = false;
+        // The notice about earlier configurations is shown once, while the page is in front.
+        IsEarlierConfigurationsVisible = false;
         ClearCreateFailure();
         RetainedStorage?.Deactivate();
         ttlTimer?.Dispose();
@@ -483,24 +484,11 @@ public sealed partial class AgentSandboxesViewModel(
         McpState = controller.State;
         HasClientConfiguration = McpState == AgentMcpState.Serving && !string.IsNullOrEmpty(ClientConfiguration);
         UpdateClientConfigurationPreview();
+        TrackEarlierConfigurations();
         McpStateTitle = RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc
             ? strings.GetString("AgentSandboxesRuntimeUnavailableTitle")
             : AgentMcpText.StateTitle(strings, McpState);
         NotifyCommands();
-    }
-
-    partial void OnShowRawClientConfigurationChanged(bool value) => UpdateClientConfigurationPreview();
-
-    private void UpdateClientConfigurationPreview()
-    {
-        McpEndpointPreview = HasClientConfiguration
-            ? ShowRawClientConfiguration
-                ? BuildEndpointPreview(ClientConfiguration)
-                : ValidateClientConfiguration(ClientConfiguration)
-                    ? ClientConfiguration
-                    : ""
-            : "";
-        HasMcpEndpointPreview = McpEndpointPreview.Length > 0;
     }
 
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value)
@@ -509,53 +497,12 @@ public sealed partial class AgentSandboxesViewModel(
         {
             HostStatus = strings.GetString("AgentSandboxesRuntimeUnavailableMessage");
             McpStateTitle = strings.GetString("AgentSandboxesRuntimeUnavailableTitle");
+            OnPropertyChanged(nameof(IsClientCopyVisible));
             NotifyCommands();
         }
         else if (controller is not null)
         {
             UpdateHost();
-        }
-    }
-
-    private static string BuildEndpointPreview(string configuration)
-    {
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(configuration);
-            var root = document.RootElement;
-            if (root.ValueKind != System.Text.Json.JsonValueKind.Object
-                || !root.TryGetProperty("command", out var command)
-                || command.ValueKind != System.Text.Json.JsonValueKind.String)
-                return "";
-            var parts = new List<string> { command.GetString() ?? "" };
-            if (root.TryGetProperty("args", out var args) && args.ValueKind == System.Text.Json.JsonValueKind.Array)
-                foreach (var arg in args.EnumerateArray())
-                    if (arg.ValueKind == System.Text.Json.JsonValueKind.String)
-                        parts.Add(arg.GetString() ?? "");
-            return string.Join(' ', parts.Where(part => part.Length > 0)).ReplaceLineEndings(" ");
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return "";
-        }
-    }
-
-    private static bool ValidateClientConfiguration(string configuration)
-    {
-        try
-        {
-            using var document = System.Text.Json.JsonDocument.Parse(configuration);
-            var root = document.RootElement;
-            return root.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                root.TryGetProperty("command", out var command) &&
-                command.ValueKind == System.Text.Json.JsonValueKind.String &&
-                root.TryGetProperty("args", out var args) &&
-                args.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                args.EnumerateArray().All(argument => argument.ValueKind == System.Text.Json.JsonValueKind.String);
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return false;
         }
     }
 
