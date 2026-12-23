@@ -3028,6 +3028,21 @@ public sealed class DocsContractTests
         Assert.False(winget.Success, $"This text names WinGet outside the Store command: '{winget.Value}'.");
     }
 
+    // A contributor's development build has no alias, so the guide keeps the command that publishes the sidecar.
+    [Fact]
+    public void McpGuideSaysHowToPublishTheSidecarFromASourceBuild()
+    {
+        var mcp = Flat(Read("docs", "mcp-integration.rst"));
+        var project = Read("src", "PodWin.McpServer", "PodWin.McpServer.csproj");
+
+        Assert.Contains(
+            @"dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp",
+            mcp, StringComparison.Ordinal);
+        Assert.Contains("keep the whole publish output together", mcp, StringComparison.Ordinal);
+        Assert.Contains("full path of the published ``PodWin.McpServer.exe``", mcp, StringComparison.Ordinal);
+        Assert.Contains("PublishMcpSidecar", project, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Client305CopyKeepsOneShotResourceUsageInEveryReleaseNote()
     {

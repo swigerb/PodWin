@@ -57,6 +57,20 @@ Otherwise, PodWin refuses the sidecar before MCP bytes are sent. Running the
 client at the same elevation never substitutes for the per-request UI
 confirmation: an agent request is not user consent.
 
+Run the sidecar from a source build
+-----------------------------------
+
+A development build has no ``podwin-mcp.exe`` alias, because only the app package registers
+it. Publish the sidecar yourself, and keep the whole publish output together::
+
+    dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp
+
+The app's own publish uses ``PodWin.McpServer.dll`` as a library and does not publish the
+sidecar program. The configuration that a development build copies names
+``PodWin.McpServer.exe``. Replace that command with the full path of the published
+``PodWin.McpServer.exe``, or put its folder where the MCP client can find it. Do not change
+the arguments that PodWin issues.
+
 Sandbox data lifecycle
 ----------------------
 
