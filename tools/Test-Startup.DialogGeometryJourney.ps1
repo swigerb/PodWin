@@ -41,6 +41,98 @@ function Wait-ImageDetailsEnvironmentValue([string] $ExpectedName, [double] $Tex
     throw "Image details environment value '$ExpectedName' did not become stable inside the environment list."
 }
 
+# What the container list shows now: its bounds, the height of its rows and whether it shows all of them. UI Automation says
+# how much of the content the viewport shows, as a percent of the content: 100 when nothing scrolls. A pixel of rounding is no
+# more content.
+function Get-ContainerListFit {
+    try {
+        $list = By-Id 'ContainerInventory'
+        if (-not $list) { return }
+        $bounds = $list.Current.BoundingRectangle
+        $rowsHeight = 0.0
+        foreach ($row in @(Get-ListItems $list)) { $rowsHeight += $row.Current.BoundingRectangle.Height }
+        $showsAllRows = $false
+        $pattern = $null
+        if ($list.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) {
+            $viewSize = [double] $pattern.Current.VerticalViewSize
+            $showsAllRows = $viewSize -gt 0 -and ($bounds.Height * 100 / $viewSize - $bounds.Height) -le 1
+        }
+        [pscustomobject]@{ Bounds = $bounds; RowsHeight = $rowsHeight; ShowsAllRows = $showsAllRows }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# The container list after the selection area has closed. It is never lower than before, and it uses the room that the area
+# leaves: it is taller, or wider where the area was beside it, or, at larger text only, it had no room to use. It had none
+# when it showed all its rows and was no higher than they are. That is how the page leaves it at 200% text in the smallest
+# window: one row (92 DIP) in the least room that the page gives, and nothing to grow into. At 100% text the list must grow,
+# also when it was no higher than its rows, and so must a list that had room beyond its rows at any text size.
+function Test-ContainerListUsesTheClosedArea($Before, $After, [bool] $AreaWasBeside) {
+    $tolerance = 1.0
+    if ($AreaWasBeside) {
+        $wider = $After.Bounds.Width -gt $Before.Bounds.Width + $tolerance
+        return [pscustomobject]@{ Passed = $wider; Grew = $wider; Smaller = $false; HadNoRoom = $false }
+    }
+    $smaller = $After.Bounds.Height -lt $Before.Bounds.Height - $tolerance
+    $grew = $After.Bounds.Height -gt $Before.Bounds.Height + $tolerance
+    $hadNoRoom = (Get-NativeScale).Text -gt 1 -and $Before.ShowsAllRows -and $After.ShowsAllRows -and
+        $Before.Bounds.Height -le $Before.RowsHeight + $tolerance
+    [pscustomobject]@{
+        Passed = (-not $smaller) -and ($grew -or $hadNoRoom); Grew = $grew; Smaller = $smaller; HadNoRoom = $hadNoRoom
+    }
+}
+
+# Clears the selection with its own button. The space of the selection area is free again when none of its parts is left, and
+# the list is read when it holds still, so that it is not judged before the page has laid it out.
+function Assert-ContainerListAfterSelectionClears([string] $Theme, [string] $Arrangement) {
+    $areaWasBeside = $Arrangement -eq 'Wide'
+    $before = Wait-ForUi { Get-ContainerListFit } 'container inventory before clearing selection'
+    Invoke-Button 'ContainerClearSelection'
+    $null = Wait-ForUi {
+        -not (By-Id 'ContainerInspectorName') -and -not (By-Id 'ContainerSelectionCount') -and
+            -not (By-Id 'ContainerSelectionViewport')
+    } 'selection pane collapsed after clear'
+    foreach ($id in 'ContainerInspectorId', 'ContainerInspectorCopyId', 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint') {
+        if (By-Id $id) { throw "Inspector control $id must not be present after the selection is cleared." }
+    }
+    $description = if ($areaWasBeside) {
+        'container inventory to widen after the Wide selection pane collapses'
+    } else {
+        'container inventory to use the room of the Narrow selection pane after it collapses'
+    }
+    $seen = @{ Fit = $null; Verdict = $null }
+    $state = @{ Previous = $null }
+    try {
+        $after = Wait-ForUi {
+            $fit = Get-ContainerListFit
+            if (-not $fit) { return }
+            $previous = $state.Previous
+            $state.Previous = $fit.Bounds
+            $holdsStill = $null -ne $previous -and [Math]::Abs($fit.Bounds.Height - $previous.Height) -le 0.5 -and
+                [Math]::Abs($fit.Bounds.Width - $previous.Width) -le 0.5
+            $verdict = Test-ContainerListUsesTheClosedArea $before $fit $areaWasBeside
+            $seen.Fit = $fit
+            $seen.Verdict = $verdict
+            if ($holdsStill -and $verdict.Passed) { $fit }
+        } $description
+    }
+    catch {
+        if ($_.Exception.Message -match 'timed out' -and $seen.Fit) {
+            [Console]::Error.WriteLine(('ContainerListAfterClearFailed; Theme={0}; Arrangement={1}; Before={2}x{3}; After={4}x{5}; RowsHeight={6}; ShowedAllRowsBefore={7}; ShowsAllRowsAfter={8}; Grew={9}; Smaller={10}; HadNoRoom={11}' -f
+                $Theme, $Arrangement, $before.Bounds.Width, $before.Bounds.Height, $seen.Fit.Bounds.Width, $seen.Fit.Bounds.Height,
+                $before.RowsHeight, $before.ShowsAllRows, $seen.Fit.ShowsAllRows, $seen.Verdict.Grew, $seen.Verdict.Smaller,
+                $seen.Verdict.HadNoRoom))
+        }
+        throw
+    }
+    $verdict = Test-ContainerListUsesTheClosedArea $before $after $areaWasBeside
+    Write-Host ('MEASURED: container list after the {0} selection area closed ({1}): before={2}x{3}, after={4}x{5}; rows={6}; grew={7}; had no room={8}.' -f
+        $Arrangement, $Theme, $before.Bounds.Width, $before.Bounds.Height, $after.Bounds.Width, $after.Bounds.Height,
+        $before.RowsHeight, $verdict.Grew, $verdict.HadNoRoom)
+}
+
 function Assert-DialogGeometryJourney {
     Initialize-KeyboardInput
     $containerTabs = [ordered]@{
@@ -723,50 +815,7 @@ function Assert-DialogGeometryJourney {
         # Clear the selection so the next theme starts unselected.
         $script:phase = "$theme clear selection"
         # Narrow collapses the whole pane once nothing is selected (no empty card); the row keeps Details.
-        $beforeClear = Wait-ForUi {
-            try {
-                $list = By-Id 'ContainerInventory'
-                if ($list) { $list.Current.BoundingRectangle }
-            }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        } 'container inventory before clearing selection'
-        $listBeforeClear = $beforeClear
-        $paneWasBeside = $selectionArrangement -eq 'Wide'
-        Invoke-Button 'ContainerClearSelection'
-        $null = Wait-ForUi { -not (By-Id 'ContainerInspectorName') -and
-            -not (By-Id 'ContainerSelectionCount') } 'selection pane collapsed after clear'
-        foreach ($id in 'ContainerInspectorId', 'ContainerInspectorCopyId', 'ContainerInspectorLogs', 'ContainerInspectorInspect', 'ContainerInspectorLoadHint') {
-            if (By-Id $id) { throw "Inspector control $id must not be present after the selection is cleared." }
-        }
-        $expandedListDescription = if ($paneWasBeside) {
-            'container inventory to widen after the Wide selection pane collapses'
-        } else {
-            'container inventory to grow taller after the Narrow selection pane collapses'
-        }
-        $listAfterClearElement = Wait-ForUi {
-            try {
-                $list = By-Id 'ContainerInventory'
-                if ($list) {
-                    $bounds = $list.Current.BoundingRectangle
-                    if (($paneWasBeside -and $bounds.Width -gt $listBeforeClear.Width + 1) -or
-                        (-not $paneWasBeside -and $bounds.Height -gt $listBeforeClear.Height + 1)) {
-                        $list
-                    }
-                }
-            }
-            catch {
-                if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
-            }
-        } $expandedListDescription
-        $listAfterClear = $listAfterClearElement.Current.BoundingRectangle
-        if ($paneWasBeside -and $listAfterClear.Width -le $listBeforeClear.Width + 1) {
-            throw "The container list must widen when the Wide selection pane collapses ($theme): before=$($listBeforeClear.Width), after=$($listAfterClear.Width)."
-        }
-        if (-not $paneWasBeside -and $listAfterClear.Height -le $listBeforeClear.Height + 1) {
-            throw "The container list must grow taller when the Narrow selection pane collapses ($theme): before=$($listBeforeClear.Height), after=$($listAfterClear.Height)."
-        }
+        Assert-ContainerListAfterSelectionClears $theme $selectionArrangement
         $null = & $assertContainerRowFit 'Cleared' $theme
     }
     Write-Host ('MEASURED: smallest dialog margin across all assertions={0:F1}px (tolerance {1}px)' -f

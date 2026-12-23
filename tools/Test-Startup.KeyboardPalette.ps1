@@ -380,10 +380,18 @@ function Assert-FocusWithin([string] $HostId, [string] $Description) {
     throw "The focused UIA element was not within $HostId."
 }
 
+# A wait asks with what it found a moment before. A root that is not there yet, or that was replaced since, has no such
+# descendant yet: the answer is nothing, and the wait asks again.
 function Find-DescendantByExactName($Root, [string] $Name) {
+    if ($null -eq $Root) { return }
     $condition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::NameProperty, $Name)
-    $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    try {
+        $Root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
 }
 
 function Assert-InfoFlyoutKeyboard([string] $OpenerId, [string] $ExpectedName, [string[]] $ExpectedTexts,
