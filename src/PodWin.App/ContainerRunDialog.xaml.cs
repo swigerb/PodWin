@@ -38,11 +38,11 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         announceTimer.Interval = typingPause;
         announceTimer.IsRepeating = false;
         announceTimer.Tick += AnnounceTimer_Tick;
-        reveal = new(FormScroll, this);
+        reveal = new(FormScroll);
         // Unloaded can come late, after the form was loaded again, so it counts only while the form is out of the tree.
-        Unloaded += (_, _) =>
+        FormScroll.Unloaded += (_, _) =>
         {
-            if (!IsLoaded)
+            if (!FormScroll.IsLoaded)
                 reveal.Stop();
         };
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;

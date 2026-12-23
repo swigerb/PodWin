@@ -36,11 +36,11 @@ public sealed class ScrollRevealWiringTests
         Assert.Contains("element.ActualHeight <= 0", code, StringComparison.Ordinal);
         Assert.Contains("element.TransformToVisual(content).TransformPoint(default).Y", code, StringComparison.Ordinal);
         Assert.Contains("viewer.VerticalOffset, viewer.ViewportHeight, viewer.ExtentHeight, viewer.ScrollableHeight,", view, StringComparison.Ordinal);
-        Assert.Contains("FocusManager.GetFocusedElement(owner.XamlRoot)", view, StringComparison.Ordinal);
+        Assert.Contains("FocusManager.GetFocusedElement(viewer.XamlRoot)", view, StringComparison.Ordinal);
         // The decision is the tested one. The view moves without animation, which ends where the layout was when it began.
         Assert.Contains("looks.Look(View(current))", look, StringComparison.Ordinal);
         Assert.Contains("viewer.ChangeView(null, offset, null, disableAnimation: true);", look, StringComparison.Ordinal);
-        Assert.Contains("if (!owner.IsLoaded || owner.XamlRoot is null || !current.IsWanted())", look, StringComparison.Ordinal);
+        Assert.Contains("if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted())", look, StringComparison.Ordinal);
         Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"\.Focus\(", code);
     }
@@ -58,9 +58,9 @@ public sealed class ScrollRevealWiringTests
         // The queue and the timer deliver late, so nothing starts or runs in a window that is closing.
         Assert.Equal(1, Regex.Count(code, @"\.TryEnqueue\("));
         Assert.Equal(1, Regex.Count(code, @"\.CreateTimer\("));
-        Assert.True(show.IndexOf("if (AppShutdown.HasBegun || !owner.IsLoaded)", StringComparison.Ordinal) <
+        Assert.True(show.IndexOf("if (AppShutdown.HasBegun || !viewer.IsLoaded)", StringComparison.Ordinal) <
             show.IndexOf("TryEnqueue(", StringComparison.Ordinal));
-        Assert.Contains("AppShutdown.Run(owner, () =>", show, StringComparison.Ordinal);
+        Assert.Contains("AppShutdown.Run(viewer, () =>", show, StringComparison.Ordinal);
         Assert.Contains("}, Stop));", show, StringComparison.Ordinal);
         Assert.Contains("private void Timer_Tick(DispatcherQueueTimer sender, object args) => AppShutdown.Tick(Look, Stop);", code, StringComparison.Ordinal);
         // A request that was made and has not begun is cancelled by Stop, and by a newer request.
@@ -106,7 +106,7 @@ public sealed class ScrollRevealWiringTests
         // who works in a field at the lower edge of the form never saw the message that appeared under it.
         Assert.DoesNotContain("StartBringIntoView", code, StringComparison.Ordinal);
         Assert.DoesNotContain("RevealFocusedFieldMessage", code, StringComparison.Ordinal);
-        Assert.Contains("reveal = new(FormScroll, this);", code, StringComparison.Ordinal);
+        Assert.Contains("reveal = new(FormScroll);", code, StringComparison.Ordinal);
         Assert.Contains("if (e.PropertyName == nameof(ContainerRunViewModel.Messages))\n            reveal.Show(FocusedFieldMessage);", changed, StringComparison.Ordinal);
         Assert.Contains("RevealPresetResult();", preset, StringComparison.Ordinal);
         Assert.Contains("private void RevealPresetResult() => reveal.Show(PresetResult);", code, StringComparison.Ordinal);
@@ -119,7 +119,7 @@ public sealed class ScrollRevealWiringTests
 
         // The looks end with the form, and a form that is out of the tree has none.
         Assert.Contains("reveal.Stop();", dispose, StringComparison.Ordinal);
-        Assert.Contains("Unloaded += (_, _) =>\n        {\n            if (!IsLoaded)\n                reveal.Stop();\n        };", code, StringComparison.Ordinal);
+        Assert.Contains("FormScroll.Unloaded += (_, _) =>\n        {\n            if (!FormScroll.IsLoaded)\n                reveal.Stop();\n        };", code, StringComparison.Ordinal);
 
         // Only the field that the person is in is followed, with the field itself. A result is followed with the button that
         // made it, while the focus stays on it. The first message can be the general one. None of them takes the focus.

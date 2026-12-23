@@ -18,7 +18,6 @@ namespace PodWin.App;
 internal sealed class ScrollReveal
 {
     private readonly ScrollViewer viewer;
-    private readonly FrameworkElement owner;
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler pointerInput;
@@ -29,12 +28,12 @@ internal sealed class ScrollReveal
     private bool watching;
     private int request;
 
-    /// <param name="viewer">The viewer that scrolls.</param>
-    /// <param name="owner">What the viewer is in. Late work runs only while it is in the window.</param>
-    internal ScrollReveal(ScrollViewer viewer, FrameworkElement owner)
+    /// <param name="viewer">
+    /// The viewer that scrolls. Late work runs only while it is in the window, and it is what asks for the queue and the timer.
+    /// </param>
+    internal ScrollReveal(ScrollViewer viewer)
     {
         this.viewer = viewer;
-        this.owner = owner;
         pointerInput = Input;
         focusInput = FocusInput;
     }
@@ -55,10 +54,10 @@ internal sealed class ScrollReveal
     /// </summary>
     internal void Show(Func<Target?> resolve)
     {
-        if (AppShutdown.HasBegun || !owner.IsLoaded)
+        if (AppShutdown.HasBegun || !viewer.IsLoaded)
             return;
         var asked = ++request;
-        owner.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(owner, () =>
+        viewer.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(viewer, () =>
         {
             if (asked != request)
                 return;
@@ -81,7 +80,7 @@ internal sealed class ScrollReveal
         target = chosen;
         looks = new();
         Watch();
-        timer = owner.DispatcherQueue.CreateTimer();
+        timer = viewer.DispatcherQueue.CreateTimer();
         timer.Interval = RevealLooks.Interval;
         timer.Tick += Timer_Tick;
         timer.Start();
@@ -95,7 +94,7 @@ internal sealed class ScrollReveal
     {
         if (target is not { } current || looks is null)
             return;
-        if (!owner.IsLoaded || owner.XamlRoot is null || !current.IsWanted())
+        if (!viewer.IsLoaded || viewer.XamlRoot is null || !current.IsWanted())
         {
             End();
             return;
@@ -122,7 +121,7 @@ internal sealed class ScrollReveal
 
         return new(
             viewer.VerticalOffset, viewer.ViewportHeight, viewer.ExtentHeight, viewer.ScrollableHeight,
-            top, bottom, withTop, FocusManager.GetFocusedElement(owner.XamlRoot));
+            top, bottom, withTop, FocusManager.GetFocusedElement(viewer.XamlRoot));
     }
 
     // Where an element starts in the content of the viewer, or null while it has no layout there.
