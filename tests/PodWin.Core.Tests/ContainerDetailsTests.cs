@@ -335,6 +335,7 @@ public sealed class ContainerDetailsTests
         Assert.Matches(
             @"private async void Dialog_Opened\([^)]*\)\s*\{\s*" +
             @"var cancellationToken = lifetime.Token;\s*try\s*\{\s*" +
+            @"await contentLoaded\.WaitAsync\(cancellationToken\);\s*" +
             @"await ViewModel.LoadAsync\(cancellationToken\);\s*" +
             @"ViewModel\.LoadPublishedPortLinks\(PortLinks\);\s*\}\s*" +
             @"catch \(OperationCanceledException\) when \(cancellationToken.IsCancellationRequested\)\s*" +

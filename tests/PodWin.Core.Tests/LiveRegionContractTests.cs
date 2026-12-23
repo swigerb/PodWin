@@ -13,44 +13,149 @@ internal static class LiveRegionSource
     public static string? Announces(XElement element) => (string?)element.Attribute(Controls + "LiveText.Announces");
 
     public static string? Phase(XElement element) => (string?)element.Attribute(Controls + "LiveText.Phase");
+
+    public static string? Subject(XElement element) => (string?)element.Attribute(Controls + "LiveText.Subject");
+
+    public static string? Page(XElement element) => (string?)element.Attribute(Controls + "LiveText.Page");
+
+    // "{x:Bind ViewModel.Load.StatusPhase, Mode=OneWay}" is the binding path "ViewModel.Load.StatusPhase".
+    public static string BindingPath(string? value) =>
+        value is null ? "" : Regex.Match(value, @"^\{x:Bind\s+([^,}\s]+)").Groups[1].Value;
 }
 
-// Source contracts only: they read the XAML and C# as text and cannot hear anything.
+// Source contracts only: they read the XAML and the C# without comments and string literals, so a commented-out call
+// does not count, and they cannot hear anything. What a person hears is proven by SpokenMomentsTests and by the
+// harness in the VM.
 public sealed class LiveRegionContractTests
 {
     private static readonly string[] announcements = ["Polite", "Assertive"];
+    private static readonly string[] subjects = ["Read", "Count"];
 
-    // A status line that sets LiveSetting says how a change should be announced, but WinUI never raises the event for a
-    // TextBlock. Each line below raises it from code instead of using the helper, because it does one of these:
-    // repeats the announcement when the same text is set again, scrolls the line into view first, or follows its own
-    // conditions. Name is the x:Name in the XAML, Method raises the event, and CodeName is what that file calls the line.
-    private static readonly (string Xaml, string Name, string Code, string Method, string CodeName)[] raisedByCode =
+    // A line that announces. Helper lines use LiveText. Code lines set LiveSetting in XAML and raise the event from code,
+    // because they repeat the announcement for the same text, scroll the line into view first, or follow their own
+    // conditions. Key is the AutomationId, or the x:Name when the line has none. Subject and Page tell VoiceOrder
+    // which kind of line it is and whose result or transfer can cover it. Phase is the binding of a line whose text
+    // carries a moving number.
+    private sealed record Line(
+        string File, string Key, string How = "Helper", string Mode = "Polite", string Subject = "",
+        string Phase = "", string Page = "");
+
+    private static Line Code(string file, string key) => new(file, key, "Code");
+
+    // Every TextBlock that is read. A line that is added, removed, or changed must change this list too, so the change
+    // is a decision and not an accident.
+    private static readonly Line[] pinned =
     [
-        ("ContainerDetailsDialog.xaml", "OverviewCopyStatus", "ContainerDetailsDialog.xaml.cs",
-            "AnnounceOverviewCopyStatus", "OverviewCopyStatus"),
-        ("ContainerLogsView.xaml", "OptionsStatus", "ContainerLogsView.xaml.cs", "SetStatus", "OptionsStatus"),
-        ("ContainerLogsView.xaml", "ActionStatus", "ContainerLogsView.xaml.cs", "SetStatus", "ActionStatus"),
-        ("ContainerRunDialog.xaml", "ReviewHint", "ContainerRunDialog.xaml.cs", "AnnounceTimer_Tick", "ReviewHint"),
-        ("ContainersPage.xaml", "InventoryStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
-            "InventoryStatus"),
-        ("ContainersPage.xaml", "ActionStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
-            "ActionStatus"),
-        ("MainWindow.xaml", "OwnedSessionStatusText", @"Shell\SessionFlyoutPresenter.cs",
-            "SessionFlow_PropertyChanged", "OwnedStatusText"),
-        ("MainWindow.xaml", "OwnedSessionRecoveryText", @"Shell\SessionFlyoutPresenter.cs",
-            "SessionFlow_PropertyChanged", "OwnedRecoveryText"),
-        ("MainWindow.xaml", "SnapshotText", "MainWindow.xaml.cs", "ScheduleSnapshotAnnouncement", "SnapshotText"),
-        ("SettingsPage.xaml", "SandboxDestinationCount", "SettingsPage.xaml.cs", "Destinations_PropertyChanged",
-            "SandboxDestinationCount"),
+        new("AboutSection.xaml", "AboutCopyVersionStatus"),
+        new("AgentSandboxesPage.xaml", "AgentMcpBadge"),
+        new("AgentSandboxesPage.xaml", "AgentMcpCopyStatus"),
+        new("AgentSandboxesPage.xaml", "AgentSandboxesNotice"),
+        new("CommandPaletteDialog.xaml", "CommandPaletteInventoryNotice"),
+        new("CommandPaletteDialog.xaml", "CommandPaletteResultSummary"),
+        new("ContainerDetailsDialog.xaml", "ContainerDetailsActionStatus"),
+        new("ContainerDetailsDialog.xaml", "ContainerDetailsInspectStatus"),
+        new("ContainerDetailsDialog.xaml", "ContainerDetailsOverviewStatus"),
+        Code("ContainerDetailsDialog.xaml", "ContainerDetailsOverviewActionStatus"),
+        new("ContainerDetailsDialog.xaml", "PublishedPortStatus"),
+        Code("ContainerLogsView.xaml", "ContainerLogsActionStatus"),
+        Code("ContainerLogsView.xaml", "ContainerLogsOptionsStatus"),
+        new("ContainerLogsView.xaml", "ContainerLogsState"),
+        new("ContainerResourceUsageDialog.xaml", "ContainerResourceUsageStatus"),
+        Code("ContainerRunDialog.xaml", "ContainerRunReviewHint"),
+        Code("ContainersPage.xaml", "ContainerActionStatus"),
+        Code("ContainersPage.xaml", "InventoryStatus"),
+        new("EnvironmentPage.xaml", "EnvironmentCopyDiagnosticsStatus"),
+        new("HumanSandboxTrialProgressView.xaml", "HumanSandboxTrialRunStatus"),
+        new("ImageDetailsDialog.xaml", "ImageDetailsConfigurationStatus"),
+        new("ImageDetailsDialog.xaml", "ImageDetailsEnvironmentStatus"),
+        new("ImageDetailsDialog.xaml", "ImageDetailsOverviewStatus"),
+        new("ImagesPage.xaml", "ImageLoadStatus", Phase: "ViewModel.Load.StatusPhase"),
+        new("ImagesPage.xaml", "ImagePullStatus", Phase: "ViewModel.Pull.StatusPhase"),
+        new("ImagesPage.xaml", "ImagesActionStatus"),
+        new("ImagesPage.xaml", "ImagesInventoryStatus", Subject: "Read", Page: "ViewModel"),
+        new("ImagesPage.xaml", "ImagesPullInventoryStatus", Subject: "Read", Page: "ViewModel"),
+        new("LaunchAtSignInSection.xaml", "LaunchAtSignInStatus"),
+        Code("MainWindow.xaml", "OwnedSessionRecoveryText"),
+        Code("MainWindow.xaml", "OwnedSessionStatusText"),
+        Code("MainWindow.xaml", "SnapshotText"),
+        new("NetworksPage.xaml", "NetworksCopyStatus"),
+        new("NetworksPage.xaml", "NetworksDeleteStatus"),
+        new("NetworksPage.xaml", "NetworksStatus", Subject: "Read", Page: "ViewModel"),
+        new("SessionEventsDialog.xaml", "SessionEventsStatus"),
+        Code("SettingsPage.xaml", "SettingsSandboxDestinationCount"),
+        new("SettingsPage.xaml", "SettingsSandboxDestinationInputError", Mode: "Assertive"),
+        new("SettingsPage.xaml", "SettingsSandboxDestinationStatus"),
+        new("StartupSection.xaml", "DirectStartupStatus"),
+        new("UpdatesSection.xaml", "UpdatesStatus"),
+        new("UserGuideDialog.xaml", "UserGuideStatusText"),
+        new("VolumeDetailsDialog.xaml", "VolumeDetailsStatus"),
+        new("VolumesPage.xaml", "VolumesDeleteStatus"),
+        new("VolumesPage.xaml", "VolumesInventoryCount", Subject: "Count", Page: "ViewModel"),
+        new("VolumesPage.xaml", "VolumesInventoryStatus", Subject: "Read", Page: "ViewModel")
     ];
+
+    private const string raise = @"RaiseAutomationEvent\(\s*AutomationEvents\.LiveRegionChanged\s*\)";
+
+    // The code that makes each Code line speak. Method raises the event, InMethod says which element it raises it for
+    // when the method names it, and Reached is the call or subscription that makes the method run for this line.
+    private sealed record Raise(string Key, string CodeFile, string Method, string[] InMethod, string[] Reached);
+
+    private static readonly Raise[] raises =
+    [
+        new("ContainerDetailsOverviewActionStatus", "ContainerDetailsDialog.xaml.cs", "AnnounceOverviewCopyStatus",
+            [@"FromElement\(\s*OverviewCopyStatus\s*\)"], [@"\bAnnounceOverviewCopyStatus\(\)\s*;"]),
+        new("ContainerLogsActionStatus", "ContainerLogsView.xaml.cs", "SetStatus",
+            [], [@"\bSetStatus\(\s*ActionStatus\s*,"]),
+        new("ContainerLogsOptionsStatus", "ContainerLogsView.xaml.cs", "SetStatus",
+            [], [@"\bSetStatus\(\s*OptionsStatus\s*,"]),
+        new("ContainerRunReviewHint", "ContainerRunDialog.xaml.cs", "AnnounceTimer_Tick",
+            [@"FromElement\(\s*ReviewHint\s*\)"],
+            [@"announceTimer\.Tick\s*\+=\s*AnnounceTimer_Tick", @"announceTimer\.Start\(\)"]),
+        new("ContainerActionStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+            [], [@"\bScheduleStatusAnnouncement\(\s*ActionStatus\s*\)"]),
+        new("InventoryStatus", "ContainersPage.xaml.cs", "ScheduleStatusAnnouncement",
+            [], [@"\bScheduleStatusAnnouncement\(\s*InventoryStatus\s*,"]),
+        new("OwnedSessionRecoveryText", @"Shell\SessionFlyoutPresenter.cs", "SessionFlow_PropertyChanged",
+            [@"FromElement\(\s*parts\.OwnedRecoveryText\s*\)"],
+            [@"sessionFlow\.PropertyChanged\s*\+=\s*SessionFlow_PropertyChanged"]),
+        new("OwnedSessionStatusText", @"Shell\SessionFlyoutPresenter.cs", "SessionFlow_PropertyChanged",
+            [@"FromElement\(\s*parts\.OwnedStatusText\s*\)"],
+            [@"sessionFlow\.PropertyChanged\s*\+=\s*SessionFlow_PropertyChanged"]),
+        new("SnapshotText", "MainWindow.xaml.cs", "AnnounceSnapshot",
+            [@"FromElement\(\s*SnapshotText\s*\)"],
+            [@"\bScheduleSnapshotAnnouncement\(\s*snapshotText\s*\)", @"footerAnnouncement\.Tick\s*\+=\s*\(_,\s*_\)\s*=>\s*AnnounceSnapshot\(\)"]),
+        new("SettingsSandboxDestinationCount", "SettingsPage.xaml.cs", "Destinations_PropertyChanged",
+            [@"FromElement\(\s*SandboxDestinationCount\s*\)"],
+            [@"Destinations\.PropertyChanged\s*\+=\s*Destinations_PropertyChanged"])
+    ];
+
+    [Fact]
+    public void TheLinesThatAnnounceAreExactlyTheOnesThatMustAnnounce()
+    {
+        var found = Found().ToArray();
+        Assert.All(found, item => Assert.False(
+            string.IsNullOrEmpty(item.Key),
+            $"{item.File}: a line that is read has neither an AutomationId nor an x:Name, so no check can find it."));
+
+        var actual = found.Select(item => item.ToLine()).ToArray();
+        var changed = pinned.Except(actual).Select(Describe).ToArray();
+        var added = actual.Except(pinned).Select(Describe).ToArray();
+
+        Assert.True(changed.Length == 0,
+            "These lines no longer announce the way they must: " + string.Join("; ", changed));
+        Assert.True(added.Length == 0,
+            "These lines announce and are not pinned. Pin them on purpose, or take their LiveSetting off: " +
+            string.Join("; ", added));
+        Assert.Equal(pinned.Length, pinned.Select(line => (line.File, line.Key)).Distinct().Count());
+    }
 
     [Fact]
     public void EveryTextBlockWithALiveSettingUsesTheHelperOrRaisesTheEventItself()
     {
         var offenders = TextBlocks()
             .Where(line => line.Element.Attribute("AutomationProperties.LiveSetting") is not null)
-            .Where(line => !raisedByCode.Any(entry => entry.Xaml == line.File && entry.Name == line.Name))
-            .Select(line => $"{line.File}: {line.Name ?? "(unnamed)"}")
+            .Where(line => !pinned.Any(entry => entry.How == "Code" && entry.File == line.File && entry.Key == KeyOf(line)))
+            .Select(line => $"{line.File}: {KeyOf(line) ?? "(unnamed)"}")
             .ToArray();
 
         Assert.True(offenders.Length == 0,
@@ -60,7 +165,7 @@ public sealed class LiveRegionContractTests
     }
 
     [Fact]
-    public void ALineThatUsesTheHelperDoesNotAlsoSetALiveSettingOrRaiseTheEventItself()
+    public void ALineThatUsesTheHelperDoesNotAlsoSetALiveSetting()
     {
         var lines = TextBlocks().Where(line => LiveRegionSource.Announces(line.Element) is not null).ToArray();
 
@@ -69,17 +174,35 @@ public sealed class LiveRegionContractTests
         {
             Assert.Contains(LiveRegionSource.Announces(line.Element), announcements);
             Assert.Null(line.Element.Attribute("AutomationProperties.LiveSetting"));
-            Assert.DoesNotContain(raisedByCode, entry => entry.Xaml == line.File && entry.Name == line.Name);
         });
     }
 
     [Fact]
-    public void ALineThatNamesItsPhaseAlsoUsesTheHelper()
+    public void ALineThatNamesItsPhaseOrItsSubjectAlsoUsesTheHelper()
     {
-        var phased = TextBlocks().Where(line => LiveRegionSource.Phase(line.Element) is not null).ToArray();
+        var special = TextBlocks().Where(line =>
+            LiveRegionSource.Phase(line.Element) is not null || LiveRegionSource.Subject(line.Element) is not null ||
+            LiveRegionSource.Page(line.Element) is not null).ToArray();
 
-        Assert.NotEmpty(phased);
-        Assert.All(phased, line => Assert.NotNull(LiveRegionSource.Announces(line.Element)));
+        Assert.NotEmpty(special);
+        Assert.All(special, line => Assert.NotNull(LiveRegionSource.Announces(line.Element)));
+    }
+
+    // A line of a kind that a page can cover binds its page. Without it the page cannot tell the line when to stay silent.
+    [Fact]
+    public void ALineWithASubjectBindsItsPageAndEveryReadLineHasASubject()
+    {
+        var withSubject = TextBlocks().Where(line => LiveRegionSource.Subject(line.Element) is not null).ToArray();
+
+        Assert.NotEmpty(withSubject);
+        Assert.All(withSubject, line =>
+        {
+            Assert.Contains(LiveRegionSource.Subject(line.Element), subjects);
+            Assert.Equal("ViewModel", LiveRegionSource.BindingPath(LiveRegionSource.Page(line.Element)));
+        });
+        Assert.All(
+            TextBlocks().Where(line => LiveRegionSource.Page(line.Element) is not null),
+            line => Assert.NotNull(LiveRegionSource.Subject(line.Element)));
     }
 
     // A screen reader reads the accessible name when a live region changes. A fixed name, such as the label that an
@@ -89,12 +212,12 @@ public sealed class LiveRegionContractTests
     {
         var resources = EnglishResources();
         var offenders = TextBlocks()
-            .Where(line => LiveRegionSource.Announces(line.Element) is not null ||
-                raisedByCode.Any(entry => entry.Xaml == line.File && entry.Name == line.Name))
+            .Where(line => line.Element.Attribute("AutomationProperties.LiveSetting") is not null ||
+                LiveRegionSource.Announces(line.Element) is not null)
             .Where(line => line.Element.Attribute("AutomationProperties.Name") is not null ||
                 resources.ContainsKey((string?)line.Element.Attribute(LiveRegionSource.Xaml + "Uid") +
                     ".AutomationProperties.Name"))
-            .Select(line => $"{line.File}: {line.Name ?? (string?)line.Element.Attribute(LiveRegionSource.Xaml + "Uid")}")
+            .Select(line => $"{line.File}: {KeyOf(line) ?? (string?)line.Element.Attribute(LiveRegionSource.Xaml + "Uid")}")
             .ToArray();
 
         Assert.True(offenders.Length == 0,
@@ -102,47 +225,256 @@ public sealed class LiveRegionContractTests
     }
 
     [Fact]
-    public void EveryLineThatRaisesTheEventItselfExistsAndItsMethodRaisesIt()
+    public void EveryLineThatRaisesTheEventItselfDoesItThroughARealCallThatRuns()
     {
-        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
-        foreach (var (xamlFile, name, codeFile, method, codeName) in raisedByCode)
-        {
-            var line = Assert.Single(TextBlocks(), candidate => candidate.File == xamlFile && candidate.Name == name);
-            Assert.NotNull(line.Element.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal(
+            pinned.Where(line => line.How == "Code").Select(line => line.Key).Order(),
+            raises.Select(entry => entry.Key).Order());
 
-            var code = File.ReadAllText(Path.Combine(root, codeFile));
-            Assert.Contains(codeName, code, StringComparison.Ordinal);
-            var body = MethodText(code, method);
-            Assert.True(body.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", StringComparison.Ordinal),
-                $"{codeFile}: {method} does not raise LiveRegionChanged for {name}.");
+        foreach (var entry in raises)
+        {
+            var line = Assert.Single(pinned, candidate => candidate.How == "Code" && candidate.Key == entry.Key);
+            Assert.Single(TextBlocks(), candidate => candidate.File == line.File && KeyOf(candidate) == entry.Key);
+            var code = Stripped(entry.CodeFile);
+            var body = Member(code, $@"\b{Regex.Escape(entry.Method)}\s*\(");
+
+            Assert.True(Regex.IsMatch(body, raise),
+                $"{entry.CodeFile}: {entry.Method} does not raise LiveRegionChanged, so {entry.Key} is silent.");
+            foreach (var pattern in entry.InMethod)
+                Assert.True(Regex.IsMatch(body, pattern),
+                    $"{entry.CodeFile}: {entry.Method} does not raise the event for {entry.Key} ({pattern}).");
+            foreach (var pattern in entry.Reached)
+                Assert.True(Regex.IsMatch(code, pattern),
+                    $"{entry.CodeFile}: nothing calls {entry.Method} for {entry.Key} ({pattern}).");
         }
     }
 
+    // A line that code creates has no XAML to scan. The files that create one are pinned, and each is read from code.
     [Fact]
-    public void TheHelperSetsTheLiveSettingRaisesTheEventThroughThePeerAndLetsGoWhenTheLineUnloads()
+    public void ALineThatCodeCreatesIsPinnedAndRaisesTheEventAfterItsTextChanges()
     {
-        var helper = SourceTree.ReadCode(@"src\PodWin.App\Controls\LiveText.cs");
+        var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
+        var creators = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !IsBuildOutput(Path.GetRelativePath(root, path)))
+            .Where(path => Path.GetFileName(path) != "LiveText.cs")
+            .Where(path => Regex.IsMatch(
+                SourceTree.StripCommentsAndLiterals(File.ReadAllText(path)),
+                @"\bSetLiveSetting\s*\(|\bLiveText\.SetAnnounces\s*\(|\bLiveSetting\s*=|\bLiveText\.AnnouncesProperty"))
+            .Select(path => Path.GetRelativePath(root, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
 
-        Assert.Contains("AutomationProperties.SetLiveSetting(text, setting)", helper, StringComparison.Ordinal);
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", helper, StringComparison.Ordinal);
-        Assert.Contains("text.Unloaded += Text_Unloaded;", helper, StringComparison.Ordinal);
-        Assert.Contains("text.UnregisterPropertyChangedCallback(TextBlock.TextProperty, textToken);", helper,
-            StringComparison.Ordinal);
-        Assert.Contains("timer.Stop();", helper, StringComparison.Ordinal);
-        Assert.DoesNotContain("static readonly List<", helper, StringComparison.Ordinal);
-        Assert.DoesNotContain("static readonly HashSet<", helper, StringComparison.Ordinal);
-        Assert.DoesNotContain("static readonly Dictionary<", helper, StringComparison.Ordinal);
+        Assert.Equal(["ContainerRunResultDialog.cs"], creators);
+
+        var code = Stripped("ContainerRunResultDialog.cs");
+        Assert.Matches(
+            @"AutomationProperties\.SetLiveSetting\(\s*status\s*,\s*AutomationLiveSetting\.Polite\s*\)", code);
+        Assert.Matches(
+            @"status\.Text\s*=[^;]*;\s*\(FrameworkElementAutomationPeer\.FromElement\(\s*status\s*\)\s*\?\?\s*" +
+            @"FrameworkElementAutomationPeer\.CreatePeerForElement\(\s*status\s*\)\)\s*\?\." + raise,
+            code);
     }
 
-    // Members of these classes start at four spaces, so a member ends where the next line at that indent begins. The
-    // braces of the member itself are at that indent too.
-    private static string MethodText(string code, string method)
+    // The adapter holds no decision, but each answer it gives is one that the controller relies on. A mutation here
+    // cannot be run without WinUI, so the source says it.
+    [Fact]
+    public void TheAdapterAnswersEveryQuestionTheControllerAsks()
     {
-        var declaration = Regex.Match(code, $@"(?m)^    (?=\S)[^\r\n]*\b{Regex.Escape(method)}\s*\(");
-        Assert.True(declaration.Success, $"The method {method} was not found.");
-        var start = declaration.Index + declaration.Length;
-        var next = Regex.Match(code[start..], @"(?m)^    (?![\s{}])");
-        return code[declaration.Index..(next.Success ? start + next.Index : code.Length)];
+        var code = Stripped(@"Controls\LiveText.cs");
+
+        Assert.Matches(
+            @"AutomationProperties\.SetLiveSetting\(\s*text\s*,\s*setting\s*\)",
+            Member(code, @"\bOnAnnouncesChanged\s*\(", 4));
+        Assert.Matches(@"announcer\?\.Enable\(", Member(code, @"\bOnAnnouncesChanged\s*\(", 4));
+
+        const int inClass = 8;
+        Assert.Contains("text.Loaded += Text_Loaded;", code, StringComparison.Ordinal);
+        Assert.Contains("text.Unloaded += Text_Unloaded;", code, StringComparison.Ordinal);
+        Assert.Matches(@"line\.Loaded\(\)", Member(code, @"\bText_Loaded\s*\(", inClass));
+        Assert.Matches(@"line\.Unloaded\(\)", Member(code, @"\bText_Unloaded\s*\(", inClass));
+
+        Assert.Matches(
+            @"text\.XamlRoot is not null\s*&&\s*VisualTreeHelper\.GetParent\(text\) is not null",
+            Member(code, @"bool ILiveLineHost\.IsInTree\b", inClass));
+        Assert.Matches(@"text\.IsLoaded", Member(code, @"bool ILiveLineHost\.IsLoaded\b", inClass));
+        Assert.Matches(@"text\.ActualHeight\s*>\s*0", Member(code, @"bool ILiveLineHost\.HasHeight\b", inClass));
+        Assert.Matches(
+            @"ContentDialogPresenter\.IsShowing\(", Member(code, @"bool ILiveLineHost\.DialogIsOpen\b", inClass));
+        Assert.Matches(@"is ContentDialog", Member(code, @"private bool IsInsideDialog\(\)", inClass));
+        Assert.Matches(@"=>\s*IsInsideDialog\(\)", Member(code, @"bool ILiveLineHost\.IsInsideDialog\b", inClass));
+
+        // A line is on screen only when it and every parent are visible, not just the line.
+        var visible = Member(code, @"ILiveLineHost\.VisibleSelfAndParents\(\)", inClass);
+        Assert.Matches(@"VisualTreeHelper\.GetParent\(current\)", visible);
+        Assert.Matches(@"yield return element\.Visibility == Visibility\.Visible", visible);
+
+        // One registration path, one list of ways to undo it, and the undoing is run when the line detaches.
+        var observe = Member(code, @"void ILiveLineHost\.Observe\(\)", inClass);
+        Assert.Matches(@"Observe\(TextBlock\.TextProperty\)", observe);
+        Assert.Matches(@"Observe\(UIElement\.VisibilityProperty\)", observe);
+        Assert.Matches(@"Observe\(PhaseProperty\)", observe);
+        var register = Member(code, @"private void Observe\(DependencyProperty property\)", inClass);
+        Assert.Matches(@"text\.RegisterPropertyChangedCallback\(property,\s*Changed\)", register);
+        Assert.Matches(
+            @"stopObserving\.Add\(\(\)\s*=>\s*text\.UnregisterPropertyChangedCallback\(property,\s*token\)\)", register);
+        var stop = Member(code, @"void ILiveLineHost\.StopObserving\(\)", inClass);
+        Assert.Matches(@"foreach \(var stop in stopObserving\)\s*stop\(\);", stop);
+        Assert.Matches(@"stopObserving\.Clear\(\)", stop);
+        Assert.Equal(1, Regex.Count(code, @"\bRegisterPropertyChangedCallback\s*\("));
+        Assert.Equal(1, Regex.Count(code, @"\bUnregisterPropertyChangedCallback\s*\("));
+
+        // The timer stops when the controller says so, and one pause never runs twice at once.
+        Assert.Matches(@"timer\?\.Stop\(\)", Member(code, @"void IPauseTimer\.Cancel\(\)", inClass));
+        var start = Member(code, @"void IPauseTimer\.Start\(TimeSpan delay\)", inClass);
+        Assert.True(start.IndexOf("timer.Stop();", StringComparison.Ordinal) <
+            start.IndexOf("timer.Start();", StringComparison.Ordinal));
+        Assert.Matches(@"timer\.Interval\s*=\s*delay", start);
+        Assert.Matches(@"line\.Tick\(\)", Member(code, @"private void Timer_Tick\(", inClass));
+
+        var raiseMember = Member(code, @"void ILiveLineHost\.Raise\(\)", inClass);
+        Assert.Matches(@"FrameworkElementAutomationPeer\.FromElement\(text\)", raiseMember);
+        Assert.Matches(@"CreatePeerForElement\(text\)", raiseMember);
+        Assert.Matches(raise, raiseMember);
+
+        // Saying a result clears the line first, because the same text again is not a change. Showing a result
+        // quietly tells the line first that the person has heard it.
+        Assert.Matches(
+            @"element\.Text\s*=\s*;\s*element\.Text\s*=\s*text\s*;", Member(code, @"public static void Say\(", 4));
+        var quietly = Member(code, @"public static void ShowQuietly\(", 4);
+        Assert.True(quietly.IndexOf(".Quiet(text)", StringComparison.Ordinal) is var quiet and >= 0 &&
+            quiet < quietly.IndexOf("element.Text = text", StringComparison.Ordinal));
+    }
+
+    // The two places that raise the event from code and are not a status line of a page ask the voice order before
+    // they raise it, so they cannot speak over an open dialog, a result banner or the page's own line.
+    [Fact]
+    public void TheFooterAndTheContainersLinesAskTheVoiceOrderBeforeTheyRaiseTheEvent()
+    {
+        // The footer is the last voice. It waits for the pause that a status line waits, and for the end of the operation,
+        // so that a dialog or a result that the same operation ends in speaks first, and it asks the voice order then.
+        var window = Stripped("MainWindow.xaml.cs");
+        var schedule = Member(window, @"void ScheduleSnapshotAnnouncement\(", 4);
+        Assert.Matches(@"footerAnnouncement\.Interval\s*=\s*StatusLineAnnouncement\.Pause", schedule);
+        Assert.True(schedule.IndexOf("footerAnnouncement.Stop();", StringComparison.Ordinal) <
+            schedule.IndexOf("footerAnnouncement.Start();", StringComparison.Ordinal));
+        Assert.DoesNotContain("RaiseAutomationEvent", schedule, StringComparison.Ordinal);
+
+        var footer = Member(window, @"void AnnounceSnapshot\(", 4);
+        Assert.Matches(@"if \(busy\)\s*\{\s*footerAnnouncement!\.Start\(\);\s*return;\s*\}", footer);
+        Assert.Matches(@"VoiceOrder\.FooterIsCovered\(", footer);
+        Assert.Matches(@"PageThatSpeaksForFooter\(\s*navigation\.Current\s*\)", footer);
+        Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*Root\.XamlRoot\s*\)", footer);
+        Assert.True(footer.IndexOf("if (busy)", StringComparison.Ordinal) <
+            footer.IndexOf("VoiceOrder.FooterIsCovered(", StringComparison.Ordinal));
+        Assert.True(footer.IndexOf("VoiceOrder.FooterIsCovered(", StringComparison.Ordinal) <
+            footer.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
+        Assert.Matches(@"footerAnnouncement\?\.Stop\(\);", window);
+
+        var containers = Member(Stripped("ContainersPage.xaml.cs"), @"void ScheduleStatusAnnouncement\(", 4);
+        Assert.Matches(@"VoiceOrder\.IsCovered\(\s*subject\s*,\s*ViewModel\s*,", containers);
+        Assert.Matches(@"VoiceOrder\.DialogCovers\(", containers);
+        Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*XamlRoot\s*\)", containers);
+        Assert.True(containers.IndexOf("VoiceOrder.IsCovered(", StringComparison.Ordinal) <
+            containers.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
+
+        var calls = Stripped("ContainersPage.xaml.cs");
+        Assert.Matches(@"ScheduleStatusAnnouncement\(\s*InventoryStatus\s*,\s*VoiceSubject\.Read\s*\)", calls);
+
+        // The count caption is not a live line. A new snapshot is a read that the footer says, so the page raises the
+        // event for the count only when filtering changed it.
+        Assert.Matches(
+            @"var filtered = VoiceOrder\.PageSpeaksForCount\(\s*countSnapshot\s*,\s*ViewModel\.CapturedAt\s*\);\s*" +
+            @"countSnapshot = ViewModel\.CapturedAt;\s*if \(filtered\)\s*ScheduleStatusAnnouncement\(\s*ItemCount\s*\);",
+            calls);
+        Assert.Matches(@"countSnapshot = ViewModel\.CapturedAt;\s*ViewModel\.PropertyChanged \+= Inventory_PropertyChanged;", calls);
+    }
+
+    // The trial result dialog tells the person the status, so the line on the page shows it without saying it again. A
+    // trial that could not be shown has only the page to say so.
+    [Fact]
+    public void TheTrialStatusIsShownQuietlyOnlyWhenTheDialogGaveIt()
+    {
+        var page = Stripped("ImagesPage.xaml.cs");
+
+        Assert.Matches(
+            @"if \(HumanSandboxTrialLaunchFlow\.DialogGaveTheStatus\(outcome\)\)\s*LiveText\.ShowQuietly\(ImagesActionStatus,\s*trial\.Status\);\s*" +
+            @"else\s*LiveText\.Say\(ImagesActionStatus,",
+            page);
+        Assert.Matches(
+            @"if \(shown\)\s*LiveText\.ShowQuietly\(ImagesActionStatus,\s*shownTrial!\.Status\);\s*else\s*LiveText\.Say\(ImagesActionStatus,",
+            page);
+        // A line of the page is set through the helper, so the same result a second time is still said. Only clearing
+        // sets the text directly.
+        Assert.DoesNotMatch(
+            @"ImagesActionStatus\.Text\s*=\s*(?:[^""\s]|""[^""])", SourceTree.Read(@"src\PodWin.App\ImagesPage.xaml.cs"));
+        Assert.Matches(@"LiveText\.Say\(CopyConfigStatus,", Stripped("AgentSandboxesPage.xaml.cs"));
+    }
+
+    // WinUI raises ContentDialog.Opened when the popup opens and the content's Loaded event on the next frame. A status
+    // line takes the text it finds at load for old news, so these dialogs wait for their content before they load,
+    // whichever of the two comes first.
+    [Theory]
+    [InlineData("ImageDetailsDialog.xaml.cs")]
+    [InlineData("VolumeDetailsDialog.xaml.cs")]
+    [InlineData("ContainerDetailsDialog.xaml.cs")]
+    public void ADetailsDialogLoadsItsDataAfterItsContentHasLoaded(string file)
+    {
+        var code = Stripped(file);
+
+        Assert.Contains("DialogBody.Loaded += (_, _) => contentLoaded.Loaded();", code, StringComparison.Ordinal);
+        var opened = Member(code, @"async void Dialog_Opened\(", 4);
+        var wait = opened.IndexOf("await contentLoaded.WaitAsync(cancellationToken);", StringComparison.Ordinal);
+        var load = opened.IndexOf("await ViewModel.LoadAsync(cancellationToken);", StringComparison.Ordinal);
+        Assert.True(wait >= 0 && load > wait, $"{file}: Dialog_Opened loads before the content has loaded.");
+    }
+
+    // Members of these classes start at the indent that they are given, so a member ends where the next line at that
+    // indent begins. The braces of the member itself are at that indent too.
+    private static string Member(string code, string declaration, int indent = 4)
+    {
+        var pad = new string(' ', indent);
+        var start = Regex.Match(code, "(?m)^" + pad + @"(?=\S)[^\r\n]*" + declaration);
+        Assert.True(start.Success, $"The member {declaration} was not found.");
+        var from = start.Index + start.Length;
+        var next = Regex.Match(code[from..], "(?m)^" + pad + @"(?![\s{}])");
+        return code[start.Index..(next.Success ? from + next.Index : code.Length)];
+    }
+
+    private static string Stripped(string fileUnderTheApp) =>
+        SourceTree.ReadCode(Path.Combine("src", "PodWin.App", fileUnderTheApp));
+
+    private static bool IsBuildOutput(string relative) =>
+        relative.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin");
+
+    private static string Describe(Line line) =>
+        $"{line.File} {line.Key} [{line.How}, {line.Mode}" +
+        $"{(line.Subject.Length > 0 ? ", subject " + line.Subject : "")}" +
+        $"{(line.Phase.Length > 0 ? ", phase " + line.Phase : "")}" +
+        $"{(line.Page.Length > 0 ? ", page " + line.Page : "")}]";
+
+    private static string? KeyOf((string File, string? Name, XElement Element) line) =>
+        (string?)line.Element.Attribute("AutomationProperties.AutomationId") ?? line.Name;
+
+    private sealed record FoundLine(string File, string? Key, Line Line)
+    {
+        public Line ToLine() => Line;
+    }
+
+    private static IEnumerable<FoundLine> Found()
+    {
+        foreach (var line in TextBlocks())
+        {
+            var helper = LiveRegionSource.Announces(line.Element);
+            var setting = (string?)line.Element.Attribute("AutomationProperties.LiveSetting");
+            if (helper is null && setting is null)
+                continue;
+            var key = KeyOf(line);
+            yield return new(line.File, key, new Line(
+                line.File, key ?? "", helper is not null ? "Helper" : "Code", helper ?? setting!,
+                LiveRegionSource.Subject(line.Element) ?? "",
+                LiveRegionSource.BindingPath(LiveRegionSource.Phase(line.Element)),
+                LiveRegionSource.BindingPath(LiveRegionSource.Page(line.Element))));
+        }
     }
 
     private static IEnumerable<(string File, string? Name, XElement Element)> TextBlocks()
@@ -150,8 +482,7 @@ public sealed class LiveRegionContractTests
         var root = Path.Combine(SourceTree.Root(), "src", "PodWin.App");
         foreach (var path in Directory.EnumerateFiles(root, "*.xaml", SearchOption.AllDirectories))
         {
-            var relative = Path.GetRelativePath(root, path);
-            if (relative.Split(Path.DirectorySeparatorChar).Any(part => part is "obj" or "bin"))
+            if (IsBuildOutput(Path.GetRelativePath(root, path)))
                 continue;
             var file = Path.GetFileName(path);
             foreach (var element in XDocument.Load(path).Descendants(LiveRegionSource.Presentation + "TextBlock"))
