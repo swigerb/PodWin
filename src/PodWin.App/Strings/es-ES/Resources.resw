@@ -4909,7 +4909,22 @@ Puertos: {5}</value>
     <value>Etiqueta {0} encontrada.</value>
   </data>
   <data name="ImagePickerAllowanceLeft" xml:space="preserve">
-    <value>Quedan {0} de {1} extracciones anónimas</value>
+    <value>Docker Hub indica que quedan {0} de {1} extracciones anónimas para su dirección de internet. Otros equipos de su red las comparten.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Docker Hub indica que quedan {0} de {1} extracciones anónimas para su dirección de internet en {2}. Otros equipos de su red las comparten.</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} hora</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} horas</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} minuto</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} minutos</value>
   </data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
     <value>Extracciones anónimas restantes: No notificado</value>

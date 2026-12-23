@@ -20,6 +20,7 @@ public sealed partial class ImagePickerViewModel
     private const int searchTextLength = 100;
     private const int repositoryNameLength = 255;
     private const int tagsInTheLastPage = 1000;
+    private static readonly TimeSpan maximumAllowanceWindow = TimeSpan.FromDays(7);
 
     private readonly Dictionary<ImagePickerSource, LiveRegistry> liveRegistries = [];
     private readonly HashSet<string> allowedForNow = new(StringComparer.Ordinal);
@@ -535,10 +536,28 @@ public sealed partial class ImagePickerViewModel
     private string WithMore(string text, bool hasMore) =>
         hasMore ? text + " " + strings.GetString("ImagePickerMoreAvailable") : text;
 
-    private string AllowanceText(DockerHubPullAllowance? allowance) =>
-        allowance is { Limit: { } limit, Remaining: { } remaining }
-            ? Format("ImagePickerAllowanceLeft", remaining, limit)
-            : strings.GetString("ImagePickerAllowanceUnknown");
+    // What Docker Hub reports, and what it counts: the pulls that are left for this PC's address, in the window that Docker Hub
+    // sends. Other PCs behind the same address share them. A window that Docker Hub does not send is left out of the sentence.
+    private string AllowanceText(DockerHubPullAllowance? allowance)
+    {
+        if (allowance is not { Limit: { } limit, Remaining: { } remaining })
+            return strings.GetString("ImagePickerAllowanceUnknown");
+        return WindowText(allowance.Window) is { } window
+            ? Format("ImagePickerAllowanceLeftIn", remaining, limit, window)
+            : Format("ImagePickerAllowanceLeft", remaining, limit);
+    }
+
+    // The window in hours, or in minutes when it is not a whole number of hours. A window in any other shape, or one that is not
+    // a plain length of time, is left out: it can't be said in a unit that a person reads at a glance.
+    private string? WindowText(TimeSpan? window)
+    {
+        if (window is not { } span || span <= TimeSpan.Zero || span > maximumAllowanceWindow || span.Ticks % TimeSpan.TicksPerMinute != 0)
+            return null;
+        var minutes = (long)span.TotalMinutes;
+        return minutes % 60 == 0
+            ? Format(minutes == 60 ? "ImagePickerWindowHour" : "ImagePickerWindowHours", minutes / 60)
+            : Format(minutes == 1 ? "ImagePickerWindowMinute" : "ImagePickerWindowMinutes", minutes);
+    }
 
     // A list file that can't be written can't keep the choice, so the choice holds in memory for this dialog only. Once the file
     // can be written again, the lists are the only record, and what they forgot is forgotten.

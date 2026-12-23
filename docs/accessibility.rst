@@ -181,7 +181,10 @@ stay visible. An authorized owner records, for the Store build:
 * [ ] **Search** or **Look up** shows the first-use notice and moves the focus to **Not now**,
   and Narrator says the notice once. A result count, a failure, a canceled lookup, and a new
   list are each said once, and pressing the same button again says the same words again.
-* [ ] Escape stops a running lookup, and closes the dialog only when nothing runs.
+* [ ] While a lookup runs, the first Escape stops it, wherever the focus is in the dialog (the
+  search box, **Cancel search**, a row, **From**), and the next Escape closes the dialog. A held
+  Escape stops the lookup once and does not close the dialog. An open **From** list takes the
+  first Escape.
 * [ ] Holding Enter in a search or look-up box, on a repository, in the tag filter or in the
   exact tag box sends one request, and so does holding Enter or Space on **Search**, **Look
   up** or **Show more**. When the first-use notice takes the focus while the key is down,

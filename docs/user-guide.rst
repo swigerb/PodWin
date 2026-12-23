@@ -371,8 +371,10 @@ the dialog opens on **Safe starters**.
   when you looked, and PodWin pulls the tag, not that digest.
 * **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
   ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
-  pulls are left, and reading that number uses none up. After the first 1,000 tags, look a
-  tag up by its exact name.
+  pulls Docker Hub reports as left for your internet address, in the window that Docker Hub
+  sends, for example 6 hours. Others on your network share those pulls. Reading that number uses
+  none up. If Docker Hub sends no window, the sentence leaves it out. After the first 1,000
+  tags, look a tag up by its exact name.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons says which image **Review pull…** will review, or why that button
@@ -419,10 +421,12 @@ restart would search without asking. PodWin asks again until you close it, and t
 waits up to 2 seconds for a save that is running, and no longer.
 Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
 codes. A failed lookup says so in plain words, says what to do next, and is never repeated by
-itself, and **Cancel search** or Escape stops a running one. A key that you hold down counts as
+itself. While a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and
+the next Escape closes the dialog. **Cancel search** stops it too. A key that you hold down counts as
 one press: holding Enter in a search box or on a repository, a tag filter or an exact tag sends
 one request, not one for every repeat of the key, and holding Enter or Space on **Search**,
-**Look up** or **Show more** presses that button once.
+**Look up** or **Show more** presses that button once. A held Escape stops a lookup once and
+does not close the dialog.
 
 **Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to

@@ -4909,7 +4909,22 @@ Ports : {5}</value>
     <value>Balise {0} trouvée.</value>
   </data>
   <data name="ImagePickerAllowanceLeft" xml:space="preserve">
-    <value>{0} extractions anonymes restantes sur {1}</value>
+    <value>Pour votre adresse Internet, Docker Hub indique qu'il reste {0} extractions anonymes sur {1}. D'autres appareils de votre réseau les partagent.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Pour votre adresse Internet, Docker Hub indique qu'il reste {0} extractions anonymes sur {1} en {2}. D'autres appareils de votre réseau les partagent.</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} heure</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} heures</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} minute</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} minutes</value>
   </data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
     <value>Extractions anonymes restantes : non communiqué</value>

@@ -1065,27 +1065,27 @@ public sealed class DocsContractTests
             ],
             CharacterCountSummaryLabels(summary));
         Assert.Contains(
-            "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
 
         AssertSummaryMutationRejected(
             "extra summary row",
             raw.Replace(
-                "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |\n| Extra summary row | 1 | 1 allowed |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "renamed summary label",
             raw.Replace(
-                "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification summary | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification summary | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
                 StringComparison.Ordinal));
         AssertSummaryMutationRejected(
             "certification limit cell changed",
             raw.Replace(
-                "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
-                "| Certification notes | 3991 | 10,000 characters |",
+                "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
+                "| Certification notes | 3987 | 10,000 characters |",
                 StringComparison.Ordinal));
     }
 
@@ -1915,7 +1915,7 @@ public sealed class DocsContractTests
             summary,
             StringComparison.Ordinal);
         Assert.Contains(
-            "| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |",
+            "| Certification notes | 3987 | PodWin ceiling 4,000; no verified Partner Center limit |",
             summary,
             StringComparison.Ordinal);
         foreach (var duplicateLabel in summaryLabels

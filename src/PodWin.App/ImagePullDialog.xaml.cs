@@ -144,15 +144,34 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
         dialogKeys = null;
     }
 
+    // Keys that mean the same wherever the focus is in the dialog. The handler is on the dialog, so it sees a key before the
+    // part that has the focus does.
+    //
+    // Escape: while a lookup runs, the first Escape stops it, wherever the focus is, and the next one closes the dialog. An open
+    // drop-down takes the first Escape before that.
+    //
     // A button is pressed by Enter or Space, and Windows reports a held key again and again. The first report is the person's
     // press. A repeat is taken, so a held key presses a button once: Search, Look up and Show more each send one request, and a
     // button that the focus moves to while the key is down, as Not now does after Search, is not pressed by a key that was pressed
     // somewhere else.
     private void Dialog_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
-        if (args.OriginalSource is Button &&
-            ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, KeyOf(args), isRepeat: IsRepeat(args)) == ImagePickerKeyAction.Swallow)
-            args.Handled = true;
+        var target = args.OriginalSource is Button ? ImagePickerKeyTarget.Button : ImagePickerKeyTarget.Dialog;
+        var onCancelSearch = LiveCancelButton.FocusState != FocusState.Unfocused;
+        switch (ImagePickerKeyboard.Decide(
+            target, KeyOf(args), Picker.Live.IsWorking, isRepeat: IsRepeat(args), dropDownOpen: SourceBox.IsDropDownOpen))
+        {
+            case ImagePickerKeyAction.Swallow:
+                args.Handled = true;
+                break;
+            case ImagePickerKeyAction.CancelLookup:
+                args.Handled = true;
+                Picker.CancelLookup();
+                // Cancel search goes with the lookup, and the focus would go with it.
+                if (onCancelSearch)
+                    FocusAfterLayout(LiveSearchButton);
+                break;
+        }
     }
 
     private void XamlRoot_Changed(XamlRoot sender, XamlRootChangedEventArgs args) => FitToWindow();
@@ -424,7 +443,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private async void LiveQuery_PreviewKeyDown(object sender, KeyRoutedEventArgs args)
     {
         var list = ShownLiveList();
-        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, KeyOf(args), Picker.Live.IsWorking, list is not null, IsRepeat(args)))
+        switch (ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, KeyOf(args), hasRows: list is not null, isRepeat: IsRepeat(args)))
         {
             case ImagePickerKeyAction.Swallow:
                 args.Handled = true;
@@ -432,11 +451,6 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             case ImagePickerKeyAction.Search:
                 args.Handled = true;
                 await Picker.SearchAsync();
-                break;
-            // Escape stops a running lookup first. It closes the dialog only when nothing runs.
-            case ImagePickerKeyAction.CancelLookup:
-                args.Handled = true;
-                Picker.CancelLookup();
                 break;
             case ImagePickerKeyAction.FocusFirstRow:
                 args.Handled = FocusFirstRowOf(list);

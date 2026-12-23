@@ -4908,7 +4908,22 @@ ID: {1}
     <value>タグ {0} が見つかりました。</value>
   </data>
   <data name="ImagePickerAllowanceLeft" xml:space="preserve">
-    <value>匿名プルの残り: {0} / {1}</value>
+    <value>Docker Hub によると、お使いの IP アドレスの匿名プルの残りは {0} / {1} です。同じネットワークの他の利用者と共有されます。</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Docker Hub によると、お使いの IP アドレスの匿名プルの残りは、{2}あたり {0} / {1} です。同じネットワークの他の利用者と共有されます。</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} 分</value>
   </data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
     <value>匿名プルの残り: 報告なし</value>

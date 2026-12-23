@@ -523,6 +523,23 @@ function Assert-ImagePickerJourney {
     if (-not (By-Id 'ImagePullDialog')) { throw 'Escape closed the dialog instead of canceling the search.' }
     $liveTrace += ',lookup:mcr:search:slow:1'
     Assert-ImagePickerNoDispatch $liveTrace 'Escape on a running search'
+    # Escape stops a running search wherever the focus is in the dialog: here on Cancel search, which goes with the search and
+    # hands the focus to Search, and on the From choice. The dialog stays open both times.
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus $working 'the search that waits for Escape on Cancel search'
+    (Wait-ForUi { By-Id 'ImagePickerLiveCancel' } 'Cancel search while the search waits').SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    Wait-ImagePickerLiveStatus $canceled 'Escape on Cancel search stopping the search'
+    if (-not (By-Id 'ImagePullDialog')) { throw 'Escape on Cancel search closed the dialog instead of stopping the search.' }
+    Assert-FocusedId 'ImagePickerLiveSearch' 'Search takes the focus when Escape stops the search from Cancel search'
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus $working 'the search that waits for Escape on the From choice'
+    (Wait-ForUi { By-Id 'ImagePullSource' } 'the From choice while the search waits').SetFocus()
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    Wait-ImagePickerLiveStatus $canceled 'Escape on the From choice stopping the search'
+    if (-not (By-Id 'ImagePullDialog')) { throw 'Escape on the From choice closed the dialog instead of stopping the search.' }
+    $liveTrace += ',lookup:mcr:search:slow:1,lookup:mcr:search:slow:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'Escape on Cancel search and on the From choice'
 
     Set-ImagePickerLiveQuery 'many'
     # A person who holds Enter in the search box searches once. A repeat of the held key would cancel this search and send it again.
@@ -622,7 +639,8 @@ function Assert-ImagePickerJourney {
     Assert-ImagePickerNoDispatch $liveTrace 'the notice of Docker Hub'
     Invoke-Button 'ImagePickerAllow'
     Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerTagsFound') -f 3) 'three tags for nginx'
-    Wait-ImagePickerText 'ImagePickerAllowance' ((Get-ResourceValue 'ImagePickerAllowanceLeft') -f 87, 100) 'the remaining anonymous pulls'
+    $sixHours = (Get-ResourceValue 'ImagePickerWindowHours') -f 6
+    Wait-ImagePickerText 'ImagePickerAllowance' ((Get-ResourceValue 'ImagePickerAllowanceLeftIn') -f 87, 100, $sixHours) 'the remaining anonymous pulls, what they count and the window'
     Wait-ImagePickerText 'ImagePickerLiveAllowed' ((Get-ResourceValue 'ImagePickerAllowedStatus') -f $hub) 'Docker Hub allowed, and kept in the lists'
     if (By-Id 'ImagePickerTagFilter') { throw 'Docker Hub offered a tag filter that it does not have.' }
     if (By-Id 'ImagePickerLiveBack') { throw 'Docker Hub offered Back to results for a search that it does not have.' }
@@ -684,8 +702,16 @@ function Assert-ImagePickerJourney {
     if (By-Id 'ImagePickerLiveCancel') { throw 'Cancel search showed for a search that leaving the choice had canceled.' }
     $liveTrace += ',lookup:mcr:search:slow:1'
     Assert-ImagePickerNoDispatch $liveTrace 'leaving the choice while a search waits'
-    Close-ImagePickerDialog
-    Assert-ImagePickerNoDispatch $liveTrace 'closing the dialog'
+    # While a search waits, the first Escape stops it and the next one closes the dialog.
+    Invoke-Button 'ImagePickerLiveSearch'
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerWorkingSearch') -f $mcr) 'the search that waits for the two Escapes'
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    Wait-ImagePickerLiveStatus ((Get-ResourceValue 'ImagePickerLookupCanceled') -f $mcr) 'the first Escape stopping the search'
+    if (-not (By-Id 'ImagePullDialog')) { throw 'The first Escape closed the dialog while a search waited.' }
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'ImagePullDialog') -and -not (By-Id 'ImagePickerScroll') } 'the next Escape closing the dialog'
+    $liveTrace += ',lookup:mcr:search:slow:1'
+    Assert-ImagePickerNoDispatch $liveTrace 'the two Escapes, and closing the dialog'
     $pullTrace = "$liveTrace,owned:image-pull"
 
     $script:phase = 'a pull is remembered as recent'

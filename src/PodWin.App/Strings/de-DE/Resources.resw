@@ -4878,7 +4878,22 @@ Ports: {5}</value>
     <value>Tag {0} gefunden.</value>
   </data>
   <data name="ImagePickerAllowanceLeft" xml:space="preserve">
-    <value>{0} von {1} anonymen Abrufen übrig</value>
+    <value>Docker Hub meldet für Ihre Internetadresse noch {0} von {1} anonymen Abrufen. Andere in Ihrem Netzwerk teilen sie mit Ihnen.</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Docker Hub meldet für Ihre Internetadresse noch {0} von {1} anonymen Abrufen in {2}. Andere in Ihrem Netzwerk teilen sie mit Ihnen.</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} Stunde</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} Stunden</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} Minute</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} Minuten</value>
   </data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
     <value>Übrige anonyme Abrufe: Nicht gemeldet</value>

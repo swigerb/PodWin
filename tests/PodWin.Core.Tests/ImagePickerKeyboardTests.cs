@@ -25,8 +25,6 @@ public sealed class ImagePickerKeyboardTests
             (ImagePickerKeyTarget.StarterFilter, ImagePickerKey.Down, true, true, ImagePickerKeyAction.FocusFirstRow),
             (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down, false, true, ImagePickerKeyAction.FocusFirstRow),
             (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Down, true, true, ImagePickerKeyAction.FocusFirstRow),
-            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, true, false, ImagePickerKeyAction.CancelLookup),
-            (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, true, true, ImagePickerKeyAction.CancelLookup),
             (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, false, false, ImagePickerKeyAction.Search),
             (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, true, false, ImagePickerKeyAction.Search),
             (ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Enter, false, true, ImagePickerKeyAction.Search),
@@ -53,9 +51,10 @@ public sealed class ImagePickerKeyboardTests
             (ImagePickerKeyTarget.ExactTag, ImagePickerKey.Enter, true, true, ImagePickerKeyAction.LookUpTag)
         ];
 
+        // Escape means the same in every part, so it has a test of its own (EscapeStopsARunningLookupFirst...).
         foreach (var target in targets)
         {
-            foreach (var key in keys)
+            foreach (var key in keys.Where(key => key != ImagePickerKey.Escape))
             {
                 foreach (var lookupRuns in bothWays)
                 {
@@ -74,23 +73,65 @@ public sealed class ImagePickerKeyboardTests
         }
     }
 
+    // The code is what the guide says: while a lookup runs, the first Escape stops it, wherever the focus is in the dialog, and the
+    // next one closes the dialog. Before, only the search box stopped it, and Escape anywhere else closed the dialog at once.
     [Fact]
-    public void EscapeStopsARunningLookupAndOtherwiseIsLeftToCloseTheDialogAndNoKeyStartsTheReview()
+    public void EscapeStopsARunningLookupFirstWhereverTheFocusIsAndOtherwiseIsLeftToCloseTheDialog()
     {
-        Assert.Equal(ImagePickerKeyAction.CancelLookup, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, lookupRuns: true));
-        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.LiveQuery, ImagePickerKey.Escape, lookupRuns: false));
-        // Escape belongs to the dialog in every other part, whether or not a lookup runs.
-        Assert.All(targets.Where(target => target != ImagePickerKeyTarget.LiveQuery), target =>
-            Assert.All(bothWays, runs =>
-                Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, runs, hasRows: true))));
+        foreach (var target in targets)
+        {
+            foreach (var hasRows in bothWays)
+            {
+                var label = $"{target} hasRows={hasRows}";
+                Assert.True(
+                    ImagePickerKeyAction.CancelLookup == ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: true, hasRows: hasRows),
+                    $"{label}: the first Escape of a running lookup stops it.");
+                Assert.True(
+                    ImagePickerKeyAction.None == ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: false, hasRows: hasRows),
+                    $"{label}: with nothing running, Escape is left to the dialog, which closes.");
+                Assert.True(
+                    ImagePickerKeyAction.None == ImagePickerKeyboard.Decide(
+                        target, ImagePickerKey.Escape, lookupRuns: true, hasRows: hasRows, dropDownOpen: true),
+                    $"{label}: an open drop-down takes the first Escape before the lookup does.");
+            }
+        }
+    }
+
+    // A person who holds Escape makes Windows repeat it. The first press stops the lookup. The repeats find nothing running, and
+    // they must not reach the dialog, which would close: the next Escape that closes the dialog is a new press.
+    [Fact]
+    public void AHeldEscapeStopsTheLookupOnceAndNeverGoesOnToCloseTheDialog()
+    {
+        foreach (var target in targets)
+        {
+            Assert.Equal(
+                [ImagePickerKeyAction.CancelLookup, ImagePickerKeyAction.Swallow, ImagePickerKeyAction.Swallow, ImagePickerKeyAction.None],
+                [
+                    ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: true, isRepeat: false),
+                    ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: false, isRepeat: true),
+                    ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: true, isRepeat: true),
+                    // Let go and press again: this one is for the dialog.
+                    ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, lookupRuns: false, isRepeat: false)
+                ]);
+        }
+    }
+
+    [Fact]
+    public void NoKeyStartsTheReviewAndEveryActionOfEnterIsTheOneThingThatItsButtonDoes()
+    {
         // Every action that Enter has is the one thing that its button does. None of them is a review. A button is pressed by
-        // the key itself, once, so the dialog has no action of its own for it.
+        // the key itself, once, so the dialog has no action of its own for it, and neither has the dialog as a whole.
         Assert.DoesNotContain(
             ImagePickerKeyAction.None,
-            targets.Where(target => target != ImagePickerKeyTarget.Button)
+            targets.Where(target => target is not (ImagePickerKeyTarget.Button or ImagePickerKeyTarget.Dialog))
                 .Select(target => ImagePickerKeyboard.Decide(target, ImagePickerKey.Enter)));
         Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, ImagePickerKey.Enter));
         Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Button, ImagePickerKey.Space));
+        Assert.Equal(ImagePickerKeyAction.None, ImagePickerKeyboard.Decide(ImagePickerKeyTarget.Dialog, ImagePickerKey.Enter));
+        Assert.DoesNotContain(
+            ImagePickerKeyAction.CancelLookup,
+            targets.SelectMany(target => keys.Where(key => key != ImagePickerKey.Escape)
+                .Select(key => ImagePickerKeyboard.Decide(target, key, lookupRuns: true, hasRows: true))));
     }
 
     // A person who holds a key makes Windows repeat it. The first press is the person's action. A repeat is not another action:
@@ -115,7 +156,7 @@ public sealed class ImagePickerKeyboardTests
                         var first = ImagePickerKeyboard.Decide(target, key, lookupRuns, hasRows, isRepeat: false);
                         var repeat = ImagePickerKeyboard.Decide(target, key, lookupRuns, hasRows, isRepeat: true);
                         var label = $"{target} {key} lookupRuns={lookupRuns} hasRows={hasRows}";
-                        if (key == ImagePickerKey.Enter || key == ImagePickerKey.Space && pressedByTheKey.Contains(target))
+                        if (key is ImagePickerKey.Enter or ImagePickerKey.Escape || key == ImagePickerKey.Space && pressedByTheKey.Contains(target))
                             Assert.True(repeat == ImagePickerKeyAction.Swallow, $"{label}: a repeat must be taken and do nothing, not {repeat}.");
                         else
                             Assert.True(repeat == first, $"{label}: a repeat of this key does what the press does ({first}), not {repeat}.");

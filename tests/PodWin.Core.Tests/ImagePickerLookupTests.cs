@@ -347,7 +347,9 @@ public sealed class ImagePickerLookupTests
         Assert.Equal(["tags:nginx::1", "allowance"], live.Hub.Calls);
         Assert.True(picker.Live.ShowTags);
         Assert.False(picker.Live.CanGoBack);
-        Assert.Equal("87 of 100 anonymous pulls left", picker.Live.AllowanceText);
+        Assert.Equal(
+            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address in 6 hours. Others on your network share them.",
+            picker.Live.AllowanceText);
         Assert.Equal("Tags shown: 2", picker.Live.Status);
         Assert.Equal(
             ["Architectures: x64 and ARM64", "Architectures: x64 only"], picker.Live.Tags.Select(row => row.ArchitecturesText));
@@ -385,6 +387,104 @@ public sealed class ImagePickerLookupTests
         Assert.Equal("Anonymous pulls left: Not reported", live.Picker.Live.AllowanceText);
         Assert.Equal(["latest"], live.Picker.Live.Tags.Select(row => row.Name));
         Assert.False(live.Picker.Live.IsError);
+    }
+
+    private static async Task<string> AllowanceTextAsync(DockerHubPullAllowance allowance)
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Hub.OnTags = (_, _, _, _) => Task.FromResult(LiveFixture.Tags(false, LiveFixture.NotReported("latest")));
+        live.Hub.OnAllowance = _ => Task.FromResult(allowance);
+        await live.AllowAsync(hubHost);
+        live.Select(ImagePickerSource.DockerHub);
+        live.Picker.LiveQuery = "nginx";
+        await live.Picker.SearchAsync();
+        return live.Picker.Live.AllowanceText;
+    }
+
+    // The number says what it counts: the pulls that are left for this PC's address, in the window that Docker Hub sends, and that
+    // others on the network share them. The window is said in hours, or in minutes when it is not a whole number of hours.
+    [Theory]
+    [InlineData(21600, "6 hours")]
+    [InlineData(7200, "2 hours")]
+    [InlineData(3600, "1 hour")]
+    [InlineData(86400, "24 hours")]
+    [InlineData(604800, "168 hours")]
+    [InlineData(5400, "90 minutes")]
+    [InlineData(1800, "30 minutes")]
+    [InlineData(60, "1 minute")]
+    public async Task TheNumberOfPullsLeftSaysWhatItCountsAndTheWindowThatDockerHubSent(int seconds, string window)
+    {
+        var text = await AllowanceTextAsync(new DockerHubPullAllowance(100, 87, TimeSpan.FromSeconds(seconds)));
+
+        Assert.Equal(
+            $"Docker Hub reports 87 of 100 anonymous pulls left for your internet address in {window}. Others on your network share them.",
+            text);
+    }
+
+    // No window, or one that can't be said in a plain unit: the sentence stays true without it.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(-3600)]
+    [InlineData(1)]
+    [InlineData(90)]
+    [InlineData(604801)]
+    [InlineData(2_000_000_000)]
+    public async Task WithoutAWindowThatCanBeSaidInHoursOrMinutesTheSentenceLeavesThePartOut(int? seconds)
+    {
+        var text = await AllowanceTextAsync(new DockerHubPullAllowance(100, 87, seconds is { } value ? TimeSpan.FromSeconds(value) : null));
+
+        Assert.Equal(
+            "Docker Hub reports 87 of 100 anonymous pulls left for your internet address. Others on your network share them.",
+            text);
+    }
+
+    // The sentence, and the unit of its window, exist in every language, and each carries all of its values.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void TheDockerHubNumberAndItsWindowReadInEveryLanguageWithAllOfTheirValues(string locale)
+    {
+        var table = OperationOutcomeTests.Resources(locale);
+        var english = OperationOutcomeTests.Resources("en-US");
+        var withoutWindow = string.Format(CultureInfo.InvariantCulture, table["ImagePickerAllowanceLeft"], 87, 100);
+        var withWindow = string.Format(CultureInfo.InvariantCulture, table["ImagePickerAllowanceLeftIn"], 87, 100, "WINDOW");
+
+        foreach (var value in new[] { "87", "100" })
+        {
+            Assert.Contains(value, withoutWindow, StringComparison.Ordinal);
+            Assert.Contains(value, withWindow, StringComparison.Ordinal);
+        }
+        Assert.Contains("WINDOW", withWindow, StringComparison.Ordinal);
+        Assert.DoesNotContain("WINDOW", withoutWindow, StringComparison.Ordinal);
+        Assert.DoesNotContain('{', withoutWindow + withWindow);
+        foreach (var key in new[] { "ImagePickerWindowHour", "ImagePickerWindowHours", "ImagePickerWindowMinute", "ImagePickerWindowMinutes" })
+        {
+            var unit = string.Format(CultureInfo.InvariantCulture, table[key], 6);
+            Assert.Contains("6", unit, StringComparison.Ordinal);
+            Assert.DoesNotContain('{', unit);
+        }
+        if (locale != "en-US")
+        {
+            Assert.NotEqual(english["ImagePickerAllowanceLeft"], table["ImagePickerAllowanceLeft"]);
+            Assert.NotEqual(english["ImagePickerAllowanceLeftIn"], table["ImagePickerAllowanceLeftIn"]);
+        }
+    }
+
+    // Docker Hub can send one of the two numbers, or none. Then PodWin says that the number is not reported, and it never makes
+    // one up from the other.
+    [Theory]
+    [InlineData(100, null)]
+    [InlineData(null, 87)]
+    [InlineData(null, null)]
+    public async Task ANumberThatDockerHubDidNotSendIsNeverMadeUpFromTheOther(int? limit, int? remaining)
+    {
+        var text = await AllowanceTextAsync(new DockerHubPullAllowance(limit, remaining, TimeSpan.FromHours(6)));
+
+        Assert.Equal("Anonymous pulls left: Not reported", text);
     }
 
     [Theory]
@@ -1197,5 +1297,56 @@ public sealed class ImagePickerLookupTests
         await HoldEnterAsync(live.Picker, ImagePickerKeyTarget.LiveQuery);
 
         Assert.Equal(["search:prom:1", "search:prom:1"], live.Quay.Calls);
+    }
+
+    // The window asks the decision for Escape, wherever the focus is, and carries out the answer. The dialog closes when the answer
+    // is that nothing was stopped, and a repeat of a held key is taken.
+    [Fact]
+    public async Task TheFirstEscapeStopsARunningLookupFromAnyPartOfTheDialogAndOnlyTheNextOneClosesTheDialog()
+    {
+        foreach (var target in Enum.GetValues<ImagePickerKeyTarget>())
+        {
+            var live = await LiveFixture.OpenAsync();
+            var answer = new TaskCompletionSource<RegistryPage<RegistryRepositoryResult>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            live.Quay.OnSearch = (_, _, token) => answer.Task.WaitAsync(token);
+            await live.AllowAsync(quayHost);
+            live.Select(ImagePickerSource.Quay);
+            live.Picker.LiveQuery = "prom";
+            var running = live.Picker.SearchAsync();
+            Assert.True(live.Picker.Live.IsWorking, target.ToString());
+            var closed = 0;
+
+            void PressEscape(bool isRepeat)
+            {
+                switch (ImagePickerKeyboard.Decide(target, ImagePickerKey.Escape, live.Picker.Live.IsWorking, isRepeat: isRepeat))
+                {
+                    case ImagePickerKeyAction.CancelLookup:
+                        live.Picker.CancelLookup();
+                        break;
+                    case ImagePickerKeyAction.Swallow:
+                        break;
+                    default:
+                        closed++;
+                        break;
+                }
+            }
+
+            PressEscape(isRepeat: false);
+
+            Assert.False(live.Picker.Live.IsWorking, target.ToString());
+            Assert.Equal(0, closed);
+            Assert.Equal("Canceled. PodWin stopped waiting for Quay.io.", live.Picker.Live.Status);
+
+            // The key is still down: its repeats close nothing.
+            for (var repeat = 0; repeat < 10; repeat++)
+                PressEscape(isRepeat: true);
+            Assert.Equal(0, closed);
+
+            // The key went up, and the person pressed it again: this Escape is the dialog's, and the dialog closes.
+            PressEscape(isRepeat: false);
+            Assert.Equal(1, closed);
+            await running;
+            Assert.Equal(["search:prom:1"], live.Quay.Calls);
+        }
     }
 }

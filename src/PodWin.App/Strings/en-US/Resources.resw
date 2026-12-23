@@ -1913,7 +1913,12 @@ Metadata:
   <data name="ImagePickerNoRepositories" xml:space="preserve"><value>No repositories match that search. Try other words.</value></data>
   <data name="ImagePickerNoTags" xml:space="preserve"><value>No tags match. Change the filter, or look up a tag by its exact name.</value></data>
   <data name="ImagePickerTagFound" xml:space="preserve"><value>Found the tag {0}.</value></data>
-  <data name="ImagePickerAllowanceLeft" xml:space="preserve"><value>{0} of {1} anonymous pulls left</value></data>
+  <data name="ImagePickerAllowanceLeft" xml:space="preserve"><value>Docker Hub reports {0} of {1} anonymous pulls left for your internet address. Others on your network share them.</value></data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve"><value>Docker Hub reports {0} of {1} anonymous pulls left for your internet address in {2}. Others on your network share them.</value></data>
+  <data name="ImagePickerWindowHour" xml:space="preserve"><value>{0} hour</value></data>
+  <data name="ImagePickerWindowHours" xml:space="preserve"><value>{0} hours</value></data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve"><value>{0} minute</value></data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve"><value>{0} minutes</value></data>
   <data name="ImagePickerAllowanceUnknown" xml:space="preserve"><value>Anonymous pulls left: Not reported</value></data>
   <data name="ImagePickerEnterSearch" xml:space="preserve"><value>Enter the text to search for.</value></data>
   <data name="ImagePickerEnterRepository" xml:space="preserve"><value>Enter the name of a repository.</value></data>
