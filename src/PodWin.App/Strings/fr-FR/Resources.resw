@@ -1154,7 +1154,7 @@
     <value>PodWin ne peut pas dire si une session a été créée. Vérifiez à nouveau avant de faire autre chose.</value>
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
-    <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. Fermez ce programme, puis reconnectez-vous.</value>
+    <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. Fermez ce programme, puis choisissez Vérifier à nouveau.</value>
   </data>
   <data name="SessionNameInUseHeld" xml:space="preserve">
     <value>La session {0} s'exécute encore, car un autre programme la garde ouverte. PodWin détient encore cette tentative. Fermez ce programme, fermez PodWin, puis rouvrez PodWin.</value>

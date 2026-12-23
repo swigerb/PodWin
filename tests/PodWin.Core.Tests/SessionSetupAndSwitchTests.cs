@@ -112,11 +112,14 @@ public sealed class SessionSetupAndSwitchTests
                 FirstRunSessionSetupState.NameInUse, false, false, SessionName: "My PodWin"),
             english);
 
+        // The text names the button that the card offers, so the next step is the one that the card shows.
         Assert.Equal(
             "The session My PodWin is still running, because another program has it open. " +
-            "Close that program, then connect again.",
+            "Close that program, then select Check again.",
             projection.SessionStatus);
         Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
+        Assert.Contains(english.GetString("FirstRunActionCheckAgain"), projection.SessionStatus,
+            StringComparison.Ordinal);
     }
 
     [Fact]
@@ -337,7 +340,7 @@ public sealed class SessionSetupAndSwitchTests
             FirstRunSetupViewModel.SessionStateFrom(CardFacts(flow, running: false)));
         Assert.Equal(
             "The session PodWin is still running, because another program has it open. " +
-            "Close that program, then connect again.", flow.StatusText);
+            "Close that program, then select Check again.", flow.StatusText);
     }
 
     [Fact]

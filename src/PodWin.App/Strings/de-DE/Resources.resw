@@ -1118,7 +1118,7 @@
     <value>PodWin kann nicht feststellen, ob eine Sitzung erstellt wurde. Prüfen Sie erneut, bevor Sie etwas anderes tun.</value>
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
-    <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. Schließen Sie dieses Programm, und verbinden Sie sich dann erneut.</value>
+    <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. Schließen Sie dieses Programm, und wählen Sie dann „Nochmals prüfen“.</value>
   </data>
   <data name="SessionNameInUseHeld" xml:space="preserve">
     <value>Die Sitzung {0} läuft noch, weil ein anderes Programm sie geöffnet hat. PodWin hält diesen Versuch noch offen. Schließen Sie dieses Programm, schließen Sie PodWin, und öffnen Sie PodWin danach erneut.</value>

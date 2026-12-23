@@ -1154,7 +1154,7 @@
     <value>PodWin no puede saber si se creó una sesión. Compruébelo de nuevo antes de hacer nada más.</value>
   </data>
   <data name="SessionNameInUse" xml:space="preserve">
-    <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. Cierre ese programa y vuelva a conectar.</value>
+    <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. Cierre ese programa y elija Volver a comprobar.</value>
   </data>
   <data name="SessionNameInUseHeld" xml:space="preserve">
     <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. PodWin aún mantiene este intento. Cierre ese programa, cierre PodWin y vuelva a abrir PodWin.</value>
