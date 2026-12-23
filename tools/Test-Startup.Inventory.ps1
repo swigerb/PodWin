@@ -538,7 +538,7 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
         Name = if ($map.Name) { Find-DescendantByIdPrefix $Row $map.Name } else { $texts[0] }
         Identifier = if ($map.Identifier) { Find-DescendantByIdPrefix $Row $map.Identifier } else { $texts[1] }
     }
-    if ($map.Copy) { $cells.Copy = Find-DescendantByIdPrefix $Row $map.Copy }
+    if ($map.ContainsKey('Copy')) { $cells.Copy = Find-DescendantByIdPrefix $Row $map.Copy }
     $cells.Actions = Find-DescendantByIdPrefix $Row $map.Actions
     $cells.More = Find-DescendantByIdPrefix $Row $map.More
     foreach ($cell in $cells.GetEnumerator()) {
@@ -581,9 +581,9 @@ function Assert-StackedRow([string] $HeaderId, $List, $Row) {
 
     Set-StackedRowExpanded $Row $map.More $true $HeaderId
     foreach ($label in $labels) {
-        $labelElement = Wait-ForUi { Find-DescendantByExactName $Row $label } "$HeaderId stacked row label '$label'"
-        Scroll-ElementIntoView $labelElement "$HeaderId stacked row label '$label'"
-        Assert-VisibleBounds $labelElement $viewport "$HeaderId stacked row label '$label'"
+        # An open row can be taller than the list in a small window, so each field is scrolled to on its own.
+        $null = Wait-InViewport { Find-DescendantByExactName $Row $label } `
+            "$HeaderId stacked row label '$label'" -PreserveFocus
     }
     Set-StackedRowExpanded $Row $map.More $false $HeaderId
     Write-Host "PASS: $HeaderId rows are stacked: name, identifier and actions are fully visible in reading order, and the other $($labels.Count) fields open and close with their labels. MEASURED: List=$viewport; Name=$nameBounds; Actions=$actionBounds"

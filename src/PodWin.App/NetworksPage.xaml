@@ -138,7 +138,9 @@
                     <DataTemplate x:DataType="presentation:NetworkListItem">
                         <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
                                                ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                                               RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                                               RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                               LabelStyle="{StaticResource PodWinCaptionStyle}"
+                                               ToggleStyle="{StaticResource SubtleButtonStyle}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.8*" />
                                 <ColumnDefinition Width="1.4*" />

@@ -158,7 +158,9 @@
                 <DataTemplate x:DataType="presentation:VolumeListItem">
                     <controls:InventoryRow Padding="{StaticResource PodWinListRowPadding}"
                                            ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                                           RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                                           RowSpacing="{StaticResource PodWinSpaceXSmall}"
+                                           LabelStyle="{StaticResource PodWinCaptionStyle}"
+                                           ToggleStyle="{StaticResource SubtleButtonStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="{StaticResource PodWinVolumeNameColumnWidth}" />
                             <ColumnDefinition Width="{StaticResource PodWinVolumeDriverColumnWidth}" />

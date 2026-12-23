@@ -37,6 +37,10 @@ public sealed partial class InventoryRow : Grid
     public static StackedPlace GetPlace(DependencyObject element) => (StackedPlace)element.GetValue(PlaceProperty);
     public static void SetPlace(DependencyObject element, StackedPlace value) => element.SetValue(PlaceProperty, value);
 
+    // Pages set the styles, because resources are looked up in XAML.
+    public Style? LabelStyle { get; set; }
+    public Style? ToggleStyle { get; set; }
+
     internal bool IsStacked { get; private set; }
 
     // The page's own cells in column order, read before this row adds its button and labels.
@@ -70,7 +74,7 @@ public sealed partial class InventoryRow : Grid
         if (toggle is null)
         {
             columnText = [.. Cells.OfType<TextBlock>().Select(cell => (cell, cell.MaxLines, cell.TextWrapping))];
-            toggle = new();
+            toggle = new() { Style = ToggleStyle };
             toggle.Requested += expand => ExpandRequested?.Invoke(this, expand);
             Children.Add(toggle);
         }
@@ -152,7 +156,7 @@ public sealed partial class InventoryRow : Grid
         {
             var label = new TextBlock
             {
-                Style = (Style)Application.Current.Resources["PodWinCaptionStyle"],
+                Style = LabelStyle,
                 Text = columnLabels.GetValueOrDefault(GetColumn(cell), ""),
                 VerticalAlignment = VerticalAlignment.Center
             };

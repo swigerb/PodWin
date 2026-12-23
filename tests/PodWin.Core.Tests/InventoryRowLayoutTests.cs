@@ -13,8 +13,8 @@ public sealed class InventoryRowLayoutTests
     // The list is 923 wide in the default window, 792 in the smallest one, and 452 when the menu is open at 200% text.
     [InlineData(923, 1, InventoryRowLayout.ImagesColumnsWidth, false)]
     [InlineData(792, 1, InventoryRowLayout.ImagesColumnsWidth, true)]
+    // Networks and Volumes need the same width.
     [InlineData(792, 1, InventoryRowLayout.NetworksColumnsWidth, false)]
-    [InlineData(792, 1, InventoryRowLayout.VolumesColumnsWidth, false)]
     [InlineData(1140, 1.5, InventoryRowLayout.NetworksColumnsWidth, false)]
     [InlineData(1139, 1.5, InventoryRowLayout.NetworksColumnsWidth, true)]
     [InlineData(1350, 1.5, InventoryRowLayout.ImagesColumnsWidth, false)]
@@ -121,6 +121,20 @@ public sealed class InventoryRowLayoutTests
             LocalizationTests.English);
         Assert.Equal(("data", "More about data"), (volume.Key, volume.MoreName));
         Assert.StartsWith("VolumesRowMore_", volume.MoreAutomationId, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheUiHarnessExpectsStackedRowsAtTheSameWidths()
+    {
+        var function = System.Text.RegularExpressions.Regex.Match(
+            HarnessSource.ReadSource(), @"(?ms)^function Test-StackedRowsExpected\b.*?^}").Value;
+        foreach (var (header, width) in new[]
+                 {
+                     ("ImageInventoryHeader", InventoryRowLayout.ImagesColumnsWidth),
+                     ("NetworksColumnName", InventoryRowLayout.NetworksColumnsWidth),
+                     ("VolumeInventoryHeader", InventoryRowLayout.VolumesColumnsWidth)
+                 })
+            Assert.Contains($"{header} = {width}", function, StringComparison.Ordinal);
     }
 
     // Reading order follows the elements: name, identifier, actions. Everything else becomes a labeled detail.

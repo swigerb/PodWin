@@ -22,7 +22,6 @@ public sealed partial class RowDetailsToggle : Button
 
     public RowDetailsToggle()
     {
-        Style = (Style)Application.Current.Resources["SubtleButtonStyle"];
         MinWidth = 32;
         MinHeight = 32;
         VerticalAlignment = VerticalAlignment.Center;
