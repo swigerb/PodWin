@@ -946,7 +946,7 @@ function Assert-EarlierConfigurationsNotice([bool] $Visible) {
         throw 'Turning MCP on did not show the notice that earlier configurations no longer work.'
     }
     $notice = Wait-InViewport { By-Id 'AgentMcpEarlierConfigurations' } 'the notice about earlier configurations' -PreserveFocus
-    $expectedName = (Get-ResourceValue 'McpEarlierConfigurationsTitle') + ' ' + $launch
+    $expectedName = (Get-ResourceValue 'McpEarlierConfigurationsName') -f (Get-ResourceValue 'McpEarlierConfigurationsTitle'), $launch
     if ($notice.Current.Name -cne $expectedName) {
         [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=NoticeName; Name=$($notice.Current.Name)")
         throw 'The notice did not give its title and its message as its accessible name.'

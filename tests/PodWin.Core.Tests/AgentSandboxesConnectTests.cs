@@ -369,6 +369,9 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal(
             "MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.",
             view.EarlierConfigurationsMessage);
+        Assert.Equal(
+            "Earlier configurations no longer work. MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.",
+            view.EarlierConfigurationsName);
 
         view.Deactivate();
         view.Activate();
@@ -411,7 +414,7 @@ public sealed class AgentSandboxesConnectTests
 
         Assert.True(view.IsEarlierConfigurationsVisible);
         Assert.Equal(message, view.EarlierConfigurationsMessage);
-        Assert.Equal("Earlier configurations no longer work " + message, view.EarlierConfigurationsName);
+        Assert.Equal("Earlier configurations no longer work. " + message, view.EarlierConfigurationsName);
 
         // A copy that fails copied nothing, so the notice stays.
         view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard { Succeeds = false });
@@ -448,6 +451,9 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal(
             "MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
             view.EarlierConfigurationsMessage);
+        Assert.Equal(
+            "Earlier configurations no longer work. MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
+            view.EarlierConfigurationsName);
 
         view.CopyClientConfiguration(McpClientFormat.Json, new RecordingClipboard());
         Assert.False(view.IsEarlierConfigurationsVisible);
@@ -483,6 +489,24 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal(
             saved + " MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.",
             view.LastAction);
+    }
+
+    // The name is a bound property. It is raised together with the message, or a screen reader would read the name that
+    // belonged to the last cause.
+    [Fact]
+    public async Task TheNoticeNameIsRaisedWhenTheNoticeStartsToSaySomethingNew()
+    {
+        await using var h = new SandboxUiHarness();
+        using var view = Build(h, new LaunchController(h.Session), out var settings);
+        await settings.LoadAsync(CancellationToken.None);
+        view.Activate();
+        var raised = new List<string?>();
+        view.PropertyChanged += (_, args) => raised.Add(args.PropertyName);
+
+        await view.SetMcpEnabledAsync(true, CancellationToken.None);
+
+        Assert.Contains(nameof(AgentSandboxesViewModel.EarlierConfigurationsMessage), raised);
+        Assert.Contains(nameof(AgentSandboxesViewModel.EarlierConfigurationsName), raised);
     }
 
     [Fact]
@@ -608,6 +632,24 @@ public sealed class AgentSandboxesConnectTests
     {
         // The note that promised approval for every request had two sentences.
         Assert.Equal(3, Regex.Count(Read(locale)["McpCopyAccessNote"], @"[.。]"));
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageEndsTheNoticeTitleWithOnePeriodBeforeItsMessageInTheAccessibleName(string locale)
+    {
+        var resources = Read(locale);
+        var title = resources["McpEarlierConfigurationsTitle"];
+        var name = string.Format(System.Globalization.CultureInfo.InvariantCulture, resources["McpEarlierConfigurationsName"],
+            title, "MESSAGE");
+
+        // The title is a phrase with no end mark of its own, so the period of the name is the only one. Japanese has its own.
+        Assert.DoesNotMatch(@"[.!?…。！？]$", title);
+        Assert.Equal(title + (locale == "ja-JP" ? "。" : ". ") + "MESSAGE", name);
     }
 
     [Fact]

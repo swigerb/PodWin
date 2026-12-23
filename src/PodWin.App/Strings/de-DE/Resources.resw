@@ -2083,6 +2083,10 @@
   <data name="McpEarlierConfigurationsTitle" xml:space="preserve">
     <value>Frühere Konfigurationen funktionieren nicht mehr</value>
   </data>
+  <data name="McpEarlierConfigurationsName" xml:space="preserve">
+    <value>{0}. {1}</value>
+    <comment>Accessible name of the notice about earlier configurations. {0} is its title and {1} is its message. The title has no end mark, so this format adds one and lets a screen reader pause before the message.</comment>
+  </data>
   <data name="McpEarlierConfigurationsOff" xml:space="preserve">
     <value>MCP war in einem früheren Start von PodWin eingeschaltet und ist jetzt aus. Bei jedem Start von MCP stellt PodWin eine neue Verbindung aus, daher funktioniert eine zuvor kopierte Konfiguration nicht. Schalten Sie MCP ein und kopieren Sie dann eine neue.</value>
   </data>

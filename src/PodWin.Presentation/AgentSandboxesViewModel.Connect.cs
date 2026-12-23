@@ -56,8 +56,10 @@ public sealed partial class AgentSandboxesViewModel
 
     public string EarlierConfigurationsTitle => strings.GetString("McpEarlierConfigurationsTitle");
     public string EarlierConfigurationsMessage => strings.GetString(earlierConfigurationsKey);
-    // What a screen reader says when the notice has focus. The notice is not a live region.
-    public string EarlierConfigurationsName => Join(EarlierConfigurationsTitle, EarlierConfigurationsMessage);
+    // What a screen reader says when the notice has focus. The format ends the title with a period, so that the reader
+    // pauses before the message. The notice is not a live region.
+    public string EarlierConfigurationsName =>
+        FormatText("McpEarlierConfigurationsName", EarlierConfigurationsTitle, EarlierConfigurationsMessage);
 
     // Each line is built from the action's tag, so that the page, the dialogs and the guide say the same.
     public string ScopeKillLine => FormatText("AgentSandboxesScopeKillLine", strings.GetString("AgentSandboxKillTag"));

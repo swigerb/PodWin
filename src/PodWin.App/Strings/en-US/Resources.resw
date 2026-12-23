@@ -731,6 +731,7 @@
   <data name="McpRawShellCmdOnly" xml:space="preserve"><value>It runs in Command Prompt only. PowerShell reads a character in it differently.</value></data>
   <data name="McpRawShellPowerShellOnly" xml:space="preserve"><value>It runs in PowerShell only. Command Prompt can't quote a character in it.</value></data>
   <data name="McpEarlierConfigurationsTitle" xml:space="preserve"><value>Earlier configurations no longer work</value></data>
+  <data name="McpEarlierConfigurationsName" xml:space="preserve"><value>{0}. {1}</value><comment>Accessible name of the notice about earlier configurations. {0} is its title and {1} is its message. The title has no end mark, so this format adds one and lets a screen reader pause before the message.</comment></data>
   <data name="McpEarlierConfigurationsOff" xml:space="preserve"><value>MCP was on in an earlier launch of PodWin and is off now. Each time MCP starts, PodWin issues a new connection, so a configuration you copied before doesn't work. Turn on MCP, then copy a new one.</value></data>
   <data name="McpEarlierConfigurationsOn" xml:space="preserve"><value>MCP is on again with a new connection. A configuration you copied before doesn't work. Copy a new one and replace the old one in your client.</value></data>
   <data name="McpEarlierConfigurationsLaunch" xml:space="preserve"><value>If you copied a configuration in an earlier launch, it no longer works. Copy a new one and replace the old one in your client.</value></data>
