@@ -161,8 +161,9 @@ public sealed class ShellLaunchCoordinator(
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                // At most 16 KB go into an empty pipe buffer, so the request goes whole or not at all. That gives one clear
-                // moment after which a cancellation is Abandoned and not Cancelled.
+                // The largest frame, 4 bytes and at most 16 KB, fits into the empty 64 KB buffer of the pipe, so this write never
+                // waits for the broker: the request goes whole or not at all. That gives one clear moment after which a
+                // cancellation is Abandoned and not Cancelled. A pipe test pins both sizes.
                 await ShellMessageCodec.WriteAsync(
                     connection.Stream,
                     new ShellStartMessage(request.SessionName, request.ContainerId, request.ShellPath, request.Texts),

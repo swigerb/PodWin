@@ -46,6 +46,29 @@ public sealed class ShellPipeTests
     }
 
     [Fact]
+    public async Task TheLargestFrameFitsTheEmptyPipeBufferSoTheRequestWriteNeverWaitsForTheBroker()
+    {
+        // PodWin writes the request without a cancellation token, because it must go whole or not at all. That is safe only
+        // while the largest frame, the 4-byte length and at most MaxMessageBytes, fits into the empty buffer of the pipe.
+        const int pipeBufferBytes = 64 * 1024;
+        const int lengthBytes = 4;
+        var token = ShellLaunchToken.Create();
+        await using var server = new WindowsShellPipeServer(token, TimeSpan.FromSeconds(30));
+        var (accepted, client) = await ConnectAsync(server, token);
+        await using var serverEnd = accepted;
+        await using var clientEnd = client;
+        var pipe = Assert.IsType<NamedPipeServerStream>(serverEnd.Stream);
+
+        Assert.True(ShellLimits.MaxMessageBytes + lengthBytes <= pipeBufferBytes);
+        Assert.Equal(pipeBufferBytes, pipe.OutBufferSize);
+        Assert.Equal(pipeBufferBytes, pipe.InBufferSize);
+
+        // Nobody reads at the other end, and the largest frame still goes in at once.
+        await pipe.WriteAsync(new byte[lengthBytes + ShellLimits.MaxMessageBytes], CancellationToken.None)
+            .AsTask().WaitAsync(patience);
+    }
+
+    [Fact]
     public async Task TheClientSeesThePipeInTheListOfPipesOnlyWhileItExists()
     {
         var token = ShellLaunchToken.Create();
