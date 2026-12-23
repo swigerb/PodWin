@@ -212,35 +212,11 @@ public class NativeSandboxWiringTests
         string text = ReadRepoFile(
             "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
 
-        Assert.Contains("new ContainerSettings(spec.ImageName)", text);
-        Assert.Contains("Name = spec.Name", text);
-        Assert.Contains("ContainerNetworkingMode.Bridged", text);
-        Assert.Contains("EnableAutoRemove = false", text);
-        Assert.Contains("EnableGpu = false", text);
-        Assert.Contains("Privileged = false", text);
-        Assert.Contains("HostName = string.Empty", text);
-        Assert.Contains("DomainName = string.Empty", text);
-        Assert.Contains("PortMappings = spec.Port is null", text);
-        Assert.Matches(
-            @"new ContainerPortMapping\(\s*\(ushort\)spec\.Port\.HostPort,\s*" +
-            @"\(ushort\)spec\.Port\.ContainerPort,\s*PortProtocol\.TCP\)",
-            text);
-        Assert.Single(
-            System.Text.RegularExpressions.Regex.Matches(
-                text, @"new ContainerPortMapping\("));
-        Assert.Contains(
-            "WindowsAddress = new Windows.Networking.HostName(\"127.0.0.1\")",
-            text);
-        Assert.Contains("\n                Volumes = [],\n", text);
-        Assert.Contains("NamedVolumes = []", text);
-        Assert.Contains("if (!spec.Command.IsEmpty)", text);
-        Assert.Contains("CommandLine = [.. spec.Command]", text);
-        Assert.Contains("OutputMode = ProcessOutputMode.Discard", text);
-        Assert.Contains("EnableStandardInput = false", text);
-        Assert.Contains("WorkingDirectory = string.Empty", text);
-        Assert.Contains(
-            "EnvironmentVariables = new Dictionary<string, string>()",
-            text);
+        // The settings themselves are compared whole in SdkOrdinaryContainerSettingsTests. This pins that the
+        // adapter builds them in that one place and creates exactly one container from them.
+        Assert.Contains("SdkOrdinaryContainerSettings.Build(spec)", text);
+        Assert.DoesNotContain("new ContainerSettings(", text);
+        Assert.DoesNotContain("new ProcessSettings", text);
         Assert.Contains(
             "public void Start() => InvokeNative(container.Start)",
             text);

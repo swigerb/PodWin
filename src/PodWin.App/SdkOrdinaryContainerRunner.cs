@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.WSL.Containers;
 using PodWin.Core;
-using ContainerPortMapping = Microsoft.WSL.Containers.ContainerPortMapping;
 
 namespace PodWin.App;
 
@@ -47,39 +46,7 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
 
         return InvokeNative(() =>
         {
-            var settings = new ContainerSettings(spec.ImageName)
-            {
-                Name = spec.Name,
-                NetworkingMode = ContainerNetworkingMode.Bridged,
-                EnableAutoRemove = false,
-                EnableGpu = false,
-                Privileged = false,
-                HostName = string.Empty,
-                DomainName = string.Empty,
-                PortMappings = spec.Port is null
-                    ? []
-                    : [new ContainerPortMapping(
-                        (ushort)spec.Port.HostPort,
-                        (ushort)spec.Port.ContainerPort,
-                        PortProtocol.TCP)
-                    {
-                        WindowsAddress = new Windows.Networking.HostName("127.0.0.1")
-                    }],
-                Volumes = [],
-                NamedVolumes = []
-            };
-            if (!spec.Command.IsEmpty)
-            {
-                settings.InitProcess = new ProcessSettings
-                {
-                    CommandLine = [.. spec.Command],
-                    OutputMode = ProcessOutputMode.Discard,
-                    EnableStandardInput = false,
-                    WorkingDirectory = string.Empty,
-                    EnvironmentVariables = new Dictionary<string, string>()
-                };
-            }
-
+            var settings = SdkOrdinaryContainerSettings.Build(spec);
             return new SdkOrdinaryRunNativeContainer(session.CreateContainer(settings));
         });
     }

@@ -80,6 +80,7 @@
   <ItemGroup Condition="'$(Configuration)' == 'NativeSmoke'">
     <Compile Remove="PrivateSessionStorage.cs;PrivateStorageRepairer.cs;SdkSessionOwnerFactory.cs;SdkPrerequisiteProbe.cs;DirectUpdates\VelopackUpdateBackend.cs;DirectUpdates\VerifiedUpdateSource.cs;DirectUpdates\VerifiedUpdateManager.cs" />
     <Compile Remove="SdkOrdinaryContainerRunner.cs" />
+    <Compile Remove="SdkOrdinaryContainerSettings.cs" />
     <Compile Remove="StoreStartup\WindowsStartupTask.cs" />
     <Compile Remove="WindowImageArchivePicker.cs" />
     <Compile Remove="AgentSandboxes\*.cs" />
