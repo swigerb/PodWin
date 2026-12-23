@@ -720,16 +720,14 @@ public sealed partial class ImagePickerViewModel
     }
 
     // The architectures of the tag that the person chose, when the registry reported them and none is this PC's.
-    private string? LiveArchitectureNotice(RegistryTagResult? tag)
+    private ArchitectureNote? LiveArchitectureNote(RegistryTagResult? tag)
     {
         if (tag is null || tag.SupportFor(host) != ArchitectureSupport.NotSupported)
             return null;
         var x64 = tag.Platforms.Any(platform => platform is { Os: "linux", Architecture: "amd64" });
         var arm64 = tag.Platforms.Any(platform => platform is { Os: "linux", Architecture: "arm64" });
         var thisPc = ArchitectureName(host == RuntimeArchitecture.Arm64);
-        return x64 == arm64
-            ? Format("ImagePickerArchitectureNoticeNone", thisPc)
-            : Format("ImagePickerArchitectureNotice", ArchitectureName(arm64), thisPc);
+        return x64 == arm64 ? NoteFor(null, thisPc) : NoteFor(ArchitectureName(arm64), thisPc);
     }
 
     private void RefreshChosenTags()

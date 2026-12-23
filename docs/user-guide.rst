@@ -369,8 +369,8 @@ the dialog opens on **Safe starters**.
   reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
   one tag by its exact name and also shows its architectures and its digest where the
   registry has them, and **Show more** reads the next 100. A tag can move to another image
-  later. The line above the buttons and the review show the digest that the registry reported
-  when you looked, and PodWin pulls the tag, not that digest.
+  later. The review shows the digest that the registry reported when you looked, and PodWin
+  pulls the tag, not that digest.
 * **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
   ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
   pulls Docker Hub reports as left for your internet address, in the window that Docker Hub
@@ -380,8 +380,11 @@ the dialog opens on **Safe starters**.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons says which image **Review pull…** will review, or why that button
-is off. If the image has no build for this PC, the line says so, and **Review pull…**
-stays on because you may want the image anyway. The review repeats that notice. If your
+is off. If the image has no build for this PC, the line says so in a few words, for example
+"x64 only. This PC uses ARM64, so it may not run.", and **Review pull…** stays on because you
+may want the image anyway. The review says it in full and shows the digest. When the window
+and the text size leave the list less than one whole row, PodWin moves that short note to the
+top of the list, so the line keeps the reference and the list keeps its row. If your
 organization blocks a registry through Windows policy, its rows say **Blocked by your
 organization** and can't be chosen, its search is off, and **Review pull…** is off for a typed
 reference to it. Opening the dialog, choosing a registry, typing, filtering the starters,

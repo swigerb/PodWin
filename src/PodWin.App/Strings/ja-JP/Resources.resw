@@ -5027,8 +5027,11 @@ ID: {1}
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
     <value>このイメージには、この PC のアーキテクチャである {0} 用の Linux ビルドがないため、実行できない場合があります。</value>
   </data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve">
-    <value>このタグを照会したとき、レジストリは {0} を報告しました。タグは変更されることがあり、PodWin は、このダイジェストではなくタグを取得します。</value>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>{0} のみ対応です。この PC は {1} のため、実行できない場合があります。</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>{0} 用の Linux ビルドがないため、実行できない場合があります。</value>
   </data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve">
     <value>このタグを照会したとき、レジストリは {0} を報告しました。タグは変更されることがあり、PodWin は、このダイジェストではなくタグを取得します。</value>

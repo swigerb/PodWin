@@ -1953,7 +1953,8 @@ Metadata:
   <data name="ImagePickerTagSize" xml:space="preserve"><value>Compressed size: {0}</value></data>
   <data name="ImagePickerTagUpdated" xml:space="preserve"><value>Updated: {0}</value></data>
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve"><value>This image has no Linux build for {0}, the architecture of this PC, so it may not run.</value></data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve"><value>The registry reported {0} for this tag when you looked it up. A tag can move, and PodWin pulls the tag, not this digest.</value></data>
+  <data name="ImagePickerNoticeShort" xml:space="preserve"><value>{0} only. This PC uses {1}, so it may not run.</value></data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve"><value>No Linux build for {0}, so it may not run.</value></data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve"><value>The registry reported {0} for this tag when you looked it up. A tag can move, and PodWin pulls the tag, not this digest.</value></data>
   <data name="PublishedPortLaunching" xml:space="preserve"><value>Requesting browser launch...</value></data>
   <data name="PublishedPortLaunchRequested" xml:space="preserve"><value>Browser launch requested. Service availability has not been verified.</value></data>

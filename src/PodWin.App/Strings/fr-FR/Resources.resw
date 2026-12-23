@@ -5028,8 +5028,11 @@ Ports : {5}</value>
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
     <value>Cette image n'a aucune build Linux pour {0}, l'architecture de ce PC ; elle risque donc de ne pas s'exécuter.</value>
   </data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve">
-    <value>Le registre a indiqué {0} pour cette balise lors de votre consultation. Une balise peut changer, et PodWin extrait la balise, pas ce digest.</value>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>{0} uniquement. Ce PC utilise {1} ; l'image risque de ne pas s'exécuter.</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>Aucune build Linux pour {0} ; l'image risque de ne pas s'exécuter.</value>
   </data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve">
     <value>Le registre a indiqué {0} pour cette balise lors de votre consultation. Une balise peut changer, et PodWin extrait la balise, pas ce digest.</value>

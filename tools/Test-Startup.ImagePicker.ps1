@@ -268,6 +268,28 @@ function Assert-ImagePickerLayout([string] $Label) {
     Write-Host "PASS: the $Label line above the buttons and both buttons are fully visible and do not overlap."
 }
 
+# The one short note about the chosen image is in the line above the buttons. When the window and the text size leave the list less
+# than one whole row it is at the top of the scrolling area instead, and then the line holds only the reference. It is in exactly one
+# of the two places. At the default window, with the text at its usual size, and with no list to keep room for, it is in the line.
+function Assert-ImagePickerNoticePlaced([string] $Label, [switch] $ExpectLine) {
+    $null = Wait-ForUi { if ((By-Id 'ImagePickerNotice') -or (By-Id 'ImagePickerNoticeInList')) { $true } } "the $Label notice"
+    $line = By-Id 'ImagePickerNotice'
+    $list = By-Id 'ImagePickerNoticeInList'
+    if ($line -and $list) { throw "The $Label notice showed in the line above the buttons and at the top of the list." }
+    if ($line) {
+        $review = Wait-ForUi { By-Id 'ImagePickerReview' } "the $Label line above the buttons"
+        Assert-VisibleBounds $line $review.Current.BoundingRectangle "the $Label notice inside the line above the buttons" -UseRoundingTolerance
+        Write-Host "MEASURED: the $Label notice is in the line above the buttons."
+        return
+    }
+    # The scale was read when the window opened: the dialog covers the page title that reports it.
+    $textScale = if ($null -ne $scale) { $scale.Text } else { (Get-NativeScale).Text }
+    if ($ExpectLine -or (-not $MinimumSize -and $textScale -lt 2)) {
+        throw "The $Label notice was at the top of the list, but the line above the buttons has room for it here."
+    }
+    Write-Host "MEASURED: the $Label notice is at the top of the list, because the window leaves the list less than one whole row with it in the line."
+}
+
 # At least one whole row: its first and last line are on screen inside the scrolling area after it is scrolled into view.
 function Assert-ImagePickerOneWholeRow([string] $Label, [string] $ListId = 'ImagePickerList') {
     $scroll = Wait-ForUi { By-Id 'ImagePickerScroll' } "the $Label scrolling area"
@@ -300,6 +322,9 @@ function Assert-ImagePickerJourney {
     $allIds = @($items | ForEach-Object { $_.id })
     $observeTrace = "$startupTrace,info,storage:create,owner:create,owner:start,info,storage:ready:70,info,owned:containers,owned:images,info,gate:Inventory,info,owned:containers,owned:images"
     $archNotice = (Get-ResourceValue 'ImagePickerArchitectureNotice') -f
+        (Get-ResourceValue 'ImagePickerArchNameX64'), (Get-ResourceValue 'ImagePickerArchNameArm64')
+    # The line above the buttons says it in a few words, so the list keeps its room. The review has the sentence in full.
+    $archShort = (Get-ResourceValue 'ImagePickerNoticeShort') -f
         (Get-ResourceValue 'ImagePickerArchNameX64'), (Get-ResourceValue 'ImagePickerArchNameArm64')
     $pulled = 'example.invalid/podwin/pulled:fixture'
 
@@ -390,7 +415,9 @@ function Assert-ImagePickerJourney {
     Wait-ImagePickerRows @($mssql.id) 'only the SQL Server row for the filter'
     Choose-ImagePickerRow $mssql.id
     Wait-ImagePickerChosen $mssql.pullReference
-    $null = Wait-ForUi { By-Name $archNotice } 'the architecture notice in the line above the buttons'
+    $null = Wait-ForUi { By-Name $archShort } 'the short notice in the line above the buttons'
+    Assert-ImagePickerNoticePlaced 'Safe starters'
+    if (Find-ImagePickerTextContaining $archNotice) { throw 'The line above the buttons carried the architecture notice in full: only the review has it.' }
     Assert-ImagePickerReviewState $true 'for an image that has no build for this PC'
     Assert-ImagePickerReviewOpensConsent $mssql.pullReference $archNotice $observeTrace 'an x64-only image on ARM64'
 
@@ -411,7 +438,8 @@ function Assert-ImagePickerJourney {
     Assert-ImagePickerReviewState $false 'for a registry that policy blocks'
     Set-ImagePickerReference $mssql.pullReference
     Wait-ImagePickerChosen $mssql.pullReference
-    $null = Wait-ForUi { By-Name $archNotice } 'the notice for a typed reference that a starter lists'
+    $null = Wait-ForUi { By-Name $archShort } 'the notice for a typed reference that a starter lists'
+    Assert-ImagePickerNoticePlaced 'Type a reference' -ExpectLine
     Assert-ImagePickerLayout 'Type a reference'
     Save-DetailsScreenshot 'image-picker-direct'
     Select-ImagePickerSource 'ImagePickerSourceStarters'
@@ -489,7 +517,8 @@ function Assert-ImagePickerJourney {
     $liveTrace += ',lookup:mcr:tag:dotnet/aspnet:10.0'
     Choose-ImagePickerTag '10.0'
     Wait-ImagePickerChosen 'mcr.microsoft.com/dotnet/aspnet:10.0'
-    $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ImagePickerDigestNotice') -f $digest) } 'the digest in the line above the buttons'
+    # The digest is in the review, which people read before anything happens: the line above the buttons stays short.
+    if (Find-ImagePickerTextContaining $digest) { throw 'The line above the buttons carried the digest: only the review has it.' }
     Assert-ImagePickerReviewState $true 'after a tag is chosen'
     Assert-ImagePickerNoDispatch $liveTrace 'Enter on a tag'
     Invoke-Button 'ImagePickerLiveBack'
@@ -584,11 +613,12 @@ function Assert-ImagePickerJourney {
     } 'the exact tag reporting x64 only'
     Choose-ImagePickerTag '2022-latest'
     Wait-ImagePickerChosen 'mcr.microsoft.com/mssql/server:2022-latest'
-    $null = Wait-ForUi { By-Name $archNotice } 'the architecture notice for a tag that the registry reported'
-    $null = Wait-ForUi { By-Name ((Get-ResourceValue 'ImagePickerDigestNotice') -f $digest) } 'the digest beside the notice'
+    $null = Wait-ForUi { By-Name $archShort } 'the short notice for a tag that the registry reported'
+    if (Find-ImagePickerTextContaining $digest) { throw 'The line above the buttons carried the digest beside the notice: only the review has it.' }
     $liveTrace += ',lookup:mcr:search:mssql:1,lookup:mcr:tags:mssql/server::1,lookup:mcr:tag:mssql/server:2022-latest'
     Assert-ImagePickerNoDispatch $liveTrace 'a tag that the registry reported'
     Assert-ImagePickerLayout "$mcr tags"
+    Assert-ImagePickerNoticePlaced "$mcr tags"
     Assert-ImagePickerOneWholeRow "$mcr tags" 'ImagePickerTagList'
     Save-DetailsScreenshot 'image-picker-registry-results'
     Assert-ImagePickerTagReview @($archNotice, ((Get-ResourceValue 'ImagePullConfirmationDigest') -f $digest)) $liveTrace 'a tag that has no build for this PC'
@@ -664,7 +694,7 @@ function Assert-ImagePickerJourney {
     $liveTrace += ',lookup:hub:tag:nginx:alpine'
     Choose-ImagePickerTag 'legacy-amd64'
     Wait-ImagePickerChosen 'docker.io/library/nginx:legacy-amd64'
-    $null = Wait-ForUi { By-Name $archNotice } 'the notice for the x64-only tag of Docker Hub'
+    $null = Wait-ForUi { By-Name $archShort } 'the short notice for the x64-only tag of Docker Hub'
     Assert-ImagePickerNoDispatch $liveTrace 'a tag of Docker Hub'
     Set-ImagePickerLiveQuery 'nothing'
     Invoke-Button 'ImagePickerLiveSearch'

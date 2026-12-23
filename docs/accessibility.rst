@@ -166,7 +166,8 @@ Pull image dialog verification (owner-gated)
 Unit tests pin what the Pull image dialog decides: which key does what in each part
 (``ImagePickerKeyboard``), which pill an arrow key reaches, what is said out loud and when
 (``ImagePickerAnnouncer`` and the announcement properties of the picker), how tall the body is
-(``DialogBodyLayout.Fit``), and that no lookup starts before the person allowed that registry.
+(``DialogBodyLayout.Fit``), where the short note about the chosen image goes
+(``DialogBodyLayout.PlaceNotice``), and that no lookup starts before the person allowed that registry.
 They do not prove focus, speech, or rendering. The ``-ImagePicker`` journey checks the visible
 texts, names, and focus that UI Automation reports, and ``-ImagePicker -MinimumSize`` with
 ``-ExpectTextScale 2`` checks that the line above the buttons, both buttons, and one whole row
@@ -197,7 +198,10 @@ stay visible. An authorized owner records, for the Store build:
   again.
 * [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the
   line above the buttons and both buttons stay visible, and the list shows at least one whole
-  row. A notice does not rely on its caution glyph alone.
+  row. The short note about an image that has no build for this PC is in the line above the
+  buttons, or at the top of the list when the window leaves the list less than one whole row,
+  and Narrator reads it once, with the reference, when the image is chosen. The digest and the
+  sentence in full are in the review. A notice does not rely on its caution glyph alone.
 
 These checks stay unchecked until that evidence exists.
 

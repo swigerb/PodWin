@@ -515,6 +515,59 @@ public sealed class ImagePickerWiringTests
         Assert.DoesNotContain("RunAsync", code, StringComparison.Ordinal);
     }
 
+    // The one short note about the chosen image has two places and one text: under the reference in the line above the buttons, and at
+    // the top of the scrolling area for a window that leaves the list less than one whole row. Code shows one of them, so both start
+    // collapsed, and the digest and the sentence in full are in neither: they are in the review.
+    [Fact]
+    public void TheShortNoticeHasTwoPlacesBoundToTheSameTextAndCodeShowsOneOfThem()
+    {
+        var dialog = XDocument.Load(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        var line = ById(dialog, "ImagePickerNotice");
+        var list = ById(dialog, "ImagePickerNoticeInList");
+        var review = ById(dialog, "ImagePickerReview");
+        var scroll = ById(dialog, "ImagePickerScroll");
+
+        Assert.Contains(review, line.Ancestors());
+        Assert.DoesNotContain(scroll, line.Ancestors());
+        Assert.Contains(scroll, list.Ancestors());
+        Assert.DoesNotContain(review, list.Ancestors());
+        Assert.Equal("NoticeLine", (string?)line.Attribute(xaml + "Name"));
+        Assert.Equal("NoticeInList", (string?)list.Attribute(xaml + "Name"));
+        foreach (var notice in new[] { line, list })
+        {
+            Assert.Equal("{x:Bind Picker.ReviewNotice, Mode=OneWay}", (string?)notice.Attribute("Text"));
+            Assert.Equal("Collapsed", (string?)notice.Attribute("Visibility"));
+            Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)notice.Attribute("Style"));
+        }
+        // Nothing else in the dialog says the sentence or the digest.
+        var source = File.ReadAllText(Path.Combine(SourceTree.Root(), @"src\PodWin.App\ImagePullDialog.xaml"));
+        Assert.DoesNotContain("ReviewNotices", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("Digest", source, StringComparison.Ordinal);
+    }
+
+    // Where the note goes is decided from what is on screen after the layout pass that changed a height, and the pass runs only while the
+    // window is open and the dialog is in it.
+    [Fact]
+    public void TheDialogPlacesTheNoticeFromWhatIsOnScreenAfterEachLayoutAndNotWhileTheWindowCloses()
+    {
+        var code = SourceTree.Read(@"src\PodWin.App\ImagePullDialog.xaml.cs").ReplaceLineEndings("\n");
+        var place = Body(code, "private void PlaceNotice()");
+        var queue = Body(code, "private void QueueNoticePlacement()");
+
+        Assert.Contains("DialogBodyLayout.PlaceNotice(noticePlace, ContentScroll.ActualHeight, space, WholeRowHeight())", place, StringComparison.Ordinal);
+        Assert.Contains("DispatcherQueuePriority.Low", queue, StringComparison.Ordinal);
+        Assert.Contains("AppShutdown.Run(DialogBody, PlaceNotice)", queue, StringComparison.Ordinal);
+        Assert.Contains(
+            "NoticeLayoutElements() => [ContentScroll, NoticeLine, NoticeInList, StarterList, RepositoryList, TagList];",
+            code,
+            StringComparison.Ordinal);
+        Assert.Contains("element.SizeChanged += NoticeLayout_SizeChanged", Body(code, "private void AttachNoticeLayout()"), StringComparison.Ordinal);
+        Assert.Contains("element.SizeChanged -= NoticeLayout_SizeChanged", Body(code, "private void DetachNoticeLayout()"), StringComparison.Ordinal);
+        Assert.Contains("DetachNoticeLayout();", Body(code, "private void Detach()"), StringComparison.Ordinal);
+        Assert.Contains("AttachNoticeLayout();", Body(code, "private void Dialog_Opened("), StringComparison.Ordinal);
+        Assert.Contains("case nameof(ImagePickerViewModel.ReviewNotice):", code, StringComparison.Ordinal);
+    }
+
     private static readonly XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly string[] registries = ["mcr.microsoft.com", "docker.io", "quay.io"];
 

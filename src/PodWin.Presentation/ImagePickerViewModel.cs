@@ -173,9 +173,16 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
 
     public bool HasReviewReason => ReviewReason.Length > 0;
 
-    /// <summary>Notes about the chosen image: it has no build for this PC, for one.</summary>
+    /// <summary>
+    /// The one note about the chosen image that the line above the buttons carries: it has no build for this PC, in a few
+    /// words. What the note means in full, and the digest that the registry reported, are in the review, which a person reads
+    /// before anything happens. The line stays short, so the list keeps its room.
+    /// </summary>
     [ObservableProperty]
-    public partial IReadOnlyList<string> ReviewNotices { get; private set; } = [];
+    [NotifyPropertyChangedFor(nameof(HasReviewNotice))]
+    public partial string ReviewNotice { get; private set; } = "";
+
+    public bool HasReviewNotice => ReviewNotice.Length > 0;
 
     /// <summary>The line above the buttons in one text, for the single announcement that a change of it gets.</summary>
     [ObservableProperty]
@@ -629,7 +636,7 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
         var reference = pull.Reference;
         var reason = "";
         var chosen = "";
-        string? architectureNotice = null;
+        ArchitectureNote? architecture = null;
         string? digest = null;
         var reviewable = false;
         if (reference.Length == 0)
@@ -650,33 +657,38 @@ public sealed partial class ImagePickerViewModel : ObservableObject, IDisposable
             chosen = reference;
             // What the registry reported about the tag that the person chose counts for that exact reference only.
             var picked = chosenTag is { } tag && string.Equals(tag.Reference, reference, StringComparison.Ordinal) ? tag.Tag : null;
-            architectureNotice = LiveArchitectureNotice(picked) ?? ArchitectureNotice(reference);
+            architecture = LiveArchitectureNote(picked) ?? ArchitectureNoteFor(reference);
             digest = picked?.Digest;
         }
 
-        var digestNotice = digest is null ? null : Format("ImagePickerDigestNotice", digest);
         ReviewReason = reason;
         ReviewReference = chosen;
-        ReviewNotices = [.. new[] { architectureNotice, digestNotice }.OfType<string>()];
-        pull.ChosenFacts = reviewable ? new ChosenImageFacts(reference, architectureNotice, digest) : null;
+        ReviewNotice = architecture?.Short ?? "";
+        pull.ChosenFacts = reviewable ? new ChosenImageFacts(reference, architecture?.Full, digest) : null;
         CanReview = reviewable && pull.CanPull;
-        ReviewAnnouncement = reviewable
-            ? string.Join(' ', ChosenLine(chosen), architectureNotice ?? "", digestNotice ?? "").Trim()
-            : reason;
+        ReviewAnnouncement = reviewable ? string.Join(' ', ChosenLine(chosen), ReviewNotice).Trim() : reason;
         OnPropertyChanged(nameof(ReviewReferencePrefix));
         OnPropertyChanged(nameof(ReviewReferenceSuffix));
     }
 
     // An image that the catalog describes has no build for this PC when its architectures lack the platform of this PC. A
     // typed reference is described by the catalog too, when it is exactly a starter's reference.
-    private string? ArchitectureNotice(string reference)
+    private ArchitectureNote? ArchitectureNoteFor(string reference)
     {
         if (!startersByReference.TryGetValue(reference, out var item) ||
             StarterCompatibility.For(item, host) != ArchitectureSupport.NotSupported)
             return null;
         var supported = item.Architectures.Contains("linux/arm64", StringComparer.Ordinal) ? ArchitectureName(arm64: true) : ArchitectureName(arm64: false);
-        return Format("ImagePickerArchitectureNotice", supported, ArchitectureName(host == RuntimeArchitecture.Arm64));
+        return NoteFor(supported, ArchitectureName(host == RuntimeArchitecture.Arm64));
     }
+
+    // The same two sentences everywhere an image has no build for this PC. The short one is for the line above the buttons, which
+    // keeps its height for the list, and the full one is for the review, which people read before anything happens.
+    private ArchitectureNote NoteFor(string? supported, string thisPc) => supported is null
+        ? new(Format("ImagePickerNoticeShortNone", thisPc), Format("ImagePickerArchitectureNoticeNone", thisPc))
+        : new(Format("ImagePickerNoticeShort", supported, thisPc), Format("ImagePickerArchitectureNotice", supported, thisPc));
+
+    private readonly record struct ArchitectureNote(string Short, string Full);
 
     private string ArchitectureName(bool arm64) =>
         strings.GetString(arm64 ? "ImagePickerArchNameArm64" : "ImagePickerArchNameX64");

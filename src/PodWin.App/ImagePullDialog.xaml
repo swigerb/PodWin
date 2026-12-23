@@ -134,6 +134,10 @@
                       Visibility="{x:Bind ViewModel.HasRunningOwner, Mode=OneWay}">
             <!-- The right margin keeps the scroll bar off the pin buttons. -->
             <StackPanel Margin="0,0,12,0">
+                <TextBlock x:Name="NoticeInList" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,12"
+                           AutomationProperties.AutomationId="ImagePickerNoticeInList"
+                           Text="{x:Bind Picker.ReviewNotice, Mode=OneWay}"
+                           Style="{StaticResource PodWinCaptionStyle}" />
                 <StackPanel x:Name="StartersPanel" Spacing="{StaticResource PodWinSpaceMedium}"
                             Visibility="{x:Bind Picker.IsStartersVisible, Mode=OneWay}">
                     <TextBox x:Name="FilterBox" x:Uid="ImagePickerFilter"
@@ -526,15 +530,13 @@
                            AutomationProperties.AutomationId="ImagePickerReason"
                            Text="{x:Bind Picker.ReviewReason, Mode=OneWay}"
                            Visibility="{x:Bind Picker.HasReviewReason, Mode=OneWay}" />
-                <ItemsControl AutomationProperties.AutomationId="ImagePickerNotices" IsTabStop="False"
-                              ItemsSource="{x:Bind Picker.ReviewNotices, Mode=OneWay}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <TextBlock Text="{x:Bind}" TextWrapping="Wrap"
-                                       Style="{StaticResource PodWinCaptionStyle}" />
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <!-- The one short note about the chosen image. Code decides, from what the window leaves, whether it is here or at the top of the
+                     scrolling area (NoticeInList): the line keeps the reference, and the list keeps one whole row. The sentence in full and
+                     the digest are in the review. -->
+                <TextBlock x:Name="NoticeLine" TextWrapping="Wrap" Visibility="Collapsed"
+                           AutomationProperties.AutomationId="ImagePickerNotice"
+                           Text="{x:Bind Picker.ReviewNotice, Mode=OneWay}"
+                           Style="{StaticResource PodWinCaptionStyle}" />
             </StackPanel>
         </Border>
     </Grid>

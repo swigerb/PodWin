@@ -4997,8 +4997,11 @@ Ports: {5}</value>
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
     <value>Dieses Image hat keinen Linux-Build für {0}, die Architektur dieses PCs, und wird möglicherweise nicht ausgeführt.</value>
   </data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve">
-    <value>Die Registry meldete für diesen Tag beim Nachschlagen {0}. Ein Tag kann sich ändern, und PodWin lädt den Tag, nicht diesen Digest.</value>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>Nur {0}. Dieser PC verwendet {1}, daher läuft das Image möglicherweise nicht.</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>Kein Linux-Build für {0}, daher läuft das Image möglicherweise nicht.</value>
   </data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve">
     <value>Die Registry meldete für diesen Tag beim Nachschlagen {0}. Ein Tag kann sich ändern, und PodWin lädt den Tag, nicht diesen Digest.</value>

@@ -20,17 +20,20 @@ internal sealed class FakePolicyRegistry(Func<string, IReadOnlyList<PolicyRegist
 internal sealed class PickerFixture
 {
     public FakeShortListsStore Store { get; } = new();
-    public OutcomeBannerViewModel Outcome { get; } = new(LocalizationTests.English);
+    public IUiStrings Strings { get; }
+    public OutcomeBannerViewModel Outcome { get; }
     public ImageShortListsKeeper Keeper { get; }
     public ImagePullViewModel Pull { get; }
     public ImagePickerViewModel Picker { get; private set; } = null!;
     public int CatalogReads { get; private set; }
     public int PolicyReads { get; private set; }
 
-    private PickerFixture(bool hasRunningOwner)
+    private PickerFixture(bool hasRunningOwner, IUiStrings strings)
     {
+        Strings = strings;
+        Outcome = new OutcomeBannerViewModel(strings);
         Keeper = new ImageShortListsKeeper(Store, new ManualClock());
-        Pull = new ImagePullViewModel(LocalizationTests.English, Outcome, Keeper) { HasRunningOwner = hasRunningOwner };
+        Pull = new ImagePullViewModel(strings, Outcome, Keeper) { HasRunningOwner = hasRunningOwner };
     }
 
     public static async Task<PickerFixture> OpenAsync(
@@ -41,13 +44,14 @@ internal sealed class PickerFixture
         bool hasRunningOwner = true,
         Func<WslPolicySnapshot>? policy = null,
         ImageRegistries? registries = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        IUiStrings? strings = null)
     {
-        var fixture = new PickerFixture(hasRunningOwner);
+        var fixture = new PickerFixture(hasRunningOwner, strings ?? LocalizationTests.English);
         if (lists is not null)
             fixture.Store.LoadResult = lists;
         fixture.Picker = new ImagePickerViewModel(
-            LocalizationTests.English,
+            fixture.Strings,
             fixture.Pull,
             fixture.Keeper,
             _ =>
@@ -297,20 +301,25 @@ public sealed class ImagePickerViewModelTests
     }
 
     [Fact]
-    public async Task AnImageWithoutThisPcsArchitectureShowsTheNoticeAndReviewStaysOn()
+    public async Task AnImageWithoutThisPcsArchitectureShowsTheShortNoticeTheReviewKeepsTheSentenceAndReviewStaysOn()
     {
         var fixture = await PickerFixture.OpenAsync(RuntimeArchitecture.Arm64);
 
         fixture.Picker.Choose(fixture.Row("mssql-server-2022"));
 
         Assert.True(fixture.Picker.CanReview);
-        var notice = Assert.Single(fixture.Picker.ReviewNotices);
-        Assert.Equal("This image supports x64 only. This PC uses ARM64, so the image may not run.", notice);
-        Assert.Equal($"Image to pull: {mssql} {notice}", fixture.Picker.ReviewAnnouncement);
-        Assert.Equal(new ChosenImageFacts(mssql, notice), fixture.Pull.ChosenFacts);
+        const string shortNotice = "x64 only. This PC uses ARM64, so it may not run.";
+        Assert.Equal(shortNotice, fixture.Picker.ReviewNotice);
+        Assert.True(fixture.Picker.HasReviewNotice);
+        Assert.Equal($"Image to pull: {mssql} {shortNotice}", fixture.Picker.ReviewAnnouncement);
+        // The sentence in full goes to the review, which people read before anything happens.
+        Assert.Equal(
+            new ChosenImageFacts(mssql, "This image supports x64 only. This PC uses ARM64, so the image may not run."),
+            fixture.Pull.ChosenFacts);
 
         fixture.Picker.Choose(fixture.Row("alpine-latest"));
-        Assert.Empty(fixture.Picker.ReviewNotices);
+        Assert.Equal("", fixture.Picker.ReviewNotice);
+        Assert.False(fixture.Picker.HasReviewNotice);
         Assert.Null(fixture.Pull.ChosenFacts!.ArchitectureNotice);
     }
 
@@ -323,7 +332,7 @@ public sealed class ImagePickerViewModelTests
 
         fixture.Picker.Choose(fixture.Row("mssql-server-2022"));
 
-        Assert.Empty(fixture.Picker.ReviewNotices);
+        Assert.Equal("", fixture.Picker.ReviewNotice);
         Assert.Null(fixture.Pull.ChosenFacts!.ArchitectureNotice);
     }
 
@@ -334,10 +343,10 @@ public sealed class ImagePickerViewModelTests
         fixture.Picker.SourceIndex = 1;
 
         fixture.Pull.Reference = mssql;
-        Assert.Single(fixture.Picker.ReviewNotices);
+        Assert.True(fixture.Picker.HasReviewNotice);
 
         fixture.Pull.Reference = "mcr.microsoft.com/mssql/server:2019-latest";
-        Assert.Empty(fixture.Picker.ReviewNotices);
+        Assert.False(fixture.Picker.HasReviewNotice);
         Assert.Null(fixture.Pull.ChosenFacts!.ArchitectureNotice);
     }
 
@@ -347,13 +356,13 @@ public sealed class ImagePickerViewModelTests
         var fixture = await PickerFixture.OpenAsync(RuntimeArchitecture.Arm64);
         fixture.Picker.Choose(fixture.Row("mssql-server-2022"));
         var target = new RuntimeSession(70, "PodWin");
-        var notice = Assert.Single(fixture.Picker.ReviewNotices);
+        const string sentence = "This image supports x64 only. This PC uses ARM64, so the image may not run.";
 
         var message = fixture.Pull.ConfirmationMessage(new ImagePullRequest(mssql), target);
 
         Assert.StartsWith($"Download {mssql} into PodWin?", message, StringComparison.Ordinal);
-        Assert.EndsWith("\n\n" + notice, message, StringComparison.Ordinal);
-        Assert.DoesNotContain(notice, fixture.Pull.ConfirmationMessage(new ImagePullRequest("alpine:latest"), target), StringComparison.Ordinal);
+        Assert.EndsWith("\n\n" + sentence, message, StringComparison.Ordinal);
+        Assert.DoesNotContain(sentence, fixture.Pull.ConfirmationMessage(new ImagePullRequest("alpine:latest"), target), StringComparison.Ordinal);
     }
 
     [Fact]

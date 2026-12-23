@@ -5028,8 +5028,11 @@ Puertos: {5}</value>
   <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
     <value>Esta imagen no tiene ninguna compilación de Linux para {0}, la arquitectura de este PC, por lo que es posible que no se ejecute.</value>
   </data>
-  <data name="ImagePickerDigestNotice" xml:space="preserve">
-    <value>El registro indicó {0} para esta etiqueta cuando usted la consultó. Una etiqueta puede cambiar, y PodWin extrae la etiqueta, no este digest.</value>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>Solo {0}. Este PC usa {1}, por lo que es posible que no se ejecute.</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>Sin compilación de Linux para {0}; es posible que no se ejecute.</value>
   </data>
   <data name="ImagePullConfirmationDigest" xml:space="preserve">
     <value>El registro indicó {0} para esta etiqueta cuando usted la consultó. Una etiqueta puede cambiar, y PodWin extrae la etiqueta, no este digest.</value>

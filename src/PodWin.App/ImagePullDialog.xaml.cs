@@ -16,6 +16,10 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 {
     // The template of a content dialog stops at this height, whatever the window allows. DialogViewport knows it too.
     private const double templateMaxHeight = 756;
+    // The gap between the reference and the note in the line above the buttons: the spacing of the panel that holds them.
+    private const double noticeGap = 4;
+    // How many of the first rows of a list are measured for one whole row. Every row of a short list, and enough of a long one.
+    private const int maximumRowsMeasured = 30;
     private static readonly TimeSpan typingPause = TimeSpan.FromMilliseconds(700);
 
     private readonly UISettings uiSettings = new();
@@ -24,6 +28,9 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private readonly double bodyAllowance;
     private XamlRoot? observedRoot;
     private KeyEventHandler? dialogKeys;
+    private NoticePlace noticePlace = NoticePlace.LineAboveTheButtons;
+    private bool noticeQueued;
+    private bool noticeLayoutAttached;
     private bool firstUseShown;
     private bool disposed;
 
@@ -105,7 +112,10 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
             uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         }
         AttachDialogKeys();
+        AttachNoticeLayout();
         FitToWindow();
+        ShowNotice();
+        QueueNoticePlacement();
         FocusFirstControl();
         AnnounceOpeningNotices();
     }
@@ -119,6 +129,7 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
     private void Detach()
     {
         DetachDialogKeys();
+        DetachNoticeLayout();
         if (observedRoot is null)
             return;
         observedRoot.Changed -= XamlRoot_Changed;
@@ -178,6 +189,89 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 
     private void TextScaleFactor_Changed(UISettings sender, object args) => DispatcherQueue.TryEnqueue(FitToWindow);
 
+    // The one short note about the chosen image sits in the line above the buttons, under the reference. When the window and the text
+    // size leave the list less than one whole row, it sits at the top of the scrolling area instead, so the line holds the reference
+    // and the buttons, and the list keeps its row. DialogBodyLayout decides where it goes from what is on screen, so a longer
+    // reference, a longer language and a larger text each get the answer that fits them. Only this code shows or hides the two copies.
+    private IEnumerable<FrameworkElement> NoticeLayoutElements() => [ContentScroll, NoticeLine, NoticeInList, StarterList, RepositoryList, TagList];
+
+    private void AttachNoticeLayout()
+    {
+        if (noticeLayoutAttached)
+            return;
+        noticeLayoutAttached = true;
+        foreach (var element in NoticeLayoutElements())
+            element.SizeChanged += NoticeLayout_SizeChanged;
+    }
+
+    private void DetachNoticeLayout()
+    {
+        if (!noticeLayoutAttached)
+            return;
+        noticeLayoutAttached = false;
+        foreach (var element in NoticeLayoutElements())
+            element.SizeChanged -= NoticeLayout_SizeChanged;
+    }
+
+    private void NoticeLayout_SizeChanged(object sender, SizeChangedEventArgs args) => QueueNoticePlacement();
+
+    private void ShowNotice()
+    {
+        var has = Picker.HasReviewNotice;
+        NoticeLine.Visibility = has && noticePlace == NoticePlace.LineAboveTheButtons ? Visibility.Visible : Visibility.Collapsed;
+        NoticeInList.Visibility = has && noticePlace == NoticePlace.TopOfTheList ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Decided after the layout pass that changed a height, from the heights that pass left. One pass at a time: a change that the
+    // move itself makes comes back here and finds the same answer.
+    private void QueueNoticePlacement()
+    {
+        if (disposed || noticeQueued)
+            return;
+        noticeQueued = true;
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            noticeQueued = false;
+            AppShutdown.Run(DialogBody, PlaceNotice);
+        });
+    }
+
+    private void PlaceNotice()
+    {
+        if (disposed)
+            return;
+        // The heights are those of the layout as it is now, not of the pass before the last change.
+        DialogBody.UpdateLayout();
+        var shown = noticePlace == NoticePlace.LineAboveTheButtons ? NoticeLine : NoticeInList;
+        var space = Picker.HasReviewNotice && shown.Visibility == Visibility.Visible && shown.ActualHeight > 0
+            ? shown.ActualHeight + noticeGap
+            : 0;
+        noticePlace = DialogBodyLayout.PlaceNotice(noticePlace, ContentScroll.ActualHeight, space, WholeRowHeight());
+        ShowNotice();
+    }
+
+    // One whole row of the list that the dialog shows: the least high of its first rows, as they are laid out, because a person needs
+    // to see one whole row, not a particular one. There is none while no list is shown.
+    private double WholeRowHeight()
+    {
+        ListViewBase? list = null;
+        if (Picker.IsStartersVisible && Picker.HasRows)
+            list = StarterList;
+        else if (Picker.IsLiveVisible && Picker.Live.ShowTags)
+            list = TagList;
+        else if (Picker.IsLiveVisible && Picker.Live.ShowRepositories)
+            list = RepositoryList;
+        if (list is null)
+            return 0;
+        var least = 0.0;
+        for (var index = 0; index < Math.Min(list.Items.Count, maximumRowsMeasured); index++)
+        {
+            if (list.ContainerFromIndex(index) is FrameworkElement { ActualHeight: > 0 } row && (least == 0 || row.ActualHeight < least))
+                least = row.ActualHeight;
+        }
+        return least;
+    }
+
     private void FocusFirstControl()
     {
         if (!ViewModel.HasRunningOwner)
@@ -223,6 +317,10 @@ public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
                 // Every change restarts the wait, so typing is announced once, after it stops.
                 announceTimer.Stop();
                 announceTimer.Start();
+                break;
+            case nameof(ImagePickerViewModel.ReviewNotice):
+                ShowNotice();
+                QueueNoticePlacement();
                 break;
             case nameof(ImagePickerViewModel.ListsNotice):
                 if (Picker.HasListsNotice)

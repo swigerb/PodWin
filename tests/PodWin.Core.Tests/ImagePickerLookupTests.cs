@@ -297,15 +297,14 @@ public sealed class ImagePickerLookupTests
         Assert.True(picker.CanReview);
         Assert.False(live.Pull.IsPulling);
         Assert.Equal(
-            [
-                "This image supports x64 only. This PC uses ARM64, so the image may not run.",
-                DigestNotice
-            ],
-            picker.ReviewNotices);
+            "x64 only. This PC uses ARM64, so it may not run.",
+            picker.ReviewNotice);
+        // The line above the buttons stays short. The digest and the sentence in full are in the review.
+        Assert.DoesNotContain(Digest, picker.ReviewAnnouncement, StringComparison.Ordinal);
         Assert.Equal("mcr.microsoft.com/dotnet/aspnet:10.0", picker.ReviewReference);
         Assert.Equal(Digest, live.Pull.ChosenFacts?.Digest);
         var message = live.Pull.ConfirmationMessage(new ImagePullRequest(live.Pull.Reference, AllTags: false), new RuntimeSession(70, "PodWin"));
-        Assert.Contains("This image supports x64 only.", message, StringComparison.Ordinal);
+        Assert.Contains("This image supports x64 only. This PC uses ARM64, so the image may not run.", message, StringComparison.Ordinal);
         Assert.Contains(DigestNotice, message, StringComparison.Ordinal);
 
         var callsBefore = live.Mcr.Calls.Count;
@@ -319,7 +318,7 @@ public sealed class ImagePickerLookupTests
         live.Pull.Reference = "alpine:latest";
 
         Assert.Null(live.Pull.ChosenFacts?.Digest);
-        Assert.Empty(picker.ReviewNotices);
+        Assert.Equal("", picker.ReviewNotice);
     }
 
     [Fact]
@@ -358,12 +357,12 @@ public sealed class ImagePickerLookupTests
         Assert.True(picker.ChooseTag(picker.Live.Tags[0]));
 
         Assert.Equal("docker.io/library/nginx:alpine", live.Pull.Reference);
-        Assert.DoesNotContain(picker.ReviewNotices, notice => notice.StartsWith("This image", StringComparison.Ordinal));
+        Assert.Equal("", picker.ReviewNotice);
 
         Assert.True(picker.ChooseTag(picker.Live.Tags[1]));
 
         Assert.Equal("docker.io/library/nginx:legacy-amd64", live.Pull.Reference);
-        Assert.Contains("This image supports x64 only. This PC uses ARM64, so the image may not run.", picker.ReviewNotices);
+        Assert.Equal("x64 only. This PC uses ARM64, so it may not run.", picker.ReviewNotice);
 
         picker.LiveQuery = "bitnami/redis";
         await picker.SearchAsync();
