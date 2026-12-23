@@ -291,6 +291,9 @@ internal sealed partial class NativeSmokeRuntime(
     private volatile bool ownedImagePulled;
     private readonly bool imageTagScenario = imageTag;
     private readonly string smokeClientVersion = newerWslc ? "3.1.1" : "3.0.4";
+    // Creating needs WSLc 3.1.0, the newest version that was tested, so the Volumes journey reports it and can cover
+    // Create volume. Every other scenario keeps the version of the probe.
+    private string ClientVersionReported => volumesScenario ? "3.1.0" : smokeClientVersion;
     private readonly HashSet<string> ownedTagReferences =
         [TagExistingReference];
     private bool imageTagStaleInventory;
@@ -735,6 +738,18 @@ internal sealed partial class NativeSmokeRuntime(
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin";
     internal const string SmokeVolumeName = "smoke-volume";
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
+    // Volumes that the Create journey makes. They sort after the synthetic rows, so a new row is off screen until the
+    // page scrolls to it.
+    internal const string SmokeCreateGuestName = "zz-guest";
+    internal const string SmokeCreateVhdName = "zz-vhd";
+    // WSLc already holds this name, but the list that PodWin read doesn't show it: another program was faster.
+    internal const string SmokeCreateRaceName = "zz-race";
+    // WSLc's answer is lost, and the volume is not made.
+    internal const string SmokeCreateUnknownName = "zz-unknown";
+    // The first list read after the create leaves the volume out, as a list that lags behind does.
+    internal const string SmokeCreateLagName = "zz-lag";
+    // The list read right after the create fails once.
+    internal const string SmokeCreateRefreshFailsName = "zz-refresh-fails";
     // The synthetic free space of the disk that holds the session's storage. A 10 GB VHD volume is larger than it.
     internal const long SmokeVolumeFreeBytes = 8L << 30;
     internal long? VolumeFreeBytes => volumesScenario ? SmokeVolumeFreeBytes : null;
@@ -796,6 +811,8 @@ internal sealed partial class NativeSmokeRuntime(
     private int containerStarted;
     private bool containerRemoved;
     private bool volumeRemoved;
+    private readonly List<(string Name, string Driver)> createdVolumes = [];
+    private string? laggingVolume;
     private bool networkRemoved;
     // The list read that fails once, right after an operation that worked.
     private string? failingRead;
@@ -952,7 +969,7 @@ internal sealed partial class NativeSmokeRuntime(
             if (!emptyPicker && retainedSandboxStorage)
                 sessions.Add("""{"ID":72,"Name":"9a2b3c4d111142228333944455556666"}""");
             return Task.FromResult(new CommandResult(0,
-                $$"""{"Client":{"Version":"{{smokeClientVersion}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
+                $$"""{"Client":{"Version":"{{ClientVersionReported}}"},"Server":{"SessionManagerVersion":"3.0.4","Sessions":[""" +
                 string.Join(',', sessions) + "]}}", ""));
         }
         if (OwnedRead(arguments) is { } owned)
@@ -1004,14 +1021,23 @@ internal sealed partial class NativeSmokeRuntime(
         if (arguments.SequenceEqual(["--session", "UI smoke", "volume", "list", "--format", "json"]))
         {
             bool failVolumes, removed;
+            string? lagging = null;
             lock (gate)
+            {
                 (failVolumes, removed) = (TakeReadFailure("volumes"), volumeRemoved);
+                // A read that fails shows nothing, so the lag waits for the next one that works.
+                if (!failVolumes)
+                    (lagging, laggingVolume) = (laggingVolume, null);
+            }
             Record(failVolumes ? "volumes-fail" : "volumes");
             return Task.FromResult(failVolumes
                 ? new CommandResult(5, "", "Synthetic inventory failure.")
-                : new CommandResult(0, !volumesScenario ? volumeListJson
-                    : removed ? largeVolumeListJson[(largeVolumeListJson.IndexOf('\n') + 1)..] : largeVolumeListJson, ""));
+                : new CommandResult(0, !volumesScenario ? volumeListJson : VolumeListRows(removed, lagging), ""));
         }
+        if (volumesScenario && arguments.ToArray() is
+            ["--session", "UI smoke", "volume", "create", "--driver", var createDriver, .. var createTail] &&
+            TryParseVolumeCreate(createDriver, createTail))
+            return Task.FromResult(CreateSmokeVolume(createTail[^1], createDriver));
         if (arguments.SequenceEqual(
             ["--session", "UI smoke", "volume", "inspect", "--format", "json", SmokeVolumeName]))
         {
@@ -1371,6 +1397,60 @@ internal sealed partial class NativeSmokeRuntime(
         lock (gate)
             trace.Add(entry);
         Changed?.Invoke();
+    }
+
+    private string VolumeListRows(bool removed, string? lagging)
+    {
+        var rows = removed ? largeVolumeListJson[(largeVolumeListJson.IndexOf('\n') + 1)..] : largeVolumeListJson;
+        (string Name, string Driver)[] created;
+        lock (gate)
+            created = [.. createdVolumes.Where(volume => volume.Name != lagging)];
+        // WSLc lists the driver that the volume was made with, and the scope local.
+        return created.Length == 0
+            ? rows
+            : rows + "\n" + string.Join('\n', created.Select(volume => FormattableString.Invariant(
+                $$"""{"Availability":"N/A","Driver":"{{volume.Driver}}","Group":"N/A","Labels":"","Links":"N/A","Mountpoint":"/synthetic/volumes/{{volume.Name}}","Name":"{{volume.Name}}","Scope":"local","Size":"N/A","Status":"N/A"}""")));
+    }
+
+    // Only the argument lists that PodWin sends: a guest volume has its name alone, a VHD volume has a size in bytes.
+    // Anything else is refused like any other command that the fixture doesn't know.
+    private static bool TryParseVolumeCreate(string driver, string[] tail) => driver switch
+    {
+        "guest" => tail is [_],
+        "vhd" => tail is ["--opt", var option, _] &&
+            option.StartsWith("SizeBytes=", StringComparison.Ordinal) &&
+            long.TryParse(option["SizeBytes=".Length..], System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var bytes) && bytes > 0,
+        _ => false
+    };
+
+    private CommandResult CreateSmokeVolume(string name, string driver)
+    {
+        Interlocked.Increment(ref volumeMutations);
+        CommandResult result;
+        lock (gate)
+        {
+            trace.Add("volume-create:" + name);
+            // Like WSLc, a name that exists is an error. The base rows all start with the name of the first one.
+            var exists = name == SmokeCreateRaceName ||
+                name.StartsWith(SmokeVolumeName, StringComparison.OrdinalIgnoreCase) ||
+                createdVolumes.Exists(volume => string.Equals(volume.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (exists)
+                result = new(1, "", "Error code: Wslc/CreateVolume/ERROR_ALREADY_EXISTS");
+            else if (name == SmokeCreateUnknownName)
+                result = new(0, "", "");
+            else
+            {
+                createdVolumes.Add((name, driver));
+                if (name == SmokeCreateLagName)
+                    laggingVolume = name;
+                if (name == SmokeCreateRefreshFailsName)
+                    failingRead = "volumes";
+                result = new(0, name + "\n", "");
+            }
+        }
+        Changed?.Invoke();
+        return result;
     }
 
     private string OwnedTagImageList()

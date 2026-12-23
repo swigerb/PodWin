@@ -614,4 +614,289 @@ function Assert-VolumesJourney {
     if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
         throw 'The deleted volume is still listed after the refresh.'
     }
+    Assert-VolumeCreateJourney $deletedTrace
+}
+
+# Create volume. A person opens the form from the toolbar, so the harness does too. A form, a refusal and Cancel dispatch
+# nothing, and every command that is dispatched is dispatched once. The traces are the ones that the same services leave
+# on the same fake; NativeSmokeVolumeCreateTests pins every one of them.
+function Test-VolumeCreateText([string] $Id, [string] $Message) {
+    try {
+        $element = By-Id $Id
+        [bool] ($element -and $element.Current.Name -ceq $Message -and -not $element.Current.IsOffscreen)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Test-VolumeCreateReview([bool] $Enabled) {
+    try {
+        $review = By-Id 'VolumeCreateReview'
+        [bool] ($review -and $review.Current.IsEnabled -eq $Enabled)
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
+function Get-VolumeCreateText([string] $Key, [object[]] $Values = @()) {
+    $text = Get-ExpectedUiText (Get-ResourceValue $Key)
+    if ($Values.Count -gt 0) { $text -f $Values } else { $text }
+}
+
+function Open-VolumeCreateForm {
+    Invoke-Button 'VolumesCreateButton'
+    $null = Wait-ForUi { By-Id 'VolumeCreateDialog' } 'the Create volume form'
+    $needsName = Get-VolumeCreateText 'VolumeCreateErrorNameRequired'
+    $null = Wait-ForUi { Test-VolumeCreateText 'VolumeCreateReviewHint' $needsName } 'the reason that Review is disabled in a new Create volume form'
+    $null = Wait-ForUi { Test-VolumeCreateReview $false } 'Review disabled in a new Create volume form'
+}
+
+function Close-VolumeCreateForm {
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id 'VolumeCreateDialog') } 'Esc to close the Create volume form without effect'
+}
+
+function Set-VolumeCreateName([string] $Name) {
+    $box = Wait-ForUi { By-Id 'VolumeCreateName' } 'the volume name box'
+    $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Name)
+}
+
+function Select-VolumeCreateVhd([int] $Gigabytes) {
+    $vhd = Wait-ForUi { By-Id 'VolumeCreateTypeVhd' } 'the VHD volume type'
+    $vhd.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $size = Wait-ForUi { By-Id 'VolumeCreateSize' } 'the maximum size box'
+    $size.GetCurrentPattern([System.Windows.Automation.RangeValuePattern]::Pattern).SetValue([double] $Gigabytes)
+}
+
+# One name, one message: the same text beside the field and next to Review, and Review stays off.
+function Assert-VolumeCreateNameMessage([string] $Name, [string] $Message, [string] $Label) {
+    Set-VolumeCreateName $Name
+    foreach ($id in 'VolumeCreateNameError', 'VolumeCreateReviewHint') {
+        $null = Wait-ForUi { Test-VolumeCreateText $id $Message } "the $Label message in $id"
+    }
+    $null = Wait-ForUi { Test-VolumeCreateReview $false } "Review disabled for the $Label"
+}
+
+function Assert-VolumeCreateRefusals([string] $Trace, [int] $Reads) {
+    $taken = 'smoke-volume-001'
+    Open-VolumeCreateForm
+    Assert-VolumeCreateNameMessage $taken (Get-VolumeCreateText 'VolumeCreateErrorNameExists' @($taken)) 'taken name'
+    Assert-VolumeCreateNameMessage $taken.ToUpperInvariant() (Get-VolumeCreateText 'VolumeCreateErrorNameExistsCase') 'name in other capitalization'
+    Assert-VolumeCreateNameMessage '-bad' (Get-VolumeCreateText 'VolumeCreateErrorNameInvalid') 'name that starts with a hyphen'
+    Save-DetailsScreenshot 'volume-create-refused'
+    Set-VolumeCreateName 'zz-guest'
+    $null = Wait-ForUi { Test-VolumeCreateReview $true } 'Review enabled for a valid name'
+    $null = Wait-ForUi { -not (By-Id 'VolumeCreateNameError') -and -not (By-Id 'VolumeCreateReviewHint') } 'the messages to clear for a valid name'
+    Close-VolumeCreateForm
+    Assert-Calls $Reads $Trace
+    Write-Host 'PASS: the Create volume form refused a taken name, a name in other capitalization and a bad name beside the field and next to Review, and dispatched nothing.'
+}
+
+# At the smallest window the reason that Review is off stays in view, with Review and Cancel beside it, however tall the
+# text is. The VHD type is the longest form.
+function Assert-VolumeCreateFormFitsTheWindow {
+    Open-VolumeCreateForm
+    Select-VolumeCreateVhd 10
+    Set-VolumeCreateName '-bad'
+    $message = Get-VolumeCreateText 'VolumeCreateErrorNameInvalid'
+    $null = Wait-ForUi { Test-VolumeCreateText 'VolumeCreateReviewHint' $message } 'the reason that Review is off in the VHD form'
+    $bounds = $window.Current.BoundingRectangle
+    foreach ($id in 'VolumeCreateReviewHint', 'VolumeCreateReview', 'CloseButton') {
+        $element = Wait-ForUi { By-Id $id } "$id in the Create volume form"
+        Assert-VisibleBounds $element $bounds "the Create volume form's $id"
+    }
+    Save-DetailsScreenshot 'volume-create-form-minimum'
+    Close-VolumeCreateForm
+    Write-Host 'PASS: at 900 x 640 the Create volume form shows why Review is off, with Review and Cancel, wholly inside the window.'
+}
+
+# The smallest window leaves a dialog the least room. $Check runs there, and the window returns to its size, because the
+# journey goes on from it. A maximized window is not resized.
+function Invoke-AtMinimumWindowSize([scriptblock] $Check, [string] $Label) {
+    if ($Maximize) {
+        Write-Host "SKIP: the $Label is not checked at 900 x 640, because the window is maximized."
+        return
+    }
+    $original = $window.Current.BoundingRectangle
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    if (-not $transform.Current.CanResize) { throw 'The window cannot be resized.' }
+    $transform.Resize(1, 1)
+    try {
+        $script:smallestBounds = [System.Windows.Rect]::Empty
+        $smallest = Wait-ForUi {
+            $now = $window.Current.BoundingRectangle
+            $same = $now -eq $script:smallestBounds
+            $script:smallestBounds = $now
+            if ($same -and $now.Width -le $original.Width + 2 -and $now.Height -le $original.Height + 2) { $now }
+        } "the window to settle at 900 x 640 for the $Label"
+        if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
+            throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
+        }
+        & $Check
+    }
+    finally {
+        $transform.Resize($original.Width, $original.Height)
+    }
+    $null = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 2 -and [Math]::Abs($bounds.Height - $original.Height) -le 2) { $bounds }
+    } "the window to return from 900 x 640 after the $Label"
+}
+
+function Open-VolumeCreateReview([string] $Name, [int] $Gigabytes = 0) {
+    Open-VolumeCreateForm
+    Set-VolumeCreateName $Name
+    if ($Gigabytes -gt 0) { Select-VolumeCreateVhd $Gigabytes }
+    $null = Wait-ForUi { Test-VolumeCreateReview $true } "Review enabled for $Name"
+    Invoke-Button 'VolumeCreateReview'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { Visible-Name $title } "the Create volume review for $Name"
+    Assert-FocusedId 'CloseButton' "Cancel is the default action in the review of $Name"
+}
+
+function Assert-VolumeCreateReviewValues([string[]] $Expected, [string] $Label) {
+    for ($index = 0; $index -lt $Expected.Count; $index++) {
+        $want = $Expected[$index]
+        $null = Wait-ForUi {
+            $value = By-Id "ConsentFieldValue$index"
+            $value -and ((Read-ElementText $value) -ceq $want)
+        } "the $Label review value $index '$want'"
+    }
+    if (By-Id "ConsentFieldValue$($Expected.Count)") {
+        throw "The $Label review showed more values than the command sends."
+    }
+}
+
+# Cancel in the review changes nothing and leaves no result.
+function Assert-VolumeCreateCanceled(
+    [string] $Name, [int] $Gigabytes, [string[]] $Expected, [string] $Explanation, [string] $Trace, [int] $Reads,
+    [string] $Label) {
+    Open-VolumeCreateReview $Name $Gigabytes
+    Assert-VolumeCreateReviewValues $Expected $Label
+    $null = Wait-ForUi { Visible-Name $Explanation } "the $Label review explanation"
+    Save-DetailsScreenshot "volume-create-review-$Label"
+    Invoke-Button 'CloseButton'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "Cancel to close the $Label review"
+    if (By-Id 'VolumesOutcome') { throw "Cancel in the $Label review left a result." }
+    Assert-Calls $Reads $Trace
+    Write-Host "PASS: the $Label review named every value that is sent, Cancel was the default, and Cancel dispatched nothing."
+}
+
+function Confirm-VolumeCreate([string] $Name, [int] $Gigabytes = 0) {
+    Open-VolumeCreateReview $Name $Gigabytes
+    Invoke-Button 'PrimaryButton'
+    $title = Get-VolumeCreateText 'VolumesCreateConsentTitle' @($Name)
+    $null = Wait-ForUi { -not (Visible-Name $title) } "the review of $Name to close"
+}
+
+function Assert-VolumeCreateOutcome(
+    [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+    Assert-OperationOutcome 'VolumesOutcome' $Severity $Title $Message $Label -OffersRefresh:$OffersRefresh
+}
+
+# The new row is selected and in view, and it can be deleted: WSLc lists the volume that it made with its own driver and
+# scope, and nothing uses it.
+function Assert-NewVolumeRowSelected([string] $Name, [string] $Driver) {
+    $row = Wait-ForUi {
+        try {
+            $candidate = Find-RowByText (By-Id 'VolumeInventory') $Name
+            if ($candidate -and
+                $candidate.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected) {
+                $candidate
+            }
+        }
+        catch {
+            if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        }
+    } "the new volume row $Name, selected and in view"
+    if ((Get-RowTexts $row) -cnotcontains $Driver) { throw "The new row $Name did not show the driver $Driver." }
+    $actions = Find-DescendantByIdPrefix $row 'VolumesRowActions_'
+    $deleteId = $actions.Current.AutomationId.Replace('VolumesRowActions_', 'VolumesRowDelete_')
+    $actions.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $delete = Wait-ForUi { By-Id $deleteId } "the Delete action of the new volume $Name"
+    if (-not $delete.Current.IsEnabled) { throw "Delete was off for the new volume $Name, which nothing uses." }
+    Send-Chord ([uint16[]] @()) ([uint16] 0x1B)
+    $null = Wait-ForUi { -not (By-Id $deleteId) } "the row menu of $Name to close"
+}
+
+function Assert-VolumeCreateJourney([string] $TraceAfterDelete) {
+    $script:phase = 'Create volume'
+    $volumeRead = 'volumes,containers,inspect'
+    $guestValues = @('UI smoke', 'zz-guest', (Get-VolumeCreateText 'VolumesCreateTypeGuest'))
+    $vhdValues = @('UI smoke', 'zz-vhd', (Get-VolumeCreateText 'VolumesCreateTypeVhd'),
+        (Get-VolumeCreateText 'VolumesCreateSizeFormat' @(10, 10737418240)), '8 GB')
+    $vhdExplanation = (Get-VolumeCreateText 'VolumesCreateExplanationVhd') + ' ' +
+        (Get-VolumeCreateText 'VolumesCreateExplanationVhdLarge')
+
+    Assert-VolumeCreateRefusals $TraceAfterDelete 8
+    Invoke-AtMinimumWindowSize { Assert-VolumeCreateFormFitsTheWindow } 'Create volume form'
+    Assert-VolumeCreateCanceled 'zz-guest' 0 $guestValues (Get-VolumeCreateText 'VolumesCreateExplanationGuest') `
+        $TraceAfterDelete 8 'guest'
+    Assert-VolumeCreateCanceled 'zz-vhd' 10 $vhdValues $vhdExplanation $TraceAfterDelete 8 'vhd'
+
+    $script:phase = 'Create volume: guest'
+    Confirm-VolumeCreate 'zz-guest'
+    $createdGuestTrace = "$TraceAfterDelete,gate:VolumeRemove,info,$volumeRead,volume-create:zz-guest,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-guest')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'guest volume Create'
+    Assert-Calls 10 $createdGuestTrace
+    Assert-NewVolumeRowSelected 'zz-guest' 'guest'
+    Save-DetailsScreenshot 'volume-created'
+
+    $script:phase = 'Create volume: VHD'
+    Confirm-VolumeCreate 'zz-vhd' 4
+    $createdVhdTrace = "$createdGuestTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-vhd,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-vhd')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'VHD volume Create'
+    Assert-Calls 12 $createdVhdTrace
+    Assert-NewVolumeRowSelected 'zz-vhd' 'vhd'
+
+    $script:phase = 'Create volume: a name that was taken meanwhile'
+    Confirm-VolumeCreate 'zz-race'
+    $createdRaceTrace = "$createdVhdTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-race,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Error' (Get-VolumeCreateText 'VolumesCreateFailed') `
+        (Get-VolumeCreateText 'VolumesCreateExistsDetail' @('zz-race')) 'Create of a name that was taken meanwhile'
+    Assert-Calls 14 $createdRaceTrace
+
+    $script:phase = 'Create volume: an unknown result'
+    Confirm-VolumeCreate 'zz-unknown'
+    $createdUnknownTrace = "$createdRaceTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-unknown,gate:Inspect,info,$volumeRead"
+    $unknownMessage = (Get-VolumeCreateText 'VolumesCreateUnknownMissing' @('zz-unknown')) + ' ' +
+        (Get-VolumeCreateText 'OutcomeRefreshed')
+    Assert-VolumeCreateOutcome 'Warning' (Get-VolumeCreateText 'OutcomeUnknownTitle') $unknownMessage `
+        'Create with an unknown result'
+    Assert-Calls 16 $createdUnknownTrace
+
+    $script:phase = 'Create volume: a list that lags behind'
+    Confirm-VolumeCreate 'zz-lag'
+    $createdLagTrace = "$createdUnknownTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-lag,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Warning' (Get-VolumeCreateText 'VolumesCreateNotListedTitle' @('zz-lag')) `
+        (Get-VolumeCreateText 'OutcomeRefreshNeeded') 'Create with a list that lags behind' -OffersRefresh
+    Assert-Calls 18 $createdLagTrace
+    Invoke-Button 'VolumesOutcomeRefresh'
+    $createdLagReadTrace = "$createdLagTrace,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-lag')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after the list caught up'
+    Assert-Calls 19 $createdLagReadTrace
+
+    $script:phase = 'Create volume: a failed refresh'
+    Confirm-VolumeCreate 'zz-refresh-fails'
+    $createdFailedRefreshTrace = "$createdLagReadTrace,gate:VolumeRemove,info,$volumeRead,volume-create:zz-refresh-fails,gate:Inspect,info,volumes-fail"
+    $failedTitle = Get-VolumeCreateText 'OutcomeRefreshFailedTitle' @((Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')))
+    $failedMessage = Get-VolumeCreateText 'OutcomeRefreshNeeded'
+    Assert-VolumeCreateOutcome 'Warning' $failedTitle $failedMessage 'Create with a failed refresh' -OffersRefresh
+    Assert-Calls 20 $createdFailedRefreshTrace
+    Save-DetailsScreenshot 'volume-create-refresh-failed'
+    Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' $failedTitle $failedMessage 'Create with a failed refresh'
+    Invoke-Button 'VolumesOutcomeRefresh'
+    $createdRecoveredTrace = "$createdFailedRefreshTrace,gate:Inspect,info,$volumeRead"
+    Assert-VolumeCreateOutcome 'Success' (Get-VolumeCreateText 'VolumesCreateSucceeded' @('zz-refresh-fails')) `
+        (Get-VolumeCreateText 'OutcomeRefreshed') 'Create after Refresh inventory'
+    Assert-Calls 21 $createdRecoveredTrace
+    Write-Host 'PASS: Create volume made a guest and a VHD volume, refused a taken name, called an unknown result unknown, said when the list lagged or failed, and dispatched each command once.'
 }
