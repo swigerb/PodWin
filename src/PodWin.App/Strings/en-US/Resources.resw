@@ -67,7 +67,7 @@
   <data name="SessionLaunchObserving" xml:space="preserve"><value>Reading the state of the confirmed session. This can start its VM.</value></data>
   <data name="SessionLaunchTerminating" xml:space="preserve"><value>Terminating the confirmed session. Its state is unknown until the request finishes.</value></data>
   <data name="SessionLaunchOutcomeUnknown" xml:space="preserve"><value>PodWin could not confirm the outcome. The session state is unknown.</value></data>
-  <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. If a session is held, choose Check state to read it again with your confirmation. Otherwise restart PodWin and choose Reconnect to inspect the retained session before trying again.</value></data>
+  <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve"><value>PodWin does not assume the session is running or stopped. If PodWin holds the session, choose Check state to read it again with your confirmation. Otherwise choose Check again. PodWin offers Create session again only after that check finds no session.</value></data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve"><value>WSLc could not make this session's virtual machine available. PodWin could not confirm the session state. Before trying again, check that Virtual Machine Platform is enabled and that Windows has no pending update or restart.</value></data>
   <data name="SessionLaunchCanceled" xml:space="preserve"><value>The action was canceled before it started. PodWin did not change the session.</value></data>
   <data name="SessionLaunchBusy" xml:space="preserve"><value>Another session action is already running.</value></data>
@@ -384,15 +384,15 @@
   <data name="FirstRunStorageRepair" xml:space="preserve"><value>Private session storage needs its access policy repaired.</value></data>
   <data name="FirstRunStorageChecking" xml:space="preserve"><value>Waiting for the storage check.</value></data>
   <data name="FirstRunStorageCheckFailed" xml:space="preserve"><value>PodWin couldn't check private session storage. Check the session again.</value></data>
-  <data name="FirstRunSessionCreate" xml:space="preserve"><value>Choose a name and resources, then review the consent.</value></data>
+  <data name="FirstRunSessionCreate" xml:space="preserve"><value>PodWin will create a private session for your containers, start it, and connect to it. You choose its name and size first.</value></data>
   <data name="FirstRunSessionChecking" xml:space="preserve"><value>Checking for a retained PodWin session...</value></data>
   <data name="FirstRunSessionCheckFailed" xml:space="preserve"><value>PodWin couldn't check for a retained PodWin session.</value></data>
-  <data name="FirstRunSessionRetained" xml:space="preserve"><value>A retained PodWin session is available.</value></data>
+  <data name="FirstRunSessionRetained" xml:space="preserve"><value>PodWin kept your session from last time. It can be reopened.</value></data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking setup. Remove it before creating the session.</value></data>
   <data name="FirstRunSessionUnusable" xml:space="preserve"><value>Retained session data needs manual attention.</value></data>
   <data name="FirstRunSessionWorking" xml:space="preserve"><value>The confirmed session action is in progress.</value></data>
   <data name="FirstRunSessionAwaitingConsent" xml:space="preserve"><value>Waiting for your confirmation.</value></data>
-  <data name="FirstRunSessionStarted" xml:space="preserve"><value>Your PodWin session started. Check its state to continue.</value></data>
+  <data name="FirstRunSessionStarted" xml:space="preserve"><value>PodWin holds your session. Check that it runs, then connect.</value></data>
   <data name="FirstRunSessionRunning" xml:space="preserve"><value>Your PodWin session is running. Connect to manage its containers.</value></data>
   <data name="FirstRunSessionStopped" xml:space="preserve"><value>Your PodWin session stopped. Restart PodWin, then choose Reconnect.</value></data>
   <data name="FirstRunSessionConnected" xml:space="preserve"><value>The PodWin session is ready to connect.</value></data>
@@ -404,9 +404,49 @@
   <data name="FirstRunActionCreate" xml:space="preserve"><value>Create session</value></data>
   <data name="FirstRunActionRemoveEmptyRoot" xml:space="preserve"><value>Remove empty folder</value></data>
   <data name="FirstRunActionReconnect" xml:space="preserve"><value>Reconnect</value></data>
-  <data name="FirstRunActionCheckState" xml:space="preserve"><value>Check state</value></data>
   <data name="FirstRunActionConnect" xml:space="preserve"><value>Connect</value></data>
   <data name="FirstRunActionGuide" xml:space="preserve"><value>Read the guide</value></data>
+  <data name="FirstRunActionCheckAndConnect" xml:space="preserve"><value>Check &amp; connect</value></data>
+  <data name="FirstRunSessionStep1" xml:space="preserve"><value>Step 1 of 3: Starting your PodWin session.</value></data>
+  <data name="FirstRunSessionStep2" xml:space="preserve"><value>Step 2 of 3: Checking that your PodWin session runs.</value></data>
+  <data name="FirstRunSessionStep3" xml:space="preserve"><value>Step 3 of 3: Reading its containers, images, and volumes.</value></data>
+  <data name="FirstRunSessionVerifyFailed" xml:space="preserve"><value>Step 2 of 3 failed: PodWin couldn't confirm that the session runs. PodWin keeps the session.</value></data>
+  <data name="FirstRunSessionReadFailed" xml:space="preserve"><value>Step 3 of 3 failed: PodWin couldn't read the session. It runs, and PodWin keeps it.</value></data>
+  <data name="FirstRunSessionResultUnknown" xml:space="preserve"><value>PodWin can't tell whether a session was created. Check again before you do anything else.</value></data>
+  <data name="SessionNameInUse" xml:space="preserve"><value>The session {0} is still running, because another program has it open. Close that program, then connect again.</value><comment>{0} is the exact name of the PodWin session. WSLc refused a second session with that name.</comment></data>
+  <data name="SessionLaunchCheckConnectTitle" xml:space="preserve"><value>Check &amp; connect {0} (ID {1})?</value></data>
+  <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
+1. check that the exact PodWin session is running, which can start its VM;
+2. read its container, image, and volume inventory.
+This uses CPU and memory on this PC. The default and external sessions are not used. If a step fails, PodWin stops the sequence and reports the failure.</value></data>
+  <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve"><value>Check &amp; connect</value></data>
+  <data name="SessionSwitchActionText" xml:space="preserve"><value>Switch to PodWin session</value></data>
+  <data name="SessionSwitchActionName" xml:space="preserve"><value>Switch to PodWin session</value></data>
+  <data name="SessionSwitchButton.Content" xml:space="preserve"><value>Switch to PodWin session</value></data>
+  <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve"><value>Switch to PodWin session</value></data>
+  <data name="SessionSwitchOpenControlsText" xml:space="preserve"><value>Open session controls</value></data>
+  <data name="SessionSwitchOpenControlsName" xml:space="preserve"><value>Open session controls in the title bar</value></data>
+  <data name="SessionSwitchImagesBar" xml:space="preserve"><value>This connection is read-only. Pull, Load, and Run need the PodWin session.</value></data>
+  <data name="SessionSwitchTitle" xml:space="preserve"><value>Switch to the PodWin session?</value></data>
+  <data name="SessionSwitchConfirm" xml:space="preserve"><value>Switch</value></data>
+  <data name="SessionSwitchLead" xml:space="preserve"><value>PodWin will close its connection to {0}, then connect to the PodWin session. {0} keeps running with its containers. PodWin does not stop or change it. You stay connected to {0} until the PodWin session runs.</value></data>
+  <data name="SessionSwitchCheckExplanation" xml:space="preserve"><value>PodWin holds the PodWin session, but nothing has proven that it runs. PodWin will, in order:
+1. check that the exact PodWin session is running, which can start its VM and use CPU and memory;
+2. read its container, image, and volume inventory.
+If a step fails, PodWin stops the sequence and you stay connected.</value></data>
+  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve"><value>The PodWin session is already running. PodWin will read its container, image, and volume inventory, which uses some CPU and memory.</value></data>
+  <data name="SessionSwitchFieldConnection" xml:space="preserve"><value>Connection that closes</value></data>
+  <data name="SessionSwitchFieldConnectionId" xml:space="preserve"><value>Connection ID</value></data>
+  <data name="SessionSwitchFieldPodWinSession" xml:space="preserve"><value>PodWin session</value></data>
+  <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve"><value>PodWin session ID</value></data>
+  <data name="SessionSwitchFailedTitle" xml:space="preserve"><value>Couldn't switch to the PodWin session</value></data>
+  <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve"><value>{0} You are still connected to {1}.</value><comment>{0} says what failed and ends with a period. {1} is the name of the connection that stayed open.</comment></data>
+  <data name="SessionSwitchClosedTitle" xml:space="preserve"><value>Connection to {0} closed</value></data>
+  <data name="SessionSwitchClosedMessage" xml:space="preserve"><value>PodWin closed its connection to {0}, then couldn't connect to the PodWin session. {0} was not stopped and keeps running. {1} Choose Connect to try the PodWin session again.</value><comment>{1} says what failed and ends with a period.</comment></data>
+  <data name="SessionSwitchConnectAction.Content" xml:space="preserve"><value>Connect</value></data>
+  <data name="SessionSwitchConnectAction.AutomationProperties.Name" xml:space="preserve"><value>Connect to the PodWin session</value></data>
+  <data name="SessionPickerPodWinItem" xml:space="preserve"><value>PodWin session ({0})</value><comment>The picker entry for the PodWin session while it is the connection. {0} is its exact name.</comment></data>
+  <data name="SessionFlyoutGuidanceExternalCheck" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. PodWin must check for it first. Disconnect, then choose Check again.</value></data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve"><value>Command palette</value></data>
   <data name="CommandPaletteDialog.PrimaryButtonText" xml:space="preserve"><value>Open</value></data>
   <data name="CommandPaletteDialog.CloseButtonText" xml:space="preserve"><value>Close</value></data>
@@ -612,10 +652,10 @@
   <data name="SessionCapabilityExternal" xml:space="preserve"><value>External · Read-only</value></data>
   <data name="SessionCapabilityOwned" xml:space="preserve"><value>PodWin-owned</value></data>
   <data name="SessionCapabilityBadgeName" xml:space="preserve"><value>{0}. {1}</value></data>
-  <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. Disconnect, then choose Create session.</value></data>
-  <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. Disconnect, then choose Reconnect.</value></data>
-  <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve"><value>Networks and image pull need a PodWin-owned session. PodWin can't reuse its retained session. Disconnect to see how to fix it.</value></data>
-  <data name="SessionFlyoutGuidanceOwned" xml:space="preserve"><value>Networks need Check state to confirm the PodWin session is running. Image pull also needs a connection to it: pick it in the list, then choose Switch session.</value></data>
+  <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. PodWin will create it when you switch.</value></data>
+  <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. PodWin will reopen it when you switch.</value></data>
+  <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. PodWin can't reuse its retained session. Disconnect to see how to fix it.</value></data>
+  <data name="SessionFlyoutGuidanceOwned" xml:space="preserve"><value>Pull, Load, Run, and Networks need the PodWin session. Switch to it. This connection keeps running.</value></data>
   <data name="ShellDisconnectButton.Content" xml:space="preserve"><value>Disconnect</value></data>
   <data name="ShellDisconnectButton.AutomationProperties.Name" xml:space="preserve"><value>Disconnect from the session</value></data>
   <data name="ShellDisconnectButton.AutomationProperties.HelpText" xml:space="preserve"><value>Clears PodWin's connection only. Nothing is read, stopped, or changed in the session.</value></data>
@@ -1795,7 +1835,7 @@ Metadata:
   <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
   <data name="ImagePullSignpost.Text" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin-owned session. Nothing downloads until you confirm.</value></data>
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve"><value>Pull unavailable</value><comment>Visible title of the unavailable image-pull warning.</comment></data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve"><value>Pulling needs a confirmed, running PodWin-owned environment. Connecting to an external session does not grant ownership.</value></data>
+  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve"><value>Pull needs the PodWin session, and this connection is read-only. Switch to the PodWin session to pull an image.</value></data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
@@ -1803,7 +1843,7 @@ Metadata:
   <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
   <data name="ImagePullCancel.AccessKey" xml:space="preserve"><value>X</value></data>
   <data name="ImagePullBusy.AutomationProperties.Name" xml:space="preserve"><value>Image pull in progress</value></data>
-  <data name="ImagePullUnavailable" xml:space="preserve"><value>Pull requires a confirmed running PodWin-owned environment. Pulling stays disabled until a consented Check state confirms it. Connecting to an external session does not grant ownership. Pull will never create or start an environment.</value></data>
+  <data name="ImagePullUnavailable" xml:space="preserve"><value>Pull needs the PodWin session, connected and running. Pull never creates or starts a session. Use Switch to PodWin session to connect to it.</value></data>
   <data name="ImagePullOptionsNote" xml:space="preserve"><value>Pull requires a confirmed PodWin-owned session.</value></data>
   <data name="ImagePullConfirmationTitle" xml:space="preserve"><value>Pull this image?</value></data>
   <data name="ImagePullConfirmButton" xml:space="preserve"><value>Pull image</value></data>
@@ -2017,8 +2057,8 @@ Metadata:
   <data name="ImagesEmptySubtitleNoMatches" xml:space="preserve"><value>Change or clear the filters.</value></data>
   <data name="NetworksEmptyTitleNotConnected" xml:space="preserve"><value>Connect a WSLc session</value></data>
   <data name="NetworksEmptySubtitleNotConnected" xml:space="preserve"><value>An owned, running session is required to read networks.</value></data>
-  <data name="NetworksEmptyTitleExternalSession" xml:space="preserve"><value>Owned session required</value></data>
-  <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve"><value>Network reads need a running PodWin-owned session. In session controls, disconnect, then create or reconnect the PodWin session and check its state.</value></data>
+  <data name="NetworksEmptyTitleExternalSession" xml:space="preserve"><value>PodWin session required</value></data>
+  <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve"><value>Network reads need the PodWin session. This connection keeps running when you switch to it.</value></data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve"><value>Networks not read yet</value></data>
   <data name="NetworksEmptySubtitleNotRead" xml:space="preserve"><value>Select Read networks to review and confirm a read.</value></data>
   <data name="NetworksEmptyTitleConfirming" xml:space="preserve"><value>Reading networks</value></data>
@@ -2038,17 +2078,13 @@ Metadata:
   <data name="AgentSandboxesEmptySubtitleDisabled" xml:space="preserve"><value>Enable MCP for this launch above, then connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesEmptySubtitleServing" xml:space="preserve"><value>Copy a configuration above to connect a local MCP client. Sandboxes it creates appear here.</value></data>
   <data name="AgentSandboxesMcpSetupGuideLink" xml:space="preserve"><value>MCP setup guide</value></data>
-  <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin-owned session</value></data>
-  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve"><value>Requires a running PodWin-owned session</value></data>
+  <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve"><value>Pull an image into the PodWin session</value></data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve"><value>MCP on</value></data>
   <data name="AgentSandboxesMcpBadgeOff" xml:space="preserve"><value>MCP off</value></data>
   <data name="AgentSandboxesMcpBadgeUnavailable" xml:space="preserve"><value>MCP unavailable</value></data>
   <data name="NetworksOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
   <data name="NetworksOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
   <data name="NetworksOpenSessionControlsActionText" xml:space="preserve"><value>Open session controls</value></data>
-  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve"><value>Open session controls</value></data>
-  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve"><value>Open session controls in the title bar</value></data>
-  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve"><value>Open the session controls in the title bar</value></data>
   <!-- AUD-02 (Track 2) -->
   <data name="CommandPaletteShortcutComma" xml:space="preserve"><value>Ctrl+,</value></data>
   <data name="SessionStatusRetainedUnusableCompact" xml:space="preserve"><value>Session data needs attention</value></data>

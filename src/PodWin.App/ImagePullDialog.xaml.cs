@@ -9,14 +9,20 @@ namespace PodWin.App;
 // for the separate, safe-default consent dialog, which stays the only place a pull is authorized.
 public sealed partial class ImagePullDialog : ContentDialog, IAsyncDisposable
 {
-    public ImagePullDialog(ImagePullViewModel viewModel)
+    public ImagePullDialog(ImagePullViewModel viewModel, SessionSwitchViewModel sessionSwitch)
     {
         ViewModel = viewModel;
+        SessionSwitch = sessionSwitch;
         InitializeComponent();
         Bindings.Update();
     }
 
     public ImagePullViewModel ViewModel { get; }
+
+    // The unavailable bar offers the same switch as the Images page, so the dialog never says anything else about it.
+    public SessionSwitchViewModel SessionSwitch { get; }
+
+    // The person chose the action of the unavailable bar. The page decides between the switch and the session controls.
     public bool OpenSessionControlsRequested { get; private set; }
 
     // True only when the user chose Review pull with a reference that passed the same validation the

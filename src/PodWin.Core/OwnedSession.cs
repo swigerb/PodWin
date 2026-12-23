@@ -78,11 +78,14 @@ public interface IContainerRunOwner
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken);
 }
 
-public sealed class SessionOwnerException(string operation, Exception innerException)
+public sealed class SessionOwnerException(string operation, Exception innerException, bool startingSession = false)
     : IOException($"SDK session operation '{operation}' failed; the outcome is unknown.", innerException)
 {
     public string Operation { get; } = operation;
     public int NativeHResult { get; } = innerException.HResult;
+
+    /// <summary>True only when the failed call was the one that starts the session.</summary>
+    public bool StartingSession { get; } = startingSession;
 }
 
 /// <summary>
@@ -197,7 +200,7 @@ public sealed class OwnedSessionService(
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 try { owner.Start(); }
-                catch (Exception ex) { throw new SessionOwnerException("start", ex); }
+                catch (Exception ex) { throw new SessionOwnerException("start", ex, startingSession: true); }
             }, CancellationToken.None).ConfigureAwait(false);
             try
             {
@@ -278,7 +281,7 @@ public sealed class OwnedSessionService(
                 await Task.Run(() =>
                 {
                     try { owner.Start(); }
-                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex); }
+                    catch (Exception ex) { throw new SessionOwnerException("reconnect", ex, startingSession: true); }
                 }, CancellationToken.None).ConfigureAwait(false);
                 try
                 {

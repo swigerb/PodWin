@@ -7,5 +7,6 @@ public enum EmptyStateActionKind
     Connect,
     Read,
     OpenSessionControls,
-    ClearFilters
+    ClearFilters,
+    SwitchToPodWinSession
 }

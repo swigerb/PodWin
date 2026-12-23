@@ -23,6 +23,9 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Action DisconnectSession { get; init; } = null!;
     internal Action ConnectOrOpenSession { get; init; } = null!;
     internal Action OpenSessionControls { get; init; } = null!;
+    // Every entry point of Switch to PodWin session calls this one command; it runs the review itself.
+    internal Action SwitchToPodWinSession { get; init; } = null!;
+    internal SessionSwitchViewModel SessionSwitch { get; init; } = null!;
     internal Action<ContainerSummary> ShowContainer { get; init; } = null!;
     internal Func<ImageSummary, CancellationToken, Task<ImageInspect>> InspectImageAsync { get; init; } = null!;
     internal Func<ImageListItem, ImageTagViewModel> CreateImageTagViewModel { get; init; } = null!;

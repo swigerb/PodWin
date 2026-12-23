@@ -1879,7 +1879,7 @@ public sealed class LocalizationTests
         Assert.Equal("Pull unavailable", resources["ImagePullDialogUnavailable.Title"]);
         Assert.Equal(resources["ImagePullDialogUnavailable.AutomationProperties.Name"],
             resources["ImagePullDialogUnavailable.Title"]);
-        Assert.Contains("disabled", new ImagesViewModel(English).Pull.Status);
+        Assert.Contains("needs the PodWin session", new ImagesViewModel(English).Pull.Status);
         Assert.False(new ImagesViewModel(English).Pull.CanPull);
         Assert.Equal("Refresh inventory", resources["OutcomeRefresh.Content"]);
         Assert.Equal("Pulling…", resources["ImagesPullOpenPullingLabel"]);
@@ -1905,14 +1905,17 @@ public sealed class LocalizationTests
         Assert.Equal(resources["ImagePullSignpost.Text"],
             resources["ImagePullReference.AutomationProperties.HelpText"]);
         var openSession = Assert.Single(dialog.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ImagePullOpenSessionControls");
-        Assert.Equal("ImagePullOpenSessionControls",
-            (string?)openSession.Attribute("AutomationProperties.AutomationId"));
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagePullOpenSessionControls");
+        // The unavailable bar offers the same label and accessible name as every other entry point.
+        Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)openSession.Attribute("Content"));
+        Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
+            (string?)openSession.Attribute("AutomationProperties.Name"));
         Assert.Equal("OpenSessionControls_Click", (string?)openSession.Attribute("Click"));
-        Assert.Equal("Open session controls",
-            resources["ImagePullOpenSessionControls.Content"]);
-        Assert.Equal("Open session controls in the title bar",
-            resources["ImagePullOpenSessionControls.AutomationProperties.Name"]);
+        Assert.Equal("Switch to PodWin session", resources["SessionSwitchActionText"]);
+        Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchActionName"]);
+        Assert.Equal(resources["SessionSwitchActionText"], resources["SessionSwitchButton.Content"]);
+        Assert.Equal(resources["SessionSwitchActionText"],
+            resources["SessionSwitchButton.AutomationProperties.Name"]);
         foreach (var stage in Enum.GetNames<PodWin.Core.ImagePullStage>())
             Assert.False(string.IsNullOrWhiteSpace(resources["ImagePullStage" + stage]));
     }
@@ -2776,6 +2779,8 @@ public sealed class LocalizationTests
             ("ShellDiscoverButton", ["AutomationProperties.HelpText"]),
             ("ShellConnectButton", ["Content", "AutomationProperties.Name"]),
             ("ShellSwitchSessionButton", ["Content", "AutomationProperties.Name", "AccessKey"]),
+            ("SessionSwitchButton", ["Content", "AutomationProperties.Name"]),
+            ("SessionSwitchConnectAction", ["Content", "AutomationProperties.Name"]),
             ("ShellDisconnectButton", ["Content", "AutomationProperties.Name", "AutomationProperties.HelpText", "AccessKey"]),
             ("ShellActionNotices", ["AutomationProperties.Name"]),
             ("ShellSettingsNotice", ["Title"]),
@@ -2813,7 +2818,8 @@ public sealed class LocalizationTests
             "SessionFlyoutScroll", "SessionFlyoutHeading",
             "SessionFlyoutStatusBadge", "SessionCapabilityText", "SessionPickerHeader", "SessionPicker",
             "RuntimeText",
-            "SessionFlyoutGuidance", "RetainedSessionStatusText", "OwnedSessionStatusText",
+            "SessionFlyoutGuidance", "SwitchToPodWinSessionButton", "RetainedSessionStatusText",
+            "OwnedSessionStatusText",
             "OwnedSessionRecoveryText", "ConnectButton", "SwitchSessionButton",
             "ObserveOwnedSessionButton", "DisconnectButton", "CreateOwnedSessionButton", "RemoveEmptySessionRoot",
             "ReconnectOwnedSessionButton", "CheckAgainButton",
@@ -2822,7 +2828,8 @@ public sealed class LocalizationTests
             "NavigateCompose", "NavigateEnvironment", "NavigateAgentSandboxes", "NavigateHelp",
             "PaneFooterContext", "PageTitle", "PageDescription", "ShellActionNotices", "SessionStorageRepairAction",
             "PrerequisiteChecklist", "{x:Bind HelpAutomationId}",
-            "NoticeHelpLink", "SessionStorageUserGuideLink", "RuntimeUnavailableActions",
+            "NoticeHelpLink", "SessionStorageUserGuideLink", "SessionSwitchConnectAction",
+            "RuntimeUnavailableActions",
             "Arm64LearnAboutSupport", "RuntimeUnavailableSettingsLink",
             "RuntimeUnavailableUserGuideLink", "PrerequisiteCheckAgain",
             "RuntimeVersionNotice",
@@ -2892,17 +2899,20 @@ public sealed class LocalizationTests
         Assert.Equal("PodWin-owned", resources["SessionCapabilityOwned"]);
         Assert.Equal("{0}. {1}", resources["SessionCapabilityBadgeName"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Create session.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin will create it when you switch.",
             resources["SessionFlyoutGuidanceExternalCreate"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. Disconnect, then choose Reconnect.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin will reopen it when you switch.",
             resources["SessionFlyoutGuidanceExternalReconnect"]);
         Assert.Equal(
-            "Networks and image pull need a PodWin-owned session. PodWin can't reuse its retained session. Disconnect to see how to fix it.",
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin can't reuse its retained session. Disconnect to see how to fix it.",
             resources["SessionFlyoutGuidanceExternalUnusable"]);
         Assert.Equal(
-            "Networks need Check state to confirm the PodWin session is running. Image pull also needs a connection to it: pick it in the list, then choose Switch session.",
+            "Pull, Load, Run, and Networks need the PodWin session. Switch to it. This connection keeps running.",
             resources["SessionFlyoutGuidanceOwned"]);
+        Assert.Equal(
+            "Pull, Load, Run, and Networks need the PodWin session. PodWin must check for it first. Disconnect, then choose Check again.",
+            resources["SessionFlyoutGuidanceExternalCheck"]);
     }
 
     [Fact]
