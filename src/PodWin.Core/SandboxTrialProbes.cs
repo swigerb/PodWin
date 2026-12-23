@@ -14,8 +14,9 @@ public enum SandboxTrialProbeId
 }
 
 /// <summary>
-/// One fixed command of a sandbox trial: a list of arguments, never a line of text. The program is the first argument. It
-/// runs without a shell. Nothing that a person or an image supplies reaches the list, and only Core can make one.
+/// One fixed command of a sandbox trial: a list of arguments, never a line of text. The program is the first argument. It is
+/// passed on as arguments, so nothing parses it as shell text. Nothing that a person or an image supplies reaches the list, and
+/// only Core can make one.
 /// </summary>
 public sealed class SandboxTrialProbe
 {
