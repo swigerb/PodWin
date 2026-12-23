@@ -180,17 +180,29 @@ public static class SessionConsentText
         strings.GetString("ContainerShellDisconnectConfirm"),
         strings.GetString("ShellDialogCancel"));
 
-    public static ConsentContent UnknownExit(IUiStrings strings, SessionCreationRequest request) => new(
-        strings.GetString("OwnedSessionUnknownExitTitle"),
-        [
-            new(strings.GetString("ConsentFieldSession"), request.Name),
-            new(strings.GetString("ConsentFieldSessionId"), strings.GetString("ConsentValueNotConfirmed")),
-            .. RequestFields(strings, request)
-        ],
-        strings.GetString("OwnedSessionUnknownExitExplanation"),
-        strings.GetString("OwnedSessionExitConfirm"),
-        strings.GetString("OwnedSessionObserveCancel"),
-        ConsentTone.Caution);
+    /// <param name="shells">The shells that are open or opening. The question says what closing PodWin does to them.</param>
+    public static ConsentContent UnknownExit(
+        IUiStrings strings, SessionCreationRequest request, ShellCounts shells = default)
+    {
+        var content = new ConsentContent(
+            strings.GetString("OwnedSessionUnknownExitTitle"),
+            [
+                new(strings.GetString("ConsentFieldSession"), request.Name),
+                new(strings.GetString("ConsentFieldSessionId"), strings.GetString("ConsentValueNotConfirmed")),
+                .. RequestFields(strings, request)
+            ],
+            strings.GetString("OwnedSessionUnknownExitExplanation"),
+            strings.GetString("OwnedSessionExitConfirm"),
+            strings.GetString("OwnedSessionObserveCancel"),
+            ConsentTone.Caution);
+        return shells.IsNone
+            ? content
+            : content with
+            {
+                Explanation = OpenShellText.Append(content.Explanation, OpenShellText.Exit(strings, shells)),
+                CloseButton = strings.GetString("ContainerShellExitKeepOpen")
+            };
+    }
 
     public static ConsentContent RepairStorage(
         IUiStrings strings, string path, string userName) => new(
