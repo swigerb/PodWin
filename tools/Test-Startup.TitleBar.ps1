@@ -27,6 +27,7 @@ function Measure-TitleContrast([string] $Label) {
     $outer = $window.Current.BoundingRectangle
     $titleElement = Wait-ForUi { By-Id 'PART_TitleText' } "$Label title text"
     $title = $titleElement.Current.BoundingRectangle
+    Assert-MeasurableBounds $title "$Label title text"
     $left = [int]($title.Left - $outer.Left)
     $top = [int]($title.Top - $outer.Top)
     $right = [int]($title.Right - $outer.Left)
@@ -229,6 +230,7 @@ function Assert-CaptionGlyph([string] $Theme) {
     $outer = $window.Current.BoundingRectangle
     $minimize = Wait-ForUi { By-Id 'Minimize' } "$Theme Minimize caption button"
     $rect = $minimize.Current.BoundingRectangle
+    Assert-MeasurableBounds $rect "$Theme Minimize caption button"
     $left = [int]($rect.Left - $outer.Left)
     $top = [int]($rect.Top - $outer.Top)
     $right = [int]($rect.Right - $outer.Left)

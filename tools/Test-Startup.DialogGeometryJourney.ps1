@@ -284,7 +284,7 @@ function Assert-DialogGeometryJourney {
                 throw 'The selected user guide item did not retain focus for 500 milliseconds.'
             }
 
-            $guideFirstText = Read-ElementText $guideText
+            $guideFirstText = (Read-ElementText $guideText) -join ''
             Send-Chord ([uint16[]] @()) ([uint16] 0x09)
             Assert-FocusedId 'UserGuideText' "$theme user guide text after Tab (open $guideAttempt)"
             Send-Chord @([uint16] 0x10) ([uint16] 0x09)
@@ -311,8 +311,7 @@ function Assert-DialogGeometryJourney {
                     if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
-                        $text.StartsWith('• Platform: Direct installs require Windows 11 22H2',
-                            [StringComparison]::Ordinal)) { $focused }
+                        -not [string]::IsNullOrWhiteSpace($text) -and $text -cne $guideFirstText) { $focused }
                 }
                 catch {
                     if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
@@ -327,7 +326,7 @@ function Assert-DialogGeometryJourney {
                 try {
                     $guideBody = By-Id 'UserGuideText'
                     if ($guideBody) {
-                        $text = Read-ElementText $guideBody
+                        $text = (Read-ElementText $guideBody) -join ''
                         if (-not [string]::IsNullOrWhiteSpace($text)) { $text }
                     }
                 }

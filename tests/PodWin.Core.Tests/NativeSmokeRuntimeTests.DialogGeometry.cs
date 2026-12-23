@@ -388,15 +388,14 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$guideBody = By-Id 'UserGuideText'", geometry, StringComparison.Ordinal);
         Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
             geometry, StringComparison.Ordinal);
-        Assert.Contains(
-            "$text.StartsWith('• Platform: Direct installs require Windows 11 22H2'",
+        // The check compares sections, so rewriting the guide can't break it.
+        Assert.Contains("-not [string]::IsNullOrWhiteSpace($text) -and $text -cne $guideFirstText",
             geometry, StringComparison.Ordinal);
-        Assert.Contains("[StringComparison]::Ordinal)", geometry, StringComparison.Ordinal);
         Assert.Contains(
             "$guideSecondText = Wait-ForUi {",
             geometry, StringComparison.Ordinal);
         Assert.Contains(
-            "$text = Read-ElementText $guideBody", geometry, StringComparison.Ordinal);
+            "$text = (Read-ElementText $guideBody) -join ''", geometry, StringComparison.Ordinal);
         Assert.Contains(
             "\"$theme Getting started user guide text\"",
             geometry, StringComparison.Ordinal);

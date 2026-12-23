@@ -247,6 +247,14 @@ public static double[] GlyphStats(System.IntPtr window, int width, int height, i
 '@
 }
 
+# UI Automation reports an off-screen element as an empty, infinite rectangle, which overflows as a pixel position.
+function Assert-MeasurableBounds([System.Windows.Rect] $Rect, [string] $Label) {
+    if (-not $Rect.IsEmpty -and $Rect.Width -gt 0 -and $Rect.Height -gt 0) { return }
+    $safeLabel = $Label -replace '[\r\n;]', ' '
+    [Console]::Error.WriteLine("MeasurableBoundsFailed; Label=$safeLabel; Bounds=$Rect")
+    throw "$safeLabel is off screen, so there is nothing to measure."
+}
+
 function Assert-UserGuideHighContrastForeground(
     [System.Windows.Automation.AutomationElement] $Element, [string] $Label,
     [double] $StartRatio, [double] $EndRatio, [string] $ExpectedSystemColor) {
@@ -254,6 +262,7 @@ function Assert-UserGuideHighContrastForeground(
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $rect = $Element.Current.BoundingRectangle
+    Assert-MeasurableBounds $rect "User guide $Label"
     $left = [int][Math]::Floor($rect.Left - $outer.Left + $rect.Width * $StartRatio)
     $right = [int][Math]::Ceiling($rect.Left - $outer.Left + $rect.Width * $EndRatio)
     $top = [int][Math]::Floor($rect.Top - $outer.Top)
@@ -280,6 +289,7 @@ function Assert-UserGuideHighContrastForeground(
 
 function Measure-DialogBackground($LeafRect, [string] $Theme, [string] $Label) {
     # Dialog padding strip left of the leftmost content element: no content or scroll bar lives there, so it is background only.
+    Assert-MeasurableBounds $LeafRect "$Label [$Theme] content"
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $scale = (Get-NativeScale).Rasterization
@@ -341,6 +351,7 @@ function Measure-DialogButtonFill([System.Windows.Automation.AutomationElement] 
     Initialize-DialogCapture
     $outer = $window.Current.BoundingRectangle
     $buttonRect = $Button.Current.BoundingRectangle
+    Assert-MeasurableBounds $buttonRect "$Label [$Theme] button"
     $left = [int][Math]::Floor($buttonRect.Left - $outer.Left)
     $top = [int][Math]::Floor($buttonRect.Top - $outer.Top)
     $right = [int][Math]::Ceiling($buttonRect.Right - $outer.Left)
