@@ -192,8 +192,10 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     [ObservableProperty]
     public partial string CaptionToolTip { get; private set; } = "";
     public string KillName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxKillName"), Id);
-    public string KillHelp => parent.Strings.GetString(
-        StateTone == ContainerStateTone.Attention ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp");
+    // The tag is the one visible sentence about what Kill Switch does; the help text repeats it so that it is read with the action.
+    public string KillTag => parent.Strings.GetString("AgentSandboxKillTag");
+    public string KillHelp => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString(
+        StateTone == ContainerStateTone.Attention ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), KillTag);
     public string KillProgressName => parent.Strings.GetString("AgentSandboxKillProgressName");
     public string IdName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxIdName"), IdText);
     public string ContainerIdName =>

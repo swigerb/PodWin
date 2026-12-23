@@ -17,7 +17,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel(WslcClient client, ILogger<MainViewModel> logger, IUiStrings strings,
         IRuntimePrerequisites prerequisites, INetworkReader? networkReader = null,
-        NativeRuntimeObserver? nativeRuntimeObserver = null, Func<int?>? readWindowsBuild = null)
+        NativeRuntimeObserver? nativeRuntimeObserver = null, Func<int?>? readWindowsBuild = null,
+        ImagePickerServices? imagePicker = null)
     {
         this.nativeRuntimeObserver = nativeRuntimeObserver;
         this.readWindowsBuild = readWindowsBuild;
@@ -27,7 +28,7 @@ public sealed partial class MainViewModel : ObservableObject
         this.strings = strings;
         Discovery = DiscoveryNotice.Initial(strings);
         Containers = new ContainersViewModel(strings);
-        Images = new ImagesViewModel(strings, Containers);
+        Images = new ImagesViewModel(strings, Containers, picker: imagePicker);
         Compose = new ComposeViewModel(strings);
         Networks = new NetworksViewModel(strings, networkReader,
             () => Containers.InventoryState != ContainerInventoryState.Unknown);
@@ -75,6 +76,17 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string RuntimeVersionNoticeMessage { get; private set; } = "";
 
     public void SetDiscoveryNotice(DiscoveryNotice notice) => Discovery = notice;
+
+    /// <summary>
+    /// The page whose own lines already say the list read that the footer reports, or null when the footer is the only
+    /// voice for it.
+    /// </summary>
+    public IPageVoices? PageThatSpeaksForFooter(NavigationDestination current) => current switch
+    {
+        NavigationDestination.Containers => Containers,
+        NavigationDestination.Images => Images,
+        _ => null
+    };
 
     [RelayCommand(FlowExceptionsToTaskScheduler = true)]
     private async Task DiscoverAsync(CancellationToken cancellationToken)

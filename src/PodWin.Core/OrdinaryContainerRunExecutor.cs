@@ -27,7 +27,13 @@ public enum OrdinaryContainerRunFailure
     NameConflict,
     PortConflict,
     SessionLost,
-    Unclassified
+    Unclassified,
+    /// <summary>A Windows folder that the review showed was not safe to share right before the run, so nothing was created.</summary>
+    MountRefused,
+    /// <summary>The private file for the environment values could not be made, so nothing was created.</summary>
+    PrivateFileUnavailable,
+    /// <summary>A host port that the review showed is now in use, or Windows doesn't let PodWin use it, so nothing was created.</summary>
+    PortRefused
 }
 
 public sealed record OrdinaryContainerRunResult(
@@ -64,11 +70,59 @@ public interface IOrdinaryRunNativeContainer : IDisposable
 
 public sealed record OrdinaryNativeImage(string Name, string Sha256Hex);
 
+/// <summary>
+/// The reviewed create request, in the terms of a route. <see cref="Port"/> is the first of <see cref="Ports"/>.
+/// Equality compares every list element by element, because the plan and the spec hold different arrays.
+/// </summary>
 public sealed record OrdinaryNativeCreateSpec(
     string ImageName,
     string Name,
     ImmutableArray<string> Command,
-    OrdinaryRunPort? Port);
+    ImmutableArray<OrdinaryRunPort> Ports)
+{
+    public OrdinaryNativeCreateSpec(string imageName, string name, ImmutableArray<string> command, OrdinaryRunPort? port)
+        : this(imageName, name, command, port is null ? ImmutableArray<OrdinaryRunPort>.Empty : [port])
+    {
+    }
+
+    public OrdinaryRunPort? Port => Ports.IsDefaultOrEmpty ? null : Ports[0];
+    public OrdinaryRunRoute Route { get; init; }
+    public string WorkingDirectory { get; init; } = "";
+    public ImmutableArray<OrdinaryRunEnvironmentValue> Environment { get; init; } = [];
+    public ImmutableArray<OrdinaryRunMount> Mounts { get; init; } = [];
+    public OrdinaryRestartPolicy Restart { get; init; }
+
+    public bool Equals(OrdinaryNativeCreateSpec? other) =>
+        other is not null &&
+        string.Equals(ImageName, other.ImageName, StringComparison.Ordinal) &&
+        string.Equals(Name, other.Name, StringComparison.Ordinal) &&
+        Command.AsSpan().SequenceEqual(other.Command.AsSpan()) &&
+        Ports.AsSpan().SequenceEqual(other.Ports.AsSpan()) &&
+        Route == other.Route &&
+        string.Equals(WorkingDirectory, other.WorkingDirectory, StringComparison.Ordinal) &&
+        Environment.AsSpan().SequenceEqual(other.Environment.AsSpan()) &&
+        Mounts.AsSpan().SequenceEqual(other.Mounts.AsSpan()) &&
+        Restart == other.Restart;
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(ImageName, StringComparer.Ordinal);
+        hash.Add(Name, StringComparer.Ordinal);
+        foreach (var argument in Command)
+            hash.Add(argument, StringComparer.Ordinal);
+        foreach (var port in Ports)
+            hash.Add(port);
+        hash.Add(Route);
+        hash.Add(WorkingDirectory, StringComparer.Ordinal);
+        foreach (var variable in Environment)
+            hash.Add(variable);
+        foreach (var mount in Mounts)
+            hash.Add(mount);
+        hash.Add(Restart);
+        return hash.ToHashCode();
+    }
+}
 
 public enum OrdinaryNativeState
 {
@@ -102,7 +156,9 @@ public static class OrdinaryContainerRunExecutor
         OrdinaryRunQualification qualification,
         Func<IOrdinaryRunNativeSession> nativeFactory,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IRunFolderChecker? folders = null,
+        IHostPortReader? ports = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(nativeFactory);
@@ -147,8 +203,24 @@ public static class OrdinaryContainerRunExecutor
         if (cancellationToken.IsCancellationRequested)
             return Result(OrdinaryContainerRunOutcome.NotStarted);
 
+        // A folder can change after the review, so each one is looked at again right before the container is created.
+        if (!FoldersAreStillSafe(plan, folders))
+            return Result(OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.MountRefused);
+
+        // A port can be taken after the review too, by a program or by a reservation of Windows. Each one is asked about again
+        // the same way, and a port that is now in use or reserved is not published.
+        if (!PortsAreStillFree(plan, ports))
+            return Result(OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.PortRefused);
+
         var spec = new OrdinaryNativeCreateSpec(
-            plan.ImageReference, plan.Name, plan.Command, plan.Port);
+            plan.ImageReference, plan.Name, plan.Command, plan.Ports)
+        {
+            Route = plan.Route,
+            WorkingDirectory = plan.WorkingDirectory,
+            Environment = plan.Environment,
+            Mounts = plan.Mounts,
+            Restart = plan.Restart
+        };
         IOrdinaryRunNativeContainer container;
         try
         {
@@ -257,6 +329,47 @@ public static class OrdinaryContainerRunExecutor
                             OrdinaryContainerRunFailure.Unclassified,
                             containerId);
             }
+        }
+    }
+
+    // A folder can change after the review, so each one is asked about again, the same way as in the review. It must still be
+    // fine, and Windows must still give the path that the review showed. A folder that is not there, went through a link, or now
+    // is somewhere else is not shared.
+    private static bool FoldersAreStillSafe(OrdinaryContainerRunPlan plan, IRunFolderChecker? folders)
+    {
+        var shared = plan.Mounts.Where(mount => mount.Kind == OrdinaryRunMountKind.WindowsFolder).ToArray();
+        if (shared.Length == 0)
+            return true;
+        if (folders is null)
+            return false;
+
+        try
+        {
+            return shared.All(mount =>
+                folders.Check(mount.Source) is { IsShareable: true, RealPath: { } real } &&
+                string.Equals(real, mount.Source, StringComparison.Ordinal));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return false;
+        }
+    }
+
+    // Only a port that is known to be in use or reserved stops the Run. A port that can't be checked now was not known to be
+    // taken when it was reviewed either, and the create reports a conflict if there is one.
+    private static bool PortsAreStillFree(OrdinaryContainerRunPlan plan, IHostPortReader? reader)
+    {
+        if (plan.Ports.IsEmpty || reader is null)
+            return true;
+
+        try
+        {
+            var snapshot = reader.Read();
+            return plan.Ports.All(port => snapshot.StateOf(port.HostPort) is not (HostPortState.InUse or HostPortState.Reserved));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return true;
         }
     }
 

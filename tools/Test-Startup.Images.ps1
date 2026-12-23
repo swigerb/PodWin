@@ -1,5 +1,14 @@
 ﻿function Open-ImagePullDialog([string]$reference) {
     Invoke-Button 'ImagesPullOpenButton'
+    # The dialog opens on Safe starters. These journeys type their synthetic reference, so they choose Type a reference first.
+    $directName = Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceDirect')
+    $source = Wait-ForUi {
+        $element = By-Id 'ImagePullSource'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'the From choice in the Pull image dialog'
+    $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name $directName } 'the Type a reference choice in From').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box
@@ -591,6 +600,22 @@ function Assert-ImagePullJourney {
     $script:phase = 'owned image pull cancellation'
     Set-DialogAppearance 'Dark'
     Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'
+    # The failed pull result stayed open while Images was away. A page that comes back lays itself out before its result bar
+    # has loaded, and the bar tells the page that it can be measured when it loads. Without that, the controls keep only the
+    # usual split and the result is cut off. So the result is checked as it was before the trip: in view as the room allows,
+    # with the split that gave it that room.
+    $afterTheTrip = 'failed pull (after Settings)'
+    $framingBack = Get-OutcomeFramingNow $failedPullFraming
+    if ($framingBack -ne 'Legacy') {
+        Assert-OutcomeFraming $framingBack 'ImagesOutcome' $operationFailedTitle $failedNotice $afterTheTrip $failedPullFraming $true
+    }
+    elseif (-not $PseudoLocale) {
+        Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' $afterTheTrip $failedNotice
+    }
+    if ($failedPullNeededRoom -and -not (Assert-ImagesSplitGivesTheResultRoom $afterTheTrip)) {
+        [Console]::Error.WriteLine("ImagesResultLostItsRoom; Label=$afterTheTrip")
+        throw "The $afterTheTrip result lost the room that it had before the trip."
+    }
     $darkAccentFill = Measure-CommandPaletteAccentFill 'Dark'
     $null = Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'
     Invoke-Button 'ImagePullStart'

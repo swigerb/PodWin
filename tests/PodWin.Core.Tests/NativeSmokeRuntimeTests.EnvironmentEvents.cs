@@ -59,7 +59,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("x:Name=\"EventList\"", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Uid=\"SessionEventsList\"", xaml, StringComparison.Ordinal);
         Assert.Contains("IsTabStop=\"True\"", xaml, StringComparison.Ordinal);
-        Assert.Contains("AutomationProperties.LiveSetting=\"Polite\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("controls:LiveText.Announces=\"Polite\"", xaml, StringComparison.Ordinal);
         Assert.Contains("Opened=\"Dialog_Opened\"", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("Task.Delay", File.ReadAllText(
             RepoFile("src", "PodWin.App", "SessionEventsDialog.xaml.cs")),

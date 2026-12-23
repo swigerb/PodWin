@@ -70,9 +70,9 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable");
         Assert.Contains(actions.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpDisable");
+        Assert.DoesNotContain(actions.Descendants(), element =>
+            ((string?)element.Attribute("AutomationProperties.AutomationId") ?? "").StartsWith("AgentMcpCopy", StringComparison.Ordinal));
         Assert.DoesNotContain(page.Descendants(ui + "InfoBar"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesScopeInfo");
         var qualifier = Assert.Single(page.Descendants(), element =>
@@ -203,12 +203,10 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal(
             "{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}",
             (string?)endpoint.Attribute("ToolTipService.ToolTip"));
-        Assert.Contains(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        var rawToggle = Assert.Single(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpRawConfiguration");
-        Assert.Equal("{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}",
-            (string?)rawToggle.Attribute("IsOn"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpClientConfiguration");
     }
@@ -314,9 +312,17 @@ public sealed class AgentSandboxesPageSourceContractTests
         var cancel = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("Command") == "{x:Bind CancelCommand}");
         Assert.Equal("{x:Bind IsCancelable, Mode=OneWay}", (string?)cancel.Attribute("Visibility"));
-        Assert.Contains(page.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText" &&
-            (string?)element.Attribute("AutomationProperties.LiveSetting") == "Polite");
+        // The notice is the InfoBar's own message, so it is read when the bar opens. The bar says nothing until its
+        // automation peer exists, so the page prepares the bar when it is built, as it does for the action result.
+        var notice = Assert.Single(page.Descendants(ui + "InfoBar"), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNotice");
+        Assert.Equal("{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}", (string?)notice.Attribute("Message"));
+        Assert.Null(notice.Attribute("Title"));
+        Assert.DoesNotContain(page.Descendants(), element =>
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesRetainedNoticeText");
+        var pageCode = SourceTree.ReadCode(@"src\PodWin.App\AgentSandboxesPage.xaml.cs");
+        Assert.Contains("InfoBarVoice.Prepare(RetainedNotice)", pageCode, StringComparison.Ordinal);
+        Assert.Contains("InfoBarVoice.Prepare(AgentSandboxesLastAction)", pageCode, StringComparison.Ordinal);
         var copyPath = Assert.Single(page.Descendants(ui + "Button"), element =>
             (string?)element.Attribute("Click") == "CopyRetainedPath_Click");
         Assert.Equal("{x:Bind presentation:RetainedSandboxStorageItemViewModel.CopyPathAutomationId(Id)}",

@@ -22,6 +22,171 @@ internal static class HarnessSource
 
     internal static string ReadOutput(string entryPath) => Expand(entryPath);
 
+    /// <summary>The built harness without its comments. See <see cref="StripComments"/>.</summary>
+    internal static string ReadOutputCode() => StripComments(ReadOutput());
+
+    /// <summary>
+    /// The script without its comments, for the tests that look for what the harness does: a call that is commented out
+    /// with <c>#</c> does nothing, so it must not be found. Every comment character becomes a space and every line break
+    /// stays, so offsets and lines are what they were. Strings and here-strings are kept whole, because a <c>#</c> inside
+    /// them is text, as in <c>'#32770'</c>.
+    /// </summary>
+    internal static string StripComments(string script)
+    {
+        ArgumentNullException.ThrowIfNull(script);
+        var result = new System.Text.StringBuilder(script.Length);
+        var index = 0;
+        ScanCode(script, ref index, result, inSubexpression: false);
+        return result.ToString();
+    }
+
+    private static void ScanCode(string text, ref int index, System.Text.StringBuilder result, bool inSubexpression)
+    {
+        var depth = 0;
+        while (index < text.Length)
+        {
+            var current = text[index];
+            var next = index + 1 < text.Length ? text[index + 1] : '\0';
+            if (current == '`' && index + 1 < text.Length)
+            {
+                // A backtick escapes the next character, so an escaped quote or # starts nothing.
+                result.Append(current).Append(next);
+                index += 2;
+            }
+            else if (current == '<' && next == '#')
+            {
+                var end = text.IndexOf("#>", index + 2, StringComparison.Ordinal);
+                var stop = end < 0 ? text.Length : end + 2;
+                for (; index < stop; index++)
+                    result.Append(text[index] is '\r' or '\n' ? text[index] : ' ');
+            }
+            else if (current == '#' && StartsToken(text, index))
+            {
+                for (; index < text.Length && text[index] is not ('\r' or '\n'); index++)
+                    result.Append(' ');
+            }
+            else if (current == '@' && next is '\'' or '"' && StartsHereString(text, index))
+            {
+                CopyHereString(text, ref index, result);
+            }
+            else if (current == '\'')
+            {
+                CopySingleQuoted(text, ref index, result);
+            }
+            else if (current == '"')
+            {
+                CopyDoubleQuoted(text, ref index, result);
+            }
+            else
+            {
+                if (current == '(')
+                    depth++;
+                else if (current == ')')
+                {
+                    if (inSubexpression && depth == 0)
+                        return;
+                    depth--;
+                }
+                result.Append(current);
+                index++;
+            }
+        }
+    }
+
+    // A # begins a comment where a token begins. Inside a word, as in a color like #FF00FF, it is part of the word.
+    private static bool StartsToken(string text, int index) =>
+        index == 0 || char.IsWhiteSpace(text[index - 1]) || text[index - 1] is ';' or '(' or '{' or '|';
+
+    private static bool StartsHereString(string text, int index)
+    {
+        var after = index + 2;
+        while (after < text.Length && text[after] is ' ' or '\t')
+            after++;
+        return after < text.Length && text[after] is '\r' or '\n';
+    }
+
+    // A here-string ends at a line that begins with its closing quote and @.
+    private static void CopyHereString(string text, ref int index, System.Text.StringBuilder result)
+    {
+        var terminator = $"{text[index + 1]}@";
+        result.Append(text, index, 2);
+        index += 2;
+        while (index < text.Length)
+        {
+            if (text[index] == '\n' && string.CompareOrdinal(text, index + 1, terminator, 0, 2) == 0)
+            {
+                result.Append('\n').Append(terminator);
+                index += 3;
+                return;
+            }
+            result.Append(text[index]);
+            index++;
+        }
+    }
+
+    // A doubled quote is a quote.
+    private static void CopySingleQuoted(string text, ref int index, System.Text.StringBuilder result)
+    {
+        result.Append(text[index++]);
+        while (index < text.Length)
+        {
+            var current = text[index++];
+            result.Append(current);
+            if (current != '\'')
+                continue;
+            if (index < text.Length && text[index] == '\'')
+            {
+                result.Append('\'');
+                index++;
+                continue;
+            }
+            return;
+        }
+    }
+
+    // A backtick escapes a character, a doubled quote is a quote, and $( ) holds code that may hold strings of its own.
+    private static void CopyDoubleQuoted(string text, ref int index, System.Text.StringBuilder result)
+    {
+        result.Append(text[index++]);
+        while (index < text.Length)
+        {
+            var current = text[index];
+            if (current == '`' && index + 1 < text.Length)
+            {
+                result.Append(current).Append(text[index + 1]);
+                index += 2;
+            }
+            else if (current == '"')
+            {
+                result.Append(current);
+                index++;
+                if (index < text.Length && text[index] == '"')
+                {
+                    result.Append('"');
+                    index++;
+                    continue;
+                }
+                return;
+            }
+            else if (current == '$' && index + 1 < text.Length && text[index + 1] == '(')
+            {
+                result.Append("$(");
+                index += 2;
+                ScanCode(text, ref index, result, inSubexpression: true);
+                if (index < text.Length)
+                {
+                    result.Append(text[index]);
+                    index++;
+                }
+            }
+            else
+            {
+                result.Append(current);
+                index++;
+            }
+        }
+    }
+
     internal static string ExpandedSourcePath() =>
         ExpandedSourcePath(SourceEntry, Path.Combine(AppContext.BaseDirectory, "StartupDiagnostics", "expanded"));
 

@@ -132,6 +132,58 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Equal(0, h.Runner.Calls);
     }
 
+    // The bar says its severity and message when it opens, and nothing when an open bar shows a new result. So a notice that
+    // replaces an open one keeps the bar open, because closing it would make WinUI say that it was dismissed, and is said
+    // through OpenNoticeChanged, also when the text is the same. The severity is in place before the message.
+    [Fact]
+    public async Task ANoticeThatReplacesAnOpenOneKeepsTheBarOpenAndIsSaidOnce()
+    {
+        using var h = CreateHarness([Entry(id)]);
+        await h.View.RefreshAsync(default);
+        var item = Assert.Single(h.View.Items);
+        var shown = new List<(string Notice, RetainedStorageNoticeKind Kind)>();
+        h.View.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RetainedSandboxStorageViewModel.Notice))
+                shown.Add((h.View.Notice, h.View.NoticeKind));
+        };
+        var said = new List<string>();
+        h.View.OpenNoticeChanged += (_, _) => said.Add(h.View.Notice);
+
+        h.View.CopyPath(item, new RecordingClipboard());
+        Assert.Empty(said);
+        h.View.ReportPathCopied(false);
+        h.View.CopyPath(item, new RecordingClipboard());
+        h.View.CopyPath(item, new RecordingClipboard());
+
+        const string copied = "Retained sandbox folder path copied.";
+        var failed = LocalizationTests.English.GetString("RetainedSandboxPathCopyFailed");
+        Assert.Equal(
+            [
+                (copied, RetainedStorageNoticeKind.Success),
+                (failed, RetainedStorageNoticeKind.Warning),
+                (copied, RetainedStorageNoticeKind.Success)
+            ],
+            shown);
+        Assert.Equal([failed, copied, copied], said);
+    }
+
+    [Fact]
+    public async Task ClearingTheNoticeClosesTheBarWithoutSayingAnything()
+    {
+        using var h = CreateHarness([Entry(id)]);
+        await h.View.RefreshAsync(default);
+        var said = 0;
+        h.View.OpenNoticeChanged += (_, _) => said++;
+        h.View.CopyPath(Assert.Single(h.View.Items), new RecordingClipboard());
+        Assert.True(h.View.HasNotice);
+
+        await h.View.RefreshAsync(default);
+
+        Assert.False(h.View.HasNotice);
+        Assert.Equal(0, said);
+    }
+
     [Fact]
     public async Task DeclineOrMissingConfirmationNeverAcquires()
     {
