@@ -2051,12 +2051,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         SessionStatusCriticalGlyph.Visibility = status.Tone == SessionStatusTone.Critical ? Visibility.Visible : Visibility.Collapsed;
         if (status.Tone == SessionStatusTone.Neutral)
             SessionStatusNeutralGlyph.Glyph = status.Glyph;
-        if (changed)
+        ApplyFirstRunSetup();
+        // One voice per moment: the card speaks while it is on screen, and the notice says a failure. The new name
+        // counts as read either way, so the title bar doesn't repeat it when the other voice is gone.
+        if (changed && SessionVoices.TitleBarSpeaks(
+                FirstRunSetupCard.Visibility == Visibility.Visible, SessionVoices.IsFailure(input),
+                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        ApplyFirstRunSetup();
     }
+
+    private bool OperationWorks => busy || sessionFlow.IsBusy;
+
+    private bool NoticeShowsFailure =>
+        Notice.IsOpen && Notice.Severity is InfoBarSeverity.Warning or InfoBarSeverity.Error;
 
     private void ApplyFirstRunSetup()
     {
@@ -2135,13 +2144,18 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     // Each step is announced once, when its text first shows, and a failure once. The text is a polite live region,
-    // so a screen reader says it after what is already being read. Offers that the card already shows stay quiet.
+    // so a screen reader says it after what is already being read. Offers that the card already shows stay quiet. A
+    // failure is said by the notice that the operation ends with, so the card leaves it to the notice and counts it
+    // as read.
     private void AnnounceSessionStep()
     {
-        var announcement = FirstRunSetupCard.Visibility == Visibility.Visible
-            ? firstRun.SessionAnnouncement
-            : string.Empty;
+        var shown = FirstRunSetupCard.Visibility == Visibility.Visible;
+        var announcement = shown ? firstRun.SessionAnnouncement : string.Empty;
         if (!sessionStepGate.ShouldAnnounce(announcement, firstRun.SessionAnnouncementSerial))
+            return;
+        if (!SessionVoices.CardSpeaks(
+                shown, firstRun.SessionAnnouncementIsFailure,
+                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
             return;
         (FrameworkElementAutomationPeer.FromElement(FirstRunSessionStatusText)
             ?? FrameworkElementAutomationPeer.CreatePeerForElement(FirstRunSessionStatusText))

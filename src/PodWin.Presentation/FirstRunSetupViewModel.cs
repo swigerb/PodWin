@@ -210,6 +210,13 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial string SessionAnnouncement { get; private set; } = "";
 
     /// <summary>
+    /// True when <see cref="SessionAnnouncement"/> reports a failure. The notice that the operation ends with says a
+    /// failure, so the card leaves it to the notice. The answer of <b>Check again</b> is not a failure.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool SessionAnnouncementIsFailure { get; private set; }
+
+    /// <summary>
     /// Counts the checks that reported. A finding that repeats is still news to the person who pressed Check again, so
     /// the announcement is new whenever this changes.
     /// </summary>
@@ -291,6 +298,11 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             ? projection.SessionStatus
             : string.Empty;
         SessionAnnouncementSerial = input.CheckSerial;
+        SessionAnnouncementIsFailure = SessionAnnouncement.Length > 0 &&
+            !(ShowsCheckReport(input) && input.CheckReport != SetupCheckReport.None) &&
+            input.Session is FirstRunSessionSetupState.VerifyFailed or FirstRunSessionSetupState.ReadFailed or
+                FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.NameInUse or
+                FirstRunSessionSetupState.ResultUnknownHeld or FirstRunSessionSetupState.NameInUseHeld;
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;
         IsRuntimeUnavailableOnThisPc = projection.IsRuntimeUnavailableOnThisPc;
