@@ -123,22 +123,42 @@ public sealed class SessionSetupAndSwitchTests
     }
 
     [Fact]
-    public void StepsAreAnnouncedOnceAndPlainOffersStayQuiet()
+    public void EachStepAndEachFailureHasAPhaseOfItsOwnAndAPlainOfferHasNone()
     {
         var card = new FirstRunSetupViewModel(english);
-        string Announcement(FirstRunSessionSetupState session)
+        (string Text, string Phase) Line(FirstRunSessionSetupState session)
         {
             card.Update(new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready, session, false, false));
-            return card.SessionAnnouncement;
+            return (card.SessionStatus, card.SessionPhase);
         }
 
-        Assert.Empty(Announcement(FirstRunSessionSetupState.None));
-        Assert.Empty(Announcement(FirstRunSessionSetupState.Retained));
-        Assert.Equal(english.GetString("FirstRunSessionStep1"), Announcement(FirstRunSessionSetupState.StartingSession));
-        Assert.Equal(english.GetString("FirstRunSessionStep2"), Announcement(FirstRunSessionSetupState.VerifyingSession));
-        Assert.Equal(english.GetString("FirstRunSessionStep3"), Announcement(FirstRunSessionSetupState.ReadingLists));
-        Assert.Equal(english.GetString("FirstRunSessionVerifyFailed"), Announcement(FirstRunSessionSetupState.VerifyFailed));
-        Assert.Equal(english.GetString("FirstRunSessionReadFailed"), Announcement(FirstRunSessionSetupState.ReadFailed));
+        // An offer has no phase: its line is read whenever its text changes, like any other status line.
+        Assert.Equal("", Line(FirstRunSessionSetupState.None).Phase);
+        Assert.Equal("", Line(FirstRunSessionSetupState.Retained).Phase);
+        Assert.Equal("", Line(FirstRunSessionSetupState.CheckFailed).Phase);
+        Assert.Equal("", Line(FirstRunSessionSetupState.Unusable).Phase);
+        var steps = new[]
+        {
+            (FirstRunSessionSetupState.StartingSession, "FirstRunSessionStep1"),
+            (FirstRunSessionSetupState.VerifyingSession, "FirstRunSessionStep2"),
+            (FirstRunSessionSetupState.ReadingLists, "FirstRunSessionStep3"),
+            (FirstRunSessionSetupState.VerifyFailed, "FirstRunSessionVerifyFailed"),
+            (FirstRunSessionSetupState.ReadFailed, "FirstRunSessionReadFailed")
+        };
+        var phases = new List<string>();
+        foreach (var (state, key) in steps)
+        {
+            var line = Line(state);
+            Assert.Equal(english.GetString(key), line.Text);
+            Assert.NotEqual("", line.Phase);
+            phases.Add(line.Phase);
+        }
+        // One phase per step: no two steps and no step and failure share one.
+        Assert.Equal(phases.Count, phases.Distinct().Count());
+        // The two ways a result can be unknown, and the two ways a name can be taken, are one phase each.
+        Assert.Equal(Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.ResultUnknownHeld).Phase);
+        Assert.Equal(Line(FirstRunSessionSetupState.NameInUse).Phase, Line(FirstRunSessionSetupState.NameInUseHeld).Phase);
+        Assert.NotEqual(Line(FirstRunSessionSetupState.ResultUnknown).Phase, Line(FirstRunSessionSetupState.NameInUse).Phase);
         Assert.True(card.SessionActionVisible);
         card.Update(new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready,
             FirstRunSessionSetupState.ReadingLists, false, true));
@@ -754,15 +774,20 @@ public sealed class SessionSetupAndSwitchTests
     }
 
     [Fact]
-    public void TheCardAnnouncesItsStepsThroughOnePoliteLiveRegion()
+    public void TheCardSaysItsLineThroughTheSharedHelperWithAPhasePerStepAndNoLiveSettingOfItsOwn()
     {
         var xaml = Compact(@"src\PodWin.App\MainWindow.xaml");
         var window = Compact(@"src\PodWin.App\MainWindow.xaml.cs");
 
-        Assert.Single(Regex.Matches(xaml, @"<TextBlockx:Name=""FirstRunSessionStatusText""[^>]*LiveSetting=""Polite""").Cast<Match>());
-        Assert.Contains("RaiseAutomationEvent(AutomationEvents.LiveRegionChanged)", window);
-        // Only the step text and a failure announce. A plain offer on the card stays quiet.
-        Assert.Contains("firstRun.SessionAnnouncement", window);
+        var line = Assert.Single(Regex.Matches(xaml, @"<TextBlockx:Name=""FirstRunSessionStatusText""[^>]*>").Cast<Match>()).Value;
+        Assert.Contains("controls:LiveText.Announces=\"Polite\"", line);
+        Assert.Contains("controls:LiveText.Phase=\"{x:BindfirstRun.SessionPhase,Mode=OneWay}\"", line);
+        // A TextBlock never raises the event, so a LiveSetting alone is silent. The helper raises it.
+        Assert.DoesNotContain("LiveSetting", line);
+        // The window no longer raises the event for the card, and it keeps no rule of its own for who speaks.
+        Assert.DoesNotContain("AnnounceSessionStep", window);
+        Assert.DoesNotContain("SessionVoices", window);
+        Assert.DoesNotContain("SessionAnnouncement", window);
     }
 
     [Fact]

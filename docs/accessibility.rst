@@ -162,11 +162,35 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
+Setting up and switching the PodWin session add no rule of their own. They add
+these rows to the voices above:
+
+==================  ======================  ==============================================  ==============================================
+Line                Voice                   Speaks when                                     Stays silent when
+==================  ======================  ==============================================  ==============================================
+Setup card line     status line             A step that has lasted the pause (one phase     A dialog is open: it waits for the dialog.
+                    (``LiveText``)          per step), a state that only offers something   The step is over within the pause.
+                                            appears, or a **Check again** finishes (its     The notice says the failure.
+                                            phase is the number of the check).              The card is gone.
+Shell notice        result banner           A failure or an unknown result opens it.        Nothing covers it.
+                    (``InfoBarVoice``)      A result that replaces an open one is said
+                                            as a notification.
+Title-bar status    status line             The session status changes while the card       The setup card is on screen: it is the
+                    (peer event)            is not on screen, such as on another page.      status line then (``VoiceOrder``).
+==================  ======================  ==============================================  ==============================================
+
+A failure that ends an operation is said by the notice and never by the card: the
+card shows the same failure in its own words, and what it shows counts as read
+(``LiveText.ShowQuietly``), so the last step and a closing result never speak
+together. A second failed check that finds the same as before is said again by the
+notice, because the bar stays open and ``InfoBarVoice`` says the new result. The
+card has nothing new then and stays silent.
+
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. Three bars show a result that can change while they are open: the
-result banner, the result of an Agent Sandboxes action and the retained-storage
-notice. Their ``InfoBar`` gets its automation peer when it has loaded
+is not a change. Four bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action, the retained-storage
+notice and the notice of the shell. Their ``InfoBar`` gets its automation peer when it has loaded
 (``InfoBarVoice``), so a result that opens it is read. A result that the page still
 holds when it is visited again is not read again: the bar opens while the page is
 built, and WinUI says that a bar opened when it applies its template if the peer

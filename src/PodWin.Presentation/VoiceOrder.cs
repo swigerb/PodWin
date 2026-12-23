@@ -100,6 +100,14 @@ public static class VoiceOrder
         announcedSnapshot == snapshot;
 
     /// <summary>
+    /// The title-bar status says the state of the PodWin session in a short line, and the setup card says it in full while
+    /// it is on screen. The title bar sits below the card, so it stays silent while the card is shown, and what it shows then
+    /// counts as read. When the card is gone, because PodWin is connected or another page is open, the title bar speaks
+    /// each change of its status.
+    /// </summary>
+    public static bool TitleBarSessionStatusSpeaks(bool setupCardIsShown) => !setupCardIsShown;
+
+    /// <summary>
     /// The footer says how many containers and images the last read found. It stays silent when the page it sits under
     /// already says that read with a line, a transfer or a result, and when a dialog gives the result. Any other dialog
     /// hides the footer, which then waits for the dialog to close.

@@ -76,6 +76,7 @@ public sealed class LiveRegionContractTests
         new("ImagesPage.xaml", "ImagesInventoryStatus", Subject: "Read", Page: "ViewModel"),
         new("ImagesPage.xaml", "ImagesPullInventoryStatus", Subject: "Read", Page: "ViewModel"),
         new("LaunchAtSignInSection.xaml", "LaunchAtSignInStatus"),
+        new("MainWindow.xaml", "FirstRunSessionStatus", Phase: "firstRun.SessionPhase"),
         Code("MainWindow.xaml", "OwnedSessionRecoveryText"),
         Code("MainWindow.xaml", "OwnedSessionStatusText"),
         Code("MainWindow.xaml", "SnapshotText"),
@@ -527,9 +528,9 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"line\.Enable\(", Member(adapter, @"public void Enable\(", 8));
     }
 
-    // Three bars can show a new result while they are open: the result banner and the two notices of Agent Sandboxes.
-    // WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of them gets its
-    // peer from the shared voice and says a replaced result through it. No other file raises a notification for a bar.
+    // Four bars can show a new result while they are open: the result banner, the two notices of Agent Sandboxes and the
+    // notice of the shell. WinUI says nothing for that, and closing a bar to say it makes WinUI say "dismissed", so every one of
+    // them gets its peer from the shared voice and says a replaced result through it. No other file raises a notification for a bar.
     [Fact]
     public void BarsThatChangeWhileOpenAreHeardThroughOneSharedVoice()
     {
@@ -632,6 +633,44 @@ public sealed class LiveRegionContractTests
             .Order(StringComparer.Ordinal)
             .ToArray();
         Assert.Equal([@"Controls\InfoBarVoice.cs"], makers);
+    }
+
+    // The notice of the shell is a bar whose result can change while it is open: a second failed check replaces the first.
+    // It gets its peer from the shared voice, says a result that replaces an open one through it, and tells the setup
+    // card's line that the notice said a failure, so that the card does not say it again. The title bar asks the voice
+    // order whether the card is on screen before it raises its event, and nothing else decides it.
+    [Fact]
+    public void TheShellNoticeIsHeardThroughTheSharedVoiceAndTheCardAndTheTitleBarLeaveItAFailure()
+    {
+        var window = Stripped("MainWindow.xaml.cs");
+
+        Assert.Matches(@"InitializeComponent\(\);.*?Controls\.InfoBarVoice\.Prepare\(\s*Notice\s*\);",
+            Regex.Replace(Member(window, @"public MainWindow\(", 4), @"\s+", " "));
+        var set = Member(window, @"void SetNotice\(");
+        Assert.Matches(@"var wasOpen = Notice\.IsOpen;", set);
+        var opens = set.IndexOf("Notice.IsOpen = ", StringComparison.Ordinal);
+        var says = Regex.Match(set,
+            @"if \(wasOpen && Notice\.IsOpen\)\s*Controls\.InfoBarVoice\.SayChange\(\s*Notice\s*,\s*title\s*,\s*message\s*,\s*" +
+            @"Controls\.InfoBarVoice\.ShellNotice\s*\);");
+        Assert.True(says.Success && says.Index > opens, "SetNotice must say a result that replaces an open one after it opened.");
+        var quiet = Regex.Match(set,
+            @"if \(Notice\.IsOpen && severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error &&\s*" +
+            @"FirstRunSetupCard\.Visibility == Visibility\.Visible\)\s*" +
+            @"Controls\.LiveText\.ShowQuietly\(\s*FirstRunSessionStatusText\s*,\s*firstRun\.SessionStatus\s*\);");
+        Assert.True(quiet.Success && quiet.Index > says.Index, "The card's line counts a failure as said after the notice said it.");
+        Assert.Equal(1, Regex.Count(window, @"\bInfoBarVoice\.SayChange\("));
+
+        var apply = Member(window, @"void ApplySessionStatus\(\)");
+        Assert.Equal(1, Regex.Count(apply, "RaiseAutomationEvent"));
+        Assert.Matches(
+            @"if \(changed && VoiceOrder\.TitleBarSessionStatusSpeaks\(FirstRunSetupCard\.Visibility == Visibility\.Visible\)\)\s*" +
+            @"\(FrameworkElementAutomationPeer\.FromElement\(SessionStatusButton\)[^;]*RaiseAutomationEvent",
+            apply);
+        Assert.True(apply.IndexOf("ApplyFirstRunSetup();", StringComparison.Ordinal) <
+            apply.IndexOf("VoiceOrder.TitleBarSessionStatusSpeaks(", StringComparison.Ordinal),
+            "The card is placed first, so the title bar can tell whether it is on screen.");
+        // Nothing else raises the event for the card's line: the helper does, after a pause, if a voice above is silent.
+        Assert.DoesNotMatch(@"FromElement\(\s*FirstRunSessionStatusText\s*\)", window);
     }
 
     // A pressed Refresh is confirmed once by whichever voice reports the read, also when the read looks the same as the last

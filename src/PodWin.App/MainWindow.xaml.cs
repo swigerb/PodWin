@@ -66,7 +66,6 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
     private FrameworkElement? shownFirstRunStep;
-    private readonly AnnouncementGate sessionStepGate = new();
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -215,6 +214,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             ReadResourceUsageAsync = ReadResourceUsageAsync
         };
         InitializeComponent();
+        // The notice can show a new result while it is open, such as a second failed check, and WinUI says nothing for
+        // that. It gets its automation peer once it has loaded, so a result that opens it is heard, and SetNotice says a
+        // result that replaces an open one.
+        Controls.InfoBarVoice.Prepare(Notice);
         navigationPaneBaseWidth = Navigation.OpenPaneLength;
         navigationPaneMaximumWidth = (double)Navigation.Tag;
         ApplyNavigationPaneTextScale(uiSettings.TextScaleFactor);
@@ -2078,20 +2081,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (status.Tone == SessionStatusTone.Neutral)
             SessionStatusNeutralGlyph.Glyph = status.Glyph;
         ApplyFirstRunSetup();
-        // One voice per moment: the card speaks while it is on screen, and the notice says a failure. The new name
-        // counts as read either way, so the title bar doesn't repeat it when the other voice is gone.
-        if (changed && SessionVoices.TitleBarSpeaks(
-                FirstRunSetupCard.Visibility == Visibility.Visible, SessionVoices.IsFailure(input),
-                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
+        // One voice per moment: while the setup card is on screen it says the session, so the title bar stays silent.
+        // The new name counts as read either way, so the title bar doesn't repeat it when the card is gone.
+        if (changed && VoiceOrder.TitleBarSessionStatusSpeaks(FirstRunSetupCard.Visibility == Visibility.Visible))
             (FrameworkElementAutomationPeer.FromElement(SessionStatusButton)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(SessionStatusButton))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
-
-    private bool OperationWorks => busy || sessionFlow.IsBusy;
-
-    private bool NoticeShowsFailure =>
-        Notice.IsOpen && Notice.Severity is InfoBarSeverity.Warning or InfoBarSeverity.Error;
 
     private void ApplyFirstRunSetup()
     {
@@ -2163,29 +2159,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             firstRun.ShowSetupCard && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
-        AnnounceSessionStep();
         UpdateFirstRunFrameMargin();
         if (CurrentFirstRunStep()?.Step is { } step && step != shownFirstRunStep)
             QueueShowFirstRunStep();
-    }
-
-    // Each step is announced once, when its text first shows, and a failure once. The text is a polite live region,
-    // so a screen reader says it after what is already being read. Offers that the card already shows stay quiet. A
-    // failure is said by the notice that the operation ends with, so the card leaves it to the notice and counts it
-    // as read.
-    private void AnnounceSessionStep()
-    {
-        var shown = FirstRunSetupCard.Visibility == Visibility.Visible;
-        var announcement = shown ? firstRun.SessionAnnouncement : string.Empty;
-        if (!sessionStepGate.ShouldAnnounce(announcement, firstRun.SessionAnnouncementSerial))
-            return;
-        if (!SessionVoices.CardSpeaks(
-                shown, firstRun.SessionAnnouncementIsFailure,
-                SessionVoices.FailureIsCovered(OperationWorks, NoticeShowsFailure)))
-            return;
-        (FrameworkElementAutomationPeer.FromElement(FirstRunSessionStatusText)
-            ?? FrameworkElementAutomationPeer.CreatePeerForElement(FirstRunSessionStatusText))
-            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -2436,11 +2412,21 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         NoticeConnectPodWinSessionButton.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
         ApplyFirstRunSetup();
+        var wasOpen = Notice.IsOpen;
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
         Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
+        // WinUI says a bar that opens and nothing for a result that replaces an open one, such as a second failed check.
+        // That result is said through the bar's peer, as the result banner does.
+        if (wasOpen && Notice.IsOpen)
+            Controls.InfoBarVoice.SayChange(Notice, title, message, Controls.InfoBarVoice.ShellNotice);
+        // The notice is the result banner of what the person just did, so it says a failure. The card shows the same
+        // failure in its own words, and its line stays silent: what it shows counts as read.
+        if (Notice.IsOpen && severity is InfoBarSeverity.Warning or InfoBarSeverity.Error &&
+            FirstRunSetupCard.Visibility == Visibility.Visible)
+            Controls.LiveText.ShowQuietly(FirstRunSessionStatusText, firstRun.SessionStatus);
         if (severity == InfoBarSeverity.Error)
             DispatcherQueue.TryEnqueue(() => Notice.StartBringIntoView(new BringIntoViewOptions
             {

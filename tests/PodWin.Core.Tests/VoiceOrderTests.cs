@@ -18,6 +18,14 @@ public sealed class VoiceOrderTests
 {
     private static readonly RuntimeSession session = new(69, "UI smoke");
 
+    // The title-bar status and the setup card both say the PodWin session. While the card is on screen it is the status
+    // line, and the title bar sits below it.
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void TheTitleBarSpeaksTheSessionStatusOnlyWhenTheSetupCardIsNotOnScreen(bool cardIsShown, bool speaks) =>
+        Assert.Equal(speaks, VoiceOrder.TitleBarSessionStatusSpeaks(cardIsShown));
+
     // An open dialog hides every line behind it and says nothing, so what changed behind it waits for the dialog to
     // close. A dialog that gives the result of what finished behind it says what the page shows for it. The lines inside
     // a dialog speak for it.
