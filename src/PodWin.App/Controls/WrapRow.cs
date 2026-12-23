@@ -40,10 +40,13 @@ public sealed partial class WrapRow : Panel
         items.Clear();
         foreach (var child in Children)
         {
+            var fillFrom = GetFillFrom(child);
+            // Every child is measured, a collapsed one too, with the room that it would have. A child that becomes visible is measured again
+            // with that room, and the row hears of it only when its size changes from nothing to what it needs. A child that the row skipped
+            // while it was collapsed, as Cancel search is until a search runs, was never measured, and it did not show.
+            child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
             if (child.Visibility == Visibility.Collapsed)
                 continue;
-            var fillFrom = GetFillFrom(child);
-            child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
             items.Add(new(child, double.IsNaN(fillFrom) ? child.DesiredSize.Width : fillFrom, !double.IsNaN(fillFrom)));
         }
 
