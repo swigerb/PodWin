@@ -156,6 +156,105 @@ public sealed class ImagePickerNoticeTests
     }
 
     [Fact]
+    public async Task ARegistryThatNeverAnswersEndsInTheTimeoutMessageAfterFifteenSecondsWithOneRequestAndTheDialogIsNotStuck()
+    {
+        using var lookups = new LookupFixture();
+        var arrived = new TaskCompletionSource();
+        lookups.Handler.OnSilence("https://quay.io/api/v1/find/repositories?query=SLOW&page=1", arrived);
+        lookups.Handler.OnJson(
+            "https://quay.io/api/v1/find/repositories?query=FAST&page=1",
+            """{"results":[{"kind":"repository","name":"prometheus","namespace":{"name":"prometheus"},"is_public":true,"description":"d"}],"has_additional":false}""");
+        var picker = (await OpenAsync(lookups)).Picker;
+        Select(picker, ImagePickerSource.Quay);
+        picker.LiveQuery = "SLOW";
+        await picker.SearchAsync();
+
+        var waiting = picker.AllowAndSearchAsync();
+        await LookupFixture.WaitUntilAskedAsync(arrived, waiting);
+
+        Assert.True(picker.Live.IsWorking);
+        Assert.Equal("Searching Quay.io…", picker.Live.Status);
+        lookups.Clock.Advance(TimeSpan.FromSeconds(14));
+        Assert.False(waiting.IsCompleted);
+
+        lookups.Clock.Advance(TimeSpan.FromSeconds(1));
+        await waiting;
+
+        Assert.False(picker.Live.IsWorking);
+        Assert.True(picker.Live.IsError);
+        Assert.Equal("Quay.io didn't answer in time. Try again in a moment.", picker.Live.Status);
+        Assert.Single(lookups.Handler.Requests);
+
+        // The person is not stuck: another search works at once, and nothing was repeated by itself.
+        picker.LiveQuery = "FAST";
+        await picker.SearchAsync();
+
+        Assert.False(picker.Live.IsError);
+        Assert.Equal("Repositories found: 1", picker.Live.Status);
+        Assert.Equal(2, lookups.Handler.Requests.Count);
+    }
+
+    // Every way that the real transport can fail, with the real lookups in the dialog: one request, never repeated, one plain
+    // message that says what to do, and none of the words of the response.
+    [Theory]
+    [InlineData("offline", "PodWin couldn't reach Quay.io. Check your network connection, then try again.")]
+    [InlineData("429", "Quay.io is limiting requests. Try again later.")]
+    [InlineData("403", "Quay.io refused the request. Try again later, or choose Type a reference in From.")]
+    [InlineData("302", "Quay.io sent PodWin to another address. PodWin doesn't follow redirects. Try again later, or choose Type a reference in From.")]
+    [InlineData("404", "Quay.io sent an answer that PodWin can't use. Try again later, or choose Type a reference in From.")]
+    [InlineData("garbage", "Quay.io sent an answer that PodWin can't use. Try again later, or choose Type a reference in From.")]
+    public async Task EachFailureOfTheRealTransportEndsInItsOwnMessageWithOneRequestAndNoneOfTheWordsOfTheResponse(string failure, string expected)
+    {
+        using var lookups = new LookupFixture();
+        const string url = "https://quay.io/api/v1/find/repositories?query=PROM&page=1";
+        switch (failure)
+        {
+            case "offline":
+                lookups.Handler.On(url, () => throw new HttpRequestException("no network"));
+                break;
+            case "garbage":
+                lookups.Handler.OnJson(url, "response text that must not reach an error message");
+                break;
+            default:
+                lookups.Handler.On(url, () => Replies.Status(Enum.Parse<HttpStatusCode>(failure)));
+                break;
+        }
+        var picker = (await OpenAsync(lookups)).Picker;
+        Select(picker, ImagePickerSource.Quay);
+        picker.LiveQuery = "PROM";
+        await picker.SearchAsync();
+
+        await picker.AllowAndSearchAsync();
+
+        Assert.Equal(expected, picker.Live.Status);
+        Assert.True(picker.Live.IsError);
+        Assert.False(picker.Live.IsWorking);
+        Assert.Empty(picker.Live.Repositories);
+        Assert.Single(lookups.Handler.Requests);
+        Assert.DoesNotContain("response text", picker.Live.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("response text", picker.LiveAnnouncement, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARateLimitedAnswerWithATimeSaysWhenToTryAgainThroughTheRealTransport()
+    {
+        using var lookups = new LookupFixture();
+        lookups.Handler.On(
+            "https://quay.io/api/v1/find/repositories?query=PROM&page=1",
+            () => Replies.Status(HttpStatusCode.TooManyRequests, ("Retry-After", "90")));
+        var picker = (await OpenAsync(lookups)).Picker;
+        Select(picker, ImagePickerSource.Quay);
+        picker.LiveQuery = "PROM";
+        await picker.SearchAsync();
+
+        await picker.AllowAndSearchAsync();
+
+        var at = lookups.Clock.GetLocalNow().AddSeconds(90).ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+        Assert.Equal($"Quay.io is limiting requests. Try again after {at}.", picker.Live.Status);
+        Assert.Single(lookups.Handler.Requests);
+    }
+
+    [Fact]
     public void EveryNoticeIsTranslatedAndKeepsTheHostsThatItNamesInEveryLanguage()
     {
         var strings = Path.Combine(SourceTree.Root(), "src", "PodWin.App", "Strings");
