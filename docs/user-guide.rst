@@ -114,11 +114,11 @@ The **Storage** card on the **Environment** page shows how much disk space your 
 session and each retained sandbox use on this PC. It lists every item with its size, the time
 of the measurement, and a total. Opening the page measures. **Measure again** measures anew,
 and **Cancel** ends a measurement that is running. While a measurement runs, the buttons that
-select or remove retained data on **Agent Sandboxes** are off, and while one of those runs,
-**Measure again** is off. If you open the page while one of them runs, the card says so and
-measures when that one is done.
+select or remove retained data on **Agent Sandboxes** and the **Compact** buttons are off, and
+while one of those runs, **Measure again** is off. If you open the page while one of them runs,
+the card says so and measures when that one is done.
 
-PodWin reads file sizes only. It starts no VM, opens no virtual disk, and runs no ``wslc``
+Measuring reads file sizes only. It starts no VM, opens no virtual disk, and runs no ``wslc``
 command. Each size is the space that the files take on disk. A virtual disk can grow to a
 larger size, and when PodWin knows that largest size, the card shows it under the item.
 
@@ -130,6 +130,39 @@ screen and a notice says that nothing was changed.
 
 A PodWin session that was never created shows 0 bytes and says that no session is stored on
 this PC. A sandbox that is running is not retained data, so the card does not list it.
+
+Compacting a disk
+~~~~~~~~~~~~~~~~~
+
+A virtual disk grows when something writes to it, and it doesn't shrink by itself when the
+space is free again. **Compact** asks Windows to give back space that a disk no longer uses.
+Windows can release only the parts of the disk that hold nothing but zeros, so the disk may
+shrink a lot, a little, or not at all. Nothing in the disk is deleted or changed, and the disk
+opens as before. PodWin needs no administrator rights for this, and agents can't request it:
+MCP has no tool that compacts a disk.
+
+**Compaction is off in this version of PodWin.** PodWin turns it on only for a kind of PC where
+it was proven on a real PC: the type of PC, the build of Windows, and the version of the WSLc
+SDK. That has not happened yet, so the card says so and offers no **Compact** button. Where it
+is on, each item with a disk that PodWin measured has one. A sandbox that was partly removed
+and an item that PodWin couldn't read get no button.
+
+Choose **Compact**. PodWin checks that the data is its own and that nothing uses it. For a
+sandbox it also checks that WSLc no longer lists it. For your PodWin session it requires that
+PodWin holds nothing: after PodWin has ended the session, or kept the folder of an attempt that
+failed, close PodWin, open it again, and compact before you connect. A check that fails ends
+with a notice that says why and that nothing was changed.
+
+PodWin then shows one review with the disk, its size on disk, and its last use. **Cancel** is
+the default, and Enter or Escape cancels. Choose **Compact** to continue. PodWin checks again
+right before it asks Windows. While the compaction runs, the card shows the percentage that
+Windows reports, and **Measure again**, the other **Compact** buttons, and the buttons that
+remove retained data are off. **Cancel compaction** asks Windows to end it. Windows ends it
+safely: the disk opens as before, and you can run the compaction again.
+
+The result says the size on disk before and after, or that nothing could be freed, and the card
+measures again. If PodWin shows that another program has the disk open, close that program and
+try again. Compaction can take a few minutes for a large disk. Swap isn't touched.
 
 Retained session storage access repair
 --------------------------------------
@@ -633,7 +666,7 @@ to remove the volume if it is now in use or usage cannot be verified. It then ru
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
 removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
 or deleted with a failed refresh. PodWin never creates volumes or removes
-in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+in-use volumes. Force removal and pruning are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
@@ -825,8 +858,8 @@ dialogs and this guide give each one the same short tag:
   workload without a second dialog. It works during execution and while MCP is disabled or faulted,
   and it never deletes disks.
 * **Destroy**: Deletes the container. Keeps its disk. It is a separate consent-gated MCP action.
-  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim or
-  removal tool, and VHDX compaction is unavailable.
+  Only an agent can request it, and the page has no Destroy button. MCP exposes no reclaim,
+  compaction, or removal tool.
 * **Remove retained data**: Deletes files for good. It is a separate action for you only, with its
   own confirmation.
 
@@ -879,7 +912,7 @@ operations, a minimal lifecycle wrapper uses one of two modes:
 * If the in-container kill cannot be issued or confirmed, PodWin reports an unconfirmed failure
   rather than claiming the tracked process stopped. It does not silently stop the whole container
   for this path.
-* Only an empty allowlist (deny all) is accepted. Token metering and VHDX compaction are unavailable.
+* Only an empty allowlist (deny all) is accepted. Token metering is unavailable.
 * Destroy deletes the container, then releases the retained sandbox owner; it does not delete the
   sandbox directory, ownership record, or VHDX.
 * TTL expiry and Kill Switch stop the container without deleting storage.
@@ -1059,8 +1092,7 @@ Limits
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
 * Volumes and networks can be listed, inspected, and deleted when they are unused. Creating
-  them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
-  are unavailable.
+  them, removing one that is in use, force removal, and pruning are unavailable.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * Registry sign-in and pulls from private registries are not available.
@@ -1069,7 +1101,8 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
-* Token metering and VHDX compaction are unavailable.
+* Token metering is unavailable. Compacting a virtual disk is off until it has been proven on a
+  real PC (see `Compacting a disk`_), and it never runs for a disk that PodWin doesn't own.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and
   reopening PodWin is the only way to check what the attempt kept. A request that fails before

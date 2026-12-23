@@ -323,7 +323,8 @@ was removed. The next launch does not scan or clean stale sandbox directories.
 
 Sandbox data is under ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. PodWin creates a
 folder there only after you confirm a sandbox. Uninstalling or resetting PodWin doesn't remove it.
-Shrinking a sandbox's disk isn't available.
+Compacting a sandbox's disk is a separate action on the **Storage** card, and it is off until it has
+been proven on a real PC (see `Compacting a disk <user-guide.rst#compacting-a-disk>`_).
 
 On **Agent Sandboxes**, use **Remove retained data** for one stopped sandbox.
 The action is the preferred removal path and is not available through MCP.
@@ -423,6 +424,38 @@ sandbox, and remove only that one verified directory once ``wslc info`` no longe
 is still listed after the restart, keep the folder and ask for help. Never remove the whole
 ``.podwin`` directory, the ``PodWin.Sessions.Store`` PodWin session root, or another sandbox
 directory as a troubleshooting shortcut.
+
+Compacting a disk deletes nothing. These results explain why PodWin didn't compact a disk or how a
+compaction ended. In every one, the disk opens as before.
+
+**Compacting a disk is off** means PodWin hasn't proven compaction on this type of PC, this build of
+Windows, or with this version of the WSLc SDK. Nothing is wrong with your PC, and no button is
+offered.
+
+**PodWin didn't compact the disk, because something is using it** means another program has the disk
+open. Close other PodWin windows and programs that may hold it, wait for antivirus or backup scans to
+finish, and try again. Do not copy or rename the VHDX while this result is shown.
+
+**... because PodWin still holds the session** means this launch of PodWin has your session, or kept
+the folder of an attempt that failed. Close PodWin, open it again, and compact before you connect.
+
+**... because WSLc still lists it**, **... because it couldn't confirm with WSLc**, and
+**... because it can't verify that the data is its own** are the same checks as for removing retained
+data. Follow the steps for those results above. PodWin compacts nothing until the check passes.
+
+**... because the disk changed after PodWin measured it** means the file was replaced or moved after
+you reviewed it. Measure again, review it, and try again.
+
+**Compaction didn't finish** means Windows stopped compacting. The notice shows the code and the sizes
+on disk before and after. Nothing was lost. Try again, and if the same code returns, keep the disk and
+ask for help (see `Support <../SUPPORT.rst>`_).
+
+**Nothing could be freed** means Windows found no unused space to give back. It releases only parts of
+the disk that hold nothing but zeros, so a disk can stay as large as it is even when the files inside
+it are small.
+
+**Compaction canceled** means you chose **Cancel compaction**, or you chose **Cancel** in the review. If
+a compaction was running, Windows ended it safely, and you can run it again.
 
 Settings and local diagnostics
 ------------------------------

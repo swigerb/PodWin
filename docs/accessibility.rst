@@ -66,7 +66,19 @@ Each row uses ``EnvironmentStorageTitle_<suffix>``, ``EnvironmentStorageSize_<su
 ``EnvironmentStorageCaption_<suffix>`` and ``EnvironmentStorageDetail_<suffix>``, where
 ``<suffix>`` is ``Session`` or the sandbox's full 32-hex compact GUID. The size's accessible
 name repeats the item and says the unit ("PodWin session: 5.00 GB on disk"). A size that
-PodWin could not read says "size not measured", never a number. On Agent Sandboxes,
+PodWin could not read says "size not measured", never a number. Each row with a measured
+disk has a **Compact** button (``EnvironmentStorageCompact_<suffix>``) whose accessible name
+says which disk it compacts ("Compact the disk of your PodWin session") and whose
+description says that nothing in the disk is deleted. ``EnvironmentStorageCompactCancel`` is
+**Cancel compaction**, ``EnvironmentStorageCompactStatus`` says what the compaction does with
+the percentage that Windows reports, and ``EnvironmentStorageCompactProgress`` is the progress
+bar ("Compaction progress"). Where compaction is off, the card shows why in
+``EnvironmentStorageCompactionOff`` and has no **Compact** button. While a compaction runs,
+**Measure again** and every **Compact** button are off, **Cancel compaction** is on, and the
+focus is on it. After the review is canceled, after a compaction ends or is canceled, and
+after a refusal, the focus returns to the **Compact** button of that disk. The review is the
+shared consent dialog with **Cancel** as the default. It has no consequence line, because
+compaction deletes nothing. On Agent Sandboxes,
 each retained sandbox that PodWin can remove has a check box named "Select retained data
 for sandbox" with its full GUID (``RetainedSandboxSelect_<id>``). The reason that a check
 refused a sandbox is the text beside it (``RetainedSandboxSelectionNote_<id>``). The

@@ -153,8 +153,10 @@ The sandbox lifecycle is deliberately different. Kill Switch and TTL stop the
 exact container. The consent-gated Destroy path deletes the container but
 retains its GUID directory, ownership record, and VHDX. Closing PodWin releases
 the manager and clears its in-memory registry; it does not claim native cleanup
-or delete sandbox storage. There is no automatic or stale-sandbox cleanup and
-no VHDX compaction. The user can remove one stopped sandbox folder in the app
+or delete sandbox storage. There is no automatic or stale-sandbox cleanup. The
+user can ask Windows to compact one stopped disk from the **Storage** card after
+a review. That deletes nothing, and it is off until it has been proven on a real
+PC. The user can remove one stopped sandbox folder in the app
 with **Remove retained data** after specific confirmation. PodWin first verifies
 ownership, that nothing holds the folder open, and that WSLc no longer lists the
 sandbox.
