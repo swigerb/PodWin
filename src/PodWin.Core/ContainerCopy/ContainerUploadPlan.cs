@@ -44,7 +44,7 @@ public sealed class ContainerUploadPlan
         OnlineOnlyFiles = entries.Count(entry => !entry.IsFolder && entry.OnlineOnly);
     }
 
-    /// <summary>The real place of the source on this PC.</summary>
+    /// <summary>The place of the source on this PC: the full path of what the person chose, as the picker gave it. No link and no short name is resolved.</summary>
     public string SourcePath { get; }
 
     public string TopLevelName { get; }

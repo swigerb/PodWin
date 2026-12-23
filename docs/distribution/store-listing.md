@@ -82,7 +82,7 @@ RUN AND MANAGE CONTAINERS
 
 FIND PROBLEMS FASTER
 • Follow, search, and save container logs
-• See when a container with a health check is healthy, unhealthy, or starting
+• See whether a container with a health check is healthy, unhealthy, or starting
 • See a snapshot of CPU and memory use
 • Watch session events as they happen
 • Check ports, mounts, and networks. Environment values stay hidden until you reveal them
@@ -113,7 +113,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2468. **Limit:** 10,000 characters.
+**Character count:** 2471. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -394,7 +394,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2468 | 10,000 |
+| Description | 2471 | 10,000 |
 | Product features | 20 entries; 923 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |

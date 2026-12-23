@@ -1085,11 +1085,11 @@ Environment values are redacted by default.
 Container health comes from two places and costs no extra runtime call.
 ``ContainerHealth.FromListStatus`` reads the word that WSLc passes on at the end of
 the list's ``Status`` text (" (healthy)", " (unhealthy)" or " (health: starting)"),
-only for a running container, with an exact match at the end of the text. The 3.1.0
-``container list --format json`` output also carries a ``HealthStatus`` field, but
+only for a running container, with an exact match at the end of the text. The
+``container list --format json`` output of 3.0.3 and of 3.1.0 also carries a ``HealthStatus`` field, but
 WSLc derives it from the same text (``ContainerService::FormatHealthStatus``, in
-``src/windows/wslc/services/ContainerService.cpp``) and older clients lack it, so
-PodWin reads the text. Text that says nothing shows nothing, because the list can't
+``src/windows/wslc/services/ContainerService.cpp``), so PodWin reads the text, once, for both
+versions. Text that says nothing shows nothing, because the list can't
 tell "no health check" from "not reported". ``ContainerHealth.FromInspect`` reads
 ``State.Health`` and ``Config.Healthcheck``. A container has no health check only
 when it has neither object, or when the test is exactly ``["NONE"]``. A result of a
@@ -1137,6 +1137,11 @@ can't be written is tried again three times, and then the copy is refused
 drive that keeps it. A drive that has no named streams, such as FAT and exFAT, is found out before
 the review (``InspectTargetAsync`` reads the volume flags through the held folder). The review says
 so, and the files are counted in the result (``MarksMissing``).
+
+PodWin keeps no record of a copy that is in progress. A power failure or the end of the process
+leaves the ``.podwin-copy-`` folder in the chosen folder, and nothing looks for it at the next start:
+the guide and the troubleshooting page tell the person that it holds only part of a copy and can be
+deleted. A copy that ends any other way removes the folder or names it in the result.
 
 Nothing on disk is trusted after it was checked, because another program that writes in the chosen
 folder, for example a container with a bind mount of it, can exchange a folder between a check and

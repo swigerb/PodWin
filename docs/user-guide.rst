@@ -569,8 +569,9 @@ PodWin refuses the whole copy, says why and saves nothing when the container sen
   such as ``CON``, a name that ends in a dot or a space, a name with one of the characters
   ``< > : " | ? * \`` or a control character, or text that isn't valid UTF-8;
 * two names that differ only in letter case, or a name that is used twice;
-* more than 100,000 files and folders, more bytes than your limit, or a path of more than 259
-  characters on this PC;
+* more than 100,000 files and folders, more bytes than your limit, or a path of more than about 229
+  characters on this PC (PodWin counts the temporary folder inside the folder that you chose too,
+  which adds 30 characters to every path while it copies, so the limit of Windows is 259);
 * something that isn't a whole archive.
 
 It also refuses when the drive would keep less than 1 GB free, when the folder that you chose is

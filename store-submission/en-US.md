@@ -23,7 +23,7 @@ RUN AND MANAGE CONTAINERS
 
 FIND PROBLEMS FASTER
 • Follow, search, and save container logs
-• See when a container with a health check is healthy, unhealthy, or starting
+• See whether a container with a health check is healthy, unhealthy, or starting
 • See a snapshot of CPU and memory use
 • Watch session events as they happen
 • Check ports, mounts, and networks. Environment values stay hidden until you reveal them
