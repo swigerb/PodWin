@@ -96,37 +96,53 @@ already says the same thing stays silent, and what it shows then counts as read,
 so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 ``PodWin.Presentation`` holds this rule, and every place that speaks asks it:
 
-* A line behind an open dialog is silent. A line inside the dialog speaks. The
-  dialog loads its data after its content has loaded, because a line takes the
+* A line behind an open dialog waits and is said when the dialog closes, with the
+  text that the page shows then. A line inside the dialog speaks. A dialog that
+  gives the result of what finished behind it, the result of a **Run** or of
+  **Try in sandbox**, says what the page shows for it, so those lines stay silent.
+  The dialog loads its data after its content has loaded, because a line takes the
   text it finds at load for old news (``ContentLoadedGate``); the platform raises
   ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next
   frame, and the dialog does not depend on that order.
 * A result banner covers the status and count lines of its page while it says that
   the list was read again or that it must be read. A pull or load covers them
   while it runs. A read that fails after the banner confirmed the list is news
-  again, and the status line says it. Lines bind ``controls:LiveText.Page`` and
-  name their kind in ``controls:LiveText.Subject`` (``Read`` or ``Count``) for this.
-* The footer stays silent when a dialog is open and when the page under it shows
-  its own read line, a transfer or a result that reports the read. The footer
-  waits until no operation runs and then for the same pause, so a dialog or a
-  result that the operation ends in speaks first. The count caption of the
-  Containers page is not a live line: the footer says a read of that page, and
-  the page says only the count that filtering changed.
+  again, and the status line says it. A count that the person's filter changed is
+  no read, so its line says it, also while a result is open. Lines bind
+  ``controls:LiveText.Page`` and name their kind in ``controls:LiveText.Subject``
+  (``Read`` or ``Count``) for this.
+* The footer waits while a dialog is open and is silent when that dialog gives the
+  result or when the page under it shows its own read line, a transfer or a result
+  that reports the read. The footer waits until no operation runs and then for the
+  same pause, so a dialog or a result that the operation ends in speaks first. The
+  count caption of the Containers page is a live line that the page raises from
+  code: the footer says a read of that page, and the page says only the count that
+  filtering changed.
+* A pressed **Refresh** or **Read** is confirmed once by whichever voice reports
+  the read, also when the read looks the same as the last one: the page tells its
+  read line before it starts, and the shell does the same for the footer. A read
+  that nobody pressed and that looks the same says nothing.
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
 Every press of a copy button is confirmed, also a second press for the same
 item: the status line is cleared first and then set, because the same text again
-is not a change. The retained-storage notice is the message of an ``InfoBar``
-whose automation peer exists, so its first notice is read when the bar opens; a
-second notice closes and opens the bar again.
+is not a change. Three bars show a result that can change while they are open: the
+result banner, the result of an Agent Sandboxes action and the retained-storage
+notice. Their ``InfoBar`` has an automation peer from the start
+(``InfoBarVoice``), so the first result is read when the bar opens. A result that
+replaces an open one is said through the peer as a notification, also when the
+text is the same, and the bar stays open, so WinUI does not say that it was
+dismissed in between.
 
 A contract test pins the list of lines that announce, with the mode, the phase
 and the subject of each. It reads the C# without comments and string literals, so
 a call that is commented out does not count, and it checks that a line which
 raises the event from code is reached by a real call and that a line which code
 creates is listed. It fails when a ``TextBlock`` sets ``LiveSetting`` and neither
-uses the helper nor raises the event itself.
+uses the helper nor raises the event itself, and when code raises the event for an
+element that sets no ``LiveSetting``, because a screen reader does not treat that
+element as a live region.
 
 Contributor review checklist
 ----------------------------
