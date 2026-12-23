@@ -593,7 +593,7 @@ public sealed class NetworkAttachmentTests
     [InlineData(0, "0", "", NetworkMutationPortStatus.Unknown)]
     [InlineData(0, " \t", "", NetworkMutationPortStatus.Succeeded)]
     [InlineData(1, "", "", NetworkMutationPortStatus.Failed)]
-    [InlineData(1, "", "Error code: Wslc/ERROR_ALREADY_EXISTS", NetworkMutationPortStatus.Failed)]
+    [InlineData(1, "", "Error code: ERROR_ALREADY_EXISTS", NetworkMutationPortStatus.Failed)]
     [InlineData(5, "data", "", NetworkMutationPortStatus.Failed)]
     public async Task TheClientTrustsOnlyAnExitCodeOfZeroWithAnEmptyOutput(
         int exitCode, string output, string error, NetworkMutationPortStatus expected)

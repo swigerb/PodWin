@@ -102,13 +102,12 @@ internal static partial class ResourceCreateOutcome
     /// <summary>
     /// The CLI prints the name of a created network or volume once, after the service accepted it, and nothing
     /// after a failure. A warning on stderr doesn't change that. A failure prints its message, then one line such as
-    /// "Error code: Wslc/CreateNetwork/ERROR_ALREADY_EXISTS", whose last segment is the code, and then a hint
-    /// (<see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/common/wslutil.cpp#L660">ErrorToString</see>
-    /// builds the code, and
+    /// "Error code: ERROR_ALREADY_EXISTS", and then a hint
+    /// (<see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/core/CLIExecutionContext.cpp#L31">ReportError</see>
+    /// prints the three lines, and
     /// <see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/common/wslutil.cpp#L156">ERROR_ALREADY_EXISTS</see>
-    /// is the code for a name that exists). Only the last segment of that line says "already exists". The message
-    /// can repeat what a person typed, so the same words anywhere else prove nothing. Runtime output is read here and
-    /// never shown or kept.
+    /// is the code for a name that exists). Only that code says "already exists". The message can repeat what a person
+    /// typed, so the same words anywhere else prove nothing. Runtime output is read here and never shown or kept.
     /// </summary>
     public static ResourceCreatePortStatus Classify(CommandResult result, string expectedName)
     {
@@ -140,27 +139,20 @@ internal static partial class ResourceCreateOutcome
     }
 
     // WSL localizes the label ("Fehlercode:", "Code d’erreur :", "エラー コード:") and never the code names, so the line
-    // is known by its shape: some text, a colon and a code path that ends the line. The message comes before it and the
-    // hint after it, and the hint ends in a link, never in a code path.
-    [GeneratedRegex(@"^[^\r\n]*?[:：][ \t]*(?<code>/?[A-Za-z0-9_?()]+(?:/[A-Za-z0-9_?()]+)*)[ \t]*$",
-        RegexOptions.CultureInvariant)]
+    // is known by its shape: some text, a colon and a bare code that ends the line. The message comes before it and the
+    // hint after it, and the hint ends in a link or a sentence, never in a bare code.
+    [GeneratedRegex(@"^[^\r\n]*?[:：][ \t]*(?<code>[A-Za-z0-9_]+)[ \t]*$", RegexOptions.CultureInvariant)]
     private static partial Regex CodeLine();
 
-    // The last segment of the code on the last line that has the shape of the code line. A code with contexts, which is
-    // what WSLc 3.1.0 always prints, wins over a bare word, because a message line can end in one ("Name: data").
+    // The code on the last line that has the shape of the code line. The message comes first, and it can have that
+    // shape too ("Name: data"), so the last such line is the code.
     private static string? ErrorCodeOf(string standardError)
     {
-        string? path = null;
+        string? code = null;
         foreach (var line in standardError.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var match = CodeLine().Match(line);
-            if (!match.Success)
-                continue;
-            var candidate = match.Groups["code"].Value;
-            if (candidate.Contains('/') || path is null || !path.Contains('/'))
-                path = candidate;
-        }
-        return path?[(path.LastIndexOf('/') + 1)..];
+            if (CodeLine().Match(line) is { Success: true } match)
+                code = match.Groups["code"].Value;
+        return code;
     }
 
     public static string ToArgument(long value) => value.ToString(CultureInfo.InvariantCulture);

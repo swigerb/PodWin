@@ -395,10 +395,10 @@ public sealed class VolumeCreateTests
     [InlineData(0, "", "", ResourceCreatePortStatus.Unknown)]
     [InlineData(0, "other\n", "", ResourceCreatePortStatus.Unknown)]
     [InlineData(0, "data\ndata\n", "", ResourceCreatePortStatus.Unknown)]
-    [InlineData(1, "", "Error code: Wslc/CreateVolume/ERROR_ALREADY_EXISTS", ResourceCreatePortStatus.AlreadyExists)]
+    [InlineData(1, "", "Error code: ERROR_ALREADY_EXISTS", ResourceCreatePortStatus.AlreadyExists)]
     [InlineData(1, "", "Error code: ERROR_ALREADY_EXISTS\n", ResourceCreatePortStatus.AlreadyExists)]
     [InlineData(1, "", "Error code: ERROR_ALREADY_EXISTS_LATER", ResourceCreatePortStatus.Failed)]
-    [InlineData(1, "", "The name ERROR_ALREADY_EXISTS is not valid.\nError code: Wslc/CreateVolume/E_INVALIDARG", ResourceCreatePortStatus.Failed)]
+    [InlineData(1, "", "The name ERROR_ALREADY_EXISTS is not valid.\nError code: E_INVALIDARG", ResourceCreatePortStatus.Failed)]
     [InlineData(1, "", "Error code: E_INVALIDARG", ResourceCreatePortStatus.Failed)]
     [InlineData(1, "", "", ResourceCreatePortStatus.Failed)]
     [InlineData(1, "data\n", "", ResourceCreatePortStatus.Failed)]
@@ -415,25 +415,28 @@ public sealed class VolumeCreateTests
             "SizeBytes=2147483648", "data"]], runner.Arguments);
     }
 
-    // "already exists" is read only from the code line that WSLc prints after its message and before its hint. The
-    // message can repeat a name that is the code itself, and WSL localizes the label of the line ("Fehlercode:" in
-    // German, "Code d’erreur :" in French, "エラー コード:" in Japanese) but never the code names.
+    // "already exists" is read only from the code line that WSLc prints after its message and before its hint: the
+    // label of the line is localized ("Fehlercode:" in German, "Code d’erreur :" in French, "エラー コード:" in
+    // Japanese) and the code is a bare name that no language changes. The message can repeat a name that is the code
+    // itself, and it comes first, so the last line with the shape of the code line is the code.
     private const string hint =
         "If this error was unexpected, please consider searching for existing issues or filing a new issue at https://github.com/microsoft/WSL/issues";
 
     [Theory]
-    [InlineData("A volume with this name already exists.\r\nError code: Wslc/CreateVolume/ERROR_ALREADY_EXISTS\r\n" + hint,
+    [InlineData("A volume with this name already exists.\r\nError code: ERROR_ALREADY_EXISTS\r\n" + hint,
         ResourceCreatePortStatus.AlreadyExists)]
-    [InlineData("Fehlercode: Wslc/CreateVolume/ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
-    [InlineData("Code d’erreur : Wslc/CreateVolume/ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
-    [InlineData("エラー コード: Wslc/CreateVolume/ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
-    [InlineData("The name ERROR_ALREADY_EXISTS is not valid.\r\nError code: Wslc/CreateVolume/E_INVALIDARG\r\n" + hint,
+    [InlineData("Fehlercode: ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
+    [InlineData("Code d’erreur : ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
+    [InlineData("エラー コード: ERROR_ALREADY_EXISTS\n" + hint, ResourceCreatePortStatus.AlreadyExists)]
+    [InlineData("Cannot create a file when that file already exists. Name: data\r\nError code: ERROR_ALREADY_EXISTS\r\n" + hint,
+        ResourceCreatePortStatus.AlreadyExists)]
+    [InlineData("The name ERROR_ALREADY_EXISTS is not valid.\r\nError code: E_INVALIDARG\r\n" + hint,
         ResourceCreatePortStatus.Failed)]
-    [InlineData("Volume name: ERROR_ALREADY_EXISTS\r\nError code: Wslc/CreateVolume/E_INVALIDARG\r\n" + hint,
+    [InlineData("Volume name: ERROR_ALREADY_EXISTS\r\nError code: E_INVALIDARG\r\n" + hint,
         ResourceCreatePortStatus.Failed)]
-    [InlineData("Invalid value: x/ERROR_ALREADY_EXISTS\r\nError code: Wslc/CreateVolume/E_INVALIDARG\r\n" + hint,
+    [InlineData("Invalid value: x/ERROR_ALREADY_EXISTS\r\nError code: E_INVALIDARG\r\n" + hint,
         ResourceCreatePortStatus.Failed)]
-    [InlineData("Error code: Wslc/ERROR_ALREADY_EXISTS/CreateVolume\n" + hint, ResourceCreatePortStatus.Failed)]
+    [InlineData("Invalid value: x/ERROR_ALREADY_EXISTS\r\n", ResourceCreatePortStatus.Failed)]
     [InlineData("A volume named ERROR_ALREADY_EXISTS could not be created.", ResourceCreatePortStatus.Failed)]
     public void TheAlreadyExistsCodeIsReadOnlyFromTheLineThatWslcPrintsItOn(
         string error, ResourceCreatePortStatus expected) =>

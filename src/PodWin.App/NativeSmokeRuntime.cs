@@ -1566,6 +1566,12 @@ internal sealed partial class NativeSmokeRuntime(
         return $"[{string.Join(',', parts)}]";
     }
 
+    // What wslc prints when a command fails: the message, a line with the bare code name, and a hint. WSL 3.1.0 builds
+    // it with MessageErrorCode. Only the label of the second line is localized.
+    private static CommandResult WslcFailure(string message, string code) => new(1, "",
+        message + "\nError code: " + code + "\n" +
+        "If this error was unexpected, please consider searching for existing issues or filing a new issue at https://github.com/microsoft/WSL/issues");
+
     // Only the argument lists that PodWin sends, in its order: subnet, gateway, internal, IPv6, options, then the name.
     // Anything else is refused like any other command that the fixture doesn't know.
     private static SmokeNetwork? TryParseNetworkCreate(string[] tail)
@@ -1621,7 +1627,7 @@ internal sealed partial class NativeSmokeRuntime(
                 network.Name == "podwin-empty" && !networkRemoved ||
                 createdNetworks.Exists(created => created.Name == network.Name);
             if (exists)
-                result = new(1, "", "Error code: Wslc/CreateNetwork/ERROR_ALREADY_EXISTS");
+                result = WslcFailure($"Network '{network.Name}' already exists.", "ERROR_ALREADY_EXISTS");
             else if (network.Name == SmokeCreateUnknownName)
                 result = new(0, "", "");
             else
@@ -1839,9 +1845,9 @@ internal sealed partial class NativeSmokeRuntime(
             var isOn = networks.Contains(networkName);
             // Docker refuses a second connect and a disconnect of a container that isn't on the network.
             if (!NetworkAttachments.UsesOwnNetwork(container.Mode) || change.Connect == isOn)
-                result = new(1, "", "Error code: Wslc/ConnectToNetwork/E_INVALIDARG");
+                result = WslcFailure("The parameter is incorrect.", "E_INVALIDARG");
             else if (change.Connect && container.Name == SmokeAttachFailsName)
-                result = new(1, "", "Error code: Wslc/ConnectToNetwork/E_FAIL");
+                result = WslcFailure("Unspecified error", "E_FAIL");
             else if (change.Connect && container.Name == SmokeAttachUnknownName)
                 result = new(0, "unexpected output\n", "");
             else
@@ -1916,7 +1922,7 @@ internal sealed partial class NativeSmokeRuntime(
                 name.StartsWith(SmokeVolumeName, StringComparison.OrdinalIgnoreCase) ||
                 createdVolumes.Exists(volume => string.Equals(volume.Name, name, StringComparison.OrdinalIgnoreCase));
             if (exists)
-                result = new(1, "", "Error code: Wslc/CreateVolume/ERROR_ALREADY_EXISTS");
+                result = WslcFailure("Cannot create a file when that file already exists.", "ERROR_ALREADY_EXISTS");
             else if (name == SmokeCreateUnknownName)
                 result = new(0, "", "");
             else
