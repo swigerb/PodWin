@@ -680,8 +680,10 @@ Agent Sandboxes and opt-in MCP
   When MCP turns on again, or PodWin starts with MCP off after it was on, the page says once
   that earlier configurations no longer work. PodWin saves only the fact that MCP was on. It
   never saves the connection name.
-* Any program that has this configuration can ask for sandboxes while MCP is on. Every request
-  still needs your approval.
+* Any program that has this configuration can ask for sandboxes while MCP is on. Creating a
+  sandbox, running a command in it and destroying it still need your approval. Listing
+  sandboxes doesn't. For each sandbox, a list shows its ID, its container ID, its state, when
+  it was created, when it expires and its token count, and nothing else.
 * The copied command is the full path of an alias that comes with PodWin:
   ``%LOCALAPPDATA%\Microsoft\WindowsApps\MightyB.PodWin_d0y5j9g26c5nc\podwin-mcp.exe``.
 * Use the exact ``--pipe`` and ``--app-executable`` arguments that PodWin shows while serving.

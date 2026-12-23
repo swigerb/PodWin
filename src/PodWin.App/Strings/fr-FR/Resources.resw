@@ -2075,7 +2075,7 @@
     <value>MCP n'est pas disponible ; il n'y a donc aucune configuration à copier.</value>
   </data>
   <data name="McpCopyAccessNote" xml:space="preserve">
-    <value>Tout programme qui possède cette configuration peut demander des bacs à sable tant que MCP est activé. Chaque demande nécessite toujours votre approbation.</value>
+    <value>Tout programme qui possède cette configuration peut demander des bacs à sable tant que MCP est activé. Créer un bac à sable, y exécuter une commande et le détruire nécessitent toujours votre approbation. Afficher la liste des bacs à sable n'en nécessite pas.</value>
   </data>
   <data name="McpCopyLifetime" xml:space="preserve">
     <value>Elle fonctionne jusqu'à ce que vous désactiviez MCP ou fermiez PodWin.</value>

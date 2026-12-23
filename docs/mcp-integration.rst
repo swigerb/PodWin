@@ -76,7 +76,11 @@ the same launch, and once when PodWin starts with MCP off after it was on.
 PodWin saves only the fact that MCP was on. It never saves a pipe name.
 
 Any program that has the configuration can ask for sandboxes while MCP is on.
-Every request still needs your approval in PodWin.
+Creating a sandbox, running a command in it and destroying it still need your
+approval in PodWin. Listing sandboxes doesn't: ``list_sandboxes`` reads only the
+sandboxes that PodWin keeps in memory for this launch. For each sandbox, it
+returns the ID, the container ID, the state, the time it was created, the time it
+expires and the token count, and nothing else.
 
 Client presets
 --------------

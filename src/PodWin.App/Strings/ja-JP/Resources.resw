@@ -2074,7 +2074,7 @@
     <value>MCP を使用できないため、コピーできる構成がありません。</value>
   </data>
   <data name="McpCopyAccessNote" xml:space="preserve">
-    <value>この構成を持つプログラムは、MCP がオンの間、サンドボックスを要求できます。ただし、すべての要求にユーザーの承認が必要です。</value>
+    <value>この構成を持つプログラムは、MCP がオンの間、サンドボックスを要求できます。サンドボックスの作成、その中でのコマンドの実行、サンドボックスの破棄には、引き続きユーザーの承認が必要です。サンドボックスの一覧表示に承認は不要です。</value>
   </data>
   <data name="McpCopyLifetime" xml:space="preserve">
     <value>MCP をオフにするか PodWin を閉じるまで使えます。</value>

@@ -1,7 +1,9 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PodWin.Core;
 using PodWin.Core.Contracts;
+using PodWin.McpServer;
 using PodWin.Presentation;
 
 namespace PodWin.Core.Tests;
@@ -268,7 +270,8 @@ public sealed class AgentSandboxesConnectTests
         using var view = Build(h, new LaunchController(h.Session), out _);
 
         Assert.Equal(
-            "Any program that has this configuration can ask for sandboxes while MCP is on. Every request still needs your approval.",
+            "Any program that has this configuration can ask for sandboxes while MCP is on. " +
+            "Creating a sandbox, running a command in it and destroying it still need your approval. Listing sandboxes doesn't.",
             view.ClientAccessNote);
     }
 
@@ -408,6 +411,48 @@ public sealed class AgentSandboxesConnectTests
         Assert.Equal(tagRemove, English.GetString("RetainedSandboxRemoveTag"));
         Assert.Equal(tagRemove + " PodWin asks you to confirm first. Agents can't request this.",
             string.Format(System.Globalization.CultureInfo.CurrentCulture, English.GetString("RetainedSandboxRemoveHelp"), tagRemove));
+    }
+
+    [Fact]
+    public void TheGuideAndTheIntegrationPageSayWhatNeedsApprovalAndWhatAListShows()
+    {
+        static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var guide = OneLine(SourceTree.Read(@"docs\user-guide.rst"));
+        var integration = OneLine(SourceTree.Read(@"docs\mcp-integration.rst"));
+        // The fields of one listed sandbox as the tool's schema names them, and the words that both texts use for each.
+        var words = new Dictionary<string, string>
+        {
+            ["sandbox_id"] = "ID", ["container_id"] = "container ID", ["state"] = "state", ["created_at"] = "created",
+            ["expires_at"] = "expires", ["tokens_used"] = "token count"
+        };
+        var schema = SandboxToolSchemas.CreateTools().Single(tool => tool.Name == "list_sandboxes").OutputSchema!.Value;
+        var fields = schema.GetProperty("properties").GetProperty("sandboxes").GetProperty("items")
+            .GetProperty("properties").EnumerateObject().Select(property => property.Name);
+        Assert.Equal(words.Keys.Order(StringComparer.Ordinal), fields.Order(StringComparer.Ordinal));
+
+        foreach (var text in new[] { guide, integration })
+        {
+            Assert.Contains("Creating a sandbox, running a command in it and destroying it still need your approval",
+                text, StringComparison.Ordinal);
+            Assert.DoesNotContain("Every request still needs your approval", text, StringComparison.Ordinal);
+            // The sentence about a list names every field, and ends by saying that nothing else is shown.
+            var start = text.IndexOf("Listing sandboxes doesn't", StringComparison.Ordinal);
+            var end = text.IndexOf("and nothing else", start < 0 ? 0 : start, StringComparison.Ordinal);
+            Assert.True(start >= 0 && end > start, "The text doesn't say what a list shows.");
+            Assert.All(words.Values, word => Assert.Contains(word, text[start..end], StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("de-DE")]
+    [InlineData("es-ES")]
+    [InlineData("fr-FR")]
+    [InlineData("ja-JP")]
+    public void EveryLanguageSaysInThreeSentencesWhoCanAskWhatNeedsApprovalAndThatListingDoesNot(string locale)
+    {
+        // The note that promised approval for every request had two sentences.
+        Assert.Equal(3, Regex.Count(Read(locale)["McpCopyAccessNote"], @"[.。]"));
     }
 
     [Fact]

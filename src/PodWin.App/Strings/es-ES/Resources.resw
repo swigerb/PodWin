@@ -2075,7 +2075,7 @@
     <value>MCP no está disponible, así que no hay ninguna configuración que copiar.</value>
   </data>
   <data name="McpCopyAccessNote" xml:space="preserve">
-    <value>Cualquier programa que tenga esta configuración puede solicitar espacios aislados mientras MCP esté activado. Cada solicitud sigue necesitando su aprobación.</value>
+    <value>Cualquier programa que tenga esta configuración puede solicitar espacios aislados mientras MCP esté activado. Crear un espacio aislado, ejecutar un comando en él y destruirlo siguen necesitando su aprobación. Ver la lista de espacios aislados no requiere aprobación.</value>
   </data>
   <data name="McpCopyLifetime" xml:space="preserve">
     <value>Funciona hasta que deshabilite MCP o cierre PodWin.</value>
