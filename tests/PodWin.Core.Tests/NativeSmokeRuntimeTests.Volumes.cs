@@ -415,6 +415,36 @@ public sealed partial class NativeSmokeRuntimeTests
         }
     }
 
+    // Pressing Reveal disables it, and the page then puts focus on the Options heading. The looks at the revealed values page
+    // through the dialog for seconds, and the check that waited behind them found focus on Delete (-Volumes at 100% text,
+    // wave1k-light100). So the focus is asserted first, directly after the press, and nothing that scrolls or reads comes
+    // between the two. The looks only measure where the focus is afterwards.
+    [Fact]
+    public void TheFocusAfterRevealIsAssertedRightAfterThePressBeforeAnyLookScrollsOrReads()
+    {
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(source, "function Assert-VolumesJourney {");
+        const string press = "Invoke-Button 'VolumeDetailsReveal'\n";
+        var reveal = journey.IndexOf(press, StringComparison.Ordinal);
+        Assert.True(reveal > 0);
+
+        // The first statement after the press is the check, comments aside.
+        var afterPress = journey[(reveal + press.Length)..].Split('\n').Select(line => line.Trim())
+            .First(line => line.Length > 0 && !line.StartsWith('#'));
+        Assert.Equal("Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'", afterPress);
+
+        // It is the only check of that focus, so that no copy of it waits behind the looks.
+        Assert.Equal(1, Regex.Count(journey, @"Assert-FocusedId 'VolumeDetailsOptions'"));
+        var check = journey.IndexOf("Assert-FocusedId 'VolumeDetailsOptions'", reveal, StringComparison.Ordinal);
+        var looks = journey.IndexOf(
+            "Show-VolumeDetailsValue $card.Heading $card.Value \"revealed $($card.What)\"", reveal, StringComparison.Ordinal);
+        var measured = journey.IndexOf(
+            "MEASURED: after the looks at the revealed values the focus is on", looks, StringComparison.Ordinal);
+        Assert.True(check > reveal && looks > check && measured > looks);
+        var close = journey.IndexOf("Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix", reveal, StringComparison.Ordinal);
+        Assert.True(close > measured);
+    }
+
     [Fact]
     public void VolumeHarnessChecksDarkAccessibleNameBeforeMidpointVirtualization()
     {

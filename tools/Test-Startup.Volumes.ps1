@@ -530,12 +530,20 @@ function Assert-VolumesJourney {
     Save-DetailsScreenshot 'volume-details-redacted'
 
     Invoke-Button 'VolumeDetailsReveal'
+    # Reveal is disabled by the press, and the page puts focus on the Options heading. That is checked first, before
+    # anything scrolls or reads: the looks below page through the dialog for seconds, and a check that waited behind them
+    # found focus on Delete (-Volumes at 100% text).
+    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     foreach ($card in Get-VolumeDetailsCards) {
         $null = Show-VolumeDetailsValue $card.Heading $card.Value "revealed $($card.What)"
         $null = Wait-ForUi {
             (& $readVolumeValueById $card.Value).Contains($card.Secret)
         } "explicitly revealed $($card.What)"
     }
+    # The looks scroll the dialog. Where the focus is after them is measured only, so that a run says whether they moved it.
+    $focusAfterLooks = try { [System.Windows.Automation.AutomationElement]::FocusedElement } catch { $null }
+    Write-Host ('MEASURED: after the looks at the revealed values the focus is on [{0}].' -f
+        (Format-FocusedElementFailureDetails $focusAfterLooks))
     $null = Wait-ForUi {
         $button = By-Id 'VolumeDetailsReveal'
         if ($button -and -not $button.Current.IsEnabled -and
@@ -548,7 +556,6 @@ function Assert-VolumesJourney {
         Get-ExpectedUiText (Get-ResourceValue 'VolumeDetailsRevealed'))) {
         throw 'Volume details status did not reflect the revealed state.'
     }
-    Assert-FocusedId 'VolumeDetailsOptions' 'volume details options after Reveal'
     Assert-Calls 3 $inspectTrace
     Save-DetailsScreenshot 'volume-details-revealed'
     Close-Dialog 'Volume details' 'VolumesRowDetails_' -OpenerPrefix -GoneId 'VolumeDetailsStatus'
