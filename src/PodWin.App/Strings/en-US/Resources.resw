@@ -429,7 +429,7 @@
   <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve"><value>PodWin will, in order:
 1. check that the exact PodWin session is running, which can start its VM;
 2. read its container, image, and volume inventory.
-This uses CPU and memory on this PC. The default and external sessions are not used. If a step fails, PodWin stops the sequence and reports the failure.</value></data>
+This uses CPU and memory on this PC. The default and external sessions are not used. No containers will be created, started, stopped, or removed. If a step fails, PodWin stops the sequence and reports the failure.</value></data>
   <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve"><value>Check &amp; connect</value></data>
   <data name="SessionSwitchActionText" xml:space="preserve"><value>Switch to PodWin session</value></data>
   <data name="SessionSwitchActionName" xml:space="preserve"><value>Switch to PodWin session</value></data>
@@ -448,7 +448,7 @@ This uses CPU and memory on this PC. The default and external sessions are not u
   <data name="SessionSwitchCheckExplanation" xml:space="preserve"><value>PodWin holds the PodWin session, but nothing has proven that it runs. PodWin will, in order:
 1. check that the exact PodWin session is running, which can start its VM and use CPU and memory;
 2. read its container, image, and volume inventory.
-If a step fails, PodWin stops the sequence and you stay connected.</value></data>
+No containers will be created, started, stopped, or removed. If a step fails, PodWin stops the sequence and you stay connected.</value></data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve"><value>The PodWin session is already running. PodWin will read its container, image, and volume inventory. WSLc may start its VM and consume system resources. No containers will be created, started, stopped, or removed.</value></data>
   <data name="SessionSwitchFieldConnection" xml:space="preserve"><value>Connection that closes</value></data>
   <data name="SessionSwitchFieldConnectionId" xml:space="preserve"><value>Connection ID</value></data>

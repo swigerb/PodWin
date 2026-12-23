@@ -1196,7 +1196,7 @@
     <value>PodWin va, dans l'ordre :
 1. vérifier que la session PodWin exacte s'exécute, ce qui peut démarrer sa VM ;
 2. lire son inventaire de conteneurs, d'images et de volumes.
-Cela utilise du processeur et de la mémoire sur ce PC. La session par défaut et les sessions externes ne sont pas utilisées. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
+Cela utilise du processeur et de la mémoire sur ce PC. La session par défaut et les sessions externes ne sont pas utilisées. Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
   </data>
   <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
     <value>Vérifier et connecter</value>
@@ -1247,7 +1247,7 @@ Cela utilise du processeur et de la mémoire sur ce PC. La session par défaut e
     <value>PodWin détient la session PodWin, mais rien ne prouve qu'elle s'exécute. PodWin va, dans l'ordre :
 1. vérifier que la session PodWin exacte s'exécute, ce qui peut démarrer sa VM et utiliser du processeur et de la mémoire ;
 2. lire son inventaire de conteneurs, d'images et de volumes.
-Si une étape échoue, PodWin arrête la séquence et vous restez connecté.</value>
+Aucun conteneur ne sera créé, démarré, arrêté ou supprimé. Si une étape échoue, PodWin arrête la séquence et vous restez connecté.</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
     <value>La session PodWin s'exécute déjà. PodWin va lire son inventaire de conteneurs, d'images et de volumes. WSLc peut démarrer sa VM et consommer des ressources système. Aucun conteneur ne sera créé, démarré, arrêté ou supprimé.</value>

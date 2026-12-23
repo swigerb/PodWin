@@ -1160,7 +1160,7 @@
     <value>PodWin führt der Reihe nach aus:
 1. Es prüft, ob die genaue PodWin-Sitzung läuft. Dabei kann ihre VM starten.
 2. Es liest ihr Inventar aus Containern, Images und Volumes.
-Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und externe Sitzungen werden nicht verwendet. Schlägt ein Schritt fehl, beendet PodWin die Abfolge und meldet den Fehler.</value>
+Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und externe Sitzungen werden nicht verwendet. Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt ein Schritt fehl, beendet PodWin die Abfolge und meldet den Fehler.</value>
   </data>
   <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
     <value>Prüfen und verbinden</value>
@@ -1211,7 +1211,7 @@ Das belegt CPU und Arbeitsspeicher auf diesem PC. Die Standardsitzung und extern
     <value>PodWin hält die PodWin-Sitzung, aber nichts belegt, dass sie läuft. PodWin führt der Reihe nach aus:
 1. Es prüft, ob die genaue PodWin-Sitzung läuft. Dabei kann ihre VM starten und CPU sowie Arbeitsspeicher belegen.
 2. Es liest ihr Inventar aus Containern, Images und Volumes.
-Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden.</value>
+Es werden keine Container erstellt, gestartet, gestoppt oder entfernt. Schlägt ein Schritt fehl, beendet PodWin die Abfolge, und Sie bleiben verbunden.</value>
   </data>
   <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
     <value>Die PodWin-Sitzung läuft bereits. PodWin liest ihr Inventar aus Containern, Images und Volumes. WSLc kann seine VM starten und Systemressourcen verbrauchen. Es werden keine Container erstellt, gestartet, gestoppt oder entfernt.</value>
