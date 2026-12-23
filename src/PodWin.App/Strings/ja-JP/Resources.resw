@@ -6051,8 +6051,16 @@ ID: {1}
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>累積出力の上限</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} 秒</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 バイト</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin は、指定されたイメージ参照をネットワーク経由で別のサンドボックス セッションにプルします。試行では cat /etc/os-release のみを実行し、ワークロードにはネットワーク アクセスを許可せず、出力はメモリ内にのみ保存します。停止や有効期限切れによって、保持されたサンドボックスのストレージが削除されることはありません。クリーンアップは、別途同意が必要な個別の操作です。</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin は、指定されたイメージ参照をネットワーク経由で別のサンドボックス セッションにプルします。試行では、ここに表示されるコマンドのみを実行し、ワークロードにはネットワーク アクセスを許可せず、出力はメモリ内にのみ保存します。停止や有効期限切れによって、保持されたサンドボックスのストレージが削除されることはありません。クリーンアップは、別途同意が必要な個別の操作です。</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>試行を実行</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>実行する内容</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux のリリース</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>カーネルとアーキテクチャ</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>現在のユーザー</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>ディスク容量</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>最上位のフォルダー</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}：{1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>このイメージには {0} がありません。</value><comment>{0} is the program that the command needs, such as df.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>コマンドは終了コード 0 で完了しました。</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>コマンドは、観測された終了コード {0} で完了しました。</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>返された出力は上限に合わせて切り詰められました。</value></data>
@@ -6093,6 +6101,8 @@ ID: {1}
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>試行の前に、正確なプル参照を解決しています。</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>サンドボックス試行は既に実行中です。結果が出てから、次の試行を開始してください。</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>プル可能なイメージ参照がありません。</value></data>
+  <data name="ImagesTrialArchitectureNotice" xml:space="preserve"><value>このイメージは {0} のみに対応しています。この PC は {1} を使用しているため、イメージが実行されない可能性があります。PodWin はこのイメージのサンドボックス試行を提供しません。</value><comment>{0} and {1} are processor types, x64 or ARM64. The first is the one that the image is built for. The second is the one of this PC.</comment></data>
+  <data name="ImagesTrialArchitectureNoticeNone" xml:space="preserve"><value>このイメージには、この PC のアーキテクチャである {0} 用の Linux ビルドがないため、実行されない可能性があります。PodWin はこのイメージのサンドボックス試行を提供しません。</value><comment>{0} is the processor type of this PC, x64 or ARM64.</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>別のダイアログが開いているため、試行を開始できませんでした。そのダイアログを閉じてから、もう一度 [サンドボックスで試す] を選択してください。</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>サンドボックス試行の結果は利用できますが、ダイアログを表示できませんでした。[サンドボックス試行の結果を表示] を選択してください。</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>以前のサンドボックス試行のサンドボックスがまだ稼働しています。別の試行を開始する前に、[サンドボックス試行の結果を表示] を選択して [サンドボックスを停止] を実行してください。</value></data>

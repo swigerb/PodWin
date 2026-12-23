@@ -61,7 +61,8 @@ internal sealed class HumanSandboxTrialResultState
 
 public static class HumanSandboxTrialLaunchFlow
 {
-    // Refuses before any image inspection when the trial is not qualified.
+    // Refuses before any image inspection when the trial is not qualified, and before any review when the image is not built
+    // for this PC.
     internal static async Task<(string? UnavailableText, HumanSandboxTrialImage? Image)> InspectIfQualifiedAsync(
         IUiStrings strings,
         IHumanSandboxTrialAvailability? availability,
@@ -73,7 +74,11 @@ public static class HumanSandboxTrialLaunchFlow
         if (HumanSandboxTrialQualification.UnavailableText(strings, availability) is { } unavailable)
             return (unavailable, null);
         onQualified();
-        return (null, HumanSandboxTrialImage.From(summary, await inspect(cancellationToken)));
+        var image = HumanSandboxTrialImage.From(summary, await inspect(cancellationToken));
+        if (HumanSandboxTrialText.ArchitectureNotice(
+                strings, image, availability?.Pc?.Architecture ?? RuntimeArchitecture.Unknown) is { } notice)
+            return (notice, null);
+        return (null, image);
     }
 
     internal static bool TrySelectReference(HumanSandboxTrialImage image, out string? reference) =>

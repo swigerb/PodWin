@@ -2433,8 +2433,16 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Cumulative output limit</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} seconds</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8 bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only cat /etc/os-release, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin will pull the exact image reference over the network into a separate sandbox session. The trial runs only the command shown here, gives the workload no network access, and stores output in memory only. Stopping or expiration does not delete retained sandbox storage; cleanup remains a separate, consented action.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Run trial</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>What to run</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux release</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Kernel and architecture</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Current user</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Disk space</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Top-level folders</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}: {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>This image doesn't have {0}.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>The command completed with exit code 0.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>The command completed with observed exit code {0}.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>The returned output was bounded and truncated.</value></data>
@@ -2475,6 +2483,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Resolving the exact pull reference before the trial.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>A sandbox trial is already running. Wait for its result before starting another.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>No pullable image reference is available.</value></data>
+  <data name="ImagesTrialArchitectureNotice" xml:space="preserve"><value>This image supports {0} only. This PC uses {1}, so the image may not run. PodWin doesn't offer a sandbox trial for it.</value><comment>{0} and {1} are processor types, x64 or ARM64. The first is the one that the image is built for. The second is the one of this PC.</comment></data>
+  <data name="ImagesTrialArchitectureNoticeNone" xml:space="preserve"><value>This image has no Linux build for {0}, the architecture of this PC, so it may not run. PodWin doesn't offer a sandbox trial for it.</value><comment>{0} is the processor type of this PC, x64 or ARM64.</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>The trial did not start because another dialog is open. Close it, then choose Try in sandbox again.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>The sandbox trial result is available, but its dialog could not be shown. Choose View sandbox trial result.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>A previous sandbox trial still has a live sandbox. Choose View sandbox trial result to reach Stop before starting another trial.</value></data>

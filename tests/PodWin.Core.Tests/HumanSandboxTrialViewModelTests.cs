@@ -768,23 +768,216 @@ public sealed class HumanSandboxTrialViewModelTests
     }
 
     [Fact]
-    public async Task NonzeroMissingCatAndBoundedOutputAreObservedWithoutFallback()
+    public async Task NonzeroExitAndBoundedOutputAreObservedWithoutFallback()
     {
         var h = Harness.Create();
-        h.Manager.ExecutionResult = new(127, "", "cat: not found", true);
+        h.Manager.ExecutionResult = new(2, "", "cat: read error", true);
         h.Vm.SelectedImage = Image();
 
         await h.Vm.RunAsync(CancellationToken.None);
 
         Assert.Same(h.Manager.ExecutionResult, h.Vm.Result);
-        Assert.Equal(127, h.Vm.Result!.ExitCode);
+        Assert.Equal(2, h.Vm.Result!.ExitCode);
         Assert.True(h.Vm.HasError);
         Assert.True(h.Vm.Result.OutputTruncated);
         Assert.Equal(1, h.Manager.ExecuteCalls);
         Assert.Equal(["cat", "/etc/os-release"],
             h.Manager.ExecuteApproval!.Argv.ToArray());
-        Assert.Contains("observed exit code 127", h.Vm.Status, StringComparison.Ordinal);
+        Assert.Contains("observed exit code 2", h.Vm.Status, StringComparison.Ordinal);
         Assert.Contains("bounded and truncated", h.Vm.Status, StringComparison.Ordinal);
+    }
+
+    // The image does not have the program: that is an answer about the image, so it reads as one and is not an error.
+    [Theory]
+    [InlineData(SandboxTrialProbeId.LinuxRelease, "cat")]
+    [InlineData(SandboxTrialProbeId.KernelAndArchitecture, "uname")]
+    [InlineData(SandboxTrialProbeId.CurrentUser, "id")]
+    [InlineData(SandboxTrialProbeId.DiskSpace, "df")]
+    [InlineData(SandboxTrialProbeId.TopLevelFolders, "ls")]
+    public async Task AnImageWithoutTheProgramIsAResultNotAnErrorAndNothingIsRetried(
+        SandboxTrialProbeId id, string program)
+    {
+        var h = Harness.Create();
+        h.Manager.ExecutionResult = new(127, $"OCI runtime exec failed: exec: \"{program}\": executable file not found\r\n", "", false);
+        h.Confirmation.Confirmed = offered => offered.Choices.Single(choice => choice.Probe!.Id == id);
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal($"This image doesn't have {program}.", h.Vm.Status);
+        Assert.False(h.Vm.HasError);
+        // The exit code and the output stay in the result for the person to read, and the sandbox is still the person's to stop.
+        Assert.Equal(127, h.Vm.Result!.ExitCode);
+        Assert.Contains("executable file not found", h.Vm.Result.StandardOutput, StringComparison.Ordinal);
+        Assert.True(h.Vm.CanStop);
+        Assert.Equal(1, h.Manager.CreateCalls);
+        Assert.Equal(1, h.Manager.ExecuteCalls);
+        Assert.Equal(SandboxTrialProbes.Find(id)!.Argv.ToArray(), h.Manager.ExecuteApproval!.Argv.ToArray());
+    }
+
+    // 126 is a program that is there and can't run. That is not "doesn't have", so it stays an observed exit code.
+    [Fact]
+    public async Task ExitCode126IsNotReportedAsAMissingProgram()
+    {
+        var h = Harness.Create();
+        h.Manager.ExecutionResult = new(126, "", "permission denied", false);
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.True(h.Vm.HasError);
+        Assert.Contains("observed exit code 126", h.Vm.Status, StringComparison.Ordinal);
+        Assert.DoesNotContain("doesn't have", h.Vm.Status, StringComparison.Ordinal);
+    }
+
+    // Choosing a probe is the first control of the review, and what the review shows is what runs.
+    [Theory]
+    [InlineData(SandboxTrialProbeId.LinuxRelease, "cat /etc/os-release")]
+    [InlineData(SandboxTrialProbeId.KernelAndArchitecture, "uname -a")]
+    [InlineData(SandboxTrialProbeId.CurrentUser, "id")]
+    [InlineData(SandboxTrialProbeId.DiskSpace, "df -h")]
+    [InlineData(SandboxTrialProbeId.TopLevelFolders, "ls -la /")]
+    public async Task TheReviewShowsTheExactCommandOfTheProbeThatRuns(SandboxTrialProbeId id, string command)
+    {
+        var h = Harness.Create();
+        HumanSandboxTrialProposal? shown = null;
+        h.Confirmation.Confirmed = offered =>
+        {
+            shown = offered.Choices.Single(choice => choice.Probe!.Id == id);
+            return shown;
+        };
+        h.Vm.SelectedImage = Image(digest: digest);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(command, shown!.Confirmation.Fields.Single(field => field.Label == "Fixed command").Value);
+        Assert.Equal(command, string.Join(' ', h.Manager.ExecuteApproval!.Argv));
+        // The same image, the same limits and no network for every probe.
+        Assert.Same(shown.Config, h.Manager.CreateApproval!.Config);
+        Assert.Equal(digest, shown.Config.Image);
+        Assert.Empty(shown.Config.NetworkPolicy.AllowedHosts);
+        Assert.Equal((600, 60, 16384, 16384), (shown.Config.Limits.RuntimeTtlSeconds, shown.Config.Limits.CommandTimeoutSeconds,
+            shown.Config.Limits.OutputLimitBytes, shown.Config.Limits.CumulativeOutputBudgetBytes));
+    }
+
+    [Fact]
+    public async Task TheReviewOffersEveryProbeInOrderAndStartsWithTheDefault()
+    {
+        var h = Harness.Create();
+        h.Confirmation.Result = false;
+        h.Vm.SelectedImage = Image();
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        var offered = Assert.Single(h.Confirmation.Proposals);
+        Assert.Equal(SandboxTrialProbes.All.Select(probe => probe.Id).ToArray(), offered.Choices.Select(choice => choice.Probe!.Id).ToArray());
+        Assert.Equal(SandboxTrialProbeId.LinuxRelease, offered.Probe!.Id);
+        Assert.Equal(["cat", "/etc/os-release"], offered.Argv.ToArray());
+        Assert.Equal(SandboxTrialProbes.All.Length - 1, offered.Alternatives.Length);
+        Assert.All(offered.Choices, choice =>
+        {
+            Assert.Same(offered.Config, choice.Config);
+            Assert.Equal(choice.Probe!.Argv.ToArray(), choice.Argv.ToArray());
+            Assert.Equal(choice.Probe.Command,
+                choice.Confirmation.Fields.Single(field => field.Label == "Fixed command").Value);
+            Assert.Contains("only the command shown here", choice.Confirmation.Explanation, StringComparison.Ordinal);
+        });
+        Assert.Equal(0, h.Manager.CreateCalls);
+    }
+
+    // It keeps the last choice while PodWin runs. A launch that has no memory of it starts with the default again.
+    [Fact]
+    public async Task TheReviewStartsWithTheProbeThatRanLastAndAnotherLaunchStartsWithTheDefault()
+    {
+        var memory = new HumanSandboxTrialChoiceMemory();
+        var first = Harness.Create(memory);
+        first.Confirmation.Confirmed = offered => offered.Choices.Single(choice => choice.Probe!.Id == SandboxTrialProbeId.DiskSpace);
+        first.Vm.SelectedImage = Image();
+        await first.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.DiskSpace, memory.Selected.Id);
+
+        var second = Harness.Create(memory);
+        second.Confirmation.Result = false;
+        second.Vm.SelectedImage = Image();
+        await second.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.DiskSpace, Assert.Single(second.Confirmation.Proposals).Probe!.Id);
+        Assert.Equal(["df", "-h"], Assert.Single(second.Confirmation.Proposals).Argv.ToArray());
+
+        var restarted = Harness.Create(new HumanSandboxTrialChoiceMemory());
+        restarted.Confirmation.Result = false;
+        restarted.Vm.SelectedImage = Image();
+        await restarted.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.LinuxRelease, Assert.Single(restarted.Confirmation.Proposals).Probe!.Id);
+    }
+
+    // The review tells the trial each choice that the person makes, so the next review starts there even after Cancel. A review
+    // that is opened and canceled without a choice leaves the memory as it was.
+    [Fact]
+    public async Task EveryChoiceInAReviewIsRememberedAlsoWhenTheReviewIsCanceled()
+    {
+        var memory = new HumanSandboxTrialChoiceMemory();
+        var h = Harness.Create(memory);
+        h.Vm.SelectedImage = Image();
+        h.Confirmation.Result = false;
+
+        await h.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.LinuxRelease, memory.Selected.Id);
+
+        h.Confirmation.OnConfirm = () => Assert.True(new HumanSandboxTrialReviewChoice(h.Confirmation.Proposals[^1]).TrySelect(3));
+        await h.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.DiskSpace, memory.Selected.Id);
+        Assert.Equal(0, h.Manager.CreateCalls);
+        Assert.Equal(SandboxTrialProbeId.LinuxRelease, h.Confirmation.Proposals[0].Probe!.Id);
+
+        h.Confirmation.OnConfirm = null;
+        await h.Vm.RunAsync(CancellationToken.None);
+        Assert.Equal(SandboxTrialProbeId.DiskSpace, h.Confirmation.Proposals[^1].Probe!.Id);
+        Assert.Equal(["df", "-h"], h.Confirmation.Proposals[^1].Argv.ToArray());
+    }
+
+    // The trial remembers the probe that is about to run. Another sandbox operation holds the slot, so nothing starts and the
+    // probe that was not run is not remembered.
+    [Fact]
+    public async Task TheTrialRemembersTheProbeThatRanAndARefusedTrialRemembersNothing()
+    {
+        var memory = new HumanSandboxTrialChoiceMemory();
+        memory.Remember(SandboxTrialProbes.Find(SandboxTrialProbeId.CurrentUser)!);
+        var h = Harness.Create(memory);
+        h.Vm.SelectedImage = Image();
+        h.Manager.Snapshot.Add(Instance(SandboxState.Running));
+        h.Confirmation.Confirmed = offered => offered.Choices.Single(choice => choice.Probe!.Id == SandboxTrialProbeId.DiskSpace);
+
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(SandboxTrialProbeId.CurrentUser, memory.Selected.Id);
+        Assert.Equal(0, h.Manager.CreateCalls);
+
+        h.Manager.Snapshot.Clear();
+        await h.Vm.RunAsync(CancellationToken.None);
+
+        Assert.Equal(SandboxTrialProbeId.DiskSpace, memory.Selected.Id);
+        Assert.Equal(1, h.Manager.CreateCalls);
+    }
+
+    // Nothing that is not a probe of this trial can run: not a proposal that another run made, and not an argument list that
+    // is not one of the fixed lists, even when the review offered it.
+    [Fact]
+    public async Task OnlyAProposalOfThisTrialWithAFixedListCanRunAndAnythingElseDispatchesNothing()
+    {
+        var h = Harness.Create();
+        h.Vm.SelectedImage = Image();
+        var config = new SandboxConfig(digest, new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
+        var made = HumanSandboxTrialText.Proposal(LocalizationTests.English, config, SandboxTrialProbes.Default);
+        var other = HumanSandboxTrialText.Proposal(LocalizationTests.English, config, SandboxTrialProbes.Default);
+        var shell = made.Alternatives[0] with { Argv = ["sh", "-c", "id"] };
+        var plausible = made.Alternatives[0] with { };
+
+        foreach (var forged in new[] { other, other.Alternatives[0], shell, plausible })
+            await Assert.ThrowsAsync<InvalidOperationException>(() => h.Vm.RunConfirmedAsync(made, forged, CancellationToken.None));
+        var withShell = made with { Alternatives = made.Alternatives.Add(shell) };
+        await Assert.ThrowsAsync<InvalidOperationException>(() => h.Vm.RunConfirmedAsync(withShell, shell, CancellationToken.None));
+
+        Assert.Equal((0, 0, 0), (h.Manager.ListCalls, h.Manager.CreateCalls, h.Manager.ExecuteCalls));
     }
 
     [Theory]
@@ -1161,7 +1354,7 @@ public sealed class HumanSandboxTrialViewModelTests
         public required HumanSandboxTrialViewModel Vm { get; init; }
         public GatedListManager? Gate { get; init; }
 
-        public static Harness Create()
+        public static Harness Create(HumanSandboxTrialChoiceMemory? memory = null)
         {
             var manager = new FakeManager();
             var session = new AgentSandboxSession();
@@ -1171,7 +1364,7 @@ public sealed class HumanSandboxTrialViewModelTests
             var confirmation = new Confirmation();
             var vm = new HumanSandboxTrialViewModel(
                 manager, consent, LocalizationTests.English, PodWinChannelCapabilities.Direct,
-                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance);
+                availability: FakeQualifiedHumanSandboxTrialAvailability.Instance, choiceMemory: memory);
             vm.AttachConfirmation(confirmation);
             return new() { Manager = manager, Session = session, Confirmation = confirmation, Vm = vm };
         }

@@ -13,9 +13,11 @@ public sealed class TranslatedConsentAndAllowlistTests
 
     private static readonly string[] extraKeys = ["SessionLaunchNotQualified", "SensitiveValueRedacted"];
 
-    // Cognates that are legitimately spelled like the English source.
+    // Cognates that are legitimately spelled like the English source. German and Spanish join a name and a command with
+    // the same colon and one space.
     private static readonly HashSet<(string Locale, string Key)> identicalAllowed =
-        [("fr-FR", "SandboxDestinationFieldDestination")];
+        [("fr-FR", "SandboxDestinationFieldDestination"), ("de-DE", "HumanSandboxTrialProbeChoice"),
+            ("es-ES", "HumanSandboxTrialProbeChoice")];
 
     private static readonly string[] technicalTokens =
     [
@@ -76,7 +78,7 @@ public sealed class TranslatedConsentAndAllowlistTests
         var english = Load("en-US");
         var translated = Load(locale);
         var keys = ScopeKeys(english);
-        Assert.Equal(122, keys.Length);
+        Assert.Equal(132, keys.Length);
 
         var missing = keys.Where(key => !translated.ContainsKey(key)).ToArray();
         Assert.True(missing.Length == 0, $"{locale} lacks: {string.Join(", ", missing)}");

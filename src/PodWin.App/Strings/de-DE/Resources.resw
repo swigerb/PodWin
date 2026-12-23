@@ -6018,8 +6018,16 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="HumanSandboxTrialFieldCumulative" xml:space="preserve"><value>Grenzwert für die kumulierte Ausgabe</value></data>
   <data name="HumanSandboxTrialValueSeconds" xml:space="preserve"><value>{0} Sekunden</value><comment>{0} is the exact configured whole-second limit.</comment></data>
   <data name="HumanSandboxTrialValueBytes" xml:space="preserve"><value>{0:N0} UTF-8-Bytes</value><comment>{0} is the exact configured byte limit.</comment></data>
-  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. Der Testlauf führt nur cat /etc/os-release aus, gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
+  <data name="HumanSandboxTrialConsentExplanation" xml:space="preserve"><value>PodWin ruft genau diese Imagereferenz über das Netzwerk in eine separate Sandbox-Sitzung ab. Der Testlauf führt nur den hier angezeigten Befehl aus, gewährt der Workload keinen Netzwerkzugriff und speichert die Ausgabe nur im Arbeitsspeicher. Das Beenden oder Ablaufen löscht keinen beibehaltenen Sandbox-Speicher; die Bereinigung bleibt eine separate Aktion, die Ihre Zustimmung erfordert.</value></data>
   <data name="HumanSandboxTrialConsentPrimary" xml:space="preserve"><value>Testlauf ausführen</value></data>
+  <data name="HumanSandboxTrialProbeHeader" xml:space="preserve"><value>Was ausgeführt wird</value></data>
+  <data name="HumanSandboxTrialProbeLinuxRelease" xml:space="preserve"><value>Linux-Version</value></data>
+  <data name="HumanSandboxTrialProbeKernelAndArchitecture" xml:space="preserve"><value>Kernel und Architektur</value></data>
+  <data name="HumanSandboxTrialProbeCurrentUser" xml:space="preserve"><value>Aktueller Benutzer</value></data>
+  <data name="HumanSandboxTrialProbeDiskSpace" xml:space="preserve"><value>Speicherplatz</value></data>
+  <data name="HumanSandboxTrialProbeTopLevelFolders" xml:space="preserve"><value>Ordner auf oberster Ebene</value></data>
+  <data name="HumanSandboxTrialProbeChoice" xml:space="preserve"><value>{0}: {1}</value><comment>{0} is the name of the check. {1} is the exact command that it runs.</comment></data>
+  <data name="HumanSandboxTrialProbeMissing" xml:space="preserve"><value>Dieses Image enthält {0} nicht.</value><comment>{0} is the program that the command needs, such as df.</comment></data>
   <data name="HumanSandboxTrialSucceeded" xml:space="preserve"><value>Der Befehl wurde mit Exitcode 0 abgeschlossen.</value></data>
   <data name="HumanSandboxTrialNonzero" xml:space="preserve"><value>Der Befehl wurde mit dem beobachteten Exitcode {0} abgeschlossen.</value><comment>{0} is the exact nonzero command exit code.</comment></data>
   <data name="HumanSandboxTrialOutputTruncated" xml:space="preserve"><value>Die zurückgegebene Ausgabe wurde begrenzt und gekürzt.</value></data>
@@ -6060,6 +6068,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesTrialResolvingReference" xml:space="preserve"><value>Die exakte Abrufreferenz wird vor dem Testlauf aufgelöst.</value></data>
   <data name="ImagesTrialRunInProgress" xml:space="preserve"><value>Ein Sandbox-Testlauf wird bereits ausgeführt. Warten Sie auf sein Ergebnis, bevor Sie einen weiteren starten.</value></data>
   <data name="ImagesTrialReferenceUnavailable" xml:space="preserve"><value>Es ist keine abrufbare Imagereferenz verfügbar.</value></data>
+  <data name="ImagesTrialArchitectureNotice" xml:space="preserve"><value>Dieses Image unterstützt nur {0}. Dieser PC verwendet {1}, daher läuft das Image möglicherweise nicht. PodWin bietet dafür keinen Sandbox-Testlauf an.</value><comment>{0} and {1} are processor types, x64 or ARM64. The first is the one that the image is built for. The second is the one of this PC.</comment></data>
+  <data name="ImagesTrialArchitectureNoticeNone" xml:space="preserve"><value>Dieses Image enthält keinen Linux-Build für {0}, die Architektur dieses PCs, daher läuft es möglicherweise nicht. PodWin bietet dafür keinen Sandbox-Testlauf an.</value><comment>{0} is the processor type of this PC, x64 or ARM64.</comment></data>
   <data name="ImagesTrialDialogOpen" xml:space="preserve"><value>Der Testlauf wurde nicht gestartet, weil ein anderes Dialogfeld geöffnet ist. Schließen Sie es, und wählen Sie dann erneut „In Sandbox testen“.</value></data>
   <data name="ImagesTrialResultNotPresented" xml:space="preserve"><value>Das Ergebnis des Sandbox-Testlaufs liegt vor, aber das Dialogfeld konnte nicht angezeigt werden. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“.</value></data>
   <data name="ImagesTrialResultStillLive" xml:space="preserve"><value>Ein vorheriger Sandbox-Testlauf hat noch eine aktive Sandbox. Wählen Sie „Ergebnis des Sandbox-Testlaufs anzeigen“, um „Sandbox beenden“ zu erreichen, bevor Sie einen weiteren Testlauf starten.</value></data>

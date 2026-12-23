@@ -19,6 +19,22 @@ public static class HumanSandboxTrialText
 
     internal static string Unavailable(IUiStrings strings) =>
         strings.GetString("HumanSandboxTrialUnavailable");
+    // The notice for an image that is not built for this PC, or null when it is or when nothing is known. It names the
+    // processors only when the image says one that PodWin names.
+    internal static string? ArchitectureNotice(
+        IUiStrings strings, HumanSandboxTrialImage image, RuntimeArchitecture host)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        if (ImageHostSupport.For(image.Os, image.Architecture, host) != ArchitectureSupport.NotSupported)
+            return null;
+        var thisPc = ArchitectureName(host);
+        return ImageHostSupport.BuiltFor(image.Os, image.Architecture) is var built && built != RuntimeArchitecture.Unknown
+            ? Format(strings, "ImagesTrialArchitectureNotice", ArchitectureName(built), thisPc)
+            : Format(strings, "ImagesTrialArchitectureNoticeNone", thisPc);
+    }
+    // The names of the processors are the same in every language.
+    private static string ArchitectureName(RuntimeArchitecture architecture) =>
+        architecture == RuntimeArchitecture.Arm64 ? "ARM64" : "x64";
     internal static ConsentContent Consent(
         IUiStrings strings, SandboxConfig config, ImmutableArray<string> argv)
     {
@@ -44,8 +60,11 @@ public static class HumanSandboxTrialText
             strings.GetString("HumanSandboxTrialConsentPrimary"),
             strings.GetString("AgentSandboxConsentCancel"));
     }
-    internal static string Result(IUiStrings strings, ExecResult result)
+    internal static string Result(IUiStrings strings, ExecResult result, SandboxTrialProbe? probe = null)
     {
+        // The image does not have the program: say so plainly, as the result that it is.
+        if (probe is not null && SandboxTrialProbes.IsProgramMissing(result))
+            return Format(strings, "HumanSandboxTrialProbeMissing", probe.Program);
         var status = result.ExitCode == 0
             ? strings.GetString("HumanSandboxTrialSucceeded")
             : Format(strings, "HumanSandboxTrialNonzero", result.ExitCode);
@@ -53,6 +72,36 @@ public static class HumanSandboxTrialText
             ? status + " " + strings.GetString("HumanSandboxTrialOutputTruncated")
             : status;
     }
+    // The review of one trial: the proposal for the probe that the review shows first, and a whole proposal for each other probe.
+    // onChosen hears every probe that the person chooses in the review.
+    internal static HumanSandboxTrialProposal Proposal(
+        IUiStrings strings, SandboxConfig config, SandboxTrialProbe initial,
+        Action<SandboxTrialProbe>? onChosen = null)
+    {
+        HumanSandboxTrialProposal Build(SandboxTrialProbe probe) =>
+            new(config, probe.Argv, Consent(strings, config, probe.Argv)) { Probe = probe, OnProbeChosen = onChosen };
+        return Build(initial) with
+        {
+            Alternatives = [.. SandboxTrialProbes.All.Where(probe => probe.Id != initial.Id).Select(Build)]
+        };
+    }
+    public static string ProbeHeader(IUiStrings strings) => strings.GetString("HumanSandboxTrialProbeHeader");
+    public static string ProbeName(IUiStrings strings, SandboxTrialProbe probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        return strings.GetString(probe.Id switch
+        {
+            SandboxTrialProbeId.LinuxRelease => "HumanSandboxTrialProbeLinuxRelease",
+            SandboxTrialProbeId.KernelAndArchitecture => "HumanSandboxTrialProbeKernelAndArchitecture",
+            SandboxTrialProbeId.CurrentUser => "HumanSandboxTrialProbeCurrentUser",
+            SandboxTrialProbeId.DiskSpace => "HumanSandboxTrialProbeDiskSpace",
+            SandboxTrialProbeId.TopLevelFolders => "HumanSandboxTrialProbeTopLevelFolders",
+            _ => throw new ArgumentOutOfRangeException(nameof(probe))
+        });
+    }
+    // What the list shows for a probe: its name and the exact command that it runs.
+    public static string ProbeChoice(IUiStrings strings, SandboxTrialProbe probe) =>
+        Format(strings, "HumanSandboxTrialProbeChoice", ProbeName(strings, probe), probe.Command);
     internal static string Canceled(
         IUiStrings strings, bool createDispatched, bool createCommitted, bool executeDispatched)
     {

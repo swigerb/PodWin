@@ -9,12 +9,21 @@ namespace PodWin.Presentation;
 public sealed record HumanSandboxTrialImage(
     string Id, string Repository, string Tag, ImmutableArray<string> RepositoryDigests)
 {
+    /// <summary>The operating system and the processor that the image says it is built for. Null when it did not say.</summary>
+    public string? Os { get; init; }
+
+    public string? Architecture { get; init; }
+
     public static HumanSandboxTrialImage From(ImageSummary image, ImageInspect? inspect = null)
     {
         ArgumentNullException.ThrowIfNull(image);
-        var digests = inspect is not null && string.Equals(image.Id, inspect.Id, StringComparison.Ordinal)
-            ? inspect.RepoDigests ?? [] : [];
-        return new(image.Id, image.Repository, image.Tag, [.. digests]);
+        var same = inspect is not null && string.Equals(image.Id, inspect.Id, StringComparison.Ordinal);
+        var digests = same ? inspect!.RepoDigests ?? [] : [];
+        return new(image.Id, image.Repository, image.Tag, [.. digests])
+        {
+            Os = same ? inspect!.Os : null,
+            Architecture = same ? inspect!.Architecture : null
+        };
     }
 
     internal bool TrySelectReference(out string? reference)
@@ -46,6 +55,25 @@ public sealed record HumanSandboxTrialProposal(
     SandboxConfig Config, ImmutableArray<string> Argv, ConsentContent Confirmation)
 {
     public string Reference => Config.Image;
+
+    /// <summary>The fixed command that this proposal runs. Null for a proposal that was not made from one.</summary>
+    public SandboxTrialProbe? Probe { get; init; }
+
+    /// <summary>
+    /// The proposals for the other fixed commands of the same trial, which the review offers beside this one. Each is whole: it
+    /// shows its own command and runs that command and nothing else.
+    /// </summary>
+    public ImmutableArray<HumanSandboxTrialProposal> Alternatives { get; init; } = [];
+
+    /// <summary>This proposal and its alternatives, in the order of the probes. The review confirms exactly one of them.</summary>
+    public ImmutableArray<HumanSandboxTrialProposal> Choices =>
+        [.. Alternatives.Prepend(this).OrderBy(choice => choice.Probe is null ? -1 : SandboxTrialProbes.All.IndexOf(choice.Probe))];
+
+    /// <summary>
+    /// Told by the review each time the person chooses a probe, also when the review is canceled afterwards, so that the next
+    /// review can start with the last choice.
+    /// </summary>
+    public Action<SandboxTrialProbe>? OnProbeChosen { get; init; }
 }
 public interface IHumanSandboxTrialConfirmation
 {
@@ -55,10 +83,12 @@ public interface IHumanSandboxTrialConfirmation
 public sealed partial class HumanSandboxTrialViewModel(
     ISandboxManager manager, AgentSandboxConsent stopConsent, IUiStrings strings,
     PodWinChannelCapabilities channel, IHumanSandboxTrialConfirmation? confirmation = null,
-    IHumanSandboxTrialAvailability? availability = null) : ObservableObject
+    IHumanSandboxTrialAvailability? availability = null,
+    HumanSandboxTrialChoiceMemory? choiceMemory = null) : ObservableObject
 {
-    public static readonly ImmutableArray<string> Command = ["cat", "/etc/os-release"];
+    public static readonly ImmutableArray<string> Command = SandboxTrialProbes.Default.Argv;
     private readonly ISandboxUserOperations? human = manager as ISandboxUserOperations;
+    private readonly HumanSandboxTrialChoiceMemory choices = choiceMemory ?? new();
     private bool createDispatched;
     private bool createCommitted;
     private bool executeDispatched;
@@ -157,11 +187,15 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(strings.GetString("HumanSandboxTrialMissingReference"));
             return;
         }
-        var config = new SandboxConfig(reference!, new NetworkPolicy([]), new SandboxLimits(
-            runtimeTtlSeconds: 600, commandTimeoutSeconds: 60, outputLimitBytes: 16384,
-            cumulativeOutputBudgetBytes: 16384));
-        var proposal = new HumanSandboxTrialProposal(config, Command,
-            HumanSandboxTrialText.Consent(strings, config, Command));
+        // An image that is not built for this PC has no trial, however the trial was started. Nothing is created or asked.
+        if (HumanSandboxTrialText.ArchitectureNotice(
+                strings, SelectedImage, availability?.Pc?.Architecture ?? RuntimeArchitecture.Unknown) is { } notice)
+        {
+            SetError(notice);
+            return;
+        }
+        var config = new SandboxConfig(reference!, new NetworkPolicy([]), SandboxTrialProbes.CreateLimits());
+        var proposal = HumanSandboxTrialText.Proposal(strings, config, choices.Selected, choices.Remember);
         IsBusy = true;
         try
         {
@@ -238,7 +272,9 @@ public sealed partial class HumanSandboxTrialViewModel(
         HumanSandboxTrialProposal proposal, HumanSandboxTrialProposal confirmed,
         CancellationToken token)
     {
-        if (!ReferenceEquals(proposal, confirmed))
+        // Only a proposal that PodWin made for this trial can run, and only with one of the fixed commands.
+        if (!proposal.Choices.Any(choice => ReferenceEquals(choice, confirmed)) ||
+            SandboxTrialProbes.Find(confirmed.Argv) is not { } probe)
             throw new InvalidOperationException("Confirm this exact human sandbox trial proposal.");
         token.ThrowIfCancellationRequested();
         var snapshot = await manager.ListAsync(token);
@@ -255,16 +291,19 @@ public sealed partial class HumanSandboxTrialViewModel(
             SetError(lostAfterInventory);
             return;
         }
-        var createApproval = SandboxUserApproval.ForCreate(proposal.Config);
+        choices.Remember(probe);
+        var createApproval = SandboxUserApproval.ForCreate(confirmed.Config);
         createDispatched = true;
         Sandbox = await human!.CreateAsync(createApproval, token);
         createCommitted = true;
         token.ThrowIfCancellationRequested();
-        var executeApproval = SandboxUserApproval.ForExecute(proposal.Config, Sandbox.Id, proposal.Argv);
+        var executeApproval = SandboxUserApproval.ForExecute(confirmed.Config, Sandbox.Id, confirmed.Argv);
         executeDispatched = true;
         Result = await human.ExecuteAsync(executeApproval, token);
-        Status = HumanSandboxTrialText.Result(strings, Result);
-        HasError = Result.ExitCode != 0;
+        // A program that the image does not have is an answer about the image, not a failure of PodWin.
+        var missing = SandboxTrialProbes.IsProgramMissing(Result);
+        Status = HumanSandboxTrialText.Result(strings, Result, probe);
+        HasError = Result.ExitCode != 0 && !missing;
     }
 
     [RelayCommand(CanExecute = nameof(CanStop))]
