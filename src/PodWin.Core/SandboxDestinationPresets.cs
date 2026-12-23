@@ -1,0 +1,150 @@
+using System.Collections.Immutable;
+using PodWin.Core.Contracts;
+
+namespace PodWin.Core;
+
+/// <summary>
+/// A visible list of exact host names that a person can allow for agent sandboxes in one step. The name is a fixed
+/// identifier and is never translated. The version rises whenever the hosts change, so a person who allowed version 1
+/// is asked again before version 2 is used. A preset holds no wildcard and only HTTPS on port 443 is ever allowed.
+/// </summary>
+public sealed class SandboxDestinationPreset
+{
+    public SandboxDestinationPreset(string name, int version, ImmutableArray<string> hosts)
+    {
+        SandboxDestinationSelection.ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
+        var listed = hosts.IsDefault ? ImmutableArray<string>.Empty : hosts;
+        var policy = new NetworkPolicy(listed);
+        if (policy.AllowedHosts.Any(NetworkPolicy.IsWildcard) ||
+            !policy.AllowedHosts.SequenceEqual(listed, StringComparer.Ordinal))
+            throw new ArgumentException("A preset lists exact host names in their canonical form.", nameof(hosts));
+        Name = name;
+        Version = version;
+        Hosts = policy.AllowedHosts;
+    }
+
+    public string Name { get; }
+    public int Version { get; }
+    public ImmutableArray<string> Hosts { get; }
+    public NetworkPolicy Policy => new(Hosts);
+}
+
+/// <summary>What a person chose, as it is saved: the preset's name and version. The hosts are saved beside it.</summary>
+public sealed record SandboxDestinationSelection
+{
+    public SandboxDestinationSelection(string name, int version)
+    {
+        ValidateName(name);
+        ArgumentOutOfRangeException.ThrowIfLessThan(version, 1);
+        Name = name;
+        Version = version;
+    }
+
+    public string Name { get; }
+    public int Version { get; }
+
+    internal static void ValidateName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || name.Length > 32 || !name.All(char.IsAsciiLetterOrDigit))
+            throw new ArgumentException("A preset name is 1 to 32 ASCII letters and digits.", nameof(name));
+    }
+}
+
+public static class SandboxDestinationPresets
+{
+    public const string DenyAllName = "DenyAll";
+    public const string PackageRegistriesName = "PackageRegistries";
+    public const string GitHubDocsName = "GitHubDocs";
+
+    /// <summary>
+    /// GitHub + Docs is built and tested but stays out of the list that people see until the owner agrees to its
+    /// hosts. It would open the GitHub hosts that git, the GitHub API and release downloads use, and seven
+    /// documentation sites. Set this constant to true to show it.
+    /// </summary>
+    public const bool ShowGitHubDocs = false;
+
+    public static SandboxDestinationPreset DenyAll { get; } = new(DenyAllName, 1, []);
+
+    public static SandboxDestinationPreset PackageRegistries { get; } = new(
+        PackageRegistriesName, 1,
+        [
+            "registry.npmjs.org",
+            "pypi.org", "files.pythonhosted.org",
+            "api.nuget.org",
+            "crates.io", "index.crates.io", "static.crates.io",
+            "proxy.golang.org", "sum.golang.org"
+        ]);
+
+    public static SandboxDestinationPreset GitHubDocs { get; } = new(
+        GitHubDocsName, 1,
+        [
+            "github.com", "api.github.com", "codeload.github.com",
+            "objects.githubusercontent.com", "raw.githubusercontent.com",
+            "docs.github.com", "learn.microsoft.com", "docs.python.org", "developer.mozilla.org",
+            "nodejs.org", "pkg.go.dev", "docs.rs"
+        ]);
+
+    /// <summary>The presets that people can choose from, in the order they are shown. Deny All comes first.</summary>
+    public static ImmutableArray<SandboxDestinationPreset> Listed { get; } = ListedFor(ShowGitHubDocs);
+
+    internal static ImmutableArray<SandboxDestinationPreset> ListedFor(bool showGitHubDocs) =>
+        showGitHubDocs ? [DenyAll, PackageRegistries, GitHubDocs] : [DenyAll, PackageRegistries];
+
+    /// <summary>Finds a built preset by its saved name, listed or not. Custom Approved Hosts is not a preset.</summary>
+    public static SandboxDestinationPreset? Find(string? name) => name switch
+    {
+        DenyAllName => DenyAll,
+        PackageRegistriesName => PackageRegistries,
+        GitHubDocsName => GitHubDocs,
+        _ => null
+    };
+}
+
+public enum SandboxDestinationChoiceKind
+{
+    /// <summary>No host is allowed.</summary>
+    DenyAll,
+
+    /// <summary>The saved hosts are the hosts of a preset in this version of PodWin.</summary>
+    Preset,
+
+    /// <summary>A preset was chosen, and this version of PodWin lists other hosts for it. The saved hosts stay in force.</summary>
+    PresetChanged,
+
+    /// <summary>Hosts that the person added one by one, or hosts without a saved choice.</summary>
+    Custom
+}
+
+/// <param name="Preset">The preset as this version of PodWin lists it. Null for Deny All and Custom.</param>
+/// <param name="Added">Hosts that this version lists and the person has not allowed. Empty unless PresetChanged.</param>
+/// <param name="Removed">Hosts that the person allowed and this version no longer lists. Empty unless PresetChanged.</param>
+public sealed record SandboxDestinationChoice(
+    SandboxDestinationChoiceKind Kind,
+    SandboxDestinationPreset? Preset,
+    ImmutableArray<string> Added,
+    ImmutableArray<string> Removed)
+{
+    /// <summary>
+    /// Reads the saved hosts and the saved choice. The hosts are what is in force, so they decide: no host is Deny All,
+    /// and hosts without a known saved preset are Custom. A saved preset whose current hosts differ from the saved
+    /// hosts can only come from an update of PodWin, because any change by hand clears the saved choice.
+    /// </summary>
+    public static SandboxDestinationChoice Evaluate(
+        SandboxDestinationSelection? saved, ImmutableArray<string> savedHosts)
+    {
+        var hosts = savedHosts.IsDefault ? [] : savedHosts;
+        if (hosts.IsEmpty)
+            return new(SandboxDestinationChoiceKind.DenyAll, null, [], []);
+        var preset = saved is null ? null : SandboxDestinationPresets.Find(saved.Name);
+        if (preset is null || preset.Hosts.IsEmpty)
+            return new(SandboxDestinationChoiceKind.Custom, null, [], []);
+
+        var current = preset.Hosts;
+        var added = current.Except(hosts, StringComparer.Ordinal).ToImmutableArray();
+        var removed = hosts.Except(current, StringComparer.Ordinal).ToImmutableArray();
+        return added.IsEmpty && removed.IsEmpty
+            ? new(SandboxDestinationChoiceKind.Preset, preset, [], [])
+            : new(SandboxDestinationChoiceKind.PresetChanged, preset, added, removed);
+    }
+}
