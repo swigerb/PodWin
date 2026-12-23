@@ -1845,7 +1845,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var unavailable = FunctionBody(source, "function Assert-ImagePullUnavailable(");
         Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Title'", unavailable, StringComparison.Ordinal);
-        Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Message'", unavailable, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'SessionNeedAnotherProgram'", unavailable, StringComparison.Ordinal);
         Assert.Contains("-not $title -or -not (Test-VisibleBounds $title $windowRect)", unavailable,
             StringComparison.Ordinal);
         Assert.Contains("-not $message -or -not (Test-VisibleBounds $message $windowRect)", unavailable,

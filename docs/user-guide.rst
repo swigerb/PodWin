@@ -391,11 +391,15 @@ history and device sync.
 **Pull image…** is visible while a session is connected, and disabled while a pull runs. Images
 go into your PodWin session, so PodWin must know that it is running. **Create & connect**,
 **Reconnect & connect**, **Check & connect**, and **Switch to PodWin session** confirm that.
-While another session is the connection, one bar above the list says that Pull, Load, and Run
-need the PodWin session. The bar has **Switch to PodWin session**, or **Open session controls**
-when PodWin can't offer the switch. **Review pull…** stays disabled and the dialog shows a
-**Pull unavailable** warning with the same button. Only public image references are
-supported.
+While another program's session is the connection, one bar above the list says that the session
+belongs to another program, so it is read-only, and that Pull, Load, and Run need the PodWin
+session. The bar has **Switch to PodWin session**, or **Open session controls** when PodWin
+can't offer the switch. If the PodWin session is the connection but PodWin couldn't confirm
+that it runs, the bar says so and offers **Open session controls**. While PodWin works on its
+session, the bar says that and has no button. **Load** and **Run** open a short dialog with
+the same text and the same button instead of starting. **Review pull…** stays disabled and the
+dialog shows a **Pull unavailable** warning with the same text and button. Only public image
+references are supported.
 
 Select **Pull image…** to open the pull dialog, enter the image reference, and select
 **Review pull…**. A reference that is invalid, or an all-tags request, keeps the dialog open

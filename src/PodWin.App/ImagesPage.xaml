@@ -84,6 +84,7 @@
                         <Button x:Name="ImagesSessionSwitchButton"
                                 Content="{x:Bind SessionSwitch.ActionText, Mode=OneWay}"
                                 AutomationProperties.Name="{x:Bind SessionSwitch.ActionName, Mode=OneWay}"
+                                Visibility="{x:Bind SessionSwitch.HasAction, Mode=OneWay}"
                                 AutomationProperties.AutomationId="ImagesSwitchToPodWinSession"
                                 Click="SessionSwitch_Click" />
                     </InfoBar.ActionButton>

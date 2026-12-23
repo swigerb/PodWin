@@ -434,7 +434,11 @@ This uses CPU and memory on this PC. The default and external sessions are not u
   <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve"><value>Switch to PodWin session</value></data>
   <data name="SessionSwitchOpenControlsText" xml:space="preserve"><value>Open session controls</value></data>
   <data name="SessionSwitchOpenControlsName" xml:space="preserve"><value>Open session controls in the title bar</value></data>
-  <data name="SessionSwitchImagesBar" xml:space="preserve"><value>This connection is read-only. Pull, Load, and Run need the PodWin session.</value></data>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve"><value>The connected session belongs to another program, so it is read-only. Pull, Load, and Run need the PodWin session.</value></data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve"><value>PodWin couldn't confirm that its session is running. Pull, Load, and Run need a running PodWin session.</value></data>
+  <data name="SessionNeedWorking" xml:space="preserve"><value>PodWin is working on its session. Pull, Load, and Run are available again when it finishes.</value></data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve"><value>Load unavailable</value></data>
+  <data name="SessionNeedRunTitle" xml:space="preserve"><value>Run unavailable</value></data>
   <data name="SessionSwitchTitle" xml:space="preserve"><value>Switch to the PodWin session?</value></data>
   <data name="SessionSwitchConfirm" xml:space="preserve"><value>Switch</value></data>
   <data name="SessionSwitchLead" xml:space="preserve"><value>PodWin will close its connection to {0}, then connect to the PodWin session. {0} keeps running with its containers. PodWin does not stop or change it. You stay connected to {0} until the PodWin session runs.</value></data>
@@ -1808,7 +1812,6 @@ Metadata:
   <data name="ImagePullDialog.CloseButtonText" xml:space="preserve"><value>Cancel</value></data>
   <data name="ImagePullSignpost.Text" xml:space="preserve"><value>Next, you'll confirm the image and the PodWin session. Nothing downloads until you confirm.</value></data>
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve"><value>Pull unavailable</value><comment>Visible title of the unavailable image-pull warning.</comment></data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve"><value>Pull needs the PodWin session, and this connection is read-only. Switch to the PodWin session to pull an image.</value></data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve"><value>Pull unavailable</value></data>
   <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve"><value>Image reference problem</value></data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve"><value>Enter a repository with an optional tag or sha256 digest, without a URL scheme or credentials.</value></data>
@@ -1816,7 +1819,8 @@ Metadata:
   <data name="ImagePullCancel.AutomationProperties.Name" xml:space="preserve"><value>Cancel pull: request cancellation of the image pull</value></data>
   <data name="ImagePullCancel.AccessKey" xml:space="preserve"><value>X</value></data>
   <data name="ImagePullBusy.AutomationProperties.Name" xml:space="preserve"><value>Image pull in progress</value></data>
-  <data name="ImagePullUnavailable" xml:space="preserve"><value>Pull needs the PodWin session, connected and running. Pull never creates or starts a session. Use Switch to PodWin session to connect to it.</value></data>
+  <data name="ImagePullUnavailable" xml:space="preserve"><value>Pull needs the PodWin session, connected and running. Pull never creates or starts a session.</value></data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve"><value>PodWin is busy with another operation. Pull is available again when it finishes.</value></data>
   <data name="ImagePullOptionsNote" xml:space="preserve"><value>Pull requires a confirmed PodWin session.</value></data>
   <data name="ImagePullConfirmationTitle" xml:space="preserve"><value>Pull this image?</value></data>
   <data name="ImagePullConfirmButton" xml:space="preserve"><value>Pull image</value></data>

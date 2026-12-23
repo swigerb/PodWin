@@ -1209,8 +1209,20 @@
   <data name="SessionSwitchOpenControlsName" xml:space="preserve">
     <value>タイトル バーのセッション コントロールを開く</value>
   </data>
-  <data name="SessionSwitchImagesBar" xml:space="preserve">
-    <value>この接続は読み取り専用です。プル、読み込み、実行には PodWin セッションが必要です。</value>
+  <data name="SessionNeedAnotherProgram" xml:space="preserve">
+    <value>接続中のセッションは別のプログラムのものであるため、読み取り専用です。プル、読み込み、実行には PodWin セッションが必要です。</value>
+  </data>
+  <data name="SessionNeedNotConfirmed" xml:space="preserve">
+    <value>PodWin セッションが実行中であることを確認できませんでした。プル、読み込み、実行には、実行中の PodWin セッションが必要です。</value>
+  </data>
+  <data name="SessionNeedWorking" xml:space="preserve">
+    <value>PodWin はセッションを処理しています。処理が終わると、プル、読み込み、実行を再び使用できます。</value>
+  </data>
+  <data name="SessionNeedLoadTitle" xml:space="preserve">
+    <value>読み込みは利用できません</value>
+  </data>
+  <data name="SessionNeedRunTitle" xml:space="preserve">
+    <value>実行は利用できません</value>
   </data>
   <data name="SessionSwitchTitle" xml:space="preserve">
     <value>PodWin セッションに切り替えますか？</value>
@@ -4567,9 +4579,6 @@ ID: {1}
     <value>プルは利用できません</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
-  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>プルには PodWin セッションが必要ですが、この接続は読み取り専用です。イメージをプルするには、PodWin セッションに切り替えてください。</value>
-  </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>プルは利用できません</value>
   </data>
@@ -4592,7 +4601,10 @@ ID: {1}
     <value>イメージのプル中</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>プルには、接続済みで実行中の PodWin セッションが必要です。プルによってセッションが作成または起動されることはありません。接続するには [PodWin セッションに切り替える] を使用してください。</value>
+    <value>プルには、接続済みで実行中の PodWin セッションが必要です。プルによってセッションが作成または起動されることはありません。</value>
+  </data>
+  <data name="ImagePullPodWinBusy" xml:space="preserve">
+    <value>PodWin は別の操作を実行中です。その操作が終わると、プルを再び使用できます。</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>プルには、確認済みの PodWin セッションが必要です。</value>
