@@ -354,10 +354,12 @@ function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label, [string
 }
 
 # The operation worked, but the list could not be read. The result says both, and its button reads the list once.
+# BeforeRefresh runs once the result is on screen and before the button is pressed, for a check that needs the person's
+# pause: pressing the button at once would cancel anything that was about to be read.
 function Assert-FailedRefreshRecovery(
     [string] $Id, [string] $TitleKey, [string] $Detail, [string] $Label, [string] $Screenshot,
     [string] $FailedTrace, [string] $RecoveredTrace, [int] $FailedReads, [int] $RecoveredReads, [scriptblock] $Confirm,
-    [switch] $AtMinimumSize, $Framing = $null) {
+    [switch] $AtMinimumSize, $Framing = $null, [scriptblock] $BeforeRefresh) {
     $title = Get-OutcomeText $TitleKey
     $prefix = if ($Detail) { "$Detail " } else { '' }
     $warningTitle = (Get-OutcomeText 'OutcomeRefreshFailedTitle') -f $title
@@ -368,6 +370,7 @@ function Assert-FailedRefreshRecovery(
     if ($AtMinimumSize) {
         Assert-OperationOutcomeAtMinimumSize $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh" -Framing $Framing
     }
+    if ($BeforeRefresh) { & $BeforeRefresh }
     Invoke-Button "${Id}Refresh"
     if ($Confirm) { & $Confirm }
     Assert-OperationOutcome $Id 'Success' $title ($prefix + (Get-OutcomeText 'OutcomeRefreshed')) "$Label after Refresh inventory" -Framing $Framing

@@ -6,7 +6,7 @@ using PodWin.Core;
 
 namespace PodWin.Presentation;
 
-public sealed partial class ImagesViewModel : ObservableObject
+public sealed partial class ImagesViewModel : ObservableObject, IPageVoices
 {
     private readonly IUiStrings strings;
     private readonly ContainersViewModel? inventory;
@@ -153,6 +153,12 @@ public sealed partial class ImagesViewModel : ObservableObject
     public bool IsToolbarStatusVisible => IsStatusVisible && !Pull.IsPulling && !Load.IsLoading;
     public bool IsPullInventoryStatusVisible => IsStatusVisible && Pull.IsPulling;
     public bool IsConnectActionVisible => EmptyStateAction == EmptyStateActionKind.Connect;
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => Pull.IsPulling || Load.IsLoading;
+    public bool IsListCurrent => InventoryState == ContainerInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is ContainerInventoryState.Stale or ContainerInventoryState.Failed;
+    public bool IsReadLineShown => IsToolbarStatusVisible;
 
     // Shared by the Usage header tooltip and its keyboard-accessible information flyout.
     public string UsageNote => strings.GetString("ImagesUsageNote");

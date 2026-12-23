@@ -264,7 +264,7 @@ public sealed partial class NativeSmokeRuntimeTests
             timerStatus, StringComparison.Ordinal);
         Assert.Contains("LogTimerFailed; Step=$Step; Reason=$Reason;", failure,
             StringComparison.Ordinal);
-        Assert.Contains("By-Name 'Log stream status'", stopped, StringComparison.Ordinal);
+        Assert.Contains("By-Id 'ContainerLogsState'", stopped, StringComparison.Ordinal);
         Assert.Contains("Read-ElementText $status", stopped, StringComparison.Ordinal);
         Assert.Contains("Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose'",
             details, StringComparison.Ordinal);

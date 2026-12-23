@@ -44,7 +44,7 @@
                         Padding="{StaticResource PodWinVolumeDetailsScrollContentPadding}">
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="VolumeDetailsStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}"
                       VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>

@@ -87,11 +87,13 @@
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="VolumesDeleteStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                            AutomationProperties.AutomationId="VolumesInventoryStatus"
-                           AutomationProperties.LiveSetting="Polite"
+                           controls:LiveText.Announces="Polite"
+                           controls:LiveText.Subject="Read"
+                           controls:LiveText.Page="{x:Bind ViewModel}"
                            Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
                 <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
@@ -102,9 +104,12 @@
                     <FontIcon Glyph="&#xE7BA;" Style="{StaticResource PodWinCautionStatusGlyphStyle}"
                               Visibility="{x:Bind ViewModel.IsStale, Mode=OneWay}"
                               AutomationProperties.AccessibilityView="Raw" />
-                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
+                    <TextBlock x:Name="VolumesCountLine" Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="VolumesInventoryCount"
+                               controls:LiveText.Announces="Polite"
+                               controls:LiveText.Subject="Count"
+                               controls:LiveText.Page="{x:Bind ViewModel}"
                                Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
                 </Grid>
             </StackPanel>

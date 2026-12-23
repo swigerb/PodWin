@@ -63,7 +63,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
-        Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(actionStatus));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
         Assert.Equal("{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}",
             (string?)actionStatus.Attribute("Visibility"));

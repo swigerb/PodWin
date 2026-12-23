@@ -1046,6 +1046,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Volumes.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.LiveRegions.ps1')
+
 $startupTrace = if ($UnknownArchitecture) {
     'gate:Discover,prerequisite:UnsupportedArchitecture'
 } else {
@@ -2378,6 +2380,7 @@ finally {
     }
     try {
     if ($process) {
+        $closeAfterStatusLineMs = $null
         $closeAfterResultMs = $null
         try {
             if (-not $failed -and -not $CrashPreview) {
@@ -2396,6 +2399,9 @@ finally {
                     # moment for a timer or a queued callback of that result.
                     $resultSeen = Get-Variable -Name OutcomeSeenAt -Scope Script -ErrorAction SilentlyContinue
                     $closeAfterResultMs = if ($resultSeen -and $resultSeen.Value) { [long] $resultSeen.Value.ElapsedMilliseconds } else { $null }
+                    # The same for a status line, which waits 400 ms before it speaks.
+                    $statusLineChanged = Get-Variable -Name StatusLineChangedAt -Scope Script -ErrorAction SilentlyContinue
+                    $closeAfterStatusLineMs = if ($statusLineChanged -and $statusLineChanged.Value) { [long] $statusLineChanged.Value.ElapsedMilliseconds } else { $null }
                     if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request normal close.' }
                     if ($OwnedStartFailure) {
                         $unknownExitTitle = Get-ExpectedUiText (
@@ -2433,6 +2439,8 @@ finally {
                 Write-Host 'PASS: normal close exited with code zero and no remaining top-level windows.'
                 $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $true
                 if ($closeAfterResultText) { Write-Host $closeAfterResultText }
+                $closeAfterStatusLineText = Get-CloseAfterStatusLineText $closeAfterStatusLineMs $true
+                if ($closeAfterStatusLineText) { Write-Host $closeAfterStatusLineText }
             }
         }
         catch {
@@ -2442,6 +2450,8 @@ finally {
             [Console]::Error.WriteLine((Get-NativeSmokeExitFailureText $_ $process))
             $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $false
             if ($closeAfterResultText) { [Console]::Error.WriteLine($closeAfterResultText) }
+            $closeAfterStatusLineText = Get-CloseAfterStatusLineText $closeAfterStatusLineMs $false
+            if ($closeAfterStatusLineText) { [Console]::Error.WriteLine($closeAfterStatusLineText) }
         }
         finally {
             if (-not $process.HasExited) {
