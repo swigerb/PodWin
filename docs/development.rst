@@ -452,14 +452,19 @@ and the shell that the review picks selects the outcome (``/bin/bash`` is not fo
 ``/opt/podwin/fails`` fails to start, ``/opt/podwin/no-terminal`` has no Windows Terminal,
 ``/opt/podwin/slow`` takes four seconds to start, and any other path opens a shell that lasts
 until the window closes). In the
-connected PodWin session the scenario checks the row menu (its access key on a running container,
-the reason on an exited one), the review (exact session, container, full ID and user, the shell
-choice, Cancel as the default, and a path that can't be used), Esc and Cancel with no launch and
+connected PodWin session the scenario checks the row menu (its access key, pressed in the open menu, on a running
+container, and the reason on an exited one), the same item in Container details (by its key and by choosing it, with the
+focus back on the Details button), the review (exact session, container, full ID and user, the shell
+choice, Cancel as the default, and a path that can't be used, with its own reason for a space at an end and for a control
+character), Esc and Cancel with no launch and
 the focus back on the row, a shell that is not found, a container that stopped after the list was
-read, a shell that opens with its status line, Windows Terminal that goes missing, and the
+read, a shell that opens with its status line, Windows Terminal that goes missing, Disconnect with a shell open (it asks,
+Cancel keeps PodWin connected, and Disconnect leaves the shell open), and the
 question on closing PodWin while a shell is open. It runs alone, rejects ``-UnknownArchitecture``,
 ``-RightToLeft`` and ``-Language``, and is the scenario for ``-ExpectTextScale 2`` and
-``-ExpectHighContrast``.
+``-ExpectHighContrast``. The fake's shell is pending for only 150 ms, so the question of Disconnect meets a shell that
+is open, never one that is still opening; the sentence for an opening shell is proven by unit tests only. The hosted
+``UI journeys`` run starts it on every push to ``dev``, at 100% text, at 200% text, and at 200% text in High Contrast.
 
 Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete, Create network, and Connect). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
