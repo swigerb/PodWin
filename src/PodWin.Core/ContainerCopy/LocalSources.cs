@@ -5,7 +5,14 @@ using Microsoft.Win32.SafeHandles;
 namespace PodWin.Core.ContainerCopy;
 
 /// <summary>Which file a path names: the drive and the file's own number on it. Two names for one file share it.</summary>
-internal readonly record struct SourceIdentity(ulong Volume, ulong FileIdLow, ulong FileIdHigh);
+internal readonly record struct SourceIdentity(ulong Volume, ulong FileIdLow, ulong FileIdHigh)
+{
+    /// <summary>False when the file system gives no file number, as some network shares don't. Such a number says nothing.</summary>
+    public bool IsKnown => FileIdLow != 0 || FileIdHigh != 0;
+
+    /// <summary>True when both name the same file, or when one of them can't say which file it is.</summary>
+    public bool SameFileAs(SourceIdentity other) => !IsKnown || !other.IsKnown || this == other;
+}
 
 internal sealed record SourceInfo(bool IsFolder, long Size, long ModifiedUnixSeconds, SourceIdentity Identity);
 
@@ -37,7 +44,7 @@ internal static class LocalSources
     {
         var flags = fileFlagBackupSemantics | fileFlagOpenReparsePoint | (forRead ? fileFlagSequentialScan : 0);
         var handle = CreateFileW(
-            StagingFolder.ToExtendedPath(path), forRead ? genericRead : fileReadAttributes, forRead ? 1u : 7u,
+            NativeFiles.ToExtendedPath(path), forRead ? genericRead : fileReadAttributes, forRead ? 1u : 7u,
             IntPtr.Zero, 3, flags, IntPtr.Zero);
         if (handle.IsInvalid)
         {
