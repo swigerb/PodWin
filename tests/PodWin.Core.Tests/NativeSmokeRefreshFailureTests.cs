@@ -259,9 +259,19 @@ public sealed class NativeSmokeRefreshFailureTests
         // The pull's smallest-window check runs in the mode of the framing: the whole result is scrolled to unless the
         // page can't show it whole, and the buttons that made it are only asked to be reachable.
         Assert.Contains("\"$Label with a failed refresh\" -Framing $Framing", recovery[smallest..refresh], StringComparison.Ordinal);
-        Assert.Contains("if ((Get-OutcomeFramingNow $Framing) -ne 'First') {", small[settled..outcome], StringComparison.Ordinal);
+        Assert.Contains("if ((Get-OutcomeFramingNow $Framing) -notin 'First', 'Top') {", small[settled..outcome], StringComparison.Ordinal);
         Assert.Contains("-OffersRefresh -Framing $Framing", small[outcome..restore], StringComparison.Ordinal);
-        Assert.Contains("if ($Framing) { Assert-OutcomeButtonsReachable $Framing \"$Label at 900 x 640\" }", small[outcome..restore], StringComparison.Ordinal);
+        Assert.Contains(
+            "if ($Framing -and @($Framing.ButtonIds).Count -gt 0) { Assert-OutcomeButtonsReachable $Framing \"$Label at 900 x 640\" }",
+            small[outcome..restore], StringComparison.Ordinal);
+
+        // Volumes, Containers and Networks have no buttons to keep with their result. At the smallest window, in a language
+        // with long words, the result is shown whole or from its top, and the Refresh inventory button is within reach.
+        foreach (var journey in new[] { "Assert-VolumesJourney", "Assert-ContainerActions", "Assert-OwnedSessionJourney" })
+        {
+            var text = System.Text.RegularExpressions.Regex.Match(harness, $@"(?ms)^function {journey}\b.*?^}}").Value;
+            Assert.Contains("-Framing (New-OutcomeFramingWithoutButtons)", text, StringComparison.Ordinal);
+        }
 
         // Only the Volumes and the pull journeys ask for it. The Volumes delete result was never checked at this size. The
         // pull has no run at the smallest size of its own (-ImagePull -MinimumSize is not a combination), so the scenario

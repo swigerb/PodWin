@@ -81,15 +81,17 @@
                             IsEnabled="{x:Bind ViewModel.CanCreate, Mode=OneWay}"
                             Click="CreateNetwork_Click" />
                 </Grid>
-                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                <TextBlock x:Name="NetworksStatusLine" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            Style="{StaticResource PodWinCaptionStyle}"
                            Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite"
+                           controls:LiveText.Subject="Read"
+                           controls:LiveText.Page="{x:Bind ViewModel}" />
                 <TextBlock Text="{x:Bind ViewModel.CopyStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Visibility="{x:Bind ViewModel.IsCopyStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksCopyStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <controls:OutcomeBar x:Name="NetworksOutcomeBar" OutcomeId="NetworksOutcome"
                                      Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                      CanRead="{x:Bind ViewModel.CanRead, Mode=OneWay}"
@@ -102,7 +104,7 @@
                            Style="{StaticResource PodWinDescriptionStyle}"
                            Visibility="{x:Bind ViewModel.IsDeleteStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksDeleteStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
             </StackPanel>
         </ScrollViewer>
         <Grid Grid.Row="1" x:Name="NetworksResults"

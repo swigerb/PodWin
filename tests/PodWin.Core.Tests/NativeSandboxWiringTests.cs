@@ -342,10 +342,10 @@ public class NativeSandboxWiringTests
         var names = declaredTypes.Select(match => match.Groups["name"].Value).ToArray();
 
         Assert.Contains(
-            "<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />",
+            "<Compile Remove=\"SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs\" />",
             project);
         Assert.Contains(
-            "-OldText '<Compile Remove=\"SdkOrdinaryContainerRunner.cs\" />'",
+            "-OldText '<Compile Remove=\"SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs\" />'",
             gate);
         Assert.Equal(
             ["SdkOrdinaryRunNativeSession", "SdkOrdinaryRunNativeContainer"],

@@ -34,8 +34,9 @@ public sealed partial class NetworksViewModel
     /// <summary>A menu item or a button may start a delete only while nothing else of the window is running.</summary>
     public bool CanStartDelete(NetworkListItem row) => !IsOperationRunning && CanDelete(row);
 
-    // The list is the one that was read from the owned session that is connected now.
-    private bool IsListCurrent => State == NetworkInventoryState.Ready && mutationInventory is not null &&
+    // The list is the one that was read from the owned session that is connected now, so a name or a container can be
+    // checked against it. This is stricter than IsListCurrent, which only says that the page shows a list that was read.
+    private bool IsListUsableForChanges => State == NetworkInventoryState.Ready && mutationInventory is not null &&
         mutationCapabilities is not null && connectedSession is not null &&
         connectedSession == mutationInventory.Session && reader?.Target == mutationInventory.Session;
 
@@ -43,7 +44,7 @@ public sealed partial class NetworksViewModel
     /// A form needs the list that PodWin read, because the name is checked against it first. The button is off while
     /// PodWin reads or runs something, and while the list isn't current.
     /// </summary>
-    public bool CanCreate => !IsBusy && !IsOperationRunning && IsListCurrent && mutationCapabilities is not null &&
+    public bool CanCreate => !IsBusy && !IsOperationRunning && IsListUsableForChanges && mutationCapabilities is not null &&
         ResourceCreationCapability.Evaluate(mutationCapabilities).IsAvailable;
 
     /// <summary>Why <see cref="CanCreate"/> is off, when a person can change that. Empty while PodWin is only busy.</summary>
@@ -62,7 +63,7 @@ public sealed partial class NetworksViewModel
                 return State is NetworkInventoryState.Confirming or NetworkInventoryState.Reading
                     ? ""
                     : strings.GetString("NetworksCreateUnavailableDisconnected");
-            if (!IsListCurrent)
+            if (!IsListUsableForChanges)
                 return State is NetworkInventoryState.Confirming or NetworkInventoryState.Reading
                     ? ""
                     : strings.GetString("NetworksCreateUnavailableList");
@@ -84,7 +85,7 @@ public sealed partial class NetworksViewModel
     /// </summary>
     public string CreateNotice => reader?.Target is not null && !IsConnectedToOwner
         ? strings.GetString("NetworksCreateUnavailableDisconnected")
-        : IsListCurrent && !ResourceCreationCapability.Evaluate(mutationCapabilities!).IsAvailable
+        : IsListUsableForChanges && !ResourceCreationCapability.Evaluate(mutationCapabilities!).IsAvailable
             ? CreateUnavailableReason
             : "";
 
@@ -129,7 +130,7 @@ public sealed partial class NetworksViewModel
         unconfirmedAttachment = null;
 
         NetworkCreatePlan? plan = null;
-        if (IsListCurrent && mutationInventory is not null)
+        if (IsListUsableForChanges && mutationInventory is not null)
         {
             try
             {

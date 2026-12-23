@@ -300,8 +300,7 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Wrap", (string?)count.Attribute("TextWrapping"));
         var inventoryStatus = Assert.Single(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "VolumesInventoryStatus");
-        Assert.Equal("Polite",
-            (string?)inventoryStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(inventoryStatus));
         Assert.Equal("{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}",
             (string?)inventoryStatus.Attribute("Visibility"));
         Assert.Equal("Wrap", (string?)inventoryStatus.Attribute("TextWrapping"));

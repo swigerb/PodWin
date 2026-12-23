@@ -565,7 +565,8 @@ public sealed class ContainerLogsUiContractTests
     {
         var xaml = XDocument.Load(FindSourceFile("src", "PodWin.App", "ContainerLogsView.xaml"));
         XElement exportGroup = FindNamed(xaml, "ExportGroup");
-        List<string> uids = exportGroup.Descendants()
+        List<XElement> elements = exportGroup.Descendants().ToList();
+        List<string> uids = elements
             .Select(element => (string?)element.Attribute(xamlNamespace + "Uid"))
             .OfType<string>().ToList();
 
@@ -574,11 +575,16 @@ public sealed class ContainerLogsUiContractTests
             .Single(element => (string?)element.Attribute(xamlNamespace + "Uid") == "ContainerLogsExportHeading");
         Assert.Equal("Level3", (string?)heading.Attribute("AutomationProperties.HeadingLevel"));
 
-        int warning = uids.IndexOf("ContainerLogsSecretsWarning");
-        int acknowledgment = uids.IndexOf("ContainerLogsSecretsAcknowledgment");
-        int status = uids.IndexOf("ContainerLogsActionStatus");
-        int copy = uids.IndexOf("ContainerLogsCopy");
-        int save = uids.IndexOf("ContainerLogsSave");
+        int IndexOfUid(string uid) =>
+            elements.FindIndex(element => (string?)element.Attribute(xamlNamespace + "Uid") == uid);
+
+        int warning = IndexOfUid("ContainerLogsSecretsWarning");
+        int acknowledgment = IndexOfUid("ContainerLogsSecretsAcknowledgment");
+        // The status has no x:Uid, because a fixed accessible name would be read in place of its text.
+        int status = elements.FindIndex(element =>
+            (string?)element.Attribute(xamlNamespace + "Name") == "ActionStatus");
+        int copy = IndexOfUid("ContainerLogsCopy");
+        int save = IndexOfUid("ContainerLogsSave");
         Assert.True(warning > 0 && acknowledgment > warning, "The warning must be read before the acknowledgment.");
         Assert.True(status > acknowledgment && copy > status && save > copy,
             "The action status and then Copy and Save must follow the acknowledgment.");

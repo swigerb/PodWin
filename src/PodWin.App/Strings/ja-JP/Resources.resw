@@ -3205,9 +3205,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>更新のダウンロードをキャンセル</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>更新の状態</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>更新は、ユーザーが要求した場合にのみ確認します。GitHub Releases への接続にアカウントやトークンは使用しません。</value>
   </data>
@@ -3308,9 +3305,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve">
     <value>停止</value>
   </data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve">
-    <value>ログ ストリームの状態</value>
-  </data>
   <data name="ContainerLogsTail.Header" xml:space="preserve">
     <value>末尾の行数</value>
   </data>
@@ -3397,9 +3391,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>ログ出力の自動スクロールを一時停止</value>
-  </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>ログ操作の状態</value>
   </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>表示中のログをコピー</value>
@@ -3948,9 +3939,6 @@ ID: {1}
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーのログ</value>
   </data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>inspect の状態</value>
-  </data>
   <data name="ContainerDetailsLoading" xml:space="preserve">
     <value>inspect データを読み取っています。環境変数の値は、表示するまで非表示です。</value>
   </data>
@@ -4032,9 +4020,6 @@ ID: {1}
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve">
     <value>すべてコピー</value>
   </data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>クリップボード操作の状態</value>
-  </data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーの inspect JSON。環境変数の値は既定で伏せられています</value>
   </data>
@@ -4067,9 +4052,6 @@ ID: {1}
   </data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve">
     <value>ブラウザーで開く選択済みの URL</value>
-  </data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>公開ポートを開くブラウザーの起動状況</value>
   </data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve">
     <value>選択した公開ポートをブラウザーで開く</value>
@@ -4380,9 +4362,6 @@ ID: {1}
   </data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve">
     <value>このイメージを使用しているコンテナー</value>
-  </data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>イメージの詳細の取得状況</value>
   </data>
   <data name="ImageDetailsLoading" xml:space="preserve">
     <value>イメージの詳細を読み取っています...</value>

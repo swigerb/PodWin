@@ -3170,9 +3170,6 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>Herunterladen des Updates abbrechen</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Aktualisierungsstatus</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>Updates werden nur auf Anfrage überprüft. GitHub Releases wird ohne Konto oder Token kontaktiert.</value>
   </data>
@@ -3273,9 +3270,6 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve">
     <value>Beenden</value>
   </data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve">
-    <value>Logstromstatus</value>
-  </data>
   <data name="ContainerLogsTail.Header" xml:space="preserve">
     <value>Letzte Zeilen</value>
   </data>
@@ -3362,9 +3356,6 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   </data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>Automatisches Scrollen der Protokollausgabe anhalten</value>
-  </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Status der Log-Aktion</value>
   </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>Angezeigte Protokolle kopieren</value>
@@ -3802,9 +3793,6 @@ Netzwerke: {11}</value>
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve">
     <value>Containerlogs</value>
   </data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Inspektionsstatus</value>
-  </data>
   <data name="ContainerDetailsLoading" xml:space="preserve">
     <value>Prüfdaten werden gelesen. Umgebungswerte bleiben verborgen, bis Sie sie anzeigen.</value>
   </data>
@@ -3886,9 +3874,6 @@ Netzwerke: {11}</value>
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve">
     <value>Alle kopieren</value>
   </data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Status der Zwischenablage</value>
-  </data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve">
     <value>Container-Inspect-JSON mit standardmäßig geschwärzten Umgebungswerten</value>
   </data>
@@ -3921,9 +3906,6 @@ Netzwerke: {11}</value>
   </data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve">
     <value>Ausgewählte Browser-URL</value>
-  </data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Veröffentlichter Port Browser Startstatus</value>
   </data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve">
     <value>Im Browser öffnen: der ausgewählte veröffentlichte Port</value>
@@ -4234,9 +4216,6 @@ Netzwerke: {11}</value>
   </data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve">
     <value>Verwendet von: Container mit diesem Image</value>
-  </data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>Status der Imagedetails</value>
   </data>
   <data name="ImageDetailsLoading" xml:space="preserve">
     <value>Imagedetails werden gelesen...</value>

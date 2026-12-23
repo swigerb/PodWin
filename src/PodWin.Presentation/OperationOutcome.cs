@@ -93,6 +93,7 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     private InventoryRefresh refresh;
     private string? refreshedText;
     private DateTimeOffset settledAt;
+    private bool newerReadSeen;
     private RuntimeSession? connectedSession;
 
     [ObservableProperty]
@@ -101,6 +102,7 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     [NotifyPropertyChangedFor(nameof(Title))]
     [NotifyPropertyChangedFor(nameof(Message))]
     [NotifyPropertyChangedFor(nameof(OffersRefresh))]
+    [NotifyPropertyChangedFor(nameof(ReportsRead))]
     public partial OutcomePresentation? Current { get; private set; }
 
     /// <summary>True while the operation's own session is connected.</summary>
@@ -112,6 +114,14 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     public string Title => Current?.Title ?? "";
     public string Message => Current?.Message ?? "";
     public bool OffersRefresh => Current?.OffersRefresh == true;
+
+    /// <summary>
+    /// The open result says how the list read went, or that it needs a read. It then speaks for the page's read
+    /// lines. A result of something that can't have changed anything says nothing about the list. A read that is newer
+    /// than the one the result reported ends this until the next result: the result has said what it had to say, and that
+    /// read is news for the page's lines, which confirm a pressed Refresh.
+    /// </summary>
+    public bool ReportsRead => Current is not null && report is { MayHaveChanged: true } && !newerReadSeen;
     public RuntimeSession? Session { get; private set; }
 
     /// <summary>
@@ -130,6 +140,11 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
         this.refreshedText = refreshedText;
         Session = session;
         settledAt = now();
+        if (newerReadSeen)
+        {
+            newerReadSeen = false;
+            OnPropertyChanged(nameof(ReportsRead));
+        }
         Update(announce: true);
     }
 
@@ -139,13 +154,16 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
         refresh = InventoryRefresh.NotRun;
         refreshedText = null;
         Session = null;
+        newerReadSeen = false;
         Update(announce: false);
     }
 
     /// <summary>
     /// A list read finished. Only a read of this result's own session that is newer than the operation proves anything
     /// about it. Once that is known, a success has nothing left to say, so the next read closes it. Other results stay
-    /// until they are closed.
+    /// until they are closed, and a newer read than the one they reported is news again: they no longer speak for the page's
+    /// read lines (<see cref="ReportsRead"/>), so the page confirms a pressed Refresh. A read that was the result's own
+    /// first proof is said by the result itself, and the lines stay silent for it.
     /// </summary>
     /// <param name="read">The session whose list was read. A read that doesn't say which one proves nothing.</param>
     /// <param name="observed">What the new list shows about the operation, when the list can tell.</param>
@@ -158,7 +176,12 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
         if (refresh == InventoryRefresh.Succeeded)
         {
             if (Severity == OutcomeSeverity.Success)
+            {
                 Dismiss();
+                return;
+            }
+            newerReadSeen = true;
+            OnPropertyChanged(nameof(ReportsRead));
             return;
         }
         refresh = InventoryRefresh.Succeeded;

@@ -623,15 +623,24 @@ function Assert-OwnedSessionJourney {
         (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
-        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $revisitedRow = Wait-ForUi {
-            $element = By-Name 'podwin-smoke'
-            $list = & $networkViewport $element
-            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
-        } "$endpointTheme connected owned network row"
-        $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        # One listener for this visit: it checks that reopening Networks is silent, and Assert-OwnedNetworkEndpoints then
+        # proves that the same listener hears by the Copy ID it announces. It is stopped here whatever happens.
+        Start-LiveRegionListener
+        try {
+            (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $revisitedRow = Wait-ForUi {
+                $element = By-Name 'podwin-smoke'
+                $list = & $networkViewport $element
+                if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
+            } "$endpointTheme connected owned network row"
+            $revisitedList = & $networkViewport $revisitedRow
+            Assert-NetworksReopenedSilently $endpointTheme
+            Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        }
+        finally {
+            Stop-LiveRegionListener
+        }
     }
 
     $script:phase = 'endpoint-bearing network delete disabled'
@@ -696,8 +705,20 @@ function Assert-OwnedSessionJourney {
             # A network read always asks first, from the result as well as from the toolbar.
             $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
             Invoke-Button 'PrimaryButton'
-        }
+        } -Framing (New-OutcomeFramingWithoutButtons)
     if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
+
+    $script:phase = 'network filter while the result is open'
+    # The result is still open and reports that read. A filter is no read, so the status line says what it changed.
+    Start-LiveRegionListener
+    try {
+        Assert-FilterCountAnnouncedOnce 'NetworksSearch' 'no-such-network' 'NetworksStatus' `
+            'the Networks count that a filter changed while the result is open'
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
+
     Assert-NetworkCreateJourney $networkTrace
     $networkTrace = $script:networkCreateFinalTrace
     Assert-NetworkAttachJourney $networkTrace

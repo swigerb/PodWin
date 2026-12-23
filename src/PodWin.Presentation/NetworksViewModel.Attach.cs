@@ -94,7 +94,7 @@ public sealed partial class NetworksViewModel
         unconfirmedAttachment = null;
 
         NetworkAttachmentPlan? plan = null;
-        if (IsListCurrent && mutationInventory is not null)
+        if (IsListUsableForChanges && mutationInventory is not null)
         {
             try
             {
@@ -252,7 +252,7 @@ public sealed partial class NetworksViewModel
         var stale = (Can: false, Reason: strings.GetString("NetworksAttachUnavailableList"));
         if (connectedSession is null || connectedSession != reader?.Target)
             return (false, strings.GetString("NetworksAttachUnavailableDisconnected"));
-        if (!IsListCurrent || IsBusy || mutationInventory is null || mutationCapabilities is null)
+        if (!IsListUsableForChanges || IsBusy || mutationInventory is null || mutationCapabilities is null)
             return stale;
         var capability = ResourceCreationCapability.Evaluate(mutationCapabilities);
         if (!capability.IsAvailable)

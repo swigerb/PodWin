@@ -84,8 +84,9 @@
                         <FontIcon Glyph="&#xE8A5;" FontFamily="Segoe Fluent Icons" />
                         <TextBlock x:Uid="ContainerDetailsOverviewHeading" Style="{ThemeResource TitleTextBlockStyle}" />
                     </StackPanel>
-                    <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                               controls:LiveText.Announces="Polite"
+                               AutomationProperties.AutomationId="ContainerDetailsOverviewStatus" />
                     <Border x:Uid="ContainerDetailsRuntimeImageCard"
                             Style="{StaticResource PodWinCardStyle}"
                             Padding="{StaticResource PodWinCardPaddingCompact}"
@@ -164,9 +165,9 @@
                                        Text="{x:Bind PortLinks.SelectedUrl, Mode=OneWay}"
                                        TextWrapping="Wrap" IsTextSelectionEnabled="True"
                                        Visibility="{x:Bind PortLinks.HasSelectedUrl, Mode=OneWay}" />
-                            <TextBlock x:Uid="PublishedPortStatus"
-                                       Text="{x:Bind PortLinks.Status, Mode=OneWay}"
-                                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                            <TextBlock Text="{x:Bind PortLinks.Status, Mode=OneWay}"
+                                       TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                                       AutomationProperties.AutomationId="PublishedPortStatus"
                                        Visibility="{x:Bind PortLinks.HasStatus, Mode=OneWay}" />
                             <Button x:Uid="PublishedPortOpen" Click="OpenPublishedPort_Click"
                                     AutomationProperties.AutomationId="PublishedPortOpen"
@@ -183,8 +184,8 @@
         <ScrollViewer x:Name="InspectSection" Visibility="Collapsed"
                       AutomationProperties.AutomationId="ContainerDetailsInspectSection">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-                <TextBlock x:Uid="ContainerDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                           TextWrapping="Wrap" controls:LiveText.Announces="Polite"
                            AutomationProperties.AutomationId="ContainerDetailsInspectStatus" />
                 <Border x:Uid="ContainerDetailsEnvironmentVariablesCard"
                         Style="{StaticResource PodWinCardStyle}"
@@ -284,9 +285,9 @@
                         </Grid>
                     </StackPanel>
                 </Border>
-                <TextBlock x:Uid="ContainerDetailsActionStatus"
-                           Text="{x:Bind ViewModel.ActionStatus, Mode=OneWay}"
-                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.ActionStatus, Mode=OneWay}"
+                           TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                           AutomationProperties.AutomationId="ContainerDetailsActionStatus" />
                 <Border x:Uid="ContainerDetailsRawInspectJsonCard"
                         Style="{StaticResource PodWinCardStyle}"
                         AutomationProperties.AutomationId="ContainerDetailsRawInspectJsonCard"

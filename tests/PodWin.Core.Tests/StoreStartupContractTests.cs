@@ -269,7 +269,7 @@ public sealed class StoreStartupContractTests
 
         // x:Bind defaults to OneTime, so without OneWay the status and notice would never follow the view model.
         Assert.Equal("{x:Bind ViewModel.Status, Mode=OneWay}", (string?)status.Attribute("Text"));
-        Assert.Equal("Polite", (string?)status.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(status));
         Assert.Equal("InfoBar", notice.Name.LocalName);
         Assert.Equal("{x:Bind ViewModel.HasNotice, Mode=OneWay}", (string?)notice.Attribute("IsOpen"));
         Assert.Equal("{x:Bind ViewModel.Notice, Mode=OneWay}", (string?)notice.Attribute("Message"));

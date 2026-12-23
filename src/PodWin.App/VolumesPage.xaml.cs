@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Presentation;
 using Windows.Foundation;
 using Windows.UI.ViewManagement;
@@ -145,7 +146,9 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         var focusResult = focusEmptyStateReadResult;
         focusEmptyStateReadResult = false;
-        await pages.RefreshVolumesAsync();
+        // The person asked for this read, so the line that reports it says it even when it reads the same as the last one,
+        // for as long as the request lasts.
+        await LiveText.Confirming(pages.RefreshVolumesAsync, VolumesCountLine);
         if (focusResult)
         {
             var target = ViewModel.Items.Count > 0
