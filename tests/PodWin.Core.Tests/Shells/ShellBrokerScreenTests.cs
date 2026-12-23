@@ -31,7 +31,7 @@ public sealed class ShellBrokerScreenTests
     private static ShellBrokerSession SessionWithoutPipe(FakePipeClient pipe, FakeBrokerConsole console, FakeShellProcessLauncher wslc) =>
         new(pipe,
             new FakePeerInspector(ShellTestData.Identity(ShellTestData.BrokerImage), ShellTestData.Identity(ShellTestData.AppImage)),
-            wslc, console);
+            wslc, console, culture: ShellTestData.English);
 
     private static async Task<(int Exit, FakeBrokerConsole Console)> RunAsync(string failure, bool interactive)
     {
@@ -143,7 +143,8 @@ public sealed class ShellBrokerScreenTests
         {
             var console = new FakeBrokerConsole();
             var again = new ShellBrokerSession(
-                new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, new FakeShellProcessLauncher(), console, harness.Time);
+                new WindowsShellPipeClient(harness.Time), harness.BrokerInspector, new FakeShellProcessLauncher(), console,
+                harness.Time, culture: ShellTestData.English);
 
             Assert.Equal(0, await again.RunAsync(token, CancellationToken.None).WaitAsync(patience));
             Assert.Equal([ShellBrokerSession.EndedSentence], console.Lines);
