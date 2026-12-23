@@ -135,6 +135,55 @@ public sealed class JsonImageShortListsStoreTests : IDisposable
         Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
     }
 
+    // Only the commit step may change the committed file. Before it, the complete new file waits beside the old one, so a
+    // failure or a crash never leaves half a file in the place of the lists.
+    [Fact]
+    public async Task ASaveStagesTheCompleteNewFileBesideTheOldOneAndChangesTheCommittedFileOnlyInTheCommitStep()
+    {
+        var steps = new List<(string Staging, string Target, string StagedJson, byte[]? TargetBytes)>();
+        var store = new JsonImageShortListsStore(directory, async (staging, target, cancellationToken) =>
+        {
+            steps.Add((staging, target, await File.ReadAllTextAsync(staging, cancellationToken),
+                File.Exists(target) ? await File.ReadAllBytesAsync(target, cancellationToken) : null));
+            await JsonSettingsStore.CommitAsync(staging, target, cancellationToken);
+        });
+        var first = ImageShortLists.Empty.Pin("alpine:latest");
+
+        await store.SaveAsync(first, CancellationToken.None);
+        var committedFirst = await File.ReadAllBytesAsync(ListPath);
+        await store.SaveAsync(first.Pin("busybox:latest"), CancellationToken.None);
+        var committedSecond = await File.ReadAllTextAsync(ListPath);
+        await store.StartNewListAsync(CancellationToken.None);
+
+        Assert.Equal(3, steps.Count);
+        Assert.Null(steps[0].TargetBytes);
+        Assert.Equal(committedFirst, steps[1].TargetBytes);
+        Assert.Equal(committedSecond, System.Text.Encoding.UTF8.GetString(steps[2].TargetBytes!));
+        Assert.All(steps, step =>
+        {
+            Assert.Equal(ListPath, step.Target);
+            Assert.NotEqual(step.Target, step.Staging);
+            Assert.Equal(Path.GetDirectoryName(step.Target), Path.GetDirectoryName(step.Staging));
+        });
+        Assert.Equal(committedSecond, steps[1].StagedJson);
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task ASaveThatFailsInTheCommitStepLeavesTheCommittedFileAsItWasAndNoStagingFile()
+    {
+        var first = ImageShortLists.Empty.Pin("alpine:latest");
+        await Store.SaveAsync(first, CancellationToken.None);
+        var committed = await File.ReadAllBytesAsync(ListPath);
+        var failing = new JsonImageShortListsStore(directory, (_, _, _) => Task.FromException(new IOException("The disk is full.")));
+
+        await Assert.ThrowsAsync<IOException>(() => failing.SaveAsync(first.Pin("busybox:latest"), CancellationToken.None));
+
+        Assert.Equal(committed, await File.ReadAllBytesAsync(ListPath));
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+        Assert.Equal<string>(["alpine:latest"], (await Store.LoadAsync(CancellationToken.None)).Lists.Pinned);
+    }
+
     [Theory]
     [InlineData("{broken")]
     [InlineData("null")]

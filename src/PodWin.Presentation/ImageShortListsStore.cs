@@ -40,13 +40,27 @@ public interface IImageShortListsStore
 /// The recent and pinned references, in a small file beside <c>settings.json</c> with a schema version of its own. It is
 /// saved the way the settings are: to a staging file first, then committed in one step.
 /// </summary>
-public sealed class JsonImageShortListsStore(string directoryPath) : IImageShortListsStore
+public sealed class JsonImageShortListsStore : IImageShortListsStore
 {
     public const int CurrentSchemaVersion = 1;
     public const string FileName = "image-lists.json";
     internal const int MaximumBytes = 256 * 1024;
 
-    private readonly string path = Path.Combine(directoryPath, FileName);
+    private readonly string directoryPath;
+    private readonly string path;
+    private readonly Func<string, string, CancellationToken, Task> commit;
+
+    public JsonImageShortListsStore(string directoryPath) : this(directoryPath, JsonSettingsStore.CommitAsync)
+    {
+    }
+
+    // Tests replace the last step of a save, to see what is on disk when it runs and to make it fail.
+    internal JsonImageShortListsStore(string directoryPath, Func<string, string, CancellationToken, Task> commit)
+    {
+        this.directoryPath = directoryPath;
+        this.commit = commit;
+        path = Path.Combine(directoryPath, FileName);
+    }
 
     public async Task<ImageShortListsLoadResult> LoadAsync(CancellationToken cancellationToken)
     {
@@ -132,7 +146,7 @@ public sealed class JsonImageShortListsStore(string directoryPath) : IImageShort
                 await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
             }
             cancellationToken.ThrowIfCancellationRequested();
-            await JsonSettingsStore.CommitAsync(staging, path, cancellationToken).ConfigureAwait(false);
+            await commit(staging, path, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
