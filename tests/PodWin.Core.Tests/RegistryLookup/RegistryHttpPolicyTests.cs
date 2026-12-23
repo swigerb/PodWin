@@ -135,6 +135,13 @@ public sealed class RegistryHttpPolicyTests
     [InlineData("Wed, 23 Dec 2026 04:00:00 GMT", 0.0)]
     [InlineData("soon", null)]
     [InlineData(null, null)]
+    // A wait of up to 24 hours is given. Anything above counts as unknown, and so does a value that would be years.
+    [InlineData("86400", 86400.0)]
+    [InlineData("86401", null)]
+    [InlineData("2147483647", null)]
+    [InlineData("Thu, 24 Dec 2026 05:00:00 GMT", 86400.0)]
+    [InlineData("Thu, 24 Dec 2026 05:00:01 GMT", null)]
+    [InlineData("Fri, 31 Dec 9999 23:59:59 GMT", null)]
     public async Task ARateLimitedReplyCarriesTheTimeToTryAgainWhenItIsGiven(string? header, double? seconds)
     {
         using var fixture = new LookupFixture();

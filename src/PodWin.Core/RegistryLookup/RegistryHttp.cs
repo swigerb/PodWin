@@ -19,6 +19,10 @@ internal sealed class RegistryHttp : IDisposable
     public const int MaximumJsonDepth = 16;
     public static readonly TimeSpan Deadline = TimeSpan.FromSeconds(15);
 
+    // A registry that asks for more than a day is not giving a time to try again that anyone can plan on, so the time is
+    // unknown. A bound also keeps a huge value from becoming a date that no calendar shows.
+    public static readonly TimeSpan MaximumRetryAfter = TimeSpan.FromHours(24);
+
     public static readonly ImmutableArray<string> Hosts =
         ["mcr.microsoft.com", "hub.docker.com", "auth.docker.io", "registry-1.docker.io", "quay.io"];
 
@@ -122,7 +126,9 @@ internal sealed class RegistryHttp : IDisposable
         TimeSpan? wait = header?.Delta;
         if (wait is null && header?.Date is { } date)
             wait = date - Time.GetUtcNow();
-        return wait is { } value && value < TimeSpan.Zero ? TimeSpan.Zero : wait;
+        if (wait is not { } value || value > MaximumRetryAfter)
+            return null;
+        return value < TimeSpan.Zero ? TimeSpan.Zero : value;
     }
 
     private static async Task<byte[]> ReadBodyAsync(HttpContent content, CancellationToken cancellationToken)
