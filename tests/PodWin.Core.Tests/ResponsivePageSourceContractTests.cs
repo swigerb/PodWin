@@ -46,6 +46,8 @@ public sealed class ResponsivePageSourceContractTests
             (string?)pull.Attribute("Visibility"));
         Assert.Empty(pull.Descendants(ui + "TextBox"));
         var toolbar = controls.Elements().Last();
+        Assert.All(new[] { controls.Elements().First(), toolbar }, element => Assert.Equal("WrapRow", element.Name.LocalName));
+        Assert.Equal("220", (string?)search.Attributes().Single(attribute => attribute.Name.LocalName == "WrapRow.FillFrom"));
         Assert.Equal(["ImagesSort", "ImagesDangling", "ImagesUsageInfo", "ImagesInventoryStatus"], toolbar.DescendantsAndSelf()
             .Select(element => (string?)element.Attribute("AutomationProperties.AutomationId"))
             .OfType<string>());

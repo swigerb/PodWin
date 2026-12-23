@@ -28,40 +28,16 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <VisualStateManager.VisualStateGroups>
-            <VisualStateGroup x:Name="ImagesLayoutStates">
-                <VisualState x:Name="NarrowImages">
-                    <VisualState.Setters>
-                        <Setter Target="ImagesToolbar.RowSpacing" Value="{StaticResource PodWinSpaceSmall}" />
-                        <Setter Target="ImagesSearch.(Grid.ColumnSpan)" Value="3" />
-                        <Setter Target="RefreshButton.(Grid.Column)" Value="3" />
-                        <Setter Target="ImagesPruneButton.(Grid.Column)" Value="4" />
-                        <Setter Target="ImagesPullOpenButton.(Grid.Row)" Value="1" />
-                        <Setter Target="ImagesLoadOpenButton.(Grid.Row)" Value="1" />
-                    </VisualState.Setters>
-                </VisualState>
-                <VisualState x:Name="WideImages" />
-            </VisualStateGroup>
-        </VisualStateManager.VisualStateGroups>
         <ScrollViewer x:Name="ImagesControlsViewport" Grid.Row="0"
                       HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled"
                       HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="{StaticResource PodWinSpaceMedium}">
-                <Grid x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
-                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+                <controls:WrapRow x:Name="ImagesToolbar" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}"
+                                  Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <AutoSuggestBox x:Name="ImagesSearch" x:Uid="ImagesSearch" VerticalAlignment="Center"
+                                    controls:WrapRow.FillFrom="220"
                                     AutomationProperties.AutomationId="ImagesSearch"
                                     IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
                                     Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
@@ -69,19 +45,19 @@
                             <SymbolIcon Symbol="Find" />
                         </AutoSuggestBox.QueryIcon>
                     </AutoSuggestBox>
-                    <Button Grid.Column="1" x:Name="RefreshButton" x:Uid="ImagesRefresh" VerticalAlignment="Center"
+                    <Button x:Name="RefreshButton" x:Uid="ImagesRefresh" VerticalAlignment="Center"
                             AutomationProperties.AutomationId="ImagesRefreshButton"
                             AccessKey="R"
                             IsEnabled="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"
                             Click="Refresh_Click" />
-                    <Button Grid.Column="2" x:Name="ImagesPruneButton" x:Uid="ImagesPrune"
+                    <Button x:Name="ImagesPruneButton" x:Uid="ImagesPrune"
                             Style="{ThemeResource SubtleButtonStyle}"
                             IsEnabled="{x:Bind ViewModel.CanPruneImages, Mode=OneWay}"
                             ToolTipService.ToolTip="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
                             AutomationProperties.HelpText="{x:Bind ViewModel.PruneUnavailableReason, Mode=OneWay}"
                             AutomationProperties.AutomationId="ImagesPruneButton"
                             Click="Prune_Click" />
-                    <Button Grid.Column="3" x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
+                    <Button x:Name="ImagesPullOpenButton" x:Uid="ImagesPullOpenButton"
                             Style="{StaticResource ImagesPullOpenDefaultStyle}" VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Pull.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ShowsImagePull, ViewModel.EmptyStateAction), Mode=OneWay}"
@@ -91,7 +67,7 @@
                             Click="Pull_Click">
                         <TextBlock Text="{x:Bind ViewModel.Pull.OpenButtonText, Mode=OneWay}" />
                     </Button>
-                    <Button Grid.Column="4" x:Name="ImagesLoadOpenButton" x:Uid="ImagesLoadOpenButton"
+                    <Button x:Name="ImagesLoadOpenButton" x:Uid="ImagesLoadOpenButton"
                             VerticalAlignment="Center"
                             IsEnabled="{x:Bind local:ImagesPage.Both(ViewModel.CanRefresh, ViewModel.Load.IsIdle), Mode=OneWay}"
                             Visibility="{x:Bind local:ImagesPage.ImagePullOpenVisibility(ViewModel.IsImageLoadAvailable, ViewModel.EmptyStateAction), Mode=OneWay}"
@@ -99,7 +75,7 @@
                             AutomationProperties.HelpText="{x:Bind local:ImageRowText.LoadOpenTooltip(ViewModel.Pull.IsOwnerRunning), Mode=OneWay}"
                             AutomationProperties.AutomationId="ImagesLoadOpenButton"
                             Click="Load_Click" />
-                </Grid>
+                </controls:WrapRow>
                 <TextBlock x:Name="ImagesActionStatus"
                            AutomationProperties.AutomationId="ImagesActionStatus"
                            AutomationProperties.LiveSetting="Polite"
@@ -208,13 +184,9 @@
                                  Message="{x:Bind ViewModel.Load.CleanupWarning, Mode=OneWay}" />
                     </StackPanel>
                 </Border>
-                <Grid x:Name="ImagesInventoryToolbar" ColumnSpacing="{StaticResource PodWinSpaceLarge}"
-                      Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                <controls:WrapRow x:Name="ImagesInventoryToolbar" ColumnSpacing="{StaticResource PodWinSpaceLarge}"
+                                  RowSpacing="{StaticResource PodWinSpaceSmall}"
+                                  Visibility="{x:Bind ViewModel.IsInventoryToolbarVisible, Mode=OneWay}">
                     <ComboBox x:Uid="ImagesSort"
                               AutomationProperties.AutomationId="ImagesSort"
                               IsEnabled="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}"
@@ -232,7 +204,7 @@
                         <ComboBoxItem x:Uid="ImagesSortUsageLeast" />
                         <ComboBoxItem x:Uid="ImagesSortUsageMost" />
                     </ComboBox>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal"
+                    <StackPanel Orientation="Horizontal"
                                 Spacing="{StaticResource PodWinSpaceXSmall}">
                         <CheckBox x:Uid="ImagesDangling"
                                   AutomationProperties.AutomationId="ImagesDangling"
@@ -252,12 +224,12 @@
                             </Button.Flyout>
                         </Button>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
+                    <TextBlock Text="{x:Bind ViewModel.InventoryStatus, Mode=OneWay}"
                                Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Polite" />
-                </Grid>
+                </controls:WrapRow>
             </StackPanel>
         </ScrollViewer>
         <Grid x:Name="ImagesInventoryResults" Grid.Row="1">

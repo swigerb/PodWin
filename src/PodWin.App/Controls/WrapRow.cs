@@ -1,0 +1,87 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using PodWin.Presentation;
+using Windows.Foundation;
+
+namespace PodWin.App.Controls;
+
+/// <summary>
+/// A toolbar that wraps. Items keep their natural size and move to a new line when they don't fit, so large text or a
+/// narrow window never squeezes them. An item with <c>FillFrom</c> takes the rest of its line, and at least that width.
+/// </summary>
+public sealed partial class WrapRow : Panel
+{
+    public static readonly DependencyProperty ColumnSpacingProperty = RegisterSpacing(nameof(ColumnSpacing));
+    public static readonly DependencyProperty RowSpacingProperty = RegisterSpacing(nameof(RowSpacing));
+    public static readonly DependencyProperty FillFromProperty = DependencyProperty.RegisterAttached(
+        "FillFrom", typeof(double), typeof(WrapRow), new PropertyMetadata(double.NaN));
+    private readonly List<Item> items = [];
+
+    public double ColumnSpacing { get => (double)GetValue(ColumnSpacingProperty); set => SetValue(ColumnSpacingProperty, value); }
+    public double RowSpacing { get => (double)GetValue(RowSpacingProperty); set => SetValue(RowSpacingProperty, value); }
+
+    public static double GetFillFrom(DependencyObject element) => (double)element.GetValue(FillFromProperty);
+    public static void SetFillFrom(DependencyObject element, double value) => element.SetValue(FillFromProperty, value);
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        items.Clear();
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed)
+                continue;
+            var fillFrom = GetFillFrom(child);
+            child.Measure(new Size(availableSize.Width, double.PositiveInfinity));
+            items.Add(new(child, double.IsNaN(fillFrom) ? child.DesiredSize.Width : fillFrom, !double.IsNaN(fillFrom)));
+        }
+
+        var lines = WrapLayout.Lines([.. items.Select(item => item.Width)], availableSize.Width, ColumnSpacing);
+        for (var index = 0; index < items.Count; index++)
+            items[index].Line = lines[index];
+
+        var width = 0.0;
+        var height = 0.0;
+        foreach (var line in items.GroupBy(item => item.Line))
+        {
+            var used = line.Sum(item => item.Width) + (line.Count() - 1) * ColumnSpacing;
+            if (double.IsFinite(availableSize.Width) && line.FirstOrDefault(item => item.Fills) is { } filling)
+            {
+                filling.Width += Math.Max(0, availableSize.Width - used);
+                filling.Element.Measure(new Size(filling.Width, double.PositiveInfinity));
+                used = Math.Max(used, availableSize.Width);
+            }
+            width = Math.Max(width, used);
+            height += line.Max(item => item.Element.DesiredSize.Height) + (line.Key == 0 ? 0 : RowSpacing);
+        }
+        return new Size(Math.Min(width, availableSize.Width), height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var top = 0.0;
+        foreach (var line in items.GroupBy(item => item.Line))
+        {
+            var height = line.Max(item => item.Element.DesiredSize.Height);
+            var left = 0.0;
+            foreach (var item in line)
+            {
+                item.Element.Arrange(new Rect(left, top, Math.Min(item.Width, Math.Max(0, finalSize.Width - left)), height));
+                left += item.Width + ColumnSpacing;
+            }
+            top += height + RowSpacing;
+        }
+        return finalSize;
+    }
+
+    private static DependencyProperty RegisterSpacing(string name) => DependencyProperty.Register(
+        name, typeof(double), typeof(WrapRow),
+        new PropertyMetadata(0.0, static (sender, _) => ((WrapRow)sender).InvalidateMeasure()));
+
+    private sealed class Item(UIElement element, double width, bool fills)
+    {
+        public UIElement Element { get; } = element;
+        public double Width { get; set; } = width;
+        public bool Fills { get; } = fills;
+        public int Line { get; set; }
+    }
+}

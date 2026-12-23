@@ -595,7 +595,6 @@ public sealed class AccessibilityPageSourceContractTests
         var expectedUpdate = """
             private void UpdateImagesControlsCap()
             {
-                UpdateToolbarLayout();
                 var cap = imagesControlsCap.TryApply(
                     ImagesLayout.ActualHeight, uiSettings.TextScaleFactor);
                 if (cap is { } appliedCap)
