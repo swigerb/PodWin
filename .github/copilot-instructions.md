@@ -50,9 +50,15 @@ Use American English in code, UI text, documentation, commits, and PRs.
 
 - .NET 11 (SDK pinned by `global.json`), default C# 14 language features,
   nullable reference types enabled, warnings treated seriously.
-- Windows App SDK 2.6.5 with WinUI 3; target `net11.0-windows10.0.26100.0`,
-  minimum Windows 11 22H2 (`10.0.22621.0`). x64 first; ARM64 is a release gate.
-- Velopack 1.2.161 is used only by the undistributed `Direct` development configuration.
+- Windows App SDK 2.6.5 with WinUI 3; target `net11.0-windows10.0.26100.0`.
+  The supported Store package requires Windows 11 24H2, build 26100
+  (`MinVersion` `10.0.26100.0` in `Package.appxmanifest`). `PodWin.App.csproj`
+  still sets `TargetPlatformMinVersion` and `SupportedOSPlatformVersion` to
+  `10.0.22621.0`, the floor of the undistributed `Direct` development
+  configuration. x64 first; ARM64 is a release gate.
+- Velopack 1.2.161 is used only by the undistributed `Direct` development
+  configuration, and the `vpk` local tool version must match it
+  (`tools\Package-Direct.ps1` runs `vpk`).
 - Use only stable packages from nuget.org. Do not add previews, internal feeds,
   or packages without a clear need.
 
