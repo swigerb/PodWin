@@ -237,6 +237,28 @@ public sealed class SpokenMomentsTests
         Assert.False(model.Outcome.ReportsRead);
     }
 
+    // The one exception to "dialog first". A person waits for the result of a Delete and opens the user guide meanwhile. The
+    // result is heard at once, while the guide is open. The lines that it covers stay silent behind the guide, and when the
+    // guide closes nothing is said for the read or for the result again.
+    [Fact]
+    public async Task AResultIsHeardAtOnceBehindAnOpenDialogAndNothingIsSaidWhenItCloses()
+    {
+        var (model, stage) = Volumes();
+        stage.DialogIsOpen = true;
+
+        await Delete(model, stage, TimeSpan.Zero, _ => Task.FromResult(VolumeInventory(0, volumes: [])));
+        stage.Advance(second);
+
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.Equal(TimeSpan.Zero, stage.Heard[0].At);
+        Assert.True(model.Outcome.ReportsRead);
+
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+
+        Assert.Equal(["Banner"], stage.HeardLines);
+    }
+
     // The person pressed Refresh and no read ran: the app was busy, or the request was refused. The confirmation ends with
     // the request, so a read that nobody pressed and that shows the same caption says nothing.
     [Fact]

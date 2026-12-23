@@ -105,6 +105,11 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
   text it finds at load for old news (``ContentLoadedGate``); the platform raises
   ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next
   frame, and the dialog does not depend on that order.
+* A result banner is the one exception to "dialog first". It speaks at once, also
+  while a dialog is open: a person who waits for the result of a pull hears it while
+  the user guide is open. Nothing that speaks for the banner asks whether a dialog
+  is open (``OutcomeBar``, ``InfoBarVoice``). The lines that the banner covers stay
+  silent behind the dialog, and do not say the result again when the dialog closes.
 * A result banner covers the status and count lines of its page while it says that
   the list was read again or that it must be read. A pull or load covers them
   while it runs. A read that fails after the banner confirmed the list is news

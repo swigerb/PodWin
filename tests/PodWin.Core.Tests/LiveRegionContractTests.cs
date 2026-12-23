@@ -575,6 +575,30 @@ public sealed class LiveRegionContractTests
         Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
     }
 
+    // The one exception to "dialog first": a person who waits for the result of an operation hears it at once, also while the
+    // user guide is open. Nothing that speaks for the banner asks whether a dialog is open: not the bar, not the shared voice
+    // of the bars, and not the view model that tells the bar that its result changed. The lines that the banner covers are the
+    // ones that ask (VoiceOrder), and SpokenMomentsTests shows that they stay silent behind the dialog and when it closes.
+    [Fact]
+    public void TheResultBannerIsHeardAtOnceWhateverDialogIsOpenAndTheDocsSayThatItIsTheOneException()
+    {
+        const string asksAboutADialog =
+            @"ContentDialogPresenter|\bIsShowing\b|\bIsGivingResult\b|\bDialogIsOpen\b|\bDialogGivesResult\b|" +
+            @"DialogPresentationTracker|\bActiveGivesResult\b|\bVoiceOrder\b|\bStatusLineCover\b";
+        foreach (var voice in new[] { @"Controls\InfoBarVoice.cs", @"Controls\OutcomeBar.xaml.cs" })
+            Assert.False(Regex.IsMatch(Stripped(voice), asksAboutADialog), $"{voice} asks whether a dialog is open.");
+        Assert.False(
+            Regex.IsMatch(SourceTree.ReadCode(@"src\PodWin.Presentation\OperationOutcome.cs"), asksAboutADialog),
+            "OperationOutcome asks whether a dialog is open.");
+        // The page that shows the notices of Agent Sandboxes raises them through the same voice, with no question of its own.
+        Assert.Matches(@"InfoBarVoice\.SayChange\(\s*AgentSandboxesLastAction\s*,", Stripped("AgentSandboxesPage.xaml.cs"));
+
+        var docs = Regex.Replace(SourceTree.Read(@"docs\accessibility.rst"), @"\s+", " ");
+        Assert.Contains(
+            "A result banner is the one exception to \"dialog first\". It speaks at once, also while a dialog is open",
+            docs, StringComparison.Ordinal);
+    }
+
     // WinUI says that a bar opened when it applies the bar's template, but only if the bar has its peer by then. A page that
     // is visited again shows the result that it still has in a bar that opens while the page is built, before the template,
     // so a peer from the constructor made every visit read the old result aloud again. The peer comes with Loaded, which
