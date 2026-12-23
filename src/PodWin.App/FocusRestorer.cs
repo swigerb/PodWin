@@ -39,7 +39,8 @@ internal static class FocusRestorer
                 root.Content is not FrameworkElement content || content.XamlRoot != root)
                 return;
 
-            TryRestoreAfterDialogNow(target, root, static _ => false, closing);
+            // WinUI can park focus on the title bar control when a dialog closes. Nobody tabs to it, so it is not a choice.
+            TryRestoreAfterDialogNow(target, root, static focused => focused is TitleBar, closing);
         });
     }
 
