@@ -388,9 +388,13 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("$guideBody = By-Id 'UserGuideText'", geometry, StringComparison.Ordinal);
         Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
             geometry, StringComparison.Ordinal);
-        // The check compares sections, so rewriting the guide can't break it.
-        Assert.Contains("-not [string]::IsNullOrWhiteSpace($text) -and $text -cne $guideFirstText",
-            geometry, StringComparison.Ordinal);
+        // The body must start with the section's own first line, read from the guide that ships with the app. Rewording
+        // the guide can't break the check, and another section can't pass it.
+        Assert.Contains("$gettingStartedStart = Get-UserGuideSectionStart 'Getting started'", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("$text.StartsWith($gettingStartedStart, [StringComparison]::Ordinal) -and", geometry,
+            StringComparison.Ordinal);
+        Assert.Contains("$text -cne $guideFirstText", geometry, StringComparison.Ordinal);
         Assert.Contains(
             "$guideSecondText = Wait-ForUi {",
             geometry, StringComparison.Ordinal);
@@ -416,6 +420,37 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(
             "\"exactly $Count fake inventory calls to remain settled after trace $Trace\"",
             calls, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheGuideSectionStartIsTheLineThatFollowsItsHeadingAndRefusesMarkup()
+    {
+        var guide = RepoFile("docs", "user-guide.rst");
+        var markup = Path.Combine(AppContext.BaseDirectory, $"guide-markup-{Guid.NewGuid():N}.rst");
+        File.WriteAllText(markup, "Title\n=====\n\nIntro\n\nSection\n-------\n\n* **Bold** item\n");
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                ["Get-UserGuideSectionStart"],
+                $$"""
+                Write-Output (Get-UserGuideSectionStart 'Getting started' '{{guide}}')
+                foreach ($case in @(@('No such section', '{{guide}}'), @('Section', '{{markup}}'))) {
+                    try { $null = Get-UserGuideSectionStart $case[0] $case[1]; Write-Output "accepted $($case[0])" }
+                    catch { Write-Output "refused $($case[0])" }
+                }
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            var lines = run.Output.ReplaceLineEndings("\n").TrimEnd().Split('\n');
+            Assert.Equal(["refused No such section", "refused Section"], lines[1..]);
+            Assert.NotEmpty(lines[0]);
+            Assert.Contains($"Getting started\n---------------\n\n{lines[0]}\n",
+                File.ReadAllText(guide).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(markup);
+        }
     }
 
     [Fact]

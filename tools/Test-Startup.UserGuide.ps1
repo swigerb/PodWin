@@ -31,6 +31,25 @@ function Close-AboutUserGuide {
     }
 }
 
+# The first line of a section's body, read from the guide that the app shows. Reading it keeps the check from going
+# stale when a sentence is reworded, and a plain first line is what the guide window shows word for word.
+function Get-UserGuideSectionStart(
+    [string] $Title, [string] $Guide = (Join-Path $PSScriptRoot '..\docs\user-guide.rst')) {
+    $lines = [IO.File]::ReadAllLines($Guide)
+    $heading = [Array]::FindIndex($lines, [Predicate[string]] { param($line) $line -ceq $Title })
+    if ($heading -lt 0 -or $heading + 1 -ge $lines.Length -or $lines[$heading + 1] -notmatch '^[-=~^]{3,}$') {
+        throw "The user guide has no section titled '$Title'."
+    }
+    $first = $null
+    for ($index = $heading + 2; $index -lt $lines.Length -and -not $first; $index++) {
+        if ($lines[$index].Trim().Length -gt 0) { $first = $lines[$index].Trim() }
+    }
+    if (-not $first -or $first -match '[*`\\]') {
+        throw "The first line of the '$Title' section is missing or uses markup, so the window can't be expected to show it as written."
+    }
+    $first
+}
+
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {
     $titleText = Get-ResourceValue 'ImagePullDialogUnavailable.Title'
     $messageText = Get-ResourceValue 'ImagePullDialogUnavailable.Message'

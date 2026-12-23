@@ -301,6 +301,7 @@ function Assert-DialogGeometryJourney {
                 throw 'Shift+Tab did not return from the guide text to its selected first section.'
             }
             $guideSections = Wait-ForUi { By-Id 'UserGuideSections' } 'the user guide section strip'
+            $gettingStartedStart = Get-UserGuideSectionStart 'Getting started'
             $stripKey = Get-UserGuideStripDirection $guideSections
             Send-Chord ([uint16[]] @()) $stripKey
             $gettingStartedFocused = Wait-ForUiOptional {
@@ -311,7 +312,8 @@ function Assert-DialogGeometryJourney {
                     if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and
-                        -not [string]::IsNullOrWhiteSpace($text) -and $text -cne $guideFirstText) { $focused }
+                        $text.StartsWith($gettingStartedStart, [StringComparison]::Ordinal) -and
+                        $text -cne $guideFirstText) { $focused }
                 }
                 catch {
                     if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
