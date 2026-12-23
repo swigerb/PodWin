@@ -79,6 +79,7 @@ public sealed class NetworkCreateTests
     [InlineData("bridge")]
     [InlineData("host")]
     [InlineData("none")]
+    [InlineData("default")]
     public void BuilderRefusesANameThatWslcOrPodWinRefuses(string name)
     {
         Assert.Throws<ArgumentException>(() => Build(new(name)));
@@ -320,6 +321,7 @@ public sealed class NetworkCreateTests
     [InlineData("bridge")]
     [InlineData("host")]
     [InlineData("none")]
+    [InlineData("default")]
     public void PlannerReportsAReservedNameAsReservedAndNotAsExisting(string name)
     {
         var plan = NetworkMutationPlanner.PlanCreate(
@@ -327,6 +329,14 @@ public sealed class NetworkCreateTests
 
         Assert.Equal([ResourceCreateErrorCode.NameReserved], plan.Errors.Select(error => error.Code));
     }
+
+    // Docker compares the name exactly, and WSLc tells names apart by their capitals.
+    [Theory]
+    [InlineData("Default")]
+    [InlineData("defaults")]
+    [InlineData("my-default")]
+    public void OnlyTheExactNameDefaultIsRefusedAsPredefined(string name) =>
+        Assert.True(NetworkMutationPlanner.PlanCreate(Inventory(), new(name), capable).IsExecutable);
 
     [Fact]
     public void PlannerKeepsEveryOtherErrorBesideAnExistingName()

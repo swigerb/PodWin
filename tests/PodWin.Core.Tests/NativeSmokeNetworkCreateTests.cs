@@ -256,6 +256,7 @@ public sealed class NativeSmokeNetworkCreateTests
             ["--session", "PodWin", "network", "create", "bridge"],
             ["--session", "PodWin", "network", "create", "host"],
             ["--session", "PodWin", "network", "create", "none"],
+            ["--session", "PodWin", "network", "create", "default"],
             ["--session", "other", "network", "create", "zz-x"],
             ["network", "create", "zz-x"],
             ["--session", "UI smoke", "network", "create", "zz-x"]

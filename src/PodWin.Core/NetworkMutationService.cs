@@ -2,8 +2,18 @@ namespace PodWin.Core;
 
 internal static class NetworkNames
 {
+    /// <summary>The three networks that WSLc keeps for itself. They are unmanaged, so PodWin never removes them.</summary>
     public static bool IsReserved(string name) =>
         name is "bridge" or "host" or "none";
+
+    /// <summary>
+    /// The names that Docker refuses for a new network, because it predefines them: the three above and "default", the
+    /// network mode that means the default network
+    /// (<see href="https://github.com/moby/moby/blob/docker-v29.0.0/daemon/network/network_mode_unix.go#L12-L15">isPreDefined</see>).
+    /// Docker compares the name exactly, so "Default" is another name.
+    /// </summary>
+    public static bool IsPredefined(string name) =>
+        IsReserved(name) || name is "default";
 }
 
 public static class NetworkMutationPlanner

@@ -51,7 +51,7 @@ public static class ResourceNames
 {
     public const int MaximumLength = 255;
 
-    /// <summary>Null when the name is acceptable. Network names that WSLc reserves are refused for networks only.</summary>
+    /// <summary>Null when the name is acceptable. Network names that WSLc or Docker predefine are refused for networks only.</summary>
     public static ResourceCreateErrorCode? Check(string? name, bool isNetwork)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -62,8 +62,8 @@ public static class ResourceNames
             return ResourceCreateErrorCode.NameInvalidCharacter;
         if (!char.IsAsciiLetterOrDigit(name[0]))
             return ResourceCreateErrorCode.NameInvalidStart;
-        // The service refuses these three names, see WSLCNetworkMetadata.h#L24-L27.
-        return isNetwork && NetworkNames.IsReserved(name) ? ResourceCreateErrorCode.NameReserved : null;
+        // WSLc refuses bridge, host and none (WSLCNetworkMetadata.h#L24-L27), and Docker under it refuses "default" too.
+        return isNetwork && NetworkNames.IsPredefined(name) ? ResourceCreateErrorCode.NameReserved : null;
     }
 
     private static bool IsAllowed(char value) => char.IsAsciiLetterOrDigit(value) || value is '_' or '-' or '.';

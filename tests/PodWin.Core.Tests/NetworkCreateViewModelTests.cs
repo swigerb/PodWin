@@ -66,6 +66,7 @@ public sealed class NetworkCreateViewModelTests
     [InlineData("bridge")]
     [InlineData("host")]
     [InlineData("none")]
+    [InlineData("default")]
     public void TheNamesThatWslcKeepsForItselfAreSaidSoAndNotCalledExisting(string name)
     {
         var form = Form("bridge", "host", "none");

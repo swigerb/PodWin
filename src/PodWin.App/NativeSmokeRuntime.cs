@@ -1608,7 +1608,7 @@ internal sealed partial class NativeSmokeRuntime(
         if (index != tail.Length - 1 || (gateway.Length > 0 && subnet.Length == 0))
             return null;
         var name = tail[index];
-        if (name.Length == 0 || name.StartsWith('-') || name is "bridge" or "host" or "none")
+        if (name.Length == 0 || name.StartsWith('-') || name is "bridge" or "host" or "none" or "default")
             return null;
         return new(name, subnet, gateway, internalOnly, ipv6, [.. options]);
     }

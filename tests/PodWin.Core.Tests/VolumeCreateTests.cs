@@ -120,6 +120,7 @@ public sealed class VolumeCreateTests
     [InlineData("a", null)]
     [InlineData("A-b_c.d9", null)]
     [InlineData("bridge", null)]
+    [InlineData("default", null)]
     [InlineData("", ResourceCreateErrorCode.NameRequired)]
     [InlineData("   ", ResourceCreateErrorCode.NameRequired)]
     [InlineData("-a", ResourceCreateErrorCode.NameInvalidStart)]

@@ -765,9 +765,9 @@ PodWin session instead.
 The form asks for:
 
 * **Network name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
-  starting with a letter or digit. PodWin checks the name as you type. It refuses ``bridge``, ``host`` and ``none``,
-  which WSLc keeps for its own networks, and a name that the list already holds. Capital letters count, so
-  ``Web`` and ``web`` are two names.
+  starting with a letter or digit. PodWin checks the name as you type. It refuses ``bridge``, ``host``, ``none`` and
+  ``default``, which WSLc and Docker keep for their own use, and a name that the list already holds. Capital letters
+  count, so ``Web`` and ``web`` are two names, and ``Default`` is not ``default``.
 * **Driver**: always ``bridge``. WSLc accepts no other driver for a new network, so there is nothing to choose.
 * **Advanced settings**, closed until you open them or until a message needs them:
   **Internal only** (containers on the network can't reach other networks), **Subnet (optional)**, **Gateway
@@ -783,8 +783,9 @@ one. Each message appears right beside the field it describes and names the line
 is off, the reason is also shown next to the buttons.
 
 PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
-inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host`` and ``none`` itself, the three names
-that WSLc reserves, so that the form can say so before the review. WSLc, and Docker under it, make the other checks,
+inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host``, ``none`` and ``default`` itself:
+WSLc reserves the first three, and Docker under it predefines all four, so that the form can say so before the review.
+WSLc, and Docker under it, make the other checks,
 and PodWin doesn't repeat them: a gateway that is the network address or the broadcast address, a subnet that is too
 small for a gateway and a container, a subnet that another network already uses, and what an option means. If one of
 them fails, WSLc refuses the command, and the result says **Network not created** and that WSLc reported a failure.
