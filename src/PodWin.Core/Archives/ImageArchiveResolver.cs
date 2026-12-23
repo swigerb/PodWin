@@ -32,7 +32,8 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
 
     private static readonly Layout[] layouts =
     [
-        new(ImageArchiveFormat.Flat, [NameForm.PrefixedHash, NameForm.BareHash], [NameForm.HashTar, NameForm.HashTarGz]),
+        new(ImageArchiveFormat.Flat, [NameForm.PrefixedHash, NameForm.BareHash, NameForm.ConfigJson],
+            [NameForm.HashTar, NameForm.HashTarGz, NameForm.HashTarZst]),
         new(ImageArchiveFormat.DockerBlobs, [NameForm.BlobPath], [NameForm.BlobPath]),
         new(ImageArchiveFormat.DockerLegacy, [NameForm.HashJson], [NameForm.LegacyLayer, NameForm.HashTar])
     ];

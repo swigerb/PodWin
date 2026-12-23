@@ -126,6 +126,33 @@ public sealed class ImageArchiveFormatsTests
         AssertSameBytes(ArchiveRun.Expected(oneBlock), ArchiveRun.Output(ArchiveLayouts.Build(layout, oneBlock)));
     }
 
+    [Fact]
+    public void TheConfigThatJibWritesIsNamedConfigJson()
+    {
+        // Jib writes manifest.json, config.json and a <hash>.tar.gz for each layer.
+        var packed = image with { StoreLayer = (_, bytes) => TestArchive.Gzip(bytes) };
+        var model = ImageArchiveBuilder.Flat(packed);
+        model.Manifest.Data = TestArchive.Utf8(
+            System.Text.Encoding.UTF8.GetString(model.Manifest.Data).Replace(model.Config.Name, "config.json", StringComparison.Ordinal));
+        model.Config.Name = "config.json";
+
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
+    [Fact]
+    public void ALayerWithATarZstNameThatIsAPlainTarIsReadByItsBytes()
+    {
+        // The name of a layer does not decide how it is read, so a plain tar is a plain tar whatever the name says.
+        var model = ImageArchiveBuilder.Flat(image);
+        var layer = model.Layers[1];
+        var old = layer.Name;
+        layer.Name += ".zst";
+        model.Manifest.Data = TestArchive.Utf8(
+            System.Text.Encoding.UTF8.GetString(model.Manifest.Data).Replace(old, layer.Name, StringComparison.Ordinal));
+
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+    }
+
     [Theory]
     [MemberData(nameof(Layouts))]
     public void ATarOfAFolderWithDotSlashNamesIsTheSameImageInEveryLayout(string layout)

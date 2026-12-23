@@ -1170,8 +1170,10 @@ so they are tested without WinUI and without a real WSLc session.
 **What PodWin accepts.** Four layouts, each as a plain tar file or as a ``.tar.gz`` or
 ``.tgz`` of itself:
 
-* the flat layout of go-containerregistry (``crane``): ``manifest.json``, the config as
-  ``sha256:<hash>`` or ``<hash>``, and the layers as ``<hash>.tar`` or ``<hash>.tar.gz``;
+* the flat layout of go-containerregistry (``crane``) and Jib: ``manifest.json``, the
+  config as ``sha256:<hash>``, ``<hash>`` or ``config.json``, and the layers as
+  ``<hash>.tar``, ``<hash>.tar.gz`` or ``<hash>.tar.zst``. A layer that is zstd is refused
+  with its compression named;
 * ``docker save`` since Docker 25 and ``docker buildx build --output type=docker``:
   ``manifest.json`` and every file that it names as ``blobs/sha256/<hash>``. Depending on
   the tool, an ``index.json``, an ``oci-layout`` and a ``repositories`` file sit beside

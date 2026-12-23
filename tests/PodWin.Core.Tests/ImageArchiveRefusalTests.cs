@@ -143,6 +143,14 @@ public sealed class ImageArchiveRefusalTests
     private static Func<TinyImage, TinyImage> GzipSecond(Func<byte[], byte[]> damage) =>
         _ => new() { StoreLayer = (index, unpacked) => index == 1 ? damage(TestArchive.Gzip(unpacked)) : TestArchive.Gzip(unpacked) };
 
+    // A member gets another name, and the manifest names it so.
+    private static void Rename(ArchiveModel model, Member member, string name)
+    {
+        var old = member.Name;
+        member.Name = name;
+        model.Manifest.Data = TestArchive.Utf8(Encoding.UTF8.GetString(model.Manifest.Data).Replace(old, name, StringComparison.Ordinal));
+    }
+
     // The same bytes in a gzip member that has blocks of dynamic codes without output in front of its last part, and after the
     // first part of the output, which is stored.
     private static byte[] WithEmptyDynamicBlocks(byte[] gzip, int blocks, int outputFirst = 0)
@@ -348,9 +356,12 @@ public sealed class ImageArchiveRefusalTests
             Image: _ => new() { ConfigOverride = PaddedConfig(4096) },
             Limits: _ => Lower(limits => limits with { MaxJsonBytes = 3000 })),
         new("config-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: ManifestJson,
-            Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.json\""))),
+            Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\"Config\":\"[^\"]*\"", "\"Config\":\"config.txt\""))),
         new("layer-name-is-not-a-known-form", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: HashNamedFiles, Layer: 1,
             Model: Manifest(text => System.Text.RegularExpressions.Regex.Replace(text, "\\.tar(\\.gz)?\"", ".layer\""))),
+        new("layer-is-named-as-a-zstd-file", ImageArchiveRefusal.UnsupportedCompression, AppliesTo: layout => Flat(layout) && !GzipLayers(layout),
+            Layer: 2, Detail: "zstd", Image: StoreSecond([0x28, 0xB5, 0x2F, 0xFD, 1, 2, 3, 4]),
+            Model: model => Rename(model, model.Layers[1], model.Layers[1].Name + ".zst")),
         new("manifest-names-a-parent-folder", ImageArchiveRefusal.UnsafeName, AppliesTo: ManifestJson, Layer: 1,
             Model: Manifest(text => text.Replace("\"Layers\":[\"", "\"Layers\":[\"../"))),
         new("manifest-uses-a-layer-from-a-url", ImageArchiveRefusal.ForeignLayer, AppliesTo: ManifestJson,

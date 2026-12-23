@@ -24,7 +24,13 @@ internal enum NameForm
     HashTar,
 
     /// <summary>64 hex digits and <c>.tar.gz</c>.</summary>
-    HashTarGz
+    HashTarGz,
+
+    /// <summary>64 hex digits and <c>.tar.zst</c>. PodWin does not read zstd, but it names the reason.</summary>
+    HashTarZst,
+
+    /// <summary>The name <c>config.json</c>, which Jib gives to the config. It has no hash to check.</summary>
+    ConfigJson
 }
 
 internal static class ImageArchiveNames
@@ -63,6 +69,8 @@ internal static class ImageArchiveNames
             hex = name[blobPrefix.Length..];
             return NameForm.BlobPath;
         }
+        if (name == "config.json")
+            return NameForm.ConfigJson;
         if (name.Length >= 64 && IsHex64(name.AsSpan(0, 64)))
         {
             var rest = name.AsSpan(64);
@@ -72,6 +80,7 @@ internal static class ImageArchiveNames
                 ".json" => NameForm.HashJson,
                 ".tar" => NameForm.HashTar,
                 ".tar.gz" => NameForm.HashTarGz,
+                ".tar.zst" => NameForm.HashTarZst,
                 "/layer.tar" => NameForm.LegacyLayer,
                 _ => NameForm.None
             };
@@ -84,5 +93,5 @@ internal static class ImageArchiveNames
 
     /// <summary>A member whose name makes it worth reading as a layer, before any manifest says which members are layers.</summary>
     public static bool IsLayerCandidate(string name) =>
-        Classify(name, out _) is NameForm.HashTar or NameForm.HashTarGz or NameForm.BlobPath or NameForm.LegacyLayer;
+        Classify(name, out _) is NameForm.HashTar or NameForm.HashTarGz or NameForm.HashTarZst or NameForm.BlobPath or NameForm.LegacyLayer;
 }
