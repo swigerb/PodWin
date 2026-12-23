@@ -137,6 +137,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
+        viewModel.Volumes.FreeBytes = SessionStorageFreeBytes;
         connectionDialogs.Attach(this);
         pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
             InspectContainerAsync);
@@ -161,6 +162,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
@@ -1089,6 +1091,44 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
                 (plan, consent, cancellation) =>
                     connection.RemoveVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private static long? SessionStorageFreeBytes()
+    {
+#if PODWIN_UI_SMOKE
+        return NativeSmokeRuntime.Instance.VolumeFreeBytes;
+#else
+        // A VHD volume's disk is a file under the session's storage folder, so that folder's drive is the one to watch.
+        try
+        {
+            var root = Path.GetPathRoot(AppServices.ResolveStoragePaths().SessionDirectory);
+            return string.IsNullOrEmpty(root) ? null : new DriveInfo(root).AvailableFreeSpace;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+#endif
+    }
+
+    private Task CreateVolumeAsync(VolumeCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateVolumeAsync(plan, consent, context, cancellation),
                 readToken =>
                 {
                     if (connectedSession is not { } session ||

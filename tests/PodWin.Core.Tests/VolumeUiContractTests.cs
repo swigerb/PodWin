@@ -29,8 +29,14 @@ public sealed class VolumeUiContractTests
         Assert.Equal("Delete_Click", (string?)remove.Attribute("Click"));
         Assert.DoesNotContain(page.Descendants(), element =>
             element.Name.LocalName is "Button" or "MenuFlyoutItem" &&
-            new[] { "Create_Click", "Prune_Click", "Remove_Click" }
+            new[] { "Prune_Click", "Remove_Click" }
                 .Contains((string?)element.Attribute("Click"), StringComparer.Ordinal));
+        var create = Assert.Single(page.Descendants(presentation + "Button"), element =>
+            (string?)element.Attribute("Click") == "CreateVolume_Click");
+        Assert.Equal("VolumesCreate", (string?)create.Attribute(xaml + "Uid"));
+        Assert.Equal("VolumesCreateButton", (string?)create.Attribute("AutomationProperties.AutomationId"));
+        Assert.Equal("{x:Bind ViewModel.CanCreate, Mode=OneWay}", (string?)create.Attribute("IsEnabled"));
+        Assert.Equal("VolumesToolbar", (string?)create.Parent!.Attribute(xaml + "Name"));
     }
 
     [Fact]

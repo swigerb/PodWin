@@ -38,6 +38,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.Main.Volumes;
         ViewModel.PropertyChanged += Volumes_PropertyChanged;
+        ViewModel.CreatedRowSelected += Volumes_CreatedRowSelected;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
         SynchronizeRows();
@@ -48,6 +49,7 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
     {
         emptyStateReadFocus.Cancel();
         ViewModel.PropertyChanged -= Volumes_PropertyChanged;
+        ViewModel.CreatedRowSelected -= Volumes_CreatedRowSelected;
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
     }
@@ -180,6 +182,44 @@ public sealed partial class VolumesPage : Page, ICommandPaletteInventoryRefresh
         await Task.Yield();
         await pages.DeleteVolumeAsync(row, XamlRoot);
     }
+
+    private int createInFlight;
+
+    private async void CreateVolume_Click(object sender, RoutedEventArgs e)
+    {
+        if (Interlocked.CompareExchange(ref createInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            if (!ViewModel.CanCreate || ViewModel.CreateForm() is not { } form)
+                return;
+            var xamlRoot = XamlRoot;
+            VolumeCreateDialog? dialog = null;
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => dialog = new VolumeCreateDialog(form) { RequestedTheme = ActualTheme },
+                prepare: null, pages.AppLifetimeToken);
+            if (dialog?.Accepted != true)
+                return;
+            await Task.Yield();
+            await pages.CreateVolumeAsync(form.Request, xamlRoot);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog flow.
+        }
+        finally
+        {
+            Volatile.Write(ref createInFlight, 0);
+        }
+    }
+
+    // The new row is selected. It has to be on screen, so the list scrolls to it once its rows are laid out.
+    private void Volumes_CreatedRowSelected(object? sender, VolumeListItem row) =>
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (ReferenceEquals(VolumeList.SelectedItem, row))
+                VolumeList.ScrollIntoView(row);
+        });
 
     private async void VolumeList_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {

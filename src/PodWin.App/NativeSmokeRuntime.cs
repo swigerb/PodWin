@@ -735,6 +735,9 @@ internal sealed partial class NativeSmokeRuntime(
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/podwin/tools:/home/smoke/.local/bin";
     internal const string SmokeVolumeName = "smoke-volume";
     internal const string SmokeInUseVolumeName = SmokeVolumeName + "-001";
+    // The synthetic free space of the disk that holds the session's storage. A 10 GB VHD volume is larger than it.
+    internal const long SmokeVolumeFreeBytes = 8L << 30;
+    internal long? VolumeFreeBytes => volumesScenario ? SmokeVolumeFreeBytes : null;
     internal const string SmokeLogStdout = "smoke-web ready: needle";
     internal const string SmokeLogStderr = "smoke-web diagnostic: needle";
     internal static readonly DateTimeOffset NaturalLogEndSince = new(2030, 1, 2, 3, 4, 5, TimeSpan.Zero);
