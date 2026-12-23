@@ -514,6 +514,9 @@ standard error. Output that reaches a limit is marked truncated. A command that 
 its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
 requested but not yet confirmed, or that the stop was confirmed.
 
+Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
+Cleaning it up needs its own separate consent.
+
 An image that does not have the program gives a plain result, for example "This image
 doesn't have df." That is not an error in PodWin. Small images leave out programs that
 larger ones include.
@@ -524,9 +527,6 @@ you close PodWin. Until then, a new trial says that the single sandbox slot is i
 If PodWin can read that an image is built for a different processor than this PC, for
 example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no
 trial for that image.
-
-Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
-Cleaning it up needs its own separate consent.
 
 Run an image as a container
 ---------------------------
