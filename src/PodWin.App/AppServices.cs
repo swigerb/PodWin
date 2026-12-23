@@ -121,8 +121,10 @@ internal static partial class AppServices
                 storagePaths.SandboxDirectory }
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => path!)));
-        services.AddSingleton<ISessionOwnerFactory>(provider =>
-            new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IRunFolderChecker>(_ => new WindowsRunFolderChecker(storagePaths.OwnFolders()));
+        services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetRequiredService<IRunFolderChecker>()));
         services.AddSingleton<ISettingsStore>(_ =>
         {
             var store = new JsonSettingsStore(storagePaths.SettingsDirectory);

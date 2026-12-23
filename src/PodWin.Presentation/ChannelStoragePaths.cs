@@ -20,6 +20,21 @@ public sealed record ChannelStoragePaths(
     public string? PrivateStoreDirectory { get; init; }
     public string? StorageUnavailableResourceKey { get; init; }
 
+    /// <summary>
+    /// Every folder where PodWin keeps its own data, and the folder above its logs, which holds the rest. A Run never
+    /// shares one of them, or a folder that holds one, with a container.
+    /// </summary>
+    public IReadOnlyList<string> OwnFolders() =>
+        [.. new[]
+            {
+                SettingsDirectory, DiagnosticsDirectory, SessionDirectory, CacheDirectory, ExportDirectory,
+                LegacySettingsDirectory, SandboxDirectory, PrivateStoreDirectory,
+                string.IsNullOrWhiteSpace(DiagnosticsDirectory) ? null : Path.GetDirectoryName(DiagnosticsDirectory)
+            }
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => path!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)];
+
     public string? GetStorageUnavailableMessage(IUiStrings strings)
     {
         ArgumentNullException.ThrowIfNull(strings);

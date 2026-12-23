@@ -121,7 +121,19 @@ public enum RunConfigurationErrorCode
     EnvironmentNameDuplicate,
     EnvironmentValueInvalid,
     EnvironmentValueRequired,
-    EnvironmentLicenseNotAccepted
+    EnvironmentLicenseNotAccepted,
+    MountsTooMany,
+    MountSourceRequired,
+    MountFolderInvalid,
+    MountFolderNotLocal,
+    MountFolderDriveRoot,
+    MountFolderProtected,
+    MountFolderLink,
+    MountFolderMissing,
+    MountFolderUnreadable,
+    MountVolumeUnknown,
+    MountTargetInvalid,
+    MountTargetDuplicate
 }
 
 public sealed record RunConfigurationError(

@@ -27,7 +27,9 @@ public enum OrdinaryContainerRunFailure
     NameConflict,
     PortConflict,
     SessionLost,
-    Unclassified
+    Unclassified,
+    /// <summary>A Windows folder that the review showed was not safe to share right before the run, so nothing was created.</summary>
+    MountRefused
 }
 
 public sealed record OrdinaryContainerRunResult(
@@ -150,7 +152,8 @@ public static class OrdinaryContainerRunExecutor
         OrdinaryRunQualification qualification,
         Func<IOrdinaryRunNativeSession> nativeFactory,
         TimeProvider timeProvider,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IRunFolderChecker? folders = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(nativeFactory);
@@ -194,6 +197,10 @@ public static class OrdinaryContainerRunExecutor
 
         if (cancellationToken.IsCancellationRequested)
             return Result(OrdinaryContainerRunOutcome.NotStarted);
+
+        // A folder can change after the review, so each one is looked at again right before the container is created.
+        if (!FoldersAreStillSafe(plan, folders))
+            return Result(OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.MountRefused);
 
         var spec = new OrdinaryNativeCreateSpec(
             plan.ImageReference, plan.Name, plan.Command, plan.Ports)
@@ -312,6 +319,24 @@ public static class OrdinaryContainerRunExecutor
                             OrdinaryContainerRunFailure.Unclassified,
                             containerId);
             }
+        }
+    }
+
+    private static bool FoldersAreStillSafe(OrdinaryContainerRunPlan plan, IRunFolderChecker? folders)
+    {
+        var shared = plan.Mounts.Where(mount => mount.Kind == OrdinaryRunMountKind.WindowsFolder).ToArray();
+        if (shared.Length == 0)
+            return true;
+        if (folders is null)
+            return false;
+
+        try
+        {
+            return shared.All(mount => folders.Check(mount.Source) == RunFolderProblem.None);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return false;
         }
     }
 

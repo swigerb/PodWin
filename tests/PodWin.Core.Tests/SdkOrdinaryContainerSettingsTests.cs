@@ -183,6 +183,50 @@ public sealed class SdkOrdinaryContainerSettingsTests
     }
 
     [Fact]
+    public void FoldersAndVolumesAreSentAsTheirOwnKindsInTheOrderOfTheForm()
+    {
+        var spec = new OrdinaryNativeCreateSpec(image, "run-337", ImmutableArray<string>.Empty, ImmutableArray<OrdinaryRunPort>.Empty)
+        {
+            Mounts =
+            [
+                new(OrdinaryRunMountKind.WindowsFolder, @"C:\Projects\app", "/srv/app", true),
+                new(OrdinaryRunMountKind.Volume, "pgdata", "/var/lib/postgresql/data", false),
+                new(OrdinaryRunMountKind.WindowsFolder, @"D:\Shared", "/shared", false)
+            ]
+        };
+
+        AssertSettings(
+            """
+            ContainerSettings
+              CapabilityAdditions = []
+              CapabilityDrops = []
+              DomainName = ""
+              EnableAutoRemove = False
+              EnableGpu = False
+              HostName = ""
+              ImageName = "synthetic/run:latest"
+              InitProcess = null
+              Name = "run-337"
+              NamedVolumes = [ContainerNamedVolume
+                ContainerPath = "/var/lib/postgresql/data"
+                Name = "pgdata"
+                ReadOnly = False]
+              NetworkingMode = Bridged
+              Networks = []
+              PortMappings = []
+              Privileged = False
+              Volumes = [ContainerVolume
+                ContainerPath = "/srv/app"
+                ReadOnly = True
+                WindowsPath = "C:\Projects\app", ContainerVolume
+                ContainerPath = "/shared"
+                ReadOnly = False
+                WindowsPath = "D:\Shared"]
+            """,
+            spec);
+    }
+
+    [Fact]
     public void SeveralPortsAreEachPublishedOnLoopbackInTheOrderOfTheForm()
     {
         var spec = new OrdinaryNativeCreateSpec(

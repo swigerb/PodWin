@@ -30,8 +30,14 @@ internal static class SdkOrdinaryContainerSettings
             {
                 WindowsAddress = new Windows.Networking.HostName("127.0.0.1")
             })],
-            Volumes = [],
-            NamedVolumes = []
+            // WSLc would create a folder that is missing. The Run has checked every folder by now, and checks it again
+            // right before this request is sent.
+            Volumes = [.. spec.Mounts
+                .Where(mount => mount.Kind == OrdinaryRunMountKind.WindowsFolder)
+                .Select(mount => new ContainerVolume(mount.Source, mount.ContainerPath, mount.ReadOnly))],
+            NamedVolumes = [.. spec.Mounts
+                .Where(mount => mount.Kind == OrdinaryRunMountKind.Volume)
+                .Select(mount => new ContainerNamedVolume(mount.Source, mount.ContainerPath, mount.ReadOnly))]
         };
         if (!spec.Command.IsEmpty || spec.WorkingDirectory.Length > 0 || !spec.Environment.IsDefaultOrEmpty)
         {

@@ -11,12 +11,13 @@ public sealed class OrdinaryContainerRunPolicyTests
     private static readonly string[] allowedPropertyNames =
         [nameof(ContainerRunConfiguration.Image), nameof(ContainerRunConfiguration.Name),
             nameof(ContainerRunConfiguration.Command), nameof(ContainerRunConfiguration.Ports),
-            nameof(ContainerRunConfiguration.WorkingDirectory), nameof(ContainerRunConfiguration.Environment)];
+            nameof(ContainerRunConfiguration.WorkingDirectory), nameof(ContainerRunConfiguration.Environment),
+            nameof(ContainerRunConfiguration.Mounts)];
     private static readonly string[] rejectedPropertyNames =
     [
         nameof(ContainerRunConfiguration.AutoRemove), nameof(ContainerRunConfiguration.Detach),
         nameof(ContainerRunConfiguration.EnvironmentFiles),
-        nameof(ContainerRunConfiguration.Mounts), nameof(ContainerRunConfiguration.Networks),
+        nameof(ContainerRunConfiguration.Networks),
         nameof(ContainerRunConfiguration.Entrypoint),
         nameof(ContainerRunConfiguration.User), nameof(ContainerRunConfiguration.Labels),
         nameof(ContainerRunConfiguration.Cpus), nameof(ContainerRunConfiguration.MemoryBytes),
@@ -526,6 +527,249 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void FoldersAndVolumesReachThePlanInTheOrderOfTheFormWithTheirAccess()
+    {
+        var plan = AssertPlan(
+            ValidConfiguration(mounts:
+            [
+                Folder(@"C:\Projects\app", "/srv/app"),
+                Volume("pgdata", "/var/lib/postgresql/data"),
+                Folder(@"D:\Shared", "/shared", readOnly: false)
+            ]),
+            Facts());
+
+        Assert.Equal(
+            [
+                (OrdinaryRunMountKind.WindowsFolder, @"C:\Projects\app", "/srv/app", true),
+                (OrdinaryRunMountKind.Volume, "pgdata", "/var/lib/postgresql/data", false),
+                (OrdinaryRunMountKind.WindowsFolder, @"D:\Shared", "/shared", false)
+            ],
+            plan.Mounts.Select(mount => (mount.Kind, mount.Source, mount.ContainerPath, mount.ReadOnly)));
+        Assert.Empty(AssertPlan(ValidConfiguration()).Mounts);
+    }
+
+    [Fact]
+    public void AFolderPathReachesThePlanAsTheCheckerReadItWithBackslashesAndNoTrailingSeparator()
+    {
+        var plan = AssertPlan(
+            ValidConfiguration(mounts:
+            [
+                Folder(@"C:\Projects\app\", "/one"),
+                Folder("C:/Projects/other", "/two"),
+                Folder("D:/Shared/", "/three")
+            ]),
+            Facts());
+
+        Assert.Equal([@"C:\Projects\app", @"C:\Projects\other", @"D:\Shared"], plan.Mounts.Select(mount => mount.Source));
+    }
+
+    [Theory]
+    [InlineData(RunFolderProblem.NotLocal, RunConfigurationErrorCode.MountFolderNotLocal)]
+    [InlineData(RunFolderProblem.DriveRoot, RunConfigurationErrorCode.MountFolderDriveRoot)]
+    [InlineData(RunFolderProblem.Protected, RunConfigurationErrorCode.MountFolderProtected)]
+    [InlineData(RunFolderProblem.Link, RunConfigurationErrorCode.MountFolderLink)]
+    [InlineData(RunFolderProblem.Missing, RunConfigurationErrorCode.MountFolderMissing)]
+    [InlineData(RunFolderProblem.Unreadable, RunConfigurationErrorCode.MountFolderUnreadable)]
+    public void EachFolderProblemIsFlaggedBesideTheSourceWithItsOwnCode(RunFolderProblem problem, RunConfigurationErrorCode code)
+    {
+        var validation = Validate(
+            ValidConfiguration(mounts: [Folder(@"C:\Projects\app", "/srv/app")]),
+            host: Facts(problem));
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Mounts[0].Source", error.Field);
+        Assert.Equal(code, error.Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void AFolderIsNeverSharedWhenNothingCanCheckIt()
+    {
+        var validation = Validate(ValidConfiguration(mounts: [Folder(@"C:\Projects\app", "/srv/app")]));
+
+        Assert.Equal(RunConfigurationErrorCode.MountFolderUnreadable, Assert.Single(validation.Errors).Code);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void EveryFolderIsAskedAboutAndOnlyFolders()
+    {
+        var folders = new FakeFolders();
+
+        AssertPlan(
+            ValidConfiguration(mounts: [Folder(@"C:\one", "/one"), Volume("data", "/data"), Folder(@"C:\two", "/two")]),
+            new OrdinaryRunHostFacts { Folders = folders, Volumes = new HostVolumeSnapshot(["data"]) });
+
+        Assert.Equal([@"C:\one", @"C:\two"], folders.Checked);
+    }
+
+    [Fact]
+    public void AVolumeThatTheCurrentListDoesNotHoldIsRefusedAndNoListMeansNoVolume()
+    {
+        var absent = Validate(ValidConfiguration(mounts: [Volume("other", "/data")]), host: Facts());
+        var unknown = Validate(
+            ValidConfiguration(mounts: [Volume("data", "/data")]),
+            host: new OrdinaryRunHostFacts { Folders = new FakeFolders() });
+
+        Assert.Equal(RunConfigurationErrorCode.MountVolumeUnknown, Assert.Single(absent.Errors).Code);
+        Assert.Equal("Mounts[0].Source", Assert.Single(absent.Errors).Field);
+        Assert.Equal(RunConfigurationErrorCode.MountVolumeUnknown, Assert.Single(unknown.Errors).Code);
+        Assert.Null(absent.Plan);
+        Assert.Null(unknown.Plan);
+        AssertPlan(ValidConfiguration(mounts: [Volume("data", "/data")]), Facts());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("data")]
+    [InlineData("./data")]
+    [InlineData("/data/")]
+    [InlineData("//data")]
+    [InlineData("/a//b")]
+    [InlineData("/a/./b")]
+    [InlineData("/a/../b")]
+    [InlineData("/ a")]
+    [InlineData("/a ")]
+    [InlineData("/a\tb")]
+    [InlineData(@"C:\data")]
+    public void AContainerPathThatIsNotAnAbsolutePathBelowTheRootIsFlaggedBesideItsField(string target)
+    {
+        var validation = Validate(ValidConfiguration(mounts: [Volume("data", target)]), host: Facts());
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Mounts[0].Target", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.MountTargetInvalid, error.Code);
+    }
+
+    [Theory]
+    [InlineData("/data")]
+    [InlineData("/var/lib/postgresql/data")]
+    [InlineData("/my data")]
+    [InlineData("/données")]
+    public void AnAbsoluteContainerPathBelowTheRootIsAccepted(string target) =>
+        Assert.Equal(target, Assert.Single(AssertPlan(ValidConfiguration(mounts: [Volume("data", target)]), Facts()).Mounts).ContainerPath);
+
+    [Fact]
+    public void AContainerPathUsedTwiceIsFlaggedBesideTheLaterMountAndNestedPathsAreFine()
+    {
+        var validation = Validate(
+            ValidConfiguration(mounts: [Folder(@"C:\one", "/data"), Volume("data", "/other"), Volume("data", "/data")]),
+            host: Facts());
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Mounts[2].Target", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.MountTargetDuplicate, error.Code);
+        Assert.Equal(2, error.Index);
+        AssertPlan(ValidConfiguration(mounts: [Volume("data", "/data"), Volume("data", "/data/sub")]), Facts());
+    }
+
+    [Fact]
+    public void TenMountsAreAcceptedAndElevenAreFlagged()
+    {
+        AssertPlan(ValidConfiguration(mounts: Enumerable.Range(0, 10).Select(offset => Volume("data", "/m" + offset)).ToArray()), Facts());
+
+        var validation = Validate(
+            ValidConfiguration(mounts: Enumerable.Range(0, 11).Select(offset => Volume("data", "/m" + offset)).ToArray()),
+            host: Facts());
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Mounts", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.MountsTooMany, error.Code);
+    }
+
+    [Fact]
+    public void KindsAndOptionsThatTheRunCanNotCarryAreRefusedNeverDropped()
+    {
+        var cases = new (ContainerMount Mount, string Field)[]
+        {
+            (new() { Kind = ContainerMountKind.Tmpfs, Target = "/t" }, "Mounts[0].Kind"),
+            (new() { Kind = ContainerMountKind.AnonymousVolume, Target = "/t" }, "Mounts[0].Kind"),
+            (new() { Kind = ContainerMountKind.Bind, Source = @"C:\one", Target = "/t", CreateSourceIfMissing = true },
+                "Mounts[0].CreateSourceIfMissing"),
+            (new() { Kind = ContainerMountKind.Bind, Source = @"C:\one", Target = "/t", BindRecursive = "enabled" },
+                "Mounts[0].BindRecursive"),
+            (new() { Kind = ContainerMountKind.NamedVolume, Source = "data", Target = "/t", VolumeDriver = "local" },
+                "Mounts[0].VolumeDriver"),
+            (new() { Kind = ContainerMountKind.NamedVolume, Source = "data", Target = "/t", VolumeLabels = [new() { Key = "a", Value = "b" }] },
+                "Mounts[0].VolumeLabels"),
+            (new() { Kind = ContainerMountKind.NamedVolume, Source = "data", Target = "/t", Consistency = "cached" },
+                "Mounts[0].Consistency")
+        };
+
+        foreach (var (mount, field) in cases)
+        {
+            var validation = Validate(ValidConfiguration(mounts: [mount]), host: Facts());
+
+            Assert.Null(validation.Plan);
+            var error = Assert.Single(validation.Errors);
+            Assert.Equal(field, error.Field);
+            Assert.Equal(RunConfigurationErrorCode.FieldNotSupported, error.Code);
+        }
+    }
+
+    [Fact]
+    public void ANullMountAndAnEmptySourceAreFlaggedBesideTheSource()
+    {
+        var validation = Validate(
+            ValidConfiguration(mounts: [null!, Volume("", "/data"), Folder("", "/other")]),
+            host: Facts());
+
+        Assert.Equal(["Mounts[0].Source", "Mounts[1].Source", "Mounts[2].Source"], validation.Errors.Select(error => error.Field));
+        Assert.All(validation.Errors, error => Assert.Equal(RunConfigurationErrorCode.MountSourceRequired, error.Code));
+    }
+
+    [Fact]
+    public void ANullMountListStaysRefused()
+    {
+        var configuration = new ContainerRunConfiguration { Image = "synthetic/run:latest", Name = "run-261", Mounts = null! };
+
+        AssertInvalid(Validate(configuration), nameof(ContainerRunConfiguration.Mounts));
+    }
+
+    [Fact]
+    public void APlanWithAnotherMountIsAnotherPlanSoAChangeAfterTheReviewIsStale()
+    {
+        var first = AssertPlan(ValidConfiguration(mounts: [Folder(@"C:\one", "/one")]), Facts());
+
+        Assert.Equal(first, AssertPlan(ValidConfiguration(mounts: [Folder(@"C:\one", "/one")]), Facts()));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(mounts: [Folder(@"C:\two", "/one")]), Facts()));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(mounts: [Folder(@"C:\one", "/two")]), Facts()));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(mounts: [Folder(@"C:\one", "/one", readOnly: false)]), Facts()));
+        Assert.NotEqual(first, AssertPlan(ValidConfiguration(), Facts()));
+    }
+
+    [Fact]
+    public void ThePreviewNeverHoldsAMount()
+    {
+        var validation = Validate(ValidConfiguration(mounts: [Folder(@"C:\Projects\app", "/srv/app")]), host: Facts());
+
+        Assert.NotNull(validation.Plan);
+        Assert.DoesNotContain("--mount", validation.Preview.CliArguments!);
+        Assert.DoesNotContain(validation.Preview.CliArguments!, argument => argument.Contains("Projects", StringComparison.Ordinal));
+    }
+
+    private static ContainerMount Folder(string source, string target, bool readOnly = true) =>
+        new() { Kind = ContainerMountKind.Bind, Source = source, Target = target, ReadOnly = readOnly };
+
+    private static ContainerMount Volume(string name, string target, bool readOnly = false) =>
+        new() { Kind = ContainerMountKind.NamedVolume, Source = name, Target = target, ReadOnly = readOnly };
+
+    private static OrdinaryRunHostFacts Facts(RunFolderProblem problem = RunFolderProblem.None) =>
+        new() { Folders = new FakeFolders(_ => problem), Volumes = new HostVolumeSnapshot(["data", "pgdata"]) };
+
+    private sealed class FakeFolders(Func<string, RunFolderProblem>? answer = null) : IRunFolderChecker
+    {
+        public List<string> Checked { get; } = [];
+
+        public RunFolderProblem Check(string path)
+        {
+            Checked.Add(path);
+            return answer?.Invoke(path) ?? RunFolderProblem.None;
+        }
+    }
+
+    [Fact]
     public void ExactImageBindingRejectsDanglingShortAndMismatchedRows()
     {
         var cases = new[]
@@ -718,7 +962,8 @@ public sealed class OrdinaryContainerRunPolicyTests
         IReadOnlyList<ContainerPortMapping>? ports = null,
         IReadOnlyList<string>? entrypoint = null,
         string? workingDirectory = null,
-        IReadOnlyList<ContainerEnvironmentVariable>? environment = null) =>
+        IReadOnlyList<ContainerEnvironmentVariable>? environment = null,
+        IReadOnlyList<ContainerMount>? mounts = null) =>
         new()
         {
             Image = "synthetic/run:latest",
@@ -727,7 +972,8 @@ public sealed class OrdinaryContainerRunPolicyTests
             Ports = ports ?? [],
             Entrypoint = entrypoint,
             WorkingDirectory = workingDirectory,
-            Environment = environment ?? []
+            Environment = environment ?? [],
+            Mounts = mounts ?? []
         };
 
     private static ContainerEnvironmentVariable Variable(

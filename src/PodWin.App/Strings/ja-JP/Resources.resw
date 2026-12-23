@@ -6363,6 +6363,7 @@ ID: {1}
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>別の PodWin の操作が実行中です。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>確認後に設定またはセッションが変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
+  <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>共有しているフォルダーが確認後に変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>選択したターゲットで PodWin セッションが実行されていません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>この PC またはビルドでは実行できません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin がイメージを確認できませんでした。何も変更されませんでした。</value></data>
@@ -6414,6 +6415,18 @@ ID: {1}
   <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>この値は送信できません。null 文字が含まれているか、32768 文字を超えています。</value></data>
   <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>{0} の値を入力してください。</value></data>
   <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>続行するには、{0} のライセンスに同意してください。</value></data>
+  <data name="ContainerRunErrorMountsTooMany" xml:space="preserve"><value>追加できるフォルダーとボリュームは 10 個までです。</value></data>
+  <data name="ContainerRunErrorMountSourceRequired" xml:space="preserve"><value>フォルダーまたはボリュームを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderInvalid" xml:space="preserve"><value>C:\Projects\app のような、ローカル ドライブ上のフォルダーの完全なパスを使用してください。</value></data>
+  <data name="ContainerRunErrorMountFolderNotLocal" xml:space="preserve"><value>ネットワーク パスとデバイス パスは共有できません。ローカル ドライブ上のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderDriveRoot" xml:space="preserve"><value>フォルダーを選んでください。ドライブ全体は選択できません。</value></data>
+  <data name="ContainerRunErrorMountFolderProtected" xml:space="preserve"><value>このフォルダーは Windows の一部であるか、PodWin 自身のデータを含んでいるため、共有できません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>このパスはリンク (シンボリック リンクまたはジャンクション) を経由しています。代わりに実際のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>このフォルダーは存在しません。既存のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin はこのフォルダーを読み取れません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>このボリュームは現在の一覧にありません。ボリュームを更新してから、もう一度選んでください。</value></data>
+  <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>/data のような Linux の絶対パスを入力してください。/ だけは使用できません。</value></data>
+  <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>このパスは別のマウントで既に使われています。別のパスを入力してください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>

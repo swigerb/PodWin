@@ -4,7 +4,9 @@ using PodWin.Presentation;
 
 namespace PodWin.App;
 
-internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCapabilities) : ISessionOwnerFactory
+internal sealed class SdkSessionOwnerFactory(
+    PodWinChannelCapabilities channelCapabilities,
+    IRunFolderChecker folders) : ISessionOwnerFactory
 {
     public void EnsureCreateCapability()
     {
@@ -27,7 +29,7 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
             MemorySizeInMB = request.MemorySizeInMB,
             Timeout = TimeSpan.FromSeconds(90),
             EnableGpu = false
-        }), channelCapabilities);
+        }), channelCapabilities, folders);
     }
 
     private static void RequireCapability(
@@ -82,12 +84,14 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
     {
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
+        private readonly IRunFolderChecker folders;
         private readonly SessionTerminationHandler terminationHandler;
 
-        public Owner(Session session, PodWinChannelCapabilities channelCapabilities)
+        public Owner(Session session, PodWinChannelCapabilities channelCapabilities, IRunFolderChecker folders)
         {
             this.session = session;
             this.channelCapabilities = channelCapabilities;
+            this.folders = folders;
             terminationHandler = _ => Terminated?.Invoke();
             session.Terminated += terminationHandler;
         }
@@ -170,7 +174,8 @@ internal sealed class SdkSessionOwnerFactory(PodWinChannelCapabilities channelCa
                                     RuntimeOperation.ContainerCreateStartStopDelete,
                                     channelCapabilities)),
                             TimeProvider.System,
-                            cancellationToken),
+                            cancellationToken,
+                            folders),
                         CancellationToken.None)
                     .ConfigureAwait(false);
             }

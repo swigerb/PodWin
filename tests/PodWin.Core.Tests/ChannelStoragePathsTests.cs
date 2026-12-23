@@ -49,6 +49,40 @@ public sealed class ChannelStoragePathsTests
         Assert.False(Directory.Exists(root));
     }
 
+    [Theory]
+    [InlineData(RuntimeChannel.Direct, false)]
+    [InlineData(RuntimeChannel.Store, true)]
+    public void EveryFolderWherePodWinKeepsItsOwnDataIsListedSoARunNeverSharesIt(RuntimeChannel channel, bool packaged)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "PodWin-storage-own-" + Guid.NewGuid().ToString("N"));
+        var paths = ChannelStoragePaths.Create(
+            channel, packaged, Path.Combine(root, "LocalAppData"),
+            packaged ? Path.Combine(root, "PackageLocal") : null,
+            packaged ? Path.Combine(root, "UserProfile") : null);
+
+        var own = paths.OwnFolders();
+
+        foreach (var folder in new[]
+                 {
+                     paths.SettingsDirectory, paths.DiagnosticsDirectory, paths.SessionDirectory, paths.CacheDirectory,
+                     paths.ExportDirectory, paths.SandboxDirectory
+                 })
+            Assert.Contains(folder, own);
+        // The folder above the logs holds the rest, such as the installed files of the Direct build.
+        Assert.Contains(Path.GetDirectoryName(paths.DiagnosticsDirectory)!, own);
+        Assert.Equal(packaged, own.Contains(paths.PrivateStoreDirectory ?? "-"));
+        Assert.All(own, folder => Assert.True(Path.IsPathFullyQualified(folder)));
+        Assert.Equal(own.Count, own.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public void FoldersThatAreNotResolvedAreLeftOutOfTheOwnFolders()
+    {
+        var unresolved = new ChannelStoragePaths("", "", "", "", "");
+
+        Assert.Empty(unresolved.OwnFolders());
+    }
+
     [Fact]
     public void DirectSettingsAreOutsideVelopackRoot()
     {

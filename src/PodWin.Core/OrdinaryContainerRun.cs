@@ -14,6 +14,9 @@ public sealed class OrdinaryContainerRunPlan : IEquatable<OrdinaryContainerRunPl
     /// <summary>The most environment values that one Run can carry.</summary>
     public const int MaximumEnvironmentValues = 50;
 
+    /// <summary>The most folders and volumes that one Run can mount.</summary>
+    public const int MaximumMounts = 10;
+
     public OrdinaryContainerRunPlan(
         RuntimeSession target,
         string imageReference,
@@ -153,7 +156,17 @@ public static class OrdinaryContainerRunPolicy
         nameof(ContainerRunConfiguration.Command),
         nameof(ContainerRunConfiguration.Ports),
         nameof(ContainerRunConfiguration.WorkingDirectory),
-        nameof(ContainerRunConfiguration.Environment)
+        nameof(ContainerRunConfiguration.Environment),
+        nameof(ContainerRunConfiguration.Mounts)
+    };
+    private static readonly PropertyInfo[] mountProperties =
+        typeof(ContainerMount).GetProperties(BindingFlags.Instance | BindingFlags.Public);
+    private static readonly HashSet<string> carriedMountProperties = new(StringComparer.Ordinal)
+    {
+        nameof(ContainerMount.Kind),
+        nameof(ContainerMount.Source),
+        nameof(ContainerMount.Target),
+        nameof(ContainerMount.ReadOnly)
     };
 
     public static OrdinaryContainerRunValidation Validate(
@@ -169,6 +182,7 @@ public static class OrdinaryContainerRunPolicy
         var command = configuration.Command?.ToArray();
         var ports = configuration.Ports?.ToArray();
         var environment = configuration.Environment?.ToArray();
+        var mounts = configuration.Mounts?.ToArray();
         var preview = ContainerRunCommandBuilder.BuildPreview(
             SnapshotForPreview(configuration, command, ports, NamesOnly(environment)),
             target, capabilities, ContainerCreationMode.Create);
@@ -189,6 +203,7 @@ public static class OrdinaryContainerRunPolicy
         var validPorts = ValidatePorts(ports, host.Ports, errors);
         var workingDirectory = ValidateWorkingDirectory(configuration.WorkingDirectory, errors);
         var validEnvironment = ValidateEnvironment(environment, errors);
+        var validMounts = ValidateMounts(mounts, host, errors);
         var imageReference = $"{image.Repository}:{image.Tag}";
         if (image.IsDangling)
             errors.Add(new(nameof(configuration.Image), "Use a non-dangling image row.", RunConfigurationErrorCode.ImageDangling));
@@ -208,11 +223,117 @@ public static class OrdinaryContainerRunPolicy
                 command!.ToImmutableArray(),
                 validPorts,
                 workingDirectory: workingDirectory,
-                environment: validEnvironment)
+                environment: validEnvironment,
+                mounts: validMounts)
             : null;
 
         return new(plan, preview, errors.AsReadOnly());
     }
+
+    // The preview never holds a mount either: a mount needs the host's folder and volume facts, which the policy reads
+    // from OrdinaryRunHostFacts, so the policy checks every mount itself.
+    private static ImmutableArray<OrdinaryRunMount> ValidateMounts(
+        ContainerMount[]? mounts,
+        OrdinaryRunHostFacts host,
+        List<RunConfigurationError> errors)
+    {
+        const string list = nameof(ContainerRunConfiguration.Mounts);
+        if (mounts is null)
+        {
+            errors.Add(new(list, "Provide a mount list, or an empty list."));
+            return [];
+        }
+
+        if (mounts.Length > OrdinaryContainerRunPlan.MaximumMounts)
+            errors.Add(new(list, "At most 10 mounts are supported.", RunConfigurationErrorCode.MountsTooMany));
+
+        var result = ImmutableArray.CreateBuilder<OrdinaryRunMount>(mounts.Length);
+        HashSet<string> targets = new(StringComparer.Ordinal);
+        var defaults = new ContainerMount();
+        for (var index = 0; index < mounts.Length; index++)
+        {
+            var mount = mounts[index];
+            var field = $"{list}[{index}]";
+            if (mount is null)
+            {
+                errors.Add(new(field + ".Source", "Choose what to mount.", RunConfigurationErrorCode.MountSourceRequired)
+                {
+                    Index = index
+                });
+                continue;
+            }
+
+            if (mount.Kind is not (ContainerMountKind.Bind or ContainerMountKind.NamedVolume))
+            {
+                errors.Add(new(field + ".Kind", "Field is not supported in this version",
+                    RunConfigurationErrorCode.FieldNotSupported) { Index = index });
+                continue;
+            }
+
+            var valid = true;
+            foreach (var property in mountProperties.Where(property => !carriedMountProperties.Contains(property.Name)))
+                if (ValuesDiffer(property.GetValue(mount), property.GetValue(defaults), property.PropertyType))
+                {
+                    errors.Add(new($"{field}.{property.Name}", "Field is not supported in this version",
+                        RunConfigurationErrorCode.FieldNotSupported) { Index = index });
+                    valid = false;
+                }
+
+            var sourceError = mount.Kind == ContainerMountKind.Bind
+                ? FolderError(mount.Source, host.Folders)
+                : VolumeError(mount.Source, host.Volumes);
+            if (sourceError is { } code)
+            {
+                errors.Add(new(field + ".Source", "This mount source can't be used.", code) { Index = index });
+                valid = false;
+            }
+
+            if (!ContainerRunCommandBuilder.IsMountTarget(mount.Target) || mount.Target == "/")
+            {
+                errors.Add(new(field + ".Target", "Use an absolute Linux path other than /.",
+                    RunConfigurationErrorCode.MountTargetInvalid) { Index = index });
+                valid = false;
+            }
+            else if (!targets.Add(mount.Target))
+            {
+                errors.Add(new(field + ".Target", "Another mount already uses this path.",
+                    RunConfigurationErrorCode.MountTargetDuplicate) { Index = index });
+                valid = false;
+            }
+
+            if (valid)
+                result.Add(mount.Kind == ContainerMountKind.Bind
+                    // The review shows, and WSLc gets, the path as the checker read it.
+                    ? new(OrdinaryRunMountKind.WindowsFolder, RunFolderRules.Normalize(mount.Source), mount.Target, mount.ReadOnly)
+                    : new(OrdinaryRunMountKind.Volume, mount.Source, mount.Target, mount.ReadOnly));
+        }
+
+        return result.ToImmutable();
+    }
+
+    // Without a checker nothing can say that the folder is safe, so the answer is that it can't be read.
+    private static RunConfigurationErrorCode? FolderError(string? source, IRunFolderChecker? folders)
+    {
+        if (string.IsNullOrEmpty(source))
+            return RunConfigurationErrorCode.MountSourceRequired;
+
+        return (folders?.Check(source) ?? RunFolderProblem.Unreadable) switch
+        {
+            RunFolderProblem.None => null,
+            RunFolderProblem.Invalid => RunConfigurationErrorCode.MountFolderInvalid,
+            RunFolderProblem.NotLocal => RunConfigurationErrorCode.MountFolderNotLocal,
+            RunFolderProblem.DriveRoot => RunConfigurationErrorCode.MountFolderDriveRoot,
+            RunFolderProblem.Protected => RunConfigurationErrorCode.MountFolderProtected,
+            RunFolderProblem.Link => RunConfigurationErrorCode.MountFolderLink,
+            RunFolderProblem.Missing => RunConfigurationErrorCode.MountFolderMissing,
+            _ => RunConfigurationErrorCode.MountFolderUnreadable
+        };
+    }
+
+    private static RunConfigurationErrorCode? VolumeError(string? source, HostVolumeSnapshot volumes) =>
+        string.IsNullOrEmpty(source)
+            ? RunConfigurationErrorCode.MountSourceRequired
+            : volumes.Contains(source) ? null : RunConfigurationErrorCode.MountVolumeUnknown;
 
     // The preview never holds a value. It gets the names only, so the builder still checks them and no secret can reach
     // its argument list.
@@ -326,7 +447,7 @@ public static class OrdinaryContainerRunPolicy
             Ports = ports!,
             Environment = environmentNames!,
             EnvironmentFiles = configuration.EnvironmentFiles,
-            Mounts = configuration.Mounts,
+            Mounts = [],
             Networks = configuration.Networks,
             Entrypoint = configuration.Entrypoint,
             WorkingDirectory = configuration.WorkingDirectory,

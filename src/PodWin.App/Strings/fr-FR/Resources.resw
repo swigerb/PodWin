@@ -6364,6 +6364,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Une autre opération PodWin est en cours. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>Les paramètres ou la session ont changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
+  <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>Un dossier partagé a changé après votre vérification. Rien n’a été modifié. Vérifiez de nouveau.</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La session PodWin n’est pas en cours d’exécution sur la cible sélectionnée. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>L’exécution n’est pas disponible sur ce PC ou cette build. Rien n’a été modifié.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin n’a pas pu vérifier l’image. Rien n’a été modifié.</value></data>
@@ -6415,6 +6416,18 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>Cette valeur ne peut pas être envoyée. Elle contient un caractère nul ou dépasse 32768 caractères.</value></data>
   <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>Saisissez une valeur pour {0}.</value></data>
   <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>Acceptez la licence {0} pour continuer.</value></data>
+  <data name="ContainerRunErrorMountsTooMany" xml:space="preserve"><value>Vous pouvez ajouter jusqu’à 10 dossiers et volumes.</value></data>
+  <data name="ContainerRunErrorMountSourceRequired" xml:space="preserve"><value>Choisissez un dossier ou un volume.</value></data>
+  <data name="ContainerRunErrorMountFolderInvalid" xml:space="preserve"><value>Utilisez un chemin de dossier complet sur un lecteur local, par exemple C:\Projects\app.</value></data>
+  <data name="ContainerRunErrorMountFolderNotLocal" xml:space="preserve"><value>Les chemins réseau et de périphérique ne peuvent pas être partagés. Choisissez un dossier sur un lecteur local.</value></data>
+  <data name="ContainerRunErrorMountFolderDriveRoot" xml:space="preserve"><value>Choisissez un dossier, pas un lecteur entier.</value></data>
+  <data name="ContainerRunErrorMountFolderProtected" xml:space="preserve"><value>Ce dossier fait partie de Windows ou contient des données propres à PodWin, il ne peut donc pas être partagé. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>Ce chemin passe par un lien (un lien symbolique ou une jonction). Choisissez plutôt le vrai dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>Ce dossier n’existe pas. Choisissez un dossier existant.</value></data>
+  <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin ne peut pas lire ce dossier. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Ce volume n’est pas dans la liste actuelle. Actualisez les volumes, puis choisissez-le de nouveau.</value></data>
+  <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /data. Le chemin / seul n’est pas autorisé.</value></data>
+  <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Un autre montage utilise déjà ce chemin. Saisissez-en un autre.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Exécuter l'image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Vérifier</value></data>

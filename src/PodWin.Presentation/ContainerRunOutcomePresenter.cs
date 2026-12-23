@@ -60,6 +60,7 @@ public static class ContainerRunOutcomePresenter
     {
         OrdinaryContainerRunFailure.OwnerBusy => "ContainerRunOutcomeRefusedOwnerBusyMessage",
         OrdinaryContainerRunFailure.StalePlan => "ContainerRunOutcomeRefusedStalePlanMessage",
+        OrdinaryContainerRunFailure.MountRefused => "ContainerRunOutcomeRefusedMountMessage",
         OrdinaryContainerRunFailure.SessionUnavailable => "ContainerRunOutcomeRefusedSessionUnavailableMessage",
         OrdinaryContainerRunFailure.CapabilityUnavailable => "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
         OrdinaryContainerRunFailure.Unclassified => "ContainerRunOutcomeRefusedUnclassifiedMessage",

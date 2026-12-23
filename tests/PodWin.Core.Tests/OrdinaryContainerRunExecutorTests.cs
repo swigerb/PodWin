@@ -361,16 +361,115 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(1, container.DisposeCalls);
     }
 
+    [Fact]
+    public async Task EachSharedFolderIsCheckedAgainRightBeforeTheContainerIsCreated()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls);
+        var mounts = new OrdinaryRunMount[]
+        {
+            new(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true),
+            new(OrdinaryRunMountKind.Volume, "data", "/data", false),
+            new(OrdinaryRunMountKind.WindowsFolder, @"C:\two", "/two", false)
+        };
+
+        var result = await RunAsync(native, runPlan: MountPlan(mounts), folders: folders);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(["capability", "list", @"check:C:\one", @"check:C:\two", "create", "start"], native.Calls.Take(6));
+        Assert.Equal(mounts, native.CreatedSpec!.Mounts.ToArray());
+    }
+
+    [Theory]
+    [InlineData(RunFolderProblem.Missing)]
+    [InlineData(RunFolderProblem.Link)]
+    [InlineData(RunFolderProblem.Protected)]
+    [InlineData(RunFolderProblem.Unreadable)]
+    public async Task AFolderThatChangedAfterTheReviewStopsTheRunBeforeAnythingIsCreated(RunFolderProblem problem)
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls, path => path == @"C:\two" ? problem : RunFolderProblem.None);
+
+        var result = await RunAsync(native, runPlan: MountPlan(
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true),
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\two", "/two", true)), folders: folders);
+
+        Assert.Equal(
+            new OrdinaryContainerRunResult(
+                OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.MountRefused, null, null, null),
+            result);
+        Assert.Equal(0, native.CreateCalls);
+        Assert.DoesNotContain("create", native.Calls);
+    }
+
+    [Fact]
+    public async Task ASharedFolderWithNothingToCheckItIsNeverCreated()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+
+        var result = await RunAsync(native, runPlan: MountPlan(
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true)));
+
+        Assert.Equal(OrdinaryContainerRunFailure.MountRefused, result.Failure);
+        Assert.Equal(0, native.CreateCalls);
+    }
+
+    [Fact]
+    public async Task ACheckerThatThrowsRefusesTheRunLikeAFailedCheck()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls, _ => throw new IOException("private folder text"));
+
+        var result = await RunAsync(native, runPlan: MountPlan(
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true)), folders: folders);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.MountRefused, result.Failure);
+        Assert.Equal(0, native.CreateCalls);
+    }
+
+    [Fact]
+    public async Task VolumesAndARunWithoutMountsNeedNoFolderCheck()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls);
+
+        var volumes = await RunAsync(native, runPlan: MountPlan(
+            new OrdinaryRunMount(OrdinaryRunMountKind.Volume, "data", "/data", false)), folders: folders);
+        var none = await RunAsync(new FakeSession([new(imageReference, digest)]), folders: folders);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, volumes.Outcome);
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, none.Outcome);
+        Assert.DoesNotContain(native.Calls, call => call.StartsWith("check:", StringComparison.Ordinal));
+        Assert.Equal(1, native.CreateCalls);
+    }
+
+    private static OrdinaryContainerRunPlan MountPlan(params OrdinaryRunMount[] mounts) =>
+        new(new(7, "owned"), imageReference, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
+            ImmutableArray<OrdinaryRunPort>.Empty, mounts: [.. mounts]);
+
+    private sealed class RecordingFolders(List<string> calls, Func<string, RunFolderProblem>? answer = null) : IRunFolderChecker
+    {
+        public RunFolderProblem Check(string path)
+        {
+            calls.Add("check:" + path);
+            return answer?.Invoke(path) ?? RunFolderProblem.None;
+        }
+    }
+
     private static Task<OrdinaryContainerRunResult> RunAsync(
         FakeSession native,
         TimeProvider? timeProvider = null,
+        OrdinaryContainerRunPlan? runPlan = null,
+        IRunFolderChecker? folders = null,
         CancellationToken cancellationToken = default) =>
         OrdinaryContainerRunExecutor.RunAsync(
-            plan,
+            runPlan ?? plan,
             OrdinaryRunQualification.Qualified,
             () => native,
             timeProvider ?? native.Clock,
-            cancellationToken);
+            cancellationToken,
+            folders);
 
     private sealed class FakeSession(
         IReadOnlyList<OrdinaryNativeImage> images,

@@ -79,6 +79,32 @@ public sealed class RunConfigurationErrorCodeTests
             "This value is required.", RunConfigurationErrorCode.EnvironmentValueRequired, none),
         new(() => Run(Cfg(environment: [Variable("A", "x", license: "EULA")])), "Environment[0].License",
             "Accept the license to continue.", RunConfigurationErrorCode.EnvironmentLicenseNotAccepted, none),
+        new(() => Run(Cfg(mounts: Mounts(11)), host: Facts()), "Mounts",
+            "At most 10 mounts are supported.", RunConfigurationErrorCode.MountsTooMany, none),
+        new(() => Run(Cfg(mounts: [Folder("")]), host: Facts()), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountSourceRequired, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Invalid)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderInvalid, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.NotLocal)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderNotLocal, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.DriveRoot)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderDriveRoot, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Protected)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderProtected, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Link)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderLink, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Missing)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderMissing, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Unreadable)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderUnreadable, none),
+        new(() => Run(Cfg(mounts: [Volume("gone")]), host: Facts()), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountVolumeUnknown, none),
+        new(() => Run(Cfg(mounts: [Volume("data", "/")]), host: Facts()), "Mounts[0].Target",
+            "Use an absolute Linux path other than /.", RunConfigurationErrorCode.MountTargetInvalid, none),
+        new(() => Run(Cfg(mounts: [Volume("data", "/a"), Volume("data", "/a")]), host: Facts()), "Mounts[1].Target",
+            "Another mount already uses this path.", RunConfigurationErrorCode.MountTargetDuplicate, none),
+        new(() => Run(Cfg(mounts: [new() { Kind = ContainerMountKind.Tmpfs, Target = "/t" }]), host: Facts()), "Mounts[0].Kind",
+            "Field is not supported in this version", RunConfigurationErrorCode.FieldNotSupported, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),
@@ -121,6 +147,8 @@ public sealed class RunConfigurationErrorCodeTests
     private const string canonicalPort =
         "Use an explicit canonical IPv4/IPv6 address, ascending matching port ranges in 1-65535 (or null host port), and TCP or UDP.";
 
+    private const string sourceMessage = "This mount source can't be used.";
+
     private static ContainerRunConfiguration Cfg(
         string? image = "synthetic/run:latest",
         string? name = "run-282",
@@ -130,7 +158,8 @@ public sealed class RunConfigurationErrorCodeTests
         bool nullCommand = false,
         bool nullPorts = false,
         string? workingDirectory = null,
-        IReadOnlyList<ContainerEnvironmentVariable>? environment = null) =>
+        IReadOnlyList<ContainerEnvironmentVariable>? environment = null,
+        IReadOnlyList<ContainerMount>? mounts = null) =>
         new()
         {
             Image = image!,
@@ -139,8 +168,31 @@ public sealed class RunConfigurationErrorCodeTests
             Ports = nullPorts ? null! : ports ?? [],
             Hostname = hostname,
             WorkingDirectory = workingDirectory,
-            Environment = environment ?? []
+            Environment = environment ?? [],
+            Mounts = mounts ?? []
         };
+
+    private static ContainerMount Folder(string source) =>
+        new() { Kind = ContainerMountKind.Bind, Source = source, Target = "/t", ReadOnly = true };
+
+    private static ContainerMount Volume(string name, string target = "/t") =>
+        new() { Kind = ContainerMountKind.NamedVolume, Source = name, Target = target };
+
+    private static ContainerMount[] Mounts(int count) =>
+        [.. Enumerable.Range(0, count).Select(offset => new ContainerMount
+        {
+            Kind = ContainerMountKind.NamedVolume,
+            Source = "data",
+            Target = "/m" + offset
+        })];
+
+    private sealed class FixedFolders(RunFolderProblem problem) : IRunFolderChecker
+    {
+        public RunFolderProblem Check(string path) => problem;
+    }
+
+    private static OrdinaryRunHostFacts Facts(RunFolderProblem problem = RunFolderProblem.None) =>
+        new() { Folders = new FixedFolders(problem), Volumes = new HostVolumeSnapshot(["data"]) };
 
     private static ContainerEnvironmentVariable Variable(
         string name, string value = "", bool required = false, string? license = null) =>

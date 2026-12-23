@@ -2579,6 +2579,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Another PodWin operation is running. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>The settings or session changed after you reviewed them. Nothing was changed. Review again.</value></data>
+  <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>A shared folder changed after you reviewed it. Nothing was changed. Review again.</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>The PodWin session is not running on the selected target. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Run is not available on this PC or build. Nothing was changed.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin could not check the image. Nothing was changed.</value></data>
@@ -2630,6 +2631,18 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>This value can't be sent. It has a null character, or it is longer than 32768 characters.</value></data>
   <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>Enter a value for {0}.</value></data>
   <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>Accept the {0} license to continue.</value></data>
+  <data name="ContainerRunErrorMountsTooMany" xml:space="preserve"><value>You can add up to 10 folders and volumes.</value></data>
+  <data name="ContainerRunErrorMountSourceRequired" xml:space="preserve"><value>Choose a folder or a volume.</value></data>
+  <data name="ContainerRunErrorMountFolderInvalid" xml:space="preserve"><value>Use a full folder path on a local drive, such as C:\Projects\app.</value></data>
+  <data name="ContainerRunErrorMountFolderNotLocal" xml:space="preserve"><value>Network and device paths can't be shared. Choose a folder on a local drive.</value></data>
+  <data name="ContainerRunErrorMountFolderDriveRoot" xml:space="preserve"><value>Choose a folder, not a whole drive.</value></data>
+  <data name="ContainerRunErrorMountFolderProtected" xml:space="preserve"><value>This folder is part of Windows or holds PodWin's own data, so it can't be shared. Choose another folder.</value></data>
+  <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>This path goes through a link (a symbolic link or a junction). Choose the real folder instead.</value></data>
+  <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>This folder doesn't exist. Choose an existing folder.</value></data>
+  <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin can't read this folder. Choose another folder.</value></data>
+  <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>This volume isn't in the current list. Refresh Volumes and choose it again.</value></data>
+  <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Enter an absolute Linux path, such as /data. The path / alone isn't allowed.</value></data>
+  <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Another mount already uses this path. Enter a different one.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>Run image</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>Review</value></data>

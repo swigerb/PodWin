@@ -41,6 +41,18 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.EnvironmentValueInvalid => "ContainerRunErrorEnvironmentValueInvalid",
         RunConfigurationErrorCode.EnvironmentValueRequired => "ContainerRunErrorEnvironmentValueRequired",
         RunConfigurationErrorCode.EnvironmentLicenseNotAccepted => "ContainerRunErrorEnvironmentLicenseNotAccepted",
+        RunConfigurationErrorCode.MountsTooMany => "ContainerRunErrorMountsTooMany",
+        RunConfigurationErrorCode.MountSourceRequired => "ContainerRunErrorMountSourceRequired",
+        RunConfigurationErrorCode.MountFolderInvalid => "ContainerRunErrorMountFolderInvalid",
+        RunConfigurationErrorCode.MountFolderNotLocal => "ContainerRunErrorMountFolderNotLocal",
+        RunConfigurationErrorCode.MountFolderDriveRoot => "ContainerRunErrorMountFolderDriveRoot",
+        RunConfigurationErrorCode.MountFolderProtected => "ContainerRunErrorMountFolderProtected",
+        RunConfigurationErrorCode.MountFolderLink => "ContainerRunErrorMountFolderLink",
+        RunConfigurationErrorCode.MountFolderMissing => "ContainerRunErrorMountFolderMissing",
+        RunConfigurationErrorCode.MountFolderUnreadable => "ContainerRunErrorMountFolderUnreadable",
+        RunConfigurationErrorCode.MountVolumeUnknown => "ContainerRunErrorMountVolumeUnknown",
+        RunConfigurationErrorCode.MountTargetInvalid => "ContainerRunErrorMountTargetInvalid",
+        RunConfigurationErrorCode.MountTargetDuplicate => "ContainerRunErrorMountTargetDuplicate",
         _ => GenericKey
     };
 
