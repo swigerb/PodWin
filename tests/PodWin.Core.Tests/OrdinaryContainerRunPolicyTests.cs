@@ -167,6 +167,37 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
+    public void AHostPortThatWindowsReservesIsFlaggedBesideItsFieldWithItsNumberAndNeverCalledInUse()
+    {
+        var host = new OrdinaryRunHostFacts
+        {
+            Ports = new HostPortSnapshot([], port => port == 50001 ? HostPortState.Reserved : HostPortState.Free)
+        };
+
+        var validation = Validate(ValidConfiguration(ports: [Port(), Port(hostPort: 50001)]), host: host);
+
+        var error = Assert.Single(validation.Errors);
+        Assert.Equal("Ports[1].HostPort", error.Field);
+        Assert.Equal(RunConfigurationErrorCode.PortHostPortReserved, error.Code);
+        Assert.Equal("50001", error.Subject);
+        Assert.Equal(1, error.Index);
+        Assert.Null(validation.Plan);
+    }
+
+    [Fact]
+    public void APortThatCouldNotBeProbedIsNotFlaggedAndANormalOneReachesThePlan()
+    {
+        var host = new OrdinaryRunHostFacts
+        {
+            Ports = new HostPortSnapshot([], port => port == 8081 ? HostPortState.Unknown : HostPortState.Free)
+        };
+
+        var plan = AssertPlan(ValidConfiguration(ports: [Port(), Port(hostPort: 8081)]), host);
+
+        Assert.Equal([8080, 8081], plan.Ports.Select(port => port.HostPort));
+    }
+
+    [Fact]
     public void APortListThatWindowsCouldNotReadFlagsNothingAndSaysNothingIsKnown()
     {
         var host = new OrdinaryRunHostFacts { Ports = HostPortSnapshot.Unknown };

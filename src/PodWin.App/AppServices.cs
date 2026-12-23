@@ -132,6 +132,7 @@ internal static partial class AppServices
         services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
             provider.GetRequiredService<PodWinChannelCapabilities>(),
             provider.GetRequiredService<IRunFolderChecker>(),
+            provider.GetRequiredService<IHostPortReader>(),
             provider.GetRequiredService<ICommandRunner>(),
             provider.GetRequiredService<IRunEnvironmentFileStore>()));
         services.AddSingleton<ISettingsStore>(_ =>

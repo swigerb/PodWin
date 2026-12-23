@@ -39,7 +39,7 @@ public sealed class RunFieldErrorTextTests
         }
 
         Assert.Equal(keys.Count, keys.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(45, keys.Count);
+        Assert.Equal(46, keys.Count);
         Assert.Equal(generic, RunFieldErrorText.Key(RunConfigurationErrorCode.Unspecified));
     }
 
@@ -53,7 +53,7 @@ public sealed class RunFieldErrorTextTests
     [Fact]
     public void EveryMappedKeyExistsWithTextInEveryLocale()
     {
-        Assert.Equal(46, AllKeys.Length);
+        Assert.Equal(47, AllKeys.Length);
         foreach (var locale in locales)
         {
             var resources = Resources(locale);

@@ -479,6 +479,113 @@ public sealed class OrdinaryContainerRunExecutorTests
         Assert.Equal(1, native.CreateCalls);
     }
 
+    // ---- the ports are asked about again right before the container is created ---------------------------------------------
+
+    [Fact]
+    public async Task APortThatIsNowInUseStopsTheRunBeforeAnythingIsCreated()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var ports = new RecordingPorts(native.Calls, new HostPortSnapshot([8081]));
+
+        var result = await RunAsync(native, runPlan: PortPlan([8080, 8081]), ports: ports);
+
+        Assert.Equal(
+            new OrdinaryContainerRunResult(
+                OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.PortRefused, null, null, null),
+            result);
+        Assert.Equal(0, native.CreateCalls);
+        Assert.DoesNotContain("create", native.Calls);
+    }
+
+    [Fact]
+    public async Task APortThatWindowsNowReservesStopsTheRunBeforeAnythingIsCreated()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var ports = new RecordingPorts(
+            native.Calls, new HostPortSnapshot([], port => port == 8081 ? HostPortState.Reserved : HostPortState.Free));
+
+        var result = await RunAsync(native, runPlan: PortPlan([8080, 8081]), ports: ports);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Refused, result.Outcome);
+        Assert.Equal(OrdinaryContainerRunFailure.PortRefused, result.Failure);
+        Assert.Equal(0, native.CreateCalls);
+    }
+
+    [Theory]
+    [InlineData("unreadable")]
+    [InlineData("unknown")]
+    [InlineData("throws")]
+    public async Task APortThatCannotBeCheckedNowDoesNotStopTheRunBecauseItWasNotKnownToBeTakenAtTheReviewEither(string how)
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var ports = how switch
+        {
+            "unreadable" => new RecordingPorts(native.Calls, HostPortSnapshot.Unknown),
+            "unknown" => new RecordingPorts(native.Calls, new HostPortSnapshot([], _ => HostPortState.Unknown)),
+            _ => new RecordingPorts(native.Calls, failure: new InvalidOperationException("the table broke"))
+        };
+
+        var result = await RunAsync(native, runPlan: PortPlan([8080]), ports: ports);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(1, native.CreateCalls);
+        Assert.Contains("ports", native.Calls);
+    }
+
+    [Fact]
+    public async Task ThePortsAreAskedAboutAfterTheFoldersAndRightBeforeTheCreate()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls);
+        var ports = new RecordingPorts(native.Calls);
+        var reviewed = PortPlan([8080], new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true));
+
+        var result = await RunAsync(native, runPlan: reviewed, folders: folders, ports: ports);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(["capability", "list", @"check:C:\one", "ports", "create"], native.Calls.Take(5));
+    }
+
+    [Fact]
+    public async Task AFolderThatStopsTheRunIsDecidedBeforeThePortsAreRead()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls, _ => RunFolderProblem.Missing);
+        var ports = new RecordingPorts(native.Calls);
+        var reviewed = PortPlan([8080], new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true));
+
+        var result = await RunAsync(native, runPlan: reviewed, folders: folders, ports: ports);
+
+        Assert.Equal(OrdinaryContainerRunFailure.MountRefused, result.Failure);
+        Assert.DoesNotContain("ports", native.Calls);
+    }
+
+    [Fact]
+    public async Task ARunWithoutPublishedPortsNeverReadsThePorts()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var ports = new RecordingPorts(native.Calls, new HostPortSnapshot([8080]));
+
+        var result = await RunAsync(native, runPlan: PortPlan([]), ports: ports);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.DoesNotContain("ports", native.Calls);
+    }
+
+    private static OrdinaryContainerRunPlan PortPlan(int[] hostPorts, params OrdinaryRunMount[] mounts) =>
+        new(new(7, "owned"), imageReference, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
+            [.. hostPorts.Select(port => new OrdinaryRunPort("127.0.0.1", port, 80))], mounts: [.. mounts]);
+
+    private sealed class RecordingPorts(
+        List<string> calls, HostPortSnapshot? snapshot = null, Exception? failure = null) : IHostPortReader
+    {
+        public HostPortSnapshot Read()
+        {
+            calls.Add("ports");
+            return failure is null ? snapshot ?? new HostPortSnapshot([]) : throw failure;
+        }
+    }
+
     private static OrdinaryContainerRunPlan MountPlan(params OrdinaryRunMount[] mounts) =>
         new(new(7, "owned"), imageReference, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
             ImmutableArray<OrdinaryRunPort>.Empty, mounts: [.. mounts]);
@@ -503,6 +610,7 @@ public sealed class OrdinaryContainerRunExecutorTests
         TimeProvider? timeProvider = null,
         OrdinaryContainerRunPlan? runPlan = null,
         IRunFolderChecker? folders = null,
+        IHostPortReader? ports = null,
         CancellationToken cancellationToken = default) =>
         OrdinaryContainerRunExecutor.RunAsync(
             runPlan ?? plan,
@@ -510,7 +618,8 @@ public sealed class OrdinaryContainerRunExecutorTests
             () => native,
             timeProvider ?? native.Clock,
             cancellationToken,
-            folders);
+            folders,
+            ports);
 
     private sealed class FakeSession(
         IReadOnlyList<OrdinaryNativeImage> images,

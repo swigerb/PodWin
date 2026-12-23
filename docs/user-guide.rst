@@ -538,7 +538,10 @@ that has a problem opens by itself. Each problem is written beside its field, an
 one is also written next to **Review**, which stays off until the form is valid.
 
 * **More ports:** Publish up to ten ports in all. PodWin reads the ports that other programs
-  use from Windows and refuses one that is taken. It never opens a port to find out.
+  use from Windows and refuses one that is taken. For a port that Windows doesn't list, it
+  tries the port on ``127.0.0.1`` for a moment without listening, so it also refuses a port
+  that Windows reserves, as Hyper-V and WSL do for whole ranges, and names that port. It
+  checks the ports again right before the run.
 * **Environment values:** Set up to 50 names and values. A value is masked when you turn on
   **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
   password, secret, token, key or credential. The review shows only the name of a hidden
@@ -569,8 +572,9 @@ one is also written next to **Review**, which stays off until the form is valid.
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
 Every result is reported honestly: running, exited quickly, not created, refused because a
-shared folder changed, created but not started (the container ID is shown and the container is
-left in place), or outcome unknown when PodWin lost contact with the operation. If the
+shared folder changed or a published port is no longer free, created but not started (the
+container ID is shown and the container is left in place), or outcome unknown when PodWin
+lost contact with the operation. If the
 Containers list could not be read after the run, the result says so and offers **Refresh
 inventory**. Check **Containers** before you try again.
 

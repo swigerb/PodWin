@@ -58,6 +58,7 @@
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpHost.cs" Link="AgentMcpHost.cs" />
     <Compile Include="..\..\src\PodWin.App\SdkImageTagOwner.cs" Link="SdkImageTagOwner.cs" />
     <Compile Include="..\..\src\PodWin.App\SdkOrdinaryContainerSettings.cs" Link="SdkOrdinaryContainerSettings.cs" />
+    <Compile Include="..\..\src\PodWin.App\WindowsHostPortReader.cs" Link="WindowsHostPortReader.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\AgentMcpController.cs" Link="AgentMcpController.cs" />
     <Compile Include="..\..\src\PodWin.App\AgentSandboxes\NetworkPolicyEnforcer.cs" Link="NetworkPolicyEnforcer.cs" />
     <Compile Include="..\..\src\PodWin.App\SandboxServiceForwarding.cs" Link="SandboxServiceForwarding.cs" />

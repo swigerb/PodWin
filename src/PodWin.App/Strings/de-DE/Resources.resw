@@ -6331,6 +6331,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Ein anderer PodWin-Vorgang läuft. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>Die Einstellungen oder die Sitzung haben sich nach Ihrer Prüfung geändert. Es wurde nichts geändert. Prüfen Sie erneut.</value></data>
   <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>Ein freigegebener Ordner hat sich nach Ihrer Prüfung geändert. Es wurde nichts geändert. Prüfen Sie erneut.</value></data>
+  <data name="ContainerRunOutcomeRefusedPortMessage" xml:space="preserve"><value>Ein veröffentlichter Port ist nicht mehr frei: Ein anderes Programm verwendet ihn, oder Windows hat ihn reserviert. Es wurde nichts geändert. Prüfen Sie erneut.</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>Die PodWin-Sitzung wird auf dem ausgewählten Ziel nicht ausgeführt. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Ausführen ist auf diesem PC oder in diesem Build nicht verfügbar. Es wurde nichts geändert.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin konnte das Image nicht prüfen. Es wurde nichts geändert.</value></data>
@@ -6375,6 +6376,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin wurde mit dieser WSLc-Version nicht überprüft.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Dieser Hostport wird schon von einem anderen Port verwendet. Geben Sie einen anderen ein.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Ein anderes Programm auf diesem PC verwendet diesen Port. Geben Sie einen anderen Hostport ein.</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Port {0} ist von Windows reserviert. Geben Sie einen anderen Hostport ein.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Geben Sie einen absoluten Linux-Pfad ein, zum Beispiel /app.</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Sie können bis zu 50 Umgebungswerte festlegen.</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Geben Sie einen Namen ein oder entfernen Sie diesen Wert.</value></data>

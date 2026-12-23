@@ -78,14 +78,106 @@ public sealed class HostPortTests
             Assert.False(snapshot.IsInUse(port));
     }
 
+    // ---- the answer of a probe: a port that Windows reserves is not a port that a program uses -------------------------------
+
+    private static Func<int, HostPortState> Probe(params (int Port, HostPortState State)[] answers) =>
+        port => answers.Where(answer => answer.Port == port).Select(answer => answer.State).FirstOrDefault();
+
     [Fact]
-    public void TheWindowsReaderLivesInTheAppAndOnlyReadsTheTableOfWindows()
+    public void ThePortsOfTheTableAreInUseAndTheProbeDecidesTheRestWithReservedAsItsOwnAnswer()
+    {
+        var snapshot = new HostPortSnapshot(
+            [8080], Probe((50001, HostPortState.Reserved), (8081, HostPortState.InUse), (9000, HostPortState.Unknown)));
+
+        Assert.Equal(HostPortState.InUse, snapshot.StateOf(8080));
+        Assert.Equal(HostPortState.Reserved, snapshot.StateOf(50001));
+        Assert.Equal(HostPortState.InUse, snapshot.StateOf(8081));
+        Assert.Equal(HostPortState.Unknown, snapshot.StateOf(9000));
+        Assert.Equal(HostPortState.Free, snapshot.StateOf(7000));
+        Assert.True(snapshot.IsInUse(8081));
+        Assert.False(snapshot.IsInUse(50001));
+        Assert.False(snapshot.IsInUse(9000));
+    }
+
+    [Fact]
+    public void ThePortsOfTheTableAreNotProbedAndWithoutAProbeTheTableAloneDecides()
+    {
+        var probed = new List<int>();
+        var snapshot = new HostPortSnapshot([8080], port =>
+        {
+            probed.Add(port);
+            return HostPortState.Free;
+        });
+
+        Assert.Equal(HostPortState.InUse, snapshot.StateOf(8080));
+        Assert.Empty(probed);
+        Assert.Equal(HostPortState.Free, snapshot.StateOf(8081));
+        Assert.Equal([8081], probed);
+        Assert.Equal(HostPortState.Free, new HostPortSnapshot([8080]).StateOf(8081));
+    }
+
+    [Fact]
+    public void AnUnreadableTableStaysUnknownWhateverTheProbeWouldSay()
+    {
+        var snapshot = new HostPortSnapshot(null, _ => HostPortState.Free);
+
+        Assert.False(snapshot.IsKnown);
+        Assert.Equal(HostPortState.Unknown, snapshot.StateOf(8080));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Unknown, 8080), snapshot.Choose(8080));
+    }
+
+    [Fact]
+    public void AProbeThatFailsLeavesThePortUnknownAndNeverCrashes()
+    {
+        var snapshot = new HostPortSnapshot([], _ => throw new InvalidOperationException("the probe broke"));
+
+        Assert.Equal(HostPortState.Unknown, snapshot.StateOf(8080));
+        Assert.False(snapshot.IsInUse(8080));
+    }
+
+    [Fact]
+    public void TheSearchForTheNextFreePortUsesTheSameAnswerAndSkipsReservedAndUnknownPorts()
+    {
+        var snapshot = new HostPortSnapshot(
+            [50000],
+            Probe(
+                (50001, HostPortState.Reserved), (50002, HostPortState.Reserved), (50003, HostPortState.Unknown),
+                (50004, HostPortState.InUse)));
+
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 50005), snapshot.Choose(50000));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 50006), snapshot.Choose(50000, alsoTaken: new HashSet<int> { 50005 }));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 50005), snapshot.Choose(50001));
+    }
+
+    [Fact]
+    public void AReservedRangeWithNothingFreeAboveItIsNoneFree()
+    {
+        var snapshot = new HostPortSnapshot([], port => port is >= 50000 and <= 50020 ? HostPortState.Reserved : HostPortState.Free);
+
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.NoneFree, 50000), snapshot.Choose(50000));
+        Assert.Equal(new HostPortChoice(HostPortChoiceKind.Moved, 50021), snapshot.Choose(50000, span: 21));
+    }
+
+    [Fact]
+    public void FromEndpointsKeepsTheProbeForThePortsThatTheTableDoesNotList()
+    {
+        var snapshot = HostPortSnapshot.FromEndpoints(
+            [new IPEndPoint(IPAddress.Loopback, 1002)], [], Probe((1003, HostPortState.Reserved)));
+
+        Assert.Equal(HostPortState.InUse, snapshot.StateOf(1002));
+        Assert.Equal(HostPortState.Reserved, snapshot.StateOf(1003));
+        Assert.Equal(HostPortState.Free, snapshot.StateOf(1004));
+    }
+
+    [Fact]
+    public void TheWindowsReaderLivesInTheAppReadsTheTableAndOnlyBindsWithoutEverListening()
     {
         var reader = SourceTree.Read(@"src\PodWin.App\WindowsHostPortReader.cs");
 
         Assert.Contains("properties.GetActiveTcpListeners()", reader, StringComparison.Ordinal);
         Assert.Contains("HostPortSnapshot.Unknown", reader, StringComparison.Ordinal);
-        foreach (var forbidden in new[] { "new TcpListener", ".Listen(", ".Bind(", "new Socket" })
+        Assert.Contains("socket.Bind(new IPEndPoint(IPAddress.Loopback, port))", reader, StringComparison.Ordinal);
+        foreach (var forbidden in new[] { "new TcpListener", ".Listen(", ".Accept", ".Connect", "IPAddress.Any" })
             Assert.DoesNotContain(forbidden, reader, StringComparison.Ordinal);
         Assert.Matches(@"<Compile Remove=""WindowsHostPortReader\.cs"" />", SourceTree.Read(@"src\PodWin.App\PodWin.App.csproj"));
     }

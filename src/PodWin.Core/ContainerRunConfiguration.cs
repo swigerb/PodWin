@@ -137,7 +137,9 @@ public enum RunConfigurationErrorCode
     RestartPolicyUnavailable,
     EnvironmentValueLineBreak,
     /// <summary>The folder exists, but Windows can't say where it really is.</summary>
-    MountFolderRealPathUnknown
+    MountFolderRealPathUnknown,
+    /// <summary>Windows reserves the host port, so no program can bind it. The error's subject is the port.</summary>
+    PortHostPortReserved
 }
 
 public sealed record RunConfigurationError(

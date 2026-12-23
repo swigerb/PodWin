@@ -1217,6 +1217,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunSmokeAliasFolder = @"C:\SMOKED~1";
     internal const string RunSmokeUnplacedFolder = @"C:\SmokeUnplaced";
     internal const int RunSmokePortInUse = 8090;
+    // A port that Windows keeps away from programs, like the ranges that Hyper-V reserves: a bind is refused.
+    internal const int RunSmokePortReserved = 8091;
 
     internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
 
@@ -1243,7 +1245,8 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class SmokeRunPortReader : IHostPortReader
     {
-        public HostPortSnapshot Read() => new([RunSmokePortInUse]);
+        public HostPortSnapshot Read() =>
+            new([RunSmokePortInUse], port => port == RunSmokePortReserved ? HostPortState.Reserved : HostPortState.Free);
     }
 
     private sealed class SmokeRunFolderPicker : IRunFolderPicker
@@ -1281,7 +1284,7 @@ internal sealed partial class NativeSmokeRuntime(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
             plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
-            runTimeProvider, cancellationToken, RunFolderChecker);
+            runTimeProvider, cancellationToken, RunFolderChecker, RunPortReader);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
     {

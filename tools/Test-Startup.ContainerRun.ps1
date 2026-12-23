@@ -495,6 +495,13 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Assert-ContainerRunRefusal (Get-ContainerRunRowId 'PortHostError' 1) $inUse $inUseLine 'the host port that another program uses'
     Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8086
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'PortHostError' 1) $inUse $inUseLine 'the host port that another program uses'
+    # A port that Windows reserves is refused with its own words and its number, and is not called "in use".
+    Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8091
+    $reserved = (Get-ResourceValue 'ContainerRunErrorPortHostPortReserved') -f 8091
+    $reservedLine = Get-ContainerRunRowLine 'ContainerRunRowLabelPort' 1 $reserved
+    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'PortHostError' 1) $reserved $reservedLine 'the host port that Windows reserves'
+    Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8086
+    Assert-ContainerRunFixed (Get-ContainerRunRowId 'PortHostError' 1) $reserved $reservedLine 'the host port that Windows reserves'
 
     # Environment values: a name that is not one, then a plain value and a hidden one.
     Open-ContainerRunGroup 'ContainerRunGroupEnvironment'

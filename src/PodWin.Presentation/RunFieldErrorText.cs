@@ -34,6 +34,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.ClientVersionUnreviewed => "ContainerRunErrorClientVersionUnreviewed",
         RunConfigurationErrorCode.PortHostPortDuplicate => "ContainerRunErrorPortHostPortDuplicate",
         RunConfigurationErrorCode.PortHostPortInUse => "ContainerRunErrorPortHostPortInUse",
+        RunConfigurationErrorCode.PortHostPortReserved => "ContainerRunErrorPortHostPortReserved",
         RunConfigurationErrorCode.WorkingDirectoryInvalid => "ContainerRunErrorWorkingDirectoryInvalid",
         RunConfigurationErrorCode.EnvironmentTooMany => "ContainerRunErrorEnvironmentTooMany",
         RunConfigurationErrorCode.EnvironmentNameRequired => "ContainerRunErrorEnvironmentNameRequired",
@@ -150,7 +151,8 @@ public static class RunFieldErrorText
         {
             RunConfigurationErrorCode.CommandArgumentEmpty =>
                 string.Format(CultureInfo.CurrentCulture, text, error.Index.GetValueOrDefault() + 1),
-            RunConfigurationErrorCode.EnvironmentValueRequired or RunConfigurationErrorCode.EnvironmentLicenseNotAccepted =>
+            RunConfigurationErrorCode.EnvironmentValueRequired or RunConfigurationErrorCode.EnvironmentLicenseNotAccepted or
+                RunConfigurationErrorCode.PortHostPortReserved =>
                 string.Format(CultureInfo.CurrentCulture, text, error.Subject ?? ""),
             _ => text
         };
@@ -164,5 +166,6 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.PortProtocolNotSupported or
         RunConfigurationErrorCode.PortHostPortDuplicate or
         RunConfigurationErrorCode.PortHostPortInUse or
+        RunConfigurationErrorCode.PortHostPortReserved or
         RunConfigurationErrorCode.PortsTooMany;
 }

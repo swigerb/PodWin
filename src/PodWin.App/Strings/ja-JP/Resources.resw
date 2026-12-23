@@ -6364,6 +6364,7 @@ ID: {1}
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>別の PodWin の操作が実行中です。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>確認後に設定またはセッションが変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
   <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>共有しているフォルダーが確認後に変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
+  <data name="ContainerRunOutcomeRefusedPortMessage" xml:space="preserve"><value>公開しているポートが空いていません。別のプログラムが使っているか、Windows が予約しています。何も変更されませんでした。もう一度確認してください。</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>選択したターゲットで PodWin セッションが実行されていません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>この PC またはビルドでは実行できません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin がイメージを確認できませんでした。何も変更されませんでした。</value></data>
@@ -6408,6 +6409,7 @@ ID: {1}
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>このホスト ポートは別のポートで既に使われています。別のポートを入力してください。</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>この PC の別のプログラムがこのポートを使っています。別のホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>ポート {0} は Windows によって予約されています。別のホスト ポートを入力してください。</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>/app のような Linux の絶対パスを入力してください。</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>環境変数の値は 50 個まで設定できます。</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>名前を入力するか、この値を削除してください。</value></data>

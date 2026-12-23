@@ -6365,6 +6365,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>Otra operación de PodWin está en curso. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>La configuración o la sesión cambió después de revisarla. No se cambió nada. Revísala de nuevo.</value></data>
   <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>Una carpeta compartida cambió después de revisarla. No se cambió nada. Revísala de nuevo.</value></data>
+  <data name="ContainerRunOutcomeRefusedPortMessage" xml:space="preserve"><value>Un puerto publicado ya no está libre: otro programa lo usa o Windows lo reserva. No se cambió nada. Revisa la configuración de nuevo.</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>La sesión de PodWin no se está ejecutando en el destino seleccionado. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>Ejecutar no está disponible en este equipo o compilación. No se cambió nada.</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin no pudo comprobar la imagen. No se cambió nada.</value></data>
@@ -6409,6 +6410,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin no se ha revisado con esta versión de WSLc.</value></data>
   <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>Otro puerto ya usa este puerto del host. Escriba uno distinto.</value></data>
   <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>Otro programa de este equipo usa este puerto. Escriba otro puerto del host.</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows reserva el puerto {0}. Escriba otro puerto del host.</value></data>
   <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>Escriba una ruta absoluta de Linux, por ejemplo /app.</value></data>
   <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>Puede definir hasta 50 valores de entorno.</value></data>
   <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>Escriba un nombre o quite este valor.</value></data>

@@ -7,6 +7,7 @@ namespace PodWin.App;
 internal sealed class SdkSessionOwnerFactory(
     PodWinChannelCapabilities channelCapabilities,
     IRunFolderChecker folders,
+    IHostPortReader ports,
     ICommandRunner commandRunner,
     IRunEnvironmentFileStore environmentFiles) : ISessionOwnerFactory
 {
@@ -31,7 +32,7 @@ internal sealed class SdkSessionOwnerFactory(
             MemorySizeInMB = request.MemorySizeInMB,
             Timeout = TimeSpan.FromSeconds(90),
             EnableGpu = false
-        }), channelCapabilities, folders, commandRunner, environmentFiles);
+        }), channelCapabilities, folders, ports, commandRunner, environmentFiles);
     }
 
     private static void RequireCapability(
@@ -87,6 +88,7 @@ internal sealed class SdkSessionOwnerFactory(
         private readonly Session session;
         private readonly PodWinChannelCapabilities channelCapabilities;
         private readonly IRunFolderChecker folders;
+        private readonly IHostPortReader ports;
         private readonly ICommandRunner commandRunner;
         private readonly IRunEnvironmentFileStore environmentFiles;
         private readonly SessionTerminationHandler terminationHandler;
@@ -95,12 +97,14 @@ internal sealed class SdkSessionOwnerFactory(
             Session session,
             PodWinChannelCapabilities channelCapabilities,
             IRunFolderChecker folders,
+            IHostPortReader ports,
             ICommandRunner commandRunner,
             IRunEnvironmentFileStore environmentFiles)
         {
             this.session = session;
             this.channelCapabilities = channelCapabilities;
             this.folders = folders;
+            this.ports = ports;
             this.commandRunner = commandRunner;
             this.environmentFiles = environmentFiles;
             terminationHandler = _ => Terminated?.Invoke();
@@ -182,7 +186,8 @@ internal sealed class SdkSessionOwnerFactory(
                             () => CreateRunSession(plan),
                             TimeProvider.System,
                             cancellationToken,
-                            folders),
+                            folders,
+                            ports),
                         CancellationToken.None)
                     .ConfigureAwait(false);
             }

@@ -180,10 +180,18 @@ Host ports
 ----------
 
 PodWin reads which TCP ports are in use from Windows, with the listeners and the connections
-that the system reports. It never opens a listener to find out, and a read that fails is an
-unknown list, not an empty one, so the form says that it can't tell. A host port that is in
-use, or that another row already uses, is refused. ``HostPortSnapshot.Choose`` finds the
-next free port above a preferred one, so a caller can suggest a port.
+that the system reports. For a port that this list doesn't show, it tries to bind the port
+on ``127.0.0.1`` and closes the socket at once. It never listens, so no program can connect
+to it. A port that the bind finds taken is in use. A port that Windows refuses the bind for,
+as it does for the whole ranges that Hyper-V and WSL reserve, is reserved, and the form says
+so with its number instead of calling it in use. A read that fails is an unknown list, not
+an empty one, so the form says that it can't tell, and a port that could not be tried is
+never called free. A host port that is in use, that Windows reserves, or that another row
+already uses, is refused. The Run reads the ports again right before it creates the
+container, the same way, and stops with nothing changed when a published port is no longer
+free. ``HostPortSnapshot.StateOf`` gives the answer for one port, and
+``HostPortSnapshot.Choose`` finds the next free port above a preferred one with it, so a
+caller can suggest a port: a reserved or unknown port is never free.
 
 Run presets
 -----------

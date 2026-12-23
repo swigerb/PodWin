@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Reflection;
 
 namespace PodWin.Core;
@@ -647,11 +648,26 @@ public static class OrdinaryContainerRunPolicy
                         RunConfigurationErrorCode.PortHostPortDuplicate) { Index = index });
                     valid = false;
                 }
-                else if (inUse.IsInUse(hostPort))
+                else
                 {
-                    errors.Add(new(field + ".HostPort", "This host port is in use.",
-                        RunConfigurationErrorCode.PortHostPortInUse) { Index = index });
-                    valid = false;
+                    // Only a port that is known to be taken or reserved is flagged. A port that could not be checked is not.
+                    switch (inUse.StateOf(hostPort))
+                    {
+                        case HostPortState.InUse:
+                            errors.Add(new(field + ".HostPort", "This host port is in use.",
+                                RunConfigurationErrorCode.PortHostPortInUse) { Index = index });
+                            valid = false;
+                            break;
+                        case HostPortState.Reserved:
+                            errors.Add(new(field + ".HostPort", "This host port is reserved by Windows.",
+                                RunConfigurationErrorCode.PortHostPortReserved)
+                            {
+                                Index = index,
+                                Subject = hostPort.ToString(CultureInfo.InvariantCulture)
+                            });
+                            valid = false;
+                            break;
+                    }
                 }
             }
 

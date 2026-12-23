@@ -211,6 +211,7 @@ public sealed class ContainerRunConsentTextTests
     [InlineData(OrdinaryContainerRunFailure.CapabilityUnavailable, "not available on this PC")]
     [InlineData(OrdinaryContainerRunFailure.Unclassified, "could not check the image")]
     [InlineData(OrdinaryContainerRunFailure.MountRefused, "shared folder changed after you reviewed")]
+    [InlineData(OrdinaryContainerRunFailure.PortRefused, "published port is no longer free")]
     [InlineData(OrdinaryContainerRunFailure.None, "Nothing was changed.")]
     public void RefusedOutcomeNamesItsReason(OrdinaryContainerRunFailure failure, string expected)
     {
@@ -234,6 +235,7 @@ public sealed class ContainerRunConsentTextTests
                 OrdinaryContainerRunFailure.CapabilityUnavailable,
                 OrdinaryContainerRunFailure.Unclassified,
                 OrdinaryContainerRunFailure.MountRefused,
+                OrdinaryContainerRunFailure.PortRefused,
                 OrdinaryContainerRunFailure.None
             }
             .Select(failure => ContainerRunOutcomePresenter.Report(
@@ -265,7 +267,8 @@ public sealed class ContainerRunConsentTextTests
             "ContainerRunOutcomeRefusedSessionUnavailableMessage",
             "ContainerRunOutcomeRefusedCapabilityUnavailableMessage",
             "ContainerRunOutcomeRefusedUnclassifiedMessage",
-            "ContainerRunOutcomeRefusedMountMessage"
+            "ContainerRunOutcomeRefusedMountMessage",
+            "ContainerRunOutcomeRefusedPortMessage"
         ];
 
         foreach (var key in keys)

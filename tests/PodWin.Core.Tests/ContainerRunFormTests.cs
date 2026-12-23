@@ -25,15 +25,16 @@ internal static class RunFormFixtures
     internal static string T(string key, params object[] arguments) =>
         string.Format(CultureInfo.CurrentCulture, LocalizationTests.English.GetString(key), arguments);
 
-    internal sealed class FakePorts(IEnumerable<int>? inUse) : IHostPortReader
+    internal sealed class FakePorts(IEnumerable<int>? inUse, Func<int, HostPortState>? probe = null) : IHostPortReader
     {
         public IEnumerable<int>? InUse { get; set; } = inUse;
+        public Func<int, HostPortState>? Probe { get; set; } = probe;
         public int Reads { get; private set; }
 
         public HostPortSnapshot Read()
         {
             Reads++;
-            return new(InUse);
+            return new(InUse, Probe);
         }
     }
 
@@ -191,6 +192,39 @@ public sealed class ContainerRunFormTests
             T("ContainerRunRowMessage", T("ContainerRunRowLabelPort", 1), T("ContainerRunErrorPortHostPortInUse")),
             model.ReviewHint);
         Assert.True(model.IsMorePortsExpanded);
+    }
+
+    [Fact]
+    public void AHostPortThatWindowsReservesIsFlaggedWithItsNumberBesideItsFieldAndItsRowAndNeverCalledInUse()
+    {
+        var ports = new RunFormFixtures.FakePorts(
+            [], port => port is 50001 or 50002 ? HostPortState.Reserved : HostPortState.Free);
+        var model = Named(new RunFormServices { Ports = ports });
+        model.PublishPort = true;
+        model.HostPort = 50001;
+        model.ContainerPort = 80;
+
+        Assert.Null(model.Plan);
+        Assert.False(model.IsRunEnabled);
+        Assert.Equal(T("ContainerRunErrorPortHostPortReserved", 50001), model.Messages.HostPort);
+        Assert.Equal(model.Messages.HostPort, model.ReviewHint);
+        Assert.NotEqual(T("ContainerRunErrorPortHostPortInUse"), model.Messages.HostPort);
+
+        model.HostPort = 8080;
+        var row = model.AddPort()!;
+        row.HostPort = 50002;
+        row.ContainerPort = 81;
+
+        Assert.Null(model.Plan);
+        Assert.Equal(T("ContainerRunErrorPortHostPortReserved", 50002), row.HostPortMessage);
+        Assert.Equal(
+            T("ContainerRunRowMessage", T("ContainerRunRowLabelPort", 1), T("ContainerRunErrorPortHostPortReserved", 50002)),
+            model.ReviewHint);
+
+        row.HostPort = 8081;
+
+        Assert.Equal("", row.HostPortMessage);
+        Assert.Equal([8080, 8081], model.Plan!.Ports.Select(port => port.HostPort));
     }
 
     [Fact]
