@@ -69,8 +69,41 @@ function Get-PullAndRunStepTitle([int] $Step, [string] $Title) {
     (Get-ResourceValue 'StarterLaunchStepTitle') -f $Step, 2, $Title
 }
 
+# The rectangles that the layout check compares, read together, or nothing while one of the parts is missing or gone.
+function Get-PullAndRunLayoutRects {
+    try {
+        $parts = Get-DialogParts
+        $line = By-Id 'ImagePickerReview'
+        if (-not $parts -or -not $line) { return }
+        $rects = [ordered]@{ Card = $parts.Host.Current.BoundingRectangle; Line = $line.Current.BoundingRectangle }
+        foreach ($buttonId in 'ImagePullAndRun', 'ImagePullStart', 'CloseButton') {
+            $button = By-Id $buttonId
+            if (-not $button) { return }
+            $rects[$buttonId] = $button.Current.BoundingRectangle
+        }
+        $rects
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# The buttons wrap their text and the body of the dialog is fitted after the row of buttons has its height, so the layout moves for
+# a moment after a row is chosen. It is measured once it has stood still for two reads.
+function Wait-PullAndRunLayoutSettled([string] $Label) {
+    $seen = @{ Text = '' }
+    $null = Wait-ForUi {
+        $rects = Get-PullAndRunLayoutRects
+        if (-not $rects) { $seen.Text = ''; return }
+        $text = (@($rects.Keys | ForEach-Object { '{0}={1}' -f $_, $rects[$_] })) -join ';'
+        if ($text -ceq $seen.Text) { return $true }
+        $seen.Text = $text
+    } "the $Label dialog layout to stand still"
+}
+
 # The three buttons of the Pull image dialog and the line above them are whole, inside the window, and do not overlap.
 function Assert-PullAndRunLayout([string] $Label) {
+    Wait-PullAndRunLayoutSettled $Label
     $parts = Wait-ForUi { Get-DialogParts } "the $Label dialog card"
     $card = $parts.Host.Current.BoundingRectangle
     $line = Wait-ForUi { By-Id 'ImagePickerReview' } "the $Label line above the buttons"
@@ -214,10 +247,11 @@ function Close-PullAndRunRunReview {
 
 # A result from an earlier launch must not satisfy the check of the next one.
 function Close-PullAndRunBanner {
-    $bar = By-Id 'ImagesOutcome'
-    if (-not $bar) { return }
-    $close = Find-OutcomeCloseButton $bar
-    if (-not $close) { throw 'The result of the earlier launch has no Close button that the harness can invoke.' }
+    if (-not (By-Id 'ImagesOutcome')) { return }
+    $close = Wait-ForUi {
+        $bar = By-Id 'ImagesOutcome'
+        if ($bar) { Find-OutcomeCloseButton $bar }
+    } 'the Close button of the result of the earlier launch'
     $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } 'the result of the earlier launch to close'
 }
@@ -247,8 +281,13 @@ function Assert-PullAndRunBanner([string] $Severity, [string] $Title, [string[]]
         if (Test-VisibleBounds (Find-DescendantByExactName $bar $Title) $view) { $true }
     } "the $Label banner on screen: $Severity, '$Title'"
     Set-OutcomeSeen
-    if ([bool] (By-Id 'ImagesOutcomeRefresh') -ne [bool] $OffersRefresh) {
-        throw "The $Label banner offered a refresh: $([bool] (By-Id 'ImagesOutcomeRefresh')), expected $([bool] $OffersRefresh)."
+    # The button is part of the bar, but it is looked for with a wait when it is expected, and an absence is looked for after a pause.
+    if ($OffersRefresh) {
+        $null = Wait-ForUi { By-Id 'ImagesOutcomeRefresh' } "the Refresh inventory button of the $Label banner"
+    }
+    else {
+        Start-Sleep -Milliseconds 400
+        if (By-Id 'ImagesOutcomeRefresh') { throw "The $Label banner offered a refresh, but the list was read." }
     }
     Write-Host "PASS: the $Label banner shows $Severity and '$Title'; refresh offered=$([bool] $OffersRefresh)."
 }
