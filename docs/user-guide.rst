@@ -477,14 +477,35 @@ Agent Sandboxes and opt-in MCP in this guide.
 native runtime on this PC. On other PCs it stays disabled.** This section describes what
 the flow shows when the action is available.
 
+PodWin turns the action on from a short list of PC types and Windows builds that have a
+recorded result. The list holds x64 PCs with Windows 11 builds 26100, 26200 and 26300. An
+x64 PC with a newer build is allowed too. An Arm64 PC has no entry yet, so the action stays
+off there until a result from a real Arm64 PC is recorded. The reason names the PC, for
+example "PodWin hasn't been checked on ARM64 with Windows build 28000 yet."
+
 Before anything is created, a consent dialog names:
 
 * the network pull of the exact image reference into a separate sandbox session. The
   Images cache is not reused;
-* the fixed command ``cat /etc/os-release``, with output kept in memory only;
+* the exact command, with output kept in memory only. It is one of five fixed, read-only
+  commands, and the default is ``cat /etc/os-release``;
 * workload networking set to deny all;
 * a sandbox lifetime of 600 seconds and a command timeout of 60 seconds;
 * a command output limit and a cumulative output limit of 16,384 UTF-8 bytes each.
+
+The first control in the dialog is **What to run**. The command in the review changes with
+your choice:
+
+* **Linux release** (the default): ``cat /etc/os-release``
+* **Kernel and architecture**: ``uname -a``
+* **Current user**: ``id``
+* **Disk space**: ``df -h``
+* **Top-level folders**: ``ls -la /``
+
+PodWin keeps your last choice only while it runs. Each command is a fixed list of arguments
+in PodWin. It is never built from text, and nothing that you or the image provides can
+change it. None of them writes, installs or uses the network. The limits are the same for
+every choice.
 
 Choose **Run trial** to confirm. **Cancel** creates nothing and runs nothing.
 
@@ -492,6 +513,14 @@ The result dialog shows the observed exit code and the bounded standard output a
 standard error. Output that reaches a limit is marked truncated. A command that runs past
 its timeout is reported as timed out. **Stop sandbox** reports either that a stop was
 requested but not yet confirmed, or that the stop was confirmed.
+
+An image that does not have the program gives a plain result, for example "This image
+doesn't have df." That is not an error in PodWin. Small images leave out programs that
+larger ones include, so choose another check or another image.
+
+If PodWin can read that an image is built for a different processor than this PC, for
+example an x64-only image on an Arm64 PC, it shows a notice before the review and offers no
+trial for that image.
 
 Stopping the sandbox, or reaching its lifetime, does not delete retained sandbox storage.
 Cleaning it up needs its own separate consent.
@@ -993,7 +1022,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   when the Windows build is 26100 or later and not one of the tested ones.
 * **Older or unreadable versions:** PodWin refuses a WSLc version that is older than 3.0.3,
   missing, or malformed, and shows the reason.
-* **x64 only:** The human sandbox trial needs an x64 PC with one of the tested builds.
+* **Sandbox trial:** It is on for x64 PCs with Windows 11 builds 26100, 26200 and 26300, and
+  for x64 PCs with a newer build. It stays off on Arm64 until a result from a real Arm64 PC
+  is recorded, and the reason names the PC and its build.
 
 Limits
 ------
@@ -1011,6 +1042,8 @@ Limits
   close PodWin. PodWin never writes into another app's files. You paste the configuration
   yourself.
 * Network allowlisting is deny-all only: any listed host is refused.
+* **Try in sandbox** runs one of five fixed, read-only commands with networking off. You can't
+  type a command, mount a folder, set an environment value or publish a port.
 * Token metering and VHDX compaction are unavailable.
 * If a setup request fails after PodWin took its session folder, PodWin keeps the attempt
   until you close it, because it can't prove that WSLc has finished with the disk. Closing and
