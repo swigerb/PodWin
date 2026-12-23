@@ -114,6 +114,19 @@ public static class SessionConsentText
         strings, session, "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation",
         "SessionLaunchTerminateConfirm", ConsentTone.Caution);
 
+    /// <summary>
+    /// What Load and Run show when the connection can't serve them. The text names the real cause, the primary button is
+    /// the same action as the Images bar and the Pull dialog offer, and Cancel is the default and changes nothing.
+    /// </summary>
+    public static ConsentContent SessionNeeded(IUiStrings strings, string titleKey, SessionSwitchViewModel need)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentException.ThrowIfNullOrEmpty(titleKey);
+        ArgumentNullException.ThrowIfNull(need);
+        return new(
+            strings.GetString(titleKey), [], need.Reason, need.ActionText, strings.GetString("ShellDialogCancel"));
+    }
+
     public static ConsentContent Exit(IUiStrings strings, RuntimeSession session) =>
         Exit(strings, session, SessionState.Unknown);
 

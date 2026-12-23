@@ -238,7 +238,7 @@ function Assert-SessionSwitchAcceptAndCancel {
 
     $script:phase = 'Images entry point'
     Select-Navigation 'NavigateImages' 'Images navigation for the session switch'
-    $barMessage = Get-ExpectedUiText (Get-ResourceValue 'SessionSwitchImagesBar')
+    $barMessage = Get-ExpectedUiText (Get-ResourceValue 'SessionNeedAnotherProgram')
     $null = Wait-ForUi { InfoBar-Message 'ImagesSessionSwitchBar' $barMessage } 'the Images bar that names the PodWin session'
     $imagesSwitch = Wait-ForUi { By-Id 'ImagesSwitchToPodWinSession' } 'the Images bar switch action'
     if ($imagesSwitch.Current.Name -cne $switchName) {

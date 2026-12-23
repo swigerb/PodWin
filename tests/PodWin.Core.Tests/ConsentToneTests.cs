@@ -35,6 +35,7 @@ public sealed class ConsentToneTests
     [InlineData("Switch", ConsentTone.Informational)]
     [InlineData("CheckAndConnect", ConsentTone.Informational)]
     [InlineData("SwitchToPodWinSession", ConsentTone.Informational)]
+    [InlineData("SessionNeeded", ConsentTone.Informational)]
     [InlineData("RepairStorage", ConsentTone.Informational)]
     [InlineData("RemoveEmptySessionRoot", ConsentTone.Caution)]
     [InlineData("NetworkRemove", ConsentTone.Caution)]
@@ -98,6 +99,7 @@ public sealed class ConsentToneTests
                     "SessionConsentText.Switch" => "Switch",
                     "SessionConsentText.CheckAndConnect" => "CheckAndConnect",
                     "SessionConsentText.SwitchToPodWinSession" => "SwitchToPodWinSession",
+                    "SessionConsentText.SessionNeeded" => "SessionNeeded",
                     "SessionConsentText.RepairStorage" => "RepairStorage",
                     "SessionConsentText.RemoveEmptySessionRoot" => "RemoveEmptySessionRoot",
                     "AgentMcpText.Enable" => "SandboxEnable",
@@ -182,6 +184,8 @@ public sealed class ConsentToneTests
                 strings, RuntimeChannel.Direct,
                 new SessionSwitchReview(
                     SessionSwitchPlan.Reopen, new RuntimeSession(71, "other"), "alpha-7", session, request)),
+            "SessionNeeded" => SessionConsentText.SessionNeeded(
+                strings, "SessionNeedLoadTitle", new SessionSwitchViewModel(strings)),
             "RepairStorage" => SessionConsentText.RepairStorage(strings, @"C:\Users\alpha\.podwin", "alpha"),
             "RemoveEmptySessionRoot" => SessionConsentText.RemoveEmptySessionRoot(
                 strings, @"C:\Users\alpha\.podwin\sessions\empty"),

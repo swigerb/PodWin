@@ -10,33 +10,70 @@ public enum SessionSwitchAction
 }
 
 /// <summary>
-/// What every entry point shows for <b>Switch to PodWin session</b>: one label, one accessible name, and the explanation
-/// for pages that need the PodWin session. While the connection is external, the button switches when the switch is
-/// offered. Otherwise it opens the session controls, where the flyout already has the text and action for that case.
+/// What every entry point shows when Pull, Load, or Run can't use the connection: one reason that names the real cause,
+/// and one action with one label and one accessible name. While the connected session belongs to another program, the
+/// action switches to the PodWin session when the switch is offered. Otherwise it opens the session controls, where the
+/// flyout already has the text and action for that case. While PodWin is working on its session there is nothing to
+/// choose, so there is no action. A state with no action shows no button at all, so a button never has an empty label
+/// or name.
 /// </summary>
 public sealed partial class SessionSwitchViewModel(IUiStrings strings) : ObservableObject
 {
+    private SessionStatusInput? input;
+
     public SessionSwitchPlan Plan { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBarVisible))]
+    [NotifyPropertyChangedFor(nameof(ConnectedToExternal))]
+    [NotifyPropertyChangedFor(nameof(Reason))]
+    [NotifyPropertyChangedFor(nameof(BarMessage))]
+    [NotifyPropertyChangedFor(nameof(PullMessage))]
     [NotifyPropertyChangedFor(nameof(Action))]
+    [NotifyPropertyChangedFor(nameof(HasAction))]
     [NotifyPropertyChangedFor(nameof(ActionText))]
     [NotifyPropertyChangedFor(nameof(ActionName))]
-    public partial bool ConnectedToExternal { get; private set; }
+    public partial SessionNeed Need { get; private set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Action))]
+    [NotifyPropertyChangedFor(nameof(HasAction))]
     [NotifyPropertyChangedFor(nameof(ActionText))]
     [NotifyPropertyChangedFor(nameof(ActionName))]
     public partial bool IsOffered { get; private set; }
 
-    /// <summary>The Images page shows its explanation while the connection is not the PodWin session.</summary>
-    public bool IsBarVisible => ConnectedToExternal;
+    /// <summary>True from the moment the person accepts the review until the switch ends.</summary>
+    public bool IsSwitching { get; private set; }
 
-    public SessionSwitchAction Action => !ConnectedToExternal
-        ? SessionSwitchAction.None
-        : IsOffered ? SessionSwitchAction.Switch : SessionSwitchAction.OpenSessionControls;
+    public bool ConnectedToExternal => Need == SessionNeed.AnotherProgram;
+
+    /// <summary>The Images page shows its explanation while the connection can't serve Pull, Load, and Run.</summary>
+    public bool IsBarVisible => Need != SessionNeed.None;
+
+    /// <summary>The cause, in one text. Empty when nothing stands in the way.</summary>
+    public string Reason => Need switch
+    {
+        SessionNeed.AnotherProgram => strings.GetString("SessionNeedAnotherProgram"),
+        SessionNeed.NotConfirmed => strings.GetString("SessionNeedNotConfirmed"),
+        SessionNeed.Working => strings.GetString("SessionNeedWorking"),
+        _ => string.Empty
+    };
+
+    public string BarMessage => Reason;
+
+    /// <summary>
+    /// What the Pull dialog says when it can't pull. With nothing to explain, PodWin is busy with another operation.
+    /// </summary>
+    public string PullMessage => Need == SessionNeed.None ? strings.GetString("ImagePullPodWinBusy") : Reason;
+
+    public SessionSwitchAction Action => Need switch
+    {
+        SessionNeed.AnotherProgram => IsOffered ? SessionSwitchAction.Switch : SessionSwitchAction.OpenSessionControls,
+        SessionNeed.NotConfirmed => SessionSwitchAction.OpenSessionControls,
+        _ => SessionSwitchAction.None
+    };
+
+    public bool HasAction => Action != SessionSwitchAction.None;
 
     public string ActionText => Action switch
     {
@@ -52,13 +89,25 @@ public sealed partial class SessionSwitchViewModel(IUiStrings strings) : Observa
         _ => string.Empty
     };
 
-    public string BarMessage => strings.GetString("SessionSwitchImagesBar");
-
     public void Update(SessionStatusInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
+        this.input = input;
         Plan = SessionSwitchPlanner.For(input);
-        ConnectedToExternal = input.ConnectedSessionName is not null && !input.ConnectedIsOwned;
+        Need = SessionSwitchPlanner.NeedFor(input, IsSwitching);
         IsOffered = Plan != SessionSwitchPlan.None;
+    }
+
+    /// <summary>
+    /// Marks the switch as running, so every entry point waits for its result instead of starting something that the
+    /// switch is about to change.
+    /// </summary>
+    public void SetSwitching(bool switching)
+    {
+        if (IsSwitching == switching)
+            return;
+        IsSwitching = switching;
+        if (input is not null)
+            Update(input);
     }
 }

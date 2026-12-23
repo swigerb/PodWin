@@ -21,8 +21,48 @@ public enum SessionSwitchPlan
     UseRunning
 }
 
+/// <summary>
+/// Why Pull, Load, and Run can't use the connection. Every entry point reads this, so each one says the same thing and
+/// offers the same action.
+/// </summary>
+public enum SessionNeed
+{
+    /// <summary>The connection is the PodWin session and PodWin has proven that it runs, or nothing is connected.</summary>
+    None,
+
+    /// <summary>The connected session belongs to another program, so it is read-only.</summary>
+    AnotherProgram,
+
+    /// <summary>The PodWin session is the connection, but PodWin couldn't confirm that it runs.</summary>
+    NotConfirmed,
+
+    /// <summary>PodWin is switching to its session or working on it, so the page waits for the result.</summary>
+    Working
+}
+
 public static class SessionSwitchPlanner
 {
+    /// <summary>
+    /// What stands between the connection and Pull, Load, and Run. Another program's session is read-only. The PodWin
+    /// session needs a confirmed run first: a session that ended late, a check that failed, and an unknown result all
+    /// leave it unconfirmed. While PodWin changes or checks its own session, the page waits for that result and says so.
+    /// </summary>
+    public static SessionNeed NeedFor(SessionStatusInput input, bool switching = false)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        if (input.ConnectedSessionName is null)
+            return SessionNeed.None;
+        if (switching)
+            return SessionNeed.Working;
+        if (!input.ConnectedIsOwned)
+            return SessionNeed.AnotherProgram;
+        if (input.OwnedOperation != SessionStatusOperation.None)
+            return SessionNeed.Working;
+        return input.OwnedState == SessionState.Running && !input.OwnedOutcomeUnknown && !input.OwnedFlowFailed
+            ? SessionNeed.None
+            : SessionNeed.NotConfirmed;
+    }
+
     /// <summary>
     /// Offers the switch only from an external connection and only for a PodWin session that PodWin can use. A kept
     /// session that can't be reused, a folder that needs repair or removal, a stopped session, an unknown result, and

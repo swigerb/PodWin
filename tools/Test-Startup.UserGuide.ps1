@@ -134,7 +134,7 @@ function Get-UserGuideSectionSamples([string] $Title, [string] $Guide = (Get-Shi
 
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {
     $titleText = Get-ResourceValue 'ImagePullDialogUnavailable.Title'
-    $messageText = Get-ResourceValue 'ImagePullDialogUnavailable.Message'
+    $messageText = Get-ResourceValue 'SessionNeedAnotherProgram'
     Invoke-Button 'ImagesPullOpenButton'
     $warning = Wait-ForUiOptional { By-Id 'ImagePullUnavailable' } ($TimeoutSeconds * 1000)
     $title = if ($warning) { Find-DescendantByExactName $warning $titleText } else { $null }

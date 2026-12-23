@@ -183,6 +183,7 @@ public sealed class LocalizationLiteralContractTests
             @"src\PodWin.App\Shell\SessionFlyoutPresenter.cs|SessionSwitchReviewDialog",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesPullOpenAccentStyle",
             @"src\PodWin.App\ImagesPage.xaml.cs|ImagesPullOpenDefaultStyle",
+            @"src\PodWin.App\ImagesPage.xaml.cs|SessionNeededDialog",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Id",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Tags",
             @"src\PodWin.Presentation\ImageDetailsViewModel.cs|Digests",
