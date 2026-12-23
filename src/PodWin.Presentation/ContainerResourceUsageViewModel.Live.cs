@@ -195,6 +195,8 @@ public sealed partial class ContainerResourceUsageViewModel
         if (transition.State == LiveRunState.Stopped && live is { } ended)
         {
             ended.Transitioned -= OnLiveTransition;
+            // Not disposed: disposing cancels a reading in flight, and Core forgets that the session is running
+            // after a canceled read. The ended run lets that reading finish and drops what it read.
             live = null;
             lastTurnSkipped = false;
         }
