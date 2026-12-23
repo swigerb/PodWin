@@ -44,6 +44,10 @@ public static class McpClientConfigurations
     private const string newLine = "\r\n";
     private const string copilotUserFile = @"%USERPROFILE%\.copilot\mcp-config.json";
     private const string copilotFileName = "mcp-config.json";
+    private const string copilotVariableFile = @"%COPILOT_HOME%\" + copilotFileName;
+
+    // No Windows path holds these. Path.GetInvalidPathChars() leaves out the quote and the angle brackets.
+    private static readonly char[] charactersNoPathHolds = [.. Path.GetInvalidPathChars(), '"', '<', '>'];
 
     private static readonly JsonSerializerOptions stringOptions = new()
     {
@@ -67,12 +71,27 @@ public static class McpClientConfigurations
     // text is only shown: nothing opens, checks or writes the path.
     public static string ConfigurationFile(McpClientFormat format, string? copilotHome = null) => format switch
     {
-        McpClientFormat.GitHubCopilot or McpClientFormat.VisualStudioCode => string.IsNullOrWhiteSpace(copilotHome)
-            ? copilotUserFile
-            : copilotHome.TrimEnd('\\', '/') + '\\' + copilotFileName,
+        McpClientFormat.GitHubCopilot or McpClientFormat.VisualStudioCode => CopilotFile(copilotHome),
         McpClientFormat.ClaudeDesktop => @"%APPDATA%\Claude\claude_desktop_config.json",
         _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Only a client preset belongs in a file.")
     };
+
+    // Only a full path names a folder. A bare name (".copilot-alt") or a drive without a folder ("C:") means the current
+    // folder of the client, which is not known here, so the text names the variable instead. One pair of quotes around the
+    // value is not part of the path, and a character that no path can hold (a stray quote, a line break) means that the
+    // value is not a path.
+    private static string CopilotFile(string? copilotHome)
+    {
+        var folder = copilotHome?.Trim();
+        if (string.IsNullOrEmpty(folder))
+            return copilotUserFile;
+        if (folder.Length >= 2 && folder[0] == '"' && folder[^1] == '"')
+            folder = folder[1..^1];
+        var trimmed = folder.TrimEnd('\\', '/');
+        return trimmed.Length > 0 && Path.IsPathFullyQualified(folder) && folder.IndexOfAny(charactersNoPathHolds) < 0
+            ? trimmed + '\\' + copilotFileName
+            : copilotVariableFile;
+    }
 
     public static string Build(McpClientFormat format, string command, IReadOnlyList<string> arguments)
     {

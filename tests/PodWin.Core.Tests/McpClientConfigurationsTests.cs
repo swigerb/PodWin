@@ -414,11 +414,17 @@ public sealed class McpClientConfigurationsTests
     }
 
     // COPILOT_HOME replaces ~/.copilot for GitHub Copilot and for Visual Studio Code's Copilot harness. It never moves the
-    // file of another client, and an empty value counts as not set.
+    // file of another client, and an empty value counts as not set. One pair of quotes and the spaces around the value are
+    // not part of the path.
     [Theory]
     [InlineData(@"D:\Tools\Copilot Home", @"D:\Tools\Copilot Home\mcp-config.json")]
     [InlineData(@"D:\Tools\Copilot Home\", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"""D:\Tools\Copilot Home""", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"  ""D:\Tools\Copilot Home\""  ", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"  D:\Tools\Copilot Home  ", @"D:\Tools\Copilot Home\mcp-config.json")]
+    [InlineData(@"C:\", @"C:\mcp-config.json")]
     [InlineData(@"\\server\share\copilot", @"\\server\share\copilot\mcp-config.json")]
+    [InlineData(@"\\server\share\", @"\\server\share\mcp-config.json")]
     [InlineData(@"C:\Users\山田\.copilot-test", @"C:\Users\山田\.copilot-test\mcp-config.json")]
     [InlineData("", @"%USERPROFILE%\.copilot\mcp-config.json")]
     [InlineData("  ", @"%USERPROFILE%\.copilot\mcp-config.json")]
@@ -428,6 +434,37 @@ public sealed class McpClientConfigurationsTests
     {
         Assert.Equal(expected, McpClientConfigurations.ConfigurationFile(McpClientFormat.GitHubCopilot, copilotHome));
         Assert.Equal(expected, McpClientConfigurations.ConfigurationFile(McpClientFormat.VisualStudioCode, copilotHome));
+        Assert.Equal(@"%APPDATA%\Claude\claude_desktop_config.json",
+            McpClientConfigurations.ConfigurationFile(McpClientFormat.ClaudeDesktop, copilotHome));
+    }
+
+    // Only a full path names a folder. These values mean the current folder of the client, a folder of the current drive,
+    // or nothing at all, and nothing here knows which, so the text names the variable and never resolves the value.
+    [Theory]
+    [InlineData(".copilot-alt")]
+    [InlineData(@"..\copilot")]
+    [InlineData("copilot")]
+    [InlineData("C:")]
+    [InlineData("C:copilot")]
+    [InlineData(@"\Tools\Copilot")]
+    [InlineData(@"~\.copilot")]
+    [InlineData(@"%USERPROFILE%\.copilot-alt")]
+    [InlineData(@"""D:\Tools")]
+    [InlineData(@"D:\Tools""")]
+    [InlineData(@"D:\Too""ls")]
+    [InlineData(@"D:\<folder>")]
+    [InlineData(@"D:\Tools|Copilot")]
+    [InlineData("D:\\Tools\nCopilot")]
+    [InlineData(@"""""D:\Tools""""")]
+    [InlineData(@"""""")]
+    [InlineData(@"\\")]
+    [InlineData("//")]
+    public void ACopilotHomeThatIsNotAFullPathIsShownAsTheVariableAndNoOtherClientChanges(string copilotHome)
+    {
+        const string variable = @"%COPILOT_HOME%\mcp-config.json";
+
+        Assert.Equal(variable, McpClientConfigurations.ConfigurationFile(McpClientFormat.GitHubCopilot, copilotHome));
+        Assert.Equal(variable, McpClientConfigurations.ConfigurationFile(McpClientFormat.VisualStudioCode, copilotHome));
         Assert.Equal(@"%APPDATA%\Claude\claude_desktop_config.json",
             McpClientConfigurations.ConfigurationFile(McpClientFormat.ClaudeDesktop, copilotHome));
     }
