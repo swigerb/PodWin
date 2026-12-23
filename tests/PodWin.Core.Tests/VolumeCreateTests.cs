@@ -314,8 +314,10 @@ public sealed class VolumeCreateTests
         var brokenResult = await new VolumeMutationService(broken).CreateAsync(
             plan, new(session, request), capable, CancellationToken.None);
 
-        Assert.Equal(ResourceCreateStatus.Failed, otherResult.Status);
-        Assert.Equal(ResourceCreateStatus.Failed, brokenResult.Status);
+        Assert.Equal(ResourceCreateStatus.NotAttempted, otherResult.Status);
+        Assert.Equal(ResourceCreateStatus.NotAttempted, brokenResult.Status);
+        Assert.False(otherResult.WasCanceled);
+        Assert.False(brokenResult.WasCanceled);
         Assert.DoesNotContain("private", brokenResult.Message, StringComparison.Ordinal);
         Assert.Equal(["read"], other.Events);
         Assert.Equal(["read"], broken.Events);

@@ -140,11 +140,11 @@ public sealed class NetworkMutationService(INetworkMutationPort port)
         }
         catch (Exception)
         {
-            return new(ResourceCreateStatus.Failed, false, "Fresh network inventory could not be verified.");
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh network inventory could not be verified; nothing ran.");
         }
 
         if (fresh.Session != plan.Session)
-            return new(ResourceCreateStatus.Failed, false, "The exact session changed; network creation was stopped.");
+            return new(ResourceCreateStatus.NotAttempted, false, "The exact session changed; network creation was stopped.");
 
         NetworkCreatePlan current;
         try
@@ -153,13 +153,13 @@ public sealed class NetworkMutationService(INetworkMutationPort port)
         }
         catch (Exception)
         {
-            return new(ResourceCreateStatus.Failed, false, "Fresh network inventory could not be verified.");
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh network inventory could not be verified; nothing ran.");
         }
 
         if (!current.IsExecutable)
             return current.Errors.Any(error => error.Code == ResourceCreateErrorCode.NameExists)
                 ? new(ResourceCreateStatus.AlreadyExists, false, "The network name exists now; creation was stopped.")
-                : new(ResourceCreateStatus.Failed, false, "Fresh network inventory blocked creation.");
+                : new(ResourceCreateStatus.NotAttempted, false, "Fresh network inventory blocked creation.");
         if (cancellationToken.IsCancellationRequested)
             return new(ResourceCreateStatus.NotAttempted, true, "Network creation was canceled before dispatch.");
 

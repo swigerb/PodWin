@@ -486,6 +486,24 @@ public sealed class VolumeCreateViewModelTests
     }
 
     [Fact]
+    public async Task ACreateThatEndedBeforeItsCommandSaysNothingRanAndNeverBlamesWslc()
+    {
+        var model = ReadyModel("alpha");
+
+        var created = await RunOperationAsync(model, () => model.CreateAsync(
+            new("beta"),
+            (_, _) => Task.FromResult(true),
+            (_, _, _) => Task.FromResult(new ResourceCreateExecutionResult(ResourceCreateStatus.NotAttempted, false, "")),
+            _ => Task.FromResult(Inventory("alpha")),
+            capable, default));
+
+        Assert.False(created);
+        Assert.Equal("Volume not created", model.Outcome.Title);
+        Assert.Equal("Nothing was changed.", model.Outcome.Message);
+        Assert.DoesNotContain("WSLc reported", model.Outcome.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnExecutorThatThrowsLeavesTheResultUnknownAfterTheListIsRead()
     {
         var model = ReadyModel("alpha");

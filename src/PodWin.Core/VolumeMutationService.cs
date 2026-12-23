@@ -187,11 +187,11 @@ public sealed class VolumeMutationService
         }
         catch (Exception)
         {
-            return new(ResourceCreateStatus.Failed, false, "Fresh volume inventory could not be verified.");
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory could not be verified; nothing ran.");
         }
 
         if (fresh.Session != plan.Session)
-            return new(ResourceCreateStatus.Failed, false, "The exact session changed; volume creation was stopped.");
+            return new(ResourceCreateStatus.NotAttempted, false, "The exact session changed; volume creation was stopped.");
 
         VolumeCreatePlan current;
         try
@@ -200,14 +200,14 @@ public sealed class VolumeMutationService
         }
         catch (Exception)
         {
-            return new(ResourceCreateStatus.Failed, false, "Fresh volume inventory could not be verified.");
+            return new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory could not be verified; nothing ran.");
         }
 
         if (!current.IsExecutable)
             return current.Errors.Any(error => error.Code is ResourceCreateErrorCode.NameExists or
                     ResourceCreateErrorCode.NameExistsDifferingCase)
                 ? new(ResourceCreateStatus.AlreadyExists, false, "The volume name exists now; creation was stopped.")
-                : new(ResourceCreateStatus.Failed, false, "Fresh volume inventory blocked creation.");
+                : new(ResourceCreateStatus.NotAttempted, false, "Fresh volume inventory blocked creation.");
         if (cancellationToken.IsCancellationRequested)
             return new(ResourceCreateStatus.NotAttempted, true, "Volume creation was canceled before dispatch.");
 

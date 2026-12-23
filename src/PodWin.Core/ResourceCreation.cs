@@ -134,3 +134,7 @@ internal static class ResourceCreateOutcome
 
     public static string ToArgument(long value) => value.ToString(CultureInfo.InvariantCulture);
 }
+/// <summary>
+/// What a create did. <c>NotAttempted</c> means that no command ran: the person canceled, or the second check
+/// ended it. <c>Failed</c> means that WSLc ran the command and refused it.
+/// </summary>
