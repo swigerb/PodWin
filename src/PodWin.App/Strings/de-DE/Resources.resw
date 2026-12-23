@@ -4954,7 +4954,7 @@ Ports: {5}</value>
     <value>Treiberoptionen (optional)</value>
   </data>
   <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
-    <value>Eine Option pro Zeile als Schlüssel=Wert, höchstens 10. PodWin übergibt sie unverändert an WSLc.</value>
+    <value>Eine Option pro Zeile als Schlüssel=Wert, höchstens 10. PodWin entfernt die Leerzeichen um jede Zeile, überspringt leere Zeilen und übergibt den Rest unverändert an WSLc.</value>
   </data>
   <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
     <value>Geben Sie einen Netzwerknamen ein.</value>

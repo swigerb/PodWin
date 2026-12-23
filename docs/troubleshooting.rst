@@ -207,8 +207,9 @@ and updating WSLc turns the button on. If a result says **Result unknown**, PodW
 whether it shows the network. It never runs the command again by itself. If you still want the network, check the
 list and create it again. If a result says that the list doesn't show the network yet, choose **Refresh inventory**.
 If a result says **Network not created** and that WSLc reported a failure, WSLc refused the command. PodWin doesn't
-show WSLc's own message, so check the settings, for example whether another network already uses the subnet, and
-try again.
+show WSLc's own message, so check the settings, for example a gateway that is the network address or the broadcast
+address, a subnet that is too small for a gateway and a container, or a subnet that another network already uses,
+and try again.
 
 **Connect container…** and **Disconnect container…** (in the actions menu of a network, and **Disconnect…** in its
 endpoint list) are off in these cases. Unless PodWin is only busy, the menu or the endpoint list shows the reason.

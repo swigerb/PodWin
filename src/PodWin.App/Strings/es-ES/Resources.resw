@@ -4985,7 +4985,7 @@ Puertos: {5}</value>
     <value>Opciones del controlador (opcional)</value>
   </data>
   <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
-    <value>Una opción por línea con el formato clave=valor, como máximo 10. PodWin se las pasa a WSLc tal como están escritas.</value>
+    <value>Una opción por línea con el formato clave=valor, como máximo 10. PodWin quita los espacios alrededor de cada línea, omite las líneas vacías y pasa el resto a WSLc sin cambios.</value>
   </data>
   <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
     <value>Escriba un nombre de red.</value>

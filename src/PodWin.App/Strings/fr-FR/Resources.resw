@@ -4985,7 +4985,7 @@ Ports : {5}</value>
     <value>Options du pilote (facultatives)</value>
   </data>
   <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
-    <value>Une option par ligne au format clé=valeur, 10 au maximum. PodWin les transmet à WSLc telles qu'elles sont écrites.</value>
+    <value>Une option par ligne au format clé=valeur, 10 au maximum. PodWin supprime les espaces autour de chaque ligne, ignore les lignes vides et transmet le reste à WSLc sans modification.</value>
   </data>
   <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
     <value>Saisissez un nom de réseau.</value>

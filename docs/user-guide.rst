@@ -634,9 +634,18 @@ The form asks for:
 The subnet is an IPv4 or IPv6 address with a prefix length, such as ``10.20.0.0/24`` or ``fd00:1::/64``,
 and must name the network itself, with no host bits set. The gateway is an address inside that subnet,
 so it needs a subnet. A subnet that is IPv6 needs **Enable IPv6**. Driver options are one ``key=value`` per
-line, at most 10, and PodWin passes them to WSLc as you wrote them. When you leave the subnet empty, WSLc chooses
+line, at most 10. PodWin removes the white space at the start and end of each line, skips empty lines and passes the rest
+to WSLc unchanged. It trims the subnet and the gateway the same way, and never the name. When you leave the subnet
+empty, WSLc chooses
 one. Each message appears right beside the field it describes and names the line of a driver option. When **Review**
 is off, the reason is also shown next to the buttons.
+
+PodWin checks only what the form shows: the name, the shape of the subnet and of the gateway, that the gateway lies
+inside the subnet, and the shape of each option. PodWin refuses ``bridge``, ``host`` and ``none`` itself, the three names
+that WSLc reserves, so that the form can say so before the review. WSLc, and Docker under it, make the other checks,
+and PodWin doesn't repeat them: a gateway that is the network address or the broadcast address, a subnet that is too
+small for a gateway and a container, a subnet that another network already uses, and what an option means. If one of
+them fails, WSLc refuses the command, and the result says **Network not created** and that WSLc reported a failure.
 
 Choose **Review** to see **Create network {name}?** with the session, the exact name, the driver, the subnet and
 gateway (or **Chosen by WSLc**), **Internal only**, **IPv6** and every driver option. It says what a network that

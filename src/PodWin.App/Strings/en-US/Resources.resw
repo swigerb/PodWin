@@ -1940,7 +1940,7 @@ Metadata:
   <data name="NetworkCreateOptions.Header" xml:space="preserve"><value>Driver options (optional)</value></data>
   <data name="NetworkCreateOptions.PlaceholderText" xml:space="preserve"><value>key=value</value></data>
   <data name="NetworkCreateOptions.AutomationProperties.Name" xml:space="preserve"><value>Driver options (optional)</value></data>
-  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve"><value>One option per line as key=value, at most 10. PodWin passes them to WSLc as written.</value></data>
+  <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve"><value>One option per line as key=value, at most 10. PodWin removes the spaces around each line and skips empty lines, and passes the rest to WSLc unchanged.</value></data>
   <data name="NetworkCreateErrorNameRequired" xml:space="preserve"><value>Enter a network name.</value></data>
   <data name="NetworkCreateErrorNameTooLong" xml:space="preserve"><value>Use at most 255 characters.</value></data>
   <data name="NetworkCreateErrorNameInvalid" xml:space="preserve"><value>Start the name with a letter or digit. Use only the letters a to z and A to Z, digits, underscores (_), periods (.) or hyphens (-).</value></data>

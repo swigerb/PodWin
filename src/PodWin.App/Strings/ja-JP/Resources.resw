@@ -4984,7 +4984,7 @@ ID: {1}
     <value>ドライバー オプション (省略可)</value>
   </data>
   <data name="NetworkCreateOptionsHelp.Text" xml:space="preserve">
-    <value>1 行に 1 つ、キー=値 の形式で、最大 10 個まで指定できます。PodWin は入力されたとおりに WSLc へ渡します。</value>
+    <value>1 行に 1 つ、キー=値 の形式で、最大 10 個まで指定できます。PodWin は各行の前後の空白を取り除き、空の行を無視して、残りをそのまま WSLc へ渡します。</value>
   </data>
   <data name="NetworkCreateErrorNameRequired" xml:space="preserve">
     <value>ネットワーク名を入力してください。</value>
