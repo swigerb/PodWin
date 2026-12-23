@@ -280,6 +280,7 @@ public sealed class MaintenanceWorkflowContractTests
     // Every push compiles and gates the unpackaged Store NativeSmoke build, so a break in the Store-only smoke code
     // fails the push instead of waiting for the manual native-smoke job. The Store job already restored the Store
     // channel and is not the longest job, so the check adds one compile and no second restore or production build.
+    // It runs after the production package's gate proof and upload, so a broken smoke build cannot skip either one.
     [Fact]
     public void StoreJobCompilesAndGatesTheStoreSmokeBuildOnEveryPush()
     {
@@ -290,13 +291,20 @@ public sealed class MaintenanceWorkflowContractTests
         var restore = Assert.Single(steps, step => step.StartsWith("      - name: Restore Store channel\n", StringComparison.Ordinal));
         var package = Assert.Single(steps, step => step.StartsWith("      - name: Build unsigned Store package\n", StringComparison.Ordinal));
         var payload = Assert.Single(steps, step => step.StartsWith("      - name: Gate unsigned Store payload\n", StringComparison.Ordinal));
+        var proof = Assert.Single(steps, step => step.StartsWith("      - name: Prove Store gate rejects payload regressions\n", StringComparison.Ordinal));
+        var upload = Assert.Single(steps, step => step.Contains("actions/upload-artifact@", StringComparison.Ordinal));
         var smoke = Assert.Single(steps, step => step.StartsWith("      - name: Build and gate the Store smoke app\n", StringComparison.Ordinal));
 
-        Assert.True(
-            Array.IndexOf(steps, restore) < Array.IndexOf(steps, package) &&
-            Array.IndexOf(steps, package) < Array.IndexOf(steps, payload) &&
-            Array.IndexOf(steps, payload) < Array.IndexOf(steps, smoke),
-            "The Store smoke build must follow the job's Store restore, package build and payload gate.");
+        // A failed step skips the steps after it. No step of the production package may come after the smoke build.
+        var smokeIndex = Array.IndexOf(steps, smoke);
+        Assert.All(
+            new[] { restore, package, payload, proof, upload },
+            step => Assert.True(
+                Array.IndexOf(steps, step) < smokeIndex,
+                "The Store smoke build must run after every step that builds, gates or uploads the Store package."));
+        Assert.All(
+            steps.Skip(smokeIndex + 1),
+            step => Assert.DoesNotMatch(@"STORE_ROOT|store_staging|store-package", step));
         Assert.DoesNotMatch(@"(?m)^        (?:if|continue-on-error):", smoke);
         Assert.Contains("- architecture: x64", store, StringComparison.Ordinal);
         Assert.Contains("- architecture: arm64", store, StringComparison.Ordinal);
