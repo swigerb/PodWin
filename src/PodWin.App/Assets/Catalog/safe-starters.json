@@ -170,7 +170,7 @@
       "pullReference": "mcr.microsoft.com/azure-storage/azurite:latest",
       "trustBadge": "microsoft-official",
       "publisher": "Microsoft",
-      "summary": "Local emulator for Azure Blob, Queue, and Table Storage.",
+      "summary": "Azure Storage emulator. Uses Microsoft's public development account, so anything on this PC that reaches it can read and change its data.",
       "architectures": ["linux/amd64", "linux/arm64"],
       "launchKind": "service",
       "sandboxFriendly": false,

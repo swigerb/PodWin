@@ -100,6 +100,17 @@ public sealed class ShippedSafeStartersCatalogTests
         Assert.Empty(optional);
     }
 
+    // Azurite always serves Microsoft's public development account. A blank value does not create it and the emulator needs
+    // it, so the summary tells the person what it means before the pull.
+    [Fact]
+    public void TheAzuriteSummaryNamesItsPublicAccountAndWhatThatMeans()
+    {
+        var summary = Shipped().Catalog!.Items.Single(item => item.Id == "azurite").Summary;
+
+        Assert.Contains("public development account", summary, StringComparison.Ordinal);
+        Assert.Contains("read and change its data", summary, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("docker.io/library/golang:1.28rc1-alpine")]
     [InlineData("docker.io/library/python:3.15.0rc1-slim")]
