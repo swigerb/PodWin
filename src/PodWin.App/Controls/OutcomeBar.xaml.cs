@@ -1,9 +1,7 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -26,16 +24,16 @@ public sealed partial class OutcomeBar : UserControl
     private bool wrapsLongWords;
 
     // A result opens while the page around it still changes: panels close, the viewport gets its cap and focus returns.
-    // So the scroll that shows the result is checked again for a moment. It ends at once when the person takes over, by
-    // a key, a click or the wheel, or by a pan or an assistive technology that scrolls, which leave only a view that moved.
-    private static readonly TimeSpan revealWindow = TimeSpan.FromMilliseconds(1500);
+    // So the scroll that shows the result is checked again for a moment, and for as long as the layout still changes on a
+    // PC that lays it out late (RevealWindow). It ends at once when the person takes over, by a key, a click or the wheel,
+    // or by a pan or an assistive technology that scrolls, which leave only a view that moved.
     private static readonly TimeSpan revealInterval = TimeSpan.FromMilliseconds(50);
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object.
     // So the delegates that were added are the ones that are removed.
     private readonly PointerEventHandler revealPointerInput;
     private readonly KeyEventHandler revealKeyInput;
     private DispatcherQueueTimer? revealTimer;
-    private Stopwatch? revealClock;
+    private RevealWindow? revealWindow;
     private ScrollViewer? revealViewer;
     private RevealLook? revealLook;
     private int revealGeneration;
@@ -53,8 +51,9 @@ public sealed partial class OutcomeBar : UserControl
         revealKeyInput = RevealInput;
         InitializeComponent();
         RefreshFocusReturn.Attach(RefreshButton);
-        // InfoBar announces that it opened only if its automation peer already exists.
-        FrameworkElementAutomationPeer.CreatePeerForElement(Bar);
+        // InfoBar announces that it opened only if its automation peer exists. It gets one when it has loaded, so a result
+        // that the bar opens with while its page is built is not read again, and a result that opens later is.
+        InfoBarVoice.Prepare(Bar);
         Bar.Loaded += (_, _) => WrapLongWords();
         // A bar that left the tree has nothing left to check while it is away, but it keeps what it owes. Unloaded can
         // also arrive late, after the bar was loaded again, so it counts only while the bar is out of the tree.
@@ -63,8 +62,9 @@ public sealed partial class OutcomeBar : UserControl
             if (!IsLoaded)
                 StopReveal();
         };
-        // Back in the tree, the bar shows a result that it owes. Loaded may not come before the window is gone either.
-        Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);
+        // Back in the tree, the bar tells its page that it can be measured and shows a result that it owes. Loaded may not
+        // come before the window is gone either.
+        Loaded += (_, _) => AppShutdown.Run(this, Resume);
     }
 
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
@@ -127,10 +127,17 @@ public sealed partial class OutcomeBar : UserControl
     public bool ShowsTitle { get; set; } = true;
 
     /// <summary>
-    /// The toolbar whose last line holds the buttons that made the result. They are shown with the result when both
-    /// fit in the scroll viewer. When they don't, the result comes first.
+    /// The toolbar that holds the buttons that made the result (<see cref="RevealButtons"/>). They are shown with the
+    /// result when both fit in the scroll viewer. When they don't, the result comes first.
     /// </summary>
     public WrapRow? RevealWith { get; set; }
+
+    /// <summary>
+    /// The buttons of <see cref="RevealWith"/> that start the operations whose results this bar shows. The toolbar wraps
+    /// with its width, so the line that holds them is not always its last one: the result is shown with the first line
+    /// that holds one of them. Where none of them is shown, the last line stands for them.
+    /// </summary>
+    public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
@@ -241,7 +248,7 @@ public sealed partial class OutcomeBar : UserControl
         if (!IsLoaded)
             return;
         var generation = revealGeneration;
-        revealClock = Stopwatch.StartNew();
+        revealWindow = new();
         revealTimer = DispatcherQueue.CreateTimer();
         revealTimer.Interval = revealInterval;
         revealTimer.Tick += RevealTimer_Tick;
@@ -263,7 +270,7 @@ public sealed partial class OutcomeBar : UserControl
             timer.Tick -= RevealTimer_Tick;
         }
         revealTimer = null;
-        revealClock = null;
+        revealWindow = null;
         revealLook = null;
         UnwatchInput();
     }
@@ -275,8 +282,18 @@ public sealed partial class OutcomeBar : UserControl
         pendingReveal.Pay();
     }
 
-    // The bar is back in the window. A result that came while it was away, and one whose window it left before the window
-    // ran out, was never shown whole. One that was shown, or that the person took over, is not shown again.
+    // The bar is back in the window. A page that comes back lays itself out before its bar has loaded, and a bar that has
+    // not loaded answers no measure, so the page measured no result and took back the room that it had given it. The page
+    // measures again now, before the reveal looks at the viewport.
+    private void Resume()
+    {
+        if (shown is not null)
+            RaiseResultChanged();
+        ResumeReveal();
+    }
+
+    // A result that came while the bar was away, and one whose window it left before the window ran out, was never shown
+    // whole. One that was shown, or that the person took over, is not shown again.
     private void ResumeReveal()
     {
         if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))
@@ -285,12 +302,13 @@ public sealed partial class OutcomeBar : UserControl
 
     // A tick of the window that is closing ends the reveal and touches nothing: Unloaded may not come before the window
     // is gone. A tick of a bar that is out of the tree still ends the window on time, but pays nothing: only a window
-    // that ran out with the bar on screen showed the result.
+    // that ran out with the bar on screen showed the result. Each tick looks first, so that a PC that was busy for longer
+    // than the minimum still gets its last look at what the layout became before the window is asked.
     private void RevealTimer_Tick(DispatcherQueueTimer sender, object args)
     {
         AppShutdown.Tick(() =>
         {
-            if (revealClock is not { } clock)
+            if (revealWindow is null)
             {
                 StopReveal();
                 return;
@@ -300,16 +318,17 @@ public sealed partial class OutcomeBar : UserControl
                 EndReveal();
                 return;
             }
-            if (clock.Elapsed >= revealWindow)
+            RevealOnce(settleLayout: false);
+            // The look may have ended the reveal: the person took over.
+            if (revealWindow?.IsOver() == true)
             {
                 StopReveal();
                 pendingReveal.WindowRanOut(IsLoaded);
-                return;
             }
-            RevealOnce(settleLayout: false);
         }, StopReveal);
     }
 
+    // Looks at the view and corrects it, and tells the window what the layout looked like.
     private void RevealOnce(bool settleLayout)
     {
         if (!IsLoaded || XamlRoot is null || !Bar.IsOpen || FindViewer() is not { } viewer)
@@ -332,17 +351,20 @@ public sealed partial class OutcomeBar : UserControl
             return;
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
+        var buttons = ButtonsTop(content);
         var offset = ScrollRevealOffset.CalculateWhole(
-            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight,
-            ButtonsTop(content));
+            top, top + Bar.ActualHeight, viewer.VerticalOffset, viewer.ViewportHeight, viewer.ScrollableHeight, buttons);
         if (offset is { } requested)
             viewer.ChangeView(null, requested, null, disableAnimation: true);
         revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);
+        revealWindow?.Saw(
+            new(viewer.ExtentHeight, viewer.ViewportHeight, top, Bar.ActualHeight, buttons), scrolled: offset is not null);
     }
 
     // Where the toolbar line with the buttons that made the result starts, in the content of the viewer.
     private double? ButtonsTop(UIElement content) =>
-        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible, LastLineTop: { } line } toolbar
+        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible } toolbar &&
+        (toolbar.FirstLineTopOf(RevealButtons) ?? toolbar.LastLineTop) is { } line
             ? toolbar.TransformToVisual(content).TransformPoint(new Point(0, line)).Y
             : null;
 
@@ -411,13 +433,8 @@ public sealed partial class OutcomeBar : UserControl
 
     private void Outcome_OpenResultChanged(object? sender, EventArgs e)
     {
-        // A page that isn't on screen stays silent, and so does a window that is closing.
-        if (!AppShutdown.HasBegun && IsLoaded && outcome?.Current is { } current)
-            FrameworkElementAutomationPeer.FromElement(Bar)?.RaiseNotificationEvent(
-                AutomationNotificationKind.ActionCompleted,
-                AutomationNotificationProcessing.ImportantMostRecent,
-                current.Title + Environment.NewLine + current.Message,
-                "PodWinOperationOutcome");
+        if (outcome?.Current is { } current)
+            InfoBarVoice.SayChange(Bar, current.Title, current.Message, InfoBarVoice.OperationOutcome);
     }
 
     // Outcome changes close the bar too. Only the close button is the user's own choice.

@@ -204,6 +204,34 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(pull.IndexOf("'failed pull' -OffersRefresh -Framing $failedPullFraming", failure, StringComparison.Ordinal) < open);
     }
 
+    // A page that comes back lays itself out before its result bar has loaded, so the failed pull that was open when the
+    // person left Images has to be framed as before when Images is shown again, with the same split.
+    [Fact]
+    public void ThePullJourneyChecksTheOpenFailedPullAgainWhenImagesIsShownAgainAfterSettings()
+    {
+        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var pull = FunctionBody(source, "function Assert-ImagePullJourney {");
+        var cancellation = pull.IndexOf("$script:phase = 'owned image pull cancellation'", StringComparison.Ordinal);
+        var settings = pull.IndexOf("Set-DialogAppearance 'Dark'", cancellation, StringComparison.Ordinal);
+        var back = pull.IndexOf("Select-Navigation 'NavigateImages' 'Images navigation for Dark pull consent'", settings, StringComparison.Ordinal);
+        var mode = pull.IndexOf("$framingBack = Get-OutcomeFramingNow $failedPullFraming", back, StringComparison.Ordinal);
+        var framing = pull.IndexOf(
+            "Assert-OutcomeFraming $framingBack 'ImagesOutcome' $operationFailedTitle $failedNotice $afterTheTrip $failedPullFraming $true",
+            mode, StringComparison.Ordinal);
+        var edge = pull.IndexOf("Assert-OutcomeBottomEdgeOnScreen 'ImagesOutcome' $afterTheTrip $failedNotice", framing, StringComparison.Ordinal);
+        var split = pull.IndexOf(
+            "if ($failedPullNeededRoom -and -not (Assert-ImagesSplitGivesTheResultRoom $afterTheTrip))", edge, StringComparison.Ordinal);
+        var dialog = pull.IndexOf("Open-ImagePullDialog 'example.invalid/podwin/cancelable:fixture'", split, StringComparison.Ordinal);
+
+        Assert.True(cancellation > 0 && settings > cancellation && back > settings && mode > back && framing > mode &&
+            edge > framing && split > edge && dialog > split,
+            "the failed pull is framed again, and gets its split again, right after Images is shown again and before anything else");
+        Assert.Contains("$afterTheTrip = 'failed pull (after Settings)'", pull, StringComparison.Ordinal);
+        // Where the harness asks for no framing, the result is checked as it was the first time.
+        Assert.Contains("if ($framingBack -ne 'Legacy') {", pull, StringComparison.Ordinal);
+        Assert.Contains("elseif (-not $PseudoLocale) {", pull, StringComparison.Ordinal);
+    }
+
     // The page reports its split to the smoke build only, and the bar tells the page when a result opens, closes or changes.
     [Fact]
     public void ThePageRecomputesItsSplitWhenAResultOpensClosesOrChangesAndOnlyTheSmokeBuildReportsIt()
@@ -243,5 +271,28 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(page, "#endif"));
         Assert.Contains("NativeSmokeImagesSplit;", page, StringComparison.Ordinal);
         Assert.True(page.IndexOf("NativeSmokeImagesSplit;", StringComparison.Ordinal) > page.IndexOf("#if PODWIN_UI_SMOKE\n    // For the smoke harness", StringComparison.Ordinal));
+    }
+
+    // A page that comes back lays itself out before its result bar has loaded, and a bar that has not loaded can't be
+    // measured. The page then measured no result and took back the room that it had given it, until the next resize. So the
+    // bar that loads with a result tells its page, in the same late work that resumes its reveal and before it.
+    [Fact]
+    public void TheBarTellsItsPageToMeasureItAgainWhenItLoadsWithAResult()
+    {
+        var bar = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        string Method(string signature)
+        {
+            var body = bar[bar.IndexOf(signature, StringComparison.Ordinal)..];
+            return body[..body.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        }
+
+        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, Resume);", bar, StringComparison.Ordinal);
+        Assert.Contains(
+            "if (shown is not null)\n            RaiseResultChanged();\n        ResumeReveal();",
+            Method("    private void Resume()"), StringComparison.Ordinal);
+        // The reason: the bar answers no measure until it has loaded.
+        Assert.StartsWith(
+            "    public ResultSpace? MeasureSpace()\n    {\n        if (!IsLoaded ||",
+            Method("    public ResultSpace? MeasureSpace()"), StringComparison.Ordinal);
     }
 }

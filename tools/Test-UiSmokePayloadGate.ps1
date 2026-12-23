@@ -131,14 +131,16 @@ try {
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups'
     $independentRequiredAdapters = 'CommandRunner', 'SdkSessionOwnerFactory', 'SdkOrdinaryRunNativeSession', 'SdkOrdinaryRunNativeContainer',
         'PrivateSessionStorage', 'JsonSettingsStore', 'VelopackUpdateBackend', 'VerifiedUpdateSource', 'VerifiedUpdateManager', 'VelopackApp',
         'SdkPrerequisiteProbe', 'RuntimePrerequisites', 'WslcService',
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore'
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore',
+        'JsonImageShortListsStore', 'WindowsPolicyRegistry', 'RegistryLookups'
     $adapters = $requiredAdapters
     # WinUiSandboxConsent and WinUiSandboxDispatcher are intentionally compiled into NativeSmoke
     # since aa41975; NativeSmoke wires the real presentation consent dialog.
@@ -302,7 +304,7 @@ function Invoke-CompiledMutation(
         -Expected 'Production adapter found in native smoke: WslcSandboxManager'
     Invoke-CompiledMutation `
         -RelativePath 'src\PodWin.App\PodWin.App.csproj' `
-        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs" />' `
+        -OldText '<Compile Remove="SdkOrdinaryContainerRunner.cs;SdkOrdinaryContainerSettings.cs;SdkOrdinaryContainerObservation.cs" />' `
         -NewText '' `
         -Expected 'Production adapter found in native smoke: SdkOrdinaryRunNativeSession'
     Invoke-CompiledMutation `

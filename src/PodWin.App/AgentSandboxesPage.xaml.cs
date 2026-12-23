@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -24,6 +25,11 @@ public sealed partial class AgentSandboxesPage : Page
     public AgentSandboxesPage()
     {
         InitializeComponent();
+        // InfoBar says that it opened only if its automation peer exists. These two bars open with a result that nothing
+        // else says, and a result that replaces an open one is said through the same shared voice. The peer comes when a bar
+        // has loaded, so the old result that this page shows again when it is visited is not read again.
+        InfoBarVoice.Prepare(AgentSandboxesLastAction);
+        InfoBarVoice.Prepare(RetainedNotice);
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 
@@ -32,11 +38,13 @@ public sealed partial class AgentSandboxesPage : Page
         pages = (ShellPages)e.Parameter;
         ViewModel = pages.AgentSandboxes;
         ViewModel.PropertyChanged += ViewModel_PropertyChanged;
+        ViewModel.OpenResultChanged += LastAction_OpenResultChanged;
         pages.Main.Containers.PropertyChanged += Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.AttachConfirmation(new RetainedStorageConfirmation(this));
             retained.OperationEnded += RetainedStorage_OperationEnded;
+            retained.OpenNoticeChanged += RetainedStorage_OpenNoticeChanged;
         }
         uiSettings.TextScaleFactorChanged += TextScaleFactorChanged;
         Bindings.Update();
@@ -72,6 +80,14 @@ public sealed partial class AgentSandboxesPage : Page
         AutomationProperties.SetItemStatus(
             AgentSandboxesLastAction, ActionSeverity(ViewModel.HasLastActionError).ToString());
 #endif
+
+    private void LastAction_OpenResultChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            AgentSandboxesLastAction, ViewModel.LastActionTitle, ViewModel.LastAction, InfoBarVoice.AgentSandboxesAction);
+
+    private void RetainedStorage_OpenNoticeChanged(object? sender, EventArgs e) =>
+        InfoBarVoice.SayChange(
+            RetainedNotice, "", ViewModel.RetainedStorage!.Notice, InfoBarVoice.RetainedStorageNotice);
 
     private async void RuntimeUnavailableGuide_Click(object sender, RoutedEventArgs e)
     {
@@ -118,11 +134,12 @@ public sealed partial class AgentSandboxesPage : Page
 
     private void CopyClientConfiguration(McpClientFormat format)
     {
+        // Every press is confirmed, also when the result is the same as the last one.
 #if PODWIN_UI_SMOKE
-        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance);
+        LiveText.Say(CopyConfigStatus, ViewModel.CopyClientConfiguration(format, NativeSmokeRuntime.Instance));
         AutomationProperties.SetItemStatus(CopyConfigStatus, NativeSmokeRuntime.Instance.ConfigurationClipboardText);
 #else
-        CopyConfigStatus.Text = ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance);
+        LiveText.Say(CopyConfigStatus, ViewModel.CopyClientConfiguration(format, WindowsClipboardWriter.Instance));
 #endif
         CopyConfigStatus.Visibility = Visibility.Visible;
     }
@@ -279,10 +296,12 @@ public sealed partial class AgentSandboxesPage : Page
         retainedFocus.Cancel();
         uiSettings.TextScaleFactorChanged -= TextScaleFactorChanged;
         ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        ViewModel.OpenResultChanged -= LastAction_OpenResultChanged;
         pages.Main.Containers.PropertyChanged -= Containers_PropertyChanged;
         if (ViewModel.RetainedStorage is { } retained)
         {
             retained.OperationEnded -= RetainedStorage_OperationEnded;
+            retained.OpenNoticeChanged -= RetainedStorage_OpenNoticeChanged;
             retained.AttachConfirmation(null);
         }
         ViewModel.Deactivate();

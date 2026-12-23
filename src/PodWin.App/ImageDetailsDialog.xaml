@@ -60,8 +60,9 @@
         <Grid Grid.Row="2">
         <ScrollViewer x:Name="OverviewSection">
                 <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                    <TextBlock x:Uid="ImageDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                               TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                               AutomationProperties.AutomationId="ImageDetailsOverviewStatus" />
                     <controls:PropertyGridControl
                         AutomationProperties.AutomationId="ImageDetailsOverview"
                         AutomationIdPrefix="ImageDetailsOverview"
@@ -71,8 +72,9 @@
         </ScrollViewer>
         <ScrollViewer x:Name="ConfigurationSection" Visibility="Collapsed">
                 <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
-                    <TextBlock x:Uid="ImageDetailsStatus" Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                               TextWrapping="Wrap" controls:LiveText.Announces="Polite"
+                               AutomationProperties.AutomationId="ImageDetailsConfigurationStatus" />
                     <controls:PropertyGridControl
                         AutomationProperties.AutomationId="ImageDetailsConfiguration"
                         AutomationIdPrefix="ImageDetailsConfiguration"
@@ -85,7 +87,7 @@
             <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                 <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="ImageDetailsEnvironmentStatus"
-                           AutomationProperties.LiveSetting="Polite" />
+                           controls:LiveText.Announces="Polite" />
                 <TextBlock x:Uid="ImageDetailsEnvironmentNotice"
                            Text="{x:Bind ViewModel.EnvironmentNotice, Mode=OneWay}"
                            Style="{StaticResource PodWinDescriptionStyle}" />
@@ -143,8 +145,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="{x:Bind ViewModel.LayerCountText, Mode=OneWay}"
-                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.LayerCountText, Mode=OneWay}" />
                 <ListView Grid.Row="1" x:Uid="ImageDetailsLayerList" ItemsSource="{x:Bind ViewModel.LayerRows, Mode=OneWay}"
                           AutomationProperties.AutomationId="ImageDetailsLayerList">
                     <ListView.ItemsPanel>
@@ -193,8 +194,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="{x:Bind ViewModel.UsedByStatus, Mode=OneWay}" TextWrapping="Wrap"
-                           AutomationProperties.LiveSetting="Polite" />
+                <TextBlock Text="{x:Bind ViewModel.UsedByStatus, Mode=OneWay}" TextWrapping="Wrap" />
                 <ListView Grid.Row="1" x:Uid="ImageDetailsUsedByList" ItemsSource="{x:Bind ViewModel.UsedByItems, Mode=OneWay}"
                           AutomationProperties.AutomationId="ImageDetailsUsedByList">
                     <ListView.ItemsPanel>

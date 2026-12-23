@@ -133,3 +133,19 @@ function Get-CloseAfterResultText($ElapsedMilliseconds, [bool] $Clean) {
     }
     "NOTE: PodWin was closed $ms ms after the last result appeared, after its reveal ended, so this run doesn't test a close during the reveal."
 }
+
+# A status line that screen readers hear waits 400 ms after its text changes before it says it, and it has a timer and queued
+# callbacks of its own for that time. A close in that time is the worst moment for them, as it is for the reveal of a result.
+# Every run that marked a status line says how long after the last change of one it closed, and a clean one says whether that
+# was inside the wait.
+function Get-CloseAfterStatusLineText($ElapsedMilliseconds, [bool] $Clean) {
+    if ($null -eq $ElapsedMilliseconds) { return '' }
+    $ms = [long] $ElapsedMilliseconds
+    if (-not $Clean) {
+        return "MEASURED: the close was requested $ms ms after a status line last changed (its wait is 400 ms)."
+    }
+    if ($ms -lt 400) {
+        return "PASS: PodWin exited cleanly although it was closed $ms ms after a status line changed, while that line still waited to be read."
+    }
+    "NOTE: PodWin was closed $ms ms after the last status line changed, after its wait ended, so this run doesn't test a close during the wait."
+}

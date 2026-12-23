@@ -90,8 +90,8 @@ public sealed class ImagesResultFitTests
     // ---- The text model
 
     // Segoe UI Variable Text advance widths in em for the common letters. Accented letters take their base letter's
-    // width, and Japanese characters are one em wide.
-    private static double Advance(char c)
+    // width, and Japanese characters are one em wide. The Pull image dialog's tests use this model too.
+    internal static double Advance(char c)
     {
         if (c == ' ')
             return 0.27;
@@ -113,11 +113,11 @@ public sealed class ImagesResultFitTests
         };
     }
 
-    private static double Width(string text, double fontSize) => text.Sum(Advance) * fontSize;
+    internal static double Width(string text, double fontSize) => text.Sum(Advance) * fontSize;
 
     // Greedy wrapping between words, and between Japanese characters. A word that is wider than a line wraps anywhere,
     // as the bar lets it.
-    private static int Lines(string text, double fontSize, double width)
+    internal static int Lines(string text, double fontSize, double width)
     {
         var lines = 1;
         var used = 0.0;

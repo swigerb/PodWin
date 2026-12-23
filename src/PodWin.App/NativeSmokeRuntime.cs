@@ -1225,8 +1225,79 @@ internal sealed partial class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(smokeClientVersion, smokeClientVersion, WslcSdk.PackageVersion, 26300,
+        new(containerRunMode ? RunSmokeWslcVersion : smokeClientVersion,
+            containerRunMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
+
+    // The Run form's reads of this PC, as fakes. The folder checker, the picker and the ports never touch the disk or the
+    // network, and the presets stay in memory.
+    internal const string RunSmokeWslcVersion = "3.1.1";
+    internal const string RunSmokeFolder = @"C:\SmokeData";
+    internal const string RunSmokeMissingFolder = @"C:\SmokeMissing";
+    internal const string RunSmokeLinkFolder = @"C:\SmokeLink";
+    // A short name that Windows says is C:\SmokeData, and a folder that Windows can't place at all.
+    internal const string RunSmokeAliasFolder = @"C:\SMOKED~1";
+    internal const string RunSmokeUnplacedFolder = @"C:\SmokeUnplaced";
+    internal const int RunSmokePortInUse = 8090;
+    // A port that Windows doesn't let PodWin use, like the ranges that Hyper-V reserves: a bind is refused.
+    internal const int RunSmokePortReserved = 8091;
+
+    internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
+
+    internal IHostPortReader RunPortReader { get; } = new SmokeRunPortReader();
+
+    internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker();
+
+    internal static IRunPresetStore CreateRunPresetStore() => new SmokeRunPresetStore();
+
+    private sealed class SmokeRunFolderChecker : IRunFolderChecker
+    {
+        public RunFolderCheck Check(string path) => path switch
+        {
+            RunSmokeFolder => RunFolderCheck.Shareable(path),
+            RunSmokeAliasFolder => RunFolderCheck.Shareable(RunSmokeFolder),
+            RunSmokeMissingFolder => RunFolderCheck.Refused(RunFolderProblem.Missing),
+            RunSmokeLinkFolder => RunFolderCheck.Refused(RunFolderProblem.Link),
+            RunSmokeUnplacedFolder => RunFolderCheck.Refused(RunFolderProblem.RealPathUnknown),
+            @"C:\" => RunFolderCheck.Refused(RunFolderProblem.DriveRoot),
+            _ when path.StartsWith(@"\\", StringComparison.Ordinal) => RunFolderCheck.Refused(RunFolderProblem.NotLocal),
+            _ => RunFolderCheck.Refused(RunFolderProblem.Invalid)
+        };
+    }
+
+    private sealed class SmokeRunPortReader : IHostPortReader
+    {
+        public HostPortSnapshot Read() =>
+            new([RunSmokePortInUse], port => port == RunSmokePortReserved ? HostPortState.Reserved : HostPortState.Free);
+    }
+
+    private sealed class SmokeRunFolderPicker : IRunFolderPicker
+    {
+        public Task<string?> PickAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(RunSmokeFolder);
+    }
+
+    // Like the file, it leaves a hidden value out of a preset that did not ask for it.
+    private sealed class SmokeRunPresetStore : IRunPresetStore
+    {
+        private System.Collections.Immutable.ImmutableArray<RunPreset> presets = [];
+
+        public Task<RunPresetLoadResult> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(new RunPresetLoadResult(presets));
+
+        public Task SaveAsync(System.Collections.Immutable.ImmutableArray<RunPreset> next, CancellationToken cancellationToken)
+        {
+            presets = [.. next.Select(preset => preset with
+            {
+                Values = preset.Values with
+                {
+                    Environment = [.. preset.Values.Environment.Select(variable =>
+                        variable.Hidden && !preset.IncludesHiddenValues ? variable with { Value = null } : variable)]
+                }
+            })];
+            return Task.CompletedTask;
+        }
+
+        public Task StartNewAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 
     internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>
         ContainerRunCapabilityContext(channel);
@@ -1235,7 +1306,7 @@ internal sealed partial class NativeSmokeRuntime(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
             plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
-            runTimeProvider, cancellationToken);
+            runTimeProvider, cancellationToken, RunFolderChecker, RunPortReader);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
     {
@@ -1257,12 +1328,19 @@ internal sealed partial class NativeSmokeRuntime(
             }.ToJsonString())));
     }
 
+    // The Volumes list reads every container in one call, and the fixed endpoint container is one of them.
     private string RunContainerInspect(IEnumerable<string> ids)
     {
         var array = new JsonArray();
         lock (gate)
             foreach (var id in ids)
             {
+                if (id == OwnedNetworkEndpointContainerId)
+                {
+                    array.Add(JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone());
+                    continue;
+                }
+
                 var row = runRows[id];
                 var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
                 node["Id"] = id;
@@ -1369,7 +1447,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
             ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
-                ids.All(id => { lock (gate) return runRows.ContainsKey(id); }) =>
+                ids.All(id => { lock (gate) return id == OwnedNetworkEndpointContainerId || runRows.ContainsKey(id); }) =>
                 ("owned:container-inspect", RunContainerInspect(ids)),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", containerRunMode ? RunImageList()
@@ -1434,6 +1512,10 @@ internal sealed partial class NativeSmokeRuntime(
     }
 
     internal void RecordDetailsClosed() => Record("details:closed");
+
+    // A lookup that the Pull image dialog asked of a registry fake, so the harness can prove that nothing asked before the
+    // person allowed it. The fakes build the whole entry.
+    internal void RecordLookup(string entry) => Record(entry);
 
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
     internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)

@@ -645,7 +645,7 @@ public sealed class NetworksViewModelTests
             (string?)e.Attribute(xaml + "Uid") == "NetworksOpenSessionControls");
         Assert.False(string.IsNullOrWhiteSpace(resources["NetworksOpenSessionControls.Content"]));
         Assert.False(string.IsNullOrWhiteSpace(resources["NetworksOpenSessionControls.AutomationProperties.Name"]));
-        Assert.Contains(page.Descendants(), e => (string?)e.Attribute("AutomationProperties.LiveSetting") == "Polite");
+        Assert.Contains(page.Descendants(), e => LiveRegionSource.Announces(e) == "Polite");
         Assert.Contains("running PodWin session", resources["NetworksOwnerRequired"]);
     }
 

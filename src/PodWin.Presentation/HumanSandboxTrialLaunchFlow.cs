@@ -94,6 +94,13 @@ public static class HumanSandboxTrialLaunchFlow
         _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, null)
     };
 
+    /// <summary>
+    /// The result dialog showed the trial status, and people who listen heard it there. The status line on the page
+    /// shows the same text afterwards, so it must not say it again. Any other outcome has only the line to say it.
+    /// </summary>
+    internal static bool DialogGaveTheStatus(HumanSandboxTrialLaunchOutcome outcome) =>
+        outcome == HumanSandboxTrialLaunchOutcome.Presented;
+
     internal static async Task<HumanSandboxTrialLaunchOutcome> RunAndShowResultAsync(
         HumanSandboxTrialViewModel trial,
         string reference,

@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.Windows.AppLifecycle;
+using PodWin.Core;
 using PodWin.Presentation;
 
 #if PODWIN_DIRECT && PODWIN_STORE
@@ -109,6 +110,8 @@ internal static class Program
                 return;
             }
             var services = AppServices.Create(diagnostics, storagePaths);
+            // Only one PodWin of this channel runs, so a file of the command line route that is still here is a leftover.
+            services.GetService<IRunEnvironmentFileStore>()?.DeleteLeftovers();
             serviceLifetime = services.GetRequiredService<AppServiceLifetime>();
             Application.Start(initialization =>
             {

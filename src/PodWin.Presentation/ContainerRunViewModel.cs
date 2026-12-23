@@ -1,4 +1,6 @@
 using System.Collections.Immutable;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
 
@@ -6,12 +8,29 @@ namespace PodWin.Presentation;
 
 public sealed partial class ContainerRunViewModel : ObservableObject
 {
+    /// <summary>The ports below the first one. The first port has its own fields at the top of the form.</summary>
+    public const int MaximumMorePorts = OrdinaryContainerRunPlan.MaximumPorts - 1;
+
+    private static readonly HashSet<string> rowInputs = new(StringComparer.Ordinal)
+    {
+        nameof(RunPortRow.HostPort), nameof(RunPortRow.ContainerPort),
+        nameof(RunEnvironmentRow.Name), nameof(RunEnvironmentRow.Value), nameof(RunEnvironmentRow.IsHidden),
+        nameof(RunEnvironmentRow.LicenseAccepted),
+        nameof(RunMountRow.Source), nameof(RunMountRow.ContainerPath), nameof(RunMountRow.ReadOnly)
+    };
+
     private readonly IUiStrings strings;
     private readonly RuntimeCapabilityContext capabilities;
+    private readonly RunFormServices services;
+    private readonly CachedFolderChecker? folders;
+    private HostPortSnapshot inUsePorts = HostPortSnapshot.Unknown;
     private OrdinaryContainerRunValidation validation = null!;
     private bool nameEdited;
     private bool hostPortEdited;
     private bool containerPortEdited;
+    private bool workingDirectoryEdited;
+    private bool suspended;
+    private readonly bool[] groupHadMessage = new bool[4];
 
     public ContainerRunViewModel(
         IUiStrings strings,
@@ -19,7 +38,8 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         RuntimeSession target,
         RuntimeCapabilityContext capabilities,
         bool isAvailable = true,
-        string unavailableReason = "")
+        string unavailableReason = "",
+        RunFormServices? services = null)
     {
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(image);
@@ -28,10 +48,13 @@ public sealed partial class ContainerRunViewModel : ObservableObject
 
         this.strings = strings;
         this.capabilities = capabilities;
+        this.services = services ?? RunFormServices.None;
+        folders = this.services.Folders is { } checker ? new(checker) : null;
         Image = image;
         Target = target;
         IsAvailable = isAvailable;
         UnavailableReason = unavailableReason;
+        ReadPorts();
         Revalidate();
     }
 
@@ -50,13 +73,29 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     public partial string ArgumentsText { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAddPort), nameof(MorePortsNote), nameof(PortsNote))]
     public partial bool PublishPort { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HostPortValue))]
     public partial int? HostPort { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ContainerPortValue))]
     public partial int? ContainerPort { get; set; }
+
+    // A NumberBox gives and takes a double, and an empty box is NaN.
+    public double HostPortValue
+    {
+        get => HostPort ?? double.NaN;
+        set => HostPort = RunPortInput.FromNumberBox(value);
+    }
+
+    public double ContainerPortValue
+    {
+        get => ContainerPort ?? double.NaN;
+        set => ContainerPort = RunPortInput.FromNumberBox(value);
+    }
 
     public OrdinaryContainerRunValidation Validation => validation;
     public OrdinaryContainerRunPlan? Plan => validation.Plan;
@@ -89,27 +128,48 @@ public sealed partial class ContainerRunViewModel : ObservableObject
 
     partial void OnNameChanged(string value)
     {
+        if (suspended)
+            return;
         nameEdited = true;
         Revalidate();
     }
 
-    partial void OnArgumentsTextChanged(string value) => Revalidate();
+    partial void OnArgumentsTextChanged(string value)
+    {
+        if (!suspended)
+            Revalidate();
+    }
 
     partial void OnPublishPortChanged(bool value)
     {
+        if (suspended)
+            return;
         hostPortEdited = containerPortEdited = false;
         Revalidate();
     }
 
     partial void OnHostPortChanged(int? value)
     {
+        if (suspended)
+            return;
         hostPortEdited = true;
+        ReadPorts();
         Revalidate();
     }
 
     partial void OnContainerPortChanged(int? value)
     {
+        if (suspended)
+            return;
         containerPortEdited = true;
+        Revalidate();
+    }
+
+    /// <summary>Reads again what changes between two clicks: the ports in use and the state of each folder.</summary>
+    public void RefreshHostFacts()
+    {
+        folders?.Clear();
+        ReadPorts();
         Revalidate();
     }
 
@@ -195,45 +255,169 @@ public sealed partial class ContainerRunViewModel : ObservableObject
         return arguments.ToImmutable();
     }
 
+    private void ReadPorts() => inUsePorts = services.Ports?.Read() ?? HostPortSnapshot.Unknown;
+
+    private OrdinaryRunHostFacts Host() => new()
+    {
+        Ports = inUsePorts,
+        Volumes = new(services.CurrentVolumeNames?.Invoke()),
+        Folders = folders
+    };
+
+    private ContainerRunConfiguration BuildConfiguration() => new()
+    {
+        Image = ImageReference,
+        Name = Name,
+        Command = ParseArguments(ArgumentsText),
+        Ports = PublishPort
+            ? [Mapping(HostPort, ContainerPort), .. MorePorts.Select(row => Mapping(row.HostPort, row.ContainerPort))]
+            : [],
+        WorkingDirectory = WorkingDirectory.Length == 0 ? null : WorkingDirectory,
+        Environment = [.. EnvironmentValues.Select(row => new ContainerEnvironmentVariable
+        {
+            Name = row.Name,
+            Value = row.Value,
+            Hidden = row.IsHidden,
+            Required = row.Required,
+            License = row.License?.Name,
+            LicenseAccepted = row.LicenseAccepted
+        })],
+        Mounts = [.. Mounts.Select(row => new ContainerMount
+        {
+            Kind = row.IsFolder ? ContainerMountKind.Bind : ContainerMountKind.NamedVolume,
+            Source = row.Source,
+            Target = row.ContainerPath,
+            ReadOnly = row.ReadOnly
+        })],
+        RestartPolicy = Restart == OrdinaryRestartPolicy.No ? null : OrdinaryRestartPolicyNames.ToName(Restart)
+    };
+
+    private static ContainerPortMapping Mapping(int? hostPort, int? containerPort) => new()
+    {
+        HostAddress = "127.0.0.1",
+        HostPort = hostPort,
+        ContainerPort = containerPort ?? 0,
+        Protocol = ContainerPortProtocol.Tcp
+    };
+
     private void Revalidate()
     {
-        ContainerPortMapping[] ports = PublishPort
-            ? [
-                new()
-                {
-                    HostAddress = "127.0.0.1",
-                    HostPort = HostPort,
-                    ContainerPort = ContainerPort ?? 0,
-                    Protocol = ContainerPortProtocol.Tcp
-                }
-            ]
-            : [];
-        var command = ParseArguments(ArgumentsText);
-        var configuration = new ContainerRunConfiguration
-        {
-            Image = ImageReference,
-            Name = Name,
-            Command = command,
-            Ports = ports
-        };
-
-        validation = OrdinaryContainerRunPolicy.Validate(
-            configuration, Image, Target, capabilities);
+        validation = OrdinaryContainerRunPolicy.Validate(BuildConfiguration(), Image, Target, capabilities, Host());
         ConfirmedPlan = null;
         OnPropertyChanged(nameof(Validation));
         OnPropertyChanged(nameof(Plan));
         OnPropertyChanged(nameof(Errors));
-        var messages = RunFieldErrorText.ByField(strings, validation.Errors);
+        var messages = RunFieldErrorText.ByField(strings, validation.Errors.Select(RunFieldPath.PortToForm));
         ReviewHint = IsAvailable ? messages.First : UnavailableReason;
-        Messages = messages with
-        {
-            Name = nameEdited ? messages.Name : "",
-            HostPort = hostPortEdited ? messages.HostPort : "",
-            ContainerPort = containerPortEdited ? messages.ContainerPort : ""
-        };
+        Messages = Gate(messages);
+        ShowRowMessages();
+        OpenGroupsWithNewMessages();
+        UpdateVolumeChoices();
+        OnPropertyChanged(nameof(PortsNote));
         OnPropertyChanged(nameof(IsRunEnabled));
         OnPropertyChanged(nameof(ReviewContent));
         OnPropertyChanged(nameof(ConfirmedPlan));
         OnPropertyChanged(nameof(IsReviewConfirmed));
+    }
+
+    // An untouched field has no message of its own. The Review hint already says what is missing.
+    private RunFormMessages Gate(RunFormMessages messages) => messages with
+    {
+        Name = nameEdited ? messages.Name : "",
+        HostPort = hostPortEdited ? messages.HostPort : "",
+        ContainerPort = containerPortEdited ? messages.ContainerPort : "",
+        WorkingDirectory = workingDirectoryEdited ? messages.WorkingDirectory : "",
+        Rows = [.. messages.Rows.Where(IsTouched)]
+    };
+
+    private bool IsTouched(RunRowMessage message)
+    {
+        switch (message.Group)
+        {
+            case RunFormGroups.MorePorts when message.Index < MorePorts.Count:
+                var port = MorePorts[message.Index];
+                return message.Part == RunRowParts.ContainerPort ? port.ContainerPortEdited : port.HostPortEdited;
+            case RunFormGroups.Environment when message.Index < EnvironmentValues.Count:
+                var variable = EnvironmentValues[message.Index];
+                return message.Part switch
+                {
+                    RunRowParts.Value => variable.ValueEdited,
+                    RunRowParts.License => variable.LicenseEdited,
+                    _ => variable.NameEdited
+                };
+            case RunFormGroups.Mounts when message.Index < Mounts.Count:
+                var mount = Mounts[message.Index];
+                return message.Part == RunRowParts.Target ? mount.TargetEdited : mount.SourceEdited;
+            default:
+                return false;
+        }
+    }
+
+    private void ShowRowMessages()
+    {
+        foreach (var (row, index) in MorePorts.Select((row, index) => (row, index)))
+        {
+            row.HostPortMessage = Messages.RowText(RunFormGroups.MorePorts, index, RunRowParts.HostPort);
+            row.ContainerPortMessage = Messages.RowText(RunFormGroups.MorePorts, index, RunRowParts.ContainerPort);
+        }
+
+        foreach (var (row, index) in EnvironmentValues.Select((row, index) => (row, index)))
+        {
+            row.NameMessage = Messages.RowText(RunFormGroups.Environment, index, RunRowParts.Name);
+            row.ValueMessage = Messages.RowText(RunFormGroups.Environment, index, RunRowParts.Value);
+            row.LicenseMessage = Messages.RowText(RunFormGroups.Environment, index, RunRowParts.License);
+        }
+
+        foreach (var (row, index) in Mounts.Select((row, index) => (row, index)))
+        {
+            row.SourceMessage = Messages.RowText(RunFormGroups.Mounts, index, RunRowParts.Source);
+            row.TargetMessage = Messages.RowText(RunFormGroups.Mounts, index, RunRowParts.Target);
+        }
+    }
+
+    // A group opens by itself when a message appears in it, and then stays as the person leaves it.
+    private void OpenGroupsWithNewMessages()
+    {
+        var has = new[]
+        {
+            Messages.Rows.Any(row => row.Group == RunFormGroups.MorePorts),
+            Messages.Rows.Any(row => row.Group == RunFormGroups.Environment),
+            Messages.Rows.Any(row => row.Group == RunFormGroups.Mounts),
+            Messages.WorkingDirectory.Length > 0 || Messages.Restart.Length > 0
+        };
+        if (has[0] && !groupHadMessage[0])
+            IsMorePortsExpanded = true;
+        if (has[1] && !groupHadMessage[1])
+            IsEnvironmentExpanded = true;
+        if (has[2] && !groupHadMessage[2])
+            IsMountsExpanded = true;
+        if (has[3] && !groupHadMessage[3])
+            IsAdvancedExpanded = true;
+        has.CopyTo(groupHadMessage, 0);
+    }
+
+    // Folder checks read the disk, so a result is kept until the form asks again.
+    private sealed class CachedFolderChecker(IRunFolderChecker inner) : IRunFolderChecker
+    {
+        private readonly Dictionary<string, RunFolderCheck> results = new(StringComparer.Ordinal);
+
+        public RunFolderCheck Check(string path)
+        {
+            if (!results.TryGetValue(path, out var check))
+                results[path] = check = inner.Check(path);
+            return check;
+        }
+
+        public void Clear() => results.Clear();
+    }
+
+    private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (suspended || e.PropertyName is null || !rowInputs.Contains(e.PropertyName))
+            return;
+
+        if (sender is RunPortRow && e.PropertyName == nameof(RunPortRow.HostPort))
+            ReadPorts();
+        Revalidate();
     }
 }
