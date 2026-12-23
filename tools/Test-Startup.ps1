@@ -1886,11 +1886,7 @@ try {
                         $state = By-Id 'AgentMcpState'
                         Assert-VisibleBounds $state $window.Current.BoundingRectangle "AgentMcpState $mcpTheme"
                         Save-DetailsScreenshot "agentsandboxes-mcp-unavailable-$mcpTheme"
-                        $emptyTitle = By-Id 'AgentSandboxesEmptyStateTitle'
-                        if (-not $emptyTitle -or $emptyTitle.Current.IsOffscreen) {
-                            throw "The $mcpTheme Agent Sandboxes empty-state title is below the fold at 900x640."
-                        }
-                        Assert-VisibleBounds $emptyTitle $window.Current.BoundingRectangle "AgentSandboxesEmptyStateTitle $mcpTheme"
+                        Assert-AgentSandboxesEmptyStateTitleReachable $mcpTheme
                     }
                     Set-DialogAppearance 'Light'
                     (Wait-ForUi { By-Id 'NavigateAgentSandboxes' } 'Agent Sandboxes navigation').
