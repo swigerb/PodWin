@@ -871,17 +871,15 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     // Cancel and a switch that completed say nothing more: Cancel changed nothing, and a success has its own connected
-    // notice. Everything else says what happened, names the connection that really exists now, and what to do next.
+    // notice. Everything else says what happened, names the connection that really exists now, and what to do next. The
+    // person who chose Switch must see why nothing happened, so "Nothing was switched" opens although it is informational.
     private void ReportSwitchResult(SessionSwitchResult result)
     {
         if (SessionSwitchNotices.For(result, connectedSession, strings, SwitchFailureDetail) is { } notice)
         {
             SetNotice(
                 notice.Tone == SessionSwitchNoticeTone.Warning ? InfoBarSeverity.Warning : InfoBarSeverity.Informational,
-                notice.Title, notice.Message);
-            // SetNotice shows only a warning or an error. "Nothing was switched" is informational, and the person who
-            // chose Switch must see why nothing happened, as after a Connect that came while PodWin was busy.
-            Notice.IsOpen = true;
+                notice.Title, notice.Message, alwaysOpen: true);
             // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
             if (notice.OffersConnect)
                 NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
@@ -905,8 +903,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         if (busy)
         {
             SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellBusyTitle"),
-                strings.GetString("ShellBusyMessage"));
-            Notice.IsOpen = true;
+                strings.GetString("ShellBusyMessage"), alwaysOpen: true);
             return;
         }
         if (!HasConnectTarget)
@@ -2412,8 +2409,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.IsOpen = false;
     }
 
+    // alwaysOpen: the person asked for something that changed nothing and must see why, so the notice opens although it is
+    // informational. A notice that is open stays open, and the result that replaces it is said through the bar's peer.
     private void SetNotice(
-        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false)
+        InfoBarSeverity severity, string title, string message, bool discoveryNotice = false,
+        bool alwaysOpen = false)
     {
         noticeIsDiscovery = discoveryNotice;
         noticeIsPullFailure = false;
@@ -2428,7 +2428,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Notice.Severity = severity;
         Notice.Title = title;
         Notice.Message = message;
-        Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+        Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
             discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
         // WinUI says a bar that opens and nothing for a result that replaces an open one, such as a second failed check.
         // That result is said through the bar's peer, as the result banner does.

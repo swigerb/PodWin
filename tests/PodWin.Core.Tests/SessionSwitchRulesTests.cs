@@ -332,27 +332,36 @@ public sealed class SessionSwitchRulesTests
     }
 
     // SetNotice shows a warning or an error and closes everything else. "Nothing was switched" is informational, so
-    // without a line of its own the person who chose Switch saw nothing happen. The report opens the notice, as the
-    // notice of a Connect that came while PodWin was busy does, and only for a switch that has something to say: a
-    // Cancel and a switch that completed return no notice and open nothing.
+    // without a line of its own the person who chose Switch saw nothing happen. The report asks SetNotice to open it, as
+    // the notice of a Connect that came while PodWin was busy does, and only for a switch that has something to say: a
+    // Cancel and a switch that completed return no notice and open nothing. Nothing sets IsOpen after SetNotice: a notice
+    // that was open and was closed first made WinUI say "dismissed" and then "opened". An open notice stays open, and
+    // SetNotice says the result that replaces it through the bar's peer.
     [Fact]
-    public void NothingWasSwitchedIsShownBecauseTheReportOpensTheNoticeThatSetNoticeClosed()
+    public void NothingWasSwitchedOpensTheNoticeThroughSetNoticeSoAnOpenNoticeIsNeverClosedFirst()
     {
         var window = SourceTree.ReadCode(@"src\PodWin.App\MainWindow.xaml.cs");
 
         var set = window[window.IndexOf("private void SetNotice(", StringComparison.Ordinal)..];
-        Assert.Matches(@"Notice\.IsOpen = severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error", set);
+        var opens = set.IndexOf("Notice.IsOpen = alwaysOpen", StringComparison.Ordinal);
+        var says = set.IndexOf("if (wasOpen && Notice.IsOpen)", StringComparison.Ordinal);
+        Assert.Matches(@"var wasOpen = Notice\.IsOpen;", set);
+        Assert.Matches(
+            @"Notice\.IsOpen = alwaysOpen \|\| severity is InfoBarSeverity\.Warning or InfoBarSeverity\.Error", set);
+        Assert.True(opens > set.IndexOf("var wasOpen", StringComparison.Ordinal) && says > opens,
+            "SetNotice remembers whether the notice was open, opens it once, and says a result that replaces an open one.");
+        Assert.Matches(@"if \(wasOpen && Notice\.IsOpen\)\s*Controls\.InfoBarVoice\.SayChange\(", set);
 
         var start = window.IndexOf("private void ReportSwitchResult(", StringComparison.Ordinal);
         var report = window[start..window.IndexOf("\n    private ", start + 1, StringComparison.Ordinal)];
         Assert.Matches(
-            @"is \{ \} notice\)\s*\{\s*SetNotice\([^;]*;\s*Notice\.IsOpen = true;\s*if \(notice\.OffersConnect\)",
-            report);
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(report, @"Notice\.IsOpen = true;"));
+            @"is \{ \} notice\)\s*\{\s*SetNotice\([^;]*alwaysOpen: true\);\s*if \(notice\.OffersConnect\)", report);
+        Assert.DoesNotMatch(@"Notice\.IsOpen\s*=", report);
 
-        // The same line that the busy notice uses to stay on screen after SetNotice closed it.
+        // The busy notice of Connect asks the same way.
         var raw = SourceTree.Read(@"src\PodWin.App\MainWindow.xaml.cs");
-        Assert.Matches(@"GetString\(""ShellBusyMessage""\)\);\s*Notice\.IsOpen = true;", raw);
+        Assert.Matches(@"GetString\(""ShellBusyMessage""\),\s*alwaysOpen: true\);", raw);
+        Assert.DoesNotMatch(@"GetString\(""ShellBusyMessage""\)\);\s*Notice\.IsOpen = true;", raw);
     }
 
     // The review showed these settings, so these run: not the ones that the kept record or the settings say by the time

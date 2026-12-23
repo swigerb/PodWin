@@ -659,7 +659,7 @@ public sealed class ShellAccessibilityTests
         }
 
         Assert.Contains(Squeeze("""
-            Notice.IsOpen = severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
+            Notice.IsOpen = alwaysOpen || severity is InfoBarSeverity.Warning or InfoBarSeverity.Error ||
                 discoveryNotice && viewModel.Discovery.RuntimeAvailability == RuntimeAvailability.UnavailableOnThisPc;
             """), Method("SetNotice"));
         Assert.DoesNotContain("SessionContextToggle", source);
