@@ -1,0 +1,194 @@
+using System.Runtime.Versioning;
+using PodWin.Core.ContainerCopy;
+
+namespace PodWin.Core.Tests;
+
+/// <summary>A folder under the temp folder that a test owns. It is removed with everything in it.</summary>
+internal sealed class CopyTestFolder : IDisposable
+{
+    public CopyTestFolder()
+    {
+        Root = Path.Combine(Path.GetTempPath(), "podwin-copy-tests-" + Guid.NewGuid().ToString("N")[..12]);
+        Directory.CreateDirectory(Root);
+        Target = Path.Combine(Root, "target");
+        Directory.CreateDirectory(Target);
+    }
+
+    public string Root { get; }
+
+    /// <summary>The folder that a copy writes into.</summary>
+    public string Target { get; }
+
+    public string Combine(params string[] parts) => Path.Combine([Root, .. parts]);
+
+    /// <summary>Every file and folder below the path with its size, so that a test can prove that nothing changed.</summary>
+    public static IReadOnlyList<string> Snapshot(string path) =>
+        Directory.EnumerateFileSystemEntries(path, "*", SearchOption.AllDirectories)
+            .OrderBy(entry => entry, StringComparer.Ordinal)
+            .Select(entry => Directory.Exists(entry)
+                ? Path.GetRelativePath(path, entry) + "\\"
+                : Path.GetRelativePath(path, entry) + ":" + new FileInfo(entry).Length + ":" +
+                    File.GetLastWriteTimeUtc(entry).Ticks + ":" + File.ReadAllText(entry))
+            .ToArray();
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Root, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}
+
+/// <summary>Stands in for <c>wslc</c>. It feeds a TAR to the output callback or collects what the input callback writes.</summary>
+internal sealed class FakeCopyProcess : IContainerCopyProcess
+{
+    public List<IReadOnlyList<string>> Calls { get; } = [];
+
+    public Func<Stream> Output { get; set; } = () => new MemoryStream();
+
+    public int ExitCode { get; set; }
+
+    public ContainerCopyProcessFailure Failure { get; set; }
+
+    public bool InputEndsEarly { get; set; }
+
+    /// <summary>What the input callback wrote.</summary>
+    public byte[] Input { get; private set; } = [];
+
+    /// <summary>Runs on the process's thread after the streams are done, for a test that must act in the middle.</summary>
+    public Func<Task>? AfterStreams { get; set; }
+
+    public async Task<ContainerCopyProcessResult> RunAsync(
+        IReadOnlyList<string> arguments, ContainerCopyStreams streams, CancellationToken cancellationToken)
+    {
+        Calls.Add(arguments);
+        if (streams.ReadOutput is { } read)
+        {
+            await using var output = Output();
+            await read(output, cancellationToken);
+        }
+
+        if (streams.WriteInput is { } write)
+        {
+            await using var input = new MemoryStream();
+            await write(input, cancellationToken);
+            Input = input.ToArray();
+        }
+
+        if (AfterStreams is { } after)
+            await after();
+        return new ContainerCopyProcessResult(ExitCode, Failure, InputEndsEarly);
+    }
+}
+
+/// <summary>Delivers some bytes and then waits until the read is canceled, like a container that stops sending.</summary>
+internal sealed class StallingStream(byte[] first, Action? delivered = null) : Stream
+{
+    private int position;
+
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        if (position < first.Length)
+        {
+            var count = Math.Min(buffer.Length, first.Length - position);
+            first.AsMemory(position, count).CopyTo(buffer);
+            position += count;
+            if (position == first.Length)
+                delivered?.Invoke();
+            return count;
+        }
+
+        await Task.Delay(Timeout.Infinite, cancellationToken);
+        return 0;
+    }
+
+    public override void Flush()
+    {
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>A stream that is full after some bytes, the way a disk is.</summary>
+internal sealed class FullDiskStream(Stream inner, long capacity) : Stream
+{
+    private long written;
+
+    public override bool CanRead => false;
+    public override bool CanSeek => false;
+    public override bool CanWrite => true;
+    public override long Length => written;
+    public override long Position
+    {
+        get => written;
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+    public override void Write(ReadOnlySpan<byte> buffer)
+    {
+        if (written + buffer.Length > capacity)
+            throw new IOException("There is not enough space on the disk.", unchecked((int)0x80070070));
+        inner.Write(buffer);
+        written += buffer.Length;
+    }
+
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        Write(buffer.Span);
+        return ValueTask.CompletedTask;
+    }
+
+    public override void Flush() => inner.Flush();
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+    public override void SetLength(long value) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            inner.Dispose();
+        base.Dispose(disposing);
+    }
+}
+
+[SupportedOSPlatform("windows")]
+internal static class CopyTestSession
+{
+    public static RuntimeSession Session { get; } = new(4, "podwin-test");
+
+    public static string ContainerId { get; } = new('a', 64);
+
+    public static RuntimeCapabilityContext Capabilities { get; } = new(
+        "3.1.0", "3.1.0", "3.1.0", 26100, RuntimeArchitecture.X64, RuntimeChannel.Store);
+
+    public static ContainerDownloadRequest Download(string target, string linuxPath, ContainerCopyLimits? limits = null) =>
+        new(Session, ContainerId, linuxPath, target, limits ?? Small, Capabilities);
+
+    /// <summary>Real limits, except that a test machine with a nearly full disk can still run the tests.</summary>
+    public static ContainerCopyLimits Small { get; } = new() { MinFreeBytes = 0 };
+}

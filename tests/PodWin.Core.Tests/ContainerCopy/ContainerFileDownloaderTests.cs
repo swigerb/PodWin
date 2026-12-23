@@ -1,0 +1,559 @@
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Text;
+using PodWin.Core.ContainerCopy;
+
+namespace PodWin.Core.Tests;
+
+[SupportedOSPlatform("windows")]
+public sealed class ContainerFileDownloaderTests
+{
+    private static Task<ContainerCopyClashChoice> NeverAsked(ContainerCopyClash clash, CancellationToken token) =>
+        throw new Xunit.Sdk.XunitException("The copy asked about a name that does not exist.");
+
+    private static readonly Dictionary<string, (Func<byte[]> Make, ContainerCopyRefusal Reason)> hostile = new()
+    {
+        ["symlink"] = (HostileTars.Symlink, ContainerCopyRefusal.Symlink),
+        ["symlink to a folder"] = (HostileTars.SymlinkToAFolder, ContainerCopyRefusal.Symlink),
+        ["hard link"] = (HostileTars.Hardlink, ContainerCopyRefusal.Hardlink),
+        ["character device"] = (HostileTars.CharacterDevice, ContainerCopyRefusal.Device),
+        ["block device"] = (HostileTars.BlockDevice, ContainerCopyRefusal.Device),
+        ["fifo"] = (HostileTars.Fifo, ContainerCopyRefusal.SpecialFile),
+        ["../x"] = (HostileTars.ParentFolder, ContainerCopyRefusal.ParentFolder),
+        ["data/a/../../x"] = (HostileTars.ParentFolderInTheMiddle, ContainerCopyRefusal.ParentFolder),
+        ["/x"] = (HostileTars.AbsoluteName, ContainerCopyRefusal.AbsoluteName),
+        ["C:x"] = (HostileTars.DriveLetterName, ContainerCopyRefusal.UnstorableName),
+        ["a:b (a stream name)"] = (HostileTars.StreamName, ContainerCopyRefusal.UnstorableName),
+        ["a dot part"] = (HostileTars.DotComponent, ContainerCopyRefusal.InvalidName),
+        ["an empty part"] = (HostileTars.EmptyComponent, ContainerCopyRefusal.InvalidName),
+        ["CON"] = (() => HostileTars.ReservedName("CON"), ContainerCopyRefusal.ReservedName),
+        ["con in lower case"] = (() => HostileTars.ReservedName("con"), ContainerCopyRefusal.ReservedName),
+        ["Con.txt"] = (() => HostileTars.ReservedName("Con.txt"), ContainerCopyRefusal.ReservedName),
+        ["NUL.tar.gz"] = (() => HostileTars.ReservedName("NUL.tar.gz"), ContainerCopyRefusal.ReservedName),
+        ["COM1"] = (() => HostileTars.ReservedName("COM1"), ContainerCopyRefusal.ReservedName),
+        ["lpt9"] = (() => HostileTars.ReservedName("lpt9"), ContainerCopyRefusal.ReservedName),
+        ["COM superscript one"] = (() => HostileTars.ReservedName("COM\u00B9"), ContainerCopyRefusal.ReservedName),
+        ["CONIN$"] = (() => HostileTars.ReservedName("CONIN$"), ContainerCopyRefusal.ReservedName),
+        ["x."] = (HostileTars.TrailingDot, ContainerCopyRefusal.UnstorableName),
+        ["x (a trailing space)"] = (HostileTars.TrailingSpace, ContainerCopyRefusal.UnstorableName),
+        ["a<b"] = (() => HostileTars.UnstorableName("a<b"), ContainerCopyRefusal.UnstorableName),
+        ["a>b"] = (() => HostileTars.UnstorableName("a>b"), ContainerCopyRefusal.UnstorableName),
+        ["a\"b"] = (() => HostileTars.UnstorableName("a\"b"), ContainerCopyRefusal.UnstorableName),
+        ["a|b"] = (() => HostileTars.UnstorableName("a|b"), ContainerCopyRefusal.UnstorableName),
+        ["a?b"] = (() => HostileTars.UnstorableName("a?b"), ContainerCopyRefusal.UnstorableName),
+        ["a*b"] = (() => HostileTars.UnstorableName("a*b"), ContainerCopyRefusal.UnstorableName),
+        ["a backslash"] = (() => HostileTars.UnstorableName("a\\b"), ContainerCopyRefusal.UnstorableName),
+        ["a control character"] = (() => HostileTars.UnstorableName("a\u0001b"), ContainerCopyRefusal.UnstorableName),
+        ["a right-to-left override"] = (() => HostileTars.UnstorableName("a\u202Eb"), ContainerCopyRefusal.UnstorableName),
+        ["a name of 256 characters"] = (() => HostileTars.UnstorableName(new string('n', 256)), ContainerCopyRefusal.NameTooLong),
+        ["two names that differ in case"] = (HostileTars.CaseOnlyDuplicate, ContainerCopyRefusal.CaseCollision),
+        ["two folders that differ in case"] = (HostileTars.CaseOnlyDuplicateFolder, ContainerCopyRefusal.CaseCollision),
+        ["the same name twice"] = (HostileTars.ExactDuplicate, ContainerCopyRefusal.DuplicateName),
+        ["a file, then a folder of the same name"] = (HostileTars.FileThenFolderOfTheSameName, ContainerCopyRefusal.NameConflict),
+        ["a folder, then a file of the same name"] = (HostileTars.FolderThenFileOfTheSameName, ContainerCopyRefusal.NameConflict),
+        ["a second top-level name"] = (HostileTars.SecondTopLevelName, ContainerCopyRefusal.UnexpectedTopLevel),
+        ["a name that is not UTF-8"] = (HostileTars.InvalidUtf8Name, ContainerCopyRefusal.NameNotUtf8),
+        ["a size of 5 GB"] = (() => HostileTars.SizeThatLies(5L << 30), ContainerCopyRefusal.TooManyBytes),
+        ["a size that the stream does not have"] = (() => HostileTars.SizeThatLies(600), ContainerCopyRefusal.NoEndMarker),
+        ["a stream cut off in the data"] = (HostileTars.CutOffInTheData, ContainerCopyRefusal.TarTruncated),
+        ["a stream cut off in a header"] = (HostileTars.CutOffInTheHeader, ContainerCopyRefusal.TarTruncated),
+        ["no end marker"] = (HostileTars.NoEndMarker, ContainerCopyRefusal.NoEndMarker),
+        ["one zero block, then the end"] = (HostileTars.OneZeroBlockThenTheEnd, ContainerCopyRefusal.NoEndMarker),
+        ["data after the end marker"] = (HostileTars.DataAfterTheEndMarker, ContainerCopyRefusal.TrailingData),
+        ["nothing but the end marker"] = (HostileTars.NothingButTheEndMarker, ContainerCopyRefusal.NoEntries),
+        ["a wrong checksum"] = (HostileTars.CorruptChecksum, ContainerCopyRefusal.TarDamaged),
+        ["bytes that are not a TAR"] = (HostileTars.NotATar, ContainerCopyRefusal.TarDamaged),
+        ["a sparse file"] = (HostileTars.SparseFile, ContainerCopyRefusal.UnsupportedEntry),
+        ["a global extended header"] = (HostileTars.GlobalExtendedHeader, ContainerCopyRefusal.UnsupportedEntry),
+        ["a GNU long name"] = (HostileTars.GnuLongName, ContainerCopyRefusal.UnsupportedEntry)
+    };
+
+    public static IEnumerable<object[]> HostileNames() => hostile.Keys.Select(key => new object[] { key });
+
+    [Theory]
+    [MemberData(nameof(HostileNames))]
+    public async Task AHostileArchiveIsRefusedByNameAndLeavesTheChosenFolderAsItWas(string name)
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, "existing.txt"), "mine");
+        Directory.CreateDirectory(Path.Combine(folder.Target, "existing-folder"));
+        var before = CopyTestFolder.Snapshot(folder.Target);
+        var (make, reason) = hostile[name];
+        var process = new FakeCopyProcess { Output = () => new MemoryStream(make()) };
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Refused, result.Status);
+        Assert.Equal(reason, result.Refusal);
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(before, CopyTestFolder.Snapshot(folder.Target));
+        Assert.Equal(["--session", "podwin-test", "container", "cp", CopyTestSession.ContainerId + ":/srv/data", "-"],
+            Assert.Single(process.Calls));
+    }
+
+    [Fact]
+    public async Task AFolderIsCopiedWholeAndTheStagingFolderIsGone()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(
+            TarFixtureEntry.Directory("data"),
+            TarFixtureEntry.File("data/a.txt", "alpha"),
+            TarFixtureEntry.Directory("data/sub"),
+            TarFixtureEntry.File("data/sub/b.txt", "bravo!"));
+        var progress = new List<ContainerCopyProgress>();
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data/"), NeverAsked,
+                new Progress<ContainerCopyProgress>(progress.Add), CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.Equal(Path.Combine(folder.Target, "data"), result.FinalPath);
+        Assert.Equal((2, 2, 11L, 0), (result.Files, result.Folders, result.Bytes, result.MarksMissing));
+        Assert.Equal("alpha", File.ReadAllText(Path.Combine(folder.Target, "data", "a.txt")));
+        Assert.Equal("bravo!", File.ReadAllText(Path.Combine(folder.Target, "data", "sub", "b.txt")));
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(["data"], Directory.EnumerateFileSystemEntries(folder.Target).Select(Path.GetFileName));
+        Assert.False(result.KeptBoth || result.Replaced);
+    }
+
+    [Fact]
+    public async Task ACopiedFileHasTheMarkOfTheWebAndTheTimeOfTheContainer()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt") with { ModifiedSeconds = 1_700_000_000 });
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
+
+        var path = Path.Combine(folder.Target, "report.txt");
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.Equal(0, result.MarksMissing);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime, File.GetLastWriteTimeUtc(path));
+        using var mark = new FileStream(@"\\?\" + path + ":Zone.Identifier", FileMode.Open, FileAccess.Read);
+        using var reader = new StreamReader(mark, Encoding.ASCII);
+        Assert.Equal("[ZoneTransfer]\r\nZoneId=3\r\n", reader.ReadToEnd());
+    }
+
+    [Fact]
+    public async Task AMovedFileInheritsFromTheFolderItLandedInAndKeepsNoPrivateAccessList()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt"));
+        var control = Path.Combine(folder.Target, "control.txt");
+        File.WriteAllText(control, "control");
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        static string[] Rules(string path) => new FileInfo(path).GetAccessControl()
+            .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Select(rule => $"{rule.IdentityReference}|{rule.FileSystemRights}|{rule.AccessControlType}|{rule.IsInherited}")
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        var moved = Path.Combine(folder.Target, "data", "a.txt");
+        Assert.False(new FileInfo(moved).GetAccessControl().AreAccessRulesProtected);
+        Assert.Equal(Rules(control), Rules(moved));
+    }
+
+    [Fact]
+    public async Task APathThatTheContainerDoesNotHaveIsNotFoundAndNotAFailedStream()
+    {
+        using var folder = new CopyTestFolder();
+        var process = new FakeCopyProcess { ExitCode = 1, Failure = ContainerCopyProcessFailure.PathNotFound };
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/missing"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.PathNotFound, result.Status);
+        Assert.Null(result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task AContainerThatIsGoneIsReportedAsGone()
+    {
+        using var folder = new CopyTestFolder();
+        var process = new FakeCopyProcess { ExitCode = 1, Failure = ContainerCopyProcessFailure.ContainerNotFound };
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.ContainerNotFound, result.Status);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task AWholeArchiveWithAFailedExitCodeIsNotACopy()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt"));
+        var process = new FakeCopyProcess { Output = () => new MemoryStream(tar), ExitCode = 1 };
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Failed, result.Status);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+        Assert.True(result.Cleanup!.Succeeded);
+    }
+
+    [Fact]
+    public async Task NothingOnStandardOutputWithExitCodeZeroIsRefusedLikeAPromptThatWasDeclined()
+    {
+        using var folder = new CopyTestFolder();
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess()).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Refused, result.Status);
+        Assert.Equal(ContainerCopyRefusal.NoEndMarker, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task TooManyEntriesAreRefusedAtTheFirstOneOverTheLimit()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(
+            TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/1"), TarFixtureEntry.File("data/2"),
+            TarFixtureEntry.File("data/3"));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data", CopyTestSession.Small with { MaxEntries = 3 }),
+                NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.TooManyEntries, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task FoldersThatOnlyTheNamesImplyCountAsEntriesToo()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("data/a/b/c/d/e/f.txt"));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data", CopyTestSession.Small with { MaxEntries = 3 }),
+                NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.TooManyEntries, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task TheBytesOfAllFilesTogetherStayUnderTheChosenLimit()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(
+            TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/1", new byte[400]),
+            TarFixtureEntry.File("data/2", new byte[400]), TarFixtureEntry.File("data/3", new byte[400]));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data", CopyTestSession.Small with { MaxBytes = 1000 }),
+                NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.TooManyBytes, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task APathThatWindowsToolsCouldNotOpenIsRefused()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("data/" + new string('x', 40)));
+        var stagingLength = folder.Target.Length + 1 + StagingNameLength;
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data",
+                    CopyTestSession.Small with { MaxPathLength = stagingLength + 20 }),
+                NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.PathTooLong, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    private static int StagingNameLength => ".podwin-copy-".Length + 16;
+
+    [Theory]
+    [InlineData("/srv/CON")]
+    [InlineData("/srv/a:b")]
+    [InlineData("/srv/trailing.")]
+    public async Task ANameThatWindowsCannotStoreIsRefusedBeforeWSLcStarts(string path)
+    {
+        using var folder = new CopyTestFolder();
+        var process = new FakeCopyProcess();
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, path), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Refused, result.Status);
+        Assert.Empty(process.Calls);
+    }
+
+    [Fact]
+    public async Task APodWinStorageFolderIsNeverAWriteTarget()
+    {
+        using var folder = new CopyTestFolder();
+        var storage = Path.Combine(folder.Root, "PodWin.Sessions");
+        var inside = Directory.CreateDirectory(Path.Combine(storage, "session-1")).FullName;
+        var process = new FakeCopyProcess();
+        var downloader = new ContainerFileDownloader(process, null, new PodWinStorageGuard([storage]));
+
+        var inStorage = await downloader.DownloadAsync(
+            CopyTestSession.Download(inside, "/srv/data"), NeverAsked, null, CancellationToken.None);
+        var elsewhere = await downloader.DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.TargetInPodWinStorage, inStorage.Refusal);
+        Assert.Equal(ContainerCopyStatus.Refused, elsewhere.Status);
+        // Only the second one started WSLc, and its stream was empty.
+        Assert.Single(process.Calls);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(inside));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative")]
+    public async Task AFolderThatIsNotAnAbsoluteExistingFolderIsRefused(string target)
+    {
+        var process = new FakeCopyProcess();
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.TargetMissing, result.Refusal);
+        Assert.Empty(process.Calls);
+    }
+
+    [Fact]
+    public async Task ADriveThatIsTooFullIsRefusedBeforeWSLcStarts()
+    {
+        using var folder = new CopyTestFolder();
+        var process = new FakeCopyProcess();
+        var disk = new ContainerCopyDisk { FreeBytes = _ => ContainerCopyLimits.DefaultMinFreeBytes - 1 };
+
+        var result = await new ContainerFileDownloader(process, disk).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data", new ContainerCopyLimits()), NeverAsked, null,
+            CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.NotEnoughSpace, result.Refusal);
+        Assert.Empty(process.Calls);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task TheFreeSpaceIsCheckedAgainstEveryFileNotOnlyAtTheStart()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(
+            TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/1", new byte[600]),
+            TarFixtureEntry.File("data/2", new byte[600]));
+        // 1,000 bytes are free before the copy and 100 must stay free: the second file does not fit.
+        var disk = new ContainerCopyDisk
+        {
+            FreeBytes = path => 1_000 - Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories)
+                .Sum(file => new FileInfo(file).Length)
+        };
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data", CopyTestSession.Small with { MinFreeBytes = 100 }),
+                NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.NotEnoughSpace, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task ADiskThatFillsUpWhileWritingIsNoSpaceAndLeavesNothing()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/big", new byte[300_000]));
+        var disk = new ContainerCopyDisk
+        {
+            CreateFile = path => new FullDiskStream(new FileStream(path, FileMode.CreateNew, FileAccess.Write), 100_000)
+        };
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.NotEnoughSpace, result.Refusal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
+    public async Task CancelInTheMiddleOfTheStreamStopsTheCopyAndLeavesTheFolderAsItWas()
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, "existing.txt"), "mine");
+        var before = CopyTestFolder.Snapshot(folder.Target);
+        using var cancellation = new CancellationTokenSource();
+        var first = TarFixtures.Build([TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt", new byte[5000])],
+            endMarker: false);
+        var process = new FakeCopyProcess { Output = () => new StallingStream(first, cancellation.Cancel) };
+
+        var result = await new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, cancellation.Token);
+
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(before, CopyTestFolder.Snapshot(folder.Target));
+    }
+
+    [Fact]
+    public async Task AStagingFolderThatCannotBeRemovedIsReportedWithItsPlace()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt"));
+        var disk = new ContainerCopyDisk { DeleteFolder = _ => throw new IOException("in use") };
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
+
+        // The copy is complete and in its place. Only the empty staging folder stays.
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.False(result.Cleanup!.Succeeded);
+        Assert.Equal(folder.Target, Path.GetDirectoryName(result.Cleanup.Path));
+        Assert.StartsWith(".podwin-copy-", Path.GetFileName(result.Cleanup.Path), StringComparison.Ordinal);
+        Assert.True(Directory.Exists(result.Cleanup.Path));
+        Assert.True(File.Exists(Path.Combine(folder.Target, "report.txt")));
+    }
+
+    [Fact]
+    public async Task ARefusalWithAStagingFolderThatStaysNamesWhereItIs()
+    {
+        using var folder = new CopyTestFolder();
+        var disk = new ContainerCopyDisk { DeleteFolder = _ => throw new IOException("in use") };
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(HostileTars.Symlink()) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyRefusal.Symlink, result.Refusal);
+        Assert.False(result.Cleanup!.Succeeded);
+        Assert.True(Directory.Exists(result.Cleanup.Path));
+    }
+
+    [Fact]
+    public async Task ASameNameIsKeptAsItIsAndTheNewOneGetsANumberByDefault()
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, "report.txt"), "old");
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt", "new"));
+        ContainerCopyClash? asked = null;
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"),
+                (clash, _) =>
+                {
+                    asked = clash;
+                    return Task.FromResult(ContainerCopyClashChoice.KeepBoth);
+                }, null, CancellationToken.None);
+
+        Assert.Equal(new ContainerCopyClash("report.txt", false, false, true), asked);
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.True(result.KeptBoth);
+        Assert.Equal(Path.Combine(folder.Target, "report (2).txt"), result.FinalPath);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(folder.Target, "report.txt")));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(folder.Target, "report (2).txt")));
+    }
+
+    [Fact]
+    public async Task KeepBothTakesTheNextFreeNumberAndKeepsADotFileWhole()
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, ".env"), "old");
+        File.WriteAllText(Path.Combine(folder.Target, ".env (2)"), "older");
+        var tar = TarFixtures.Build(TarFixtureEntry.File(".env", "new"));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/.env"),
+                (_, _) => Task.FromResult(ContainerCopyClashChoice.KeepBoth), null, CancellationToken.None);
+
+        Assert.Equal(Path.Combine(folder.Target, ".env (3)"), result.FinalPath);
+        Assert.Equal("old", File.ReadAllText(Path.Combine(folder.Target, ".env")));
+    }
+
+    [Fact]
+    public async Task ReplaceReplacesOnlyASingleFileAndOnlyWhenAsked()
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, "report.txt"), "old");
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt", "new"));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"),
+                (_, _) => Task.FromResult(ContainerCopyClashChoice.Replace), null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.True(result.Replaced);
+        Assert.Equal("new", File.ReadAllText(Path.Combine(folder.Target, "report.txt")));
+        Assert.Equal(["report.txt"], Directory.EnumerateFileSystemEntries(folder.Target).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task AFolderIsNeverReplacedAndAnAnswerOfReplaceCountsAsCancel()
+    {
+        using var folder = new CopyTestFolder();
+        Directory.CreateDirectory(Path.Combine(folder.Target, "data"));
+        File.WriteAllText(Path.Combine(folder.Target, "data", "mine.txt"), "mine");
+        var before = CopyTestFolder.Snapshot(folder.Target);
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt"));
+        ContainerCopyClash? asked = null;
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"),
+                (clash, _) =>
+                {
+                    asked = clash;
+                    return Task.FromResult(ContainerCopyClashChoice.Replace);
+                }, null, CancellationToken.None);
+
+        Assert.Equal(new ContainerCopyClash("data", true, true, false), asked);
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.Equal(before, CopyTestFolder.Snapshot(folder.Target));
+    }
+
+    [Fact]
+    public async Task ADeclinedClashLeavesTheFolderAsItWas()
+    {
+        using var folder = new CopyTestFolder();
+        File.WriteAllText(Path.Combine(folder.Target, "report.txt"), "old");
+        var before = CopyTestFolder.Snapshot(folder.Target);
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt", "new"));
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"),
+                (_, _) => Task.FromResult(ContainerCopyClashChoice.Cancel), null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Canceled, result.Status);
+        Assert.True(result.Cleanup!.Succeeded);
+        Assert.Equal(before, CopyTestFolder.Snapshot(folder.Target));
+    }
+
+    [Fact]
+    public async Task AFileThatIsALinkIsNotOfferedForReplaceEvenWhenItsTargetIsAFile()
+    {
+        using var folder = new CopyTestFolder();
+        var real = Path.Combine(folder.Root, "real.txt");
+        File.WriteAllText(real, "real");
+        var link = Path.Combine(folder.Target, "report.txt");
+        // A symbolic link needs developer mode or elevation. The test fails loudly where that is missing.
+        File.CreateSymbolicLink(link, real);
+
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt", "new"));
+        ContainerCopyClash? asked = null;
+
+        await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) })
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"),
+                (clash, _) =>
+                {
+                    asked = clash;
+                    return Task.FromResult(ContainerCopyClashChoice.Cancel);
+                }, null, CancellationToken.None);
+
+        Assert.False(asked!.CanReplace);
+        Assert.Equal("real", File.ReadAllText(real));
+    }
+}
