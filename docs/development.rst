@@ -1310,7 +1310,11 @@ compression); it reads the one layout above, whose parts PodWin has hashed. The 
 a layer goes to WSLc as it is.
 
 The real-host check that adds a row to ``ImageLoadQualification`` loads an image with
-several layers and several tags, because the private archive can hold both.
+several layers and several tags, because the private archive can hold both. The ID that
+WSLc shows for the loaded image may differ from the ID of the source image when its
+engine uses the containerd image store, which names an image by the digest of its
+manifest and not by the hash of its config. The check records what it sees, and no text
+of PodWin promises that the ID stays the same.
 
 **Disk space.** ``ImageLoadDiskSpace`` is a pure function of the unpacked size and the
 two volumes with their free bytes. PodWin's private copy needs the unpacked size on the
