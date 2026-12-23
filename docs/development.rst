@@ -825,6 +825,14 @@ raises ResultChanged, and the Images page measures the result again and gives
 it the room that it needs. The image pull scenario leaves for Settings while the
 failed pull is open and requires the same framing when Images is shown again.
 
+The header of an inventory list copies the widths of its columns from the first row
+that shows columns. A stacked row doesn't lay out its columns, and a row that was
+switched to columns a moment ago hasn't laid them out yet: such a row can report an
+infinite width, and GridLength refuses it. That exception closed PodWin from a
+SizeChanged handler when a window grew wide at 200% text. InventoryColumnHeaders
+skips a stacked row, and copies a width only when
+InventoryRowLayout.IsUsableColumnWidth (src\PodWin.Presentation) accepts it.
+
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
 its host whether the window is closing (ILiveLineHost.WindowIsClosing, which
