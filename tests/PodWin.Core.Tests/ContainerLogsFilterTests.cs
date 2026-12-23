@@ -436,6 +436,13 @@ public sealed class ContainerLogsFilterTests
             Assert.Contains(label, values["ContainerLogsFilterEmptyStdout"], StringComparison.OrdinalIgnoreCase);
         Assert.Contains("TTY", values["ContainerLogsFilterEmptyStderr"], StringComparison.Ordinal);
         Assert.DoesNotContain("TTY", values["ContainerLogsFilterEmptyStdout"], StringComparison.Ordinal);
+        // The last sentence is the way forward: it names the stream to show.
+        static string LastSentence(string note) =>
+            note.Split(['.', '。'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)[^1];
+        Assert.Contains(stdoutLabel, LastSentence(values["ContainerLogsFilterEmptyStderr"]),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(stderrLabel, LastSentence(values["ContainerLogsFilterEmptyStdout"]),
+            StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStderr"], StringComparison.Ordinal);
         Assert.DoesNotContain("{", values["ContainerLogsFilterEmptyStdout"], StringComparison.Ordinal);
     }
