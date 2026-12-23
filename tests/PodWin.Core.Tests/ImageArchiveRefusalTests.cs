@@ -17,13 +17,15 @@ internal sealed record Defect(
     Func<ArchiveModel, ImageArchiveLimits>? Limits = null,
     int? Layer = null,
     string? Detail = null,
-    Func<string, bool>? AppliesTo = null)
+    Func<string, bool>? AppliesTo = null,
+    Func<byte[], byte[]>? Gzip = null)
 {
     /// <summary>For a refusal whose detail is a number that the test does not repeat.</summary>
     public const string AnyDetail = "*";
 
     public bool Applies(string layout) => AppliesTo?.Invoke(layout) ?? true;
 
+    // A defect in the gzip of an archive can only be in a layout that has one.
     public (byte[] Archive, ImageArchiveLimits Limits) Build(string layout)
     {
         var image = Image?.Invoke(new TinyImage()) ?? new TinyImage();
@@ -32,6 +34,12 @@ internal sealed record Defect(
         var bytes = model.ToTar();
         if (Bytes is not null)
             bytes = Bytes(bytes);
+        if (ArchiveLayouts.IsGzip(layout))
+        {
+            bytes = TestArchive.Gzip(bytes);
+            if (Gzip is not null)
+                bytes = Gzip(bytes);
+        }
         return (bytes, Limits?.Invoke(model) ?? ImageArchiveLimits.Default);
     }
 }
@@ -81,26 +89,31 @@ public sealed class ImageArchiveRefusalTests
     private static ImageArchiveLimits Lower(Func<ImageArchiveLimits, ImageArchiveLimits> change) =>
         change(ImageArchiveLimits.Default);
 
-    private static bool Flat(string layout) => layout.StartsWith("flat", StringComparison.Ordinal);
+    private static bool Flat(string layout) => ArchiveLayouts.BaseOf(layout).StartsWith("flat", StringComparison.Ordinal);
 
-    private static bool Blobs(string layout) => layout == "docker-blobs";
+    private static bool Blobs(string layout) => ArchiveLayouts.BaseOf(layout) == "docker-blobs";
 
     // The folders of Docker before 25, whose layer names are IDs of the old format and not hashes.
-    private static bool Legacy(string layout) => layout == "docker-legacy";
+    private static bool Legacy(string layout) => ArchiveLayouts.BaseOf(layout) == "docker-legacy";
 
     private static bool NotLegacy(string layout) => !Legacy(layout);
 
     // Layers in files that are named by the hash of their bytes.
-    private static bool HashNamedFiles(string layout) => Flat(layout) || layout == "podman";
+    private static bool HashNamedFiles(string layout) => Flat(layout) || ArchiveLayouts.BaseOf(layout) == "podman";
 
-    private static bool Oci(string layout) => layout.StartsWith("oci", StringComparison.Ordinal);
+    private static bool Oci(string layout) => ArchiveLayouts.BaseOf(layout).StartsWith("oci", StringComparison.Ordinal);
 
-    private static bool OciPodman(string layout) => layout == "oci-podman";
+    private static bool OciPodman(string layout) => ArchiveLayouts.BaseOf(layout) == "oci-podman";
 
-    private static bool OciBuildx(string layout) => layout == "oci-buildx";
+    private static bool OciBuildx(string layout) => ArchiveLayouts.BaseOf(layout) == "oci-buildx";
 
     // The layouts in which a manifest.json names the config and the layers.
     private static bool ManifestJson(string layout) => !Oci(layout);
+
+    // A file that gzip packed, and one that it did not.
+    private static bool Gzipped(string layout) => ArchiveLayouts.IsGzip(layout);
+
+    private static bool NotGzipped(string layout) => !Gzipped(layout);
 
     // Changes the index.json of an OCI layout. No hash covers it, so no other document changes.
     private static Action<ArchiveModel> EditIndex(Action<JsonObject> edit) => model =>
@@ -174,10 +187,42 @@ public sealed class ImageArchiveRefusalTests
         new("two-pax-records-in-a-row", ImageArchiveRefusal.TarDamaged,
             Model: model => model.Members.Insert(0, Member.Bytes(Hostile(tar => tar.Pax(("a", "b")).Pax(("c", "d"))).AsSpan(..^1024).ToArray()))),
 
-        // Compression that PodWin does not read.
-        new("zstd-file", ImageArchiveRefusal.UnsupportedCompression, Bytes: Prefix(0x28, 0xB5, 0x2F, 0xFD), Detail: "zstd"),
-        new("bzip2-file", ImageArchiveRefusal.UnsupportedCompression, Bytes: Prefix((byte)'B', (byte)'Z', (byte)'h', (byte)'9'), Detail: "bzip2"),
-        new("xz-file", ImageArchiveRefusal.UnsupportedCompression, Bytes: Prefix(0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00), Detail: "xz"),
+        // Compression that PodWin does not read. A gzip file is read, so these cannot be gzip files.
+        new("zstd-file", ImageArchiveRefusal.UnsupportedCompression, AppliesTo: NotGzipped,
+            Bytes: Prefix(0x28, 0xB5, 0x2F, 0xFD), Detail: "zstd"),
+        new("bzip2-file", ImageArchiveRefusal.UnsupportedCompression, AppliesTo: NotGzipped,
+            Bytes: Prefix((byte)'B', (byte)'Z', (byte)'h', (byte)'9'), Detail: "bzip2"),
+        new("xz-file", ImageArchiveRefusal.UnsupportedCompression, AppliesTo: NotGzipped,
+            Bytes: Prefix(0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00), Detail: "xz"),
+
+        // A gzip file that is damaged, or is more than one member, or gives out far more than its size.
+        new("gzip-method-is-not-deflate", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "header",
+            Gzip: bytes => { var copy = bytes.ToArray(); copy[2] = 7; return copy; }),
+        new("gzip-flags-are-reserved", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "header",
+            Gzip: bytes => { var copy = bytes.ToArray(); copy[3] |= 0x80; return copy; }),
+        new("gzip-ends-in-the-header", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "truncated", Gzip: Cut(5)),
+        new("gzip-is-cut-in-the-data", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
+            Gzip: bytes => bytes[..(bytes.Length / 2)], Detail: Defect.AnyDetail),
+        new("gzip-is-cut-in-the-trailer", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "truncated", Gzip: Drop(3)),
+        new("gzip-first-block-has-a-type-that-does-not-exist", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "data",
+            Gzip: bytes => { var copy = bytes.ToArray(); copy[10] |= 0x06; return copy; }),
+        new("gzip-checksum-is-wrong", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "checksum",
+            Gzip: bytes => { var copy = bytes.ToArray(); copy[^8] ^= 1; return copy; }),
+        new("gzip-length-is-wrong", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped, Detail: "checksum",
+            Gzip: bytes => { var copy = bytes.ToArray(); copy[^1] ^= 1; return copy; }),
+        new("gzip-has-trailing-zeros", ImageArchiveRefusal.GzipTrailingData, AppliesTo: Gzipped, Gzip: Append(0, 0, 0, 0)),
+        new("gzip-has-trailing-text", ImageArchiveRefusal.GzipTrailingData, AppliesTo: Gzipped, Gzip: Append((byte)'t', (byte)'a', (byte)'i', (byte)'l')),
+        new("gzip-has-a-second-member", ImageArchiveRefusal.GzipSeveralMembers, AppliesTo: Gzipped,
+            Gzip: bytes => [.. bytes, .. TestArchive.Gzip([1, 2, 3])]),
+        new("gzip-has-the-start-of-a-second-member", ImageArchiveRefusal.GzipSeveralMembers, AppliesTo: Gzipped,
+            Gzip: Append(0x1F, 0x8B)),
+        new("gzip-is-packed-twice", ImageArchiveRefusal.NotAnArchive, AppliesTo: Gzipped, Gzip: bytes => TestArchive.Gzip(bytes)),
+        new("gzip-expands-far-more-than-its-size", ImageArchiveRefusal.ExpansionTooLarge, AppliesTo: Gzipped, Detail: "20",
+            Bytes: bytes => [.. bytes[..^1024], .. new byte[3_000_000]],
+            Limits: _ => Lower(limits => limits with { GzipRatioFloorBytes = 100_000, GzipRatio = 20 })),
+        new("gzip-unpacks-to-more-than-the-limit-for-a-file", ImageArchiveRefusal.UnpackedTooLarge, AppliesTo: Gzipped,
+            Detail: Defect.AnyDetail,
+            Limits: model => Lower(limits => limits with { MaxOuterBytes = model.ToTar().Length / 2 })),
 
         // Names of members of the outer archive.
         Name("absolute-name", "/etc/passwd", ImageArchiveRefusal.UnsafeName),

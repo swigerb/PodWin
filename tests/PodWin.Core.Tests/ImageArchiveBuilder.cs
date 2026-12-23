@@ -661,10 +661,20 @@ internal static class ImageArchiveBuilder
 /// <summary>The layouts that the tests run every accepted-input check and every hostile fixture against.</summary>
 internal static class ArchiveLayouts
 {
-    private static readonly string[] all =
+    public const string GzipSuffix = "+gz";
+
+    private static readonly string[] plain =
         ["flat", "flat-bare", "docker-blobs", "docker-legacy", "podman", "oci-podman", "oci-buildx"];
 
+    // Every layout also comes as a .tar.gz of itself.
+    private static readonly string[] all = [.. plain, .. plain.Select(name => name + GzipSuffix)];
+
     public static IReadOnlyList<string> All => all;
+
+    public static bool IsGzip(string layout) => layout.EndsWith(GzipSuffix, StringComparison.Ordinal);
+
+    /// <summary>The layout without the gzip around it.</summary>
+    public static string BaseOf(string layout) => IsGzip(layout) ? layout[..^GzipSuffix.Length] : layout;
 
     public static TheoryData<string> Names()
     {
@@ -674,7 +684,7 @@ internal static class ArchiveLayouts
         return data;
     }
 
-    public static ArchiveModel Model(string layout, TinyImage image) => layout switch
+    public static ArchiveModel Model(string layout, TinyImage image) => BaseOf(layout) switch
     {
         "flat" => ImageArchiveBuilder.Flat(image),
         "flat-bare" => ImageArchiveBuilder.Flat(image, bareConfigName: true),
@@ -686,9 +696,13 @@ internal static class ArchiveLayouts
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
-    public static byte[] Build(string layout, TinyImage image) => Model(layout, image).ToTar();
+    /// <summary>The bytes of a model in the transport of the layout: a tar, or a tar that gzip packed.</summary>
+    public static byte[] Pack(string layout, ArchiveModel model) =>
+        IsGzip(layout) ? TestArchive.Gzip(model.ToTar()) : model.ToTar();
 
-    public static ImageArchiveFormat FormatOf(string layout) => layout switch
+    public static byte[] Build(string layout, TinyImage image) => Pack(layout, Model(layout, image));
+
+    public static ImageArchiveFormat FormatOf(string layout) => BaseOf(layout) switch
     {
         "flat" or "flat-bare" => ImageArchiveFormat.Flat,
         "docker-blobs" => ImageArchiveFormat.DockerBlobs,
@@ -697,5 +711,6 @@ internal static class ArchiveLayouts
         _ => throw new ArgumentOutOfRangeException(nameof(layout), layout, null)
     };
 
-    public static ImageArchiveCompression CompressionOf(string layout) => ImageArchiveCompression.None;
+    public static ImageArchiveCompression CompressionOf(string layout) =>
+        IsGzip(layout) ? ImageArchiveCompression.Archive : ImageArchiveCompression.None;
 }

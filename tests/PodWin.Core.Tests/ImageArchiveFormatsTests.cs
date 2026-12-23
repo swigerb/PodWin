@@ -86,7 +86,7 @@ public sealed class ImageArchiveFormatsTests
     {
         var model = ArchiveLayouts.Model(layout, image);
         model.Members.Reverse();
-        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(ArchiveLayouts.Pack(layout, model)));
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public sealed class ImageArchiveFormatsTests
         // Nothing reads this link, so where it points does not matter.
         model.Members.Insert(2, Member.Symlink("shortcut", "../../etc/passwd"));
         model.Members.Add(Member.File("notes.txt", TestArchive.Utf8("{}")));
-        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(model.ToTar()));
+        AssertSameBytes(ArchiveRun.Expected(image), ArchiveRun.Output(ArchiveLayouts.Pack(layout, model)));
     }
 
     [Theory]

@@ -81,6 +81,44 @@ public sealed class SavedImageArchiveTests
         finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
     }
 
+    [Theory]
+    [InlineData("saved.tar.gz")]
+    [InlineData("saved.tgz")]
+    [InlineData("SAVED.TAR.GZ")]
+    public async Task AnArchiveThatGzipPackedIsCheckedAndCopiedAsTheSameImage(string fileName)
+    {
+        var workspace = ArchiveStagerTests.NewWorkspace();
+        try
+        {
+            // Bigger than the buffers of the decoder, so that its refills meet a real file.
+            var big = new RawTar().File("data/big", Enumerable.Range(0, 700_001).Select(i => (byte)(i * 31 % 251)).ToArray()).ToArray();
+            var large = new TinyImage { Layers = [TinyImage.DefaultLayers()[0], big, TinyImage.DefaultLayers()[2]] };
+            var source = Path.Combine(workspace, fileName);
+            var bytes = ArchiveLayouts.Build("docker-blobs+gz", large);
+            await File.WriteAllBytesAsync(source, bytes);
+            var staging = new StoreImageLoadStaging(() => workspace);
+            var reports = new List<ArchiveCopyProgress>();
+
+            var checkResult = await staging.CheckAsync(
+                new(source, fileName, bytes.Length), new ImmediateProgress(reports.Add), default);
+            using var check = Assert.IsAssignableFrom<IImageArchiveCheck>(checkResult.Check);
+            Assert.Equal(ImageArchiveCompression.Archive, check.Facts.Compression);
+            Assert.Equal(large.Layers.Sum(layer => (long)layer.Length), check.Facts.UnpackedBytes);
+            Assert.Equal(bytes.Length, check.Facts.SourceBytes);
+            // The progress counts the bytes of the file, which are the packed bytes, up to the end of the file.
+            Assert.Equal(bytes.Length, reports[^1].BytesCopied);
+            Assert.All(reports, report => Assert.Equal((long)bytes.Length, report.TotalBytes));
+
+            var result = await staging.StageAsync(check, null, default);
+            using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
+            ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(large), await File.ReadAllBytesAsync(archive.Path));
+            // The file stays held, and stays as it was.
+            Assert.Throws<IOException>(() => File.Delete(source));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(source));
+        }
+        finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
+    }
+
     [Fact]
     public async Task ALayerThatIsLargerThanTheCopyBufferIsCopiedWithoutALoss()
     {
@@ -274,10 +312,21 @@ public sealed class SavedImageArchiveTests
     [InlineData(@"\\server\share\image.tar")]
     [InlineData(@"\\?\UNC\server\share\image.tar")]
     [InlineData(@"C:\source:stream.tar")]
-    [InlineData(@"C:\source.tar.gz")]
+    [InlineData(@"C:\source.tar.bz2")]
+    [InlineData(@"C:\source.tar.zst")]
+    [InlineData(@"C:\source.gz")]
     [InlineData("image.tar")]
     public void PickerRejectsNonlocalOrUnsupportedPathsBeforeFileMetadata(string path) =>
         Assert.False(StoreImageLoadStaging.IsLocalTarPath(path));
+
+    [Theory]
+    [InlineData(@"C:\source.tar")]
+    [InlineData(@"C:\source.tar.gz")]
+    [InlineData(@"C:\source.tgz")]
+    [InlineData(@"C:\SOURCE.TAR.GZ")]
+    [InlineData(@"C:\Source.Tgz")]
+    public void PickerAcceptsATarAndATarThatGzipPacked(string path) =>
+        Assert.True(StoreImageLoadStaging.IsLocalTarPath(path));
 
     [Fact]
     public async Task RemoteSelectionAndMismatchedConsentNeverOpenThePackageCache()

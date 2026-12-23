@@ -39,6 +39,12 @@ internal sealed record ImageArchiveLimits
 
     public int GzipRatio { get; init; } = 200;
 
+    /// <summary>
+    /// What a gzip file may unpack to: all layers, and a little more. The ratio alone would let a file of 16 GiB give out
+    /// terabytes.
+    /// </summary>
+    public long MaxOuterBytes { get; init; } = 33L * 1024 * 1024 * 1024;
+
     /// <summary>All JSON documents of one archive that are held in memory at once.</summary>
     public long MaxJsonBufferBytes { get; init; } = 32L * 1024 * 1024;
 }

@@ -6,10 +6,14 @@ namespace PodWin.Core;
 [SupportedOSPlatform("windows")]
 public sealed class StoreImageLoadStaging(Func<string> localCacheFolder) : IImageLoadStaging
 {
+    // A tar archive, or one that gzip packed: the file name only tells which of the two the person picked.
+    private static readonly string[] archiveExtensions = [".tar", ".tar.gz", ".tgz"];
+
     public static bool IsLocalTarPath(string path)
     {
         if (path.Length < 4 || !char.IsAsciiLetter(path[0]) || path[1] != ':' || path[2] != '\\' ||
-            path.AsSpan(2).ContainsAny(':', '/') || !path.EndsWith(".tar", StringComparison.OrdinalIgnoreCase) ||
+            path.AsSpan(2).ContainsAny(':', '/') ||
+            !archiveExtensions.Any(extension => path.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) ||
             Path.GetFullPath(path) != path)
             return false;
         if (new DriveInfo(path[..3]).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram))

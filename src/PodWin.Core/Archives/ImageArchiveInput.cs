@@ -30,28 +30,45 @@ internal static class ImageArchiveInput
 
     /// <summary>
     /// Opens the outer archive of an image. The returned stream is forward-only unless it is the source itself. The second
-    /// value tells whether the file is a gzip file.
+    /// value tells whether the file is a gzip file, which is read through its own decoder.
     /// </summary>
     public static (Stream Tar, bool Gzip) OpenOuter(Stream source, ImageArchiveLimits limits, CancellationToken token)
     {
         // A stream over a duplicated handle starts where the shared file pointer is, so the start is set first.
         source.Position = 0;
+        var head = ReadHead(source);
+        source.Position = 0;
+        var compression = DetectCompression(head);
+        if (compression is StoredCompression.Zstd or StoredCompression.Bzip2 or StoredCompression.Xz)
+            throw Unsupported(compression);
+        if (compression == StoredCompression.None)
+        {
+            if (head.Length < 512 || !IsTarStart(head))
+                throw new ImageArchiveRefusedException(ImageArchiveRefusal.NotAnArchive);
+            return (source, false);
+        }
+
+        // A gzip file holds one tar archive. What comes out must start like one, and it is not unpacked a second time.
+        var decoder = new GzipDecoderStream(source, limits, token);
+        var measured = new MeasuringReadStream(decoder, null, limits.MaxOuterBytes, ImageArchiveRefusal.UnpackedTooLarge);
+        var unpackedHead = ReadHead(measured);
+        if (unpackedHead.Length < 512 || !IsTarStart(unpackedHead))
+            throw new ImageArchiveRefusedException(ImageArchiveRefusal.NotAnArchive);
+        return (new PrefixedStream(unpackedHead, measured), true);
+    }
+
+    private static byte[] ReadHead(Stream stream)
+    {
         var head = new byte[512];
         var filled = 0;
         while (filled < head.Length)
         {
-            var read = source.Read(head, filled, head.Length - filled);
+            var read = stream.Read(head, filled, head.Length - filled);
             if (read == 0)
                 break;
             filled += read;
         }
-        source.Position = 0;
-        var compression = DetectCompression(head.AsSpan(0, filled));
-        if (compression != StoredCompression.None)
-            throw Unsupported(compression);
-        if (filled < head.Length || !IsTarStart(head))
-            throw new ImageArchiveRefusedException(ImageArchiveRefusal.NotAnArchive);
-        return (source, false);
+        return filled == head.Length ? head : head[..filled];
     }
 
     /// <summary>Opens a gzip stream for a layer.</summary>
