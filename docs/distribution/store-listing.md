@@ -75,6 +75,7 @@ Pull an image, run it, follow its logs, and open it in your browser without typi
 RUN AND MANAGE CONTAINERS
 • Pull public images and run them with a name, arguments, and a local port
 • Start, stop, restart, and delete containers
+• Copy a file or folder into or out of a container after you review it
 • Open a container's web page in your browser
 • Try an image in a sandbox with networking off (supported x64 PCs only)
 • Remove images, volumes, and networks you no longer need
@@ -112,14 +113,14 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2397. **Limit:** 10,000 characters.
+**Character count:** 2468. **Limit:** 10,000 characters.
 
 ### Product features
 
 ```text
 Pull public container images
 Run an image with a name, arguments, and a local port
-Start, stop, restart, and delete containers
+Start, stop, restart, and delete containers, or copy files in and out
 Open a container's web page in your browser
 Follow, search, and save container logs
 See a snapshot of CPU and memory use
@@ -139,7 +140,7 @@ Available in English, German, Spanish, French, and Japanese
 Built-in User Guide that works offline
 ```
 
-**Character counts:** 20 entries; 897 characters total without newlines; each
+**Character counts:** 20 entries; 923 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -147,7 +148,7 @@ entry is 200 characters or fewer.
 |---|---:|
 | Pull public container images | 28 |
 | Run an image with a name, arguments, and a local port | 53 |
-| Start, stop, restart, and delete containers | 43 |
+| Start, stop, restart, and delete containers, or copy files in and out | 69 |
 | Open a container's web page in your browser | 43 |
 | Follow, search, and save container logs | 39 |
 | See a snapshot of CPU and memory use | 36 |
@@ -393,8 +394,8 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2397 | 10,000 |
-| Product features | 20 entries; 897 characters without newlines | 20 entries; 200 per entry |
+| Description | 2468 | 10,000 |
+| Product features | 20 entries; 923 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |
 | Website | 18 | Exact field value |
@@ -417,6 +418,7 @@ This document assigns no regional age rating.
 | Network reads | Available in Store 1.0 only with a running owned session on Windows 11 build 26100 or later | Say that unused networks can be removed |
 | Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational notice after successful discovery | Describe following, searching and saving logs |
 | Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, never in the background | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
+| Container file copy | Copies one file or folder out of or into a container in the PodWin-owned session after a review. A copy out saves into a folder that the person chooses, after PodWin checks everything that the container sent. A copy into a container replaces files with the same names, and a container that is not running needs WSLc 3.0.4 or later. Available with a running owned session on Windows 11 build 26100 or later | Say that the person reviews each copy first. Do not claim folder sync, several paths at once, links, permissions, backups or that PodWin can undo a copy |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |

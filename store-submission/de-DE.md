@@ -16,6 +16,7 @@ Rufen Sie ein Image ab, führen Sie es aus, verfolgen Sie die Protokolle und öf
 CONTAINER AUSFÜHREN UND VERWALTEN
 • Öffentliche Images abrufen und mit eigenem Namen, Argumenten und einem lokalen Port ausführen
 • Container starten, beenden, neu starten und löschen
+• Nach Ihrer Prüfung eine Datei oder einen Ordner in einen Container hinein- oder aus ihm herauskopieren
 • Die Webseite eines Containers im Browser öffnen
 • Ein Image in einer Sandbox ohne Netzwerk testen (nur unterstützte x64-PCs)
 • Nicht mehr benötigte Images, Volumes und Netzwerke entfernen
@@ -58,7 +59,7 @@ PodWin wird von Brian Swiger entwickelt und von MightyB veröffentlicht.
 ```text
 Öffentliche Container-Images abrufen
 Ein Image mit eigenem Namen, Argumenten und einem lokalen Port ausführen
-Container starten, beenden, neu starten und löschen
+Container starten, beenden, neu starten, löschen und Dateien hinein- oder herauskopieren
 Die Webseite eines Containers im Browser öffnen
 Containerprotokolle verfolgen, durchsuchen und speichern
 Momentaufnahme der CPU- und Speichernutzung anzeigen

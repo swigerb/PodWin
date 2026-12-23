@@ -16,6 +16,7 @@ Pull an image, run it, follow its logs, and open it in your browser without typi
 RUN AND MANAGE CONTAINERS
 • Pull public images and run them with a name, arguments, and a local port
 • Start, stop, restart, and delete containers
+• Copy a file or folder into or out of a container after you review it
 • Open a container's web page in your browser
 • Try an image in a sandbox with networking off (supported x64 PCs only)
 • Remove images, volumes, and networks you no longer need
@@ -58,7 +59,7 @@ PodWin is developed by Brian Swiger and published by MightyB.
 ```text
 Pull public container images
 Run an image with a name, arguments, and a local port
-Start, stop, restart, and delete containers
+Start, stop, restart, and delete containers, or copy files in and out
 Open a container's web page in your browser
 Follow, search, and save container logs
 See a snapshot of CPU and memory use

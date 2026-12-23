@@ -20,7 +20,8 @@ What you can do
 ---------------
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
-  browser. Start, stop, restart, and delete containers.
+  browser. Start, stop, restart, and delete containers. Copy a file or folder
+  into or out of a container after you review it.
 * **Find problems.** Follow and search logs, inspect settings, see container
   health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no
@@ -69,8 +70,9 @@ Privacy and safety
 
 * PodWin has no account and sends no telemetry. Its own logs stay on your PC and
   never contain container output.
-* PodWin asks before it downloads an image, or runs, changes, or deletes a
-  container, image, volume, or network. The only exception is stopping a
+* PodWin asks before it downloads an image, copies a file into or out of a
+  container, or runs, changes, or deletes a container, image, volume, or
+  network. The only exception is stopping a
   sandbox: **Kill Switch** and **Stop sandbox** act at once.
 * Agent access is off by default. You turn it on for one launch at a time.
 * Sandbox isolation has not been independently verified.

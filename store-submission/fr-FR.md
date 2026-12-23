@@ -16,6 +16,7 @@ Extrayez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre na
 EXÉCUTER ET GÉRER DES CONTENEURS
 • Extraire des images publiques et les exécuter avec un nom, des arguments et un port local
 • Démarrer, arrêter, redémarrer et supprimer des conteneurs
+• Copier un fichier ou un dossier vers un conteneur ou depuis un conteneur, après examen de la copie
 • Ouvrir la page web d’un conteneur dans le navigateur
 • Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge uniquement)
 • Supprimer les images, les volumes et les réseaux devenus inutiles
@@ -58,7 +59,7 @@ PodWin est développé par Brian Swiger et publié par MightyB.
 ```text
 Extraire des images de conteneurs publiques
 Exécuter une image avec un nom, des arguments et un port local
-Démarrer, arrêter, redémarrer et supprimer des conteneurs
+Démarrer, arrêter, redémarrer et supprimer des conteneurs ; copier des fichiers dans les deux sens
 Ouvrir la page web d’un conteneur dans le navigateur
 Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
 Afficher un instantané de l’utilisation du processeur et de la mémoire

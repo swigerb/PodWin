@@ -196,6 +196,34 @@ word. **Details** reads the container again and tells these cases apart: **No he
 **Not running** or **Not reported**. PodWin reads health only when it reads the list or the
 inspect data, so a word that looks out of date needs **Refresh** or a new **Details** dialog.
 
+**Copy from container…** and **Copy to container…** are off in the **More** menu when the connected
+session isn't the running session that PodWin created, when Agent Sandboxes manages the
+container, or when the row has no unique full ID. With WSLc 3.0.3 they are also off for a
+container that isn't running, because that version doesn't mount a stopped container's volumes.
+Start the container, or update WSLc to 3.0.4 or later with ``wsl --update``. A tooltip names the
+reason.
+
+**PodWin refused what the container sent** means that the archive from WSLc held something that
+PodWin won't keep, such as a link, a device, a name that Windows can't store, more than 100,000
+files and folders, or more than the size limit that you chose. The result names the reason.
+Nothing was saved, and the folder that you chose is the way it was. Copy a more specific path, or
+make a single archive file in the container with ``tar`` and copy that file, which PodWin saves
+as one file without unpacking it. **PodWin didn't copy this** is the same for a copy into a
+container: the file or folder on this PC holds a link, a junction, a special file or something
+else that PodWin won't send, or it changed while PodWin read it. Nothing was sent.
+
+**Path not found in the container** and **Folder not found in the container** mean that WSLc
+found nothing at the path. Check the path and the container. A copy into a container needs a
+folder that already exists. **Copy didn't finish** means WSLc or the disk stopped before the copy
+was complete. A copy from a container saved nothing. A copy into a container may have left some
+of the files in the folder, and the result says so.
+
+A folder named ``.podwin-copy-`` followed by 16 characters is the temporary folder of a copy from
+a container. PodWin removes it when the copy ends. If it can't, the result gives its path. If
+PodWin or Windows stopped in the middle of a copy, the folder can stay in the folder that you
+chose. It holds only a partial copy, and you can delete it. **Files without the mark of the web**
+in a result means that the drive can't hold the mark, as on a FAT drive. The files are complete.
+
 Closing PodWin
 --------------
 

@@ -1104,6 +1104,65 @@ Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
 
+Copying files
+~~~~~~~~~~~~~
+
+Copying one file or folder to or from a container lives in ``PodWin.Core.ContainerCopy``.
+It uses only the two stream forms of ``container cp``, so that PodWin reads and writes every
+entry itself and WSLc never writes to a folder of this PC. After ``--session <name>`` the
+arguments are ``container cp <full id>:<path> -`` (a TAR on standard output) and
+``container cp - <full id>:<folder>`` (a TAR on standard input). The published WSL source at
+tag 3.1.0 shows that a bare ``-`` is a positional argument
+(``src/windows/wslc/arguments/ArgumentParser.cpp``, lines 253 to 274), that a ``-`` source means standard input and that a
+colon after the first character marks a container path
+(``src/windows/wslc/services/ContainerService.cpp``: ``IsCopyingToContainer``,
+``ParseContainerPath``, ``CopyStdinToContainer``, ``CopyContainerPathToStdout``), and that every
+failure exits with 1 while a declined prompt exits with 0. An exit code of 0 with an archive
+that isn't whole is therefore not a copy. The operation is a CLI route like Logs.
+``WslcCopyProcess`` is the one class that starts ``wslc`` with binary standard streams;
+``CommandRunner`` is unchanged.
+
+The container is untrusted. ``TarReader`` reads USTAR with PAX extended names, bounds every
+size and count, and refuses links, devices, ``..`` and absolute names. ``ContainerCopyNames``
+refuses every name that Windows can't store as it is, and the archive must hold exactly one
+top-level name, the one that was reviewed (``ContainerCopyRefusal`` lists every reason).
+``ContainerFileDownloader`` writes into a ``.podwin-copy-<16 hex digits>`` folder inside the
+chosen folder, created with a private access list in one call (``StagingFolder``), and renames
+the result into place only after the process ended with 0 and the archive ended in order. The
+folder is removed in every outcome, a name that exists is resolved by the person
+(``ContainerCopyClashChoice``), and the mark of the web and the modification time are the last
+steps for a file. ``ContainerFileUploader`` plans the source once (``ContainerUploadPlanner``
+and ``ContainerUploadRefusal``) and checks the identity and size of every file again when it
+opens it. ``PodWinStorageGuard`` keeps copies out of PodWin's own storage.
+
+``RuntimeOperation.ContainerCopy`` is a CLI operation, and
+``ContainerCopyCommandBuilder.CanCopyWhileStopped`` adds one rule. WSLc 3.0.3 doesn't mount the
+volumes of a container for ``UploadArchive`` and ``DownloadArchive``
+(``src/windows/wslcsession/WSLCContainer.cpp`` at tag 3.0.3, lines 1836 and 1898), and 3.0.4
+does (``AcquireArchiveVolumeMounts``). A container that isn't running is therefore copied only
+with 3.0.4 or later. The row menu and ``ContainerCopyFlow`` ask the same question, the flow after
+it has read the container again.
+
+``ContainerCopyFlow`` in ``PodWin.Presentation`` is the one order of a copy: the session is
+ready, the review, the session is ready again, the container is read again by its full ID, and
+only then the copier runs. ``ContainerCopyText`` holds the review, the progress and every
+result, and no text repeats a name that came out of a container. The diagnostic events
+``ContainerCopyFromCompleted`` to ``ContainerCopyToCanceled`` (33 to 40) record the direction,
+the numbers of files and bytes and the result, never a name or a path. ``ContainerCopyHost``
+is what the shell provides: the dialogs, the pickers (``WindowContainerCopyPicker``) and the
+inline progress panel. A copy holds the shell's operation gate, so **Refresh** and the row
+actions stay off until it ends.
+
+The ``-ContainerCopy`` harness scenario runs alone. It launches the NativeSmoke build with
+``--native-smoke-container-copy`` and exactly one ``--native-smoke-copy-root=<existing absolute
+folder>``. ``NativeSmokeRuntime.ContainerCopy.cs`` provides a fake ``wslc`` that accepts only the
+two exact argument lists, a fake picker that reads its choices from files under the scenario
+folder, and two disk hooks: a target folder named ``full`` reports 4 MiB free, and removing the
+staging folder fails in a folder named ``locked``. The scenario covers the review, a name that
+exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
+exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
+review, a folder that can't be cleaned, and the same for a copy into the container.
+
 Images and pull
 ~~~~~~~~~~~~~~~
 

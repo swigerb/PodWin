@@ -16,6 +16,7 @@ Extraiga una imagen, ejecútela, siga sus registros y ábrala en el explorador s
 EJECUTAR Y ADMINISTRAR CONTENEDORES
 • Extraer imágenes públicas y ejecutarlas con un nombre, argumentos y un puerto local
 • Iniciar, detener, reiniciar y eliminar contenedores
+• Copiar un archivo o una carpeta hacia un contenedor o desde él, una vez revisada la copia
 • Abrir la página web de un contenedor en el explorador
 • Probar una imagen en un espacio aislado sin red (solo en equipos x64 compatibles)
 • Eliminar las imágenes, los volúmenes y las redes que ya no necesite
@@ -58,7 +59,7 @@ PodWin está desarrollada por Brian Swiger y publicada por MightyB.
 ```text
 Extraer imágenes públicas de contenedores
 Ejecutar una imagen con un nombre, argumentos y un puerto local
-Iniciar, detener, reiniciar y eliminar contenedores
+Iniciar, detener, reiniciar y eliminar contenedores y copiar archivos hacia ellos o desde ellos
 Abrir la página web de un contenedor en el explorador
 Seguir los registros de los contenedores, buscar en ellos y guardarlos
 Ver una instantánea del uso de CPU y memoria

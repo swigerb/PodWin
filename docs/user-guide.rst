@@ -273,8 +273,9 @@ its own icon and word.
   the meaning. **Details** opens the **Overview**, **Inspect**, and **Logs** tabs.
   Overview shows structured details, and Inspect shows a redacted inspect view.
   Environment values stay hidden until you reveal them, and closing the dialog discards
-  the inspect data. The ellipsis (**More**) button offers **Copy full container ID** and
-  **View container logs**.
+  the inspect data. The ellipsis (**More**) button offers **Copy full container ID**,
+  **View container logs**, **Copy from container…** and **Copy to container…**. The last two
+  are described in `Copy files to and from a container`_.
 * A running container with a health check shows **Healthy**, **Unhealthy** or **Starting** in
   its row, as an icon and a word. A row with no word shows nothing, because the list can't
   tell a container that has no health check from one that didn't report. **Details** shows
@@ -512,6 +513,93 @@ This acknowledgment is required for export, not for starting **Follow**. Each
 action exports only the lines currently displayed. **Copy** places that text on
 the Windows clipboard. **Save** opens a file picker and writes a text file only
 to the location you choose. Canceling the picker writes nothing.
+
+Copy files to and from a container
+----------------------------------
+
+Use the **More** menu of a container row to copy one file or one folder. **Copy from container…**
+saves a file or folder of the container on this PC. **Copy to container…** sends a file or folder
+of this PC into a folder of the container.
+
+Both items work only in the session that PodWin created, while it is running. They are off for a
+container that **Agent Sandboxes** manages and for a row without a unique full ID, and a tooltip
+says why an item is off. The container can be running or stopped. WSLc 3.0.3 can't reach the
+volumes of a container that isn't running, so with that version PodWin turns the items off for a
+stopped container and asks you to start it first.
+
+**Copy from a container**
+
+1. Enter the path of the file or folder in **Path in the container**, for example
+   ``/home/user/report.txt``. It starts with a slash and can't be the root folder.
+2. Select **Choose folder…** to pick the folder on this PC, and choose a **Size limit**: 100 MB,
+   1 GB, 10 GB or 100 GB. The default is 1 GB.
+3. Select **Review copy…**. The review shows the container and its full ID, the session, both
+   paths and the limit. Nothing is copied until you select **Copy**. **Cancel** changes nothing.
+
+PodWin asks WSLc for the path as one stream of files (a TAR archive) and reads it itself. WSLc
+doesn't write to your folders, and PodWin doesn't run anything from the container. A container
+isn't trusted, so PodWin checks every name, size and file type that comes out of it.
+
+PodWin writes first into a temporary folder inside the folder that you chose. Its name starts with
+``.podwin-copy-``, and only you and Windows can open it. When PodWin has read and checked the whole
+archive and WSLc has finished successfully, PodWin moves the result into place with one rename. A
+copy that is refused, that fails or that you cancel saves nothing, and PodWin removes the temporary
+folder in every outcome. If it can't, the result says where the folder is, and you can delete it.
+If PodWin or Windows stops in the middle of a copy, for example in a power failure, a
+``.podwin-copy-`` folder with part of the copy can stay behind. You can delete it too.
+
+If the folder already has an item with the same name, PodWin asks first. **Keep both**, the
+default, saves the copy as ``name (2)`` or ``name (2).ext`` and leaves the item that was there
+alone. **Replace** is offered only when both are single files and the one that is there isn't a
+link. **Cancel copy** saves nothing. PodWin never merges folders.
+
+Saved files carry the mark of the web, so Windows treats them like downloads and can warn before
+you open them. A drive that can't hold the mark, such as a FAT drive, gets none, and the result
+says how many files lack it. Files keep the modification time that the container gave them. PodWin
+doesn't copy owners or permissions: a saved item has the permissions of the folder that you chose.
+After a copy, **Open folder** in the result shows the folder in File Explorer.
+
+PodWin refuses the whole copy, says why and saves nothing when the container sends:
+
+* a symbolic link, a hard link, a device or another special file;
+* a name outside the path that you asked for, or a name that Windows can't store: a reserved name
+  such as ``CON``, a name that ends in a dot or a space, a name with one of the characters
+  ``< > : " | ? * \`` or a control character, or text that isn't valid UTF-8;
+* two names that differ only in letter case, or a name that is used twice;
+* more than 100,000 files and folders, more bytes than your limit, or a path of more than 259
+  characters on this PC;
+* something that isn't a whole archive.
+
+It also refuses when the drive would keep less than 1 GB free, when the folder that you chose is
+gone, and when that folder is inside PodWin's own storage.
+
+**Copy to a container**
+
+1. Select **Choose file…** or **Choose folder…** to pick one item on this PC. PodWin reads what is
+   in it and shows the number of files and folders and their total size.
+2. Enter the **Folder in the container**: the path of a folder that already exists, for example
+   ``/home/user``.
+3. Select **Review copy…**. The review shows the source, its contents, the container and its full
+   ID, the session and the folder. Nothing is sent until you select **Copy**.
+
+A copy into a container changes it, so the review is a caution. **Files with the same names in the
+folder are replaced**: WSLc can't ask first, and PodWin can't undo it. The copied items belong to
+root. Files get the mode 0644 and folders 0755, so a script needs ``chmod +x`` in the container,
+and a program that runs as another user may need ``chown``. Files keep their modification times.
+
+PodWin reads the contents of the source only after you confirm. It opens each file again when it
+sends it and checks that it is still the same file with the same size, and it stops when something
+changed since the review. It refuses a source that contains a link, a junction or another reparse
+point such as a cloud placeholder, a device or another special file, a source on a network
+location, a whole drive, a source inside PodWin's own storage, more than 100,000 files and
+folders, a file of 8 GB or more, or a name that can't be sent. **Cancel copy** stops the copy.
+Files that were already sent stay in the container, and the result says so.
+
+While a copy runs, the page shows its progress and **Cancel copy**, and **Refresh** and the row
+actions stay off until it ends. The result appears in the same place as the result of any other
+action. A copy doesn't change a list, so its result has no **Refresh inventory**. PodWin's
+diagnostic log records only the direction, the number of files and bytes, and how the copy ended.
+It never records a name, a path or any content.
 
 Volumes and networks
 --------------------
@@ -894,6 +982,9 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   later.
 * **WSLc 3.0.3 and 3.0.4 on build 26300 or later:** Only streaming output from agent sandboxes
   is missing. It needs 3.0.5 or later.
+* **Copying files:** It works only in your PodWin session, so it needs what that session needs.
+  With WSLc 3.0.3 the container must be running, because 3.0.3 doesn't mount the volumes of a
+  container that isn't running. WSLc 3.0.4 and later have no such limit.
 * **Newer versions:** PodWin does not block newer WSLc versions or newer Windows builds. After
   discovery, a "Newer than tested" notice appears when the WSLc client is newer than 3.1.0, or
   when the Windows build is 26100 or later and not one of the tested ones.
@@ -912,6 +1003,10 @@ Limits
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * Health shows what the runtime reported at the last read. It doesn't update by itself.
+* Copying files handles one file or one folder at a time, and only in the session that PodWin
+  created. PodWin refuses links, junctions and special files, and it doesn't copy owners or
+  permissions. A copy into a container replaces files with the same names without asking,
+  because WSLc can't ask first. `Copy files to and from a container`_ lists every limit.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.
