@@ -2615,7 +2615,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerShellReasonHost" xml:space="preserve"><value>Open shell isn't available on this PC.</value></data>
   <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Open shell is unavailable: {0}</value><comment>{0} is the reason, in English, from the capability check.</comment></data>
   <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.</value></data>
-  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Turn on the podwin-shell.exe app execution alias in Windows Settings.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Turn on the podwin-mcp.exe app execution alias in Windows Settings.</value></data>
   <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal can't take the path of PodWin's shell helper.</value></data>
   <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal isn't installed. Get it from the Microsoft Store.</value></data>
   <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Turn on the wt.exe app execution alias in Windows Settings.</value></data>

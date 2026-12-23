@@ -6125,7 +6125,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerShellReasonHost" xml:space="preserve"><value>Shell öffnen ist auf diesem PC nicht verfügbar.</value></data>
   <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Shell öffnen ist nicht verfügbar: {0}</value></data>
   <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>Die Shell-Hilfe von PodWin fehlt. Installieren Sie PodWin erneut aus dem Microsoft Store.</value></data>
-  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias podwin-shell.exe in den Windows-Einstellungen.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias podwin-mcp.exe in den Windows-Einstellungen.</value></data>
   <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal kann den Pfad der Shell-Hilfe von PodWin nicht verarbeiten.</value></data>
   <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal ist nicht installiert. Holen Sie es im Microsoft Store.</value></data>
   <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias wt.exe in den Windows-Einstellungen.</value></data>

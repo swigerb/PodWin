@@ -6159,7 +6159,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerShellReasonHost" xml:space="preserve"><value>Abrir shell no está disponible en este PC.</value></data>
   <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Abrir shell no está disponible: {0}</value></data>
   <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>Falta el asistente de shell de PodWin. Reinstale PodWin desde Microsoft Store.</value></data>
-  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Active el alias de ejecución de aplicación podwin-shell.exe en la configuración de Windows.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Active el alias de ejecución de aplicación podwin-mcp.exe en la configuración de Windows.</value></data>
   <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal no admite la ruta del asistente de shell de PodWin.</value></data>
   <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal no está instalado. Consígalo en Microsoft Store.</value></data>
   <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Active el alias de ejecución de aplicación wt.exe en la configuración de Windows.</value></data>

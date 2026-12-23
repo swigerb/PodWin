@@ -6159,7 +6159,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerShellReasonHost" xml:space="preserve"><value>Ouvrir un shell n'est pas disponible sur ce PC.</value></data>
   <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Ouvrir un shell n'est pas disponible : {0}</value></data>
   <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>L'assistant de shell de PodWin est introuvable. Réinstallez PodWin à partir du Microsoft Store.</value></data>
-  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Activez l'alias d'exécution d'application podwin-shell.exe dans les paramètres Windows.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Activez l'alias d'exécution d'application podwin-mcp.exe dans les paramètres Windows.</value></data>
   <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal ne peut pas utiliser le chemin de l'assistant de shell de PodWin.</value></data>
   <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal n'est pas installé. Obtenez-le dans le Microsoft Store.</value></data>
   <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Activez l'alias d'exécution d'application wt.exe dans les paramètres Windows.</value></data>

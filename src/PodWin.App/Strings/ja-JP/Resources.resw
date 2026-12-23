@@ -6158,7 +6158,7 @@ ID: {1}
   <data name="ContainerShellReasonHost" xml:space="preserve"><value>この PC ではシェルを開けません。</value></data>
   <data name="ContainerShellReasonCapability" xml:space="preserve"><value>シェルを開けません: {0}</value></data>
   <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>PodWin のシェル ヘルパーが見つかりません。Microsoft Store から PodWin を再インストールしてください。</value></data>
-  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Windows の設定で、アプリ実行エイリアス podwin-shell.exe をオンにしてください。</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Windows の設定で、アプリ実行エイリアス podwin-mcp.exe をオンにしてください。</value></data>
   <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal は、PodWin のシェル ヘルパーのパスを処理できません。</value></data>
   <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal がインストールされていません。Microsoft Store から入手してください。</value></data>
   <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Windows の設定で、アプリ実行エイリアス wt.exe をオンにしてください。</value></data>
