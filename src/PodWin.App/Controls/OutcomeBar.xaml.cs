@@ -39,6 +39,9 @@ public sealed partial class OutcomeBar : UserControl
     private ScrollViewer? revealViewer;
     private RevealLook? revealLook;
     private int revealGeneration;
+    // A result is owed its reveal until it was shown for good. The bar of a cached page can get a result while the page is
+    // away, or leave before the window ran out, and shows the result when it is back.
+    private readonly PendingReveal pendingReveal = new();
 
     // What the bar saw and asked for at its last look, so that the next look can tell who moved the view.
     private readonly record struct RevealLook(
@@ -53,13 +56,15 @@ public sealed partial class OutcomeBar : UserControl
         // InfoBar announces that it opened only if its automation peer already exists.
         FrameworkElementAutomationPeer.CreatePeerForElement(Bar);
         Bar.Loaded += (_, _) => WrapLongWords();
-        // A bar that left the tree has nothing left to reveal. Unloaded can also arrive late, after the bar was loaded
-        // again, so it counts only while the bar is out of the tree.
+        // A bar that left the tree has nothing left to check while it is away, but it keeps what it owes. Unloaded can
+        // also arrive late, after the bar was loaded again, so it counts only while the bar is out of the tree.
         Unloaded += (_, _) =>
         {
             if (!IsLoaded)
                 StopReveal();
         };
+        // Back in the tree, the bar shows a result that it owes. Loaded may not come before the window is gone either.
+        Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);
     }
 
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
@@ -172,7 +177,7 @@ public sealed partial class OutcomeBar : UserControl
         {
             var wasShown = shown is not null;
             shown = null;
-            StopReveal();
+            EndReveal();
             Bar.IsOpen = false;
             Visibility = Visibility.Collapsed;
             if (wasShown)
@@ -225,11 +230,15 @@ public sealed partial class OutcomeBar : UserControl
 
     // The result is the only next step, so it is shown whole when it fits. When it doesn't, it starts at the top of the
     // viewport. The scroll doesn't animate: an animation heads for the offset that was right when it began, and the next
-    // scroll replaces it. Focus stays where it is.
+    // scroll replaces it. Focus stays where it is. A bar that is away from the window can't show anything: it owes the
+    // result, and starts when it loads.
     private void StartReveal()
     {
         StopReveal();
         if (AppShutdown.HasBegun)
+            return;
+        pendingReveal.Owe();
+        if (!IsLoaded)
             return;
         var generation = revealGeneration;
         revealClock = Stopwatch.StartNew();
@@ -244,6 +253,7 @@ public sealed partial class OutcomeBar : UserControl
         }, StopReveal));
     }
 
+    // Ends the checks and keeps what the bar owes: the bar left the window, or a new window starts.
     private void StopReveal()
     {
         revealGeneration++;
@@ -258,15 +268,42 @@ public sealed partial class OutcomeBar : UserControl
         UnwatchInput();
     }
 
+    // Over for good: the person took over, or the result went. Nothing is left to show when the bar is back.
+    private void EndReveal()
+    {
+        StopReveal();
+        pendingReveal.Pay();
+    }
+
+    // The bar is back in the window. A result that came while it was away, and one whose window it left before the window
+    // ran out, was never shown whole. One that was shown, or that the person took over, is not shown again.
+    private void ResumeReveal()
+    {
+        if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))
+            StartReveal();
+    }
+
     // A tick of the window that is closing ends the reveal and touches nothing: Unloaded may not come before the window
-    // is gone. A tick of a bar that is out of the tree still ends the window on time.
+    // is gone. A tick of a bar that is out of the tree still ends the window on time, but pays nothing: only a window
+    // that ran out with the bar on screen showed the result.
     private void RevealTimer_Tick(DispatcherQueueTimer sender, object args)
     {
         AppShutdown.Tick(() =>
         {
-            if (revealClock is not { } clock || clock.Elapsed >= revealWindow || !Bar.IsOpen)
+            if (revealClock is not { } clock)
             {
                 StopReveal();
+                return;
+            }
+            if (!Bar.IsOpen)
+            {
+                EndReveal();
+                return;
+            }
+            if (clock.Elapsed >= revealWindow)
+            {
+                StopReveal();
+                pendingReveal.WindowRanOut(IsLoaded);
                 return;
             }
             RevealOnce(settleLayout: false);
@@ -291,7 +328,7 @@ public sealed partial class OutcomeBar : UserControl
                     Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,
                 focusMoved: !ReferenceEquals(focus, look.Focus)))
         {
-            StopReveal();
+            EndReveal();
             return;
         }
         var top = Bar.TransformToVisual(content).TransformPoint(default).Y;
@@ -342,7 +379,7 @@ public sealed partial class OutcomeBar : UserControl
         viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
     }
 
-    private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();
+    private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();
 
     // InfoBar breaks its title and message only between words, so a container ID or a long image reference is cut off at
     // the edge. Both let a word that doesn't fit wrap anywhere. The text parts exist once the template is applied.

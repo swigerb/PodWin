@@ -604,6 +604,13 @@ is. A routed handler is removed with the delegate that was added, never with a
 new one. The native smoke scenarios close PodWin at their end, in some of them
 within 1.5 seconds after a result, and require exit code zero.
 
+A result bar owes its result a reveal into view. The window of checks that
+follows a new result pays that debt when it ran out with the bar on screen, and
+so do the person taking over and the result closing. The bar of a cached page
+that was left within the window, or that got its result while the page was
+away, keeps the debt and starts the reveal when it is loaded again, never after
+the window began to close (PendingReveal in src\PodWin.Presentation).
+
 EnableMsixTooling remains enabled even in the unpackaged direct build: its
 SDK targets include the compiled WinUI resources in folder publishing.
 Publishing fails explicitly if PodWin.pri is missing. This tooling flag

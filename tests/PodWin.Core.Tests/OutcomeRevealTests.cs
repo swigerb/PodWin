@@ -82,8 +82,50 @@ public sealed class OutcomeRevealTests
         Assert.Contains("var isNewResult = OutcomeReveal.IsNewResult(shown, next);", apply, StringComparison.Ordinal);
         // What was compared is what is shown, and a closed bar remembers nothing.
         Assert.Contains("Bar.Title = next.Title;", apply, StringComparison.Ordinal);
-        Assert.Contains("shown = null;\n            StopReveal();", apply, StringComparison.Ordinal);
+        Assert.Contains("shown = null;\n            EndReveal();", apply, StringComparison.Ordinal);
         Assert.Matches(@"if \(isNewResult\)\s*\{\s*StartReveal\(\);", apply);
         Assert.DoesNotContain("revealTimer is not null", apply, StringComparison.Ordinal);
+    }
+
+    // A bar can't show a result while its page is away, and a person can leave within the window. Leaving ends the checks
+    // and keeps the debt, coming back starts them as late work, and only a window that ran out on screen, the person, or a
+    // result that closed pays it. A result that was shown whole is not shown again when the person returns.
+    [Fact]
+    public void TheBarShowsAResultThatItOwesWhenItIsBackAndNeverShowsItTwice()
+    {
+        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        string Method(string signature)
+        {
+            var begin = code.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(begin > 0, signature);
+            return code[begin..code.IndexOf("\n    }\n", begin, StringComparison.Ordinal)];
+        }
+        var startReveal = Method("    private void StartReveal()");
+        var stopReveal = Method("    private void StopReveal()");
+        var endReveal = Method("    private void EndReveal()");
+        var resume = Method("    private void ResumeReveal()");
+        var tick = Method("    private void RevealTimer_Tick(");
+
+        // A reveal that is asked for is owed, also by a bar that can't show anything now. It starts only on screen.
+        Assert.True(startReveal.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) <
+            startReveal.IndexOf("pendingReveal.Owe();", StringComparison.Ordinal));
+        Assert.True(startReveal.IndexOf("pendingReveal.Owe();", StringComparison.Ordinal) <
+            startReveal.IndexOf("if (!IsLoaded)", StringComparison.Ordinal));
+        Assert.True(startReveal.IndexOf("if (!IsLoaded)", StringComparison.Ordinal) <
+            startReveal.IndexOf("CreateTimer()", StringComparison.Ordinal));
+        // Leaving the window ends the checks and pays nothing.
+        Assert.DoesNotContain("pendingReveal", stopReveal, StringComparison.Ordinal);
+        Assert.Contains("Unloaded += (_, _) =>\n        {\n            if (!IsLoaded)\n                StopReveal();\n        };", code, StringComparison.Ordinal);
+        // Coming back starts the checks for a result that is still owed and open, unless the window is closing.
+        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);", code, StringComparison.Ordinal);
+        Assert.Contains("if (pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun))\n            StartReveal();", resume, StringComparison.Ordinal);
+        // The checks end for good in EndReveal, which pays, and a window that ran out pays only if the bar was on screen.
+        Assert.Contains("StopReveal();\n        pendingReveal.Pay();", endReveal, StringComparison.Ordinal);
+        Assert.Contains("StopReveal();\n                pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
+        // Nothing else touches the debt.
+        Assert.Equal(
+            ["Owe", "Pay", "StartsOnReturn", "WindowRanOut"],
+            System.Text.RegularExpressions.Regex.Matches(code, @"pendingReveal\.(\w+)")
+                .Select(match => match.Groups[1].Value).Order().ToArray());
     }
 }

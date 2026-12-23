@@ -208,6 +208,24 @@ public sealed class LateWorkTests
         Assert.Contains("if (!IsLoaded || XamlRoot is null || !Bar.IsOpen || FindViewer() is not { } viewer)", code, StringComparison.Ordinal);
     }
 
+    // The bar that is back starts a reveal that it owes as late work: Loaded can come while the window closes, and then
+    // nothing starts, neither from the event nor from the decision it takes.
+    [Fact]
+    public void TheResultBarStartsARevealThatItOwesOnLoadAsLateWorkAndNotOnceTheWindowIsClosing()
+    {
+        var code = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var resume = code[code.IndexOf("    private void ResumeReveal()", StringComparison.Ordinal)..];
+        resume = resume[..resume.IndexOf("\n    }\n", StringComparison.Ordinal)];
+        var start = code[code.IndexOf("    private void StartReveal()", StringComparison.Ordinal)..];
+        start = start[..start.IndexOf("\n    }\n", StringComparison.Ordinal)];
+
+        Assert.Contains("Loaded += (_, _) => AppShutdown.Run(this, ResumeReveal);", code, StringComparison.Ordinal);
+        Assert.Contains("pendingReveal.StartsOnReturn(Bar.IsOpen, AppShutdown.HasBegun)", resume, StringComparison.Ordinal);
+        Assert.True(start.IndexOf("if (AppShutdown.HasBegun)", StringComparison.Ordinal) < start.IndexOf("CreateTimer()", StringComparison.Ordinal));
+        // No timer or callback of the reveal is started anywhere else.
+        Assert.Equal(1, Regex.Count(code, @"\.CreateTimer\("));
+    }
+
     // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object:
     // a handler that is removed with a new delegate stays, and the next reveal adds another one.
     [Fact]

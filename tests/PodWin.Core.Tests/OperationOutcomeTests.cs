@@ -379,10 +379,14 @@ public sealed class OperationOutcomeTests
         Assert.InRange(int.Parse(window.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 500, 2000);
         Assert.InRange(int.Parse(interval.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), 16, 100);
         Assert.Contains("revealTimer.Interval = revealInterval;", startReveal, StringComparison.Ordinal);
-        Assert.Contains("clock.Elapsed >= revealWindow || !Bar.IsOpen", tick, StringComparison.Ordinal);
+        // The window ends the checks when it ran out and when the result closed. A window that ran out pays the reveal only
+        // if the bar was on screen for it, and a result that closed pays it in any case.
+        Assert.Contains("clock.Elapsed >= revealWindow", tick, StringComparison.Ordinal);
+        Assert.Contains("if (!Bar.IsOpen)\n            {\n                EndReveal();", tick, StringComparison.Ordinal);
+        Assert.Contains("pendingReveal.WindowRanOut(IsLoaded);", tick, StringComparison.Ordinal);
         Assert.Contains("RevealOnce(settleLayout: true)", startReveal, StringComparison.Ordinal);
         Assert.Contains("Bar.IsOpen = true;\n        StartReveal();", apply, StringComparison.Ordinal);
-        Assert.Contains("StopReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
+        Assert.Contains("EndReveal();\n            Bar.IsOpen = false;", apply, StringComparison.Ordinal);
 
         // Work that was queued for a window that has ended must not scroll the person's view.
         Assert.Contains("if (generation == revealGeneration)", startReveal, StringComparison.Ordinal);
@@ -407,7 +411,7 @@ public sealed class OperationOutcomeTests
             Assert.Contains($"viewer.AddHandler({input}, {handler}, true);", watch, StringComparison.Ordinal);
             Assert.Contains($"viewer.RemoveHandler({input}, {handler});", unwatch, StringComparison.Ordinal);
         }
-        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => StopReveal();", code, StringComparison.Ordinal);
+        Assert.Contains("private void RevealInput(object sender, RoutedEventArgs e) => EndReveal();", code, StringComparison.Ordinal);
 
         // A view that moved without the bar, the page or focus is the person's, so the window ends. The page's own
         // changes move the view too, and the window is there to correct those.
@@ -416,7 +420,7 @@ public sealed class OperationOutcomeTests
         Assert.Contains("pageChanged: Math.Abs(viewer.ExtentHeight - look.Extent) >= 0.5 ||", once, StringComparison.Ordinal);
         Assert.Contains("Math.Abs(viewer.ViewportHeight - look.Viewport) >= 0.5,", once, StringComparison.Ordinal);
         Assert.Contains("focusMoved: !ReferenceEquals(focus, look.Focus)", once, StringComparison.Ordinal);
-        Assert.True(once.IndexOf("StopReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
+        Assert.True(once.IndexOf("EndReveal();", once.IndexOf("IsForeignScroll(", StringComparison.Ordinal), StringComparison.Ordinal) <
             once.IndexOf("ChangeView(", StringComparison.Ordinal));
         Assert.Contains("revealLook = new(viewer.VerticalOffset, offset, viewer.ExtentHeight, viewer.ViewportHeight, focus);",
             once, StringComparison.Ordinal);
