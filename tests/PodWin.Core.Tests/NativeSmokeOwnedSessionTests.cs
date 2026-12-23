@@ -340,6 +340,94 @@ public sealed class NativeSmokeOwnedSessionTests
         }
     }
 
+    [Theory]
+    [InlineData(SessionSwitchArgument)]
+    [InlineData(SessionSwitchConnectFailureArgument)]
+    public void SessionSwitchFixturesAcceptTheOwnedRequestAndRunAlone(string argument)
+    {
+        var fake = FromArguments([argument]);
+        using var lease = fake.CreateNew(OwnedRequest);
+        Assert.Equal(OwnedStoragePath, lease.StoragePath);
+        Assert.Equal("storage:create", fake.Trace);
+
+        foreach (var other in new[] { OwnedSessionArgument, EmptyPickerArgument, RetainedReusableArgument })
+        {
+            Assert.Throws<ArgumentException>(() => FromArguments([argument, other]));
+            Assert.Throws<ArgumentException>(() => FromArguments([other, argument]));
+        }
+        Assert.Throws<ArgumentException>(() =>
+            FromArguments([SessionSwitchArgument, SessionSwitchConnectFailureArgument]));
+    }
+
+    [Fact]
+    public async Task TheSwitchJourneyLeavesTheTraceTheHarnessExpectsAndStopsNothing()
+    {
+        var (fake, service, flow) = Compose(SessionSwitchArgument);
+        await using var disposable = service;
+        var connection = new ConnectionService(new WslcClient(fake), new ConnectionConsent(), fake);
+
+        // The person is connected to the external session first.
+        await connection.ConnectAsync(new RuntimeSession(69, "UI smoke"), default);
+        const string connected = "gate:Inventory,info,containers,images";
+        Assert.Equal(connected, fake.Trace);
+
+        // Create the PodWin session and check that it runs, while that connection is still open.
+        flow.AuthorizeConsolidatedConnect();
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, await flow.CreateAsync(OwnedRequest, Answer(true), default));
+        Assert.Equal(SessionState.Running, flow.State);
+        const string checkedSession = connected +
+            ",info,storage:create,owner:create,owner:start,info,storage:ready:70" +
+            ",info,owned:containers,owned:images,info";
+        Assert.Equal(checkedSession, fake.Trace);
+
+        // Only then does PodWin close its own connection and connect to the PodWin session.
+        connection.Disconnect();
+        Assert.Equal(checkedSession, fake.Trace);
+        await connection.ConnectAsync(owned, default);
+        const string switched = checkedSession + ",gate:Inventory,info,owned:containers,owned:images";
+        Assert.Equal(switched, fake.Trace);
+        Assert.Equal(2, fake.InventoryReads);
+        Assert.DoesNotContain("terminate", fake.Trace, StringComparison.Ordinal);
+
+        // The journey then goes back to the external session and switches to the PodWin session that already runs.
+        // The external reads never start failing, and the switch to a running session adds only its own connection.
+        connection.Disconnect();
+        await connection.ConnectAsync(new RuntimeSession(69, "UI smoke"), default);
+        const string connectedAgain = switched + ",gate:Inventory,info,containers,images";
+        Assert.Equal(connectedAgain, fake.Trace);
+        connection.Disconnect();
+        await connection.ConnectAsync(owned, default);
+        Assert.Equal(connectedAgain + ",gate:Inventory,info,owned:containers,owned:images", fake.Trace);
+        Assert.Equal(4, fake.InventoryReads);
+        Assert.DoesNotContain("terminate", fake.Trace, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheConnectFailureFixtureFailsOnlyTheSecondReadOfTheContainersOnce()
+    {
+        var (fake, service, flow) = Compose(SessionSwitchConnectFailureArgument);
+        await using var disposable = service;
+        var connection = new ConnectionService(new WslcClient(fake), new ConnectionConsent(), fake);
+
+        // The check is the first read, so creating and checking the session succeed.
+        flow.AuthorizeConsolidatedConnect();
+        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, await flow.CreateAsync(OwnedRequest, Answer(true), default));
+        Assert.Equal(SessionState.Running, flow.State);
+        Assert.DoesNotContain("-fail", fake.Trace, StringComparison.Ordinal);
+        var checkedSession = fake.Trace;
+
+        // The connection is the second read. It fails before the images are read.
+        await Assert.ThrowsAsync<WslcCommandException>(() => connection.ConnectAsync(owned, default));
+        Assert.Equal(checkedSession + ",gate:Inventory,info,owned:containers-fail", fake.Trace);
+
+        // Asking again works, so the person can recover with the one action that connects again.
+        Assert.NotNull(await connection.ConnectAsync(owned, default));
+        Assert.Equal(
+            checkedSession + ",gate:Inventory,info,owned:containers-fail" +
+            ",gate:Inventory,info,owned:containers,owned:images",
+            fake.Trace);
+    }
+
     [Fact]
     public async Task NewerWslcSmokeArgumentUsesTheNewerClientVersion()
     {
