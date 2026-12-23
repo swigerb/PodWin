@@ -108,8 +108,11 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 * A result banner covers the status and count lines of its page while it says that
   the list was read again or that it must be read. A pull or load covers them
   while it runs. A read that fails after the banner confirmed the list is news
-  again, and the status line says it. A count that the person's filter changed is
-  no read, so its line says it, also while a result is open. Lines bind
+  again, and the status line says it. So is a read that is newer than the one the
+  banner reported: an error or a warning stays open after it, and a pressed
+  **Refresh** under it is confirmed by the line that reports the read, or by the
+  footer on Containers, until the next result. A count that the person's filter
+  changed is no read, so its line says it, also while a result is open. Lines bind
   ``controls:LiveText.Page`` and name their kind in ``controls:LiveText.Subject``
   (``Read`` or ``Count``) for this.
 * The footer waits while a dialog is open and is silent when that dialog gives the

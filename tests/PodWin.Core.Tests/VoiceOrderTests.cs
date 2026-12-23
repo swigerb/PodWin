@@ -86,6 +86,73 @@ public sealed class VoiceOrderTests
         Assert.False(VoiceOrder.ReadLinesAreCovered(page));
     }
 
+    // An error or a warning stays open after the read that it reported. A read that is newer than that one is news: the
+    // result has said what it had to say, so the lines of the page and the footer speak for it, and a pressed Refresh is
+    // confirmed. The next result speaks for the reads again.
+    [Theory]
+    [InlineData(OperationResult.Failed)]
+    [InlineData(OperationResult.Unknown)]
+    public void AReadThatIsNewerThanTheOneAnErrorOrWarningReportedIsNewsAgain(OperationResult result)
+    {
+        var page = new FakePage { IsListCurrent = true };
+        page.Outcome.Show(new(result, "Volume could not be removed"), session, InventoryRefresh.Succeeded);
+        Assert.True(VoiceOrder.ReadLinesAreCovered(page));
+        Assert.True(Voices.FooterIsCovered(page, dialogIsOpen: false));
+
+        page.Outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddSeconds(5));
+
+        Assert.True(page.Outcome.IsOpen);
+        Assert.False(page.Outcome.ReportsRead);
+        Assert.False(VoiceOrder.ReadLinesAreCovered(page));
+        Assert.False(Voices.FooterIsCovered(page, dialogIsOpen: false));
+
+        page.Outcome.Show(new(result, "Volume could not be removed"), session, InventoryRefresh.Succeeded);
+        Assert.True(page.Outcome.ReportsRead);
+        Assert.True(VoiceOrder.ReadLinesAreCovered(page));
+    }
+
+    [Fact]
+    public void AReadThatIsOlderOrOfAnotherSessionLeavesAnOpenErrorSpeakingForTheRead()
+    {
+        var page = new FakePage { IsListCurrent = true };
+        page.Outcome.Show(new(OperationResult.Failed, "Volume could not be removed"), session, InventoryRefresh.Succeeded);
+
+        page.Outcome.NoteRefreshed(new RuntimeSession(70, "Other"), DateTimeOffset.UtcNow.AddSeconds(5));
+        page.Outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddMinutes(-5));
+        page.Outcome.NoteRefreshed(null, DateTimeOffset.UtcNow.AddSeconds(5));
+        page.Outcome.NoteRefreshed(session, null);
+
+        Assert.True(page.Outcome.ReportsRead);
+        Assert.True(VoiceOrder.ReadLinesAreCovered(page));
+    }
+
+    // A result that needed the read says the first read that it gets, and the lines stay silent for it. Every read after
+    // that is news.
+    [Fact]
+    public void AResultThatNeededTheReadSaysTheFirstReadItselfAndTheNextOneIsNews()
+    {
+        var page = new FakePage { IsListCurrent = false, IsListOutOfDate = true };
+        var said = 0;
+        page.Outcome.OpenResultChanged += (_, _) => said++;
+        page.Outcome.Show(new(OperationResult.Failed, "Volume could not be removed"), session, InventoryRefresh.Failed);
+        Assert.True(page.Outcome.OffersRefresh);
+        page.IsListCurrent = true;
+        page.IsListOutOfDate = false;
+
+        page.Outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddSeconds(5));
+
+        Assert.Equal(1, said);
+        Assert.False(page.Outcome.OffersRefresh);
+        Assert.True(page.Outcome.ReportsRead);
+        Assert.True(VoiceOrder.ReadLinesAreCovered(page));
+
+        page.Outcome.NoteRefreshed(session, DateTimeOffset.UtcNow.AddSeconds(10));
+
+        Assert.Equal(1, said);
+        Assert.False(page.Outcome.ReportsRead);
+        Assert.False(VoiceOrder.ReadLinesAreCovered(page));
+    }
+
     [Fact]
     public void ABannerThatCannotHaveChangedAnythingSaysNothingAboutTheRead()
     {

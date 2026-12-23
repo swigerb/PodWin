@@ -191,6 +191,55 @@ public sealed class SpokenMomentsTests
         Assert.Equal(before, stage.Heard.Count);
     }
 
+    // A pressed Refresh under an open error or warning is confirmed. The result reported the read that the operation ended in.
+    // The read that the person asks for is a newer one, so the result no longer speaks for the read, and the line that
+    // reports it says it, once.
+    [Theory]
+    [InlineData(VolumeMutationItemStatus.Failed)]
+    [InlineData(VolumeMutationItemStatus.Unknown)]
+    public async Task APressedRefreshUnderAnOpenVolumesErrorOrWarningIsConfirmedByTheCountLine(
+        VolumeMutationItemStatus status)
+    {
+        var (model, stage) = Volumes();
+        await Delete(model, stage, TimeSpan.Zero, _ => Task.FromResult(VolumeInventory(0)), status);
+        stage.Advance(second);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.True(model.Outcome.ReportsRead);
+        Assert.False(model.Outcome.OffersRefresh);
+
+        Press(stage, "VolumesInventoryCount");
+        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2));
+        stage.Advance(second);
+
+        Assert.True(model.Outcome.IsOpen);
+        Assert.False(model.Outcome.ReportsRead);
+        Assert.Equal(["Banner", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.Equal(model.InventoryCaption, stage.Heard[1].Text);
+    }
+
+    // The first read that a result that needed it gets is said by the result. The next one, pressed by the person, is news.
+    [Fact]
+    public async Task ARefreshThatAnErrorNeededIsSpokenByTheErrorAndTheNextOneByTheCountLine()
+    {
+        var (model, stage) = Volumes();
+        await Delete(
+            model, stage, TimeSpan.Zero, _ => throw new IOException("Inventory refresh failed."),
+            VolumeMutationItemStatus.Failed);
+        stage.Advance(second);
+        Press(stage, "VolumesInventoryCount");
+        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 2));
+        stage.Advance(second);
+        Assert.Equal(["Banner", "Banner"], stage.HeardLines);
+        Assert.True(model.Outcome.ReportsRead);
+
+        Press(stage, "VolumesInventoryCount");
+        await Read(model, stage, TimeSpan.Zero, VolumeInventory(0, offset: 3));
+        stage.Advance(second);
+
+        Assert.Equal(["Banner", "Banner", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.False(model.Outcome.ReportsRead);
+    }
+
     // ---- Networks ----
 
     [Fact]
@@ -233,6 +282,33 @@ public sealed class SpokenMomentsTests
 
         Assert.Equal(NetworkInventoryState.Failed, model.State);
         Assert.Equal(["Banner"], stage.HeardLines);
+    }
+
+    // A pressed Refresh under an open error is confirmed, as on Volumes: the read is newer than the one that the result
+    // reported, so the status line says it.
+    [Fact]
+    public async Task APressedRefreshUnderAnOpenNetworksErrorIsConfirmedByTheStatusLine()
+    {
+        var time = new ManualClock();
+        var (model, stage, _) = Networks(names: ["alpha", "beta"], utcNow: time.GetUtcNow);
+        time.Advance(second);
+        await DeleteNetwork(
+            model, stage, _ => Task.FromResult(NetworkInventory(names: ["alpha", "beta"])), NetworkMutationStatus.Failed);
+        stage.Advance(second);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.True(model.Outcome.ReportsRead);
+
+        time.Advance(second);
+        Press(stage, "NetworksStatus");
+        await model.RefreshAsync(
+            networkCapability, new ApprovingConsent(), (_, _, _) => Task.FromResult(NetworkInventory(names: ["alpha", "beta"])),
+            default);
+        stage.Advance(second);
+
+        Assert.True(model.Outcome.IsOpen);
+        Assert.False(model.Outcome.ReportsRead);
+        Assert.Equal(["Banner", "NetworksStatus"], stage.HeardLines);
+        Assert.Equal(model.Status, stage.Heard[1].Text);
     }
 
     // After a Delete whose read worked, the banner stays open until the next read. It reports that read and not the filter
@@ -294,10 +370,10 @@ public sealed class SpokenMomentsTests
     private static readonly string longId = string.Concat(Enumerable.Repeat("0123456789abcdef", 4));
 
     private static (NetworksViewModel Model, Stage Stage, FixedReader Reader) Networks(
-        bool withList = true, string[]? names = null)
+        bool withList = true, string[]? names = null, Func<DateTimeOffset>? utcNow = null)
     {
         var reader = new FixedReader();
-        var model = new NetworksViewModel(LocalizationTests.English, reader, () => true);
+        var model = new NetworksViewModel(LocalizationTests.English, reader, () => true, utcNow);
         model.SetSessionConnected(session);
         model.UpdateAvailability();
         if (withList)
@@ -313,11 +389,12 @@ public sealed class SpokenMomentsTests
     }
 
     private static Task<bool> DeleteNetwork(
-        NetworksViewModel model, Stage stage, Func<CancellationToken, Task<NetworkMutationInventory>> read) =>
+        NetworksViewModel model, Stage stage, Func<CancellationToken, Task<NetworkMutationInventory>> read,
+        NetworkMutationStatus status = NetworkMutationStatus.Succeeded) =>
         model.DeleteAsync(
             model.Items[0],
             (_, _) => Task.FromResult(true),
-            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(NetworkMutationStatus.Succeeded, false, "")),
+            (_, _, _) => Task.FromResult(new NetworkMutationExecutionResult(status, false, "")),
             token =>
             {
                 stage.Advance(TimeSpan.Zero);
@@ -361,6 +438,11 @@ public sealed class SpokenMomentsTests
         }
     }
 
+    private sealed class ApprovingConsent : INetworkReadConsent
+    {
+        public Task<bool> ConfirmAsync(RuntimeSession target, CancellationToken cancellationToken) => Task.FromResult(true);
+    }
+
     private sealed class RecordingClipboard : IClipboardTextWriter
     {
         public int Writes { get; private set; }
@@ -400,6 +482,37 @@ public sealed class SpokenMomentsTests
 
         Assert.Equal(ContainerInventoryState.Stale, model.InventoryState);
         Assert.Equal(["Banner"], stage.HeardLines);
+    }
+
+    // Under an open result the Images page shows no caption, so the footer is the voice of a pressed Refresh. The result
+    // reported the read that the operation ended in. The read that the person asks for is a newer one, so the result no
+    // longer covers the footer, and the footer says it.
+    [Fact]
+    public async Task APressedRefreshUnderAnOpenImagesErrorIsSpokenByTheFooter()
+    {
+        var main = new MainViewModel(
+            new(new IdleRunner()),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MainViewModel>.Instance,
+            LocalizationTests.English, new FakeRuntimePrerequisites());
+        var (model, containers, stage) = Images(main.Containers, main.Images);
+        var row = Assert.Single(model.Items);
+        await RemoveImage(model, containers, row, stage, fail: false, ImageMutationItemStatus.Failed);
+        stage.Advance(second);
+        var page = main.PageThatSpeaksForFooter(NavigationDestination.Images);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.False(model.IsReadLineShown);
+        Assert.True(model.Outcome.ReportsRead);
+        Assert.True(Voices.FooterIsCovered(page, dialogIsOpen: false));
+
+        var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(30), count: 2);
+        await ReadImages(model, containers, _ => Task.FromResult(fresh));
+        model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
+        stage.Advance(second);
+
+        Assert.True(model.Outcome.IsOpen);
+        Assert.False(model.Outcome.ReportsRead);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        Assert.False(Voices.FooterIsCovered(page, dialogIsOpen: false));
     }
 
     [Fact]
@@ -602,6 +715,32 @@ public sealed class SpokenMomentsTests
         Assert.False(VoiceOrder.ReadLinesAreCovered(model));
     }
 
+    // The footer is the voice of a read of the Containers page. A pressed Refresh under an open error is a newer read than the
+    // one that the result reported, so the result no longer covers the footer, and the footer says the read.
+    [Fact]
+    public async Task APressedRefreshUnderAnOpenContainersErrorIsSpokenByTheFooter()
+    {
+        var model = new ContainersViewModel(LocalizationTests.English) { CanRefresh = true };
+        var row = new ContainerSummary(new string('a', 64), "web", "example:latest", "running", "Up", "");
+        model.Apply([row], DateTimeOffset.UtcNow);
+        model.SetMutationContext(session, session, new("3.0.4", "3.0.4", WslcSdk.PackageVersion, 26300, RuntimeArchitecture.X64, RuntimeChannel.Direct));
+        model.CanRefresh = false;
+        await model.MutateAsync(
+            Assert.Single(model.Items), ContainerMutationAction.Delete,
+            (_, _) => Task.FromResult<ContainerMutationOptions?>(new(false, false)),
+            (_, _, _, _, _, _) => Task.FromResult(ContainerLifecycleItemStatus.Failed),
+            _ => Task.FromResult(new Inventory([row], [], DateTimeOffset.UtcNow.AddSeconds(1))),
+            default);
+        model.CanRefresh = true;
+        Assert.True(model.Outcome.ReportsRead);
+        Assert.True(Voices.FooterIsCovered(model, false));
+
+        model.Apply([row], DateTimeOffset.UtcNow.AddSeconds(30));
+
+        Assert.True(model.Outcome.IsOpen);
+        Assert.False(Voices.FooterIsCovered(model, false));
+    }
+
     // ---- Dialogs ----
 
     // The result dialog of a Run or a Try in sandbox is open while the page changes behind it. The page stays silent, and
@@ -789,6 +928,13 @@ public sealed class SpokenMomentsTests
 
     // ---- helpers ----
 
+    // The person presses Refresh: the lines that report the read are asked to confirm it, as the pages do.
+    private static void Press(Stage stage, params string[] lines)
+    {
+        foreach (var name in lines)
+            stage.Lines.Single(line => line.Name == name).Line.Confirm();
+    }
+
     private static bool Presentation_DialogGaveTheStatus(bool presented) =>
         HumanSandboxTrialLaunchFlow.DialogGaveTheStatus(presented
             ? HumanSandboxTrialLaunchOutcome.Presented
@@ -828,12 +974,13 @@ public sealed class SpokenMomentsTests
     }
 
     private static Task RemoveImage(
-        ImagesViewModel model, ContainersViewModel containers, ImageListItem row, Stage stage, bool fail) =>
+        ImagesViewModel model, ContainersViewModel containers, ImageListItem row, Stage stage, bool fail,
+        ImageMutationItemStatus status = ImageMutationItemStatus.Succeeded) =>
         Busy(model, containers, () => model.MutateAsync(
             row, session, capability,
             (_, _) => Task.FromResult(new ImageMutationConsent(true)),
             (_, _) => Task.FromResult(new ImageMutationExecutionResult(
-                [new(imageId, ImageMutationItemStatus.Succeeded)], false)),
+                [new(imageId, status)], false)),
             async token => await containers.ReadInventoryAsync(_ =>
             {
                 stage.Advance(TimeSpan.Zero);
@@ -901,12 +1048,13 @@ public sealed class SpokenMomentsTests
         }, capability, default));
 
     private static Task<bool> Delete(
-        VolumesViewModel model, Stage stage, TimeSpan readDuration, Func<CancellationToken, Task<VolumeInventory>> read) =>
+        VolumesViewModel model, Stage stage, TimeSpan readDuration, Func<CancellationToken, Task<VolumeInventory>> read,
+        VolumeMutationItemStatus status = VolumeMutationItemStatus.Succeeded) =>
         Operation(model, () => model.DeleteAsync(
             Assert.Single(model.Items),
             (_, _) => Task.FromResult(true),
             (_, _, _) => Task.FromResult(new VolumeMutationExecutionResult(
-                [new("data", VolumeMutationItemStatus.Succeeded, "removed")], false)),
+                [new("data", status, status == VolumeMutationItemStatus.Succeeded ? "removed" : "")], false)),
             token =>
             {
                 stage.Advance(readDuration);
