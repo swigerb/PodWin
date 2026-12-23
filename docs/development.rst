@@ -1163,7 +1163,11 @@ staging folder fails in a folder named ``locked``. The scenario covers the revie
 path of about 290 characters that must wrap inside the dialog), a name that
 exists (Esc, **Keep both** and **Replace**), Cancel in the middle of a copy, a path that doesn't
 exist, a link from the container, the size limit, a full drive, a folder that vanishes after the
-review, a folder that can't be cleaned, and the same for a copy into the container.
+review, a folder that can't be cleaned, and the same for a copy into the container. With
+``-EvidenceDirectory`` it saves ``container-copy-<step>.png`` for the dialogs and reviews
+(``from-dialog``, ``from-review``, ``from-review-long-path``, ``to-dialog``, ``to-review``), the
+name clash (``clash``), the progress (``from-progress``) and the results (``from-done``,
+``from-refused``, ``from-leftover``, ``to-refused-source``, ``to-done``, ``to-canceled``).
 
 Images and pull
 ~~~~~~~~~~~~~~~
