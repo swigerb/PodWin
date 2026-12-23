@@ -29,7 +29,9 @@ public enum ResultFit
 /// </para>
 /// <list type="bullet">
 /// <item>At the default window (1200 x 800, a page 465 DIP high) the button row that made the result and the whole result
-/// are in view together. In English that holds for every pull and load result at every text size.</item>
+/// are in view together. In English that holds for every pull and load result at every text size. The button row is the
+/// first line of the toolbar that holds the Pull image or Load archive button. That is the last line, unless long labels
+/// wrap the toolbar so that the Pull image button is higher up.</item>
 /// <item>At the smallest supported window (900 x 640, a page 312 DIP high) the whole result with its own action (Refresh
 /// inventory) wins. The buttons above it may be scrolled out of view, but they stay reachable with the keyboard and by
 /// scrolling. No result fits there with its buttons.</item>

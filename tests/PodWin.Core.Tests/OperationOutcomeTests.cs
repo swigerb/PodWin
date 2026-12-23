@@ -429,6 +429,28 @@ public sealed class OperationOutcomeTests
         Assert.DoesNotContain("Focus(", once + startReveal + tick, StringComparison.Ordinal);
     }
 
+    // The toolbar wraps with the width of the page and the length of its labels, so the buttons that made a result are on
+    // the last line only in some languages and sizes. The bar shows the result with the first line that holds one of the
+    // buttons that it was given, and with the last line where none of them is shown.
+    [Fact]
+    public void TheButtonsThatMadeTheResultAreFoundWhereTheToolbarPutThemAndNotOnItsLastLine()
+    {
+        var bar = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "OutcomeBar.xaml.cs")).ReplaceLineEndings("\n");
+        var row = SourceTree.Read(Path.Combine("src", "PodWin.App", "Controls", "WrapRow.cs")).ReplaceLineEndings("\n");
+        var start = bar.IndexOf("    private double? ButtonsTop(UIElement content) =>", StringComparison.Ordinal);
+        Assert.True(start > 0);
+        var buttonsTop = bar[start..bar.IndexOf("\n    private ScrollViewer? FindViewer()", start, StringComparison.Ordinal)];
+
+        Assert.Contains("public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];", bar, StringComparison.Ordinal);
+        Assert.Contains("(toolbar.FirstLineTopOf(RevealButtons) ?? toolbar.LastLineTop) is { } line", buttonsTop, StringComparison.Ordinal);
+        Assert.DoesNotContain("LastLineTop: { } line", buttonsTop, StringComparison.Ordinal);
+        // The row says where each line starts as it arranges them, and finds the line by the rule that the tests cover.
+        Assert.Contains("lineTops.Clear();", row, StringComparison.Ordinal);
+        Assert.Contains("lastLine = top;\n            lineTops.Add(top);", row, StringComparison.Ordinal);
+        Assert.Contains("WrapLayout.FirstLineTop(", row, StringComparison.Ordinal);
+        Assert.Contains("public double? FirstLineTopOf(IReadOnlyCollection<UIElement> elements)", row, StringComparison.Ordinal);
+    }
+
     // ---- The flows, driven through the real view models with injected results
 
     private static async Task<OutcomeBannerViewModel> LoadAsync(OperationResult result, InventoryRefresh refresh)

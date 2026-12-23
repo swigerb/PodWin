@@ -128,10 +128,17 @@ public sealed partial class OutcomeBar : UserControl
     public bool ShowsTitle { get; set; } = true;
 
     /// <summary>
-    /// The toolbar whose last line holds the buttons that made the result. They are shown with the result when both
-    /// fit in the scroll viewer. When they don't, the result comes first.
+    /// The toolbar that holds the buttons that made the result (<see cref="RevealButtons"/>). They are shown with the
+    /// result when both fit in the scroll viewer. When they don't, the result comes first.
     /// </summary>
     public WrapRow? RevealWith { get; set; }
+
+    /// <summary>
+    /// The buttons of <see cref="RevealWith"/> that start the operations whose results this bar shows. The toolbar wraps
+    /// with its width, so the line that holds them is not always its last one: the result is shown with the first line
+    /// that holds one of them. Where none of them is shown, the last line stands for them.
+    /// </summary>
+    public IReadOnlyCollection<UIElement> RevealButtons { get; set; } = [];
 
     /// <summary>
     /// What the open result needs in its scroll viewer, with the buttons that made it and alone. Null while the
@@ -353,7 +360,8 @@ public sealed partial class OutcomeBar : UserControl
 
     // Where the toolbar line with the buttons that made the result starts, in the content of the viewer.
     private double? ButtonsTop(UIElement content) =>
-        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible, LastLineTop: { } line } toolbar
+        RevealWith is { IsLoaded: true, Visibility: Visibility.Visible } toolbar &&
+        (toolbar.FirstLineTopOf(RevealButtons) ?? toolbar.LastLineTop) is { } line
             ? toolbar.TransformToVisual(content).TransformPoint(new Point(0, line)).Y
             : null;
 

@@ -62,6 +62,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         // closes is collapsed, which skips the layout step that raises SizeChanged, so the bar says so itself. Without
         // that, the larger cap would stay until the next resize.
         ImagesOutcomeBar.RevealWith = ImagesToolbar;
+        // The toolbar wraps with the width of the page and the length of the labels, so the line of the Pull and Load buttons
+        // is not always its last one.
+        ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];
         ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();
         ImagesOutcomeBar.ResultChanged += (_, _) =>
         {
