@@ -18,6 +18,7 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private readonly Lock retainedGate = new();
     private readonly NativeSmokeSandboxSlot slot = new();
     private readonly HashSet<Guid> removedRetained = [];
+    private bool moreRetained;
     private SandboxInstance? humanSandbox;
     private SandboxConfig? humanSandboxConfig;
     private int humanExecuteDispatches;
@@ -25,6 +26,9 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private static readonly DateTimeOffset retainedAUsed = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedBUsed = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedSessionUsed = new(2026, 11, 24, 8, 15, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedFUsed = new(2026, 11, 21, 10, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedGUsed = new(2026, 11, 19, 14, 45, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedHUsed = new(2026, 11, 17, 8, 20, 0, TimeSpan.Zero);
     private const int storageMeasurementThatWaits = 3;
     private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
     private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
@@ -214,9 +218,12 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     {
         lock (retainedGate)
         {
+            // G is never acquired: it changes after its review, which is the case that a removal must refuse alone.
             if (!runtime.HasRetainedSandboxStorage ||
                 confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageA &&
-                    confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageB ||
+                    confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageB &&
+                    confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageF &&
+                    confirmed.SandboxId != NativeSmokeRuntime.RetainedSandboxStorageH ||
                 removedRetained.Contains(confirmed.SandboxId) ||
                 RetainedEntries().All(entry => entry.SandboxId != confirmed.SandboxId))
                 throw new RetainedSandboxStorageRefusedException(RetainedSandboxRemovalRefusal.Changed);
@@ -249,15 +256,32 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private void RuntimeAgentSandboxChanged() => Changed?.Invoke(this, EventArgs.Empty);
     private static SandboxConsentRequiredException Refused() => new("NativeSmoke refuses sandbox mutations.");
 
-    private static ImmutableArray<RetainedSandboxStorageEntry> RetainedEntries() =>
-    [
-        RetainedEntry(retainedC, RetainedSandboxStorageState.Removable, retainedCUsed, 1073737728),
-        RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageA, RetainedSandboxStorageState.Removable,
-            retainedAUsed, 3221221376),
-        RetainedPartial(),
-        new(retainedD, RetainedSandboxStorageState.InUse, RetainedSandboxStorageIssue.None, [], null),
-        new(retainedE, RetainedSandboxStorageState.Unverifiable, RetainedSandboxStorageIssue.Link, [], null)
-    ];
+    // Called with retainedGate held. The second set is listed after the partial removal of B, so that the first journey of
+    // the scenario keeps its five cards and its exact trace.
+    private ImmutableArray<RetainedSandboxStorageEntry> RetainedEntries()
+    {
+        ImmutableArray<RetainedSandboxStorageEntry> first =
+        [
+            RetainedEntry(retainedC, RetainedSandboxStorageState.Removable, retainedCUsed, 1073737728),
+            RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageA, RetainedSandboxStorageState.Removable,
+                retainedAUsed, 3221221376),
+            RetainedPartial(),
+            new(retainedD, RetainedSandboxStorageState.InUse, RetainedSandboxStorageIssue.None, [], null),
+            new(retainedE, RetainedSandboxStorageState.Unverifiable, RetainedSandboxStorageIssue.Link, [], null)
+        ];
+        return moreRetained
+            ?
+            [
+                .. first,
+                RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageF, RetainedSandboxStorageState.Removable,
+                    retainedFUsed, 2093056),
+                RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageG, RetainedSandboxStorageState.Removable,
+                    retainedGUsed, 1044480),
+                RetainedEntry(NativeSmokeRuntime.RetainedSandboxStorageH, RetainedSandboxStorageState.Removable,
+                    retainedHUsed, 3141632)
+            ]
+            : first;
+    }
     private static RetainedSandboxStorageEntry RetainedEntry(
         Guid id, RetainedSandboxStorageState state, DateTimeOffset lastUsed, long diskBytes) =>
         new(id, state, RetainedSandboxStorageIssue.None,
@@ -286,6 +310,14 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
                 return new(id, RetainedSandboxRemovalOutcome.Removed, RetainedSandboxRemovalRefusal.None,
                     3221225472, 0, null);
             }
+            if (id == NativeSmokeRuntime.RetainedSandboxStorageF || id == NativeSmokeRuntime.RetainedSandboxStorageH)
+            {
+                lock (owner.retainedGate) owner.removedRetained.Add(id);
+                return new(id, RetainedSandboxRemovalOutcome.Removed, RetainedSandboxRemovalRefusal.None,
+                    id == NativeSmokeRuntime.RetainedSandboxStorageF ? 2097152 : 3145728, 0, null);
+            }
+            // B stays partly removed however often it is tried. Its first try lists the second set.
+            lock (owner.retainedGate) owner.moreRetained = true;
             return new(id, RetainedSandboxRemovalOutcome.Incomplete, RetainedSandboxRemovalRefusal.None,
                 524288, 4096, unchecked((int)0x80070091));
         }

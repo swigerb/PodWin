@@ -614,6 +614,7 @@ function Assert-RetainedStorageJourney {
     Assert-Calls 0 $partialTrace
     Write-Host 'PASS: retained B reported verified 512 KB removed, 4.00 KB remaining, and stayed Partially removed.'
     Write-Host "PASS: retained storage finished with the exact fake dispatch and no other runtime trace: $partialTrace"
+    Assert-RetainedBatchJourney $partialTrace
 }
 
 function Get-AgentOperationCount {

@@ -38,8 +38,12 @@ Kill Switch tag, and keyboard tab order in Light and Dark without invoking Copy
 or Kill Switch.
 RetainedStorage selects five fake retained-data cards. It checks the verified and
 can't-verify inventory in Light and Dark, default-cancel consent, exact in-memory
-removal dispatch, a registered refusal, and an honest partial result. It runs
-alone at the minimum window size.
+removal dispatch, a registered refusal, and an honest partial result. Then the
+fake lists three more sandboxes, and the scenario selects several of them (a check
+box that refuses one that WSLc still lists, Select all that says how many it left
+out), declines the one review of all of them, confirms it, and checks one result
+for each sandbox, among them one that changed after the review and is refused
+alone. It runs alone at the minimum window size.
 StorageInsights opens the Environment page on fake storage: the PodWin session
 and five retained sandboxes. It checks their sizes, the reason for an item that
 could not be measured, and the total that says so, in Light and Dark. It then
@@ -217,8 +221,10 @@ the fake settings-store trace to record the confirmed add and removal.
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
 read-only list, each Remove tag, consent (with the tag above the fields and in
 the description of the primary action), exact fake dispatch, refusal, and
-partial-result journey. It rejects Maximize and any other native-smoke fixture
-argument.
+partial-result journey. After that journey the fake lists three more sandboxes,
+and the scenario checks the selection of several, the one review of the removal of
+all of them and one result for each sandbox. It rejects Maximize and any other
+native-smoke fixture argument.
 .PARAMETER StorageInsights
 Launches the NativeSmoke-only storage fixture (a PodWin session disk of 5 GB
 that can grow to 1 TB, and five fake retained sandboxes) and checks the Storage
@@ -710,6 +716,8 @@ $SessionFlyoutControlIds = @(
 . (Join-Path $PSScriptRoot 'Test-Startup.Environment.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.StorageInsights.ps1')
+
+. (Join-Path $PSScriptRoot 'Test-Startup.RetainedBatch.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.Prerequisite.ps1')
 

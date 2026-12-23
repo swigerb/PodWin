@@ -227,6 +227,11 @@ internal sealed partial class NativeSmokeRuntime(
         ["/usr/bin/printf", "%s", "native-smoke-execute"];
     internal static readonly Guid RetainedSandboxStorageA = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
     internal static readonly Guid RetainedSandboxStorageB = Guid.Parse("7c9e6679-7425-40de-944b-e07fc1f90ae7");
+    // The second set of the storage scenario, listed once its first journey ended with the partial removal of B: F and H
+    // can be removed, and G changes after its review, so that its removal is refused.
+    internal static readonly Guid RetainedSandboxStorageF = Guid.Parse("d5e6f7a8-4444-4555-8666-c77788889999");
+    internal static readonly Guid RetainedSandboxStorageG = Guid.Parse("e6f7a8b9-5555-4666-9777-d888999900aa");
+    internal static readonly Guid RetainedSandboxStorageH = Guid.Parse("f7a8b9c0-6666-4777-a888-e99900aabbbb");
     internal const string SingleInstanceArgument = "--native-smoke-single-instance";
     internal const string OffscreenPlacementArgument = "--native-smoke-offscreen-placement";
     internal const string RetainedReusableArgument = "--native-smoke-retained-reusable";
@@ -1476,7 +1481,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal void RecordRetainedSandboxMutation(string action, Guid id)
     {
         if (!retainedSandboxStorage || action is not ("acquire" or "delete") ||
-            id != RetainedSandboxStorageA && id != RetainedSandboxStorageB)
+            id != RetainedSandboxStorageA && id != RetainedSandboxStorageB &&
+            id != RetainedSandboxStorageF && id != RetainedSandboxStorageH)
             throw new InvalidOperationException("Native smoke retained sandbox mutation is scenario-gated.");
         Record($"retained:{action}:{id:N}");
     }
