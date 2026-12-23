@@ -328,8 +328,48 @@ internal sealed partial class ImageArchiveResolver(ImageArchiveLimits limits, Ru
     {
         if (member.Json is not { } json)
             throw Refuse(member.JsonSkipped || member.Size > limits.MaxJsonBytes ? ImageArchiveRefusal.JsonTooLarge : invalid);
-        try { return JsonDocument.Parse(json, jsonOptions); }
+        JsonDocument document;
+        try { document = JsonDocument.Parse(json, jsonOptions); }
         catch (JsonException) { throw Refuse(invalid); }
+        if (!CanReadEveryString(document.RootElement))
+        {
+            document.Dispose();
+            throw Refuse(invalid);
+        }
+        return document;
+    }
+
+    // The parser turns a string into UTF-16 only when it is asked for one, and then it throws for bytes that are not UTF-8 and
+    // for a lone surrogate. Asking for every name and string once, here, keeps that exception out of the rest of the reader.
+    private static bool CanReadEveryString(JsonElement element)
+    {
+        try
+        {
+            Touch(element);
+            return true;
+        }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    private static void Touch(JsonElement element)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.String:
+                _ = element.GetString();
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                    Touch(item);
+                break;
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                {
+                    _ = property.Name;
+                    Touch(property.Value);
+                }
+                break;
+        }
     }
 
     // A reader that matches names without regard to case must see the same value as PodWin does.

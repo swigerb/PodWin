@@ -76,6 +76,15 @@ public sealed class ImageArchiveRefusalTests
 
     private static Func<byte[], byte[]> Prefix(params byte[] head) => bytes => [.. head, .. bytes];
 
+    // Puts one byte into a document right after the first appearance of a marker, which is where a string begins.
+    private static byte[] InsertAfter(byte[] data, string marker, byte value)
+    {
+        var at = data.AsSpan().IndexOf(Encoding.UTF8.GetBytes(marker));
+        Assert.True(at >= 0, $"The document has no {marker}.");
+        at += marker.Length;
+        return [.. data[..at], value, .. data[at..]];
+    }
+
     private static Func<byte[], byte[]> Cut(int length) => bytes => bytes[..length];
 
     private static Func<byte[], byte[]> Drop(int length) => bytes => bytes[..^length];
@@ -287,6 +296,11 @@ public sealed class ImageArchiveRefusalTests
             Model: Manifest(text => text.Replace("\"Layers\":[", "\"Layers\":[7,"))),
         new("manifest-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("\"Layers\"", "\"Extra\":" + new string('[', 40) + new string(']', 40) + ",\"Layers\""))),
+        // The parser throws for these only when a string is read, long after it accepted the document.
+        new("manifest-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
+            Model: model => model.Manifest.Data = InsertAfter(model.Manifest.Data, "\":\"", 0xFF)),
+        new("manifest-has-a-lone-surrogate", ImageArchiveRefusal.ManifestInvalid, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2\\ud800"))),
         new("manifest-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
             Limits: model => Lower(limits => limits with { MaxJsonBytes = model.Manifest.Data.Length - 1 })),
         new("config-is-over-the-json-limit", ImageArchiveRefusal.JsonTooLarge,
@@ -321,6 +335,19 @@ public sealed class ImageArchiveRefusalTests
             Model: Manifest(text => text.Replace("base:v2", "base"))),
         new("tag-is-a-digest", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
             Model: Manifest(text => text.Replace("example.invalid/base:v2", "example.invalid/base@sha256:" + new string('c', 64)))),
+        // One odd character at the end of an otherwise good tag. The text goes into the JSON of the private archive.
+        new("tag-ends-with-a-newline", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2\\n"))),
+        new("tag-ends-with-a-quote", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2\\\""))),
+        new("tag-ends-with-a-backslash", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2\\\\"))),
+        new("tag-ends-with-a-semicolon", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2;"))),
+        new("tag-ends-with-a-nul", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2\\u0000"))),
+        new("tag-is-longer-than-a-reference-can-be", ImageArchiveRefusal.InvalidTag, AppliesTo: ManifestJson,
+            Model: Manifest(text => text.Replace("base:v2", "base:v2" + new string('x', 600)))),
         new("nine-tags", ImageArchiveRefusal.TooManyTags, Detail: "8",
             Image: _ => new() { Tags = [.. Enumerable.Range(1, 9).Select(i => $"example.invalid/base:t{i}")] }),
 
@@ -334,6 +361,11 @@ public sealed class ImageArchiveRefusalTests
             Image: image => new() { ConfigOverride = [0xEF, 0xBB, 0xBF, .. image.Config] }),
         new("config-has-text-after-the-end", ImageArchiveRefusal.ConfigInvalid,
             Image: image => new() { ConfigOverride = [.. image.Config, .. "{}"u8.ToArray()] }),
+        new("config-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => InsertAfter(image.Config, "\"os\":\"", 0xFF))),
+        new("config-has-a-lone-surrogate", ImageArchiveRefusal.ConfigInvalid,
+            Image: Config(image => TestArchive.Utf8(
+                Encoding.UTF8.GetString(image.Config).Replace("\"os\":\"linux\"", "\"os\":\"lin\\ud800ux\"")))),
         new("config-repeats-a-key", ImageArchiveRefusal.ConfigInvalid,
             Image: Config(image => TestArchive.Utf8(Encoding.UTF8.GetString(image.Config).Replace("\"os\":", "\"os\":\"windows\",\"os\":")))),
         new("config-repeats-a-key-by-case", ImageArchiveRefusal.ConfigInvalid,
@@ -492,6 +524,8 @@ public sealed class ImageArchiveRefusalTests
             Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("[]")),
         new("oci-layout-repeats-a-key", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
             Model: model => model.Find("oci-layout").Data = TestArchive.Utf8("{\"imageLayoutVersion\":\"1.0.0\",\"imageLayoutVersion\":\"1.0.0\"}")),
+        new("oci-layout-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Oci,
+            Model: model => model.Find("oci-layout").Data = InsertAfter(model.Find("oci-layout").Data, "\":\"", 0xFF)),
         new("oci-layout-is-a-link", ImageArchiveRefusal.LinkNotAllowed, AppliesTo: Oci,
             Model: model => ReplaceWithLink(model.Find("oci-layout"), "elsewhere")),
 
@@ -500,6 +534,8 @@ public sealed class ImageArchiveRefusalTests
         new("index-is-an-array", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci, Model: ManifestIs("[]")),
         new("index-repeats-a-key", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
             Model: ManifestIs("{\"schemaVersion\":2,\"schemaVersion\":2,\"manifests\":[]}")),
+        new("index-has-bytes-that-are-not-utf-8", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
+            Model: model => model.Manifest.Data = InsertAfter(model.Manifest.Data, "\":\"", 0xFF)),
         new("index-nests-too-deep", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
             Model: ManifestIs("{\"schemaVersion\":2,\"manifests\":[],\"x\":" + new string('[', 40) + new string(']', 40) + "}")),
         new("index-has-another-schema-version", ImageArchiveRefusal.ManifestInvalid, AppliesTo: Oci,
