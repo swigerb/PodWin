@@ -75,9 +75,10 @@ See `Build and run <docs/development.rst#build-and-run>`_ for existing validatio
 Native functional, keyboard/Narrator, light/dark/high-contrast, text-scaling,
 ARM64 and clean-machine checks remain separate owner-authorized gates.
 Record unrun checks honestly; do not bypass a native validation hold.
-Direct builds use self-contained folder publishing and Velopack startup hooks.
-Store MSIX is a separate configuration that excludes Velopack; unsigned package
-validation is not installation, signing, Store approval, or release readiness.
+PodWin ships only through the Microsoft Store, from the ``-p:PodWinChannel=Store``
+configuration. The default ``Direct`` configuration is for development and tests;
+it isn't distributed. A local, unsigned Store package does not prove
+installation, signing, Store approval, or release readiness.
 
 Development branches
 --------------------
@@ -96,10 +97,8 @@ that merging main into dev has preserved every main-only change. If the diff
 is not empty, use a normal merge instead. Only the empty-diff sync keeps later
 pull request diffs small; never reset shared history or delete ``dev``.
 
-GitHub-enforced protection is separate from this workflow rule. The current
-private-repository plan does not support branch protection or rulesets, so this
-rule is not enforced server-side. Do not change repository visibility to bypass
-that limitation.
+GitHub doesn't enforce this rule for the repository today, so follow it even when
+GitHub would let you push.
 
 The `.github/copilot-instructions.md <.github/copilot-instructions.md>`_ file
 is the canonical source for branch and merge rules.

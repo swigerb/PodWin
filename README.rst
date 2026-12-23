@@ -41,7 +41,7 @@ Requirements
   version, run ``wsl --update``.
 
 WSL 3.0.3 and 3.0.4 also work, with limits. The user guide lists the `tested
-versions and feature requirements <docs/user-guide.rst#getting-started>`_.
+versions and feature requirements <docs/user-guide.rst#compatibility>`_.
 
 Get started
 -----------
@@ -50,9 +50,10 @@ Get started
    <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_, or run
    ``winget install --id 9P48Q1CXZ8KH --source msstore``.
 2. Open PodWin. On the setup card, select **Create session**, then **Continue**,
-   then **Create & connect**. PodWin creates a private WSL environment for your
-   containers and connects to it. If the card shows **Reconnect** instead,
-   select that. If the card stays open, use **Check state**, then **Connect**.
+   then **Create & connect**. This sets up a private WSL environment for your
+   containers. If the card shows **Reconnect** instead, select that, then
+   **Reconnect & connect**. If the card stays open, use **Check state**, then
+   **Connect**.
 3. On **Images**, select **Pull image…**. Enter a public image, such as
    ``docker.io/library/nginx:alpine``, then select **Review pull…** and
    **Pull image**. When the pull finishes, select **Refresh inventory**.
@@ -74,7 +75,7 @@ Privacy and safety
 * Agent access is off by default. You turn it on for one launch at a time.
 * Sandbox isolation has not been independently verified.
 * Your session and sandbox disks stay on your PC if you uninstall or reset
-  PodWin. See `how to remove them <docs/user-guide.rst#install-channels>`_.
+  PodWin. See `how to remove them <docs/user-guide.rst#stored-data>`_.
 * To report a vulnerability, follow the `security policy <SECURITY.md>`_.
 
 Documentation

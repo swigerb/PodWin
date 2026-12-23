@@ -1,17 +1,17 @@
 01-containers-light.png
-Comprueba qué contenedores están en ejecución, cuáles se han detenido y qué imagen utiliza cada uno.
+Compruebe qué contenedores están en ejecución, cuáles se han detenido y qué imagen utiliza cada uno.
 
 02-container-logs-dark.png
-Elige cuándo empezar a seguir los registros del contenedor y busca texto en ellos.
+Elija cuándo empezar a seguir los registros del contenedor y busque texto en ellos.
 
 03-session-flyout-light.png
-Consulta la versión de WSLc y comprueba si la sesión actual es de solo lectura.
+Consulte la versión de WSLc y compruebe si la sesión actual es de solo lectura.
 
 04-images-light.png
-Busca una imagen por repositorio, etiqueta o identificador y consulta su tamaño.
+Busque una imagen por repositorio, etiqueta o identificador y consulte su tamaño.
 
 05-networks-light.png
-Abre los controles de sesión y conéctate a una sesión activa propiedad de PodWin para inspeccionar sus redes.
+Abra los controles de sesión y conéctese a una sesión activa propiedad de PodWin para inspeccionar sus redes.
 
 06-agentsandboxes-dark.png
-Consulta el tiempo restante de cada espacio aislado de agente. Con Parada inmediata puedes detener su contenedor sin borrar los datos almacenados.
+Consulte el tiempo restante de cada espacio aislado de agente. Con Parada inmediata puede detener su contenedor sin borrar los datos almacenados.

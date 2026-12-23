@@ -14,4 +14,4 @@ Recherchez une image par référentiel, balise ou identifiant et vérifiez sa ta
 Ouvrez les contrôles de session et connectez-vous à une session active appartenant à PodWin pour inspecter ses réseaux.
 
 06-agentsandboxes-dark.png
-Consultez le temps restant pour chaque bac à sable d’agent. L’arrêt d’urgence permet de stopper son conteneur sans supprimer les données stockées.
+Consultez le temps restant pour chaque bac à sable d’agent. « Arrêt d’urgence » arrête son conteneur sans supprimer les données stockées.

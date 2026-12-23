@@ -244,7 +244,7 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    changed, or unknown, stop before Create, Reconnect, or any container action.
 
 7. Create or reconnect the PodWin-owned session. Detect retained data by the
-   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
+   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Stored data section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If no retained PodWin session exists,
    choose **Create session** (Alt+M). In **Set up your PodWin session**, enter
    ``podwin-qual-x64``, 2 CPUs, and 2048 MiB in **Session name**, **CPUs**,
@@ -454,6 +454,14 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
     remove each image separately. Open the row menu for ``nginx:alpine``,
     choose **Remove…**, verify **Remove {0}?** names that image, and choose
     **Remove image** without the force option. Repeat for ``alpine:latest``.
+
+    Close PodWin while ``podwin-qual-x64`` is open. Verify that **Close PodWin and
+    release its session?** names that exact session, choose **Cancel**, and
+    confirm that the window stays open. Close again and choose **Release and
+    close**. PodWin must exit without an error dialog. Open it, choose
+    **Reconnect** (Alt+F), then **Reconnect & connect**, and confirm that the
+    same session connects.
+
     Terminate only ``podwin-qual-x64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-x64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any
@@ -547,7 +555,7 @@ Use a physical ARM64 Windows PC. Create
    session mutation.
 
 6. Create or reconnect the PodWin-owned session. Detect retained data by the
-   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.**
+   flyout text **A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Stored data section of the user guide to remove it before creating a new session.**
    or if **Reconnect** is enabled. If none exists, choose **Create session**
    (Alt+M). In **Set up your PodWin session**, enter ``podwin-qual-arm64``,
    2 CPUs, and 2048 MiB in **Session name**, **CPUs**, and **Memory (MiB)**.
@@ -730,6 +738,14 @@ Use a physical ARM64 Windows PC. Create
     separately. Open the row menu for ``nginx:alpine``, choose **Remove…**,
     verify **Remove {0}?** names that image, and choose **Remove image**
     without force. Repeat for ``alpine:latest``.
+
+    Close PodWin while ``podwin-qual-arm64`` is open. Verify that **Close PodWin and
+    release its session?** names that exact session, choose **Cancel**, and
+    confirm that the window stays open. Close again and choose **Release and
+    close**. PodWin must exit without an error dialog. Open it, choose
+    **Reconnect** (Alt+F), then **Reconnect & connect**, and confirm that the
+    same session connects.
+
     Terminate only ``podwin-qual-arm64`` if this track created or reconnected
     that exact fixture. If the selected session is not ``podwin-qual-arm64``,
     STOP: do not terminate it and leave it unchanged. Never terminate any other

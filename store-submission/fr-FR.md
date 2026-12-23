@@ -9,45 +9,45 @@ Exécutez et gérez des conteneurs Linux sous Windows 11 sans saisir de commande
 ## Description
 
 ```text
-PodWin est une application gratuite et native pour Windows 11 qui permet d'exécuter et de gérer des conteneurs Linux avec WSLc, la fonctionnalité de conteneurs du Sous-système Windows pour Linux (WSL). WSL est fourni par Microsoft et s'installe séparément.
+PodWin est une application gratuite et native pour Windows 11 qui permet d’exécuter et de gérer des conteneurs Linux avec WSLc, la fonctionnalité de conteneurs du Sous-système Windows pour Linux (WSL). WSL est fourni par Microsoft et s’installe séparément.
 
-Extrayez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre navigateur sans saisir une seule commande. PodWin vous montre exactement ce qu'il va faire et demande votre accord avant de télécharger, d'exécuter, de modifier ou de supprimer quoi que ce soit.
+Extrayez une image, exécutez-la, suivez ses journaux et ouvrez-la dans votre navigateur sans saisir une seule commande. PodWin vous montre exactement ce qu’il va faire et demande votre accord avant de télécharger, d’exécuter, de modifier ou de supprimer quoi que ce soit.
 
 EXÉCUTER ET GÉRER DES CONTENEURS
 • Extraire des images publiques et les exécuter avec un nom, des arguments et un port local
 • Démarrer, arrêter, redémarrer et supprimer des conteneurs
-• Ouvrir la page web d'un conteneur dans le navigateur
+• Ouvrir la page web d’un conteneur dans le navigateur
 • Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge uniquement)
 • Supprimer les images, les volumes et les réseaux devenus inutiles
 
 TROUVER LES PROBLÈMES PLUS VITE
 • Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
-• Afficher un instantané de l'utilisation du processeur et de la mémoire
+• Afficher un instantané de l’utilisation du processeur et de la mémoire
 • Observer les événements de la session en temps réel
-• Vérifier les ports, les montages et les réseaux. Les valeurs des variables d'environnement restent masquées tant que vous ne les affichez pas
+• Vérifier les ports, les montages et les réseaux. Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
 
 BACS À SABLE POUR AGENTS DE CODAGE IA
 • Connecter un agent de codage local avec le Model Context Protocol (MCP)
 • Chaque bac à sable est un conteneur Linux distinct dont le réseau est désactivé
-• Vous approuvez chaque bac à sable et chaque commande. La demande d'un agent ne vaut jamais consentement de votre part
+• Vous approuvez chaque bac à sable et chaque commande. La demande d’un agent ne vaut jamais consentement de votre part
 • Arrêter un bac à sable en un clic, sans autre confirmation
-• L'accès des agents est désactivé par défaut. Vous l'activez pour un seul lancement à la fois
+• L’accès des agents est désactivé par défaut. Vous l’activez pour un seul lancement à la fois
 
-L'isolement des bacs à sable n'a pas été vérifié de manière indépendante.
+L’isolement des bacs à sable n’a pas été vérifié de manière indépendante.
 
 CONFIDENTIALITÉ PAR DÉFAUT
-PodWin ne demande aucun compte, n'envoie aucune télémétrie et ne surveille pas vos conteneurs en arrière-plan. Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
+PodWin ne demande aucun compte, n’envoie aucune télémétrie et ne surveille pas vos conteneurs en arrière-plan. Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
 
 CONÇU POUR WINDOWS 11
-Design Fluent en mode clair, sombre ou à contraste élevé. Raccourcis clavier, palette de commandes (Ctrl+K) et prise en charge des lecteurs d'écran. Disponible en anglais, allemand, espagnol, français et japonais.
+Design Fluent en mode clair, sombre ou à contraste élevé. Raccourcis clavier, palette de commandes (Ctrl+K) et prise en charge des lecteurs d’écran. Disponible en anglais, allemand, espagnol, français et japonais.
 
 BON À SAVOIR
-• Les disques de votre session et de vos bacs à sable restent sur votre PC si vous désinstallez ou réinitialisez PodWin. Le guide de l'utilisateur intégré (en anglais) et le site web de PodWin expliquent comment les supprimer.
-• PodWin n'est pas un client Docker. Il ne prend en charge ni l'API Docker ni Kubernetes.
+• Les disques de votre session et de vos bacs à sable restent sur votre PC si vous désinstallez ou réinitialisez PodWin. Le guide de l’utilisateur intégré (en anglais) et le site web de PodWin expliquent comment les supprimer.
+• PodWin n’est pas un client Docker. Il ne prend en charge ni l’API Docker ni Kubernetes.
 
 CONFIGURATION SYSTÈME REQUISE
 • Windows 11 24H2 (build 26100) ou version ultérieure, sur x64 ou Arm64
-• WSL 3.0.5 ou version ultérieure. Pour l'obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations.
+• WSL 3.0.5 ou version ultérieure. Pour l’obtenir, exécutez « wsl --update » dans un terminal. WSL 3.0.3 et 3.0.4 fonctionnent avec des limitations.
 
 PodWin est développé par Brian Swiger et publié par MightyB.
 ```
@@ -58,23 +58,23 @@ PodWin est développé par Brian Swiger et publié par MightyB.
 Extraire des images de conteneurs publiques
 Exécuter une image avec un nom, des arguments et un port local
 Démarrer, arrêter, redémarrer et supprimer des conteneurs
-Ouvrir la page web d'un conteneur dans le navigateur
+Ouvrir la page web d’un conteneur dans le navigateur
 Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
-Afficher un instantané de l'utilisation du processeur et de la mémoire
+Afficher un instantané de l’utilisation du processeur et de la mémoire
 Observer les événements de la session en temps réel
 Vérifier les ports, les montages et les réseaux
-Les valeurs des variables d'environnement restent masquées tant que vous ne les affichez pas
+Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
 Supprimer les images, volumes et réseaux inutilisés
 Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge)
 Donner un bac à sable à un agent de codage IA local avec MCP
-Approuver vous-même chaque bac à sable et chaque commande d'un agent
-Arrêter le bac à sable d'un agent en un clic
+Approuver vous-même chaque bac à sable et chaque commande d’un agent
+Arrêter le bac à sable d’un agent en un clic
 Vérifier la modification exacte avant de la confirmer
 Aucun compte et aucune télémétrie
 Design natif de Windows 11 en mode clair, sombre ou à contraste élevé
 Raccourcis clavier et palette de commandes (Ctrl+K)
 Disponible en anglais, allemand, espagnol, français et japonais
-Guide de l'utilisateur intégré, utilisable hors connexion (en anglais)
+Guide de l’utilisateur intégré, utilisable hors connexion (en anglais)
 ```
 
 ## What's new

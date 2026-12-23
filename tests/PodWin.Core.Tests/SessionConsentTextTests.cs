@@ -21,7 +21,7 @@ public sealed class SessionConsentTextTests
         Assert.Equal(expected, content.Explanation);
         Assert.Contains("CPU, memory, and disk space", content.Explanation);
         Assert.Contains("PodWin never deletes the retained disk or ownership record", content.Explanation);
-        Assert.Contains("Install channels section of the user guide", content.Explanation);
+        Assert.Contains("Stored data section of the user guide", content.Explanation);
         Assert.Contains("1. create", content.Explanation);
         Assert.Contains("2. verify", content.Explanation);
         Assert.Contains("3. read", content.Explanation);
@@ -163,7 +163,7 @@ public sealed class SessionConsentTextTests
                 LocalizationTests.English,
                 new SessionCreationRequest("alpha-7", 2, 2048),
                 channel);
-            Assert.Contains("Install channels section of the user guide", content.Explanation);
+            Assert.Contains("Stored data section of the user guide", content.Explanation);
         }
     }
 

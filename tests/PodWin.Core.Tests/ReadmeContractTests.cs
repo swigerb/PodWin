@@ -12,6 +12,7 @@ public sealed class ReadmeContractTests
     private static readonly (string Fact, string Fragment)[] safetyFacts =
     [
         ("PodWin asks before it changes anything", "PodWin asks before it downloads"),
+        ("two actions don't ask", "The only exception is"),
         ("the consent covers networks too", "volume, or network"),
         ("agent access is off by default", "Agent access is off by default"),
         ("agent access lasts for one launch", "for one launch at a time"),
@@ -44,6 +45,7 @@ public sealed class ReadmeContractTests
                      ("network consent dropped", "volume, or network", "or volume"),
                      ("an exception the app does not have", "**Stop sandbox**", "**Stop container**"),
                      ("a one-click stop left out", "**Kill Switch**", "the switch"),
+                     ("no exception at all", "The only exception is", "There is no exception to"),
                      ("isolation verified", "has not been independently verified", "has been independently verified"),
                      ("disks deleted", "stay on your PC if you uninstall", "are deleted if you uninstall"),
                  })
@@ -95,7 +97,9 @@ public sealed class ReadmeContractTests
             Bold(Label("ContainerRunDialog.PrimaryButtonText")),
             Bold(Label("ContainerRunConsentPrimary")),
             Bold(Label("ContainerRunResultOpenInBrowser")));
-        Assert.Contains(Bold(CardButton(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)), steps);
+        AssertInOrder(steps,
+            Bold(CardButton(FirstRunSessionSetupState.Retained, FirstRunSetupAction.Reconnect)),
+            Bold(Label("SessionLaunchReconnectConnectConfirm")));
     }
 
     private static void AssertSafetyFacts(string readme)

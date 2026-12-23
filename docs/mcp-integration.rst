@@ -13,29 +13,15 @@ ModelContextProtocol 2.4.0 SDK.
 The human **Try an image in a sandbox** flow is separate from MCP and needs none of
 this setup; see the Images section of the user guide.
 
-Sidecar by channel
-------------------
+The sidecar
+-----------
 
-For the **Direct** channel, ``src\PodWin.McpServer`` remains a separate, opt-in
-console sidecar. Publish it explicitly, and keep the complete publish output
-together::
-
-    dotnet publish src\PodWin.McpServer\PodWin.McpServer.csproj -c Release -p:PublishMcpSidecar=true -o artifacts\mcp
-
-The Direct App publish and Velopack payload continue to use
-``PodWin.McpServer.dll`` as an in-process implementation dependency; they do
-not publish the Direct sidecar executable. Configure the MCP client with the
-published sidecar's full path, or place ``PodWin.McpServer.exe`` where the
-client can resolve it.
-
-For the **Store** channel, the MSIX includes ``PodWin.McpServer.exe``, its
-runtime files, and its dependency closure. The package has a single PodWin
-``Application``. Its full-trust ``windows.appExecutionAlias`` extension
-registers ``podwin-mcp.exe`` and selects ``PodWin.McpServer.exe`` with the
-extension's ``Executable`` attribute. Invoking that alias therefore launches
-the sidecar with PodWin's package identity
-(``MightyB.PodWin_d0y5j9g26c5nc``), rather than launching ``PodWin.exe``. It is
-installed with PodWin, but Windows never starts it automatically.
+An MCP client talks to PodWin through a small console program, the *sidecar*. It is installed with
+PodWin, but Windows never starts it automatically. The app package registers the alias
+``podwin-mcp.exe`` for it (a ``windows.appExecutionAlias`` extension that starts
+``PodWin.McpServer.exe``), so the sidecar runs with PodWin's package identity,
+``MightyB.PodWin_d0y5j9g26c5nc``. Your MCP client starts the alias. The alias never starts
+PodWin itself.
 
 Enable the listener and configure a client
 ------------------------------------------
@@ -47,36 +33,23 @@ returns an ephemeral endpoint through the ``Endpoint`` property of
 shows the sidecar command and its issued arguments on one line. **Copy client
 config** copies the full client configuration as JSON.
 
-Configure a trusted local MCP client to launch the channel's sidecar with these
-exact arguments issued by the App::
+Configure a trusted local MCP client to start the sidecar with these exact
+arguments issued by the App::
 
     --pipe <exact-issued-name> --app-executable <absolute-trusted-PodWin.exe>
 
-The Store configuration uses the bundled alias's absolute WindowsApps path::
+The configuration uses the alias's full path::
 
     {
       "command": "C:\\Users\\<account>\\AppData\\Local\\Microsoft\\WindowsApps\\MightyB.PodWin_d0y5j9g26c5nc\\podwin-mcp.exe",
       "args": [
         "--pipe", "<exact-issued-name>",
-        "--app-executable", "<absolute-Store-PodWin.exe>"
+        "--app-executable", "<absolute-PodWin.exe>"
       ]
     }
 
-The Direct command and argument shape stay unchanged::
-
-    {
-      "command": "PodWin.McpServer.exe",
-      "args": [
-        "--pipe", "<exact-issued-name>",
-        "--app-executable", "<absolute-Direct-PodWin.exe>"
-      ]
-    }
-
-You can replace the Direct command with that sidecar's absolute publish path if
-the MCP client cannot resolve ``PodWin.McpServer.exe``. Do not replace either
-endpoint argument from the JSON that PodWin issues. The Store alias does not
-find or launch PodWin; both channels still require you to open PodWin and
-enable MCP for the current launch first.
+Do not change the arguments that PodWin issues. Open PodWin and enable MCP for the current launch
+first. The configuration is valid only for that launch.
 
 Run the MCP client as the same Windows user and at the same elevation as PodWin.
 If PodWin runs as administrator, start the MCP client as administrator too.
@@ -87,8 +60,7 @@ confirmation: an agent request is not user consent.
 Sandbox data lifecycle
 ----------------------
 
-Direct and Store use separate per-sandbox roots:
-``%LOCALAPPDATA%\PodWin.Sandboxes.Direct`` and
+Each sandbox has its own folder under
 ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. The App creates a GUID-named
 directory only after the user confirms a sandbox create request. The sandbox
 directory, its ownership record, and its disk directory use a private
@@ -102,7 +74,7 @@ owners and clears the process-local registry without proving native deletion.
 The next launch does not scan, reconnect, or clean stale sandbox directories.
 VHDX compaction is unavailable with the pinned SDK.
 
-Store uninstall and Reset remove package-local settings and diagnostics but do
+Uninstalling or resetting PodWin removes its settings and diagnostics but does
 not remove ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Use
 **Remove retained data** on **Agent Sandboxes** to remove one stopped sandbox
 folder. This app action is user-only: MCP has no remove or reclaim tool, and an
@@ -224,8 +196,8 @@ The Windows-only named pipe uses:
 * a pipe owner matching the token's default owner, as required by .NET's
   ``PipeOptions.CurrentUserOnly`` client check;
 * matching peer account and elevation checks;
-* channel and user fingerprints in each endpoint name, so Direct and Store
-  sidecars for the same user use distinct pipes;
+* fingerprints of the build type and the user in each endpoint name, so the Store app and a
+  development build use different pipes;
 * one instance per client;
 * ``FILE_FLAG_FIRST_PIPE_INSTANCE``;
 * native ``PIPE_REJECT_REMOTE_CLIENTS`` (CreateNamedPipe pipe-mode bit 0x8), so
@@ -234,11 +206,8 @@ The Windows-only named pipe uses:
   server PID embedded in the nonce-bearing name and its exact configured App
   image path.
 
-Before connecting, the sidecar verifies that the endpoint belongs to the same
-distribution channel and current user. The App listener independently checks the
-peer account and elevation, not its distribution channel. This sidecar-side
-channel check prevents a Direct sidecar from connecting to a Store endpoint and
-a Store sidecar from connecting to a Direct endpoint.
+Before connecting, the sidecar verifies that the endpoint belongs to the same build type and
+the current user. The App listener independently checks the peer account and elevation.
 
 Windows API contracts:
 `CreateNamedPipeW <https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-createnamedpipew>`_
@@ -292,8 +261,6 @@ Current limitations
 * Native ARM64 hands-on verification covers one device only (build 28000, WSLc 3.1.0;
   container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and
   Agent Sandbox). The human sandbox trial stays x64-only.
-* Direct and Store expose the same Agent Sandboxes page, Ctrl+6 route, consent
-  model, four MCP tools, and WSLc sandbox lifecycle.
 * Network allowlisting beyond deny-all, token metering, and VHDX compaction
   aren't available yet.
 * MCP-initiated retained-data removal is intentionally unsupported. The MCP

@@ -290,13 +290,13 @@
     <value>PodWin n'a pas pu réparer {0}. Le dossier n'a pas été supprimé. Ouvrez le guide de l'utilisateur pour les étapes manuelles.</value>
   </data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve">
-    <value>Une session PodWin conservée existe déjà sur ce PC. Choisissez Reconnecter pour l'utiliser. Pour démarrer une nouvelle session, supprimez d'abord la session conservée ; consultez la section « Install channels » du guide de l'utilisateur.</value>
+    <value>Une session PodWin conservée existe déjà sur ce PC. Choisissez Reconnecter pour l'utiliser. Pour démarrer une nouvelle session, supprimez d'abord la session conservée ; consultez la section « Stored data » du guide de l'utilisateur.</value>
   </data>
   <data name="SessionStorageUnavailable" xml:space="preserve">
     <value>PodWin n'a pas pu créer ou ouvrir son stockage de session privée. L'action de session n'a pas démarré de session.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Install channels » du guide de l'utilisateur pour connaître les étapes de suppression.</value>
+    <value>PodWin a trouvé des données de session conservées ou un dossier de session incomplet sur ce PC qu'il ne peut pas réutiliser. PodWin ne les supprime jamais. Pour recommencer, fermez PodWin et suivez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Un dossier de session privée vide bloque la création. Supprimez le dossier vide, puis choisissez Créer une session.</value>
@@ -311,7 +311,7 @@
     <value>Dossier de session privée vide</value>
   </data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve">
-    <value>Une session PodWin conservée existe sur ce PC. Choisissez Reconnecter pour l'utiliser ou suivez la section « Install channels » du guide de l'utilisateur pour la supprimer avant de créer une nouvelle session.</value>
+    <value>Une session PodWin conservée existe sur ce PC. Choisissez Reconnecter pour l'utiliser ou suivez la section « Stored data » du guide de l'utilisateur pour la supprimer avant de créer une nouvelle session.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve">
     <value>PodWin a trouvé un dossier de session privée vide appartenant à votre compte. Supprimez uniquement ce dossier vide avant de créer une session PodWin.</value>
@@ -5247,14 +5247,14 @@ Ports : {5}</value>
 1. créer la session WSLc privée de PodWin avec ces paramètres et démarrer sa VM ;
 2. vérifier que la session exacte est en cours d'exécution ;
 3. lire son inventaire de conteneurs, d'images et de volumes.
-Cela utilise le processeur, la mémoire et l'espace disque de ce PC. Le disque VHDX et l'enregistrement de propriété sont conservés dans %LOCALAPPDATA%\PodWin.Sessions.Direct après la désinstallation de PodWin. PodWin ne supprime jamais le disque conservé ni l'enregistrement de propriété. Consultez la section « Install channels » du guide de l'utilisateur pour connaître les étapes de suppression. Les sessions par défaut et externes ne sont pas utilisées. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
+Cela utilise le processeur, la mémoire et l'espace disque de ce PC. Le disque VHDX et l'enregistrement de propriété sont conservés dans %LOCALAPPDATA%\PodWin.Sessions.Direct après la désinstallation de PodWin. PodWin ne supprime jamais le disque conservé ni l'enregistrement de propriété. Consultez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression. Les sessions par défaut et externes ne sont pas utilisées. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
   </data>
   <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve">
     <value>PodWin va, dans l'ordre :
 1. créer la session WSLc privée de PodWin avec ces paramètres et démarrer sa VM ;
 2. vérifier que la session exacte est en cours d'exécution ;
 3. lire son inventaire de conteneurs, d'images et de volumes.
-Cela utilise le processeur, la mémoire et l'espace disque de ce PC. Le disque VHDX et l'enregistrement de propriété sont conservés dans %USERPROFILE%\.podwin\PodWin.Sessions.Store après la désinstallation ou la réinitialisation de PodWin. PodWin ne supprime jamais le disque conservé ni l'enregistrement de propriété. Consultez la section « Install channels » du guide de l'utilisateur pour connaître les étapes de suppression. Les sessions par défaut et externes ne sont pas utilisées. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
+Cela utilise le processeur, la mémoire et l'espace disque de ce PC. Le disque VHDX et l'enregistrement de propriété sont conservés dans %USERPROFILE%\.podwin\PodWin.Sessions.Store après la désinstallation ou la réinitialisation de PodWin. PodWin ne supprime jamais le disque conservé ni l'enregistrement de propriété. Consultez la section « Stored data » du guide de l'utilisateur pour connaître les étapes de suppression. Les sessions par défaut et externes ne sont pas utilisées. Si une étape échoue, PodWin arrête la séquence et signale l'échec.</value>
   </data>
   <data name="SessionLaunchCreateConnectTitle" xml:space="preserve">
     <value>Créer et connecter « {0} » ?</value>

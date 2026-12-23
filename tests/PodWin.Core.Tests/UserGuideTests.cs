@@ -567,15 +567,14 @@ public sealed class UserGuideTests
         Assert.DoesNotMatch(@"(?<![\w/&])#\d+\b", source);
         foreach (var phrase in new[] { "first slice", "Remaining:", "not yet natively", "qualification" })
             Assert.DoesNotContain(phrase, source, StringComparison.Ordinal);
-        Assert.Single(Regex.Matches(source, Regex.Escape("PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0.")));
-            Assert.Single(Regex.Matches(source, Regex.Escape("manage a PodWin-owned session on qualified hosts in both Direct and Store builds. PodWin can read one on-demand")));
-            Assert.Single(Regex.Matches(source, Regex.Escape("Both builds can manage their PodWin-owned session (create, reconnect, check state, terminate, and close), pull images, and use the qualified agent-sandbox route.")));
-            Assert.Single(Regex.Matches(source, Regex.Escape("Network list and inspect reads are supported in either build after that channel-owned session is confirmed Running.")));
-            Assert.Contains("Create session and Reconnect are shown in both Direct and Store builds", source);
-                Assert.Single(Regex.Matches(source, Regex.Escape($"Ordinary container actions use the SDK-owner route and keep every SDK gate: a recognized architecture, Direct or Store channel, Windows 11 build 26100 or later, the exact SDK package {WslcSdk.PackageVersion}, and the installed-runtime floor.")));
-                Assert.Single(Regex.Matches(source, Regex.Escape("On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.")));
-            Assert.Single(Regex.Matches(source, Regex.Escape("Only missing, malformed or older-than-3.0.3 client and runtime versions are refused, with the reason shown.")));
-            Assert.Contains("CLI reads remain independent of the installed runtime.", source);
+
+        // People start here. The first section is short, starts with the Store, and leaves version rules to Compatibility.
+        var start = Assert.Single(UserGuideDocument.Parse(source, "Untitled guide", "Warning"),
+            section => section.Title == "Getting started").Text;
+        Assert.True(start.Length <= 4000, $"Getting started has {start.Length} characters.");
+        Assert.Contains("1. Install PodWin from the Microsoft Store", start, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\b(?:SDK|CLI|channel|route|gate|malformed)\b", start);
+        Assert.DoesNotMatch(@"\b(?:SDK-owner|CLI-route|owned-session SDK|channel-owned)\b", source);
     }
 
     [Fact]
@@ -683,10 +682,9 @@ public sealed class UserGuideTests
     {
         var guide = Read("docs", "user-guide.rst");
         Assert.Contains(
-            "HTTPS links on ``podwin.app``, ``apps.microsoft.com``, and\r\n" +
-            "  ``learn.microsoft.com`` open in your browser; images are not shown in this view.",
-            guide.Replace("\r\n", "\n", StringComparison.Ordinal)
-                .Replace("\n", "\r\n", StringComparison.Ordinal), StringComparison.Ordinal);
+            "HTTPS links on ``podwin.app``, ``apps.microsoft.com``, and ``learn.microsoft.com`` open in your browser; " +
+            "images are not shown in this view.",
+            Regex.Replace(guide, @"\s+", " "), StringComparison.Ordinal);
         Assert.DoesNotContain("Links and images are not interactive", guide, StringComparison.Ordinal);
         Assert.Equal(
             "PodWin could not open {0} in your browser. The address is shown in the link tooltip.",
@@ -908,7 +906,11 @@ public sealed class UserGuideTests
         Assert.Equal("Getting started", titles[1]);
         Assert.DoesNotContain("Screenshots", titles);
         Assert.Contains("PodWin is not a Docker Engine client and does not provide Docker API, Kubernetes, or Compose compatibility. PodWin does not load or run Compose files.", sections[0].Text, StringComparison.Ordinal);
-        string[] expected = ["Getting started", "Command palette", "Direct start at sign-in", "Direct updates"];
+        string[] expected =
+        [
+            "Getting started", "Stored data", "Sessions", "Containers", "Images", "Agent Sandboxes and opt-in MCP",
+            "Command palette", "Start at sign-in", "Compatibility", "Limits"
+        ];
         var positions = expected.Select(title => Array.IndexOf(titles, title)).ToArray();
         Assert.DoesNotContain(-1, positions);
         Assert.Equal(positions.Order().ToArray(), positions);

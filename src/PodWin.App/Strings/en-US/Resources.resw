@@ -97,14 +97,14 @@
   <data name="SessionStorageRepairUnapprovedMessage" xml:space="preserve"><value>PodWin will not repair {0} because it is not an approved private storage path. PodWin did not change it.</value></data>
   <data name="SessionStorageRepairMissingMessage" xml:space="preserve"><value>{0} is no longer present. Choose the session action again so PodWin can continue.</value></data>
   <data name="SessionStorageRepairFailedMessage" xml:space="preserve"><value>PodWin could not repair {0}. The folder was not deleted. Open the user guide for manual steps.</value></data>
-  <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Install channels section of the user guide.</value></data>
+  <data name="SessionStorageRetainedSessionExists" xml:space="preserve"><value>A retained PodWin session already exists on this PC. Choose Reconnect to use it. To start a new session instead, first remove the retained session; see the Stored data section of the user guide.</value></data>
   <data name="SessionStorageUnavailable" xml:space="preserve"><value>PodWin could not create or open its private session storage. The session action did not start a session.</value></data>
-  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Install channels section of the user guide for removal steps.</value></data>
+  <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve"><value>PodWin found retained session data or an incomplete session folder on this PC that it can't reuse. PodWin never deletes it. To start over, close PodWin and follow the Stored data section of the user guide for removal steps.</value></data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve"><value>An empty private session folder is blocking creation. Remove the empty folder, then choose Create session.</value></data>
   <data name="SessionStatusRetained" xml:space="preserve"><value>Retained PodWin session available</value></data>
   <data name="SessionStatusRetainedUnusable" xml:space="preserve"><value>Retained PodWin session data cannot be reused</value></data>
   <data name="SessionStatusEmptyPrivateRoot" xml:space="preserve"><value>Empty private session folder</value></data>
-  <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Install channels section of the user guide to remove it before creating a new session.</value></data>
+  <data name="SessionFlyoutRetainedSession" xml:space="preserve"><value>A retained PodWin session exists on this PC. Choose Reconnect to use it, or follow the Stored data section of the user guide to remove it before creating a new session.</value></data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve"><value>PodWin found an empty private session folder owned by your account. Remove only that empty folder before creating a PodWin session.</value></data>
   <data name="SessionLaunchTerminateTitle" xml:space="preserve"><value>Terminate {0} (ID {1})?</value></data>
   <data name="SessionLaunchTerminateExplanation" xml:space="preserve"><value>This stops this PodWin-owned session and every container running in it; in-memory data is lost. Disks are retained. No other session is affected, including the default and external sessions.</value></data>
@@ -2032,12 +2032,12 @@ Metadata:
 1. create the private PodWin WSLc session with these settings and start its VM;
 2. verify that the exact session is running;
 3. read its container, image, and volume inventory.
-This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sessions.Direct after PodWin is uninstalled. PodWin never deletes the retained disk or ownership record. See the Stored data section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
   <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve"><value>PodWin will, in order:
 1. create the private PodWin WSLc session with these settings and start its VM;
 2. verify that the exact session is running;
 3. read its container, image, and volume inventory.
-This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Install channels section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
+This uses CPU, memory, and disk space on this PC. The VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sessions.Store after PodWin is uninstalled or Reset. PodWin never deletes the retained disk or ownership record. See the Stored data section of the user guide for removal steps. The default and external sessions are not used. If any step fails, PodWin stops the sequence and reports the failure.</value></data>
   <data name="SessionLaunchCreateConnectTitle" xml:space="preserve"><value>Create &amp; connect '{0}'?</value></data>
   <data name="SessionLaunchReconnectConnectConfirm" xml:space="preserve"><value>Reconnect &amp; connect</value></data>
   <data name="SessionLaunchReconnectConnectExplanation" xml:space="preserve"><value>PodWin will, in order:

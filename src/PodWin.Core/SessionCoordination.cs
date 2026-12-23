@@ -124,7 +124,7 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         SessionLaunchFailureKind.RetainedSessionExists =>
             "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
             "To start a new session instead, first remove the retained session; " +
-            "see the Install channels section of the user guide.",
+            "see the Stored data section of the user guide.",
         SessionLaunchFailureKind.RetainedSessionUnusable => string.Empty,
         SessionLaunchFailureKind.OutcomeUnknown =>
             "The session operation outcome is unknown. Check the session before retrying.",

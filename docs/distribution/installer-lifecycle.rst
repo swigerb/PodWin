@@ -127,9 +127,8 @@ registration, and consent checks. It does not remove the owned-session root,
 the sandbox root, or another GUID folder.
 
 Install only one PodWin Store package per Windows user. A Store package and any
-sideloaded development package share the external ``.podwin`` root and the
-``PodWinStore`` session name, so parallel Store installations cannot own
-independent retained sessions.
+sideloaded development package share the external ``.podwin`` root, so parallel
+Store installations cannot own independent retained sessions.
 
 Microsoft documents that virtualized packaged apps redirect new files in
 ``AppData`` to a private per-user, per-package location and clean those writes
@@ -168,8 +167,9 @@ that flow exists, do not treat session removal through PodWin as an available
 step. If managing a session outside the app is necessary, use the
 WSLc-supported process for that exact session and remove remaining PodWin
 files only after verifying they belong to it. For Store, remove only
-``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` after the exact ``PodWinStore``
-session has been removed through the supported WSLc process. Prefer the in-app
+``%USERPROFILE%\.podwin\PodWin.Sessions.Store`` after its exact session has been
+removed through the supported WSLc process. The session is named ``PodWin`` unless
+the user chose another name; early versions used ``PodWinStore``. Prefer the in-app
 **Remove retained data** action for a stopped sandbox. Keep the manual fallback
 for a folder PodWin cannot verify: close PodWin, verify its full GUID and
 ownership record, remove only that exact sandbox WSLc registration through the
@@ -209,9 +209,9 @@ The package's LocalFolder is OS-managed and removed on uninstall or Reset.
 Only settings and diagnostics live there. Owned-session and per-sandbox storage
 live outside the package/AppData boundary, use PodWin's private current-user
 ACLs, and are retained. This resolves the Store storage blocker pending VM
-qualification. There is no automatic migration between the Store-owned
-``PodWinStore`` session and any other channel's session, and the app does not
-reconnect retained sandbox directories on the next launch.
+qualification. There is no automatic migration between the Store-owned session
+and any other channel's session, and the app does not reconnect retained sandbox
+directories on the next launch.
 
 Owner-gated clean-machine checklist
 -----------------------------------
@@ -266,8 +266,8 @@ Store channel:
 * [ ] Verify a Store-managed update preserves expected package data and does
   not change the external session storage path. Verify the previous owner
   registration is released and Reconnect can re-register the retained disk.
-* [ ] Create ``PodWinStore``, confirm it Running with **Check state**, pull an
-  image, and verify network reads only while that exact owned session is
+* [ ] Create the PodWin-owned session, confirm it Running with **Check state**,
+  pull an image, and verify network reads only while that exact owned session is
   confirmed Running. Create a consented MCP sandbox, then verify Ctrl+6, Kill
   Switch, TTL, and Destroy behavior. Terminate and close the owned session with
   the normal confirmations. Perform these WSLc operations on qualified x64

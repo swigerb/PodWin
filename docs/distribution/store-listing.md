@@ -239,18 +239,18 @@ On a host without a qualified WSLc runtime, launch PodWin and verify that it sho
 
 On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later on Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
 
-No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch is the deliberate exception: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
+No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch and Stop sandbox are the exceptions: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by Copy client config, which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
 
 Exercise the four MCP tools. Each create, execute, and destroy request still requires fresh, specific confirmation in PodWin. The create confirmation says, "Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled."
 
-The owned-session disk and ownership record stay outside the package at %USERPROFILE%\.podwin\PodWin.Sessions.Store and survive session termination, uninstall, and Reset. Agent Sandbox disks and ownership records stay at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store and survive Destroy, uninstall, and Reset. WSLc registrations can also outlive PodWin. PodWin never deletes them. The removal steps are in the app's User Guide and on the PodWin website, including verification that a WSLc registration is absent before deleting retained data.
+The owned-session disk and ownership record stay outside the package at %USERPROFILE%\.podwin\PodWin.Sessions.Store and survive session termination, uninstall, and Reset. Agent Sandbox disks and ownership records stay at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store and survive Destroy, uninstall, and Reset. WSLc registrations can also outlive PodWin. PodWin never deletes them on its own. The removal steps are in the app's User Guide and on the PodWin website, including verification that a WSLc registration is absent before deleting retained data.
 
 Verify that Settings > Updates and startup > Start at sign-in can be turned on or off in the Store build. Verify that Microsoft Store manages updates and PodWin performs no in-app update check.
 
 Open the in-app User Guide from Settings > About PodWin. Test only the Store build and do not require real credentials or private data.
 ```
 
-**Character count:** 3972.
+**Character count:** 3991.
 
 ## Interface shortcut map
 
@@ -358,19 +358,18 @@ This document assigns no regional age rating.
 - The owned-session disk and ownership record and Agent Sandboxes disks and
   ownership records are kept outside the package. Store paths are
   `%USERPROFILE%\.podwin\PodWin.Sessions.Store` and
-  `%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`. Direct paths are
-  `%LOCALAPPDATA%\PodWin.Sessions.Direct` and
-  `%LOCALAPPDATA%\PodWin.Sandboxes.Direct`.
+  `%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`.
 - Owned-session disks and ownership records survive session termination and
   uninstall; Store data also survives Reset. Agent Sandbox disks and ownership
   records survive Destroy and uninstall; Store data also survives Reset.
-  PodWin never deletes them, and WSLc registrations can remain. The removal
-  steps are in the app's User Guide and on the PodWin website.
+  PodWin never deletes them on its own. A user can remove one sandbox's retained
+  data in PodWin after a separate confirmation. WSLc registrations can remain.
+  The removal steps are in the app's User Guide and on the PodWin website.
 - Because `.podwin` is under the classic user profile, it roams with classic
   roaming profiles unless an administrator excludes it with
   `ExcludeProfileDirs`.
-- Most user-initiated operations that change state are confirmation-gated. The
-  Agent Sandboxes Kill Switch is a deliberate one-click stop with no second
+- Most user-initiated operations that change state are confirmation-gated. **Kill
+  Switch** and **Stop sandbox** are deliberate one-click stops with no second
   dialog and no disk deletion.
 - Network inventory is read-only and requires a running PodWin-owned session.
 - Volume values are redacted by default. PodWin deletes unused volumes with
@@ -401,7 +400,7 @@ This document assigns no regional age rating.
 | Support email | 18 | Exact field value |
 | Privacy policy URL | 26 | Exact field value |
 | Restricted capability justification (runFullTrust) | 533 | Plain text; one per declared restricted capability |
-| Certification notes | 3972 | PodWin ceiling 4,000; no verified Partner Center limit |
+| Certification notes | 3991 | PodWin ceiling 4,000; no verified Partner Center limit |
 
 ## Accuracy review
 

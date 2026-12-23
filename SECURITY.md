@@ -4,7 +4,7 @@
 
 This security policy is not a production-readiness claim. It does not promise
 supported release lines, security-update lifetimes, or response and remediation
-deadlines. See the [overview](README.rst) for the current 1.0 scope.
+deadlines. See the [overview](README.rst) for what PodWin does.
 
 Suspected vulnerabilities can be reported through GitHub private vulnerability
 reporting at
@@ -36,8 +36,8 @@ For non-security bugs and usage questions, follow [Support](SUPPORT.rst).
 PodWin is an agent sandbox runtime. Reports in scope include sandbox isolation
 or network deny-all bypass, MCP request handling (the opt-in local named pipe and
 its confirmation requirement), consent bypass for create, execute, or destroy,
-secret or environment-value leakage into logs or diagnostics, unsafe command
-construction, and update-feed authenticity. The native sandbox path has not been
+secret or environment-value leakage into logs or diagnostics, and unsafe command
+construction. The Microsoft Store delivers every update. The native sandbox path has not been
 live-qualified; do not run exploit attempts against real WSL sessions or Docker
 Desktop.
 

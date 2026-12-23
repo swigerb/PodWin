@@ -1,53 +1,34 @@
 Troubleshooting PodWin
 ======================
 
-This page accompanies the `User guide <user-guide.rst>`_.
-Errors do not establish an empty inventory, stopped VM,
-or permission to change runtime state.
+This page explains PodWin's messages. The `User guide <user-guide.rst>`_ explains the app.
+
+An error means that PodWin doesn't know the current state. It never means that your
+containers are gone or that a VM stopped.
 
 Discovery and prerequisites
 ---------------------------
 
-Most prerequisite notices link to failure-specific Microsoft documentation.
-The shell-level architecture-specific notice (shown only when PodWin cannot
-recognize the processor architecture) replaces the prerequisite checklist, has
-no Microsoft setup link, and hides **Check again**. Empty-session notices do not link to the user guide or
-troubleshooting pages. Use the available guidance before changing your
-separately installed runtime.
-PodWin checks
-``%PROGRAMFILES%\WSL\wslc.exe``; it does not search arbitrary locations or install,
-update, or elevate WSLc. Windows 11 22H2 is the Direct app minimum; the Store
-package requires Windows 11 24H2 (build 26100). Neither minimum proves that all WSL
-components are healthy. Before discovery, PodWin checks the reviewed host/client/
-SDK configuration, the WSL package version, and SDK component readiness. Unknown
-or unqualified results block discovery and reads; they do not establish an empty
-inventory.
+PodWin runs these checks when it opens, and again when you select **Check again** or **Retry
+discovery** (Alt+D). They only read. A failed check never means that you have no containers.
 
-Match the displayed discovery notice:
+PodWin looks for ``%PROGRAMFILES%\WSL\wslc.exe``. It does not search other folders, and it never
+installs, updates, or repairs WSL or asks for administrator rights. See `Compatibility
+<user-guide.rst#compatibility>`_ for the versions that each feature needs.
 
-Prerequisite failures use specific titles: **Container features aren't available
-on this PC**, **Runtime configuration is not qualified**,
+**Missing prerequisites**
+
+The checklist names each problem and, where there is one, shows an error number:
+**Runtime configuration is not qualified**,
 **WSLc was not found**, **Windows WSL was not found**, **WSL version could not
 be read**, **WSL is below the required version**, **Virtual Machine Platform is
 missing**, **Microsoft WSL package is missing**, **PodWin needs an update**,
 **WSLc reported an unknown missing component**, **Windows or WSLc details could
 not be checked**, **WSL version check failed**, and **WSLc component check
-failed**. Read the specific reason and any numeric HRESULT. The `Getting
-started requirements <user-guide.rst#getting-started>`_ distinguish the Direct
-and Store installation baselines. The SDK-owner probe applies in both builds
-to a qualified host on Windows 11 24H2, 25H2 or 26H2 (builds 26100, 26200 or
-26300) or a newer build, on x64 or Arm64. On builds 26100 and 26200, owned-session, image-pull and
-agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later.
-On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
-CLI-route reads and image, network and volume removal need Windows 11 build
-22621 or later and WSLc client 3.0.3 or later. Direct and Store channel gates
-apply; the Store bundle has a build 26100 minimum and contains native x64 and Arm64
-packages.
-PodWin runs natively on Arm64. Builds newer than the reviewed set show an informational
-notice. Only a processor architecture PodWin cannot recognize makes runtime operations
-unavailable. On other hosts, review official setup guidance
-with your administrator, then retry; PodWin does not install components,
-elevate or start a session as part of these checks.
+failed**. Most of them link to Microsoft's instructions. Fix the first item, then select **Check
+again**. If you don't manage this PC, ask your administrator.
+
+**Other messages**
 
 * **Container features aren't available on this PC:** PodWin
   could not recognize this PC's processor architecture, so container features that use the WSLc
@@ -67,21 +48,21 @@ elevate or start a session as part of these checks.
   treat this as proof of no sessions.
 * **WSLc discovery failed** or **WSLc readiness is unknown:** Review setup
   guidance and retry. If it persists, use the local diagnostic evidence below.
-* **WSLc version is missing, malformed or older:** PodWin requires WSLc 3.0.3 or later.
-  Tested versions: 3.0.3, 3.0.4, 3.0.5 and 3.1.0. PodWin does not block newer WSLc versions.
-  After successful discovery, PodWin shows the informational "Newer than tested"
-  notice when the WSLc client is newer than 3.1.0; it never blocks. It shows the same notice, with a Windows-build sentence, when the Windows build is 26100 or later and not reviewed (26100, 26200, 26300 or 28000). PodWin refuses missing, malformed or older-than-3.0.3
-  WSLc client and runtime versions, with the reason shown. Host and channel
-  gates apply. PodWin runs on x64 and Arm64. Hands-on verification covers x64 on Windows 11 builds 26100, 26200 and 26300 and one Arm64 device (a Snapdragon X2 Elite PC on build 28000 with WSLc 3.1.0, container create, pull, inspect, logs, stats, events, Stop, Delete, image removal and Agent Sandbox). Newer Windows builds run with an informational notice. The human sandbox trial stays x64-only.
-  PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent. This is a single snapshot with no live, auto-refreshing, or streaming stats; runtime metrics that are not reported are shown as "Not reported". Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available. If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.
-  Consult setup guidance before changing versions, then retry.
-  PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
-  PodWin is built with WSLc SDK 3.1.0. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
-  CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
+* **WSLc version is not supported:** PodWin requires WSLc 3.0.3 or later. Tested versions: 3.0.3,
+  3.0.4, 3.0.5 and 3.1.0. PodWin refuses missing, malformed or older-than-3.0.3 WSLc client and
+  runtime versions, with the reason shown. Run ``wsl --update`` in a terminal, then retry.
+* **Newer than tested:** This notice is only for your information. PodWin does not block newer
+  WSLc versions or a newer Windows build. After successful discovery, PodWin shows the notice
+  when the WSLc client is newer than 3.1.0, or when the Windows build is 26100 or later and not
+  one of the tested builds (26100, 26200, 26300 and 28000).
+* **SDK execution on this OS build requires the installed WSLc runtime 3.0.5 or later:** On
+  Windows builds 26100 and 26200, your PodWin session, image pull, Run, container actions and
+  agent sandboxes need WSLc 3.0.5 or later. Run ``wsl --update`` in a terminal, then retry.
 * **PodWin needs an update:** This version of PodWin does not support the WSL
   version on this PC. Check the Microsoft Store for a PodWin update, then choose
-  **Check again**. **Create session**, **Reconnect**, **Pull image** and **Run** show the
-  same advice when the SDK that PodWin is built with refuses the request.
+  **Check again**. The notice links to PodWin in the Store. **Create session**,
+  **Reconnect**, **Pull image** and **Run** show the same advice when the SDK that PodWin
+  is built with refuses the request.
 * **The installed version of WSL is too old for this action:** **Create session**,
   **Reconnect**, **Pull image** and **Run** show this when the installed WSL does not
   support the request. Run ``wsl --update`` in a terminal, then try again. PodWin never
@@ -93,58 +74,38 @@ elevate or start a session as part of these checks.
 * **Your organization does not allow images from a registry:** A policy on this PC
   limits which registries WSLc may use, so an image pull from another registry stops
   with this reason. Use an allowed registry or ask your administrator.
-* **No existing WSLc sessions:** Discovery succeeded but found none. Discovery
-  cannot create one; **Create session** can, after you confirm its dialog. Review
-  `Choose the intended runtime and session
-  <runtime-architecture.rst#choose-the-intended-runtime-and-session>`_ rather
-  than expecting another engine's containers to appear.
-
-Retry only repeats discovery. It does not create or connect a session. Selecting
-a session does not authorize an inventory read: choose **Connect**, check the
-name and VM-impact warning, and explicitly confirm. Canceling is not an error.
+* **No existing WSLc sessions:** Discovery worked but found none. Select **Create session** to
+  create your PodWin session. Containers from Docker Desktop, Podman, or Rancher Desktop never
+  appear in PodWin.
 
 Owned session storage
 ---------------------
 
 **A retained PodWin session already exists on this PC. Choose Reconnect to use
 it. To start a new session instead, first remove the retained session; see the
-Install channels section of the user guide.**
+Stored data section of the user guide.**
 
-PodWin found a channel-owned ``owner-v2.json`` that passed its local validation.
-Direct uses ``PodWin`` under
-``%LOCALAPPDATA%\PodWin.Sessions.Direct``; Store uses ``PodWinStore`` under
-``%USERPROFILE%\.podwin\PodWin.Sessions.Store``. The Create request did not
-delete, replace, or register any session data. Choose **Reconnect** to reopen
-the retained disk. If you intend to start over instead, close PodWin and follow
-only the matching `Install channels
-<user-guide.rst#install-channels>`_ removal steps.
-
-This reusable-session notice is distinct from the unusable-data caution and
-neutral storage failure below, and from the Store private-access warning. The
-local storage check does not read WSLc or start a VM.
+PodWin found the session that it created before, and nothing was changed. Choose **Reconnect**
+to open it. To start over instead, follow the steps in `Stored data
+<user-guide.rst#stored-data>`_.
 
 **PodWin found retained session data or an incomplete session folder on this PC
 that it can't reuse. PodWin never deletes it. To start over, close PodWin and
-follow the Install channels section of the user guide for removal steps.**
+follow the Stored data section of the user guide for removal steps.**
 
-PodWin found the channel root, but its ownership record, session identity, settings,
-contents, or disk identity cannot be reused. This includes an interrupted Create
-and a root left without ``owner-v2.json``. Both **Create session** and **Reconnect**
-are hidden because neither action can safely use or replace the data. Close PodWin,
-preserve the data, and follow the matching `Install channels
-<user-guide.rst#install-channels>`_ removal steps only after confirming that the
-channel's exact WSLc session registration is absent.
+The session folder is there, but its ownership record, settings, or disk can't be used safely.
+This can happen after an interrupted **Create session**. PodWin hides **Create session** and
+**Reconnect**, because neither can use or replace the data. If you might need the data, keep a
+copy of the folder. To start over, follow the steps in `Stored data
+<user-guide.rst#stored-data>`_.
 
 **PodWin could not create or open its private session storage. The session action
 did not start a session.**
 
-No storage-originated launch could proceed. This neutral message does not claim
-that retained data exists. PodWin did not delete or replace retained data and did
-not start a session. Preserve the channel root, close PodWin, and report the
-exact message with the action you attempted. If the retained-data caution is shown
-instead, use the Install channels removal steps above. If PodWin names a path with
-the required private access policy, follow the access-repair steps in the user
-guide instead.
+PodWin couldn't use its session folder at all. It didn't delete or replace anything. Close PodWin
+and try again. If the message comes back, report it with the action that you tried. If PodWin
+names a path that needs private access, follow `Retained session storage access repair
+<user-guide.rst#retained-session-storage-access-repair>`_ instead.
 
 Log and inventory failures
 --------------------------
@@ -221,17 +182,13 @@ Previously successful rows remain marked stale until a successful refresh.
 Overlapping shell operations are refused with safe guidance. If another dialog
 is already open, a second request is declined and does not grant consent.
 
-**Pull image…** opens the pull dialog while a session is connected and no pull runs.
-**Review pull…** in that dialog stays disabled, and the dialog shows **Pull unavailable**,
-until a PodWin-owned environment is confirmed Running: **Create session** or
-**Reconnect**, then a consented **Check state**. **Read networks** stays disabled until
-the same confirmation. Direct and Store use the same gate, with ``PodWin`` and
-``PodWinStore`` respectively. Connecting to or selecting an external session
-does not enable them, and no setting bypasses that gate.
+**Pull unavailable** in the pull dialog, or a disabled **Read networks**, means that PodWin
+hasn't confirmed that your PodWin session is running. Select **Create session** or
+**Reconnect**, or **Check state** if the session is already open. Connecting to a session that
+PodWin didn't create doesn't enable them.
 
-An empty successful inventory belongs only to the connected session. See the
-`runtime comparison <runtime-architecture.rst#choose-the-intended-runtime-and-session>`_
-for separate inventories. PodWin cannot inspect Docker Desktop's engine.
+An empty list belongs only to the connected session. PodWin cannot show containers from Docker
+Desktop.
 
 Closing PodWin
 --------------
@@ -240,9 +197,7 @@ If an operation is still running, a close request is remembered rather than
 dropped. PodWin shows **Operation in progress**:
 **PodWin will close when the current operation finishes. If PodWin holds a
 session, you'll be asked before it's released.** The close resumes automatically
-when the current operation finishes. No second close request is needed. This
-also applies to owner-flow work and the Direct update work tracked as an active
-operation.
+when the current operation finishes. No second close request is needed.
 
 When PodWin owns a session or an owner operation is still in flight, the close
 waits for that owner work and then asks for consent before it releases anything.
@@ -281,12 +236,8 @@ completes, PodWin closes the window because no owner remains to release. A
 provider-disposal timeout also closes the window and ends the process with an
 error status. Do not delete retained disks as a workaround.
 
-Normal close and Direct **Restart and apply** now use awaited teardown instead
-of synchronous disposal of the async-only owner. A genuine teardown failure
-records the fixed ``ShutdownFailed`` diagnostic and numeric HRESULT, not a
-false ``StartupCrash``. A normal-close crash dialog is still a defect: report
-the build, channel and action. The correction has fake regression coverage;
-native close/restart, packaged Store and ARM64 qualification remain separate.
+A failed cleanup is recorded as ``ShutdownFailed`` with an error number. An error dialog during a
+normal close is a defect. Please report it with the PodWin version and what you did.
 
 Agent sandbox retention
 -----------------------
@@ -298,12 +249,9 @@ Closing PodWin clears the in-memory sandbox registry and releases retained
 owners, but does not delete those files or establish that every native artifact
 was removed. The next launch does not scan or clean stale sandbox directories.
 
-Direct sandbox data is under
-``%LOCALAPPDATA%\PodWin.Sandboxes.Direct``. Store sandbox data is under
-``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store`` and is created only after a
-consented sandbox create request. Store uninstall and Reset remove package-local
-settings and diagnostics, not this external sandbox root. VHDX reclamation is
-not available in the pinned SDK.
+Sandbox data is under ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. PodWin creates a
+folder there only after you confirm a sandbox. Uninstalling or resetting PodWin doesn't remove it.
+Shrinking a sandbox's disk isn't available.
 
 On **Agent Sandboxes**, use **Remove retained data** for one stopped sandbox.
 The action is the preferred removal path and is not available through MCP.
@@ -354,9 +302,9 @@ earlier action already removed the folder. Refresh the list. Nothing else was
 removed.
 
 **PodWin's sandbox storage folder is unavailable on this launch** means that
-channel's external storage root could not be opened. No list or removal is
-available for this launch. Reopen the app with its usual user profile and
-channel, then refresh retained data.
+PodWin could not open its sandbox storage folder. No list or removal is
+available for this launch. Reopen the app with its usual user profile, then
+refresh retained data.
 
 **Couldn't read** is a read-only inventory state. Its detail shows the numeric
 HRESULT. Refresh after storage permissions or transient I/O problems are
@@ -405,34 +353,23 @@ troubleshooting shortcut.
 Settings and local diagnostics
 ------------------------------
 
-The Direct build saves appearance, optional window placement, and sandbox
-preferences in ``%LOCALAPPDATA%\PodWin.Settings.Direct\settings.json`` (schema 2).
-On first load, a legacy ``%LOCALAPPDATA%\PodWin\settings.json`` is copied once to
-that location; the legacy file is never moved or deleted. Earlier schemas
-migrate only on explicit save with sandbox preferences disabled. Invalid
-placement or sandbox preferences produce a warning without discarding other
-valid settings; a missing or invalid allowlist is not an explicit deny-all
-policy. Choose an appearance to save repaired defaults; window placement never
-repairs or migrates the file on its own. An unsupported schema is
-preserved, not overwritten. These preferences do not enable a sandbox runtime,
-and the file contains no command output, credentials, or runtime state.
-**Appearance changed for this launch only** means saving failed and the existing
-file was preserved. The settings file survives uninstall, and so do any allowlisted sandbox host
-names it contains. To reset settings, close PodWin and delete
-``%LOCALAPPDATA%\PodWin.Settings.Direct\settings.json`` and, if it exists, the
-legacy ``%LOCALAPPDATA%\PodWin\settings.json``. Do not delete
-``PodWin.Sessions.Direct``; it holds session data and environment disks, not
-settings. The Store build keeps ``settings.json`` and ``logs`` in its package's
-LocalFolder, which uninstall or Reset removes. Store session ownership records
-and VHDX storage are instead retained under
-``%USERPROFILE%\.podwin\PodWin.Sessions.Store``; sandbox records and VHDX
-storage use ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store``. Do not delete
-either directory as a settings reset. Packaged activation and retention still require VM
-qualification. If saving keeps failing, check local storage permissions.
+PodWin keeps ``settings.json`` and its ``logs`` folder in the app package's local folder. Windows
+removes both when you uninstall or reset PodWin. The settings file holds your appearance, window
+placement, session, and sandbox choices. It contains no command output, credentials, or runtime
+state, and it never enables a sandbox by itself.
 
-Choose **Settings > Privacy and diagnostics > Open logs folder**. The Direct build uses
-``%LOCALAPPDATA%\PodWin\logs``. Each channel retains ``diagnostics.log`` and up to two
-rotations (``.1`` and ``.2``), each bounded at 256 KiB. Records contain UTC
+* **Appearance changed for this launch only** means that saving failed and the existing file was
+  kept. If saving keeps failing, check the free space and permissions of your user profile.
+* If a saved value isn't valid, PodWin uses the default for that value, warns you, and keeps the
+  other settings. Choose an appearance to save the repaired file.
+* PodWin keeps a file from a newer version and doesn't overwrite it.
+
+To reset the settings, use **Windows Settings > Apps > Installed apps > PodWin > Advanced options >
+Reset**. Your session and sandbox disks are not affected. Do not delete
+``%USERPROFILE%\.podwin`` as a settings reset, because it holds those disks.
+
+To see the logs, choose **Settings > Privacy and diagnostics > Open logs folder**. PodWin keeps
+``diagnostics.log`` and up to two rotations (``.1`` and ``.2``), each bounded at 256 KiB. Records contain UTC
 timestamps, fixed event names from a closed list, and numeric HRESULTs. Event
 names cover discovery, crash, startup and shutdown, sandbox, placement,
 settings-migration, and retained-sandbox-storage events. The retained-storage
@@ -453,18 +390,12 @@ summary, not copied runtime output. Remove sensitive content from screenshots.
 Do not upload credentials, environment files/values, inspect payloads,
 application/container logs, or personal data.
 
-Start at sign-in (Store build only)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Start at sign-in
+~~~~~~~~~~~~~~~~
 
-This section describes the Microsoft Store **Settings > Updates and startup > Start at sign-in** choice;
-for Direct builds see `Direct start at sign-in <user-guide.rst#direct-start-at-sign-in>`_.
-The Store choice is off until you turn it on and confirm PodWin's
-consent dialog, and it uses only the package's Windows startup task, not a registry
-Run key, Startup folder, or scheduled task. The consent dialog shows a **Channel**
-label ("Microsoft Store version · Windows startup task") and an **Impact** summary
-that PodWin asks Windows to start it at sign-in; Windows may decline the request.
-Windows owns the choice, so PodWin
-shows what Windows reports each time Settings opens:
+**Settings > Updates and startup > Start at sign-in** is off until you turn it on and confirm.
+Windows stores the choice and can decline it, so PodWin shows what Windows reports each time
+Settings opens:
 
 * **Off. PodWin does not start when you sign in.**
 * **On. PodWin starts when you sign in to Windows.** A sign-in launch behaves
@@ -483,33 +414,15 @@ shows what Windows reports each time Settings opens:
   not apply the change.** PodWin assumes nothing: the status above the message is
   what Windows reports now. Include the error code, not other text, in a report.
 
-Microsoft documents that you must open PodWin at least once, or turn it on in
-**Settings > Apps > Startup**, before Windows can start it at sign-in. Native
-packaged verification of these states, and of the
-setting's behavior across upgrade, reset and uninstall, is still outstanding.
+Open PodWin at least once, or turn it on in **Settings > Apps > Startup**, before Windows can
+start it at sign-in.
 
-Direct updates
---------------
+Updates
+-------
 
-**Updates require an installed Direct build. This development or folder build
-cannot update.** is expected for folder publishes and development builds.
-Replace the whole published folder with a newer one; do not copy individual files.
-
-**Update failed (0x...). Nothing will be applied automatically. Retry the
-action.** covers network, GitHub, storage and permission failures. It also
-appears when restart is refused because a WSLc operation is still running, the
-window is closing, or the PodWin-owned session changed. Finish or cancel the
-WSLc operation, then repeat the step. While the repository is private and no
-feed is published, a check can fail or find nothing; neither proves which
-version is current.
-
-**Update operation canceled. No restart was requested.** follows **Cancel
-check**, **Cancel download** or closing the window. Start that step again when
-ready. **Update in progress** means discovery and inventory actions are refused
-until the update action finishes or is canceled.
-
-Do not bypass Windows security warnings or install PodWin from unofficial
-sources. Store package signing and signed update manifest verification remain release controls.
+The Microsoft Store updates PodWin. PodWin itself never checks for, downloads, or installs an
+update. To look for one yourself, open PodWin's page in the Store: **Settings > About PodWin >
+Microsoft Store**. Install PodWin only from the Store.
 
 Startup errors and recovery
 ---------------------------
@@ -528,10 +441,8 @@ This is a standard Windows dialog, not part of PodWin's window, because it must
 work even when PodWin's interface has already stopped. Windows draws it in the
 light style even when Windows or PodWin uses **Dark**.
 
-Failures before PodWin resolves its storage cannot be recorded. This includes a
-build whose channel does not match its package identity, such as Direct files
-run from an MSIX package or Store files run unpackaged. Use one channel's
-complete, unmodified build; Direct and Store keep separate settings and logs.
+A failure very early in the start can't be recorded. If PodWin doesn't open and leaves no log,
+reinstall it from the Microsoft Store. Your session and sandbox disks stay.
 
 Retained session storage access repair
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -542,8 +453,7 @@ removes inherited permissions, changes no files, and never starts a session.
 For manual fallback and for the complete permission-repair steps, follow the
 `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ section in the user
-guide shipped with PodWin. The section identifies which Direct or Store file or
-folder to repair from the path in PodWin's error message. If another account
+guide. The path in PodWin's message tells you which file or folder to repair. If another account
 owns the folder or it is a link, rename or delete it in File Explorer and then
 choose Retry.
 

@@ -289,13 +289,13 @@
     <value>PodWin は {0} を修復できませんでした。フォルダーは削除されていません。ユーザー ガイドで手動の手順を確認してください。</value>
   </data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve">
-    <value>この PC には保存された PodWin セッションが既にあります。使用するには [再接続] を選択してください。新しいセッションを開始するには、まず保存されたセッションを削除してください。手順はユーザー ガイドの「Install channels」セクションを参照してください。</value>
+    <value>この PC には保存された PodWin セッションが既にあります。使用するには [再接続] を選択してください。新しいセッションを開始するには、まず保存されたセッションを削除してください。手順はユーザー ガイドの「Stored data」セクションを参照してください。</value>
   </data>
   <data name="SessionStorageUnavailable" xml:space="preserve">
     <value>PodWin はプライベート セッション用ストレージを作成または開くことができませんでした。セッションは起動していません。</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>この PC に、PodWin で再利用できないセッション データまたは不完全なセッション フォルダーが見つかりました。PodWin はこれらを削除しません。最初からやり直すには、PodWin を閉じて、ユーザー ガイドの「Install channels」セクションにある削除手順に従ってください。</value>
+    <value>この PC に、PodWin で再利用できないセッション データまたは不完全なセッション フォルダーが見つかりました。PodWin はこれらを削除しません。最初からやり直すには、PodWin を閉じて、ユーザー ガイドの「Stored data」セクションにある削除手順に従ってください。</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>空のプライベート セッション フォルダーがあるため、セッションを作成できません。空のフォルダーを削除してから、[セッションの作成] を選択してください。</value>
@@ -310,7 +310,7 @@
     <value>空のプライベート セッション フォルダー</value>
   </data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve">
-    <value>この PC には保存された PodWin セッションがあります。使用するには [再接続] を選択してください。新しいセッションを作成する場合は、先にユーザー ガイドの「Install channels」セクションの手順に従って、保存されたセッションを削除してください。</value>
+    <value>この PC には保存された PodWin セッションがあります。使用するには [再接続] を選択してください。新しいセッションを作成する場合は、先にユーザー ガイドの「Stored data」セクションの手順に従って、保存されたセッションを削除してください。</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve">
     <value>PodWin は、お使いのアカウントが所有する空のプライベート セッション フォルダーを検出しました。PodWin セッションを作成する前に、その空のフォルダーだけを削除してください。</value>
@@ -5246,14 +5246,14 @@ ID: {1}
 1. この設定でプライベート PodWin WSLc セッションを作成し、その VM を起動します。
 2. 対象のセッションが実行中であることを確認します。
 3. コンテナー、イメージ、ボリュームのインベントリを読み取ります。
-この操作では、この PC の CPU、メモリ、ディスク領域を使用します。PodWin をアンインストールした後も、VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sessions.Direct に保持されます。PodWin が保持されたディスクや所有権の記録を削除することはありません。削除手順については、ユーザー ガイドの「Install channels」セクションを参照してください。既定のセッションや外部セッションは使用しません。途中で失敗した場合、PodWin は後続の処理を中止し、エラーを報告します。</value>
+この操作では、この PC の CPU、メモリ、ディスク領域を使用します。PodWin をアンインストールした後も、VHDX ディスクと所有権の記録は %LOCALAPPDATA%\PodWin.Sessions.Direct に保持されます。PodWin が保持されたディスクや所有権の記録を削除することはありません。削除手順については、ユーザー ガイドの「Stored data」セクションを参照してください。既定のセッションや外部セッションは使用しません。途中で失敗した場合、PodWin は後続の処理を中止し、エラーを報告します。</value>
   </data>
   <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve">
     <value>PodWin は次の手順を順番に実行します。
 1. この設定でプライベート PodWin WSLc セッションを作成し、その VM を起動します。
 2. 対象のセッションが実行中であることを確認します。
 3. コンテナー、イメージ、ボリュームのインベントリを読み取ります。
-この操作では、この PC の CPU、メモリ、ディスク領域を使用します。PodWin をアンインストールまたはリセットした後も、VHDX ディスクと所有権の記録は %USERPROFILE%\.podwin\PodWin.Sessions.Store に保持されます。PodWin が保持されたディスクや所有権の記録を削除することはありません。削除手順については、ユーザー ガイドの「Install channels」セクションを参照してください。既定のセッションや外部セッションは使用しません。途中で失敗した場合、PodWin は後続の処理を中止し、エラーを報告します。</value>
+この操作では、この PC の CPU、メモリ、ディスク領域を使用します。PodWin をアンインストールまたはリセットした後も、VHDX ディスクと所有権の記録は %USERPROFILE%\.podwin\PodWin.Sessions.Store に保持されます。PodWin が保持されたディスクや所有権の記録を削除することはありません。削除手順については、ユーザー ガイドの「Stored data」セクションを参照してください。既定のセッションや外部セッションは使用しません。途中で失敗した場合、PodWin は後続の処理を中止し、エラーを報告します。</value>
   </data>
   <data name="SessionLaunchCreateConnectTitle" xml:space="preserve">
     <value>'{0}' を作成して接続しますか？</value>

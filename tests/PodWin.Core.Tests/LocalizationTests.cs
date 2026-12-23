@@ -1393,7 +1393,7 @@ public sealed class LocalizationTests
         Assert.Equal(
             "A retained PodWin session already exists on this PC. Choose Reconnect to use it. " +
             "To start a new session instead, first remove the retained session; " +
-            "see the Install channels section of the user guide.",
+            "see the Stored data section of the user guide.",
             resources["SessionStorageRetainedSessionExists"]);
         Assert.Equal(
             "PodWin could not create or open its private session storage. " +
@@ -1403,7 +1403,7 @@ public sealed class LocalizationTests
             "PodWin found retained session data or an incomplete session folder " +
             "on this PC that it can't reuse. " +
             "PodWin never deletes it. To start over, close PodWin and follow the " +
-            "Install channels section of the user guide for removal steps.",
+            "Stored data section of the user guide for removal steps.",
             resources["SessionStorageRetainedSessionUnusable"]);
         Assert.Equal(
             "Retained PodWin session data cannot be reused",

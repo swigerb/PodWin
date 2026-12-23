@@ -290,13 +290,13 @@
     <value>PodWin konnte {0} nicht reparieren. Der Ordner wurde nicht gelöscht. Öffnen Sie das Benutzerhandbuch für manuelle Schritte.</value>
   </data>
   <data name="SessionStorageRetainedSessionExists" xml:space="preserve">
-    <value>Auf diesem PC ist bereits eine beibehaltene PodWin-Sitzung vorhanden. Wählen Sie „Erneut verbinden“, um sie zu verwenden. Um stattdessen eine neue Sitzung zu starten, entfernen Sie zuerst die beibehaltene Sitzung; siehe den Abschnitt „Installationskanäle“ im Benutzerhandbuch.</value>
+    <value>Auf diesem PC ist bereits eine beibehaltene PodWin-Sitzung vorhanden. Wählen Sie „Erneut verbinden“, um sie zu verwenden. Um stattdessen eine neue Sitzung zu starten, entfernen Sie zuerst die beibehaltene Sitzung; siehe den Abschnitt „Stored data“ im Benutzerhandbuch.</value>
   </data>
   <data name="SessionStorageUnavailable" xml:space="preserve">
     <value>PodWin konnte seinen privaten Sitzungsspeicher nicht erstellen oder öffnen. Die Sitzung-Aktion hat keine Sitzung gestartet.</value>
   </data>
   <data name="SessionStorageRetainedSessionUnusable" xml:space="preserve">
-    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Installationskanäle“ des Benutzerhandbuchs für Entfernungsschritte.</value>
+    <value>PodWin fand beibehaltene Sitzungsdaten oder einen unvollständigen Sitzungsordner auf diesem PC, den er nicht wiederverwenden kann. PodWin löscht sie nie. Um neu zu beginnen, schließen Sie PodWin und folgen Sie dem Abschnitt „Stored data“ des Benutzerhandbuchs für Entfernungsschritte.</value>
   </data>
   <data name="SessionStorageEmptyPrivateRoot" xml:space="preserve">
     <value>Ein leerer privater Sitzungsordner blockiert die Erstellung. Entfernen Sie den leeren Ordner und wählen Sie dann Sitzung erstellen.</value>
@@ -311,7 +311,7 @@
     <value>Leerer privater Sitzungsordner</value>
   </data>
   <data name="SessionFlyoutRetainedSession" xml:space="preserve">
-    <value>Auf diesem PC ist eine beibehaltene PodWin-Sitzung vorhanden. Wählen Sie „Erneut verbinden“, um sie zu verwenden, oder folgen Sie dem Abschnitt „Installationskanäle“ im Benutzerhandbuch, um sie vor dem Erstellen einer neuen Sitzung zu entfernen.</value>
+    <value>Auf diesem PC ist eine beibehaltene PodWin-Sitzung vorhanden. Wählen Sie „Erneut verbinden“, um sie zu verwenden, oder folgen Sie dem Abschnitt „Stored data“ im Benutzerhandbuch, um sie vor dem Erstellen einer neuen Sitzung zu entfernen.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalEmptyPrivateRoot" xml:space="preserve">
     <value>PodWin hat einen leeren privaten Sitzungsordner gefunden, der Ihrem Konto gehört. Entfernen Sie nur diesen leeren Ordner, bevor Sie eine PodWin-Sitzung erstellen.</value>
@@ -5210,14 +5210,14 @@ Ports: {5}</value>
 1. Die private PodWin-WSLc-Sitzung mit diesen Einstellungen erstellen und die VM starten;
 2. prüfen, ob die genaue Sitzung läuft;
 3. Inventar für Container, Images und Volumes lesen.
-Hierdurch werden CPU, Arbeitsspeicher und Speicherplatz auf diesem PC beansprucht. Der VHDX-Datenträger und der Besitzdatensatz bleiben unter %LOCALAPPDATA%\PodWin.Sessions.Direct erhalten, nachdem PodWin deinstalliert wurde. PodWin löscht weder den beibehaltenen Datenträger noch den Besitzdatensatz. Entfernungsschritte finden Sie im Abschnitt „Installationskanäle“ des Benutzerhandbuchs. Standard- und externe Sitzungen werden nicht verwendet. Wenn ein Schritt fehlschlägt, beendet PodWin die Sequenz und meldet den Fehler.</value>
+Hierdurch werden CPU, Arbeitsspeicher und Speicherplatz auf diesem PC beansprucht. Der VHDX-Datenträger und der Besitzdatensatz bleiben unter %LOCALAPPDATA%\PodWin.Sessions.Direct erhalten, nachdem PodWin deinstalliert wurde. PodWin löscht weder den beibehaltenen Datenträger noch den Besitzdatensatz. Entfernungsschritte finden Sie im Abschnitt „Stored data“ des Benutzerhandbuchs. Standard- und externe Sitzungen werden nicht verwendet. Wenn ein Schritt fehlschlägt, beendet PodWin die Sequenz und meldet den Fehler.</value>
   </data>
   <data name="SessionLaunchCreateConnectExplanationStore" xml:space="preserve">
     <value>PodWin führt nacheinander Folgendes aus:
 1. Die private PodWin-WSLc-Sitzung mit diesen Einstellungen erstellen und die VM starten;
 2. prüfen, ob die genaue Sitzung läuft;
 3. Inventar für Container, Images und Volumes lesen.
-Hierdurch werden CPU, Arbeitsspeicher und Speicherplatz auf diesem PC beansprucht. Der VHDX-Datenträger und der Besitzdatensatz bleiben unter %USERPROFILE%\.podwin\PodWin.Sessions.Store erhalten, nachdem PodWin deinstalliert oder zurückgesetzt wurde. PodWin löscht weder den beibehaltenen Datenträger noch den Besitzdatensatz. Entfernungsschritte finden Sie im Abschnitt „Installationskanäle“ des Benutzerhandbuchs. Standard- und externe Sitzungen werden nicht verwendet. Wenn ein Schritt fehlschlägt, beendet PodWin die Sequenz und meldet den Fehler.</value>
+Hierdurch werden CPU, Arbeitsspeicher und Speicherplatz auf diesem PC beansprucht. Der VHDX-Datenträger und der Besitzdatensatz bleiben unter %USERPROFILE%\.podwin\PodWin.Sessions.Store erhalten, nachdem PodWin deinstalliert oder zurückgesetzt wurde. PodWin löscht weder den beibehaltenen Datenträger noch den Besitzdatensatz. Entfernungsschritte finden Sie im Abschnitt „Stored data“ des Benutzerhandbuchs. Standard- und externe Sitzungen werden nicht verwendet. Wenn ein Schritt fehlschlägt, beendet PodWin die Sequenz und meldet den Fehler.</value>
   </data>
   <data name="SessionLaunchCreateConnectTitle" xml:space="preserve">
     <value>Erstellen und verbinden Sie '{0}'?</value>

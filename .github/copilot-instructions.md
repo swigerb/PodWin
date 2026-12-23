@@ -52,7 +52,7 @@ Use American English in code, UI text, documentation, commits, and PRs.
   nullable reference types enabled, warnings treated seriously.
 - Windows App SDK 2.6.5 with WinUI 3; target `net11.0-windows10.0.26100.0`,
   minimum Windows 11 22H2 (`10.0.22621.0`). x64 first; ARM64 is a release gate.
-- Velopack 1.2.161 for the direct channel; the `vpk` local tool version must match.
+- Velopack 1.2.161 is used only by the undistributed `Direct` development configuration.
 - Use only stable packages from nuget.org. Do not add previews, internal feeds,
   or packages without a clear need.
 
@@ -103,13 +103,13 @@ Use American English in code, UI text, documentation, commits, and PRs.
 ## Distribution contracts
 
 - The Microsoft Store (`MightyB.PodWin`, Store ID 9P48Q1CXZ8KH) is the only
-  supported public distribution channel. The unsigned Velopack GitHub release is
-  an optional extra, never a supported channel, and the community WinGet
-  manifests are retired.
-- Direct build: unpackaged, unsigned, self-contained .NET and Windows App SDK,
-  folder publish, Velopack. In the Direct configuration `Program.Main` must run
-  Velopack before any UI. `EnableMsixTooling` must remain enabled so
-  `PodWin.pri` is published.
+  distribution channel. PodWin publishes no Direct, Velopack or community WinGet
+  packages. A GitHub release contains only the Store files.
+- `Direct` is the default build configuration for development and tests:
+  unpackaged, unsigned, self-contained .NET and Windows App SDK, folder publish.
+  It is never distributed. While its code remains, `Program.Main` must run
+  Velopack before any UI in that configuration. `EnableMsixTooling` must remain
+  enabled so `PodWin.pri` is published.
 - Store build: separate MSIX configuration from the same source. It must exclude
   Velopack and use Store-managed updates only.
 - WACK is mandatory for every Microsoft Store distribution. The Windows App

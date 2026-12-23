@@ -144,8 +144,7 @@ public sealed class NativeSmokeRunJourneyContractTests
             Assert.DoesNotContain("not available in Microsoft Store builds", text);
             Assert.DoesNotContain("not been qualified", text);
         }
-        Assert.Contains("available in production builds", guide);
-        Assert.Contains("ordinary container actions are available", guide);
+        Assert.Contains("**Run…** is in an image's menu while your PodWin session is connected.", guide);
         Assert.Contains("production flow", configurationDoc);
         Assert.Contains("exact-target review", guide);
         Assert.Contains("V1 supports", guide);
