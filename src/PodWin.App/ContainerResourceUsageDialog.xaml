@@ -3,6 +3,7 @@
     x:Uid="ContainerResourceUsageDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
     xmlns:local="using:PodWin.App"
     xmlns:presentation="using:PodWin.Presentation">
     <Grid x:Name="DialogBody" MinWidth="560" MaxHeight="720"
@@ -25,7 +26,7 @@
                        AutomationProperties.AutomationId="ContainerResourceUsageCapture" />
             <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
                        AutomationProperties.AutomationId="ContainerResourceUsageStatus"
-                       AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+                       controls:LiveText.Announces="Polite" TextWrapping="Wrap" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
               Padding="{StaticResource PodWinListRowPadding}"

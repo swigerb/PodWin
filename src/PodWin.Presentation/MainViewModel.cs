@@ -76,6 +76,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void SetDiscoveryNotice(DiscoveryNotice notice) => Discovery = notice;
 
+    /// <summary>
+    /// The page whose own lines already say the list read that the footer reports, or null when the footer is the only
+    /// voice for it.
+    /// </summary>
+    public IPageVoices? PageThatSpeaksForFooter(NavigationDestination current) => current switch
+    {
+        NavigationDestination.Containers => Containers,
+        NavigationDestination.Images => Images,
+        _ => null
+    };
+
     [RelayCommand(FlowExceptionsToTaskScheduler = true)]
     private async Task DiscoverAsync(CancellationToken cancellationToken)
     {

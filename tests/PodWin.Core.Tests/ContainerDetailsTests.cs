@@ -335,6 +335,7 @@ public sealed class ContainerDetailsTests
         Assert.Matches(
             @"private async void Dialog_Opened\([^)]*\)\s*\{\s*" +
             @"var cancellationToken = lifetime.Token;\s*try\s*\{\s*" +
+            @"await contentLoaded\.WaitAsync\(cancellationToken\);\s*" +
             @"await ViewModel.LoadAsync\(cancellationToken\);\s*" +
             @"ViewModel\.LoadPublishedPortLinks\(PortLinks\);\s*\}\s*" +
             @"catch \(OperationCanceledException\) when \(cancellationToken.IsCancellationRequested\)\s*" +
@@ -527,10 +528,14 @@ public sealed class ContainerDetailsTests
         Assert.Equal("{x:Bind PortLinks.SelectedSchemeIndex, Mode=TwoWay}",
             (string?)picker.Attribute("SelectedIndex"));
 
-        foreach (var uid in new[] { "PublishedPortSelectedUrl", "PublishedPortStatus" })
+        foreach (var (attribute, value) in new[]
+        {
+            (xaml + "Uid", "PublishedPortSelectedUrl"),
+            (XName.Get("AutomationProperties.AutomationId"), "PublishedPortStatus")
+        })
         {
             var element = Assert.Single(dialog.Descendants(presentation + "TextBlock"),
-                candidate => (string?)candidate.Attribute(xaml + "Uid") == uid);
+                candidate => (string?)candidate.Attribute(attribute) == value);
             Assert.NotNull(element.Attribute("Visibility"));
         }
 
@@ -593,7 +598,7 @@ public sealed class ContainerDetailsTests
         Assert.Equal("Polite", (string?)overviewStatus.Attribute("AutomationProperties.LiveSetting"));
         Assert.Null(overviewStatus.Attribute("AutomationProperties.Name"));
         Assert.DoesNotContain(overview.Descendants(), element =>
-            (string?)element.Attribute(xaml + "Uid") == "ContainerDetailsActionStatus");
+            (string?)element.Attribute("AutomationProperties.AutomationId") == "ContainerDetailsActionStatus");
         var dialogSource = File.ReadAllText(Path.Combine(
             SourceTree.Root(), "src", "PodWin.App", "ContainerDetailsDialog.xaml.cs"));
         Assert.Matches(@"private void ShowSection\(SelectorBarItem selected\)\s*\{\s*ViewModel\.ClearActionStatus\(\);",

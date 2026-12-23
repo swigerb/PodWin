@@ -50,7 +50,7 @@ function Wait-ContainerLogStoppedStatus([string] $Step) {
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     do {
         try {
-            $status = By-Name 'Log stream status'
+            $status = By-Id 'ContainerLogsState'
             if ($status -and -not $status.Current.IsOffscreen -and
                 (Read-ElementText $status).Trim() -ceq 'Log following stopped') { return $status }
         }

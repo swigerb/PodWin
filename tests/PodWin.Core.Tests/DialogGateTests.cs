@@ -35,6 +35,30 @@ public sealed class DialogGateTests
         tracker.Gate.Exit();
     }
 
+    // The lines behind a dialog keep quiet only for a dialog that gives the result of what finished behind it, the Run
+    // result and the result of a trial. Every other dialog hides the page and says nothing about it, so what changed behind
+    // it is said when it closes. The tracker is what the pages ask.
+    [Fact]
+    public void OnlyTheDialogThatWasBegunAsAResultGivesTheResultAndOnlyWhileItIsOnScreen()
+    {
+        var tracker = new DialogPresentationTracker();
+        Assert.False(tracker.ActiveGivesResult);
+
+        using (tracker.Begin(() => true, () => { }, action => { action(); return true; }))
+        {
+            Assert.True(tracker.IsActive);
+            Assert.False(tracker.ActiveGivesResult);
+        }
+
+        var result = tracker.Begin(() => true, () => { }, action => { action(); return true; }, givesResult: true);
+        Assert.True(tracker.IsActive);
+        Assert.True(tracker.ActiveGivesResult);
+        result.Dispose();
+
+        Assert.False(tracker.IsActive);
+        Assert.False(tracker.ActiveGivesResult);
+    }
+
     [Fact]
     public async Task HideWaitsForAsyncDisposalAndGateRelease()
     {

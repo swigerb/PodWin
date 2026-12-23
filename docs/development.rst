@@ -330,6 +330,7 @@ the values to be redacted again. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
 without stale rows until the next Refresh. It runs alone except with ``-MinimumSize`` and never
 dispatches a volume mutation.
+Four scenarios also listen for ``LiveRegionChanged``, the event a screen reader turns into speech. A ``TextBlock`` never raises it, so ``LiveText`` raises it for a status line (``docs/accessibility.rst``). A PowerShell script block can't run on the thread that delivers the event, so ``tools\Test-Startup.LiveRegions.ps1`` compiles a small UI Automation listener that records the id and name of each event in the window. A journey starts one listener, shares it between its checks, and stops it in a ``finally``; the journey's own announcement is the proof that this listener hears, so a silent check can't pass with a dead one. Each check waits at most ``-TimeoutSeconds`` for the announcement, then 1.5 seconds more to prove that nothing is announced twice. A check for silence waits that long too, before the next button is pressed, so that pressing quickly can't cancel a line that was about to speak. ``-OwnedSession`` leaves Networks and returns, requires that ``NetworksStatus`` and the other Networks status lines, which still show their old text, announce nothing, and then presses the **Copy ID** of a network endpoint on the same listener and requires one announcement of the copy result from ``NetworksCopyStatus``. After the network Delete and its recovery from a failed refresh, it types a filter while the result is still open, on a second listener, and requires one announcement of the changed count from ``NetworksStatus``, because a filter is no read. ``-Volumes`` reads the list and requires one announcement of the snapshot from ``VolumesInventoryCount``, with the text that is on screen, no result banner being open; it then deletes the volume with a failed refresh and requires that the stale and failed texts of ``VolumesInventoryStatus`` and everything from ``VolumesInventoryCount`` stay silent while the result banner reports the read, before **Refresh inventory** is pressed and after it. It then types a filter while the result is still open and requires one announcement of the changed count from ``VolumesInventoryCount``. ``-DialogGeometry`` opens image details in each theme and requires one announcement of the loaded status from the **Overview** tab, none from the two tabs that are not shown, and none when another tab is shown; it passes only if the status is read whichever of ``ContentDialog.Opened`` and the content's ``Loaded`` event comes first. ``-SandboxDestinations`` requires one announcement of the error for a rejected destination. ``-AgentSandboxes`` doesn't listen, but it reads the retained-storage notice from the ``InfoBar`` message instead of a text block. The checks run with the rest of each scenario, so the QA VM runs them at Text200 and HighContrastText200 as well. They show that the event is raised; they don't show what Narrator says, and an ``InfoBar`` announces through a different UI Automation event that they don't listen for.
 ``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It also requires each card's Kill Switch tag as visible text that does not touch the button, and the same tag in the button's description. It never invokes Copy or Kill Switch and requires zero runtime dispatch. It runs alone except with ``-MinimumSize`` or ``-PseudoLocale`` and rejects ``-Maximize``.
 ``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it requires each row's Kill Switch tag as visible text and in the button description, then leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It runs alone and rejects ``-Maximize``.
 ``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness reads the connection card's three configuration actions without invoking them (off, with the reason in their description and the note), declines **Enable MCP for this launch**, and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen and the three configuration actions on with the validity note, and records exactly ``agent:mcp:enable``. It requires the result line to say, once, that a configuration from an earlier launch no longer works, and the notice on the connection card to have its title, a period and that sentence as its accessible name. It then disables the listener and requires the Disabled badge, no client configuration, no notice, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. The clipboard of the NativeSmoke build is a fake that accepts only the synthetic configuration texts, and no journey invokes a configuration action. It runs alone and rejects ``-Maximize``.
@@ -602,7 +603,11 @@ Both are LateWork in src\PodWin.Presentation: nothing runs in a closing window,
 and a failure that comes with the close is not an error, while any other failure
 is. A routed handler is removed with the delegate that was added, never with a
 new one. The native smoke scenarios close PodWin at their end, in some of them
-within 1.5 seconds after a result, and require exit code zero.
+within 1.5 seconds after a result, and require exit code zero. The -Volumes
+scenario ends with the check that clears the filter of the count line, so PodWin
+closes while that line waits its 400 ms to be read. Every run says how long after
+the last result, and after the last marked status line, it closed, and whether that
+was inside the wait (a PASS) or after it (a NOTE).
 
 A result bar owes its result a reveal into view. The window of checks that
 follows a new result pays that debt when it ran out with the bar on screen, and
@@ -610,6 +615,22 @@ so do the person taking over and the result closing. The bar of a cached page
 that was left within the window, or that got its result while the page was
 away, keeps the debt and starts the reveal when it is loaded again, never after
 the window began to close (PendingReveal in src\PodWin.Presentation).
+
+A page that comes back lays itself out before its result bar has loaded, and a
+bar that has not loaded can't be measured. So a bar that loads with a result
+raises ResultChanged, and the Images page measures the result again and gives
+it the room that it needs. The image pull scenario leaves for Settings while the
+failed pull is open and requires the same framing when Images is shown again.
+
+The status lines that screen readers hear follow the same rule. LiveLine in
+src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
+its host whether the window is closing (ILiveLineHost.WindowIsClosing, which
+LiveText answers from AppShutdown). The footer's timer, the Containers lines'
+queued callbacks and their wait for a dialog, InfoBarVoice, and the details
+dialogs after their wait for their content run through AppShutdown too.
+StatusLineClosingTests closes a window while a line's pause runs, while a line
+waits behind a dialog, in the middle of the tick and right before the event is
+raised, and fails when an element is asked for anything after the close.
 
 EnableMsixTooling remains enabled even in the unpackaged direct build: its
 SDK targets include the compiled WinUI resources in folder publishing.

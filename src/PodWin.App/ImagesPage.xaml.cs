@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 using Windows.UI.ViewManagement;
@@ -200,7 +201,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     public bool CanExecute => ViewModel?.CanRefresh == true;
-    public Task ExecuteAsync() => pages.RefreshAsync();
+
+    public Task ExecuteAsync() =>
+        // The person asked for this read, so the lines that report it say it even when it reads the same as the last one,
+        // for as long as the request lasts.
+        LiveText.Confirming(pages.RefreshAsync, ImagesInventoryStatusLine, ImagesPullInventoryStatusLine);
     internal void FocusPaletteResult(ImageListItem image)
     {
         ViewModel.SearchForPaletteResult(image);
@@ -402,7 +407,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         if (!shown || dialog?.AcceptedPlan is not { } plan)
             return;
         var result = await pages.TagImageAsync(model, plan, XamlRoot);
-        ImagesActionStatus.Text = model.OutcomeText(result);
+        LiveText.Say(ImagesActionStatus, model.OutcomeText(result));
     }
 
     private async void TryInSandbox_Click(object sender, RoutedEventArgs e)
@@ -412,13 +417,13 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             return;
         if (trialResult.CanStop)
         {
-            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResultStillLive");
+            LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultStillLive"));
             UpdateTrialResultAffordance();
             return;
         }
         if (!await trialEntryPoint.TryRunAsync(() => TryInSandboxAsync(row)))
         {
-            ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialRunInProgress");
+            LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialRunInProgress"));
         }
     }
 
@@ -434,11 +439,11 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         {
             var (unavailable, resolved) = await HumanSandboxTrialLaunchFlow.InspectIfQualifiedAsync(
                 pages.Strings, pages.HumanSandboxTrialAvailability, row.Image,
-                () => ImagesActionStatus.Text = pages.Strings.GetString("ImagesTrialResolvingReference"),
+                () => LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResolvingReference")),
                 _ => pages.InspectImageAsync(row.Image, lifetime), lifetime);
             if (unavailable is not null || resolved is not { } image)
             {
-                ImagesActionStatus.Text = unavailable;
+                LiveText.Say(ImagesActionStatus, unavailable ?? "");
                 return;
             }
             trial = pages.CreateHumanSandboxTrial();
@@ -455,10 +460,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
                 () => XamlRoot is { } root && ContentDialogPresenter.IsShowing(root),
                 ShowTrialResultAsync,
                 lifetime);
-            ImagesActionStatus.Text = outcome == HumanSandboxTrialLaunchOutcome.Presented
-                ? trial.Status
-                : pages.Strings.GetString(
-                    HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome));
+            // The result dialog gave the status, so the line under the toolbar shows it without saying it again.
+            if (HumanSandboxTrialLaunchFlow.DialogGaveTheStatus(outcome))
+                LiveText.ShowQuietly(ImagesActionStatus, trial.Status);
+            else
+                LiveText.Say(ImagesActionStatus, pages.Strings.GetString(
+                    HumanSandboxTrialLaunchFlow.InlineStatusKey(outcome)));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -466,9 +473,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         catch (Exception failure)
         {
-            ImagesActionStatus.Text = trial is not null && trialResult.Contains(trial)
+            LiveText.Say(ImagesActionStatus, trial is not null && trialResult.Contains(trial)
                 ? pages.Strings.GetString("ImagesTrialResultNotPresented")
-                : OperationErrorBoundary.OperationFailureNotice(failure, pages.Strings).Message;
+                : OperationErrorBoundary.OperationFailureNotice(failure, pages.Strings).Message);
         }
         finally
         {
@@ -491,9 +498,10 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             });
             if (lifetime.IsCancellationRequested)
                 return;
-            ImagesActionStatus.Text = shown
-                ? shownTrial!.Status
-                : pages.Strings.GetString("ImagesTrialResultNotPresented");
+            if (shown)
+                LiveText.ShowQuietly(ImagesActionStatus, shownTrial!.Status);
+            else
+                LiveText.Say(ImagesActionStatus, pages.Strings.GetString("ImagesTrialResultNotPresented"));
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -501,8 +509,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         catch (Exception failure)
         {
-            ImagesActionStatus.Text = OperationErrorBoundary
-                .OperationFailureNotice(failure, pages.Strings).Message;
+            LiveText.Say(ImagesActionStatus, OperationErrorBoundary
+                .OperationFailureNotice(failure, pages.Strings).Message);
         }
     }
 
@@ -514,7 +522,8 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
             XamlRoot,
             () => new HumanSandboxTrialDialog(trial, reference),
             dialog => dialog.Opened += (_, _) => opened = true,
-            pages.AppLifetimeToken);
+            pages.AppLifetimeToken,
+            givesResult: true);
         return HumanSandboxTrialLaunchFlow.WasPresented(accepted, opened);
     }
 
@@ -547,8 +556,9 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     {
         var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => text,
             ClipboardWriteOptions.Private);
-        ImagesActionStatus.Text = pages.Strings.GetString(
-            copied ? successKey : "ImagesActionClipboardUnavailable");
+        // Every press is confirmed, also for the same image again.
+        LiveText.Say(ImagesActionStatus, pages.Strings.GetString(
+            copied ? successKey : "ImagesActionClipboardUnavailable"));
     }
 
     private static bool IsDangling(ImageListItem row) =>

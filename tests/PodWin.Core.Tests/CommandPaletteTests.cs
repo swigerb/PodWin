@@ -345,7 +345,7 @@ public sealed class CommandPaletteTests
         Assert.DoesNotContain("CommandPaletteNavigateAction", resources.Keys);
         var summary = Assert.Single(dialog.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "CommandPaletteResultSummary");
-        Assert.Equal("Polite", (string?)summary.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(summary));
         Assert.Contains(dialog.Descendants().Attributes(), attribute =>
             attribute.Name.LocalName == "Text" && attribute.Value == "{x:Bind ViewModel.EmptyState, Mode=OneWay}");
         Assert.DoesNotContain(dialog.Descendants().Attributes(), attribute =>

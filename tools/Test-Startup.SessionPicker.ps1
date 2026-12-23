@@ -6,14 +6,18 @@
     Find-Element ([System.Windows.Automation.AutomationElement]::AutomationIdProperty) $Id
 }
 
-function InfoBar-Message([string] $Id, [string] $ExpectedName) {
+function InfoBar-Message([string] $Id, [string] $ExpectedName, [switch] $Prefix) {
     $bar = By-Id $Id
     if (-not $bar) { return $null }
     $textCondition = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
         [System.Windows.Automation.ControlType]::Text)
     @($bar.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCondition)) |
-        Where-Object { -not $_.Current.IsOffscreen -and $_.Current.Name -ceq $ExpectedName } |
+        Where-Object {
+            -not $_.Current.IsOffscreen -and $(
+                if ($Prefix) { $_.Current.Name.StartsWith($ExpectedName, [StringComparison]::Ordinal) }
+                else { $_.Current.Name -ceq $ExpectedName })
+        } |
         Select-Object -First 1
 }
 

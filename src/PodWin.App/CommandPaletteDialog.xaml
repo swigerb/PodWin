@@ -2,6 +2,7 @@
     x:Class="PodWin.App.CommandPaletteDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:PodWin.App.Controls"
     xmlns:presentation="using:PodWin.Presentation"
     x:Uid="CommandPaletteDialog"
     AutomationProperties.AutomationId="CommandPaletteDialog"
@@ -33,12 +34,12 @@
         <StackPanel Grid.Row="1" Spacing="{StaticResource PodWinSpaceXSmall}">
             <TextBlock Text="{x:Bind ViewModel.InventoryNotice, Mode=OneWay}"
                        AutomationProperties.AutomationId="CommandPaletteInventoryNotice"
-                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                       TextWrapping="Wrap" controls:LiveText.Announces="Polite" />
             <TextBlock x:Name="CommandPaletteResultSummary"
                        AutomationProperties.AutomationId="CommandPaletteResultSummary"
                        Text="{x:Bind ViewModel.ResultSummary, Mode=OneWay}"
                        Style="{StaticResource PodWinCaptionStyle}"
-                       AutomationProperties.LiveSetting="Polite" />
+                       controls:LiveText.Announces="Polite" />
         </StackPanel>
         <ListView x:Name="ResultsList" Grid.Row="2" x:Uid="CommandPaletteResults"
                   AutomationProperties.AutomationId="CommandPaletteResults"

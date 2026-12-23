@@ -132,6 +132,33 @@ public sealed class ImagePullTests
     }
 
     [Fact]
+    public async Task TheStatusNamesItsPhaseSoAMovingByteCountIsNotAnnouncedEachTime()
+    {
+        var model = new ImagePullViewModel(LocalizationTests.English, outcome) { HasRunningOwner = true };
+        Assert.Equal("", model.StatusPhase);
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IProgress<ImagePullProgress>? updates = null;
+        var pending = model.RunAsync(session, (progress, _) => { updates = progress; return completion.Task; },
+            CancellationToken.None);
+        Assert.Equal("Starting", model.StatusPhase);
+
+        updates!.Report(ImagePullProgress.FromNative(6, 1024, 2048));
+        model.UpdateProgress();
+        var earlier = model.Status;
+        updates.Report(ImagePullProgress.FromNative(6, 2048, 4096));
+        model.UpdateProgress();
+        Assert.NotEqual(earlier, model.Status);
+        Assert.Equal("Pulling", model.StatusPhase);
+
+        model.CancelCommand.Execute(null);
+        Assert.Equal("Canceling", model.StatusPhase);
+
+        completion.SetResult();
+        await pending;
+        Assert.Equal("", model.StatusPhase);
+    }
+
+    [Fact]
     public async Task CancellationKeepsBusyUntilSettledAndDoesNotClaimSuccess()
     {
         var model = new ImagePullViewModel(LocalizationTests.English, outcome);
