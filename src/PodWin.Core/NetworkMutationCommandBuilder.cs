@@ -66,6 +66,74 @@ public static class NetworkMutationCommandBuilder
         return arguments.AsReadOnly();
     }
 
+    /// <summary>
+    /// Builds the one reviewed connect argv: <c>--session</c> first, then the alias when there is one, then the full ID of the
+    /// network and of the container. The order of the two IDs is the order of the positional arguments in
+    /// <see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/commands/NetworkConnectCommand.cpp#L27-L37">NetworkConnectCommand.cpp</see>;
+    /// <c>--network-alias</c> is declared in
+    /// <see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/arguments/ArgumentDefinitions.h#L105">ArgumentDefinitions.h</see>.
+    /// PodWin sends none of <c>--ip</c>, <c>--link</c>, <c>--link-local-ip</c> and <c>--driver-opt</c>.
+    /// </summary>
+    public static IReadOnlyList<string> BuildConnect(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ValidateSession(session);
+        ValidateAttachment(request);
+        if (request.Action != NetworkAttachmentAction.Connect)
+            throw new ArgumentException("Select a connect request.", nameof(request));
+        RequireAttachmentCapability(capabilities);
+
+        List<string> arguments = ["--session", session.Name, "network", "connect"];
+        if (request.Alias.Length > 0)
+            arguments.AddRange(["--network-alias", request.Alias]);
+        arguments.AddRange([request.NetworkId, request.ContainerId]);
+        return arguments.AsReadOnly();
+    }
+
+    /// <summary>
+    /// Builds the one reviewed disconnect argv with both full IDs
+    /// (<see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/commands/NetworkDisconnectCommand.cpp#L27-L32">NetworkDisconnectCommand.cpp</see>).
+    /// </summary>
+    public static IReadOnlyList<string> BuildDisconnect(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(capabilities);
+        ValidateSession(session);
+        ValidateAttachment(request);
+        if (request.Action != NetworkAttachmentAction.Disconnect)
+            throw new ArgumentException("Select a disconnect request.", nameof(request));
+        RequireAttachmentCapability(capabilities);
+
+        return Array.AsReadOnly(new[]
+        {
+            "--session", session.Name, "network", "disconnect", request.NetworkId, request.ContainerId
+        });
+    }
+
+    // Both IDs must be full IDs, so that the runtime can never resolve a name or a prefix to another target.
+    internal static void ValidateAttachment(NetworkAttachmentRequest request)
+    {
+        if (!Enum.IsDefined(request.Action) || !NetworkAttachments.IsFullId(request.NetworkId) ||
+            !NetworkAttachments.IsFullId(request.ContainerId))
+            throw new ArgumentException("Select one network and one container by their full IDs.", nameof(request));
+        if (request.Action == NetworkAttachmentAction.Disconnect
+                ? request.Alias.Length > 0
+                : NetworkAlias.Check(request.Alias) is not null)
+            throw new ArgumentException("Select a valid network alias.", nameof(request));
+    }
+
+    private static void RequireAttachmentCapability(RuntimeCapabilityContext capabilities)
+    {
+        var capability = ResourceCreationCapability.Evaluate(capabilities);
+        if (!capability.IsAvailable)
+            throw new NotSupportedException(string.Join(" ", capability.UnavailableReasons));
+    }
+
     internal static void ValidateTarget(string target)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(target);

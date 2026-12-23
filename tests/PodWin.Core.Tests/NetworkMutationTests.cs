@@ -243,6 +243,16 @@ public sealed class NetworkMutationTests
             RuntimeSession target, NetworkCreateRequest request, RuntimeCapabilityContext context,
             CancellationToken token) =>
             throw new InvalidOperationException("Removing a network must never create one.");
+
+        public Task<NetworkMutationPortStatus> ConnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never connect a container.");
+
+        public Task<NetworkMutationPortStatus> DisconnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken token) =>
+            throw new InvalidOperationException("Removing a network must never disconnect a container.");
     }
 
     private sealed class FakeRunner(CommandResult result) : ICommandRunner

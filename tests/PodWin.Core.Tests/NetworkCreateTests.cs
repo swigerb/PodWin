@@ -627,6 +627,16 @@ public sealed class NetworkCreateTests
                 ? Task.FromException<ResourceCreatePortStatus>(error)
                 : Task.FromResult(CreateStatus);
         }
+
+        public Task<NetworkMutationPortStatus> ConnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Creating a network must never connect a container.");
+
+        public Task<NetworkMutationPortStatus> DisconnectNetworkAsync(
+            RuntimeSession target, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+            CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Creating a network must never disconnect a container.");
     }
 
     private sealed class FakeRunner : ICommandRunner

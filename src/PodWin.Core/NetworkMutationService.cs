@@ -107,7 +107,7 @@ public static class NetworkMutationPlanner
     }
 }
 
-public sealed class NetworkMutationService(INetworkMutationPort port)
+public sealed partial class NetworkMutationService(INetworkMutationPort port)
 {
     /// <summary>
     /// Creates one network. The plan and the consent name the exact session and every option. Right before the command

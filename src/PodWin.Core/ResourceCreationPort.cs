@@ -28,4 +28,28 @@ public sealed partial class WslcClient
         var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
         return ResourceCreateOutcome.Classify(result, request.Name);
     }
+
+    /// <summary>
+    /// Runs one <c>network connect</c>. The command prints nothing after it worked
+    /// (<see href="https://github.com/microsoft/WSL/blob/3.1.0/src/windows/wslc/tasks/NetworkTasks.cpp#L304-L333">NetworkTasks.cpp</see>),
+    /// so exit code 0 and an empty output are the proof. Nothing here runs a command a second time.
+    /// </summary>
+    public async Task<NetworkMutationPortStatus> ConnectNetworkAsync(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var arguments = NetworkMutationCommandBuilder.BuildConnect(session, request, context);
+        var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        return ResourceCreateOutcome.ClassifyAttachment(result);
+    }
+
+    /// <summary>Runs one <c>network disconnect</c>, judged like <see cref="ConnectNetworkAsync"/>.</summary>
+    public async Task<NetworkMutationPortStatus> DisconnectNetworkAsync(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken)
+    {
+        var arguments = NetworkMutationCommandBuilder.BuildDisconnect(session, request, context);
+        var result = await runner.RunAsync(arguments, cancellationToken).ConfigureAwait(false);
+        return ResourceCreateOutcome.ClassifyAttachment(result);
+    }
 }

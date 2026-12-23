@@ -127,6 +127,72 @@ public sealed class NetworkInventoryTests
         Assert.Contains(plan.BlockedReasons, block => block.Code == NetworkMutationBlockCode.BuiltIn);
     }
 
+    [Fact]
+    public async Task EveryContainerIsListedWithOnlyWhatConnectAndDisconnectNeed()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect("networks-name")));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        var fact = Assert.Single(inventory.Containers!);
+        Assert.Equal(containerId, fact.Id);
+        Assert.Equal(containerId, fact.Name);
+        Assert.Equal("exited", fact.State);
+        Assert.Equal("none", fact.NetworkMode);
+        Assert.Equal(["data"], fact.Networks);
+        Assert.Equal([new NetworkPublishedPort("192.0.2.1", "8080", "8080/tcp")], fact.PublishedPorts);
+        // The fixture holds an environment value and a command. Neither leaves the reader.
+        var text = JsonSerializer.Serialize(inventory.Containers);
+        Assert.DoesNotContain("FIXTURE", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("REDACTED", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AContainerThatSharesAnotherNetworkIsListedEvenThoughTheCountsAreUnknown()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")),
+            Success(NetworkInspect("data")),
+            Success(ContainerList(containerId)),
+            Success(ContainerInspect("container-mode")));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Null(Assert.Single(inventory.Items).AttachedContainerCount);
+        Assert.Equal("container:other-container", Assert.Single(inventory.Containers!).NetworkMode);
+    }
+
+    [Fact]
+    public async Task AContainerReadThatFailsLeavesTheListUnknownAndNeverEmpty()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")), Success(NetworkInspect("data")),
+            new CommandResult(5, "private output", "private error"));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Null(inventory.Containers);
+    }
+
+    [Fact]
+    public async Task ASessionWithoutContainersHasAnEmptyListNotAnUnknownOne()
+    {
+        var runner = new ScriptedRunner(
+            Success(NetworkList("data")), Success(NetworkInspect("data")), Success(""));
+
+        var inventory = await new WslcClient(runner).ReadNetworkInventoryAsync(
+            session, capable, CancellationToken.None);
+
+        Assert.Empty(inventory.Containers!);
+    }
+
     private static CommandResult Success(string output) => new(0, output, "");
 
     private static string NetworkList(string name)

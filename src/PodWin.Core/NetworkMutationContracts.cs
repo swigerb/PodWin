@@ -12,7 +12,8 @@ public sealed record NetworkMutationInventoryItem(
     NetworkInspect Network, int? AttachedContainerCount);
 
 public sealed record NetworkMutationInventory(
-    RuntimeSession Session, IReadOnlyList<NetworkMutationInventoryItem> Items);
+    RuntimeSession Session, IReadOnlyList<NetworkMutationInventoryItem> Items,
+    IReadOnlyList<NetworkContainerFact>? Containers = null);
 
 public enum NetworkMutationStatus { Succeeded, Failed, Unknown, NotAttempted }
 
@@ -48,6 +49,16 @@ public interface INetworkMutationPort
     /// <summary>Runs one <c>network create</c> and reports what its output proves. Nothing runs twice.</summary>
     Task<ResourceCreatePortStatus> CreateNetworkAsync(
         RuntimeSession session, NetworkCreateRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken);
+
+    /// <summary>Runs one <c>network connect</c>. The command prints nothing, so only its exit code and an empty output prove success.</summary>
+    Task<NetworkMutationPortStatus> ConnectNetworkAsync(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
+        CancellationToken cancellationToken);
+
+    /// <summary>Runs one <c>network disconnect</c>, judged like <see cref="ConnectNetworkAsync"/>.</summary>
+    Task<NetworkMutationPortStatus> DisconnectNetworkAsync(
+        RuntimeSession session, NetworkAttachmentRequest request, RuntimeCapabilityContext context,
         CancellationToken cancellationToken);
 }
 

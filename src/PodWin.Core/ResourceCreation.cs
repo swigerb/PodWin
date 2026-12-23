@@ -28,6 +28,10 @@ public enum ResourceCreateErrorCode
 
 public sealed record ResourceCreateError(ResourceCreateErrorCode Code, int? Index = null);
 
+/// <summary>
+/// What a create did. <c>NotAttempted</c> means that no command ran: the person canceled, or the second check
+/// ended it. <c>Failed</c> means that WSLc ran the command and refused it.
+/// </summary>
 public enum ResourceCreateStatus { Succeeded, AlreadyExists, Failed, Unknown, NotAttempted }
 
 /// <summary>What one create command proved. Only an echo of the exact name proves success.</summary>
@@ -115,6 +119,20 @@ internal static class ResourceCreateOutcome
             : ResourceCreatePortStatus.Unknown;
     }
 
+    /// <summary>
+    /// Connect and disconnect print nothing when they worked, so exit code 0 and an empty output prove success. Any
+    /// output means that the output contract changed, and the result is unknown. A warning on stderr doesn't change it.
+    /// </summary>
+    public static NetworkMutationPortStatus ClassifyAttachment(CommandResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        if (result.ExitCode != 0)
+            return NetworkMutationPortStatus.Failed;
+        return string.IsNullOrWhiteSpace(result.StandardOutput)
+            ? NetworkMutationPortStatus.Succeeded
+            : NetworkMutationPortStatus.Unknown;
+    }
+
     private static bool ContainsToken(string text, string token)
     {
         var index = 0;
@@ -134,7 +152,3 @@ internal static class ResourceCreateOutcome
 
     public static string ToArgument(long value) => value.ToString(CultureInfo.InvariantCulture);
 }
-/// <summary>
-/// What a create did. <c>NotAttempted</c> means that no command ran: the person canceled, or the second check
-/// ended it. <c>Failed</c> means that WSLc ran the command and refused it.
-/// </summary>
