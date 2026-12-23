@@ -653,8 +653,8 @@ container already chosen. PodWin changes networks only in the session that it cr
 A network read lists and inspects the containers of that session as well, so that PodWin knows which containers
 are on which network. These actions are on while PodWin has a current list of the session's networks and containers
 and isn't busy, and they need WSLc 3.1.0 or later. When one is off, the reason is shown beside it, in the menu or in
-the endpoint list. They are off for the ``host`` and ``none`` networks, which WSLc keeps for its own use, and while
-another operation of the window runs.
+the endpoint list. They are off for the ``host`` and ``none`` networks, which WSLc keeps for its own use. While
+another operation of the window runs, they are off without a reason of their own, because the whole window waits.
 
 **Connect container…** opens a list of the containers of the session that aren't on the network yet, each with its
 state. A container that has no network of its own to leave stays in the list with its reason, and **Review** stays

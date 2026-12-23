@@ -207,7 +207,8 @@ show WSLc's own message, so check the settings, for example whether another netw
 try again.
 
 **Connect container…** and **Disconnect container…** (in the actions menu of a network, and **Disconnect…** in its
-endpoint list) are off in these cases, and each one shows its reason. Another session than your PodWin session is
+endpoint list) are off in these cases. Unless PodWin is only busy, the menu or the endpoint list shows the reason.
+Another session than your PodWin session is
 connected: Networks reads and changes only the session that PodWin created, so connect that one. PodWin hasn't read
 the network list yet, the last read failed, or it couldn't read the containers: choose **Read networks** or
 **Refresh**. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: updating

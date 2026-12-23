@@ -104,8 +104,10 @@ opens it, and that the reason, **Review** and **Cancel** stay in view.
 
 The actions menu of a network row has **Connect container…** (access key C, ``NetworkConnect_<id>``) and
 **Disconnect container…** (access key I, ``NetworkDisconnect_<id>``) before **Delete** (access key D). While one is
-off, a disabled item with the reason follows it (``NetworkConnect_<id>_Reason``, ``NetworkDisconnect_<id>_Reason``) and
-the item's help text carries the same reason. The list that opens from the endpoint-count button has a **Disconnect…**
+off for a reason of its own, a disabled item with the reason follows it (``NetworkConnect_<id>_Reason``,
+``NetworkDisconnect_<id>_Reason``) and the item's help text carries the same reason. While another operation of the
+window runs, the items are off without one, because the whole window waits. The list that opens from the
+endpoint-count button has a **Disconnect…**
 button for each container (``NetworkEndpointDisconnect_<id>_<container id>``). Its name says the container, the network
 and the container's full ID, and the reason is text right below it while it is off. The dialog (``NetworkAttachDialog``)
 opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Each row's name says
