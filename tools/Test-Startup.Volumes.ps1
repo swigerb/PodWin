@@ -381,6 +381,8 @@ function Assert-VolumesJourney {
     if (By-Name 'synthetic-list-secret') { throw 'Volume list labels leaked through the inventory UI.' }
     Assert-Calls 3 $doubleClickTrace
     Save-DetailsScreenshot 'volumes-inventory'
+    Assert-InventoryRowSurvivesResize 'Volumes' 'VolumeInventoryHeader' 'VolumeInventory' 'VolumesRowActions_'
+    Assert-Calls 3 $doubleClickTrace
 
     try {
         Set-DialogAppearance 'Dark'

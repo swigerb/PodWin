@@ -41,7 +41,8 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void TheNormalCloseSaysHowLongAfterTheLastStatusLineChangeItCame()
     {
-        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        // Without its comments, so that a line that is commented out is not found.
+        var source = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
         var finalizer = source[source.LastIndexOf("finally {\n    if (Get-Variable closeWithDialogWatchdog", StringComparison.Ordinal)..];
 
         var read = finalizer.IndexOf("Get-Variable -Name StatusLineChangedAt -Scope Script -ErrorAction SilentlyContinue", StringComparison.Ordinal);
@@ -68,7 +69,9 @@ public sealed partial class NativeSmokeRuntimeTests
     [Fact]
     public void TheVolumesScenarioEndsWithTheFilterCheckThatClearsTheFilterWhileTheCountLineWaits()
     {
-        var source = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        // Without its comments: a check that is commented out does nothing, and the comment that opens the next harness part
+        // follows the last function of this one.
+        var source = HarnessSource.ReadOutputCode().ReplaceLineEndings("\n");
         var journey = FunctionBody(source, "function Assert-VolumesJourney {");
 
         var refreshed = journey.IndexOf(

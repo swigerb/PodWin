@@ -85,10 +85,6 @@
                                         Visibility="{x:Bind ViewModel.IsDisableActionVisible, Mode=OneWay}"
                                         ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
                                         AutomationProperties.AutomationId="AgentMcpDisable" />
-                                <Button x:Uid="AgentSandboxesCopyConfig" Click="CopyConfig_Click"
-                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
-                                        Visibility="{x:Bind ViewModel.HasClientConfiguration, Mode=OneWay}"
-                                        AutomationProperties.AutomationId="AgentMcpCopyConfig" />
                             </StackPanel>
                         </Grid>
                         <InfoBar x:Uid="AgentMcpStateInfo" IsOpen="{x:Bind ViewModel.IsStatusInfoVisible, Mode=OneWay}" IsClosable="False"
@@ -97,12 +93,66 @@
                                  Message="{x:Bind ViewModel.HostStatus, Mode=OneWay}"
                                  AutomationProperties.Name="{x:Bind ViewModel.McpStateTitle, Mode=OneWay}"
                                  Severity="{x:Bind local:AgentSandboxesPage.McpSeverity(ViewModel.McpState, ViewModel.RuntimeAvailability), Mode=OneWay}" />
+                        <InfoBar IsOpen="{x:Bind ViewModel.IsEarlierConfigurationsVisible, Mode=TwoWay}" IsClosable="True"
+                                 AutomationProperties.AutomationId="AgentMcpEarlierConfigurations"
+                                 Title="{x:Bind ViewModel.EarlierConfigurationsTitle}"
+                                 Message="{x:Bind ViewModel.EarlierConfigurationsMessage, Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind ViewModel.EarlierConfigurationsName, Mode=OneWay}"
+                                 Severity="Informational" />
                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}"
-                                    Visibility="{x:Bind ViewModel.HasClientConfiguration, Mode=OneWay}">
+                                    Visibility="{x:Bind ViewModel.IsClientCopyVisible, Mode=OneWay}">
                             <TextBlock x:Uid="AgentSandboxesClientConfigurationHeading" Style="{StaticResource PodWinCaptionStyle}" />
-                            <ToggleSwitch x:Uid="AgentSandboxesRawClientConfiguration"
-                                          IsOn="{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}"
-                                          AutomationProperties.AutomationId="AgentMcpRawConfiguration" />
+                            <controls:WrapRow x:Name="ClientCopyActions" ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                              RowSpacing="{StaticResource PodWinSpaceSmall}">
+                                <Button x:Uid="AgentSandboxesCopyJson" Click="CopyJson_Click"
+                                        IsEnabled="{x:Bind ViewModel.CanCopyClientConfiguration, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.HelpText="{x:Bind ViewModel.CopyJsonHelp, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind ViewModel.CopyJsonHelp, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="AgentMcpCopyJson" />
+                                <Button x:Uid="AgentSandboxesCopyRaw" Click="CopyRaw_Click"
+                                        IsEnabled="{x:Bind ViewModel.CanCopyClientConfiguration, Mode=OneWay}"
+                                        ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                        AutomationProperties.HelpText="{x:Bind ViewModel.CopyRawHelp, Mode=OneWay}"
+                                        ToolTipService.ToolTip="{x:Bind ViewModel.CopyRawHelp, Mode=OneWay}"
+                                        AutomationProperties.AutomationId="AgentMcpCopyRaw" />
+                                <DropDownButton x:Uid="AgentSandboxesCopyFor"
+                                                IsEnabled="{x:Bind ViewModel.CanCopyClientConfiguration, Mode=OneWay}"
+                                                ContentTemplate="{StaticResource PodWinWrappedButtonContentTemplate}"
+                                                AutomationProperties.HelpText="{x:Bind ViewModel.CopyForHelp, Mode=OneWay}"
+                                                ToolTipService.ToolTip="{x:Bind ViewModel.CopyForHelp, Mode=OneWay}"
+                                                AutomationProperties.AutomationId="AgentMcpCopyFor">
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="{x:Bind presentation:AgentSandboxesViewModel.GitHubCopilotName}"
+                                                            Click="CopyForGitHubCopilot_Click"
+                                                            AutomationProperties.Name="{x:Bind ViewModel.CopyForGitHubCopilotName}"
+                                                            AutomationProperties.HelpText="{x:Bind ViewModel.CopyForGitHubCopilotHelp, Mode=OneWay}"
+                                                            AutomationProperties.AutomationId="AgentMcpCopyForGitHubCopilot" />
+                                            <MenuFlyoutItem Text="{x:Bind presentation:AgentSandboxesViewModel.VisualStudioCodeName}"
+                                                            Click="CopyForVisualStudioCode_Click"
+                                                            AutomationProperties.Name="{x:Bind ViewModel.CopyForVisualStudioCodeName}"
+                                                            AutomationProperties.HelpText="{x:Bind ViewModel.CopyForVisualStudioCodeHelp, Mode=OneWay}"
+                                                            AutomationProperties.AutomationId="AgentMcpCopyForVisualStudioCode" />
+                                            <MenuFlyoutItem Text="{x:Bind presentation:AgentSandboxesViewModel.ClaudeDesktopName}"
+                                                            Click="CopyForClaudeDesktop_Click"
+                                                            AutomationProperties.Name="{x:Bind ViewModel.CopyForClaudeDesktopName}"
+                                                            AutomationProperties.HelpText="{x:Bind ViewModel.CopyForClaudeDesktopHelp, Mode=OneWay}"
+                                                            AutomationProperties.AutomationId="AgentMcpCopyForClaudeDesktop" />
+                                        </MenuFlyout>
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                            </controls:WrapRow>
+                            <TextBlock Text="{x:Bind ViewModel.ClientCopyNote, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       AutomationProperties.AutomationId="AgentMcpCopyNote" />
+                            <TextBlock Text="{x:Bind ViewModel.ClientAccessNote}"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       AutomationProperties.AutomationId="AgentMcpAccessNote" />
+                            <TextBlock Text="{x:Bind ViewModel.McpPreviewCaption, Mode=OneWay}"
+                                       Style="{StaticResource PodWinCaptionStyle}"
+                                       Visibility="{x:Bind ViewModel.HasMcpEndpointPreview, Mode=OneWay}"
+                                       AutomationProperties.AutomationId="AgentMcpPreviewCaption" />
                             <TextBlock x:Uid="AgentSandboxesClientConfiguration" Text="{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}"
                                        FontFamily="{StaticResource PodWinMonospaceFont}" TextWrapping="Wrap"
                                        IsTextSelectionEnabled="True"
@@ -145,7 +195,12 @@
                             <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}">
                                 <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                     <TextBlock x:Uid="AgentSandboxesScopeInfo" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                    <TextBlock x:Uid="AgentSandboxesScopeInfoMessage" Style="{StaticResource PodWinDescriptionStyle}" />
+                                    <TextBlock Text="{x:Bind ViewModel.ScopeKillLine}" Style="{StaticResource PodWinDescriptionStyle}"
+                                               AutomationProperties.AutomationId="AgentSandboxesScopeKill" />
+                                    <TextBlock Text="{x:Bind ViewModel.ScopeDestroyLine}" Style="{StaticResource PodWinDescriptionStyle}"
+                                               AutomationProperties.AutomationId="AgentSandboxesScopeDestroy" />
+                                    <TextBlock Text="{x:Bind ViewModel.ScopeRemoveLine}" Style="{StaticResource PodWinDescriptionStyle}"
+                                               AutomationProperties.AutomationId="AgentSandboxesScopeRemove" />
                                     <TextBlock Text="{x:Bind ViewModel.PolicyQualifier}" Style="{StaticResource PodWinDescriptionStyle}" />
                                 </StackPanel>
                             </Flyout>
@@ -188,8 +243,9 @@
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*"
+                                        <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*"
                                               ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                                             <StackPanel Orientation="Horizontal"
                                                         Spacing="{StaticResource PodWinSpaceSmall}" VerticalAlignment="Center">
@@ -312,6 +368,10 @@
                                                           AutomationProperties.AccessibilityView="Raw" />
                                             </Button>
                                         </StackPanel>
+                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right"
+                                                   TextAlignment="Right" Text="{x:Bind KillTag}"
+                                                   Style="{StaticResource PodWinCaptionStyle}"
+                                                   AutomationProperties.AutomationId="{x:Bind presentation:AgentSandboxItemViewModel.KillTagAutomationId(Id)}" />
                                     </Grid>
                                     <TextBlock Text="{x:Bind Caption, Mode=OneWay}"
                                                Style="{StaticResource PodWinCaptionStyle}"
@@ -378,6 +438,8 @@
                                                 <Button x:Uid="RetainedSandboxRemove" Command="{x:Bind RemoveCommand}"
                                                         Style="{StaticResource PodWinCriticalButtonStyle}"
                                                         AutomationProperties.Name="{x:Bind RemoveName}"
+                                                        AutomationProperties.HelpText="{x:Bind RemoveHelp}"
+                                                        ToolTipService.ToolTip="{x:Bind RemoveHelp}"
                                                         AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveAutomationId(Id)}"
                                                         Visibility="{x:Bind CanRemove, Mode=OneWay}">
                                                     <Button.Content>
@@ -394,6 +456,10 @@
                                                 </Button>
                                             </StackPanel>
                                         </Grid>
+                                        <TextBlock Text="{x:Bind RemoveTag}" Style="{StaticResource PodWinCaptionStyle}"
+                                                   HorizontalAlignment="Right" TextAlignment="Right"
+                                                   Visibility="{x:Bind CanRemove, Mode=OneWay}"
+                                                   AutomationProperties.AutomationId="{x:Bind presentation:RetainedSandboxStorageItemViewModel.RemoveTagAutomationId(Id)}" />
                                         <TextBlock Text="{x:Bind Caption, Mode=OneWay}" Style="{StaticResource PodWinCaptionStyle}" />
                                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock Text="{x:Bind FolderText, Mode=OneWay}" FontFamily="{StaticResource PodWinMonospaceFont}"

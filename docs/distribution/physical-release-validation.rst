@@ -265,14 +265,16 @@ Use a physical x64 Windows PC. Create ``scout-x64-<version>-report.md``.
    Stop rule: on a different name, an unknown outcome, or either retained-data
    message, stop before any image or container mutation.
 
-8. Pull alpine. On Images, choose **Pull image…**, type ``alpine:latest`` into
+8. Pull alpine. On Images, choose **Pull image…**, choose **Type a reference** in
+   **From**, type ``alpine:latest`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``alpine:latest``, then choose **Pull image** after approval. Expected
    result: ``alpine:latest`` appears in Images. Stop rule: if the typed image
    differs, the confirmation shows a different reference, or the pull outcome
    is unknown, record it and do not continue.
 
-9. Pull nginx. On Images, choose **Pull image…**, type ``nginx:alpine`` into
+9. Pull nginx. On Images, choose **Pull image…**, choose **Type a reference** in
+   **From**, type ``nginx:alpine`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``nginx:alpine``, then choose **Pull image** after approval.
    Expected result: ``nginx:alpine`` appears in Images. Stop rule: on a
@@ -576,13 +578,15 @@ Use a physical ARM64 Windows PC. Create
    on a different name, unknown result, or retained-data message, stop before
    any image or container mutation.
 
-7. Pull alpine. Choose **Pull image…**, type ``alpine:latest`` into
+7. Pull alpine. Choose **Pull image…**, choose **Type a reference** in **From**,
+   type ``alpine:latest`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``alpine:latest``, then choose **Pull image** after approval.
    Expected result: ``alpine:latest`` appears in Images. Stop rule: on a
    different reference, confirmation, or unknown pull outcome, do not open Run.
 
-8. Pull nginx. Choose **Pull image…**, type ``nginx:alpine`` into
+8. Pull nginx. Choose **Pull image…**, choose **Type a reference** in **From**,
+   type ``nginx:alpine`` into
    **Image reference**, choose **Review pull…**, verify **Pull this image?**
    names ``nginx:alpine``, then choose **Pull image** after approval.
    Expected result: ``nginx:alpine`` appears. Stop rule: on a different

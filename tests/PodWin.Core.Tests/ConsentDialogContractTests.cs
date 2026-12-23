@@ -101,6 +101,38 @@ public sealed class ConsentDialogContractTests
         Assert.DoesNotContain("VisualTreeHelper.GetParent(root)", source);
     }
 
+    // Closed never fires for a dialog that never opens: another dialog stays open past the gate's wait, the presentation
+    // can't show, the call is canceled, or ShowAsync throws. LayoutUpdated reaches every layout pass in the process, so a
+    // description that only Closed releases keeps describing that dialog until PodWin exits.
+    [Fact]
+    public void TheConsentDescriptionIsReleasedOnEveryExitEvenWhenTheDialogNeverOpens()
+    {
+        var source = SourceTree.ReadCode(@"src\PodWin.App\ContentDialogPresenter.cs");
+        var confirm = ExtractMethodBody(source,
+            "public static async Task<bool> ConfirmAsync(");
+
+        var attach = Regex.Match(confirm,
+            @"\busing\s+var\s+\w+\s*=\s*ConsentDescription\.Attach\(dialog,\s*content\);");
+        Assert.True(attach.Success,
+            "ConfirmAsync must hold the ConsentDescription in a using declaration.");
+        // At the top level of the method, so that it ends after the awaited show and also covers a failing prepare callback.
+        var preceding = confirm[..attach.Index];
+        Assert.Equal(1, preceding.Count(c => c == '{') - preceding.Count(c => c == '}'));
+        var prepare = confirm.IndexOf("prepare?.Invoke(dialog);", StringComparison.Ordinal);
+        var show = confirm.IndexOf("await ShowAsync(", StringComparison.Ordinal);
+        Assert.True(attach.Index < prepare && prepare < show,
+            "The using declaration comes before the caller's preparation and the awaited show.");
+
+        var start = source.IndexOf("private sealed class ConsentDescription", StringComparison.Ordinal);
+        var description = source[start..source.IndexOf(
+            "private sealed class InitialCloseFocus", start, StringComparison.Ordinal)];
+        Assert.Matches(@"class ConsentDescription\s*:\s*IDisposable", description);
+        Assert.Matches(@"public void Dispose\(\)\s*=>\s*Unsubscribe\(\);", description);
+        var unsubscribe = ExtractMethodBody(description, "private void Unsubscribe()");
+        foreach (var handler in new[] { "Opened", "LayoutUpdated", "Closed" })
+            Assert.Contains($"dialog.{handler} -= Dialog_{handler};", unsubscribe);
+    }
+
     [Fact]
     public void SessionSetupKeepsItsExplicitNameFieldInitialFocus()
     {

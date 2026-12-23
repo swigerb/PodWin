@@ -9,6 +9,11 @@ internal sealed class ManualClock : TimeProvider
 
     public override DateTimeOffset GetUtcNow() => now;
 
+    // Code that measures a span with the timestamp, as the dialog gate does, reads the same time as the lines.
+    public override long GetTimestamp() => now.UtcTicks;
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
     public void Advance(TimeSpan amount) => now += amount;
 
     public void Set(DateTimeOffset value) => now = value;
@@ -37,6 +42,12 @@ internal sealed class Stage
 
     /// <summary>A dialog is open over the window.</summary>
     public bool DialogIsOpen { get; set; }
+
+    /// <summary>
+    /// What the lines are told about dialogs instead of <see cref="DialogIsOpen"/>, asked each time that a line looks. A test
+    /// sets it to the answer that the app gives, which comes from a real dialog tracker.
+    /// </summary>
+    public Func<bool>? DialogProbe { get; set; }
 
     /// <summary>The open dialog gives the result of what finished behind it, as the result of a Run does.</summary>
     public bool DialogGivesResult { get; set; }
@@ -211,7 +222,7 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
 
     public bool IsInsideDialog => stage.Ask(() => insideDialog);
 
-    public bool DialogIsOpen => stage.Ask(() => stage.DialogIsOpen);
+    public bool DialogIsOpen => stage.Ask(() => stage.DialogProbe?.Invoke() ?? stage.DialogIsOpen);
 
     public bool DialogGivesResult => stage.Ask(() => stage.DialogGivesResult);
 

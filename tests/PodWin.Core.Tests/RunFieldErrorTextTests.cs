@@ -39,7 +39,7 @@ public sealed class RunFieldErrorTextTests
         }
 
         Assert.Equal(keys.Count, keys.Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(20, keys.Count);
+        Assert.Equal(47, keys.Count);
         Assert.Equal(generic, RunFieldErrorText.Key(RunConfigurationErrorCode.Unspecified));
     }
 
@@ -53,7 +53,7 @@ public sealed class RunFieldErrorTextTests
     [Fact]
     public void EveryMappedKeyExistsWithTextInEveryLocale()
     {
-        Assert.Equal(21, AllKeys.Length);
+        Assert.Equal(48, AllKeys.Length);
         foreach (var locale in locales)
         {
             var resources = Resources(locale);
@@ -116,6 +116,8 @@ public sealed class RunFieldErrorTextTests
                     RunConfigurationErrorCode.CommandArgumentEmpty or RunConfigurationErrorCode.CommandArgumentInvalid =>
                         nameof(RunFormMessages.Arguments),
                     RunConfigurationErrorCode.PortContainerPortOutOfRange => nameof(RunFormMessages.ContainerPort),
+                    RunConfigurationErrorCode.WorkingDirectoryInvalid => nameof(RunFormMessages.WorkingDirectory),
+                    RunConfigurationErrorCode.RestartPolicyUnavailable => nameof(RunFormMessages.Restart),
                     _ when code.ToString().StartsWith("Port", StringComparison.Ordinal) => nameof(RunFormMessages.HostPort),
                     _ => nameof(RunFormMessages.General)
                 });
@@ -133,7 +135,7 @@ public sealed class RunFieldErrorTextTests
             var messages = RunFieldErrorText.ByField(
                 new ResourceStrings(key => resources[key]), [Error(code) with { Index = 2 }]);
             var shown = typeof(RunFormMessages).GetProperties()
-                .Where(property => property.Name != nameof(RunFormMessages.First))
+                .Where(property => property.PropertyType == typeof(string) && property.Name != nameof(RunFormMessages.First))
                 .Select(property => (property.Name, Text: (string)property.GetValue(messages)!))
                 .Where(item => item.Text.Length > 0);
 
@@ -151,6 +153,79 @@ public sealed class RunFieldErrorTextTests
     public void UnknownErrorsUseTheGenericMessageAboveTheFields() =>
         Assert.Equal(new RunFormMessages(General: "«" + generic + "»"),
             RunFieldErrorText.ByField(marked, [Error(RunConfigurationErrorCode.Unspecified)]));
+
+    // A refused bind says "access denied" both for a range that Windows reserves and for a port that another program or
+    // account holds for itself, and nothing tells the two apart. So the text may say no more than "reserved or held by another
+    // program", and it names the port.
+    [Theory]
+    [InlineData("en-US", "reserved", "another program", "reserved by Windows")]
+    [InlineData("de-DE", "reserviert", "anderen Programm", "von Windows reserviert")]
+    [InlineData("es-ES", "reservado", "otro programa", "Windows reserva")]
+    [InlineData("fr-FR", "réservé", "autre programme", "Windows réserve")]
+    [InlineData("ja-JP", "予約", "別のプログラム", "Windows によって予約")]
+    public void APortThatWindowsDoesNotLetPodWinUseIsNeverCalledReservedByWindowsAlone(
+        string locale, string reserved, string held, string falseClaim)
+    {
+        var resources = Resources(locale);
+        var text = resources["ContainerRunErrorPortHostPortReserved"];
+
+        Assert.Contains(reserved, text, StringComparison.Ordinal);
+        Assert.Contains(held, text, StringComparison.Ordinal);
+        Assert.DoesNotContain(falseClaim, text, StringComparison.Ordinal);
+        Assert.Contains("PodWin", text, StringComparison.Ordinal);
+        Assert.Contains("{0}", text, StringComparison.Ordinal);
+
+        var shown = RunFieldErrorText.ByField(
+            new ResourceStrings(key => resources[key]),
+            [Error(RunConfigurationErrorCode.PortHostPortReserved) with { Subject = "50001" }]).HostPort;
+        Assert.Contains("50001", shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("{0}", shown, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheEnglishTextOfAPortThatWindowsDoesNotLetPodWinUseIsExact() =>
+        Assert.Equal(
+            "Windows doesn't let PodWin use port {0}. It's reserved or held by another program. Enter a different host port.",
+            Resources("en-US")["ContainerRunErrorPortHostPortReserved"]);
+
+    // German, Spanish and French use the formal address. These are the forms of the informal address that a text of the Run
+    // form slipped into once: the pronouns anywhere, and an imperative at the start of a sentence, such as "Revísala de nuevo".
+    // The formal imperative is another word: "Revísela", "Prüfen Sie", "Vérifiez". A button that is an infinitive, such as
+    // "Revisar", is neither.
+    public static TheoryData<string, string> InformalAddress => new()
+    {
+        {
+            "es-ES",
+            @"(?<![\p{L}])(?:tu|tus|tú|ti|contigo|puedes|quieres|necesitas|debes|tienes)(?![\p{L}])|" +
+            @"(?:^|[.!?¿¡:]\s+)(?:revisa|revísal[aeo]s?|elige|elígel[aeo]s?|escribe|quita|quítal[aeo]s?|actualiza|vuelve|" +
+            @"comprueba|selecciona|intenta|inténtal[aeo]s?|pulsa|haz|etiquétal[aeo]s?|déjal[aeo]s?|abre|cierra|usa|acepta|" +
+            @"elimina)(?![\p{L}])"
+        },
+        {
+            "de-DE",
+            @"(?<![\p{L}])(?:du|dich|dir|dein\w*|musst|kannst|willst|hast|bist)(?![\p{L}])|" +
+            @"(?:^|[.!?:]\s+)(?:gib|wähle|prüfe|entferne|lösche|öffne|schließe|versuche|beachte|aktiviere|aktualisiere|" +
+            @"akzeptiere|verwende|bestätige|lass|beginne|überprüfe)(?![\p{L}])"
+        },
+        {
+            "fr-FR",
+            @"(?<![\p{L}])(?:tu|toi|ton|ta|tes|peux|veux|dois)(?![\p{L}])|" +
+            @"(?:^|[.!?:]\s+)(?:saisis|vérifie|choisis|supprime|essaie|réessaie|utilise|accepte|sélectionne|actualise|laisse|" +
+            @"mets|ajoute|ferme|ouvre|entre|active|commence)(?![\p{L}])"
+        }
+    };
+
+    [Theory]
+    [MemberData(nameof(InformalAddress))]
+    public void TheTextsOfTheRunFormUseTheFormalAddress(string locale, string informal)
+    {
+        var runTexts = Resources(locale).Where(item => item.Key.StartsWith("ContainerRun", StringComparison.Ordinal)).ToArray();
+
+        Assert.True(runTexts.Length > 100, "The Run texts are missing.");
+        Assert.All(runTexts, item => Assert.False(
+            Regex.IsMatch(item.Value, informal, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+            $"{locale} {item.Key} uses the informal address: {item.Value}"));
+    }
 
     [Fact]
     public void SeveralProblemsWithOneFieldAreListedOnceEach()

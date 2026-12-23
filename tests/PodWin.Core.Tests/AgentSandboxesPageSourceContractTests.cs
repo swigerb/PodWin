@@ -70,9 +70,9 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpEnable");
         Assert.Contains(actions.Descendants(), element =>
-            (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        Assert.Contains(actions.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpDisable");
+        Assert.DoesNotContain(actions.Descendants(), element =>
+            ((string?)element.Attribute("AutomationProperties.AutomationId") ?? "").StartsWith("AgentMcpCopy", StringComparison.Ordinal));
         Assert.DoesNotContain(page.Descendants(ui + "InfoBar"), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentSandboxesScopeInfo");
         var qualifier = Assert.Single(page.Descendants(), element =>
@@ -203,12 +203,10 @@ public sealed class AgentSandboxesPageSourceContractTests
         Assert.Equal(
             "{x:Bind ViewModel.McpEndpointPreview, Mode=OneWay}",
             (string?)endpoint.Attribute("ToolTipService.ToolTip"));
-        Assert.Contains(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpCopyConfig");
-        var rawToggle = Assert.Single(page.Descendants(), element =>
+        Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpRawConfiguration");
-        Assert.Equal("{x:Bind ViewModel.ShowRawClientConfiguration, Mode=TwoWay}",
-            (string?)rawToggle.Attribute("IsOn"));
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "AgentMcpClientConfiguration");
     }

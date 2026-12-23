@@ -133,6 +133,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     // The count line shows the count of the filtered list. The person's filter changes it without a read, and only a read
     // moves the state or the snapshot, so these two tell the two causes apart.
     public bool CountFollowsFilter => filteredAt is { } basis && basis.State == InventoryState && basis.Snapshot == capturedAt;
+
+    /// <summary>
+    /// The names in the list of this session's volumes, or null when that list isn't current. The Run form chooses a volume
+    /// from it, and a list that isn't current says nothing about any volume.
+    /// </summary>
+    public IReadOnlyList<string>? CurrentVolumeNames(RuntimeSession session) =>
+        IsListCurrent && volumes is not null && Equals(connectedSession, session)
+            ? [.. volumes.Select(volume => volume.Name)]
+            : null;
     public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);

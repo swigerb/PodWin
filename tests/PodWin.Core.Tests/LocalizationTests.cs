@@ -37,8 +37,9 @@ public sealed class LocalizationTests
             "ImageTagTarget.PlaceholderText", "ImageDetailsOverviewTagsLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowFacts", "ContainersRowPorts", "ImagePullReference.PlaceholderText", "NetworksColumnName.Text",
             "ConsentFieldCpus", "AgentSandboxFieldContainer", "AgentSandboxFieldImage", "CommandPaletteGroupImages",
-            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
-            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text"
+            "ImageDetailsConfigurationEntrypointLabel", "ImageDetailsConfigurationLabelsLabel", "ImageDetailsConfigurationVolumesLabel",
+            "ShellUpdateDownloadSourceEffect", "ContainerRunFieldImage", "ContainerRunFieldName", "ContainerRunImageLabel.Text",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay", "ImagePickerTagList.AutomationProperties.Name"
         ],
         ["es-ES"] = [
             "EnvironmentDiagnosticsChannelDirect", "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "SessionSetupCpu.Header",
@@ -51,8 +52,9 @@ public sealed class LocalizationTests
             "PodWinChannelDirect", "PodWinChannelStore", "AboutLicenseName", "AboutStoreLink.Content",
             "AboutStoreWebLink.Content", "AboutWebsiteLink.Content", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImageDetailsSizeFormat", "ImagePullReference.PlaceholderText", "ConsentFieldCpus",
-            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma", "AgentSandboxesRawClientConfiguration.OffContent",
-            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect"
+            "AgentSandboxValueBytes", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
+            "AboutLegalGroup.Text", "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
         ["fr-FR"] = [
             "EnvironmentImageCount", "EnvironmentImageCountOne", "EnvironmentImagesLabel.Text", "EnvironmentVolumesLabel.Text",
@@ -75,9 +77,11 @@ public sealed class LocalizationTests
             "ImageDetailsOverviewArchitectureLabel", "ImageDetailsOverviewParentLabel", "ImagesMutationFieldTarget", "ImagesMutationFieldTargets",
             "ContainersRowAccessibleName", "ImagePullReference.PlaceholderText", "NetworksColumnActions.Text", "ConsentFieldSession",
             "AgentSandboxFieldImage", "CommandPaletteGroupPages", "CommandPaletteGroupActions", "CommandPaletteGroupImages",
-            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel", "AgentSandboxesRawClientConfiguration.OffContent",
+            "CommandPaletteShortcut", "CommandPaletteShortcutComma", "ImageDetailsConfigurationVolumesLabel",
             "ShellUpdateDownloadSourceEffect", "SandboxDestinationFieldDestination", "ContainerRunFieldImage", "ContainerRunFieldCommand",
-            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header"
+            "ContainerRunImageLabel.Text", "ContainerRunArguments.Header",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay",
+            "ImagePickerWindowMinute", "ImagePickerWindowMinutes"
         ],
         ["ja-JP"] = [
             "EnvironmentDiagnosticsChannelStore", "SessionSetupName.PlaceholderText", "ShellCommandPaletteButton.AutomationProperties.AcceleratorKey", "ShellCommandPaletteButtonShortcut.Text",
@@ -88,7 +92,8 @@ public sealed class LocalizationTests
             "AboutLicenseName", "AboutStoreLink.Content", "AboutStoreWebLink.Content", "AboutWebsiteLink.Content",
             "ContainerLogsStdoutLabel", "ContainerLogsStderrLabel", "PublishedPortHttpScheme.Content", "PublishedPortHttpsScheme.Content",
             "ImageTagTarget.PlaceholderText", "ImagePullReference.PlaceholderText", "CommandPaletteShortcut", "CommandPaletteShortcutComma",
-            "AgentSandboxesRawClientConfiguration.OffContent", "ShellUpdateDownloadSourceEffect"
+            "ShellUpdateDownloadSourceEffect",
+            "ImagePickerSourceMcr", "ImagePickerSourceDockerHub", "ImagePickerSourceQuay"
         ],
     };
 
@@ -1254,6 +1259,7 @@ public sealed class LocalizationTests
             ["ContentDialog"] = ["Title", "PrimaryButtonText", "CloseButtonText"],
             ["Grid"] = ["AutomationProperties.Name"],
             ["InfoBar"] = ["Title", "Message", "AutomationProperties.Name"],
+            ["ItemsControl"] = ["AutomationProperties.Name"],
             ["MenuFlyoutItem"] = ["Text", "AutomationProperties.Name"],
             ["ProgressBar"] = ["AutomationProperties.Name"],
             ["TextBlock"] = ["Text", "AutomationProperties.Name", "AutomationProperties.HelpText"],
@@ -1598,10 +1604,13 @@ public sealed class LocalizationTests
         Assert.Equal("Supported scope", title);
         Assert.Equal(title, resources["AgentSandboxesScopeInfo.AutomationProperties.Name"]);
         Assert.DoesNotContain("preview", title, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("until native safety is qualified",
-            resources["AgentSandboxesScopeInfoMessage.Text"], StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("keeps its storage", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        // The caption and the flyout lines are built from the action tags, so the sentence about an action exists once.
+        Assert.Equal("Kill Switch: {0}", resources["AgentSandboxesScopeCaption"]);
         Assert.DoesNotContain("enforcement isn't qualified", resources["AgentSandboxesScopeCaption"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeKillLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeDestroyLine"], StringComparison.Ordinal);
+        Assert.Contains("{0}", resources["AgentSandboxesScopeRemoveLine"], StringComparison.Ordinal);
+        Assert.DoesNotContain(resources.Keys, key => key.StartsWith("AgentSandboxesScopeInfoMessage", StringComparison.Ordinal));
         Assert.Contains("not qualified",
             resources["AgentSandboxQualifier"], StringComparison.OrdinalIgnoreCase);
     }
@@ -2342,9 +2351,9 @@ public sealed class LocalizationTests
     public void DestroyConsentNamesTheRetainedChannelStoragePath(RuntimeChannel channel)
     {
         const string directNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         const string storeNote =
-            @"Destroy deletes the exact owned container; it is not the row Kill action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
+            @"Destroy deletes the exact owned container; it is not the Kill Switch action. Its VHDX disk and ownership record are kept at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>, where <id> is the 32-character sandbox ID shown above without hyphens. Destroy never deletes that retained storage. After the sandbox stops, you can remove it with Remove retained data on the Agent Sandboxes page, which asks you to confirm; agents can't request it. {0}";
         var expectedNote = channel == RuntimeChannel.Direct ? directNote : storeNote;
         var expectedPath = channel == RuntimeChannel.Direct
             ? @"%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>"
@@ -3456,7 +3465,7 @@ public sealed class LocalizationTests
         Assert.Equal("MCP setup guide", resources["AgentSandboxesMcpSetupGuideLink"]);
         Assert.Contains("connect a local MCP client",
             resources["AgentSandboxesEmptySubtitleDisabled"], StringComparison.Ordinal);
-        Assert.Contains("Copy client config", resources["AgentSandboxesEmptySubtitleServing"],
+        Assert.Contains("Copy a configuration", resources["AgentSandboxesEmptySubtitleServing"],
             StringComparison.Ordinal);
     }
     [Fact]

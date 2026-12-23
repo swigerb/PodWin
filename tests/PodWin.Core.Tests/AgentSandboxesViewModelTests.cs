@@ -621,7 +621,7 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(pseudo["AgentSandboxesListenerNotAuthorized"], vm.LastAction);
         dialogs.Accept = true;
         await vm.SetMcpEnabledAsync(true, CancellationToken.None);
-        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"], vm.LastAction);
+        Assert.Equal(pseudo["AgentSandboxesPreferenceSaved"] + " " + pseudo["McpEarlierConfigurationsLaunch"], vm.LastAction);
     }
 
     [Theory]
@@ -820,8 +820,9 @@ public sealed class AgentSandboxesViewModelTests
         Assert.Equal(tone == ContainerStateTone.Running, row.IsRunningState);
         Assert.Equal(tone == ContainerStateTone.Attention, row.IsAttentionState);
         Assert.Equal(tone == ContainerStateTone.Neutral, row.IsNeutralState);
-        Assert.Equal(LocalizationTests.English.GetString(
-            retry ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"), row.KillHelp);
+        Assert.Equal(string.Format(CultureInfo.CurrentCulture, LocalizationTests.English.GetString(
+            retry ? "AgentSandboxKillRetryHelp" : "AgentSandboxKillHelp"),
+            LocalizationTests.English.GetString("AgentSandboxKillTag")), row.KillHelp);
     }
 
     [Theory]
@@ -1583,12 +1584,11 @@ public sealed class AgentSandboxesViewModelTests
         using var view = BuildMcpView(h, new FixedMcpController { State = AgentMcpState.Serving, ClientConfiguration = servingConfiguration });
         view.Activate();
 
+        var json = McpClientConfigurations.Build(McpClientFormat.Json, "podwin-mcp", ["--stdio"]);
         Assert.True(view.HasMcpEndpointPreview);
-        Assert.Equal(servingConfiguration, view.McpEndpointPreview);
+        Assert.Equal(McpClientFormat.Json, view.PreviewFormat);
+        Assert.Equal(json, view.McpEndpointPreview);
         Assert.Equal(servingConfiguration, view.ClientConfiguration);
-
-        view.ShowRawClientConfiguration = true;
-        Assert.Equal("podwin-mcp --stdio", view.McpEndpointPreview);
     }
 
     [Theory]

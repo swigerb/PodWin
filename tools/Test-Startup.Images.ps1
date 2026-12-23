@@ -1,5 +1,14 @@
 ﻿function Open-ImagePullDialog([string]$reference) {
     Invoke-Button 'ImagesPullOpenButton'
+    # The dialog opens on Safe starters. These journeys type their synthetic reference, so they choose Type a reference first.
+    $directName = Get-ExpectedUiText (Get-ResourceValue 'ImagePickerSourceDirect')
+    $source = Wait-ForUi {
+        $element = By-Id 'ImagePullSource'
+        if ($element -and $element.Current.IsEnabled) { $element }
+    } 'the From choice in the Pull image dialog'
+    $source.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-ForUi { By-Name $directName } 'the Type a reference choice in From').
+        GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $box = Wait-ForUi { By-Id 'ImagePullReference' } 'the pull reference box in the Pull image dialog'
     $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($reference)
     return $box

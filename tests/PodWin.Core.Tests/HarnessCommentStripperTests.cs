@@ -123,5 +123,22 @@ public sealed class HarnessCommentStripperTests
         Assert.Matches(@"(?m)^function Assert-VolumesJourney \{", code);
     }
 
+    // The tests of what the harness does read it through ReadOutputCode. A version of it that gave back the text with its
+    // comments passed every test above, because they call StripComments themselves, and every check that matched raw text
+    // went on finding a call that was commented out.
+    [Fact]
+    public void TheBuiltHarnessIsReadWithoutItsComments()
+    {
+        var raw = HarnessSource.ReadOutput();
+        Assert.Contains(".SYNOPSIS", raw, StringComparison.Ordinal);
+
+        var code = HarnessSource.ReadOutputCode();
+
+        Assert.NotEqual(raw, code);
+        Assert.Equal(HarnessSource.StripComments(raw), code);
+        Assert.DoesNotContain(".SYNOPSIS", code, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^function Assert-VolumesJourney \{", code);
+    }
+
     private static int LineOf(string text, int index) => text.AsSpan(0, index).Count('\n') + 1;
 }

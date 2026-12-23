@@ -164,7 +164,7 @@ public static class LiveText
         // Read from the window and not from the element: a closing window's elements answer nothing.
         bool ILiveLineHost.WindowIsClosing => AppShutdown.HasBegun;
 
-        bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowing(root);
+        bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowingOrJustClosed(root);
 
         bool ILiveLineHost.DialogGivesResult => text.XamlRoot is { } root && ContentDialogPresenter.IsGivingResult(root);
 

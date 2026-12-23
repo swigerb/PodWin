@@ -346,8 +346,11 @@ public sealed class LiveRegionContractTests
         Assert.DoesNotContain("IsInTree", code, StringComparison.Ordinal);
         Assert.DoesNotMatch(@"text\.XamlRoot is not null\s*&&", code);
         Assert.Matches(@"text\.ActualHeight\s*>\s*0", Member(code, @"bool ILiveLineHost\.HasHeight\b", inClass));
+        // A line behind a dialog waits until none has been open for a pause, so the question is the one with the grace.
         Assert.Matches(
-            @"ContentDialogPresenter\.IsShowing\(", Member(code, @"bool ILiveLineHost\.DialogIsOpen\b", inClass));
+            @"ContentDialogPresenter\.IsShowingOrJustClosed\(",
+            Member(code, @"bool ILiveLineHost\.DialogIsOpen\b", inClass));
+        Assert.DoesNotMatch(@"ContentDialogPresenter\.IsShowing\(", code);
         Assert.Matches(
             @"ContentDialogPresenter\.IsGivingResult\(",
             Member(code, @"bool ILiveLineHost\.DialogGivesResult\b", inClass));
@@ -423,7 +426,8 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"if \(busy\)\s*\{\s*footerAnnouncement!\.Start\(\);\s*return;\s*\}", footer);
         Assert.Matches(@"VoiceOrder\.FooterCover\(", footer);
         Assert.Matches(@"PageThatSpeaksForFooter\(\s*navigation\.Current\s*\)", footer);
-        Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*Root\.XamlRoot\s*\)", footer);
+        Assert.Matches(@"ContentDialogPresenter\.IsShowingOrJustClosed\(\s*Root\.XamlRoot\s*\)", footer);
+        Assert.DoesNotMatch(@"ContentDialogPresenter\.IsShowing\(", footer);
         Assert.Matches(@"ContentDialogPresenter\.IsGivingResult\(\s*Root\.XamlRoot\s*\)", footer);
         Assert.True(footer.IndexOf("if (busy)", StringComparison.Ordinal) <
             footer.IndexOf("VoiceOrder.FooterCover(", StringComparison.Ordinal));
@@ -439,6 +443,12 @@ public sealed class LiveRegionContractTests
         // Both ask it when they are about to speak, which can be after their page left the window.
         var presenter = Stripped("ContentDialogPresenter.cs");
         Assert.Matches(@"public static bool IsShowing\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&", presenter);
+        // A dialog that opens another one leaves a moment with none open. The voices that wait for a dialog ask whether one
+        // is open or closed less than the pause of the lines ago, and the tracker answers from the time the gate was left.
+        Assert.Matches(
+            @"public static bool IsShowingOrJustClosed\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&" +
+            @"\s*states\.TryGetValue\(xamlRoot,\s*out var state\)\s*&&\s*state\.IsActiveWithin\(\s*StatusLineAnnouncement\.Pause\s*\);",
+            presenter);
         Assert.Matches(
             @"public static bool IsGivingResult\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&.*ActiveGivesResult",
             presenter);
@@ -447,7 +457,8 @@ public sealed class LiveRegionContractTests
         var containers = Member(containersCode, @"void AnnounceStatus\(", 4);
         Assert.Matches(@"VoiceOrder\.Cover\(", containers);
         Assert.Matches(@"subject is null \? null : ViewModel", containers);
-        Assert.Matches(@"ContentDialogPresenter\.IsShowing\(\s*XamlRoot\s*\)", containers);
+        Assert.Matches(@"ContentDialogPresenter\.IsShowingOrJustClosed\(\s*XamlRoot\s*\)", containers);
+        Assert.DoesNotMatch(@"ContentDialogPresenter\.IsShowing\(", containers);
         Assert.Matches(@"ContentDialogPresenter\.IsGivingResult\(\s*XamlRoot\s*\)", containers);
         Assert.True(containers.IndexOf("VoiceOrder.Cover(", StringComparison.Ordinal) <
             containers.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
@@ -575,7 +586,10 @@ public sealed class LiveRegionContractTests
             .Select(path => Path.GetRelativePath(root, path))
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
+        // The Run form and Pull image say their own messages in an open dialog. Neither of them speaks for a bar.
+        Assert.Equal(
+            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
+            raisers);
     }
 
     // The one exception to "dialog first": a person who waits for the result of an operation hears it at once, also while the

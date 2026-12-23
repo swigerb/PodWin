@@ -251,7 +251,11 @@ public sealed class ShellPipeTests
         Assert.Equal(user, rule.IdentityReference);
         Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
         Assert.True(security.AreAccessRulesProtected);
-        Assert.Equal($"D:P(A;;GA;;;{user.Value})", WindowsShellPipeServer.Descriptor(user).GetSddlForm(AccessControlSections.Access));
+        // The text form names a well-known account by its short name, such as LA for the built-in administrator of a hosted
+        // runner. So the expected list takes the same way through that text form.
+        var expected = new RawSecurityDescriptor($"D:P(A;;GA;;;{user.Value})");
+        Assert.Equal(expected.GetSddlForm(AccessControlSections.Access),
+            WindowsShellPipeServer.Descriptor(user).GetSddlForm(AccessControlSections.Access));
     }
 
     [Fact]

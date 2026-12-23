@@ -257,11 +257,16 @@ function Assert-RefreshRetention([string] $Label, [string] $ListId, [string] $Ro
         $row.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView()
     }
     $row.SetFocus()
+    # Find-RowByText skips the rows that are off screen. One wait for the row, its selection, its focus and its place on
+    # screen timed out with the same text whether the row was not selected or only lay below the visible part, so the
+    # waits come one after another and a timeout names what was missing.
+    $null = Wait-ForUi { By-Id $rowAutomationId } "$Label row $rowText in the UI Automation tree"
     $null = Wait-ForUi {
-        $current = Find-RowByText $list $rowText
+        $current = By-Id $rowAutomationId
         $current -and $current.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected -and
             (Test-FocusOnRow $rowText)
     } "$Label row $rowText selected and focused"
+    $null = Wait-ForUi { Find-RowByText $list $rowText } "$Label row $rowText to come into view (it is selected and focused, but not visible)"
     if ($SelectionAutomationId) {
         $null = Wait-ForUi { By-Id $SelectionAutomationId } "$Label selection marker '$SelectionAutomationId'"
         if ($ListId -eq 'ContainerInventory' -and (By-Id 'ContainerSelectionCount')) {
@@ -837,6 +842,203 @@ function Assert-PinnedInventory([string] $Label, [string] $HeaderId, [string] $L
     }
     Assert-InventoryHeaderColumnsAligned $HeaderId $list $row
     Write-Host "PASS: $Label column header stayed pinned and aligned at the midpoint of the virtualized list."
+}
+
+# Resizing the window with a row selected keeps the row selected, keeps the keyboard focus on the row's actions button and
+# keeps the row in view, also where the list changes between columns and stacked rows. Stacked rows are taller, so the row
+# that a layout change pushes out of view is one near the bottom of the list: the step takes the last whole row.
+
+function Get-FocusedAutomationId {
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused -and (Test-PodWinOwnedElement $focused)) { return [string] $focused.Current.AutomationId }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+    ''
+}
+
+# What one look at the row shows: whether it is among the rows on screen and selected, whether it is wholly inside its
+# list, where the keyboard focus is and which layout the list has.
+function Get-InventoryRowReading([string] $HeaderId, [string] $ListId, [string] $RowId) {
+    try {
+        $list = By-Id $ListId
+        $row = if ($list) { By-Id $RowId } else { $null }
+        $listBounds = if ($list) { $list.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
+        $rowBounds = [System.Windows.Rect]::Empty
+        $selected = $false
+        $whole = $false
+        if ($row) {
+            $rowBounds = $row.Current.BoundingRectangle
+            $selected = [bool] $row.GetCurrentPattern(
+                [System.Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected
+            $whole = [bool] (Test-VisibleBounds $row $listBounds -UseRoundingTolerance)
+        }
+        [pscustomobject]@{
+            ListFound = [bool] $list; RowFound = [bool] $row; Selected = $selected; Whole = $whole
+            FocusedId = Get-FocusedAutomationId; Stacked = -not (By-Id $HeaderId)
+            RowBounds = $rowBounds; ListBounds = $listBounds
+        }
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+    }
+}
+
+# What is wrong with a reading, in words. Nothing is wrong when the row is selected and wholly in view and the focus is on
+# its actions button.
+function Get-InventoryRowProblems($Reading, [string] $ActionsId) {
+    if (-not $Reading) { return 'the row could not be read' }
+    $problems = [System.Collections.Generic.List[string]]::new()
+    if (-not $Reading.ListFound) { $problems.Add('the list is not there') }
+    elseif (-not $Reading.RowFound) { $problems.Add('the row is not among the rows on screen') }
+    else {
+        if (-not $Reading.Selected) { $problems.Add('the row is no longer selected') }
+        if (-not $Reading.Whole) { $problems.Add('the row is not wholly in view') }
+    }
+    if ($Reading.FocusedId -cne $ActionsId) {
+        $problems.Add("the keyboard focus is on '$($Reading.FocusedId)', not on the row's actions button")
+    }
+    $problems.ToArray()
+}
+
+# The page brings the row back after a layout change as late work, so the check waits for it. It returns the reading.
+function Assert-InventoryRowKept(
+    [string] $Label, [string] $HeaderId, [string] $ListId, [string] $RowId, [string] $ActionsId) {
+    $look = @{ Reading = $null; Problems = @() }
+    $kept = Wait-ForUiOptional {
+        $look.Reading = Get-InventoryRowReading $HeaderId $ListId $RowId
+        $look.Problems = @(Get-InventoryRowProblems $look.Reading $ActionsId)
+        if ($look.Problems.Count -eq 0) { $look.Reading }
+    } 8000
+    if ($kept) {
+        $layout = if ($kept.Stacked) { 'stacked rows' } else { 'columns' }
+        Write-Host "PASS: $Label, the row is still selected, the keyboard focus is on its actions button and the row is wholly in view ($layout)."
+        return $kept
+    }
+    $reading = $look.Reading
+    $detail = if ($reading) {
+        $layoutNow = if ($reading.Stacked) { 'Stacked' } else { 'Columns' }
+        "Layout=$layoutNow; RowFound=$($reading.RowFound); Selected=$($reading.Selected); Whole=$($reading.Whole); " +
+            "FocusedId=$($reading.FocusedId); Row=$($reading.RowBounds); List=$($reading.ListBounds)"
+    } else { 'Reading=none' }
+    [Console]::Error.WriteLine("InventoryRowNotKept; Label=$Label; Problems=$($look.Problems -join ' | '); $detail")
+    throw "$Label did not keep the selected row, the keyboard focus on its actions button and the row in view: $($look.Problems -join '; ')."
+}
+
+# The layout follows the width of the list on the next layout pass, and the header goes with it. Returns whether the rows
+# are stacked once the layout that is on screen is the one that the width calls for.
+function Wait-InventoryLayoutSettled([string] $HeaderId, [string] $ListId, [string] $Description) {
+    $settled = @{ Stacked = $false }
+    $null = Wait-ForUi {
+        $list = By-Id $ListId
+        if (-not $list) { return }
+        $stacked = -not (By-Id $HeaderId)
+        if ($stacked -eq (Test-StackedRowsExpected $HeaderId $list)) {
+            $settled.Stacked = $stacked
+            $true
+        }
+    } $Description
+    $settled.Stacked
+}
+
+# The window widths to try for the other layout, in DIP, at most two. The navigation pane opens at 900 DIP and then takes
+# 220 DIP and more from the list, so the list is narrowest just above that width: at 100% text a window between about 913
+# and 1,037 DIP wide stacks the rows, and a wider one has columns again. Stacked rows need the widest list that the work
+# area gives to have columns.
+function Get-InventoryResizeWidths([bool] $Stacked, [double] $WorkWidthDip) {
+    if ($Stacked) { return [Math]::Floor($WorkWidthDip) }
+    960, 1000
+}
+
+# The window as it is, in another width, inside the work area.
+function New-InventoryResizeTarget($Original, $Work, [double] $WidthDip, [double] $RasterizationScale) {
+    $workWidth = [double] ($Work.Right - $Work.Left)
+    [pscustomobject]@{
+        Left = $Work.Left
+        Top = $Work.Top
+        Width = [int] [Math]::Min([Math]::Ceiling($WidthDip * $RasterizationScale), $workWidth)
+        Height = [int] $Original.Height
+        WorkLeft = $Work.Left
+        WorkTop = $Work.Top
+        WorkRight = $Work.Right
+        WorkBottom = $Work.Bottom
+    }
+}
+
+function Assert-InventoryRowSurvivesResize(
+    [string] $Label, [string] $HeaderId, [string] $ListId, [string] $ActionsPrefix) {
+    $script:phase = "$Label row kept through a window resize"
+    if ($Maximize) {
+        Write-Host "SKIPPED (maximized): $Label row kept through a window resize; a maximized window cannot be resized."
+        return
+    }
+    $scale = Get-NativeScale
+    $list = Wait-ForUi { By-Id $ListId } "$Label inventory list before the window resize"
+    $list.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).SetScrollPercent(
+        [System.Windows.Automation.ScrollPattern]::NoScroll, 0)
+    $null = Wait-ForStableOffset $ListId
+    $chosen = Wait-ForUi {
+        $currentList = By-Id $ListId
+        if (-not $currentList) { return }
+        $viewport = $currentList.Current.BoundingRectangle
+        $candidate = Get-ListItems $currentList | Where-Object { Test-VisibleBounds $_ $viewport } |
+            Sort-Object { $_.Current.BoundingRectangle.Top } | Select-Object -Last 1
+        $buttons = if ($candidate) { Find-DescendantByIdPrefix $candidate $ActionsPrefix }
+        if ($buttons -and (Test-VisibleBounds $buttons $viewport)) {
+            [pscustomobject]@{
+                Row = $candidate; RowId = [string] $candidate.Current.AutomationId
+                ActionsId = [string] $buttons.Current.AutomationId
+            }
+        }
+    } "$Label last whole row with its actions button"
+    $chosen.Row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $null = Wait-InViewport {
+        $current = By-Id $chosen.RowId
+        if ($current) { Find-DescendantByIdPrefix $current $ActionsPrefix }
+    } "$Label actions button of the selected row"
+    $began = Assert-InventoryRowKept "$Label before the window resize" $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+
+    $startStacked = [bool] $began.Stacked
+    $startName = if ($startStacked) { 'stacked rows' } else { 'columns' }
+    $original = $window.Current.BoundingRectangle
+    $work = Get-WindowMonitorWorkRectangle $process.MainWindowHandle
+    $workWidthDip = ($work.Right - $work.Left) / $scale.Rasterization
+    $target = $null
+    $reached = $null
+    foreach ($widthDip in @(Get-InventoryResizeWidths $startStacked $workWidthDip)) {
+        $target = New-InventoryResizeTarget $original $work $widthDip $scale.Rasterization
+        Resize-DialogGeometryWindow 'Target' $original $target
+        $stacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout in a window $widthDip DIP wide"
+        $now = Assert-InventoryRowKept "$Label after the window was resized to $widthDip DIP wide" `
+            $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+        if ($stacked -ne $startStacked) {
+            $reached = [pscustomobject]@{ WidthDip = $widthDip; Stacked = $stacked; ListDip = $now.ListBounds.Width / $scale.Rasterization }
+            break
+        }
+    }
+    Resize-DialogGeometryWindow 'Minimum' $original $target
+    $backStacked = Wait-InventoryLayoutSettled $HeaderId $ListId "$Label list to take its layout again in the window that it began in"
+    $null = Assert-InventoryRowKept "$Label after the window came back" $HeaderId $ListId $chosen.RowId $chosen.ActionsId
+    if ($backStacked -ne $startStacked) {
+        [Console]::Error.WriteLine("InventoryResizeLayoutNotRestored; Label=$Label; Start=$startName; Stacked=$backStacked")
+        throw "$Label did not show $startName again when the window came back."
+    }
+
+    $startDip = $began.ListBounds.Width / $scale.Rasterization
+    if ($reached) {
+        $reachedName = if ($reached.Stacked) { 'stacked rows' } else { 'columns' }
+        Write-Host ("PASS: $Label row kept through a window resize: $startName (list {0:F0} DIP), then $reachedName in a window {1:F0} DIP wide (list {2:F0} DIP), then $startName again. After each change the same row was selected, the keyboard focus was on its actions button and the row was in view." -f
+            $startDip, $reached.WidthDip, $reached.ListDip)
+    }
+    elseif ($scale.Text -lt 1.5) {
+        [Console]::Error.WriteLine("InventoryResizeNoLayoutChange; Label=$Label; TextScale=$($scale.Text); Start=$startName; StartListDip=$startDip; Work=$workWidthDip")
+        throw "$Label did not change between columns and stacked rows in any window that was tried at $($scale.Text) text, so the resize was not checked across the change."
+    }
+    else {
+        Write-Host ("NOTE: $Label row resize: no window up to the work area changes the layout at {0:F2} text (the list never gets as wide as the columns need), so the rows stayed $startName and the resize was checked within them." -f $scale.Text)
+    }
 }
 
 function Assert-CompactUnknownImageUsage($List) {

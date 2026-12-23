@@ -29,22 +29,59 @@ public sealed class RegistryLookupContractTests
         return files;
     }
 
-    // Part 2 replaces this guard with one that proves the first-use notice comes before the first request.
+    // Exactly one class calls the lookups. The files that name them are the one that calls them, the two that hold what they
+    // return, the one that hands them over and the two registrations: the app's, which makes the real ones, and NativeSmoke's,
+    // which makes fakes that answer from memory.
     [Fact]
-    public void NoPodWinCodeOutsideTheLookupsCallsThemYet()
+    public void OnlyAFewFilesOutsideTheLookupsNameThemAndOnlyThePickerViewModelCallsThem()
     {
         var root = SourceTree.Root();
         var source = Path.Combine(root, "src");
         var own = Path.Combine(source, "PodWin.Core", "RegistryLookup") + Path.DirectorySeparatorChar;
-
-        var offenders = sourcePatterns
+        var outside = sourcePatterns
             .SelectMany(pattern => Directory.EnumerateFiles(source, pattern, SearchOption.AllDirectories))
             .Where(path => !path.Contains(@"\bin\") && !path.Contains(@"\obj\") && !path.StartsWith(own, StringComparison.OrdinalIgnoreCase))
-            .Where(path => File.ReadAllText(path) is var text && lookupNames.Any(name => text.Contains(name, StringComparison.Ordinal)))
-            .Select(path => Path.GetRelativePath(root, path))
             .ToArray();
 
-        Assert.Empty(offenders);
+        var named = outside
+            .Where(path => lookupNames.Any(name => File.ReadAllText(path).Contains(name, StringComparison.Ordinal)))
+            .Select(path => Path.GetRelativePath(root, path))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            [
+                @"src\PodWin.App\AppServices.ImagePicker.cs",
+                @"src\PodWin.App\NativeSmokeRegistries.cs",
+                @"src\PodWin.Presentation\ImagePickerLiveModels.cs",
+                @"src\PodWin.Presentation\ImagePickerViewModel.Lookups.cs",
+                @"src\PodWin.Presentation\ImageRegistries.cs"
+            ],
+            named);
+
+        // A lookup is called with its arguments. The picker's own Search has none, so the dialog's calls of it are not lookups.
+        var calls = new Regex(@"\.(SearchAsync|ListTagsAsync|GetTagAsync)\(\s*[^\s)]|\.GetPullAllowanceAsync\(", RegexOptions.CultureInvariant);
+        var callers = outside
+            .Where(path => calls.IsMatch(SourceTree.StripCommentsAndLiterals(File.ReadAllText(path))))
+            .Select(path => Path.GetRelativePath(root, path))
+            .ToArray();
+        Assert.Equal([@"src\PodWin.Presentation\ImagePickerViewModel.Lookups.cs"], callers);
+    }
+
+    // The registry of a lookup is read in one place, and that is the method that first asks whether the person allowed it.
+    [Fact]
+    public void TheLookupOfARegistryIsReachedOnlyThroughTheMethodThatChecksThePermissionFirst()
+    {
+        var text = File.ReadAllText(Path.Combine(SourceTree.Root(), "src", "PodWin.Presentation", "ImagePickerViewModel.Lookups.cs"));
+        var code = SourceTree.StripCommentsAndLiterals(text);
+        var start = code.IndexOf("Task<LookupOutcome<T>> LookupAsync<T>(", StringComparison.Ordinal);
+        var end = code.IndexOf("private void StopRunning()", StringComparison.Ordinal);
+
+        Assert.True(start > 0 && end > start);
+        var gate = code[start..end];
+        Assert.Equal(1, Regex.Count(code, @"\bregistry\.Lookup\b"));
+        Assert.Equal(1, Regex.Count(gate, @"\bregistry\.Lookup\b"));
+        Assert.True(gate.IndexOf("IsAllowed(registry)", StringComparison.Ordinal) is var allowed and >= 0 &&
+            allowed < gate.IndexOf("registry.Lookup", StringComparison.Ordinal));
     }
 
     [Fact]
