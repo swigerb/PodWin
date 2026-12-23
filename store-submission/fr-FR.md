@@ -22,6 +22,7 @@ EXÉCUTER ET GÉRER DES CONTENEURS
 
 TROUVER LES PROBLÈMES PLUS VITE
 • Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
+• Voir si un conteneur doté d’une vérification de santé est sain, défectueux ou en cours de démarrage
 • Afficher un instantané de l’utilisation du processeur et de la mémoire
 • Observer les événements de la session en temps réel
 • Vérifier les ports, les montages et les réseaux. Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
@@ -62,7 +63,7 @@ Ouvrir la page web d’un conteneur dans le navigateur
 Suivre les journaux des conteneurs, y rechercher du texte et les enregistrer
 Afficher un instantané de l’utilisation du processeur et de la mémoire
 Observer les événements de la session en temps réel
-Vérifier les ports, les montages et les réseaux
+Vérifier la santé, les ports, les montages et les réseaux
 Les valeurs des variables d’environnement restent masquées tant que vous ne les affichez pas
 Supprimer les images, volumes et réseaux inutilisés
 Essayer une image dans un bac à sable sans réseau (PC x64 pris en charge)

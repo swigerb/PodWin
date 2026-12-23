@@ -63,6 +63,18 @@ containers whose IDs share a prefix still get distinct IDs. An ID that is not
 1-64 hexadecimal characters uses an ``id-`` suffix followed by 16 lowercase hex
 characters of the ID's SHA-256 hash, and a missing ID uses ``none``.
 
+A running container with a health check shows its health in the row as an icon
+and a localized word: **Healthy**, **Unhealthy** or **Starting**. The icon is
+hidden from assistive technology. The icon and the word sit in one element,
+named ``Health: <word>``, with the ``ContainerHealthCell_`` prefix and the same
+full-ID suffix. The row's name carries that name once, in place of the engine's
+English health word, which the row no longer repeats in its status text. A row
+without a word has no such element. In **Details**, the **Overview** rows
+``Health``, ``HealthFailures`` and ``HealthLastCheck`` use the property grid's
+value and label IDs. An icon beside the value repeats the word and is hidden
+from assistive technology, so the state is never conveyed by color or icon
+alone.
+
 The shell's PodWin-owned session actions use localized accessible names and
 stable IDs: **Create session** (M), **Reconnect** (F), **Check state** (H) and
 **Terminate** (Y). The flyout shows only the actions that apply to the current

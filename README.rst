@@ -21,8 +21,8 @@ What you can do
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
   browser. Start, stop, restart, and delete containers.
-* **Find problems.** Follow and search logs, inspect settings, watch session
-  events, and check CPU and memory use.
+* **Find problems.** Follow and search logs, inspect settings, see container
+  health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no
   longer need.
 * **Give an AI agent a sandbox.** Connect a local coding agent through MCP. You

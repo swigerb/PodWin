@@ -254,8 +254,8 @@ Containers
 
 After you connect, open **Containers** to see running and stopped containers. State, name,
 image, ports, and status come from the runtime summary. A missing field says **Not
-reported**, never zero or healthy. The state icon reflects the reported state only, not
-health.
+reported**, never zero or healthy. The state dot reflects the reported state only. Health has
+its own icon and word.
 
 .. figure:: images/synthetic/containers-light.png
    :alt: PodWin title bar reading "WSLc container manager"; Containers page in light theme with the Filter containers field, Running only check box, Sort: Name (A-Z) control, Refresh, and one running smoke-web row for smoke:latest with Not reported ports and Details and More actions.
@@ -275,6 +275,16 @@ health.
   Environment values stay hidden until you reveal them, and closing the dialog discards
   the inspect data. The ellipsis (**More**) button offers **Copy full container ID** and
   **View container logs**.
+* A running container with a health check shows **Healthy**, **Unhealthy** or **Starting** in
+  its row, as an icon and a word. A row with no word shows nothing, because the list can't
+  tell a container that has no health check from one that didn't report. **Details** shows
+  **Health** on the **Overview** tab. When the runtime reported a result, it also shows
+  **Failures in a row** and **Last health check**. **Health** says **No health check** when the
+  container has none, **Not running** for a stopped container, and **Not reported** when PodWin
+  can't tell. What you see is what the runtime reported when PodWin read the list, or when
+  you opened **Details**. PodWin doesn't poll, so it changes only when you refresh or open
+  **Details** again. A health check can print secrets. PodWin drops what it printed when it
+  reads the data, and the **Inspect** tab hides it, even after you reveal environment values.
 * Select one row to open the selection inspector with **Logs**, **Inspect**, and structured
   ID, Image, State, and Ports rows. Use the × button to clear the selection. Select multiple
   rows to copy their full IDs. Copy writes to the Windows clipboard, so review IDs before
@@ -901,6 +911,7 @@ Limits
   are unavailable.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
+* Health shows what the runtime reported at the last read. It doesn't update by itself.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

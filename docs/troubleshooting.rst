@@ -190,6 +190,12 @@ PodWin didn't create doesn't enable them.
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 
+A container row shows no **Healthy**, **Unhealthy** or **Starting** word when the container
+isn't running, when it has no health check, or when the runtime's status text has no health
+word. **Details** reads the container again and tells these cases apart: **No health check**,
+**Not running** or **Not reported**. PodWin reads health only when it reads the list or the
+inspect data, so a word that looks out of date needs **Refresh** or a new **Details** dialog.
+
 Closing PodWin
 --------------
 

@@ -1082,6 +1082,21 @@ Containers, details, and logs
 
 Environment values are redacted by default.
 
+Container health comes from two places and costs no extra runtime call.
+``ContainerHealth.FromListStatus`` reads the word that WSLc passes on at the end of
+the list's ``Status`` text (" (healthy)", " (unhealthy)" or " (health: starting)"),
+only for a running container, with an exact match at the end of the text. The 3.1.0
+``container list --format json`` output also carries a ``HealthStatus`` field, but
+WSLc derives it from the same text (``ContainerService::FormatHealthStatus``, in
+``src/windows/wslc/services/ContainerService.cpp``) and older clients lack it, so
+PodWin reads the text. Text that says nothing shows nothing, because the list can't
+tell "no health check" from "not reported". ``ContainerHealth.FromInspect`` reads
+``State.Health`` and ``Config.Healthcheck``. A container has no health check only
+when it has neither object, or when the test is exactly ``["NONE"]``. A result of a
+stopped container reads "not running". The parser checks that the output of a health
+command is text and drops it, and the JSON views hide it, also after the environment
+values are revealed.
+
 Container logs keep at most 2,000 lines of 4,096 characters each. ANSI escape
 sequences are stripped, and each line is labeled ``[stdout]`` or ``[stderr]``.
 

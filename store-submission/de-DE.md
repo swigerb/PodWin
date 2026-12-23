@@ -22,6 +22,7 @@ CONTAINER AUSFÜHREN UND VERWALTEN
 
 PROBLEME SCHNELLER FINDEN
 • Containerprotokolle verfolgen, durchsuchen und speichern
+• Sehen, ob ein Container mit Integritätsprüfung fehlerfrei, fehlerhaft oder gerade im Start ist
 • Eine Momentaufnahme der CPU- und Speichernutzung anzeigen
 • Sitzungsereignisse in Echtzeit beobachten
 • Ports, Einbindungen und Netzwerke prüfen. Werte von Umgebungsvariablen bleiben verborgen, bis Sie sie anzeigen
@@ -62,7 +63,7 @@ Die Webseite eines Containers im Browser öffnen
 Containerprotokolle verfolgen, durchsuchen und speichern
 Momentaufnahme der CPU- und Speichernutzung anzeigen
 Sitzungsereignisse in Echtzeit beobachten
-Ports, Einbindungen und Netzwerke prüfen
+Integrität, Ports, Einbindungen und Netzwerke von Containern prüfen
 Werte von Umgebungsvariablen bleiben verborgen, bis Sie sie anzeigen
 Ungenutzte Images, Volumes und Netzwerke entfernen
 Ein Image in einer Sandbox ohne Netzwerk testen (unterstützte x64-PCs)

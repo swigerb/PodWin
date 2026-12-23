@@ -81,6 +81,7 @@ RUN AND MANAGE CONTAINERS
 
 FIND PROBLEMS FASTER
 • Follow, search, and save container logs
+• See when a container with a health check is healthy, unhealthy, or starting
 • See a snapshot of CPU and memory use
 • Watch session events as they happen
 • Check ports, mounts, and networks. Environment values stay hidden until you reveal them
@@ -111,7 +112,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2319. **Limit:** 10,000 characters.
+**Character count:** 2397. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -123,7 +124,7 @@ Open a container's web page in your browser
 Follow, search, and save container logs
 See a snapshot of CPU and memory use
 Watch session events as they happen
-Check ports, mounts, and networks
+Check container health, ports, mounts, and networks
 Environment values stay hidden until you reveal them
 Remove unused images, volumes, and networks
 Try an image in a sandbox with networking off (supported x64 PCs)
@@ -138,7 +139,7 @@ Available in English, German, Spanish, French, and Japanese
 Built-in User Guide that works offline
 ```
 
-**Character counts:** 20 entries; 879 characters total without newlines; each
+**Character counts:** 20 entries; 897 characters total without newlines; each
 entry is 200 characters or fewer.
 **Limit:** 20 entries; 200 characters per entry.
 
@@ -151,7 +152,7 @@ entry is 200 characters or fewer.
 | Follow, search, and save container logs | 39 |
 | See a snapshot of CPU and memory use | 36 |
 | Watch session events as they happen | 35 |
-| Check ports, mounts, and networks | 33 |
+| Check container health, ports, mounts, and networks | 51 |
 | Environment values stay hidden until you reveal them | 52 |
 | Remove unused images, volumes, and networks | 43 |
 | Try an image in a sandbox with networking off (supported x64 PCs) | 65 |
@@ -392,8 +393,8 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2319 | 10,000 |
-| Product features | 20 entries; 879 characters without newlines | 20 entries; 200 per entry |
+| Description | 2397 | 10,000 |
+| Product features | 20 entries; 897 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |
 | Website | 18 | Exact field value |
@@ -415,6 +416,7 @@ This document assigns no regional age rating.
 | Pull OCI images | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc 3.0.5 | Say that images are public and that PodWin asks first |
 | Network reads | Available in Store 1.0 only with a running owned session on Windows 11 build 26100 or later | Say that unused networks can be removed |
 | Container logs and Follow | Available on Windows 11 build 26100 or later; newer WSLc versions are not blocked, and a client newer than 3.1.0 or an unreviewed Windows build shows the informational notice after successful discovery | Describe following, searching and saving logs |
+| Container health | Rows and Details show healthy, unhealthy or starting for a running container that has a health check. PodWin reads it from the list or the inspect data when it refreshes or opens Details, never in the background | Say that PodWin shows the result. Do not claim monitoring, alerts, restarts or that PodWin runs the check |
 | Volume inventory and Delete | Reads and Delete use WSLc 3.0.3 or later with Windows 11 24H2 (build 26100) or later | Say that unused volumes can be removed. Keep the unavailable operations in the user guide |
 | MCP server and Agent Sandboxes | Available in Store 1.0 on Windows 11 build 26100 or later; builds 26100 and 26200 require installed WSLc runtime 3.0.5 or later | Say that networking is off, that each sandbox and command needs approval, that agent access is off by default and per launch, and that isolation is not independently verified |
 | Compose files | No top-level destination; not loaded or run | State the limitation in About and keep Compose out of paste-ready feature copy |

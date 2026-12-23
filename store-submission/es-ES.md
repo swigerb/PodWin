@@ -22,6 +22,7 @@ EJECUTAR Y ADMINISTRAR CONTENEDORES
 
 ENCONTRAR PROBLEMAS MÁS RÁPIDO
 • Seguir los registros de los contenedores, buscar en ellos y guardarlos
+• Ver si un contenedor con comprobación de estado está saludable, no saludable o iniciando
 • Ver una instantánea del uso de CPU y memoria
 • Ver los eventos de la sesión en tiempo real
 • Revisar puertos, montajes y redes. Los valores de las variables de entorno permanecen ocultos hasta que usted los muestre
@@ -62,7 +63,7 @@ Abrir la página web de un contenedor en el explorador
 Seguir los registros de los contenedores, buscar en ellos y guardarlos
 Ver una instantánea del uso de CPU y memoria
 Ver los eventos de la sesión en tiempo real
-Revisar puertos, montajes y redes
+Revisar estado de salud, puertos, montajes y redes
 Los valores de las variables de entorno permanecen ocultos hasta que usted los muestre
 Eliminar imágenes, volúmenes y redes sin usar
 Probar una imagen en un espacio aislado sin red (equipos x64 compatibles)
