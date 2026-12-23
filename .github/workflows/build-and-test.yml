@@ -483,6 +483,19 @@ jobs:
           .\tools\Test-StorePayload.ps1 -Package $packages[0].FullName -Architecture '${{ matrix.architecture }}'
           .\tools\Test-PriResources.ps1 -Package $packages[0].FullName
           Copy-Item -LiteralPath $packages[0].FullName -Destination "$env:STORE_ROOT\input"
+      - name: Build and gate the Store smoke app
+        # The unpackaged Store NativeSmoke build compiles the Store UI and the code that only it uses: the in-memory
+        # startup task and the package-identity fakes. A break there must fail the push, not wait for a manual smoke
+        # run. This job already restored the Store channel and sits off the critical path (the build job takes
+        # longer), so the check adds one compile and no second restore or production build. The build job's native
+        # builds took about 35 s on x64 and 90 s on Arm64 each, and the payload check takes under a second. The gate
+        # is the payload check that the manual native-smoke job also runs on this assembly.
+        run: |
+          dotnet build src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} -warnaserror --no-restore -nodeReuse:false -p:UseSharedCompilation=false -o artifacts\ci\store-native-smoke
+          if ($LASTEXITCODE -ne 0) { throw 'Store NativeSmoke build failed.' }
+          $report = @(.\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\store-native-smoke\PodWin.dll -Mode NativeSmoke)
+          $report | ForEach-Object { Write-Output $_ }
+          if ($report -cnotcontains 'NativeSmokeChannel=Store') { throw 'The Store smoke build must compile the Store channel.' }
       - name: Prove Store gate rejects payload regressions
         if: matrix.architecture == 'x64'
         run: |

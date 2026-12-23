@@ -277,6 +277,47 @@ public sealed class MaintenanceWorkflowContractTests
         Assert.DoesNotContain("native-smoke-direct", combinedStep, StringComparison.Ordinal);
     }
 
+    // Every push compiles and gates the unpackaged Store NativeSmoke build, so a break in the Store-only smoke code
+    // fails the push instead of waiting for the manual native-smoke job. The Store job already restored the Store
+    // channel and is not the longest job, so the check adds one compile and no second restore or production build.
+    [Fact]
+    public void StoreJobCompilesAndGatesTheStoreSmokeBuildOnEveryPush()
+    {
+        var workflow = ReadBuildWorkflow();
+        var store = Regex.Match(workflow, @"(?ms)^  store:\n.*?(?=^  store-bundle:)").Value;
+        Assert.NotEmpty(store);
+        var steps = ExtractSteps(store);
+        var restore = Assert.Single(steps, step => step.StartsWith("      - name: Restore Store channel\n", StringComparison.Ordinal));
+        var package = Assert.Single(steps, step => step.StartsWith("      - name: Build unsigned Store package\n", StringComparison.Ordinal));
+        var payload = Assert.Single(steps, step => step.StartsWith("      - name: Gate unsigned Store payload\n", StringComparison.Ordinal));
+        var smoke = Assert.Single(steps, step => step.StartsWith("      - name: Build and gate the Store smoke app\n", StringComparison.Ordinal));
+
+        Assert.True(
+            Array.IndexOf(steps, restore) < Array.IndexOf(steps, package) &&
+            Array.IndexOf(steps, package) < Array.IndexOf(steps, payload) &&
+            Array.IndexOf(steps, payload) < Array.IndexOf(steps, smoke),
+            "The Store smoke build must follow the job's Store restore, package build and payload gate.");
+        Assert.DoesNotMatch(@"(?m)^        (?:if|continue-on-error):", smoke);
+        Assert.Contains("- architecture: x64", store, StringComparison.Ordinal);
+        Assert.Contains("- architecture: arm64", store, StringComparison.Ordinal);
+
+        // One warnings-as-errors compile that reuses the job's restore.
+        Assert.Equal(1, Regex.Count(smoke, @"(?m)^          dotnet build "));
+        Assert.Contains(
+            "-c NativeSmoke -p:PodWinChannel=Store -r win-${{ matrix.architecture }} -warnaserror --no-restore",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains("-o artifacts\\ci\\store-native-smoke", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("dotnet restore", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("dotnet publish", smoke, StringComparison.Ordinal);
+        Assert.DoesNotContain("-c Release", smoke, StringComparison.Ordinal);
+
+        // The gate: the smoke payload check on the compiled assembly, which must name the Store channel.
+        Assert.Contains(
+            @".\tools\Test-UiSmokePayload.ps1 -Assembly artifacts\ci\store-native-smoke\PodWin.dll -Mode NativeSmoke",
+            smoke, StringComparison.Ordinal);
+        Assert.Contains("$report -cnotcontains 'NativeSmokeChannel=Store'", smoke, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void LegacyDirectScenarioNamesMatchTheHarnessThatRefusesAStoreBuild()
     {
