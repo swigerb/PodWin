@@ -15,13 +15,21 @@ function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar 
 #           has the room for that at every text size.
 #   Whole:  the whole result with its own action (Refresh inventory) is in view, and the buttons that made it may be
 #           scrolled out of view. The smallest window at 200% text has no room for them as well, but a short English
-#           result still fits whole.
+#           result still fits whole. So does every result in any language at the default window; there, only the
+#           failed pull in German and Japanese is too long for its buttons to stay in view with it.
 #   First:  the pair, or else the result from the top of the view, with its action within reach. For a result that the
-#           page can't show whole.
+#           page can't show whole, and only at the smallest window: the default window has the room in every language.
 #   Legacy: the text of the result and its action are in view together. Below 200% text nothing more is asked.
 function Get-OutcomeFramingMode(
     [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
-    if ($English -and $WindowWidthDip -ge 1000) { return 'Pair' }
+    $smallest = $WindowWidthDip -lt 1000
+    if (-not $smallest) {
+        if ($English) { return 'Pair' }
+        # The default window shows the whole result in every language. The relaxed 'First' check is for the smallest
+        # window only, where a result may be longer than the room.
+        if ($TextScale -lt 2) { return 'Legacy' }
+        return 'Whole'
+    }
     if ($TextScale -lt 2) { return 'Legacy' }
     if ($English -and $Short) { return 'Whole' }
     'First'

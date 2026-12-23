@@ -111,7 +111,15 @@ public sealed partial class NativeSmokeRuntimeTests
             ["Get-OutcomeFramingMode"],
             """
             function Mode($text, $width, $english, $short) { Get-OutcomeFramingMode $text $width $english $short }
+            $wide = @(foreach ($width in 1000, 1200, 1920) { foreach ($scale in 1.0, 1.5, 2.0, 2.25, 3.0) {
+                foreach ($english in $true, $false) { foreach ($short in $true, $false) {
+                    if ((Mode $scale $width $english $short) -eq 'First') { "$width|$scale|$english|$short" } } } } })
+            $narrow = @(foreach ($width in 800, 900, 999) { foreach ($scale in 2.0, 2.25, 3.0) {
+                foreach ($english in $true, $false) { foreach ($short in $true, $false) {
+                    if (-not ($english -and $short)) { Mode $scale $width $english $short } } } } })
             [pscustomobject]@{
+                FirstAtTheDefaultWindow = $wide
+                FirstBelowTheDefaultWindow = $narrow
                 DefaultWindow200 = Mode 2.0 1200 $true $true
                 DefaultWindow200Long = Mode 2.0 1200 $true $false
                 DefaultWindow100 = Mode 1.0 1200 $true $false
@@ -143,10 +151,16 @@ public sealed partial class NativeSmokeRuntimeTests
         // Below 200% text nothing more is asked than before.
         Assert.Equal("Legacy", modes.GetProperty("Smallest100").GetString());
         Assert.Equal("Legacy", modes.GetProperty("Smallest150").GetString());
-        Assert.Equal("First", modes.GetProperty("OtherLanguageDefault200").GetString());
+        // Another language at the smallest window: from the top. At the default window the relaxed check does not apply:
+        // the whole result is asked for, in every language.
+        Assert.Equal("Whole", modes.GetProperty("OtherLanguageDefault200").GetString());
         Assert.Equal("First", modes.GetProperty("OtherLanguageSmallest200").GetString());
         Assert.Equal("Legacy", modes.GetProperty("OtherLanguageDefault100").GetString());
         Assert.Equal("Legacy", modes.GetProperty("OtherLanguageSmallest100").GetString());
+        // The relaxed check is for the smallest window only: no result at a window that is 1000 DIP wide or more, in
+        // any language, at any text size, is asked for less than its whole.
+        Assert.Empty(modes.GetProperty("FirstAtTheDefaultWindow").EnumerateArray().Select(e => e.GetString()!));
+        Assert.Equal(["First"], modes.GetProperty("FirstBelowTheDefaultWindow").EnumerateArray().Select(e => e.GetString()!).Distinct());
     }
 
     // A result without a button ends 14 DIP below its last line, and the check lets 6 of them be cut. That is padding. The
