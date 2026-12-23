@@ -77,4 +77,68 @@ public sealed class ContainerUploadWalkRobustnessTests
 
         Assert.Equal(ContainerUploadRefusal.SourceChanged, refusal);
     }
+
+    [Fact]
+    public void AFolderWithMoreItemsThanTheCopyMayHaveIsRefusedBeforeAllItsNamesAreRead()
+    {
+        using var source = new UploadSource();
+        for (var index = 0; index < 400; index++)
+            source.Write($"f{index:000}.txt", "x");
+        var read = 0;
+
+        var refusal = RefusalOf(() => ContainerUploadPlanner.Plan(
+            source.Folder, PodWinStorageGuard.None, new ContainerUploadLimits { MaxEntries = 20 },
+            new WalkHooks(AfterNameListed: _ => read++), CancellationToken.None));
+
+        Assert.Equal(ContainerUploadRefusal.TooManyEntries, refusal);
+        // The folder itself is one of the 20, so 19 names fit, and the 20th that is read is the one that does not.
+        Assert.Equal(20, read);
+    }
+
+    [Fact]
+    public void AFolderThatFitsTheLimitExactlyIsStillPlannedWholeAndInOrder()
+    {
+        using var source = new UploadSource();
+        foreach (var name in new[] { "c.txt", "a.txt", "b.txt" })
+            source.Write(name, "x");
+
+        var plan = ContainerUploadPlanner.Plan(
+            source.Folder, PodWinStorageGuard.None, new ContainerUploadLimits { MaxEntries = 4 });
+
+        Assert.Equal(["src", "src/a.txt", "src/b.txt", "src/c.txt"], plan.Entries.Select(entry => entry.Name));
+    }
+
+    [Theory]
+    [InlineData("x", 60, true)]
+    [InlineData("x", 61, false)]
+    [InlineData("é", 30, true)]
+    [InlineData("é", 31, false)]
+    public void AnEntryIsLimitedInUtf8BytesOfItsWholePathInTheContainer(string character, int count, bool accepted)
+    {
+        using var source = new UploadSource();
+        source.Write(string.Concat(Enumerable.Repeat(character, count)), "x");
+        var limits = new ContainerUploadLimits { MaxPathBytes = 64 };
+
+        if (accepted)
+            Assert.Equal(1, ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, limits).FileCount);
+        else
+            Assert.Equal(ContainerUploadRefusal.NameNotRepresentable,
+                RefusalOf(() => ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, limits)));
+    }
+
+    [Fact]
+    public void ThePlanKeepsNoPathForAnEntryAndWorksOutWhereEachOneIs()
+    {
+        using var source = new UploadSource();
+        var top = source.Write("a.txt", "a");
+        var deep = source.Write(Path.Combine("sub", "inner", "b.txt"), "b");
+
+        var plan = ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None);
+        var single = ContainerUploadPlanner.Plan(top, PodWinStorageGuard.None);
+
+        Assert.Equal(
+            [source.Folder, top, Path.Combine(source.Folder, "sub"), Path.Combine(source.Folder, "sub", "inner"), deep],
+            plan.Entries.OrderBy(entry => entry.Name, StringComparer.Ordinal).Select(plan.PathOf));
+        Assert.Equal(top, single.PathOf(Assert.Single(single.Entries)));
+    }
 }

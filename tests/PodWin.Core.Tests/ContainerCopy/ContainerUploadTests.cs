@@ -639,6 +639,28 @@ public sealed class ContainerFileUploaderTests
         Assert.Empty(process.Calls);
     }
 
+    [Fact]
+    public async Task ANameThatLeavesNoRoomInTheFolderOfTheContainerIsRefusedBeforeWslcStarts()
+    {
+        using var source = new UploadSource();
+        // Six bytes in five characters, because Linux counts bytes.
+        var file = source.Write("é.txt", "alpha");
+        var process = new FakeCopyProcess();
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(file, CancellationToken.None);
+        // The path in the container is the folder, a slash and the name, and Linux stops at 4,096 bytes.
+        var fits = "/" + new string('a', 4096 - 6 - 2);
+        var tooLong = fits + "a";
+
+        var tooLongResult = await uploader.UploadAsync(Request(plan, tooLong), null, CancellationToken.None);
+        Assert.Empty(process.Calls);
+        var fitsResult = await uploader.UploadAsync(Request(plan, fits), null, CancellationToken.None);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.NameNotRepresentable), tooLongResult);
+        Assert.Equal(ContainerCopyStatus.Completed, fitsResult.Status);
+        Assert.Single(process.Calls);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("relative")]

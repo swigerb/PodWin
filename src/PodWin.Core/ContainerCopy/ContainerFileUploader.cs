@@ -41,7 +41,7 @@ internal static class ContainerUploadWriter
                 continue;
             }
 
-            using var handle = OpenPlanned(entry, cloudReader, out var info);
+            using var handle = OpenPlanned(plan.PathOf(entry), entry, cloudReader, out var info);
             // The file is open and checked before its header is written, so nothing is sent for a file that changed.
             await output.WriteAsync(
                 TarHeaderWriter.Entry(entry.Name, false, entry.Size, info.ModifiedUnixSeconds), cancellationToken).ConfigureAwait(false);
@@ -78,12 +78,12 @@ internal static class ContainerUploadWriter
     }
 
     private static Microsoft.Win32.SafeHandles.SafeFileHandle OpenPlanned(
-        ContainerUploadEntry entry, CloudReader? cloudReader, out SourceInfo info)
+        string path, ContainerUploadEntry entry, CloudReader? cloudReader, out SourceInfo info)
     {
         Microsoft.Win32.SafeHandles.SafeFileHandle handle;
         try
         {
-            handle = LocalSources.Open(entry.FullPath, forRead: true, cloudReader, out info);
+            handle = LocalSources.Open(path, forRead: true, cloudReader, out info);
         }
         catch (ContainerUploadRefusedException exception) when (exception.Reason == ContainerUploadRefusal.SourceMissing)
         {
@@ -155,6 +155,10 @@ public sealed class ContainerFileUploader(
         // The storage rule is checked again here, because the plan may be older than a change of the folder.
         if (storageGuard.IsInsideOrHolds(plan.SourcePath))
             return new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.PodWinStorage);
+        // With the folder of the container in front of it, the longest name has to be one Linux path. WSLc would only fail later.
+        var folder = ContainerCopyCommandBuilder.NormalizeLinuxPath(request.LinuxFolder, allowRoot: true).TrimEnd('/');
+        if (System.Text.Encoding.UTF8.GetByteCount(folder) + 1 + plan.LongestNameBytes > ContainerCopyCommandBuilder.MaxLinuxPathBytes)
+            return new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.NameNotRepresentable);
 
         var started = false;
         try

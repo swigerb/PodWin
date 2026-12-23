@@ -11,14 +11,18 @@ public sealed record ContainerUploadLimits
 
     /// <summary>The largest file whose size fits the 11 octal digits of a TAR header.</summary>
     public long MaxFileBytes { get; init; } = DefaultMaxFileBytes;
+
+    /// <summary>
+    /// The longest name of one entry in the container, the folder that the person chose not counted: the path from the
+    /// top-level name down, in UTF-8 bytes. Linux stops at 4,096 bytes for a whole path.
+    /// </summary>
+    public int MaxPathBytes { get; init; } = ContainerCopyCommandBuilder.MaxLinuxPathBytes;
 }
 
 /// <summary>One file or folder of a copy into a container.</summary>
 /// <param name="Name">The path in the TAR: the top-level name first, parts separated by slashes.</param>
 public sealed record ContainerUploadEntry(string Name, bool IsFolder, long Size, long ModifiedUnixSeconds)
 {
-    internal string FullPath { get; init; } = "";
-
     /// <summary>Which file the plan saw. Opening it later has to find the same one.</summary>
     internal SourceIdentity Identity { get; init; }
 
@@ -42,6 +46,7 @@ public sealed class ContainerUploadPlan
         FolderCount = entries.Count - FileCount;
         TotalBytes = entries.Sum(entry => entry.Size);
         OnlineOnlyFiles = entries.Count(entry => !entry.IsFolder && entry.OnlineOnly);
+        LongestNameBytes = entries.Count == 0 ? 0 : entries.Max(entry => Encoding.UTF8.GetByteCount(entry.Name));
     }
 
     /// <summary>The place of the source on this PC: the full path of what the person chose, as the picker gave it. No link and no short name is resolved.</summary>
@@ -64,12 +69,27 @@ public sealed class ContainerUploadPlan
     /// while it is read. The review says it, because the copy then takes as long as the downloads.
     /// </summary>
     public int OnlineOnlyFiles { get; }
+
+    /// <summary>The longest name of an entry in UTF-8 bytes. With the folder of the container it has to fit one Linux path.</summary>
+    public int LongestNameBytes { get; }
+
+    /// <summary>
+    /// Where an entry is on this PC. It is worked out from the source and the name, so that the plan keeps no path for
+    /// each of up to 100,000 entries: the top-level name is the source itself, and the rest of the name goes below it.
+    /// </summary>
+    internal string PathOf(ContainerUploadEntry entry)
+    {
+        var slash = entry.Name.IndexOf('/');
+        return slash < 0 ? SourcePath : Path.Combine(SourcePath, entry.Name[(slash + 1)..].Replace('/', '\\'));
+    }
 }
 
 /// <summary>What a test does while the walk of a source runs. A hook gets the full path of the name that is being walked.</summary>
 /// <param name="AfterChildOpened">After the name was opened and checked, and before its folder is held. Only a handle that anyone may move holds the folder then.</param>
 /// <param name="AfterChildClosed">After the handle of the name was closed again. Only the folders that the walk holds are open then.</param>
-internal sealed record WalkHooks(Action<string>? AfterChildOpened = null, Action<string>? AfterChildClosed = null);
+/// <param name="AfterNameListed">After a name was read from a folder. It gets the full path of the folder, so a test can count how many names the walk read.</param>
+internal sealed record WalkHooks(
+    Action<string>? AfterChildOpened = null, Action<string>? AfterChildClosed = null, Action<string>? AfterNameListed = null);
 
 /// <summary>
 /// Walks the file or folder that a person chose, once. It opens every name without following a link and refuses links
@@ -125,7 +145,6 @@ public static class ContainerUploadPlanner
         {
             new(name, rootInfo.IsFolder, rootInfo.IsFolder ? 0 : rootInfo.Size, rootInfo.ModifiedUnixSeconds)
             {
-                FullPath = full,
                 Identity = rootInfo.Identity,
                 OnlineOnly = rootInfo.OnlineOnly
             }
@@ -142,7 +161,7 @@ public static class ContainerUploadPlanner
         var frames = new Stack<WalkFrame>();
         try
         {
-            frames.Push(WalkFrame.OpenRoot(full, rootInfo.Identity, name));
+            frames.Push(WalkFrame.OpenRoot(full, rootInfo.Identity, name, rule.MaxEntries - entries.Count, hooks));
             while (frames.Count > 0)
             {
                 var frame = frames.Peek();
@@ -154,6 +173,10 @@ public static class ContainerUploadPlanner
 
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!IsRepresentable(childName))
+                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
+                // The name is as long as it is in the TAR and in the container, and nothing is kept for a longer one.
+                var childRelative = frame.Relative + "/" + childName;
+                if (strictUtf8.GetByteCount(childRelative) > rule.MaxPathBytes)
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
                 var child = frame.Pin.ChildPath(childName);
                 SourceInfo info;
@@ -167,17 +190,18 @@ public static class ContainerUploadPlanner
                     if (!info.IsFolder && info.Size > rule.MaxFileBytes)
                         throw new ContainerUploadRefusedException(ContainerUploadRefusal.FileTooLarge);
 
-                    var childRelative = frame.Relative + "/" + childName;
                     entries.Add(new ContainerUploadEntry(
                         childRelative, info.IsFolder, info.IsFolder ? 0 : info.Size, info.ModifiedUnixSeconds)
                     {
-                        FullPath = NativeFiles.ToDisplayPath(child),
                         Identity = info.Identity,
                         OnlineOnly = info.OnlineOnly
                     });
                     hooks?.AfterChildOpened?.Invoke(child);
                     if (info.IsFolder)
-                        frames.Push(WalkFrame.OpenChild(frame.Pin, childName, info.Identity, childRelative));
+                    {
+                        frames.Push(WalkFrame.OpenChild(
+                            frame.Pin, childName, info.Identity, childRelative, rule.MaxEntries - entries.Count, hooks));
+                    }
                 }
                 hooks?.AfterChildClosed?.Invoke(child);
             }
@@ -204,18 +228,18 @@ public static class ContainerUploadPlanner
         private readonly string[] names;
         private int next;
 
-        private WalkFrame(PinnedFolder pin, string relative)
+        private WalkFrame(PinnedFolder pin, string relative, int budget, WalkHooks? hooks)
         {
             Pin = pin;
             Relative = relative;
-            names = Children(pin);
+            names = Children(pin, budget, hooks);
         }
 
         public PinnedFolder Pin { get; }
 
         public string Relative { get; }
 
-        public static WalkFrame OpenRoot(string path, SourceIdentity expected, string relative)
+        public static WalkFrame OpenRoot(string path, SourceIdentity expected, string relative, int budget, WalkHooks? hooks)
         {
             var pin = PinnedFolder.OpenOwn(path);
             if (!pin.Identity.SameFileAs(expected))
@@ -223,11 +247,12 @@ public static class ContainerUploadPlanner
                 pin.Dispose();
                 throw new PinnedFolderException(PinProblem.Changed);
             }
-            return Frame(pin, relative);
+            return Frame(pin, relative, budget, hooks);
         }
 
-        public static WalkFrame OpenChild(PinnedFolder parent, string name, SourceIdentity expected, string relative) =>
-            Frame(parent.OpenChild(name, expected), relative);
+        public static WalkFrame OpenChild(
+            PinnedFolder parent, string name, SourceIdentity expected, string relative, int budget, WalkHooks? hooks) =>
+            Frame(parent.OpenChild(name, expected), relative, budget, hooks);
 
         public bool TryNext(out string name)
         {
@@ -242,11 +267,11 @@ public static class ContainerUploadPlanner
 
         public void Dispose() => Pin.Dispose();
 
-        private static WalkFrame Frame(PinnedFolder pin, string relative)
+        private static WalkFrame Frame(PinnedFolder pin, string relative, int budget, WalkHooks? hooks)
         {
             try
             {
-                return new WalkFrame(pin, relative);
+                return new WalkFrame(pin, relative, budget, hooks);
             }
             catch
             {
@@ -255,11 +280,22 @@ public static class ContainerUploadPlanner
             }
         }
 
-        private static string[] Children(PinnedFolder pin)
+        // The names are read one by one, and the budget is the number of entries that the copy may still have. A folder
+        // that alone has more items than that ends the plan before the rest of its names are read, so that a folder
+        // with millions of items costs no more than one with 100,000.
+        private static string[] Children(PinnedFolder pin, int budget, WalkHooks? hooks)
         {
-            var children = pin.ListNames().ToArray();
-            Array.Sort(children, StringComparer.Ordinal);
-            return children;
+            var children = new List<string>();
+            var folder = NativeFiles.ToDisplayPath(pin.FinalPath);
+            foreach (var name in pin.ListNames())
+            {
+                hooks?.AfterNameListed?.Invoke(folder);
+                if (children.Count >= budget)
+                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.TooManyEntries);
+                children.Add(name);
+            }
+            children.Sort(StringComparer.Ordinal);
+            return [.. children];
         }
     }
 
