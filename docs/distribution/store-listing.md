@@ -95,7 +95,7 @@ SANDBOXES FOR AI CODING AGENTS
 Sandbox isolation has not been independently verified.
 
 PRIVATE BY DEFAULT
-PodWin has no account, sends no telemetry, and does not watch your containers in the background. Its diagnostic logs stay on your PC and never contain container output.
+PodWin has no account, sends no telemetry, and does not watch your containers in the background. It contacts a registry only when you search for an image, and only after you allow it. Its diagnostic logs stay on your PC and never contain container output.
 
 MADE FOR WINDOWS 11
 Fluent design in light, dark, or high contrast. Keyboard shortcuts, a command palette (Ctrl+K), and screen reader support. Available in English, German, Spanish, French, and Japanese.
@@ -111,7 +111,7 @@ SYSTEM REQUIREMENTS
 PodWin is developed by Brian Swiger and published by MightyB.
 ```
 
-**Character count:** 2319. **Limit:** 10,000 characters.
+**Character count:** 2406. **Limit:** 10,000 characters.
 
 ### Product features
 
@@ -237,13 +237,13 @@ The x64 and Arm64 packages require Windows 11 24H2 (build 26100) or later. Hands
 
 On a host without a qualified WSLc runtime, launch PodWin and verify that it shows prerequisite guidance and remains usable for Settings and the built-in User Guide without crashing. Use Check again. No runtime setup action is required from the tester.
 
-On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later on Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
+On a qualified host, use session discovery. Connect to an existing session only after confirming consent, or create the PodWin-owned session with consent. Verify reconnect, check state and terminate. Browse, filter, and sort containers; inspect details; view bounded logs and open published loopback ports. Verify image inventory and pull consent, unused-network Delete with consent, in PodWin-owned session, and redacted Volumes inventory. Pull image contacts a registry only after you choose Allow. Not now sends nothing to it. From Images, run a local image. Review and confirm in the dialog; nothing starts before confirmation, with no elevation. Verify unused-volume Delete with WSLc client 3.0.3 or later on Windows 11 24H2 (build 26100) or later; cancel or confirm. Use Ctrl+K from anywhere in the main window to open the Command Palette.
 
 No account or login is required. Most user-initiated operations that change state ask for confirmation. Kill Switch and Stop sandbox are the exceptions: one click stops the exact owned sandbox with no second dialog and no disk deletion. An agent request is never user consent. The MCP listener is off by default. On the top-level Agent Sandboxes page (Ctrl+6), select Enable MCP for this launch. PodWin then asks "Enable agent MCP for this launch?" and requires "Enable for this launch". Enablement applies only to that launch. Use a stdio MCP client with the configuration produced by "Copy JSON config", which uses the podwin-mcp.exe alias. If the sidecar runs under a different Windows account or elevation, it reports "PodWin refused this MCP sidecar (it must run as the same Windows user and at the same elevation as PodWin)" and sends no MCP data.
 
 Exercise the four MCP tools. Each create, execute, and destroy request still requires fresh, specific confirmation in PodWin. The create confirmation says, "Create pulls this image from its registry into a new private WSLc session and starts one container with networking disabled."
 
-The owned-session disk and ownership record stay outside the package at %USERPROFILE%\.podwin\PodWin.Sessions.Store and survive session termination, uninstall, and Reset. Agent Sandbox disks and ownership records stay at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store and survive Destroy, uninstall, and Reset. WSLc registrations can also outlive PodWin. PodWin never deletes them on its own. The removal steps are in the app's User Guide and on the PodWin website, including verification that a WSLc registration is absent before deleting retained data.
+The owned-session disk and ownership record stay outside the package at %USERPROFILE%\.podwin\PodWin.Sessions.Store and survive session termination, uninstall, and Reset. Agent Sandbox disks and ownership records stay at %USERPROFILE%\.podwin\PodWin.Sandboxes.Store and survive Destroy, uninstall, and Reset. WSLc registrations can also outlive PodWin. PodWin never deletes them on its own. The removal steps are in the app's User Guide and on the PodWin website.
 
 Verify that Settings > Updates and startup > Start at sign-in can be turned on or off in the Store build. Verify that Microsoft Store manages updates and PodWin performs no in-app update check.
 
@@ -346,6 +346,24 @@ This document assigns no regional age rating.
 ## Privacy facts the published policy must match (Store build)
 
 - PodWin sends no telemetry, analytics, advertising, or remote crash reporting.
+- PodWin contacts a public registry only after the user chooses Search or Look
+  up in Pull image and allows that registry in a first-use notice that names
+  its hosts and what it receives. Microsoft Artifact Registry
+  (`mcr.microsoft.com`) receives the name of a repository that the user opens
+  and of a tag that the user looks up, and no search text or tag filter,
+  because PodWin searches its public lists on the PC. Docker Hub
+  (`hub.docker.com`) receives the exact repository name and tag name. To show
+  the anonymous pull limit, PodWin also contacts `auth.docker.io` and
+  `registry-1.docker.io` with a fixed test name. Quay.io (`quay.io`) receives
+  the search text, the repository name, the tag filter and the tag name. Each
+  host also receives the PC's IP address. PodWin sends no account, token,
+  cookie or identifier, and uses the fixed user agent `PodWin`.
+- Registry requests use HTTPS to those five hosts only, refuse redirects, stop
+  after 15 seconds and 4 MB, and are never repeated by PodWin on its own.
+  Search text and results are neither logged nor saved; results stay in memory
+  for a short time. The answer to the first-use notice is kept in the same
+  small file in `LocalFolder` as the Recent and Pinned image lists, which
+  Reset removes.
 - Settings are stored in the package `LocalFolder` using
   schema v2 (from `JsonSettingsStore.CurrentSchemaVersion`).
 - Diagnostics are stored in `LocalFolder\logs`. They contain fixed event names
@@ -392,7 +410,7 @@ This document assigns no regional age rating.
 | Paste-ready block | Characters | Limit |
 |---|---:|---:|
 | Short description | 232 | 270 recommended; 1,000 allowed |
-| Description | 2319 | 10,000 |
+| Description | 2406 | 10,000 |
 | Product features | 20 entries; 879 characters without newlines | 20 entries; 200 per entry |
 | Keywords | 7 terms; 14 words | 7 terms; 40 per term; 21 words |
 | What's new | 864 | 1,500 characters |

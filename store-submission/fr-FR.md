@@ -36,7 +36,7 @@ BACS À SABLE POUR AGENTS DE CODAGE IA
 L’isolement des bacs à sable n’a pas été vérifié de manière indépendante.
 
 CONFIDENTIALITÉ PAR DÉFAUT
-PodWin ne demande aucun compte, n’envoie aucune télémétrie et ne surveille pas vos conteneurs en arrière-plan. Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
+PodWin ne demande aucun compte, n’envoie aucune télémétrie et ne surveille pas vos conteneurs en arrière-plan. Il ne contacte un registre que si vous recherchez une image et l’autorisez. Ses journaux de diagnostic restent sur votre PC et ne contiennent jamais la sortie des conteneurs.
 
 CONÇU POUR WINDOWS 11
 Design Fluent en mode clair, sombre ou à contraste élevé. Raccourcis clavier, palette de commandes (Ctrl+K) et prise en charge des lecteurs d’écran. Disponible en anglais, allemand, espagnol, français et japonais.

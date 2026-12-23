@@ -356,17 +356,61 @@ the dialog opens on **Safe starters**.
   row only fills in the reference. **Review pull…** is still what starts the review.
 * The pin button on a row adds the image to **Pinned**. **Recent** lists the images that
   PodWin pulled for you, newest first. The two lists stay on this PC in a small file next to
-  your settings, and PodWin writes it only when you pin or unpin, or when a pull finishes. A
+  your settings, and PodWin writes it only when you pin or unpin, when a pull finishes, or
+  when you answer the notice of a registry. A
   pull that you cancel, or that fails, is not listed. If PodWin can't read that file, a notice
-  offers **Start a new list**, and PodWin saves nothing until you select it.
+  offers **Start a new list**, and PodWin saves nothing until you select it. A new list also
+  forgets the registries that you allowed.
+* **Microsoft Artifact Registry** and **Quay.io** search by name. Select **Search**, or press
+  Enter in the search box, then choose a repository to see its tags. Each tag shows the
+  architectures, compressed size and last update that the registry reports, and **Not
+  reported** where it reports nothing. **Filter tags** narrows the list, **Look up tag** finds
+  one tag by its exact name and also shows its architectures and its digest where the
+  registry has them, and **Show more** reads the next 100. A tag can move to another image
+  later, so the line above the buttons and the review show the digest that the registry
+  reported.
+* **Docker Hub** publishes no search for apps. Type the exact name of a repository, such as
+  ``nginx`` or ``bitnami/redis``, and select **Look up**. It also shows how many anonymous
+  pulls are left, and reading that number uses none up. After the first 1,000 tags, look a
+  tag up by its exact name.
 * **Type a reference** takes a reference that you type.
 
 The line above the buttons always says which image **Review pull…** will review, or why that
 button is off. If the image has no build for this PC, the line says so, and **Review pull…**
 stays on because you may want the image anyway. The review repeats that notice. If your
 organization blocks a registry through Windows policy, its rows say **Blocked by your
-organization** and can't be chosen, and **Review pull…** is off for a typed reference to it.
-Opening the dialog, filtering, choosing and pinning contact no registry and start nothing.
+organization** and can't be chosen, its search is off, and **Review pull…** is off for a typed
+reference to it. Opening the dialog, choosing a registry, typing, filtering, choosing and
+pinning contact no registry and start nothing.
+
+What PodWin sends
+~~~~~~~~~~~~~~~~~
+
+PodWin contacts a registry only when you select **Search** or **Look up**, press Enter in that
+field, open a repository, or look up a tag, and only after you allowed that registry. The
+first time, PodWin shows a notice instead of sending, and you choose **Allow and search** (or
+**Allow and look up**) or **Not now**. **Not now** is the default and sends nothing. The
+notice says what that registry receives:
+
+* Microsoft Artifact Registry (``mcr.microsoft.com``) receives no search text and no tag
+  filter, because PodWin reads its public lists and searches them on your PC. It receives the
+  name of a repository when you open it, and the name of a tag when you look one up.
+* Docker Hub (``hub.docker.com``) receives the exact repository name that you look up,
+  and the name of a tag when you look one up. To show the anonymous pull limit, PodWin also
+  contacts ``auth.docker.io`` and ``registry-1.docker.io``, which receive only a fixed test
+  name and no text of yours.
+* Quay.io (``quay.io``) receives the text that you search for, the name of a repository
+  when you open it, and the tag filter or tag name that you enter.
+
+Each of them also receives the IP address of your PC, as any website does. PodWin sends no
+account and no identifier, follows no redirect to another host, and writes no search text and
+no result to a log or a file. Results stay in memory for a short time and are never saved.
+**Allowed** and **Take back** appear under **From**. PodWin keeps your answer in the file of
+the **Recent** and **Pinned** lists, so **Start a new list** and a Microsoft Store **Reset**
+forget it. If that file is damaged, your answer holds only until you close the dialog.
+Registry text is untrusted: PodWin shows it as one short line, and shows hidden characters as
+codes. A failed lookup says so in plain words and is never repeated by itself, and **Cancel
+search** or Escape stops a running one.
 
 **Review pull…** opens a consent dialog that
 names the exact image and your PodWin session. Select **Pull image** there to
@@ -613,7 +657,9 @@ keyboard-accessible sections:
   an MCP server, start a sandbox runtime, or authorize agent actions.
 * **Privacy and diagnostics**: diagnostics logs and privacy. See `Settings and local
   diagnostics <troubleshooting.rst#settings-and-local-diagnostics>`_ for storage warnings
-  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files.
+  and **Open logs folder**. PodWin sends no telemetry and uploads no diagnostic files. It
+  contacts a registry only when you search or look up an image and allowed that registry,
+  as `What PodWin sends`_ explains.
   Local diagnostics use fixed event names from a closed list and numeric HRESULTs
   only. Event names cover discovery, crashes, startup and shutdown, sandboxes,
   placement, settings migration, and retained-sandbox storage. They contain no
@@ -960,7 +1006,8 @@ Limits
   are unavailable.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
-* Registry sign-in and pulls from private registries are not available.
+* Registry sign-in and pulls from private registries are not available. Search covers the
+  public lists of the three registries under **From**; PodWin keeps no mirror of any registry.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration
