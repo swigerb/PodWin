@@ -48,6 +48,7 @@ public sealed class SessionJourneyTests
 
     private const FirstRunSetupAction checkAgain = FirstRunSetupAction.CheckAgain;
     private const FirstRunSetupAction checkAndConnect = FirstRunSetupAction.CheckAndConnect;
+    private const FirstRunSetupAction reconnect = FirstRunSetupAction.Reconnect;
     private const FirstRunSetupAction connect = FirstRunSetupAction.Connect;
     private const FirstRunSetupAction noAction = FirstRunSetupAction.None;
 
@@ -111,6 +112,12 @@ public sealed class SessionJourneyTests
         new("create: the session stops right after it starts", Way.Create, Before.Fresh,
             pc => pc.World.SessionStops = true, pc => pc.World.SessionStops = false,
             stopped, noAction, "Restart PodWin", withASessionToCheck, [stopped, kept]),
+        new("create: a kept session appeared after the card was shown", Way.Create, Before.Fresh,
+            pc => pc.SomeoneKeptAFolder(ready: true), pc => { },
+            kept, reconnect, "can be reopened", [SessionFlyoutAction.Reconnect, SessionFlyoutAction.Discover], [kept]),
+        new("create: a half-made folder appeared after the card was shown", Way.Create, Before.Fresh,
+            pc => pc.SomeoneKeptAFolder(ready: false), pc => { },
+            unusable, noAction, "remove the folder", [SessionFlyoutAction.Discover], [unusable, noSession]),
 
         // ---- Reopen a kept session whose registration is gone (Reconnect) ----
         new("reopen: the session fails to start", Way.Reopen, Before.Kept,
@@ -392,6 +399,15 @@ public sealed class SessionJourneyTests
         {
             lockOnTheRecord?.Dispose();
             lockOnTheRecord = null;
+        }
+
+        // A folder that appeared after PodWin read the disk, such as one that a second PodWin made. The card still
+        // offers Create session until something reads the folder again.
+        public void SomeoneKeptAFolder(bool ready)
+        {
+            using var lease = Storage.CreateNew(request);
+            if (ready)
+                lease.MarkReady(new RuntimeSession(keptId, request.Name));
         }
 
         public Task StartAsync(Way way) => way switch
