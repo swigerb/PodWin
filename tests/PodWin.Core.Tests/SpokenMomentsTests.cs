@@ -570,6 +570,29 @@ public sealed class SpokenMomentsTests
         Assert.Empty(stage.Heard);
     }
 
+    // What the dialog did not say is news. A newer read after the dialog closed has a new caption, and it is spoken.
+    [Fact]
+    public async Task ANewerReadAfterTheDialogClosedIsSpokenOnce()
+    {
+        var (model, containers, stage) = Images();
+        stage.DialogIsOpen = true;
+        var behindTheDialog = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
+        await ReadImages(model, containers, _ => Task.FromResult(behindTheDialog));
+        model.Apply(behindTheDialog.Images, behindTheDialog.Containers, behindTheDialog.CapturedAt);
+        stage.Advance(second);
+        stage.DialogIsOpen = false;
+        stage.Advance(second);
+        Assert.Empty(stage.Heard);
+
+        var afterwards = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(10), count: 3);
+        await ReadImages(model, containers, _ => Task.FromResult(afterwards));
+        model.Apply(afterwards.Images, afterwards.Containers, afterwards.CapturedAt);
+        stage.Advance(second);
+
+        Assert.Equal(["ImagesInventoryStatus"], stage.HeardLines);
+        Assert.Equal(model.InventoryStatus, stage.Heard[0].Text);
+    }
+
     [Fact]
     public void TheTrialStatusIsReadByTheDialogAndNotAgainByThePage()
     {
