@@ -150,7 +150,7 @@ else {
         'AgentMcpHost', 'AgentMcpController',
         'WslcSandboxManager', 'SdkSandboxOwnerFactory', 'SdkRelayProcess',
         'SystemEgressResolver', 'SocketEgressConnector',
-        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore') {
+        'SystemLocalAddressSource', 'NetworkPolicyEnforcer', 'VhdxReclaimer', 'RetainedSandboxStore', 'SessionFolderSizeReader') {
         if ($types -ccontains $type) { throw "Production adapter found in native smoke: $type" }
     }
     # A smoke build compiles exactly one channel's settings UI, so the harness knows which screens it drives.

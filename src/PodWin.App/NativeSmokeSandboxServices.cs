@@ -8,7 +8,7 @@ namespace PodWin.App;
 
 // Test-only registry and consent fake. No SDK, listener, or native owner backs the synthetic state.
 public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivitySource, IAgentMcpController,
-    IAgentSandboxDispatcher, IRetainedSandboxStore, ISandboxUserOperations
+    IAgentSandboxDispatcher, IRetainedSandboxStore, ISandboxUserOperations, ISessionStorageMeter
 {
     private readonly DispatcherQueue? dispatcher = DispatcherQueue.GetForCurrentThread();
     private readonly NativeSmokeRuntime runtime;
@@ -24,6 +24,8 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     private static readonly DateTimeOffset retainedCUsed = new(2026, 11, 22, 12, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedAUsed = new(2026, 11, 20, 15, 30, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset retainedBUsed = new(2026, 11, 18, 9, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset retainedSessionUsed = new(2026, 11, 24, 8, 15, 0, TimeSpan.Zero);
+    private const int storageMeasurementThatWaits = 3;
     private static readonly Guid retainedC = Guid.Parse("9a2b3c4d-1111-4222-8333-944455556666");
     private static readonly Guid retainedD = Guid.Parse("b3d4e5f6-2222-4333-9444-a55566667777");
     private static readonly Guid retainedE = Guid.Parse("c4d5e6f7-3333-4444-a555-b66677778888");
@@ -227,6 +229,22 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
         runtime.AgentSandboxChanged -= RuntimeAgentSandboxChanged;
         session.SetEnabled(false);
         return ValueTask.CompletedTask;
+    }
+    // The default fake holds no session folder. The storage scenario holds a disk of 5 GB that may grow to 1 TB.
+    // Its third measurement (the first Measure again, after one visit in each theme) waits until it is canceled, so that
+    // the harness can see the buttons while a measurement runs and cancel it.
+    StorageItem ISessionStorageMeter.MeasureSession(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (runtime.RecordStorageMeasure() == storageMeasurementThatWaits)
+        {
+            token.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
+            token.ThrowIfCancellationRequested();
+        }
+        return runtime.IsStorageInsights
+            ? new(StorageItemKind.Session, null, StorageItemState.Measured, RetainedSandboxStorageIssue.None,
+                5368709120, 1099511627776, retainedSessionUsed, null)
+            : StorageItem.Failed(StorageItemKind.Session, null, StorageItemState.NotPresent);
     }
     private void RuntimeAgentSandboxChanged() => Changed?.Invoke(this, EventArgs.Empty);
     private static SandboxConsentRequiredException Refused() => new("NativeSmoke refuses sandbox mutations.");

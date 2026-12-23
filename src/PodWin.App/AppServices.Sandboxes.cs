@@ -75,6 +75,10 @@ internal static partial class AppServices
         services.AddSingleton<IRetainedSandboxStorageReporter, RetainedSandboxStorageDiagnostics>();
         services.AddSingleton<RetainedSandboxStorageService>();
         services.AddSingleton<RetainedSandboxStorageViewModel>();
+        // The Storage card reads the session folder with attribute-only opens: it never opens the disk itself.
+        services.AddSingleton<ISessionStorageMeter>(_ => new SessionFolderSizeReader(
+            storagePaths.SessionDirectory,
+            storagePaths.PrivateStoreDirectory is { } privateStoreRoot ? [privateStoreRoot] : []));
         if (SandboxEgressFeature.IsEnabled)
         {
             services.AddSingleton<SandboxDestinationsViewModel>();

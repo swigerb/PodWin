@@ -151,6 +151,7 @@ internal static partial class AppServices
         services.AddSingleton<IAgentMcpController>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IAgentSandboxDispatcher>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton<IRetainedSandboxStore>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
+        services.AddSingleton<ISessionStorageMeter>(p => p.GetRequiredService<NativeSmokeSandboxServices>());
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
@@ -175,6 +176,8 @@ internal static partial class AppServices
         }
         services.AddSingleton<AgentSandboxesViewModel>();
 #endif
+        services.AddSingleton<StorageInsightsService>();
+        services.AddSingleton<StorageInsightsViewModel>();
         services.AddSingleton<INetworkReader, OwnedNetworkReader>();
         services.AddSingleton<ConnectionDialogsHost>();
         services.AddSingleton(provider => new ConnectionService(provider.GetRequiredService<WslcClient>(),

@@ -91,7 +91,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         OwnedSessionService ownedSession,
         OwnedRuntimeTelemetry telemetry,
         AppServiceLifetime serviceLifetime, ConnectionService connection, ConnectionDialogsHost connectionDialogs,
-        AgentSandboxesViewModel agentSandboxes, IPrivateStorageRepairer storageRepairer,
+        AgentSandboxesViewModel agentSandboxes, StorageInsightsViewModel storageInsights, IPrivateStorageRepairer storageRepairer,
         IPortLinkLauncher portLinkLauncher
 #if PODWIN_UI_SMOKE
         , NativeSmokeSandboxServices agentOperationConsent
@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         pages = pages with
         {
             AgentSandboxes = agentSandboxes,
+            StorageInsights = storageInsights,
             ConnectOrOpenSession = ConnectOrOpenSession,
             OpenSessionControls = () => sessionFlyout.Open(),
             SwitchToPodWinSession = SwitchToPodWinSession,

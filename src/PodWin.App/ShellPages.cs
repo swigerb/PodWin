@@ -14,6 +14,7 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
     internal Func<Task> ReadResourceUsageAsync { get; init; } = null!;
     internal ContainerResourceUsageViewModel ResourceUsage { get; init; } = null!;
     internal AgentSandboxesViewModel AgentSandboxes { get; init; } = null!;
+    internal StorageInsightsViewModel StorageInsights { get; init; } = null!;
     internal PodWinChannelCapabilities ChannelCapabilities { get; init; } = null!;
     internal string PodWinVersion { get; init; } = "";
     internal RuntimeChannel DiagnosticsChannel { get; init; } = RuntimeChannel.Unknown;

@@ -147,7 +147,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
     RuntimeChannel channel = RuntimeChannel.Direct, bool sessionSwitchConnectFailure = false,
-    bool sessionSwitch = false)
+    bool sessionSwitch = false, bool storageInsights = false)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -194,6 +194,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string AgentSandboxesMcpEnableArgument = "--native-smoke-agent-sandboxes-mcp-enable";
     internal const string AgentOperationConsentArgument = "--native-smoke-agent-operation-consent";
     internal const string SandboxDestinationsArgument = "--native-smoke-sandbox-destinations";
+    internal const string StorageInsightsArgument = "--native-smoke-storage-insights";
     internal const string HumanSandboxTrialFullFlowArgument = "--native-smoke-human-trial-full";
     internal const string HumanSandboxTrialDeclineArgument = "--native-smoke-human-trial-decline";
     internal const string HumanSandboxTrialBusyArgument = "--native-smoke-human-trial-busy";
@@ -317,6 +318,7 @@ internal sealed partial class NativeSmokeRuntime(
     private readonly bool unknownArchitectureMode = unknownArchitecture;
     private readonly bool containerRunMode = containerRun;
     private readonly bool sandboxDestinationsMode = sandboxDestinations;
+    private int storageMeasures;
     private readonly TimeProvider runTimeProvider = containerRunTimeProvider ?? TimeProvider.System;
     private readonly Dictionary<string, RunRow> runRows = [];
     private int containerRunCreates;
@@ -339,7 +341,9 @@ internal sealed partial class NativeSmokeRuntime(
         NativeSmokeAgentSandboxScenario.OperationConsent;
     internal bool ConsentPreview => consentPreview || updateRestart || updateRestartFailure;
     internal bool IsSandboxDestinations => sandboxDestinationsMode;
-    internal bool HasRetainedSandboxStorage => retainedSandboxStorage;
+    internal bool IsStorageInsights => storageInsights;
+    // The storage scenario lists the same five fixed retained folders: they give it sizes, a link, a folder in use and a partial removal.
+    internal bool HasRetainedSandboxStorage => retainedSandboxStorage || storageInsights;
     internal NativeSmokeAgentSandboxSnapshot AgentSandbox
     {
         get
@@ -500,6 +504,10 @@ internal sealed partial class NativeSmokeRuntime(
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException(
                 "The sandbox-destinations native smoke scenario runs alone.", nameof(arguments));
+        var storageInsightsScenario = arguments.Contains(StorageInsightsArgument, StringComparer.Ordinal);
+        if (storageInsightsScenario && arguments.Count(argument =>
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+            throw new ArgumentException("The storage-insights native smoke scenario runs alone.", nameof(arguments));
         var unknownArchitecture = arguments.Contains(UnknownArchitectureArgument, StringComparer.Ordinal);
         if (unknownArchitecture && (retry || succeed || fail || late || large || volumes || offscreen || longName ||
                 consent || retainedReusableScenario || retainedStorageScenario || agentDisabled ||
@@ -546,7 +554,8 @@ internal sealed partial class NativeSmokeRuntime(
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
             sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch);
+            sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch,
+            storageInsights: storageInsightsScenario);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1470,6 +1479,16 @@ internal sealed partial class NativeSmokeRuntime(
             id != RetainedSandboxStorageA && id != RetainedSandboxStorageB)
             throw new InvalidOperationException("Native smoke retained sandbox mutation is scenario-gated.");
         Record($"retained:{action}:{id:N}");
+    }
+
+    // Only the storage scenario records its measurements, so that no other scenario's exact trace changes.
+    internal int RecordStorageMeasure()
+    {
+        if (!storageInsights)
+            return 0;
+        var number = Interlocked.Increment(ref storageMeasures);
+        Record("storage:measure");
+        return number;
     }
 
     // The destinations scenario opens on two fake rows: an exact host, then a wildcard.
