@@ -11,13 +11,16 @@ public static class DialogBodyLayout
     public static double ChromeAllowance(double textScaleFactor) =>
         ChromeHeight + (Math.Max(1, textScaleFactor) - 1) * ChromeTextScaleGrowth;
 
-    public static (double Min, double Max) Bounds(double rootHeight, double textScaleFactor)
+    public static (double Min, double Max) Bounds(double rootHeight, double textScaleFactor, double chromeExtra = 0)
     {
         var max = Math.Min(
             MaxBodyHeight,
-            Math.Max(0, rootHeight - WindowMargin - ChromeAllowance(textScaleFactor)));
+            Math.Max(0, rootHeight - WindowMargin - ChromeAllowance(textScaleFactor) - Extra(chromeExtra)));
         return (Math.Min(MinBodyHeight, max), max);
     }
+
+    // A height that is not a number, or is negative, takes nothing from the body.
+    private static double Extra(double chromeExtra) => double.IsFinite(chromeExtra) ? Math.Max(0, chromeExtra) : 0;
 
     public static (double Min, double Max) Clamp(
         double allowance,
@@ -34,11 +37,17 @@ public static class DialogBodyLayout
     /// taller than the window leaves room for, than its own bound, or than what the template leaves after its title and buttons.
     /// A dialog that keeps its height while a list changes gets that height as its least too, so it does not jump.
     /// </summary>
+    /// <param name="chromeExtra">
+    /// How much higher the row of buttons is than the one line that the allowance counts. Two buttons can wrap their text, and
+    /// the row is as high as its highest button, so the body gives up what the row takes beyond one line.
+    /// </param>
     public static (double Min, double Max) Fit(
-        double rootHeight, double textScaleFactor, double allowance, double templateMaxHeight, bool keepsHeight)
+        double rootHeight, double textScaleFactor, double allowance, double templateMaxHeight, bool keepsHeight,
+        double chromeExtra = 0)
     {
-        var (_, bounds) = Bounds(rootHeight, textScaleFactor);
-        var max = Math.Max(0, Math.Min(Math.Min(bounds, allowance), templateMaxHeight - ChromeAllowance(textScaleFactor)));
+        var (_, bounds) = Bounds(rootHeight, textScaleFactor, chromeExtra);
+        var max = Math.Max(0, Math.Min(
+            Math.Min(bounds, allowance), templateMaxHeight - ChromeAllowance(textScaleFactor) - Extra(chromeExtra)));
         return (keepsHeight ? max : 0, max);
     }
 
