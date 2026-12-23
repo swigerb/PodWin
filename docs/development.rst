@@ -35,12 +35,12 @@ gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
 containers in the exact PodWin-owned session after consent. Live usage is a
 separate switch in that dialog. It is off by default, asks its own consent, and
-repeats the same read every 2 or 5 seconds only until you stop it, close the
-dialog, minimize the window, change the session or give no input for 10 minutes;
-runtime metrics that are not reported are shown as "Not reported". WSLc has no
+repeats the same read about every 2 or 5 seconds only until you stop it, close the
+dialog, minimize the window, change the session or give no input for 10 minutes, or until
+a reading fails; runtime metrics that are not reported are shown as "Not reported". WSLc has no
 stats stream, so live usage repeats the finite read: the next one starts one
 interval after the previous one ended, a turn that finds another owner operation
-running is skipped, and a failed reading ends it. A reading that
+running is skipped, and a reading that
 takes longer than 30 seconds fails. Open Watch
 session events from the session status flyout in the title bar. Choose Start
 watching in the dialog to start the stream; events from before Start are not

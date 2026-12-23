@@ -66,11 +66,14 @@ public sealed class ContainerResourceUsageLiveTests
 
         Assert.Equal("Turn on live usage for 'PodWin' (ID 70)?", consent.Title);
         Assert.Equal(
-            [("Session", "PodWin"), ("Session ID", "70"), ("Interval", "Every 5 seconds")],
+            [("Session", "PodWin"), ("Session ID", "70"), ("Interval", "About every 5 seconds")],
             consent.Fields.Select(field => (field.Label, field.Value)));
-        Assert.Contains("every 5 seconds until you stop it", consent.Explanation);
+        Assert.Contains("about every 5 seconds until you stop it", consent.Explanation);
         Assert.Contains("uses CPU and can keep the session's VM awake", consent.Explanation);
-        Assert.Contains("close this dialog", consent.Explanation);
+        // The confirmation is its own dialog, so "this dialog" would mean the confirmation. The rule is about the one that
+        // the person turned live usage on in.
+        Assert.Contains("when you close the Resource usage dialog", consent.Explanation);
+        Assert.DoesNotContain("this dialog", consent.Explanation);
         Assert.Contains("minimized", consent.Explanation);
         Assert.Contains("when a reading fails", consent.Explanation);
         Assert.Contains("after 10 minutes without input", consent.Explanation);
@@ -126,15 +129,15 @@ public sealed class ContainerResourceUsageLiveTests
         var model = Create(reads, clock);
         Eligible(model);
 
-        // The confirmation said every 2 seconds. Another interval chosen after it must not start under it.
-        Assert.Contains("every 2 seconds", model.LiveConsent(target).Explanation);
+        // The confirmation said about every 2 seconds. Another interval chosen after it must not start under it.
+        Assert.Contains("about every 2 seconds", model.LiveConsent(target).Explanation);
         model.LiveIntervalSeconds = 5;
         Assert.False(model.StartLive(target));
         Assert.Equal(0, reads.Calls);
         Assert.False(model.IsLive);
 
         // A new confirmation names the new interval, and that one starts.
-        Assert.Contains("every 5 seconds", model.LiveConsent(target).Explanation);
+        Assert.Contains("about every 5 seconds", model.LiveConsent(target).Explanation);
         Assert.True(model.StartLive(target));
         await clock.WhenPendingAsync(1);
         clock.Advance(TimeSpan.FromMilliseconds(4_900));
@@ -170,7 +173,7 @@ public sealed class ContainerResourceUsageLiveTests
         var confirmed = await model.ConfirmLiveAsync((content, _) =>
         {
             Assert.Equal(0, reads.Calls);
-            Assert.Contains("every 5 seconds", content.Explanation);
+            Assert.Contains("about every 5 seconds", content.Explanation);
             return Task.FromResult(true);
         }, default);
         Assert.Equal(target, confirmed);
@@ -380,7 +383,7 @@ public sealed class ContainerResourceUsageLiveTests
         model.LiveIntervalSeconds = 3;
         Assert.Equal(2, model.LiveIntervalSeconds);
         model.LiveIntervalSeconds = 5;
-        Assert.Equal("Every 5 seconds", model.LiveConsentSummary);
+        Assert.Equal("About every 5 seconds", model.LiveConsentSummary);
         Assert.True(model.StartLive(target));
         model.LiveIntervalSeconds = 2;
         Assert.Equal(5, model.LiveIntervalSeconds);

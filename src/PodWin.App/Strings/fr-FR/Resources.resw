@@ -2786,7 +2786,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. L’utilisation en temps réel est un commutateur distinct dans cette boîte de dialogue. Il est désactivé par défaut, demande son propre consentement et répète la même lecture toutes les 2 ou 5 secondes, uniquement jusqu’à ce que vous l’arrêtiez, fermiez la boîte de dialogue, réduisiez la fenêtre, changiez de session ou restiez 10 minutes sans saisie ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer sa propre session, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
+    <value>Après une découverte réussie, PodWin affiche l’avis informatif « Plus récent que les versions testées » pour un client WSLc plus récent que 3.1.0 ou pour un build de Windows à partir de 26100 que PodWin n’a pas examiné (les builds examinés sont 26100, 26200, 26300 et 28000). Les versions WSLc et les builds Windows plus récents ne sont jamais bloqués. PodWin refuse les versions de client ou de runtime WSLc absentes, mal formées ou antérieures à 3.0.3 et affiche le motif. Les restrictions liées à l’hôte et au canal s’appliquent. PodWin s’exécute sur les PC x64 et ARM64. PodWin peut lire un instantané ponctuel de l’utilisation des ressources de toute la session pour les conteneurs en cours d’exécution dans la session exacte détenue par PodWin après le consentement. L’utilisation en temps réel est un commutateur distinct dans cette boîte de dialogue. Il est désactivé par défaut, demande son propre consentement et répète la même lecture environ toutes les 2 ou 5 secondes, uniquement jusqu’à ce que vous l’arrêtiez, fermiez la boîte de dialogue, réduisiez la fenêtre, changiez de session ou restiez 10 minutes sans saisie, ou jusqu’à l’échec d’une lecture ; les métriques du runtime qui ne sont pas signalées sont indiquées comme « Non signalé ». Ouvrez Observer les événements de la session depuis le panneau contextuel d’état de la barre de titre. Choisissez Démarrer l’observation dans la boîte de dialogue pour démarrer le flux ; les événements antérieurs à Démarrer l’observation ne sont pas disponibles. Si le flux se termine ou échoue, ou si la session détenue par PodWin ou son propriétaire change, la boîte de dialogue indique que la surveillance est déconnectée et que la chronologie est incomplète. PodWin peut gérer sa propre session, extraire des images et utiliser le parcours Agent Sandboxes. Les lectures de liste et d’inspection des réseaux sont prises en charge après confirmation que cette session est En cours d'exécution. Les sessions détenues par PodWin, l’extraction d’images et les Agent Sandboxes nécessitent le build 26100 de Windows 11 ou ultérieur. Sur les builds 26100 et 26200, les parcours SDK pour les sessions détenues, l’extraction d’images et les Agent Sandboxes nécessitent le runtime WSLc 3.0.5 ou ultérieur installé. À partir du build 26300, les runtimes installés 3.0.3 ou ultérieur fonctionnent pour ces parcours. PodWin est compilé avec le SDK 3.1.0 de WSLc. Les actions ordinaires sur les conteneurs utilisent le parcours SDK propriétaire et conservent toutes les restrictions SDK, ainsi que la limite du client WSLc 3.0.3 ou ultérieur. Les lectures des parcours CLI et la suppression d’images, de réseaux et de volumes nécessitent le client WSLc 3.0.3 ou ultérieur.</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>Versions WSLc absentes, mal formées ou anciennes</value>
@@ -3315,52 +3315,52 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Annuler</value>
   </data>
   <data name="ResourceUsageLiveConsentTitle" xml:space="preserve">
-    <value>Activer l'utilisation en temps réel pour « {0} » (ID {1}) ?</value>
+    <value>Activer l’utilisation en temps réel pour « {0} » (ID {1}) ?</value>
   </data>
   <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve">
     <value>Intervalle</value>
   </data>
   <data name="ResourceUsageLiveIntervalOption" xml:space="preserve">
-    <value>Toutes les {0} secondes</value>
+    <value>Environ toutes les {0} secondes</value>
   </data>
   <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
-    <value>PodWin lira le CPU et la mémoire de tous les conteneurs en cours d'exécution dans cette session exacte appartenant à PodWin, toutes les {0} secondes, jusqu'à ce que vous l'arrêtiez. Chaque lecture utilise du CPU et peut garder la VM de la session éveillée. L'utilisation en temps réel s'arrête aussi lorsque vous fermez cette boîte de dialogue, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {1} minutes sans saisie. PodWin retient votre choix d'intervalle tant qu'il s'exécute, mais pas cette confirmation.</value>
+    <value>PodWin lira le CPU et la mémoire de tous les conteneurs en cours d’exécution dans cette session exacte appartenant à PodWin, environ toutes les {0} secondes, jusqu’à ce que vous l’arrêtiez. Chaque lecture utilise du CPU et peut garder la VM de la session éveillée. L’utilisation en temps réel s’arrête aussi lorsque vous fermez la boîte de dialogue Utilisation des ressources, lorsque la fenêtre est réduite, lorsqu’une lecture échoue, lorsque la session change ou se termine, et après {1} minutes sans saisie. PodWin retient votre choix d’intervalle tant qu’il s’exécute, mais pas cette confirmation.</value>
   </data>
   <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
-    <value>Démarrer l'utilisation en temps réel</value>
+    <value>Démarrer l’utilisation en temps réel</value>
   </data>
   <data name="ResourceUsageLiveStarted" xml:space="preserve">
-    <value>L'utilisation en temps réel est activée. PodWin lit toutes les {0} secondes jusqu'à ce que vous l'arrêtiez.</value>
+    <value>L’utilisation en temps réel est activée. PodWin lit environ toutes les {0} secondes jusqu’à ce que vous l’arrêtiez.</value>
   </data>
   <data name="ResourceUsageLiveResumed" xml:space="preserve">
-    <value>L'utilisation en temps réel a repris. PodWin lit toutes les {0} secondes.</value>
+    <value>L’utilisation en temps réel a repris. PodWin lit environ toutes les {0} secondes.</value>
   </data>
   <data name="ResourceUsageLivePaused" xml:space="preserve">
-    <value>L'utilisation en temps réel est en pause. PodWin ne lit rien tant que vous ne reprenez pas.</value>
+    <value>L’utilisation en temps réel est en pause. PodWin ne lit rien tant que vous ne reprenez pas.</value>
   </data>
   <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
-    <value>L'utilisation en temps réel est désactivée. PodWin ne lit à nouveau que sur votre demande.</value>
+    <value>L’utilisation en temps réel est désactivée. PodWin ne lit à nouveau que sur votre demande.</value>
   </data>
   <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve">
-    <value>L'utilisation en temps réel s'est arrêtée parce que la boîte de dialogue a été fermée. Réactivez-la pour continuer.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce que la boîte de dialogue a été fermée. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve">
-    <value>L'utilisation en temps réel s'est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce que la fenêtre a été réduite. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
-    <value>L'utilisation en temps réel s'est arrêtée parce que la session a changé, s'est terminée ou n'est plus confirmée en cours d'exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l'utilisation des ressources.</value>
+    <value>L’utilisation en temps réel s’est arrêtée parce que la session a changé, s’est terminée ou n’est plus confirmée en cours d’exécution. Fermez cette boîte de dialogue, connectez ou vérifiez la session avec le bouton de session de la barre de titre, puis choisissez à nouveau Lire l’utilisation des ressources.</value>
   </data>
   <data name="ResourceUsageLiveStoppedFailed" xml:space="preserve">
     <value>L’utilisation en temps réel s’est arrêtée parce qu’une lecture a échoué. Les valeurs affichées, le cas échéant, sont anciennes. Fermez cette boîte de dialogue, vérifiez la session avec le bouton de session de la barre de titre, choisissez à nouveau Lire l’utilisation des ressources, puis réactivez l’utilisation en temps réel.</value>
   </data>
   <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
-    <value>L'utilisation en temps réel s'est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
+    <value>L’utilisation en temps réel s’est arrêtée après {0} minutes sans saisie. Réactivez-la pour continuer.</value>
   </data>
   <data name="ResourceUsageLiveRefreshOff" xml:space="preserve">
-    <value>Actualiser est désactivé tant que l'utilisation en temps réel est activée. Désactivez-la pour prendre un instantané.</value>
+    <value>Actualiser est désactivé tant que l’utilisation en temps réel est activée. Désactivez-la pour prendre un instantané.</value>
   </data>
   <data name="ResourceUsageLiveLockNote" xml:space="preserve">
-    <value>L'intervalle et Actualiser sont désactivés tant que l'utilisation en temps réel est activée. Désactivez-la pour les modifier.</value>
+    <value>L’intervalle et Actualiser sont désactivés tant que l’utilisation en temps réel est activée. Désactivez-la pour les modifier.</value>
   </data>
   <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
     <value>PodWin est occupé par une autre opération et ignore donc cette lecture.</value>
@@ -3441,13 +3441,13 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
     <value>Intervalle</value>
   </data>
   <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
-    <value>Intervalle de l'utilisation en temps réel</value>
+    <value>Intervalle de l’utilisation en temps réel</value>
   </data>
   <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
     <value>Valeurs anciennes</value>
   </data>
   <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
-    <value>Ces valeurs proviennent d'une lecture précédente. Relisez pour les mettre à jour.</value>
+    <value>Ces valeurs proviennent d’une lecture précédente. Relisez pour les mettre à jour.</value>
   </data>
   <data name="ContainerResourceUsageLiveTable.AutomationProperties.Name" xml:space="preserve">
     <value>Utilisation des ressources en temps réel par conteneur</value>

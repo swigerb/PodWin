@@ -3090,8 +3090,8 @@ public sealed class DocsContractTests
     {
         // The scope in the code's own numbers: the intervals and the inactivity limit are not retyped here.
         string snapshotScope = "PodWin can read one on-demand, session-wide resource usage snapshot of the running containers in the exact PodWin-owned session after consent.";
-        string liveScope = "Live usage is a separate switch in that dialog. It is off by default, asks its own consent, and repeats the same read every " +
-            $"{ContainerResourceUsageViewModel.ShortLiveIntervalSeconds} or {ContainerResourceUsageViewModel.LongLiveIntervalSeconds} seconds only until you stop it, close the dialog, minimize the window, change the session or give no input for {(int)LiveStatsSession.InactivityLimit.TotalMinutes} minutes; " +
+        string liveScope = "Live usage is a separate switch in that dialog. It is off by default, asks its own consent, and repeats the same read about every " +
+            $"{ContainerResourceUsageViewModel.ShortLiveIntervalSeconds} or {ContainerResourceUsageViewModel.LongLiveIntervalSeconds} seconds only until you stop it, close the dialog, minimize the window, change the session or give no input for {(int)LiveStatsSession.InactivityLimit.TotalMinutes} minutes, or until a reading fails; " +
             "runtime metrics that are not reported are shown as \"Not reported\".";
         string eventsScope = "Open Watch session events from the session status flyout in the title bar. Choose Start watching in the dialog to start the stream; events from before Start are not available.";
         string endScope = "If the stream ends or fails, or the PodWin-owned session or owner changes, the dialog marks the watch disconnected and the timeline incomplete.";

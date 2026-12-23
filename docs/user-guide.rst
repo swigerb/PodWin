@@ -321,7 +321,7 @@ can watch a container under load. It is a switch, and it is off every time PodWi
 the only read that PodWin repeats by itself. WSLc has no stats stream, so PodWin repeats the one
 finite read.
 
-* Choose **Every 2 seconds** or **Every 5 seconds** in **Interval**, then turn on **Live usage**.
+* Choose **About every 2 seconds** or **About every 5 seconds** in **Interval**, then turn on **Live usage**.
   The dialog steps aside for a confirmation. It names the exact session and the interval, says
   that each reading uses CPU and can keep the session's VM awake, and lists when live usage
   stops by itself. **Cancel** is the default and changes nothing. After **Start live usage**, the
@@ -964,7 +964,7 @@ Limits
   them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
   are unavailable.
 * PodWin has no stats stream. **Read resource usage** takes one snapshot of the running
-  containers when you ask, and **Live usage** repeats that read every 2 or 5 seconds while you
+  containers when you ask, and **Live usage** repeats that read about every 2 or 5 seconds while you
   keep it on. It keeps only the last 60 readings of a run, has no alerts, and cannot export a
   chart. No list of containers, images, volumes, or networks refreshes on a timer.
 * Registry sign-in and pulls from private registries are not available.
