@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.UI.ViewManagement;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Presentation;
 
@@ -90,7 +91,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         EmptyStateActionKind.Connect => "NetworksConnectSession",
         EmptyStateActionKind.OpenSessionControls => "NetworksOpenSessionControls",
-        EmptyStateActionKind.SwitchToPodWinSession => "NetworksSwitchToPodWinSession",
         EmptyStateActionKind.Read => "NetworksEmptyStateRead",
         EmptyStateActionKind.ClearFilters => "NetworksClearFilters",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
@@ -106,9 +106,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 break;
             case EmptyStateActionKind.OpenSessionControls:
                 OpenSessionControls_Click(sender, e);
-                break;
-            case EmptyStateActionKind.SwitchToPodWinSession:
-                pages.SwitchToPodWinSession();
                 break;
             case EmptyStateActionKind.Read:
                 Read_Click(sender, e);
@@ -223,8 +220,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
             var context = new RuntimeCapabilityContext(
                 pages.Main.Environment?.ClientVersion, null, null, Environment.OSVersion.Version.Build,
                 HostArchitecture.Current(), AppServices.DistributionChannel);
-            await ViewModel.RefreshAsync(
-                context, this, pages.ReadNetworkInventoryAsync, cancellation.Token);
+            // The person asked for this read, so the line that reports it says it even when it reads the same as the last
+            // one. A read that they refuse in the consent dialog leaves nothing behind.
+            await LiveText.Confirming(
+                () => ViewModel.RefreshAsync(context, this, pages.ReadNetworkInventoryAsync, cancellation.Token),
+                NetworksStatusLine);
         }
         finally { activeRead = null; }
     }

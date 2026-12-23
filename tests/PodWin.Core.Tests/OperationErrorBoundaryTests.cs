@@ -65,7 +65,7 @@ public sealed class OperationErrorBoundaryTests
         { new ArgumentOutOfRangeException(secret, secret, secret), "OperationFailedValidation",
             "The request is not valid. Review the entered values and select an exact current target before trying again." },
         { new ImagePullRefusedException(secret), "OperationFailedPullRefused",
-            "The image pull was refused. Use a specific public image tag, confirm the exact running PodWin session, and review runtime availability before trying again." }
+            "The image pull was refused. Use a specific public image tag, confirm the exact running PodWin-owned environment, and review runtime availability before trying again." }
     };
 
     [Fact]

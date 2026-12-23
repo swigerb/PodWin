@@ -187,7 +187,7 @@
                                                                    Style="{StaticResource BodyStrongTextBlockStyle}"
                                                                    AutomationProperties.AutomationId="SessionPickerHeader" />
                                                         <ComboBox x:Name="SessionPicker" Grid.Row="1"
-                                                                  DisplayMemberPath="DisplayName"
+                                                                  DisplayMemberPath="Name"
                                                                   HorizontalAlignment="Stretch"
                                                                   PlaceholderText="{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}"
                                                                   AccessKey="W"
@@ -206,18 +206,13 @@
                                                     <TextBlock x:Name="SessionFlyoutGuidance"
                                                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                                                AutomationProperties.AutomationId="SessionFlyoutGuidance" />
-                                                    <Button x:Name="SwitchToPodWinSessionButton" x:Uid="SessionSwitchButton"
-                                                            HorizontalAlignment="Stretch" Visibility="Collapsed"
-                                                            IsEnabled="False"
-                                                            AutomationProperties.AutomationId="SwitchToPodWinSessionButton" />
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
                                         <StackPanel x:Name="OwnedSessionStatusPanel" Spacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock x:Name="RetainedSessionStatusText" Visibility="Collapsed"
                                                        TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                                       AutomationProperties.AutomationId="RetainedSessionStatusText"
-                                                       AutomationProperties.LiveSetting="Polite" />
+                                                       AutomationProperties.AutomationId="RetainedSessionStatusText" />
                                             <TextBlock x:Name="OwnedSessionStatusText"
                                                        Text="{x:Bind sessionFlow.StatusText, Mode=OneWay}"
                                                        TextWrapping="Wrap"
@@ -468,10 +463,6 @@
                                         <HyperlinkButton x:Name="NoticeUserGuideLink" x:Uid="SessionStorageUserGuideLink"
                                                          Visibility="Collapsed" Click="UserGuide_Click"
                                                          AutomationProperties.AutomationId="SessionStorageUserGuideLink" />
-                                        <Button x:Name="NoticeConnectPodWinSessionButton" x:Uid="SessionSwitchConnectAction"
-                                                Visibility="Collapsed" HorizontalAlignment="Left"
-                                                Click="NoticeConnectPodWinSession_Click"
-                                                AutomationProperties.AutomationId="SessionSwitchConnectAction" />
                                         <StackPanel x:Name="RuntimeUnavailableActions" x:Uid="RuntimeUnavailableActions"
                                                     Visibility="Collapsed"
                                                     Orientation="Horizontal"
@@ -518,7 +509,6 @@
                                 VerticalScrollBarVisibility="Visible"
                                 HorizontalScrollBarVisibility="Disabled">
                     <StackPanel x:Name="FirstRunSetupContent" SizeChanged="FirstRunSetupContent_SizeChanged"
-                                Margin="{StaticResource PodWinScrollBarGutter}"
                                 Spacing="{StaticResource PodWinSpaceMedium}">
                         <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
                             <Grid.ColumnDefinitions>
@@ -616,10 +606,8 @@
                                         Grid.Row="2" Grid.Column="1" Spacing="{StaticResource PodWinSpaceXSmall}">
                                 <TextBlock x:Uid="FirstRunSessionTitle"
                                            Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock x:Name="FirstRunSessionStatusText"
-                                           Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
+                                <TextBlock Text="{x:Bind firstRun.SessionStatus, Mode=OneWay}"
                                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
-                                           AutomationProperties.LiveSetting="Polite"
                                            AutomationProperties.AutomationId="FirstRunSessionStatus" />
                                 <StackPanel Visibility="{x:Bind firstRun.BlockingStoragePathVisible, Mode=OneWay}"
                                             Spacing="{StaticResource PodWinSpaceXSmall}">

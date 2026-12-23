@@ -77,6 +77,10 @@ internal static partial class AppServices
         services.AddSingleton<IRuntimePrerequisites>(NativeSmokeRuntime.Instance);
         services.AddSingleton(NativeSmokeRuntime.CreateImageArchivePicker());
         services.AddSingleton(NativeSmokeRuntime.Instance.CreateImageLoadStaging());
+        // The Run form reads its folders, ports and presets from fakes, so the smoke run never touches the PC.
+        services.AddSingleton(NativeSmokeRuntime.Instance.RunFolderChecker);
+        services.AddSingleton(NativeSmokeRuntime.Instance.RunPortReader);
+        services.AddSingleton(NativeSmokeRuntime.CreateRunPresetStore());
         services.AddSingleton<ISdkPrerequisiteProbe, NativeSmokeSdkPrerequisiteProbe>();
         services.AddSingleton<Func<int?>>(() => NativeSmokeSdkPrerequisiteProbe.QualifiedWindowsBuild);
         services.AddSingleton(provider => new NativeRuntimeObserver(
@@ -121,8 +125,16 @@ internal static partial class AppServices
                 storagePaths.SandboxDirectory }
                 .Where(path => !string.IsNullOrWhiteSpace(path))
                 .Select(path => path!)));
-        services.AddSingleton<ISessionOwnerFactory>(provider =>
-            new SdkSessionOwnerFactory(provider.GetRequiredService<PodWinChannelCapabilities>()));
+        services.AddSingleton<IRunFolderChecker>(_ => new WindowsRunFolderChecker(storagePaths.OwnFolders()));
+        services.AddSingleton<IHostPortReader, WindowsHostPortReader>();
+        services.AddSingleton<IRunPresetStore>(_ => new JsonRunPresetStore(storagePaths.SettingsDirectory));
+        services.AddSingleton<IRunEnvironmentFileStore>(_ => new PrivateRunEnvironmentFiles(storagePaths.RunFilesDirectory));
+        services.AddSingleton<ISessionOwnerFactory>(provider => new SdkSessionOwnerFactory(
+            provider.GetRequiredService<PodWinChannelCapabilities>(),
+            provider.GetRequiredService<IRunFolderChecker>(),
+            provider.GetRequiredService<IHostPortReader>(),
+            provider.GetRequiredService<ICommandRunner>(),
+            provider.GetRequiredService<IRunEnvironmentFileStore>()));
         services.AddSingleton<ISettingsStore>(_ =>
         {
             var store = new JsonSettingsStore(storagePaths.SettingsDirectory);
@@ -136,6 +148,17 @@ internal static partial class AppServices
         });
 #endif
         services.AddSessionServices();
+        services.AddImagePickerServices(storagePaths);
+        services.AddSingleton<RunPresetCatalog>();
+        services.AddSingleton(provider => new RunFormServices
+        {
+            Ports = provider.GetRequiredService<IHostPortReader>(),
+            Folders = provider.GetRequiredService<IRunFolderChecker>(),
+            Presets = provider.GetRequiredService<RunPresetCatalog>(),
+#if PODWIN_UI_SMOKE
+            FolderPicker = NativeSmokeRuntime.Instance.RunFolderPicker
+#endif
+        });
         services.AddSingleton(provider => new OwnedRuntimeTelemetry(
             provider.GetRequiredService<OwnedSessionService>(), WslcExecutable,
             provider.GetRequiredService<IRuntimePrerequisites>()));

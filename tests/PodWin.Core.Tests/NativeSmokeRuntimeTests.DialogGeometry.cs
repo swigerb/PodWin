@@ -1269,10 +1269,8 @@ public sealed partial class NativeSmokeRuntimeTests
         var owned = FunctionBody(source, "function Assert-OwnedSessionJourney {");
         Assert.Contains("Assert-SessionFlyoutCapabilityInLight", owned, StringComparison.Ordinal);
         Assert.Contains("session-flyout-capability-owned-light", owned, StringComparison.Ordinal);
-        Assert.Equal(3, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
+        Assert.Equal(2, Regex.Count(source, @"Assert-SessionFlyoutCapabilityInLight `"));
         Assert.Contains("session-flyout-capability-light", source, StringComparison.Ordinal);
-        var switched = FunctionBody(source, "function Assert-SessionSwitchAcceptAndCancel {");
-        Assert.Contains("session-flyout-switched-podwin-light", switched, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -1845,7 +1843,7 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var unavailable = FunctionBody(source, "function Assert-ImagePullUnavailable(");
         Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Title'", unavailable, StringComparison.Ordinal);
-        Assert.Contains("Get-ResourceValue 'SessionNeedAnotherProgram'", unavailable, StringComparison.Ordinal);
+        Assert.Contains("Get-ResourceValue 'ImagePullDialogUnavailable.Message'", unavailable, StringComparison.Ordinal);
         Assert.Contains("-not $title -or -not (Test-VisibleBounds $title $windowRect)", unavailable,
             StringComparison.Ordinal);
         Assert.Contains("-not $message -or -not (Test-VisibleBounds $message $windowRect)", unavailable,
@@ -1860,17 +1858,13 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(cancel >= 0 && trace > cancel,
             "Cancel must restore the opener before the no-new-dispatch assertion");
         var openAction = unavailable.IndexOf("ImagePullOpenSessionControls", trace, StringComparison.Ordinal);
-        var settingsForm = unavailable.IndexOf("Visible-Name $setupFormTitle", openAction, StringComparison.Ordinal);
-        var noConsent = unavailable.IndexOf("if (Visible-Name 'Pull this image?')", settingsForm,
+        var openFlyout = unavailable.IndexOf("Find-VisibleSessionFlyoutElement 'SessionFlyout'", openAction,
+            StringComparison.Ordinal);
+        var noConsent = unavailable.IndexOf("if (Visible-Name 'Pull this image?')", openFlyout,
             StringComparison.Ordinal);
         var noDispatch = unavailable.IndexOf("Assert-Calls $Calls $Trace", noConsent, StringComparison.Ordinal);
-        var cancelSwitch = unavailable.IndexOf("Invoke-Button 'CloseButton'", noDispatch, StringComparison.Ordinal);
-        var stillNoDispatch = unavailable.IndexOf("Assert-Calls $Calls $Trace", cancelSwitch,
-            StringComparison.Ordinal);
-        Assert.True(openAction > trace && settingsForm > openAction && noConsent > settingsForm &&
-            noDispatch > noConsent && cancelSwitch > noDispatch && stillNoDispatch > cancelSwitch,
-            "The switch action must hand over from the warning to the settings form without consent or dispatch, " +
-            "and Cancel must change nothing");
+        Assert.True(openAction > trace && openFlyout > openAction && noConsent > openFlyout && noDispatch > noConsent,
+            "Open session controls must dismiss the warning and open the flyout without consent or dispatch");
         var pullCall = journey.IndexOf("Assert-ImagePullUnavailable $theme 2 $trace", StringComparison.Ordinal);
         Assert.True(pullCall >= 0 && journey.IndexOf(
             "Select-Navigation 'NavigateContainers'", pullCall, StringComparison.Ordinal) > pullCall,

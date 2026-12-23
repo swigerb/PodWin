@@ -74,7 +74,7 @@ public sealed record NetworkListItem(string Name, string Id, string Kind,
 
 public sealed partial class NetworksViewModel(
     IUiStrings strings, INetworkReader? reader = null, Func<bool>? isSessionConnected = null,
-    Func<DateTimeOffset>? utcNow = null) : ObservableObject
+    Func<DateTimeOffset>? utcNow = null) : ObservableObject, IPageVoices
 {
     private const string copyAutomationIdPrefix = "NetworkCopyId_";
     private const string endpointCopyAutomationIdPrefix = "NetworkEndpointCopyId_";
@@ -87,6 +87,7 @@ public sealed partial class NetworksViewModel(
     private NetworkListItem[]? observedItems;
     private IReadOnlyList<ContainerSummary>? containerInventory;
     private DateTimeOffset? capturedAt;
+    private (NetworkInventoryState State, DateTimeOffset? Snapshot)? filteredAt;
     private NetworkMutationInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private RuntimeSession? connectedSession;
@@ -145,6 +146,8 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(clipboard);
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        CopyStatus = "";
         if (!Items.Any(item => ReferenceEquals(item, row)))
         {
             CopyStatus = strings.GetString("NetworksCopyIdStale");
@@ -192,30 +195,20 @@ public sealed partial class NetworksViewModel(
         ? RuntimeAvailabilityText.EmptySubtitle(strings, RuntimeAvailability)
         : HasNoMatches
             ? strings.GetString("NetworksEmptySubtitleNoMatches")
-            : WaitsForSwitch
-                ? strings.GetString("NetworksEmptySubtitleSwitching")
-                // Only the switch keeps the connection running. The session controls make no such promise.
-                : State == NetworkInventoryState.ExternalSession && !IsSwitchOffered
-                    ? strings.GetString("NetworksEmptySubtitleExternalSessionControls")
-                    : strings.GetString("NetworksEmptySubtitle" + State);
+            : strings.GetString("NetworksEmptySubtitle" + State);
     public EmptyStateActionKind EmptyStateAction => RuntimeAvailability != RuntimeAvailability.Available
         ? EmptyStateActionKind.Unavailable
         : HasNoMatches
             ? EmptyStateActionKind.ClearFilters
-            : WaitsForSwitch
-                ? EmptyStateActionKind.None
-                : State == NetworkInventoryState.ExternalSession && IsSwitchOffered
-                    ? EmptyStateActionKind.SwitchToPodWinSession
-                    : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
+            : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
     public bool IsEmptyStateActionVisible => EmptyStateAction is
         EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls
-            or EmptyStateActionKind.ClearFilters or EmptyStateActionKind.SwitchToPodWinSession;
+            or EmptyStateActionKind.ClearFilters;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
         EmptyStateActionKind.Read => strings.GetString("NetworksReadActionText"),
         EmptyStateActionKind.OpenSessionControls => strings.GetString("NetworksOpenSessionControlsActionText"),
-        EmptyStateActionKind.SwitchToPodWinSession => strings.GetString("SessionSwitchActionText"),
         EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
@@ -229,12 +222,19 @@ public sealed partial class NetworksViewModel(
     public bool IsOpenSessionControlsVisible => State == NetworkInventoryState.ExternalSession;
     private bool HasNoMatches => State == NetworkInventoryState.Ready &&
         observedItems is { Length: > 0 } && Items.Count == 0;
-    // While the switch runs, the connection is closed and opened again. An action here would start a second operation.
-    private bool WaitsForSwitch =>
-        IsSwitching && State is NetworkInventoryState.NotConnected or NetworkInventoryState.ExternalSession;
     // The empty state already carries the message for these states; the status line keeps results and errors.
     public bool IsStatusVisible => !(IsEmpty && State is NetworkInventoryState.NotConnected
         or NetworkInventoryState.ExternalSession or NetworkInventoryState.NotRead);
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => State == NetworkInventoryState.Ready;
+    public bool IsListOutOfDate => State == NetworkInventoryState.Failed;
+    public bool IsReadLineShown => IsStatusVisible;
+
+    // The status line shows the count of the filtered list. The person's filter changes it without a read, and only a read
+    // moves the state or the snapshot, so these two tell the two causes apart.
+    public bool CountFollowsFilter => filteredAt is { } basis && basis.State == State && basis.Snapshot == capturedAt;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRead))]
@@ -242,29 +242,6 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     public partial bool IsBusy { get; private set; }
-
-    /// <summary>
-    /// True while the shell offers <b>Switch to PodWin session</b>. An external connection then gets that action in
-    /// place of Open session controls; the shell sets it from the same plan that the flyout uses.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
-    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
-    public partial bool IsSwitchOffered { get; set; }
-
-    /// <summary>
-    /// True while the switch to the PodWin session runs. The empty state then names the wait and offers no action, so
-    /// a click can't start a second operation while the first one closes and opens the connection.
-    /// </summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateSubtitle))]
-    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
-    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
-    [NotifyPropertyChangedFor(nameof(IsConnectActionVisible))]
-    public partial bool IsSwitching { get; set; }
 
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");
@@ -288,6 +265,7 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(clipboard);
+        CopyStatus = "";
         if (!Items.SelectMany(row => row.Endpoints).Any(item => ReferenceEquals(item, endpoint)))
         {
             CopyStatus = strings.GetString("NetworksEndpointCopyIdStale");
@@ -475,8 +453,14 @@ public sealed partial class NetworksViewModel(
         ApplyMutation(snapshot, capabilities);
     }
 
-    partial void OnSearchTextChanged(string value) => Filter();
-    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnSearchTextChanged(string value) => FilterByPerson();
+    partial void OnSortIndexChanged(int value) => FilterByPerson();
+
+    private void FilterByPerson()
+    {
+        Filter();
+        filteredAt = (State, capturedAt);
+    }
 
     public async Task<bool> DeleteAsync(
         NetworkListItem row,

@@ -94,7 +94,7 @@ public sealed class SessionRediscoveryStatusTests
             "sessionFlow.SessionDiscoveryState == SessionDiscoveryState.Succeeded",
             hasTarget,
             StringComparison.Ordinal);
-        Assert.Contains("sessionFlyout.SelectedSession is not null", hasTarget, StringComparison.Ordinal);
+        Assert.Contains("SessionPicker.SelectedItem is RuntimeSession", hasTarget, StringComparison.Ordinal);
     }
 
     private static string Method(string source, string signature)

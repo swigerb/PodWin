@@ -32,11 +32,11 @@ public sealed class ImagesPullButtonContractTests
     }
 
     [Fact]
-    public void OnlyTheAvailableStateHasAPullTooltipBecauseTheBarExplainsTheRest()
+    public void PullOpenTooltipMapsDisabledOwnerToUnavailableTooltip()
     {
         var source = SourceTree.Read(@"src\PodWin.App\ImageRowText.cs");
         var start = source.IndexOf(
-            "public static string? PullOpenTooltip(bool ownerRunning) =>",
+            "public static string PullOpenTooltip(bool ownerRunning) =>",
             StringComparison.Ordinal);
         Assert.True(start >= 0, "PullOpenTooltip(bool ownerRunning) was not found.");
         var end = source.IndexOf(';', start);
@@ -44,22 +44,8 @@ public sealed class ImagesPullButtonContractTests
         var method = source.Substring(start, end - start + 1);
 
         Assert.Contains(
-            "ownerRunning ? Strings.GetString(\"ImagesPullOpenAvailableTooltip\") : null",
+            "ownerRunning ? \"ImagesPullOpenAvailableTooltip\" : \"ImagesPullOpenUnavailableTooltip\"",
             method,
             StringComparison.Ordinal);
-        Assert.DoesNotContain("Unavailable", method, StringComparison.Ordinal);
-
-        // The one explanation is the bar above the inventory. It carries the same button as every other entry point.
-        var page = XDocument.Load(
-            System.IO.Path.Combine(SourceTree.Root(), "src", "PodWin.App", "ImagesPage.xaml"));
-        var bar = Assert.Single(page.Descendants(ui + "InfoBar"),
-            element => (string?)element.Attribute(xaml + "Name") == "ImagesSessionSwitchBar");
-        Assert.Equal("{x:Bind SessionSwitch.BarMessage, Mode=OneWay}", (string?)bar.Attribute("Message"));
-        var button = Assert.Single(bar.Descendants(ui + "Button"));
-        Assert.Equal("{x:Bind SessionSwitch.ActionText, Mode=OneWay}", (string?)button.Attribute("Content"));
-        Assert.Equal("{x:Bind SessionSwitch.ActionName, Mode=OneWay}",
-            (string?)button.Attribute("AutomationProperties.Name"));
-        Assert.Equal("ImagesSwitchToPodWinSession",
-            (string?)button.Attribute("AutomationProperties.AutomationId"));
     }
 }

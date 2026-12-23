@@ -331,17 +331,16 @@ function Assert-OwnedSessionJourney {
     Open-SessionFlyout
     Assert-RunningOwnedSessionFlyout 'created, verified, and connected session' 'Connected · PodWin session'
     if ($EmptyPicker) {
-        Assert-EmptyPickerKeepsOnlyThePodWinSession 'Connected owned session with no external sessions' -CaptureDarkTheme
+        Assert-EmptySessionPicker 'Connected owned session with no external sessions' -CaptureDarkTheme
         Assert-Calls 0 $ownedConnectTrace
         Invoke-Button 'TerminateOwnedSessionButton'
         $null = Wait-ForUi { Visible-Name 'Terminate PodWin (ID 70)?' } 'empty-picker owned termination title'
         Invoke-Button 'PrimaryButton'
         Assert-StoppedOwnedSessionFlyout 'empty-picker owned session stopped' $true
         Assert-Calls 0 "$ownedConnectTrace,owner:terminate"
-        Write-Host 'PASS: connected owned session remained connected while its picker showed only the PodWin session, disabled.'
+        Write-Host 'PASS: connected owned session remained connected while its excluded picker showed the disabled empty state.'
         return
     }
-    Assert-SessionPickerShowsThePodWinSession
     Assert-FooterSnapshotText 'Owned'
     Close-SessionFlyout
     (Wait-ForUi { By-Id 'NavigateEnvironment' } 'Environment navigation while owned session is connected').
@@ -472,7 +471,7 @@ function Assert-OwnedSessionJourney {
     # Light declines and Dark confirms, so each appearance's dialog is measured without changing the dispatch sequence.
     & $showNetworks 'Light'
     Invoke-Button 'NetworksEmptyStateRead'
-    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'network read consent title'
+    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Network read consent (Light)'
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Light' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
@@ -481,8 +480,8 @@ function Assert-OwnedSessionJourney {
     $null = Wait-ForUi { By-Name 'Network read canceled. No current network inventory is available.' } 'network read canceled status'
     Assert-Calls 0 $rediscoveredTrace
     & $showNetworks 'Dark'
-    Invoke-NamedButton 'Read networks of the PodWin session'
-    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'network read consent title (confirm)'
+    Invoke-NamedButton 'Read networks of the owned session'
+    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'network read consent title (confirm)'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Network read consent (Dark)'
     Assert-ConsentLayout 'Network read consent' 'PodWin'
     Assert-DialogGeometry 'Network read consent' 'Dark' -Ids @('ConsentFieldValue0', 'ConsentExplanation') `
@@ -494,7 +493,7 @@ function Assert-OwnedSessionJourney {
     } 'the singular network snapshot caption with time'
     $networkRead = Wait-ForUi {
         $button = By-Id 'NetworksRead'
-        if ($button -and $button.Current.Name -ceq 'Refresh networks of the PodWin session') { $button }
+        if ($button -and $button.Current.Name -ceq 'Refresh networks of the owned session') { $button }
     } 'the populated Networks Refresh button'
     $networkFilterName = Get-ExpectedUiText (
         Get-ResourceValue 'NetworksSearch.AutomationProperties.Name')
@@ -609,8 +608,8 @@ function Assert-OwnedSessionJourney {
     Invoke-Button 'PrimaryButton'
     Assert-Calls 0 $ownedReconnectTrace
     Assert-SessionStatusName 'Connected · PodWin session'
-    Invoke-NamedButton 'Refresh networks of the PodWin session'
-    $null = Wait-ForUi { Visible-Name 'Read PodWin session networks?' } 'connected network re-read consent title'
+    Invoke-NamedButton 'Refresh networks of the owned session'
+    $null = Wait-ForUi { Visible-Name 'Read owned session networks?' } 'connected network re-read consent title'
     $null = Wait-ConsentPrimaryWithoutSessionFlyout 'Connected network re-read consent'
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi {
@@ -624,15 +623,24 @@ function Assert-OwnedSessionJourney {
         (Wait-ForUi { By-Id 'NavigateContainers' } "Containers navigation before $endpointTheme endpoint inventory binding").
             GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
         $null = Wait-ForUi { By-Id 'ContainersPageReady' } "Containers page before $endpointTheme endpoints"
-        (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
-            GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-        $revisitedRow = Wait-ForUi {
-            $element = By-Name 'podwin-smoke'
-            $list = & $networkViewport $element
-            if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
-        } "$endpointTheme connected owned network row"
-        $revisitedList = & $networkViewport $revisitedRow
-        Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        # One listener for this visit: it checks that reopening Networks is silent, and Assert-OwnedNetworkEndpoints then
+        # proves that the same listener hears by the Copy ID it announces. It is stopped here whatever happens.
+        Start-LiveRegionListener
+        try {
+            (Wait-ForUi { By-Id 'NavigateNetworks' } "Networks navigation for $endpointTheme endpoints").
+                GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+            $revisitedRow = Wait-ForUi {
+                $element = By-Name 'podwin-smoke'
+                $list = & $networkViewport $element
+                if ($element -and $list -and (Test-VisibleBounds $element $list.Current.BoundingRectangle)) { $element }
+            } "$endpointTheme connected owned network row"
+            $revisitedList = & $networkViewport $revisitedRow
+            Assert-NetworksReopenedSilently $endpointTheme
+            Assert-OwnedNetworkEndpoints $revisitedList $endpointTheme $networkTrace
+        }
+        finally {
+            Stop-LiveRegionListener
+        }
     }
 
     $script:phase = 'endpoint-bearing network delete disabled'
@@ -697,8 +705,19 @@ function Assert-OwnedSessionJourney {
             # A network read always asks first, from the result as well as from the toolbar.
             $null = Wait-ForUi { Visible-Name (Get-OutcomeText 'NetworksConfirmTitle') } 'the network read consent from the result'
             Invoke-Button 'PrimaryButton'
-        }
+        } -Framing (New-OutcomeFramingWithoutButtons)
     if (By-Name 'podwin-empty') { throw 'The deleted network is still listed after the refresh.' }
+
+    $script:phase = 'network filter while the result is open'
+    # The result is still open and reports that read. A filter is no read, so the status line says what it changed.
+    Start-LiveRegionListener
+    try {
+        Assert-FilterCountAnnouncedOnce 'NetworksSearch' 'no-such-network' 'NetworksStatus' `
+            'the Networks count that a filter changed while the result is open'
+    }
+    finally {
+        Stop-LiveRegionListener
+    }
 
     $script:phase = 'owned resource usage snapshot'
     (Wait-ForUi { By-Id 'NavigateContainers' } 'Containers navigation for resource usage').`

@@ -15,8 +15,19 @@ internal static class ContentDialogPresenter
     private static readonly ConditionalWeakTable<XamlRoot, DialogPresentationTracker> states = new();
     private static readonly ConditionalWeakTable<XamlRoot, Func<CancellationToken, Task>> beforeShow = new();
 
-    public static bool IsShowing(XamlRoot xamlRoot) =>
-        states.TryGetValue(xamlRoot, out var state) && state.IsActive;
+    // Whether a dialog is open now. The asker may already have left the window, and then there is none.
+    public static bool IsShowing(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.IsActive;
+
+    // A voice that waits for a dialog asks this instead. A dialog that opens another one leaves a moment with none open, so
+    // the voice speaks only after no dialog has been open for the pause that every status line waits.
+    public static bool IsShowingOrJustClosed(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) &&
+        state.IsActiveWithin(StatusLineAnnouncement.Pause);
+
+    // The dialog on screen gives the result of what finished behind it, so what the page shows for it is said.
+    public static bool IsGivingResult(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.ActiveGivesResult;
 
     public static void RegisterBeforeShow(
         XamlRoot xamlRoot, Func<CancellationToken, Task> callback) =>
@@ -26,7 +37,8 @@ internal static class ContentDialogPresenter
         states.GetValue(xamlRoot, static _ => new DialogPresentationTracker()).RegisterWindowLifecycle(canInteract);
 
     public static async Task<bool> ShowOwnedAsync<T>(
-        XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken)
+        XamlRoot? xamlRoot, Func<T> create, Action<T>? prepare, CancellationToken cancellationToken,
+        bool givesResult = false)
         where T : ContentDialog, IAsyncDisposable
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -43,7 +55,8 @@ internal static class ContentDialogPresenter
                 active = state.Begin(
                     () => IsAttached(dialog, xamlRoot),
                     dialog.Hide,
-                    action => dialog.DispatcherQueue.TryEnqueue(() => action()));
+                    action => dialog.DispatcherQueue.TryEnqueue(() => action()),
+                    givesResult: givesResult);
                 await BeforeShowAsync(xamlRoot, cancellationToken);
                 DialogTheme.Apply(dialog, xamlRoot);
                 cancellationToken.ThrowIfCancellationRequested();
@@ -123,7 +136,8 @@ internal static class ContentDialogPresenter
                 () => IsAttached(dialog, xamlRoot),
                 dialog.Hide,
                 action => dialog.DispatcherQueue.TryEnqueue(() => action()),
-                closeConsent: IsCloseConsent(dialog));
+                closeConsent: IsCloseConsent(dialog),
+                givesResult: kind == ContentDialogPresentationKind.Result);
             await BeforeShowAsync(xamlRoot, cancellationToken);
             DialogTheme.Apply(dialog, xamlRoot);
             ApplyConfirmationButtonResources(dialog);
@@ -183,7 +197,8 @@ internal static class ContentDialogPresenter
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, content.Title);
-        DescribeWithConsequence(dialog, content);
+        // Closed never fires for a dialog that never opens, so this owner releases the description on every exit.
+        using var description = ConsentDescription.Attach(dialog, content);
         prepare?.Invoke(dialog);
         // A text that must be read to its end keeps the primary button off until it was. Cancel is never touched.
         using var readToEnd = ConsentReadToEnd.AttachIfRequired(dialog, content);
@@ -192,31 +207,81 @@ internal static class ContentDialogPresenter
             ContentDialogResult.Primary;
     }
 
-    // The action's tag is read with the dialog and with its primary button, as it is read with a button on a page.
-    // ConsentConsequence decides what each part says. This code finds the buttons by the name that WinUI gives their
-    // template part, and the VM scenarios -AgentOperationConsent and -RetainedStorage check that it found them.
-    private static void DescribeWithConsequence(ContentDialog dialog, ConsentContent content)
+    // The tag is read with the dialog and with its primary button, as it is read with a button on a page.
+    // ConsentConsequence decides what each says. WinUI creates the buttons when it applies the template, and a single walk
+    // when the dialog opened left the Destroy consent of -AgentOperationConsent with its tag but without the description
+    // on its primary button. So this asks for the button again after every layout pass until the dialog closes, and it
+    // writes only when the description differs. LayoutUpdated reaches every layout pass in the process, and a dialog that
+    // never opens never raises Closed, so the owner disposes this on every exit or it keeps describing that dialog.
+    private sealed class ConsentDescription : IDisposable
     {
-        if (!ConsentConsequence.ShowsLine(content))
-            return;
-        AutomationProperties.SetHelpText(dialog, ConsentConsequence.DialogDescription(content));
-        dialog.Opened += (opened, _) =>
-        {
-            foreach (var button in Buttons(opened))
-                if (ConsentConsequence.RoleOf(button.Name) is { } role)
-                    AutomationProperties.SetHelpText(button, ConsentConsequence.ButtonDescription(content, role));
-        };
-    }
+        private readonly ContentDialog dialog;
+        private readonly ConsentContent content;
+        private int unsubscribed;
+#if PODWIN_UI_SMOKE
+        private int writes;
+#endif
 
-    private static IEnumerable<Button> Buttons(DependencyObject parent)
-    {
-        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        public static ConsentDescription? Attach(ContentDialog dialog, ConsentContent content)
         {
-            var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is Button button)
-                yield return button;
-            foreach (var descendant in Buttons(child))
-                yield return descendant;
+            if (!ConsentConsequence.ShowsLine(content))
+                return null;
+            AutomationProperties.SetHelpText(dialog, ConsentConsequence.DialogDescription(content));
+            return new ConsentDescription(dialog, content);
+        }
+
+        private ConsentDescription(ContentDialog dialog, ConsentContent content)
+        {
+            this.dialog = dialog;
+            this.content = content;
+            dialog.Opened += Dialog_Opened;
+            dialog.LayoutUpdated += Dialog_LayoutUpdated;
+            dialog.Closed += Dialog_Closed;
+        }
+
+        public void Dispose() => Unsubscribe();
+
+        private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args) => Describe();
+
+        private void Dialog_LayoutUpdated(object? sender, object args) => Describe();
+
+        private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => Unsubscribe();
+
+        // Closed and Dispose both end it, in either order, and the second finds nothing left to remove.
+        private void Unsubscribe()
+        {
+            if (Interlocked.Exchange(ref unsubscribed, 1) != 0)
+                return;
+            dialog.Opened -= Dialog_Opened;
+            dialog.LayoutUpdated -= Dialog_LayoutUpdated;
+            dialog.Closed -= Dialog_Closed;
+        }
+
+        private void Describe() => ConsentConsequence.DescribePrimaryButton(
+            content,
+            name => FindButton(dialog, dialog.Content as DependencyObject, name),
+            button => AutomationProperties.GetHelpText(button),
+            (button, text) =>
+            {
+                AutomationProperties.SetHelpText(button, text);
+#if PODWIN_UI_SMOKE
+                // The scenarios read this to tell a description that the app never wrote from one that UI Automation
+                // does not show; each new write on a button of this dialog raises the count.
+                AutomationProperties.SetItemStatus(button, FormattableString.Invariant($"ConsentDescribed={++writes}"));
+#endif
+            });
+
+        private static Button? FindButton(DependencyObject parent, DependencyObject? content, string name)
+        {
+            if (ReferenceEquals(parent, content))
+                return null;
+            if (parent is Button button &&
+                (button.Name == name || AutomationProperties.GetAutomationId(button) == name))
+                return button;
+            for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+                if (FindButton(VisualTreeHelper.GetChild(parent, index), content, name) is { } match)
+                    return match;
+            return null;
         }
     }
 

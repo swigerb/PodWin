@@ -849,6 +849,80 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains(NativeSmokeRuntime.AgentOperationConsentArgument, harness, StringComparison.Ordinal);
     }
 
+    // The Kill Switch tag sits under the button, so at large text it can lie below the part of the page that is on screen.
+    // The journey scrolls to the tag first. Measure-KillTag then judges the tag and the button from that one snapshot and
+    // names every condition that failed, so that a failure says which one.
+    [Fact]
+    public async Task TheKillSwitchTagIsMeasuredFromOneSnapshotAndEveryFailedConditionIsNamed()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Measure-KillTag", "Test-RectInside"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            function Read-ElementText($Element) { $Element.Text }
+            function New-Element([string] $Text, [string] $Help, [System.Windows.Rect] $Rect, [bool] $Offscreen = $false) {
+                [pscustomobject]@{ Text = $Text; Current = [pscustomobject]@{ HelpText = $Help; BoundingRectangle = $Rect; IsOffscreen = $Offscreen } }
+            }
+            $tag = 'Stops now. Keeps data.'
+            $help = 'Stops now. Keeps data. PodWin doesn''t ask you to confirm.'
+            $viewport = [System.Windows.Rect]::new(100, 100, 800, 600)
+            $kill = New-Element '' $help ([System.Windows.Rect]::new(700, 400, 150, 64))
+            function Case([string] $Name, $TagElement, $KillElement = $kill) {
+                $result = Measure-KillTag $KillElement $TagElement $viewport $tag $help 2.0
+                [pscustomobject]@{ Name = $Name; Failed = @($result.Failed) }
+            }
+            function TagAt([double] $Top, [string] $Text = $tag, [bool] $Offscreen = $false) {
+                New-Element $Text '' ([System.Windows.Rect]::new(620, $Top, 230, 32)) $Offscreen
+            }
+            @(
+                Case 'under the button' (TagAt 480)
+                Case 'a pixel under the button' (TagAt 465)
+                Case 'half a pixel under the button' (TagAt 464.5)
+                Case 'touching the button' (TagAt 464)
+                Case 'overlapping the button' (TagAt 458)
+                Case 'below the viewport' (TagAt 690)
+                Case 'flagged off screen' (TagAt 480 $tag $true)
+                Case 'without bounds' (New-Element $tag '' ([System.Windows.Rect]::Empty) $true)
+                Case 'other text' (TagAt 480 'Stops now.')
+                Case 'other description' (TagAt 480) (New-Element '' 'Stops now.' ([System.Windows.Rect]::new(700, 400, 150, 64)))
+                Case 'no text and touching' (TagAt 464 '')
+            ) | ConvertTo-Json -Compress -Depth 5
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Kill tag probe failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(
+            run.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries).Last());
+        var cases = document.RootElement.EnumerateArray().ToDictionary(
+            element => element.GetProperty("Name").GetString()!,
+            element => element.GetProperty("Failed").EnumerateArray().Select(name => name.GetString()!).ToArray());
+        Assert.Equal([], cases["under the button"]);
+        Assert.Equal([], cases["a pixel under the button"]);
+        Assert.Equal(["TagBelowButton"], cases["half a pixel under the button"]);
+        Assert.Equal(["TagBelowButton"], cases["touching the button"]);
+        Assert.Equal(["TagBelowButton"], cases["overlapping the button"]);
+        Assert.Equal(["TagInView"], cases["below the viewport"]);
+        Assert.Equal(["TagInView"], cases["flagged off screen"]);
+        Assert.Equal(["TagBounds"], cases["without bounds"]);
+        Assert.Equal(["TagText"], cases["other text"]);
+        Assert.Equal(["ButtonHelp"], cases["other description"]);
+        Assert.Equal(["TagText", "TagBelowButton"], cases["no text and touching"]);
+    }
+
+    [Fact]
+    public void TheAgentSandboxesJourneyScrollsToTheKillSwitchTagBeforeItMeasuresTheTagAndTheButton()
+    {
+        var harness = File.ReadAllText(HarnessSource.ExpandedOutputPath()).ReplaceLineEndings("\n");
+        var journey = FunctionBody(harness, "function Assert-AgentSandboxesJourney {");
+        var scroll = journey.IndexOf("Wait-InViewport { By-Id $killTagId }", StringComparison.Ordinal);
+        var button = journey.IndexOf("Wait-ForUi { By-Id $killId }", scroll, StringComparison.Ordinal);
+        var measure = journey.IndexOf("Measure-KillTag $kill $killTag", button, StringComparison.Ordinal);
+        var report = journey.IndexOf("Failed=$failedNames", measure, StringComparison.Ordinal);
+        Assert.True(scroll >= 0 && button > scroll && measure > button && report > measure,
+            "the tag is scrolled into view, the button is found again, both are measured, and the failed conditions are reported");
+        // The tag is judged only after the scroll, never by the position that it had before the page scrolled to it.
+        Assert.DoesNotContain("IntersectsWith($kill.Current.BoundingRectangle)", journey, StringComparison.Ordinal);
+    }
+
     private sealed class InlineAgentDispatcher : IAgentSandboxDispatcher
     {
         public bool TryEnqueue(Action action)

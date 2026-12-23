@@ -154,8 +154,7 @@ internal sealed partial class NativeSmokeRuntime(
     bool newerWslc = false,
     bool containerRun = false, bool sandboxDestinations = false,
     TimeProvider? containerRunTimeProvider = null, bool imageLoad = false,
-    RuntimeChannel channel = RuntimeChannel.Direct, bool sessionSwitchConnectFailure = false,
-    bool sessionSwitch = false)
+    RuntimeChannel channel = RuntimeChannel.Direct)
     : ICommandRunner, ISettingsStore, ISessionStorage, ISessionOwnerFactory, IRuntimePrerequisites,
     IPrivateStorageRepairer, IClipboardTextWriter
 {
@@ -180,8 +179,6 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string ImageTagArgument = "--native-smoke-image-tag";
     internal const string ImageLoadArgument = "--native-smoke-image-load";
     internal const string EmptyPickerArgument = "--native-smoke-empty-picker";
-    internal const string SessionSwitchArgument = "--native-smoke-session-switch";
-    internal const string SessionSwitchConnectFailureArgument = "--native-smoke-session-switch-connect-failure";
     internal const int LargeInventoryRows = 1000;
     internal const int VolumeInventoryRows = 40;
     internal const string LongSessionNameArgument = "--native-smoke-long-session-name";
@@ -320,10 +317,6 @@ internal sealed partial class NativeSmokeRuntime(
     private int imageMutations;
     private int ownedStage;
     private bool ownedRegistered;
-    // What the kept-session folder is like. See CreateNew.
-    private bool ownedLeaseHeld;
-    private bool ownedFolderKept;
-    private bool ownedFolderReady;
     private int eventSubscriptions;
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
@@ -336,10 +329,6 @@ internal sealed partial class NativeSmokeRuntime(
     private bool imageTagStaleInventory;
     private int imageTagMutations;
     private readonly NativeSmokeOwnedScenario ownedScenarioMode = ownedScenario;
-    private readonly bool sessionSwitchConnectFailureMode = sessionSwitchConnectFailure;
-    // The switch journeys connect to the external session more than once, so its reads never start failing.
-    private readonly bool sessionSwitchMode = sessionSwitch || sessionSwitchConnectFailure;
-    private int ownedContainerReads;
     private readonly NativeSmokeAgentSandboxScenario agentSandboxScenarioMode = agentSandboxScenario;
     private int agentSandboxOperations;
     private readonly bool unknownArchitectureMode = unknownArchitecture;
@@ -471,12 +460,6 @@ internal sealed partial class NativeSmokeRuntime(
         if (imageLoad && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
-        var sessionSwitch = arguments.Contains(SessionSwitchArgument, StringComparer.Ordinal);
-        var sessionSwitchConnectFailure =
-            arguments.Contains(SessionSwitchConnectFailureArgument, StringComparer.Ordinal);
-        if ((sessionSwitch || sessionSwitchConnectFailure) && arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
-            throw new ArgumentException("The session-switch native smoke scenarios run alone.", nameof(arguments));
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
             throw new ArgumentException("The events native smoke scenario runs alone.", nameof(arguments));
@@ -552,8 +535,7 @@ internal sealed partial class NativeSmokeRuntime(
             throw new ArgumentException("The human sandbox trial native smoke scenario runs alone.",
                 nameof(arguments));
         return new(retry,
-            succeed || events || imageTag || imageLoad || containerRunScenario || sessionSwitch ||
-                sessionSwitchConnectFailure ? NativeSmokeOwnedScenario.Succeed
+            succeed || events || imageTag || imageLoad || containerRunScenario ? NativeSmokeOwnedScenario.Succeed
             : fail ? NativeSmokeOwnedScenario.StartFails
             : late ? NativeSmokeOwnedScenario.LateTermination : NativeSmokeOwnedScenario.Refuse,
             large, volumes, offscreen, longName,
@@ -575,8 +557,7 @@ internal sealed partial class NativeSmokeRuntime(
             imageTag: imageTag, emptyPicker: emptyPicker,
             humanSandboxTrialScenario: selectedHumanTrial.SingleOrDefault().Item2,
             newerWslc: newerWslcScenario, containerRun: containerRunScenario,
-            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel,
-            sessionSwitchConnectFailure: sessionSwitchConnectFailure, sessionSwitch: sessionSwitch);
+            sandboxDestinations: sandboxDestinationsScenario, imageLoad: imageLoad, channel: channel);
     }
 
     internal IRuntimeEventSource CreateEventSource()
@@ -1047,7 +1028,7 @@ internal sealed partial class NativeSmokeRuntime(
             {
                 if (!ownedRegistered)
                     throw new InvalidOperationException("The synthetic owned session is not registered.");
-                injectedFailure = TakeReadFailure(owned.Entry) || SessionSwitchConnectReadFails(owned.Entry);
+                injectedFailure = TakeReadFailure(owned.Entry);
                 trace.Add(injectedFailure ? owned.Entry + "-fail" : owned.Entry);
                 if (owned.Entry == "owned:network-remove")
                 {
@@ -1155,7 +1136,7 @@ internal sealed partial class NativeSmokeRuntime(
             containerGone = containerRemoved;
             failRead = TakeReadFailure(containers ? "containers" : "images") ||
                        !largeInventory && !volumesScenario && !imageRemove && !imagePrune &&
-                       !containerStart && !containerActions && !sessionSwitchMode && read > 2;
+                       !containerStart && !containerActions && read > 2;
             trace.Add((containers ? "containers" : "images") + (failRead ? "-fail" : ""));
         }
         Changed?.Invoke();
@@ -1280,8 +1261,79 @@ internal sealed partial class NativeSmokeRuntime(
         "sha256:" + (Array.IndexOf(runReferences, reference) + 1).ToString("x64", System.Globalization.CultureInfo.InvariantCulture);
 
     internal RuntimeCapabilityContext ContainerRunCapabilityContext(RuntimeChannel channel) =>
-        new(smokeClientVersion, smokeClientVersion, WslcSdk.PackageVersion, 26300,
+        new(containerRunMode ? RunSmokeWslcVersion : smokeClientVersion,
+            containerRunMode ? RunSmokeWslcVersion : smokeClientVersion, WslcSdk.PackageVersion, 26300,
             unknownArchitectureMode ? RuntimeArchitecture.Unknown : RuntimeArchitecture.X64, channel);
+
+    // The Run form's reads of this PC, as fakes. The folder checker, the picker and the ports never touch the disk or the
+    // network, and the presets stay in memory.
+    internal const string RunSmokeWslcVersion = "3.1.1";
+    internal const string RunSmokeFolder = @"C:\SmokeData";
+    internal const string RunSmokeMissingFolder = @"C:\SmokeMissing";
+    internal const string RunSmokeLinkFolder = @"C:\SmokeLink";
+    // A short name that Windows says is C:\SmokeData, and a folder that Windows can't place at all.
+    internal const string RunSmokeAliasFolder = @"C:\SMOKED~1";
+    internal const string RunSmokeUnplacedFolder = @"C:\SmokeUnplaced";
+    internal const int RunSmokePortInUse = 8090;
+    // A port that Windows doesn't let PodWin use, like the ranges that Hyper-V reserves: a bind is refused.
+    internal const int RunSmokePortReserved = 8091;
+
+    internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
+
+    internal IHostPortReader RunPortReader { get; } = new SmokeRunPortReader();
+
+    internal IRunFolderPicker RunFolderPicker { get; } = new SmokeRunFolderPicker();
+
+    internal static IRunPresetStore CreateRunPresetStore() => new SmokeRunPresetStore();
+
+    private sealed class SmokeRunFolderChecker : IRunFolderChecker
+    {
+        public RunFolderCheck Check(string path) => path switch
+        {
+            RunSmokeFolder => RunFolderCheck.Shareable(path),
+            RunSmokeAliasFolder => RunFolderCheck.Shareable(RunSmokeFolder),
+            RunSmokeMissingFolder => RunFolderCheck.Refused(RunFolderProblem.Missing),
+            RunSmokeLinkFolder => RunFolderCheck.Refused(RunFolderProblem.Link),
+            RunSmokeUnplacedFolder => RunFolderCheck.Refused(RunFolderProblem.RealPathUnknown),
+            @"C:\" => RunFolderCheck.Refused(RunFolderProblem.DriveRoot),
+            _ when path.StartsWith(@"\\", StringComparison.Ordinal) => RunFolderCheck.Refused(RunFolderProblem.NotLocal),
+            _ => RunFolderCheck.Refused(RunFolderProblem.Invalid)
+        };
+    }
+
+    private sealed class SmokeRunPortReader : IHostPortReader
+    {
+        public HostPortSnapshot Read() =>
+            new([RunSmokePortInUse], port => port == RunSmokePortReserved ? HostPortState.Reserved : HostPortState.Free);
+    }
+
+    private sealed class SmokeRunFolderPicker : IRunFolderPicker
+    {
+        public Task<string?> PickAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(RunSmokeFolder);
+    }
+
+    // Like the file, it leaves a hidden value out of a preset that did not ask for it.
+    private sealed class SmokeRunPresetStore : IRunPresetStore
+    {
+        private System.Collections.Immutable.ImmutableArray<RunPreset> presets = [];
+
+        public Task<RunPresetLoadResult> LoadAsync(CancellationToken cancellationToken) => Task.FromResult(new RunPresetLoadResult(presets));
+
+        public Task SaveAsync(System.Collections.Immutable.ImmutableArray<RunPreset> next, CancellationToken cancellationToken)
+        {
+            presets = [.. next.Select(preset => preset with
+            {
+                Values = preset.Values with
+                {
+                    Environment = [.. preset.Values.Environment.Select(variable =>
+                        variable.Hidden && !preset.IncludesHiddenValues ? variable with { Value = null } : variable)]
+                }
+            })];
+            return Task.CompletedTask;
+        }
+
+        public Task StartNewAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+    }
 
     internal RuntimeCapabilityContext ContainerActionsCapabilityContext(RuntimeChannel channel) =>
         ContainerRunCapabilityContext(channel);
@@ -1290,7 +1342,7 @@ internal sealed partial class NativeSmokeRuntime(
         OrdinaryContainerRunPlan plan, CancellationToken cancellationToken) =>
         OrdinaryContainerRunExecutor.RunAsync(
             plan, OrdinaryRunQualification.Qualified, () => new RunSession(this, plan.ImageReference),
-            runTimeProvider, cancellationToken);
+            runTimeProvider, cancellationToken, RunFolderChecker, RunPortReader);
 
     private static string RunImageList() => string.Join('\n', runReferences.Select(reference =>
     {
@@ -1312,12 +1364,19 @@ internal sealed partial class NativeSmokeRuntime(
             }.ToJsonString())));
     }
 
+    // The Volumes list reads every container in one call, and the fixed endpoint container is one of them.
     private string RunContainerInspect(IEnumerable<string> ids)
     {
         var array = new JsonArray();
         lock (gate)
             foreach (var id in ids)
             {
+                if (id == OwnedNetworkEndpointContainerId)
+                {
+                    array.Add(JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone());
+                    continue;
+                }
+
                 var row = runRows[id];
                 var node = JsonNode.Parse(ownedNetworkContainerInspect)!.AsArray()[0]!.DeepClone();
                 node["Id"] = id;
@@ -1424,7 +1483,7 @@ internal sealed partial class NativeSmokeRuntime(
             ["container", "inspect", "--format", "json", OwnedNetworkEndpointContainerId] =>
                 ("owned:container-inspect", ownedNetworkContainerInspect),
             ["container", "inspect", "--format", "json", .. var ids] when containerRunMode && ids.Length > 0 &&
-                ids.All(id => { lock (gate) return runRows.ContainsKey(id); }) =>
+                ids.All(id => { lock (gate) return id == OwnedNetworkEndpointContainerId || runRows.ContainsKey(id); }) =>
                 ("owned:container-inspect", RunContainerInspect(ids)),
             ["image", "list", "--all", "--no-trunc", "--format", "json"] =>
                 ("owned:images", containerRunMode ? RunImageList()
@@ -1450,12 +1509,6 @@ internal sealed partial class NativeSmokeRuntime(
         failingRead = null;
         return true;
     }
-
-    // The switch journey reads the PodWin session twice before the person asks again: the check, then the connection.
-    // The second read fails once, so the old connection is already closed when the connection to the PodWin session
-    // fails. Call this while holding the gate.
-    private bool SessionSwitchConnectReadFails(string entry) =>
-        sessionSwitchConnectFailureMode && entry == "owned:containers" && ++ownedContainerReads == 2;
 
     private void Record(string entry)
     {
@@ -1489,6 +1542,10 @@ internal sealed partial class NativeSmokeRuntime(
     }
 
     internal void RecordDetailsClosed() => Record("details:closed");
+
+    // A lookup that the Pull image dialog asked of a registry fake, so the harness can prove that nothing asked before the
+    // person allowed it. The fakes build the whole entry.
+    internal void RecordLookup(string entry) => Record(entry);
 
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
     internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)
@@ -1589,57 +1646,27 @@ internal sealed partial class NativeSmokeRuntime(
         return Task.CompletedTask;
     }
 
-    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host. The
-    // fake keeps what real storage keeps. While its lease is held, the kept-session folder is locked and no read can
-    // answer. A lease that never became ready leaves a folder that PodWin can't reuse once the lease is released.
+    // The owned scenarios hold one in-memory lease and owner for the shipped request; nothing touches the host.
     public ISessionStorageLease CreateNew(SessionCreationRequest request)
     {
         AdvanceOwned(request, null, 1, "storage:create", "Native smoke cannot create storage.");
-        lock (gate)
-        {
-            ownedLeaseHeld = true;
-            ownedFolderKept = true;
-            ownedFolderReady = false;
-        }
         return new OwnedLease(this);
     }
 
     public ISessionStorageLease OpenExisting(SessionCreationRequest request) =>
         throw new NotSupportedException("Native smoke cannot reopen storage.");
 
-    public SessionCreationRequest? ReadRetainedSessionRequest()
-    {
-        lock (gate)
-        {
-            // Real storage can't open the ownership record while PodWin holds it.
-            if (ownedLeaseHeld)
-                throw new IOException("The kept-session folder is locked by this process.");
-            if (ownedFolderKept)
-                return OwnedRequest;
-        }
-        return retainedReusable ? OwnedRequest : null;
-    }
+    public SessionCreationRequest? ReadRetainedSessionRequest() =>
+        retainedReusable ? OwnedRequest : null;
 
-    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request, Unknown while
-    // PodWin itself holds the folder, and Unusable for a folder that never became ready; never opens anything.
-    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request)
-    {
-        lock (gate)
-        {
-            if (ownedLeaseHeld)
-                return RetainedSessionProbeResult.Unknown;
-            if (ownedFolderKept)
-                return ownedFolderReady && request == OwnedRequest
-                    ? RetainedSessionProbeResult.Reusable
-                    : RetainedSessionProbeResult.Unusable;
-        }
-        return !retainedReusable
+    // Mirrors real storage: None when nothing is retained, Reusable only for the retained owned request; never opens anything.
+    public RetainedSessionProbeResult ProbeRetainedSession(SessionCreationRequest request) =>
+        !retainedReusable
             ? RetainedSessionProbeResult.None
             : request == OwnedRequest
                 ? RetainedSessionProbeResult.Reusable
                 // An existing root with a request mismatch fails ownership validation.
                 : RetainedSessionProbeResult.Unusable;
-    }
 
     public ISessionOwner Create(SessionCreationRequest request, string storagePath)
     {
@@ -1692,8 +1719,6 @@ internal sealed partial class NativeSmokeRuntime(
         public void MarkReady(RuntimeSession session)
         {
             ExpectedSession = session;
-            lock (fixture.gate)
-                fixture.ownedFolderReady = true;
             fixture.Record(FormattableString.Invariant($"storage:ready:{session.Id}"));
         }
 
@@ -1703,12 +1728,7 @@ internal sealed partial class NativeSmokeRuntime(
             fixture.Record(FormattableString.Invariant($"storage:rebind:{session.Id}"));
         }
 
-        public void Dispose()
-        {
-            lock (fixture.gate)
-                fixture.ownedLeaseHeld = false;
-            fixture.Record("storage:release");
-        }
+        public void Dispose() => fixture.Record("storage:release");
     }
 
     private async Task<ImageLoadNativeResult> LoadSyntheticImageAsync(string stagedPath, CancellationToken cancellationToken)

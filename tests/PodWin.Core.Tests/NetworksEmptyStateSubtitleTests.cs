@@ -15,18 +15,9 @@ public sealed class NetworksEmptyStateSubtitleTests
 
         model.UpdateAvailability();
 
-        // The switch isn't offered here, so the text sends the person to the session controls and promises no switch.
         Assert.Equal(NetworkInventoryState.ExternalSession, model.State);
         Assert.Equal(
-            "Network reads need a running PodWin session. Open the session controls in the title bar to see how to get one.",
-            model.EmptyStateSubtitle);
-        Assert.DoesNotContain("cannot inspect", model.EmptyStateSubtitle,
-            StringComparison.OrdinalIgnoreCase);
-
-        model.IsSwitchOffered = true;
-
-        Assert.Equal(
-            "Network reads need the PodWin session. This connection keeps running when you switch to the PodWin session.",
+            "Network reads need a running PodWin-owned session. In session controls, disconnect, then create or reconnect the PodWin session and check its state.",
             model.EmptyStateSubtitle);
         Assert.DoesNotContain("cannot inspect", model.EmptyStateSubtitle,
             StringComparison.OrdinalIgnoreCase);

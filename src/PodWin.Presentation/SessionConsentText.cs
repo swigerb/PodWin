@@ -59,73 +59,9 @@ public static class SessionConsentText
     public static ConsentContent Observe(IUiStrings strings, RuntimeSession session) => Owned(
         strings, session, "OwnedSessionObserveTitle", "OwnedSessionObserveMessage", "OwnedSessionObserveConfirm");
 
-    /// <summary>One consent for the state check and the connection, like Create &amp; connect.</summary>
-    public static ConsentContent CheckAndConnect(IUiStrings strings, RuntimeSession session) => Owned(
-        strings, session, "SessionLaunchCheckConnectTitle", "SessionLaunchCheckConnectExplanation",
-        "SessionLaunchCheckConnectConfirm");
-
-    /// <summary>
-    /// The one review for Switch to PodWin session. It names the connection that closes, the PodWin session, and the
-    /// settings when a session is created or reopened. Creating and reopening keep the facts of their own consent.
-    /// </summary>
-    public static ConsentContent SwitchToPodWinSession(
-        IUiStrings strings, RuntimeChannel channel, SessionSwitchReview review)
-    {
-        ArgumentNullException.ThrowIfNull(strings);
-        ArgumentNullException.ThrowIfNull(review);
-        List<ConsentField> fields =
-        [
-            new(strings.GetString("SessionSwitchFieldConnection"), review.Connection.Name),
-            new(strings.GetString("SessionSwitchFieldConnectionId"),
-                review.Connection.Id.ToString(CultureInfo.CurrentCulture), Monospace: true),
-            new(strings.GetString("SessionSwitchFieldPodWinSession"), review.PodWinSessionName)
-        ];
-        if (review.PodWinSession is { } held)
-            fields.Add(new(strings.GetString("SessionSwitchFieldPodWinSessionId"),
-                held.Id.ToString(CultureInfo.CurrentCulture), Monospace: true));
-        if (review.Settings is { } settings)
-            fields.AddRange(RequestFields(strings, settings));
-        var body = review.Plan switch
-        {
-            SessionSwitchPlan.Create => strings.GetString(channel switch
-            {
-                RuntimeChannel.Direct => "SessionLaunchCreateConnectExplanation",
-                RuntimeChannel.Store => "SessionLaunchCreateConnectExplanationStore",
-                _ => throw new ArgumentOutOfRangeException(nameof(channel))
-            }),
-            SessionSwitchPlan.Reopen => strings.GetString("SessionLaunchReconnectConnectExplanation"),
-            SessionSwitchPlan.Check => strings.GetString("SessionSwitchCheckExplanation"),
-            SessionSwitchPlan.UseRunning => strings.GetString("SessionSwitchUseRunningExplanation"),
-            _ => throw new ArgumentOutOfRangeException(nameof(review))
-        };
-        return new(
-            strings.GetString("SessionSwitchTitle"),
-            [.. fields],
-            string.Concat(
-                string.Format(CultureInfo.CurrentCulture, strings.GetString("SessionSwitchLead"),
-                    review.Connection.Name),
-                "\n\n",
-                body),
-            strings.GetString("SessionSwitchConfirm"),
-            strings.GetString("OwnedSessionObserveCancel"));
-    }
-
     public static ConsentContent Terminate(IUiStrings strings, RuntimeSession session) => Owned(
         strings, session, "SessionLaunchTerminateTitle", "SessionLaunchTerminateExplanation",
         "SessionLaunchTerminateConfirm", ConsentTone.Caution);
-
-    /// <summary>
-    /// What Load and Run show when the connection can't serve them. The text names the real cause, the primary button is
-    /// the same action as the Images bar and the Pull dialog offer, and Cancel is the default and changes nothing.
-    /// </summary>
-    public static ConsentContent SessionNeeded(IUiStrings strings, string titleKey, SessionSwitchViewModel need)
-    {
-        ArgumentNullException.ThrowIfNull(strings);
-        ArgumentException.ThrowIfNullOrEmpty(titleKey);
-        ArgumentNullException.ThrowIfNull(need);
-        return new(
-            strings.GetString(titleKey), [], need.Reason, need.ActionText, strings.GetString("ShellDialogCancel"));
-    }
 
     public static ConsentContent Exit(IUiStrings strings, RuntimeSession session) =>
         Exit(strings, session, SessionState.Unknown);

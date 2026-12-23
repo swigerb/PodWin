@@ -153,9 +153,9 @@ public sealed class SessionPickerDisconnectLifecycleTests
         Assert.Single(writers);
         Assert.EndsWith(@"Shell\SessionFlyoutPresenter.cs", writers[0], StringComparison.OrdinalIgnoreCase);
         Assert.Matches(
-            @"parts\.Picker\.ItemsSource\s*=\s*items;\s*" +
+            @"parts\.Picker\.ItemsSource\s*=\s*sessionFlow\.ExternalSessions;\s*" +
             @"parts\.Picker\.PlaceholderText\s*=\s*sessionFlow\.SessionPickerPlaceholderText;\s*" +
-            @"parts\.Picker\.SelectedItem\s*=\s*selectedItem\s+is\s+null", select);
+            @"parts\.Picker\.SelectedItem\s*=\s*selectedItem;", select);
         Assert.Equal("{x:Bind sessionFlow.SessionPickerPlaceholderText, Mode=OneWay}",
             (string?)picker.Attribute("PlaceholderText"));
         Assert.Null(picker.Attribute("ItemsSource"));
@@ -259,7 +259,6 @@ public sealed class SessionPickerDisconnectLifecycleTests
         public List<string> Calls { get; } = [];
         public RuntimeSession? Target { get; private set; }
         public SessionState State { get; } = SessionState.Running;
-        public bool HoldsUnfinishedAttempt => false;
 
         public Task<SessionLaunchOutcome> CreateAsync(
             SessionCreationRequest request, SessionCreationRequest? confirmedRequest, CancellationToken token)

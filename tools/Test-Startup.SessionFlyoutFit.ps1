@@ -96,8 +96,8 @@
     $picker = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionPicker' } "$Label SessionPicker inside SessionFlyout"
     # Flyout actions are collapsed (absent from UIA) when inapplicable, so each one is checked only when it is shown in this state.
     $actionIds = 'ConnectButton', 'SwitchSessionButton', 'ObserveOwnedSessionButton', 'DisconnectButton', 'CreateOwnedSessionButton',
-        'ReconnectOwnedSessionButton', 'DiscoverButton', 'TerminateOwnedSessionButton', 'SwitchToPodWinSessionButton',
-        'CheckAgainButton', 'SessionCapabilityText', 'SessionFlyoutGuidance'
+        'ReconnectOwnedSessionButton', 'DiscoverButton', 'TerminateOwnedSessionButton',
+        'SessionCapabilityText', 'SessionFlyoutGuidance'
     $checked = @{ SessionPicker = $picker }
     $actionTimeoutSeconds = $TimeoutSeconds
     try {

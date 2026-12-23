@@ -53,8 +53,6 @@
     <Thickness x:Key="PodWinPagePadding">24,16,24,24</Thickness>
     <Thickness x:Key="PodWinCardPadding">16</Thickness>
     <Thickness x:Key="PodWinCardPaddingCompact">16,8</Thickness>
-    <!-- The 12 DIP that a stacked inventory row reserves (InventoryRow.StackedWidth), so a scroll bar never covers a button. -->
-    <Thickness x:Key="PodWinScrollBarGutter">0,0,12,0</Thickness>
     <Thickness x:Key="PodWinPillContentPadding">10,2</Thickness>
     <Thickness x:Key="PodWinStatePillPadding">8,2</Thickness>
     <CornerRadius x:Key="PodWinStatePillCornerRadius">4</CornerRadius>

@@ -350,7 +350,9 @@ public static partial class ContainerRunCommandBuilder
 
     private static bool IsBindSource(string? value) => IsWindowsAbsolutePath(value, file: false);
 
-    private static bool IsMountTarget(string? value) =>
+    internal static bool IsNamedVolumeName(string? value) => value is not null && namedVolumePattern.IsMatch(value);
+
+    internal static bool IsMountTarget(string? value) =>
         value is { Length: > 0 } && IsWellFormedPath(value) && value.StartsWith('/') &&
         !value.Any(char.IsControl) && (value == "/" || value[1..].Split('/').All(segment =>
             segment.Length > 0 && segment is not ("." or "..") &&

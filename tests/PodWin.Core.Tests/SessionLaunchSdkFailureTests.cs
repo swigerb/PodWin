@@ -12,7 +12,6 @@ public sealed class SessionLaunchSdkFailureTests
     public enum Stage { Capability, CreateOwner, Start, Discovery }
 
     private const string unknownOutcome = "PodWin could not confirm the outcome. The session state is unknown.";
-    private const string heldHint = "PodWin still holds this attempt. Close PodWin, then open it again.";
 
     // The WinRT projection raises COMException for a failed HRESULT, so PodWin has to handle that exact type.
     private static COMException Native(string message, int hresult)
@@ -61,14 +60,11 @@ public sealed class SessionLaunchSdkFailureTests
         var state = await rig.RunAsync();
 
         // Before storage is touched nothing was started, so that refusal is a plain failure. After that PodWin
-        // cannot know what the owner left behind, so it keeps the unknown outcome. It also holds the attempt until it
-        // closes, and the text says so and says what to do.
+        // cannot know what the owner left behind, so it keeps the unknown outcome and its recovery advice.
         var untouched = stage == Stage.Capability;
         Assert.Equal(untouched ? SessionLaunchFlowState.Failed : SessionLaunchFlowState.OutcomeUnknown, state);
-        Assert.Equal(!untouched, rig.Service.HoldsUnfinishedAttempt);
-        Assert.Equal(untouched ? reason : $"{reason} {unknownOutcome} {heldHint}", rig.Flow.StatusText);
-        Assert.Equal(
-            untouched ? null : LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecoveryHeld"),
+        Assert.Equal(untouched ? reason : $"{reason} {unknownOutcome}", rig.Flow.StatusText);
+        Assert.Equal(untouched ? null : LocalizationTests.English.GetString("SessionLaunchOutcomeUnknownRecovery"),
             rig.Flow.RecoveryText);
         Assert.DoesNotContain("0x", rig.Flow.StatusText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("native text", rig.Flow.StatusText, StringComparison.Ordinal);
@@ -88,7 +84,7 @@ public sealed class SessionLaunchSdkFailureTests
 
         var untouched = stage == Stage.Capability;
         Assert.Equal(untouched ? SessionLaunchFlowState.Failed : SessionLaunchFlowState.OutcomeUnknown, state);
-        Assert.Equal(untouched ? LocalizationTests.English.GetString("OwnedSessionUnavailable") : $"{unknownOutcome} {heldHint}",
+        Assert.Equal(untouched ? LocalizationTests.English.GetString("OwnedSessionUnavailable") : unknownOutcome,
             rig.Flow.StatusText);
     }
 
@@ -130,49 +126,6 @@ public sealed class SessionLaunchSdkFailureTests
         var general = await other.Launch.CreateAsync(other.Request, other.Request, default);
         Assert.Equal(SessionLaunchFailureKind.OutcomeUnknown, general.FailureKind);
         Assert.Equal(WslcSdkFailure.None, general.SdkFailure);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ARefusedSessionNameIsAKnownFailureAndPodWinHoldsTheAttemptUntilItCloses(bool reconnect)
-    {
-        const int alreadyExists = unchecked((int)0x800700B7);
-        await using var rig = new Rig(Stage.Start, reconnect, Native(@"native text at C:\secret\owner", alreadyExists));
-
-        var state = await rig.RunAsync();
-
-        // WSLc created nothing, so this is a plain failure with its own text. It is not an unknown result. The start
-        // failed after PodWin took its storage, so PodWin holds the attempt, and the text says to close PodWin.
-        Assert.Equal(SessionLaunchFlowState.Failed, state);
-        Assert.True(rig.Service.HoldsUnfinishedAttempt);
-        Assert.Equal(
-            "The session PodWin SDK refusal 333 is still running, because another program has it open. " +
-            "PodWin still holds this attempt. Close that program, close PodWin, then open PodWin again.",
-            rig.Flow.StatusText);
-        Assert.Null(rig.Flow.RecoveryText);
-        Assert.Equal(SessionSetupHold.NameInUse, rig.Flow.SetupHold);
-        Assert.DoesNotContain("secret", rig.Flow.StatusText, StringComparison.Ordinal);
-        Assert.Equal(1, rig.OwnersCreated);
-
-        await using var coordinated = new Rig(Stage.Start, reconnect, Native("native", alreadyExists));
-        var outcome = reconnect
-            ? await coordinated.Launch.ReconnectAsync(coordinated.Request, coordinated.Request, default)
-            : await coordinated.Launch.CreateAsync(coordinated.Request, coordinated.Request, default);
-        Assert.Equal(SessionLaunchFailureKind.Failed, outcome.FailureKind);
-        Assert.Equal(WslcSdkFailure.SessionNameInUse, outcome.SdkFailure);
-    }
-
-    [Fact]
-    public async Task AnExistingFileBeforeTheStartIsNotATakenNameAndStaysAnUnknownResult()
-    {
-        await using var rig = new Rig(Stage.CreateOwner, false, Native("exists", unchecked((int)0x800700B7)));
-
-        var state = await rig.RunAsync();
-
-        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, state);
-        Assert.Equal($"{unknownOutcome} {heldHint}", rig.Flow.StatusText);
-        Assert.Equal(SessionSetupHold.ResultUnknown, rig.Flow.SetupHold);
     }
 
     private sealed class Rig : IAsyncDisposable

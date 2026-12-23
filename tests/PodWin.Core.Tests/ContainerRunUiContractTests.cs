@@ -26,8 +26,20 @@ public sealed class ContainerRunUiContractTests
             .Root!.Elements("data")
             .ToDictionary(e => (string)e.Attribute("name")!, e => (string)e.Element("value")!);
 
+    private static readonly HashSet<string> interactiveNames = new(StringComparer.Ordinal)
+    {
+        "TextBox", "NumberBox", "ToggleSwitch", "PasswordBox", "ComboBox", "CheckBox", "Button", "ToggleButton",
+        "HyperlinkButton", "Expander"
+    };
+
+    private static bool InTemplate(XElement element) => element.Ancestors().Any(a => a.Name.LocalName == "DataTemplate");
+
+    // The controls of the form itself. The controls of a row live in a data template and are checked on their own.
     private static XElement[] Interactive(XDocument doc) =>
-        [.. doc.Descendants().Where(e => e.Name.LocalName is "TextBox" or "NumberBox" or "ToggleSwitch")];
+        [.. doc.Descendants().Where(e => interactiveNames.Contains(e.Name.LocalName) && !InTemplate(e))];
+
+    private static XElement[] TemplateControls(XDocument doc) =>
+        [.. doc.Descendants().Where(e => interactiveNames.Contains(e.Name.LocalName) && InTemplate(e))];
 
     [Fact]
     public void FormDialogDefaultsToCloseAndBindsReview()
@@ -83,23 +95,31 @@ public sealed class ContainerRunUiContractTests
     }
 
     [Theory]
-    [InlineData("ContainerRunHostPort", "HostPort_ValueChanged", "ViewModel.HostPort = ")]
-    [InlineData("ContainerRunContainerPort", "ContainerPort_ValueChanged", "ViewModel.ContainerPort = ")]
-    public void PortBoxesAreGatedByThePublishToggleAndWriteTheirOwnProperty(string id, string handler, string body)
+    [InlineData("ContainerRunHostPort", "ViewModel.HostPortValue")]
+    [InlineData("ContainerRunContainerPort", "ViewModel.ContainerPortValue")]
+    public void PortBoxesAreGatedByThePublishToggleAndBindTwoWayToTheirOwnValue(string id, string path)
     {
         var box = ById(Dialog(), id);
-        var code = DialogCode();
 
         Assert.Equal("{x:Bind ViewModel.PublishPort, Mode=OneWay}", (string?)box.Attribute("IsEnabled"));
-        Assert.Equal(handler, (string?)box.Attribute("ValueChanged"));
+        Assert.Equal($"{{x:Bind {path}, Mode=TwoWay}}", (string?)box.Attribute("Value"));
+        Assert.Null(box.Attribute("ValueChanged"));
         Assert.Equal("1", (string?)box.Attribute("Minimum"));
         Assert.Equal("65535", (string?)box.Attribute("Maximum"));
-        var start = code.IndexOf("private void " + handler + "(", StringComparison.Ordinal);
-        Assert.True(start >= 0, handler);
-        var end = code.IndexOf(';', start);
-        Assert.Contains(body, code[start..(end + 1)], StringComparison.Ordinal);
-        Assert.Contains("RunPortInput.FromNumberBox(args.NewValue)", code[start..(end + 1)], StringComparison.Ordinal);
-        Assert.DoesNotContain("(int)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("(int)", DialogCode(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryPortBoxTurnsItsNumberIntoAPortOnlyThroughTheOnePortRule()
+    {
+        var model = SourceTree.Read(@"src\PodWin.Presentation\ContainerRunViewModel.cs");
+        var row = SourceTree.Read(@"src\PodWin.Presentation\RunFormRows.cs");
+
+        Assert.Contains("set => HostPort = RunPortInput.FromNumberBox(value);", model, StringComparison.Ordinal);
+        Assert.Contains("set => ContainerPort = RunPortInput.FromNumberBox(value);", model, StringComparison.Ordinal);
+        Assert.Contains("set => HostPort = RunPortInput.FromNumberBox(value);", row, StringComparison.Ordinal);
+        Assert.Contains("set => ContainerPort = RunPortInput.FromNumberBox(value);", row, StringComparison.Ordinal);
+        Assert.DoesNotContain("(int)", row, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -155,7 +175,7 @@ public sealed class ContainerRunUiContractTests
         var doc = Dialog();
         var ports = ById(doc, "ContainerRunHostPort").Parent!;
 
-        Assert.Equal(["ContainerRunHostPortError", "ContainerRunContainerPortError"],
+        Assert.Equal(["ContainerRunHostPortError", "ContainerRunContainerPortError", "ContainerRunPortsNote"],
             ports.ElementsAfterSelf().Select(e => (string?)e.Attribute(automationId)));
         Assert.Contains("(HostPortBox, HostPortError), (ContainerPortBox, ContainerPortError)", DialogCode(),
             StringComparison.Ordinal);
@@ -232,14 +252,34 @@ public sealed class ContainerRunUiContractTests
 
         Assert.Equal(
             ["ContainerRunName", "ContainerRunArguments", "ContainerRunPublish",
-                "ContainerRunHostPort", "ContainerRunContainerPort"],
+                "ContainerRunHostPort", "ContainerRunContainerPort",
+                "ContainerRunGroupMorePorts", "ContainerRunAddPort",
+                "ContainerRunGroupEnvironment", "ContainerRunAddEnvironment",
+                "ContainerRunGroupMounts", "ContainerRunAddFolder", "ContainerRunAddVolume",
+                "ContainerRunGroupAdvanced", "ContainerRunWorkingDirectory", "ContainerRunRestart",
+                "ContainerRunGroupPresets", "ContainerRunPresetStartNew", "ContainerRunPresetPick", "ContainerRunPresetName",
+                "ContainerRunPresetIncludeHidden", "ContainerRunPresetApply", "ContainerRunPresetSave",
+                "ContainerRunPresetRename", "ContainerRunPresetDelete", "ContainerRunPresetPromptCancel",
+                "ContainerRunPresetPromptConfirm"],
             controls.Select(c => (string?)c.Attribute(automationId)));
         foreach (var control in controls)
         {
-            var uid = (string)control.Attribute(xaml + "Uid")!;
-            Assert.True(en.ContainsKey(uid + ".AutomationProperties.Name"), uid);
             Assert.Null(control.Attribute("TabIndex"));
             Assert.NotEqual("False", (string?)control.Attribute("IsTabStop"));
+            var uid = (string?)control.Attribute(xaml + "Uid");
+            // A control is named by its own resource, by the text of its header or content, or by the text that it holds.
+            var named = (uid is not null && (en.ContainsKey(uid + ".AutomationProperties.Name") || en.ContainsKey(uid + ".Header") ||
+                    en.ContainsKey(uid + ".Content"))) ||
+                control.Attribute("Header") is not null || control.Attribute("Content") is not null ||
+                control.Descendants().Any(d => (string?)d.Attribute(xaml + "Uid") is { } textUid && en.ContainsKey(textUid + ".Text"));
+            Assert.True(named, (string?)control.Attribute(automationId));
+        }
+
+        foreach (var id in new[] { "ContainerRunName", "ContainerRunArguments", "ContainerRunPublish",
+                     "ContainerRunHostPort", "ContainerRunContainerPort" })
+        {
+            var uid = (string)ById(doc, id).Attribute(xaml + "Uid")!;
+            Assert.True(en.ContainsKey(uid + ".AutomationProperties.Name"), uid);
         }
     }
 
@@ -252,8 +292,11 @@ public sealed class ContainerRunUiContractTests
         Assert.Equal("True", (string?)arguments.Attribute("AcceptsReturn"));
         Assert.Contains("PodWinMonospaceFont", (string?)arguments.Attribute("FontFamily"), StringComparison.Ordinal);
         Assert.Equal("One argument per line. No shell.", Resources("en-US")["ContainerRunArgumentsHelp.Text"]);
-        Assert.Equal(2, doc.Descendants().Count(e => e.Name.LocalName == "NumberBox"));
-        Assert.Equal(2, doc.Descendants().Count(e => e.Name.LocalName == "TextBox"));
+        Assert.Equal(2, doc.Descendants().Count(e => e.Name.LocalName == "NumberBox" && !InTemplate(e)));
+        Assert.Equal(
+            ["ContainerRunName", "ContainerRunArguments", "ContainerRunWorkingDirectory", "ContainerRunPresetName"],
+            doc.Descendants().Where(e => e.Name.LocalName == "TextBox" && !InTemplate(e))
+                .Select(e => (string?)e.Attribute(automationId)));
         var host = ById(doc, "ContainerRunHostAddress");
         Assert.Equal("TextBlock", host.Name.LocalName);
         Assert.Equal("127.0.0.1", Resources("en-US")["ContainerRunHostAddress.Text"]);
@@ -569,5 +612,255 @@ public sealed class ContainerRunUiContractTests
         Assert.Contains("catch (OperationCanceledException)", handler, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite)", code,
             StringComparison.Ordinal);
+    }
+
+    // ---- the groups and rows of Run 2.0 ------------------------------------------------------------------------------------
+
+    private static string Attribute(XElement element, XName name) => (string?)element.Attribute(name) ?? "";
+
+    [Fact]
+    public void TheGroupsBelowTheFirstPortAreExpandersThatStartClosedAndFollowTheViewModel()
+    {
+        var doc = Dialog();
+        var scroll = Assert.Single(doc.Descendants(), e => e.Name.LocalName == "ScrollViewer");
+        var groups = doc.Descendants().Where(e => e.Name.LocalName == "Expander").ToArray();
+
+        Assert.Equal(
+            ["ContainerRunGroupMorePorts", "ContainerRunGroupEnvironment", "ContainerRunGroupMounts",
+                "ContainerRunGroupAdvanced", "ContainerRunGroupPresets"],
+            groups.Select(group => Attribute(group, automationId)));
+        Assert.Equal(
+            ["MorePorts", "Environment", "Mounts", "Advanced", "Presets"],
+            groups.Select(group => Attribute(group, "Header").Split("ViewModel.")[1].Split(',')[0].Replace("Header", "", StringComparison.Ordinal)));
+        foreach (var group in groups)
+        {
+            var flag = Attribute(group, "IsExpanded");
+            Assert.Matches(@"^\{x:Bind ViewModel\.Is\w+Expanded, Mode=TwoWay\}$", flag);
+            Assert.Contains(group.Ancestors(), ancestor => ancestor == scroll);
+        }
+
+        // They come after the first port, and the form's own fields stay above them.
+        var order = doc.Descendants().ToList();
+        var firstGroup = order.IndexOf(groups[0]);
+        Assert.True(order.IndexOf(ById(doc, "ContainerRunContainerPortError")) < firstGroup);
+        Assert.True(order.IndexOf(ById(doc, "ContainerRunPortsNote")) < firstGroup);
+        Assert.Equal("{x:Bind local:ContainerRunDialog.VisibleWhen(ViewModel.ArePresetsAvailable)}",
+            Attribute(groups[4], "Visibility"));
+    }
+
+    [Fact]
+    public void EveryRowTemplateNamesItsRowTypeAndGivesItsControlsIdsFromTheRowNumber()
+    {
+        var doc = Dialog();
+        var templates = doc.Descendants().Where(e => e.Name.LocalName == "DataTemplate").ToArray();
+
+        Assert.Equal(
+            [("MorePortRowTemplate", "presentation:RunPortRow"), ("EnvironmentRowTemplate", "presentation:RunEnvironmentRow"),
+                ("MountRowTemplate", "presentation:RunMountRow")],
+            templates.Select(template => (Attribute(template, xaml + "Key"), Attribute(template, xaml + "DataType"))));
+        Assert.All(templates, template => Assert.Contains(template.Ancestors(), a => a.Name.LocalName == "ContentDialog.Resources"));
+        var lists = doc.Descendants().Where(e => e.Name.LocalName == "ItemsControl").ToArray();
+        Assert.Equal(["MorePortRows", "EnvironmentRows", "MountRows"], lists.Select(list => Attribute(list, xaml + "Name")));
+        Assert.All(lists, list => Assert.Equal("False", Attribute(list, "IsTabStop")));
+        Assert.Equal(
+            ["{StaticResource MorePortRowTemplate}", "{StaticResource EnvironmentRowTemplate}", "{StaticResource MountRowTemplate}"],
+            lists.Select(list => Attribute(list, "ItemTemplate")));
+
+        foreach (var control in TemplateControls(doc))
+        {
+            Assert.Matches(@"^\{x:Bind local:ContainerRunDialog\.RowId\('[A-Za-z]+', Number\), Mode=OneWay\}$",
+                Attribute(control, automationId));
+            Assert.NotEqual("", Attribute(control, "AutomationProperties.Name"));
+            Assert.Null(control.Attribute(xaml + "Uid"));
+        }
+
+        // Each row is named as a group, so a screen reader says which row a field belongs to.
+        Assert.All(templates, template => Assert.Matches(@"^\{x:Bind Title, Mode=OneWay\}$",
+            Attribute(template.Elements().First(), "AutomationProperties.Name")));
+    }
+
+    [Fact]
+    public void AHiddenValueIsTypedInAPasswordBoxAndNoTextBoxExistsForItWhileItIsHidden()
+    {
+        var doc = Dialog();
+        var template = doc.Descendants().Single(e => Attribute(e, xaml + "Key") == "EnvironmentRowTemplate");
+        var password = Assert.Single(template.Descendants(), e => e.Name.LocalName == "PasswordBox");
+        var text = Assert.Single(template.Descendants(), e =>
+            e.Name.LocalName == "TextBox" && Attribute(e, "Text").StartsWith("{x:Bind Value,", StringComparison.Ordinal));
+
+        Assert.Equal("{x:Bind ShowsPasswordBox, Mode=OneWay}", Attribute(password, xaml + "Load"));
+        Assert.Equal("Hidden", Attribute(password, "PasswordRevealMode"));
+        Assert.Equal("{x:Bind Value, Mode=OneWay}", Attribute(password, "Password"));
+        Assert.Equal("{x:Bind ShowsText, Mode=OneWay}", Attribute(text, xaml + "Load"));
+        Assert.Equal(Attribute(password, automationId), Attribute(text, automationId));
+
+        // The value is bound to these two controls and to nothing else, so no other control can hold or show it.
+        var bound = doc.Descendants().Attributes()
+            .Where(attribute => Regex.IsMatch(attribute.Value, @"\{x:Bind Value[,}]"))
+            .Select(attribute => attribute.Parent!.Name.LocalName + "." + attribute.Name.LocalName)
+            .Order(StringComparer.Ordinal);
+        Assert.Equal(["PasswordBox.Password", "TextBox.Text"], bound);
+        var code = DialogCode();
+        // The typed text reaches the row from the password box in this one handler, and nowhere else in the dialog's code.
+        var handler = Method(code, "private void ValuePassword_Changed(");
+        Assert.Equal(Regex.Count(code, @"\.Value\b"), Regex.Count(handler, @"\.Value\b"));
+        Assert.Contains("row.Value = box.Password;", handler, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARowMessageSitsBesideItsFieldAndTheFieldIsDescribedByItWhenTheRowLoads()
+    {
+        var doc = Dialog();
+        var code = DialogCode();
+
+        foreach (var template in doc.Descendants().Where(e => e.Name.LocalName == "DataTemplate"))
+        {
+            Assert.Equal("Row_Unloaded", Attribute(template.Elements().First(), "Unloaded"));
+            foreach (var message in template.Descendants().Where(e => Attribute(e, automationId).Contains("Error", StringComparison.Ordinal)))
+            {
+                Assert.Equal("{StaticResource PodWinFieldErrorStyle}", Attribute(message, "Style"));
+                Assert.Matches(@"^\{x:Bind \w+Message, Mode=OneWay\}$", Attribute(message, "Text"));
+                Assert.Contains("VisibleWithText(", Attribute(message, "Visibility"), StringComparison.Ordinal);
+            }
+        }
+
+        foreach (var pair in new[]
+                 {
+                     "\"RowHostPortBox\", \"RowHostPortError\", \"RowContainerPortBox\", \"RowContainerPortError\"",
+                     "\"VariableNameBox\", \"VariableNameError\", \"VariableLicenseBox\", \"VariableLicenseError\"",
+                     "\"MountTargetBox\", \"MountTargetError\"", "\"VariableValueError\"", "\"MountSourceError\""
+                 })
+            Assert.Contains(pair, code, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.GetDescribedBy(field)", code, StringComparison.Ordinal);
+        Assert.Contains("rowMessages.RemoveAll(", code, StringComparison.Ordinal);
+        Assert.Contains("fieldMessages.Concat(rowMessages)", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnAddedRowTakesTheFocusAndARemovedRowPassesItOnWithoutLosingTheKeyboard()
+    {
+        var code = DialogCode();
+
+        foreach (var add in new[] { "AddPort", "AddEnvironment", "AddFolder", "AddVolume" })
+            Assert.Contains($"private void {add}_Click(object sender, RoutedEventArgs e) => FocusNewRow(", code, StringComparison.Ordinal);
+        foreach (var remove in new[] { "RemovePort", "RemoveEnvironment", "RemoveMount" })
+            Assert.Contains($"FocusAfterRemoval(", Method(code, $"private void {remove}_Click("), StringComparison.Ordinal);
+        var after = Method(code, "private static void FocusAfterRemoval<T>(");
+        Assert.Contains("addButton.Focus(FocusState.Programmatic);", after, StringComparison.Ordinal);
+        Assert.Contains("RunRowFocus.RowAfterRemoval(", after, StringComparison.Ordinal);
+        Assert.Contains("FocusFirstInput(rows, items[index])", after, StringComparison.Ordinal);
+    }
+
+    // The keyboard goes to a row's first input, found by its name, and never to a Remove button. Which input and which row are
+    // decided in RunRowFocus and tested there. This pins what only the dialog can do: look the control up by that name.
+    [Fact]
+    public void TheFocusLooksTheFirstInputUpByItsNameAndNeverFallsBackToTheFirstControlThatTakesTheFocus()
+    {
+        var code = DialogCode();
+        var first = Method(code, "private static bool FocusFirstInput(");
+
+        Assert.Contains("RunRowFocus.FirstInput(row)", first, StringComparison.Ordinal);
+        Assert.Contains("ContainerFromItem(row)", first, StringComparison.Ordinal);
+        Assert.Contains(".FindName(name)", first, StringComparison.Ordinal);
+        Assert.DoesNotContain("FindFirstFocusableElement(container)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("FindFirstFocusableElement(rows", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARowsRemoveButtonIsTheLastControlOfItsRowInTheTabOrderAndTheFirstInputsHaveTheNamesThatTheFocusUses()
+    {
+        var doc = Dialog();
+        var rows = new (string Template, string Input, string Remove, string? Skip)[]
+        {
+            ("MorePortRowTemplate", RunRowFocus.PortInput, "PortRemove", null),
+            ("EnvironmentRowTemplate", RunRowFocus.EnvironmentInput, "EnvRemove", null),
+            ("MountRowTemplate", RunRowFocus.FolderInput, "MountRemove", "MountVolumeBox"),
+            ("MountRowTemplate", RunRowFocus.VolumeInput, "MountRemove", "MountFolderPanel")
+        };
+
+        foreach (var (key, input, remove, skip) in rows)
+        {
+            var template = doc.Descendants().Single(e => Attribute(e, xaml + "Key") == key);
+            // The controls that this kind of row loads: a folder row has no volume list, and a volume row has no folder panel.
+            var controls = template.Descendants()
+                .Where(e => interactiveNames.Contains(e.Name.LocalName) &&
+                    Attribute(e, xaml + "Name") != skip && !e.Ancestors().Any(a => Attribute(a, xaml + "Name") == skip))
+                .ToList();
+
+            Assert.Contains(template.Descendants(), e => Attribute(e, xaml + "Name") == input);
+            Assert.Equal(input, Attribute(controls.First(), xaml + "Name"));
+            Assert.Contains($"'{remove}'", Attribute(controls.Last(), automationId), StringComparison.Ordinal);
+            Assert.Equal(1, controls.Count(control => Attribute(control, automationId).Contains($"'{remove}'", StringComparison.Ordinal)));
+            Assert.All(controls, control => Assert.Null(control.Attribute("TabIndex")));
+        }
+    }
+
+    [Fact]
+    public void ReviewIsCheckedAgainstTheCurrentPortsAndFoldersBeforeTheFormIsAccepted()
+    {
+        var click = DialogCode().ReplaceLineEndings("\n");
+        var body = click[click.IndexOf("private void Dialog_PrimaryButtonClick(", StringComparison.Ordinal)..];
+
+        var refresh = body.IndexOf("ViewModel.RefreshHostFacts();", StringComparison.Ordinal);
+        var accepted = body.IndexOf("Accepted = ViewModel.IsRunEnabled;", StringComparison.Ordinal);
+        Assert.True(refresh > 0 && accepted > refresh);
+        Assert.Contains("RevealFirstMessage", body[accepted..body.IndexOf("\n    }\n", accepted, StringComparison.Ordinal)], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheRestartPolicyHasFourChoicesAndOnlyNoRestartIsOnWhenTheCommandLineRouteIsUnavailable()
+    {
+        var doc = Dialog();
+        var box = ById(doc, "ContainerRunRestart");
+        var items = box.Elements().Where(e => e.Name.LocalName == "ComboBoxItem").ToArray();
+
+        Assert.Equal("{x:Bind ViewModel.RestartIndex, Mode=TwoWay}", Attribute(box, "SelectedIndex"));
+        Assert.Equal(
+            ["{x:Bind ViewModel.RestartNoLabel}", "{x:Bind ViewModel.RestartOnFailureLabel}", "{x:Bind ViewModel.RestartAlwaysLabel}",
+                "{x:Bind ViewModel.RestartUnlessStoppedLabel}"],
+            items.Select(item => Attribute(item, "Content")));
+        Assert.Equal("", Attribute(items[0], "IsEnabled"));
+        Assert.All(items.Skip(1), item => Assert.Equal("{x:Bind ViewModel.IsRestartAvailable}", Attribute(item, "IsEnabled")));
+        // The form says why the choices are off, and that a policy can't be changed later.
+        Assert.Contains(doc.Descendants(), e => Attribute(e, "Text") == "{x:Bind ViewModel.RestartUnavailableReason}");
+        Assert.Contains(doc.Descendants(), e => Attribute(e, "Text") == "{x:Bind ViewModel.RestartConsequence, Mode=OneWay}");
+        Assert.Equal("{x:Bind ViewModel.Messages.Restart, Mode=OneWay}",
+            Attribute(ById(doc, "ContainerRunRestartError"), "Text"));
+    }
+
+    [Fact]
+    public void TheBrowseButtonExistsOnlyForAFolderAndTheVolumeListOnlyForAVolume()
+    {
+        var doc = Dialog();
+        var template = doc.Descendants().Single(e => Attribute(e, xaml + "Key") == "MountRowTemplate");
+        var panel = template.Descendants().Single(e => Attribute(e, xaml + "Name") == "MountFolderPanel");
+        var volume = template.Descendants().Single(e => Attribute(e, xaml + "Name") == "MountVolumeBox");
+
+        Assert.Equal("{x:Bind IsFolder}", Attribute(panel, xaml + "Load"));
+        Assert.Equal("{x:Bind IsVolume}", Attribute(volume, xaml + "Load"));
+        var browse = Assert.Single(template.Descendants(), e => Attribute(e, automationId).Contains("MountBrowse'", StringComparison.Ordinal));
+        Assert.Contains(browse.Ancestors(), ancestor => ancestor == panel);
+        Assert.Equal("BrowseFolder_Click", Attribute(browse, "Click"));
+        Assert.Equal("{x:Bind ReadOnly, Mode=TwoWay}", Attribute(
+            Assert.Single(template.Descendants(), e => e.Name.LocalName == "CheckBox"), "IsChecked"));
+    }
+
+    [Fact]
+    public void ThePresetQuestionStartsOnCancelAndAPresetResultIsAnnouncedWithoutAnotherLiveRegion()
+    {
+        var doc = Dialog();
+        var prompt = ById(doc, "ContainerRunPresetPrompt");
+        var buttons = prompt.Elements().Where(e => e.Name.LocalName == "Button").ToArray();
+        var code = DialogCode();
+
+        Assert.Equal(["ContainerRunPresetPromptCancel", "ContainerRunPresetPromptConfirm"],
+            buttons.Select(button => Attribute(button, automationId)));
+        Assert.Contains("PresetPromptCancelButton.Focus(FocusState.Programmatic)", code, StringComparison.Ordinal);
+        Assert.Contains("nameof(ContainerRunViewModel.HasPresetPrompt)", code, StringComparison.Ordinal);
+        Assert.Contains("Announce(ViewModel.PresetMessage, \"ContainerRunPresetMessage\");", code, StringComparison.Ordinal);
+        Assert.Contains("RaiseNotificationEvent(", Method(code, "private void Announce("), StringComparison.Ordinal);
+        Assert.Single(doc.Descendants(), e => e.Attribute("AutomationProperties.LiveSetting") is not null);
+        // The save, rename and delete buttons never act without the person choosing; Delete only asks.
+        Assert.Contains("ViewModel.AskToDeletePreset();", code, StringComparison.Ordinal);
     }
 }

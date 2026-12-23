@@ -132,10 +132,10 @@
     <value>インベントリの接続状態</value>
   </data>
   <data name="OwnedSessionNoTarget" xml:space="preserve">
-    <value>PodWin セッションは保持されていません。セッションの状態は不明です。</value>
+    <value>PodWin が所有するセッションは保持されていません。セッションの状態は不明です。</value>
   </data>
   <data name="OwnedSessionStatus" xml:space="preserve">
-    <value>PodWin セッション: {0} (ID {1})、状態: {2}。</value>
+    <value>PodWin が所有するセッション: {0} (ID {1})、状態: {2}。</value>
   </data>
   <data name="OwnedSessionStateUnknown" xml:space="preserve">
     <value>不明</value>
@@ -153,13 +153,13 @@
     <value>{0} (ID {1}) の状態を確認しますか？</value>
   </data>
   <data name="OwnedSessionObserveMessage" xml:space="preserve">
-    <value>PodWin は、この PodWin セッションの状態を確認します。確認時に、このセッションの VM が起動し、システム リソースを消費することがあります。</value>
+    <value>PodWin は、自身が所有するこのセッションの状態を確認します。確認時に、このセッションの VM が起動し、システム リソースを消費することがあります。</value>
   </data>
   <data name="OwnedSessionObserveButton.Content" xml:space="preserve">
     <value>状態の確認</value>
   </data>
   <data name="OwnedSessionObserveButton.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションの状態を確認する</value>
+    <value>PodWin が所有するセッションの状態を確認する</value>
   </data>
   <data name="OwnedSessionObserveButton.AccessKey" xml:space="preserve">
     <value>H</value>
@@ -174,7 +174,7 @@
     <value>セッションを利用できません</value>
   </data>
   <data name="OwnedSessionStateNotice" xml:space="preserve">
-    <value>PodWin セッションの状態</value>
+    <value>PodWin が所有するセッションの状態</value>
   </data>
   <data name="SessionLaunchFlowReady" xml:space="preserve">
     <value>各操作の前に確認を求めます。</value>
@@ -201,7 +201,7 @@
     <value>PodWin は操作結果を確認できませんでした。セッションの状態は不明です。</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
-    <value>PodWin は、セッションが実行中か停止済みかを推測しません。PodWin がセッションを保持している場合は、[状態の確認] を選択して、確認に同意したうえで状態を取得し直してください。それ以外の場合は、[再確認] を選択してください。この確認でセッションが見つからなかった場合にのみ、PodWin は [セッションの作成] を再び表示します。</value>
+    <value>PodWin は、セッションが実行中か停止済みかを推測しません。セッションが保持されている場合は、[状態の確認] を選択して、確認に同意したうえで状態を取得し直してください。それ以外の場合は、PodWin を再起動して [再接続] を選び、保存されたセッションの状態を確認してからやり直してください。</value>
   </data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve">
     <value>WSLc はこのセッションの仮想マシンを利用できる状態にできませんでした。PodWin はセッションの状態を確認できませんでした。もう一度試す前に、Windows の仮想マシン プラットフォームが有効で、保留中の更新または再起動がないことを確認してください。</value>
@@ -212,9 +212,9 @@
   <data name="SessionLaunchBusy" xml:space="preserve">
     <value>別のセッション操作が既に実行中です。</value>
   </data>
-  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>この PC では未検証です。PodWin はここで PodWin セッションを作成できません。何も開始されず、保持もされていません。</value></data>
+  <data name="SessionLaunchNotQualified" xml:space="preserve"><value>この PC では未検証です。PodWin はここで PodWin が所有するセッションを作成できません。何も開始されず、保持もされていません。</value></data>
   <data name="SessionStorageProfileUnavailable" xml:space="preserve">
-    <value>Store 版のセッション データの保存に必要な Windows ユーザー プロファイルのパスを特定できませんでした。今回の起動中、PodWin は PodWin セッションを作成したり、セッションに再接続したりできません。</value>
+    <value>Store 版のセッション データの保存に必要な Windows ユーザー プロファイルのパスを特定できませんでした。今回の起動中、PodWin は Store 版が所有するセッションを作成したり、セッションに再接続したりできません。</value>
   </data>
   <data name="SessionStoragePrivateRootUnavailable" xml:space="preserve">
     <value>既存のパス {0} には、必要なプライベート アクセス ポリシーが適用されていません。[アクセス権の修復] を選択するか、ユーザー ガイドで手動の手順を確認してください。</value>
@@ -319,7 +319,7 @@
     <value>{0} (ID {1}) を終了しますか？</value>
   </data>
   <data name="SessionLaunchTerminateExplanation" xml:space="preserve">
-    <value>この PodWin セッションと、その中で実行中のすべてのコンテナーが停止し、メモリ上のデータが失われます。ディスクは保持されます。既定のセッションや外部セッションなど、他のセッションには影響しません。</value>
+    <value>PodWin が所有するこのセッションと、その中で実行中のすべてのコンテナーが停止し、メモリ上のデータが失われます。ディスクは保持されます。既定のセッションや外部セッションなど、他のセッションには影響しません。</value>
   </data>
   <data name="SessionLaunchTerminateConfirm" xml:space="preserve">
     <value>セッションを終了</value>
@@ -328,7 +328,7 @@
     <value>セッションの作成</value>
   </data>
   <data name="SessionLaunchCreateButton.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションを作成する</value>
+    <value>PodWin が所有するセッションを作成する</value>
   </data>
   <data name="SessionLaunchCreateButton.AccessKey" xml:space="preserve">
     <value>M</value>
@@ -337,7 +337,7 @@
     <value>再接続</value>
   </data>
   <data name="SessionLaunchReconnectButton.AutomationProperties.Name" xml:space="preserve">
-    <value>保存済みの PodWin セッションに再接続する</value>
+    <value>PodWin が所有する保存済みセッションに再接続する</value>
   </data>
   <data name="SessionLaunchReconnectButton.AccessKey" xml:space="preserve">
     <value>F</value>
@@ -346,7 +346,7 @@
     <value>終了</value>
   </data>
   <data name="SessionLaunchTerminateButton.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションを終了する</value>
+    <value>PodWin が所有するセッションを終了する</value>
   </data>
   <data name="SessionLaunchTerminateButton.AccessKey" xml:space="preserve">
     <value>Y</value>
@@ -502,7 +502,7 @@
     <value>コンテナー ログ</value>
   </data>
   <data name="EnvironmentCapabilityActionImagePull" xml:space="preserve">
-    <value>PodWin セッションでのイメージのプル</value>
+    <value>所有セッションでのイメージのプル</value>
   </data>
   <data name="EnvironmentCapabilityActionContainers" xml:space="preserve">
     <value>通常のコンテナー操作</value>
@@ -538,7 +538,7 @@
     <value>この操作は現在の配布チャネルでは提供されていません。</value>
   </data>
   <data name="EnvironmentCapabilityReasonOwner" xml:space="preserve">
-    <value>まず PodWin セッションに接続し、実行中であることを確認してください。</value>
+    <value>まず PodWin が所有するセッションに接続し、実行中であることを確認してください。</value>
   </data>
   <data name="ComposeUnavailableTitle" xml:space="preserve">
     <value>Compose は実行できません</value>
@@ -1012,7 +1012,7 @@
     <value>PodWin のセットアップ</value>
   </data>
   <data name="FirstRunSetupIntro.Text" xml:space="preserve">
-    <value>次の手順を完了して、PodWin セッションを使えるようにします。</value>
+    <value>次の手順を完了して、PodWin が所有するセッションを使えるようにします。</value>
   </data>
   <data name="FirstRunSetupGuide.Content" xml:space="preserve">
     <value>セットアップ ガイドを読む</value>
@@ -1066,7 +1066,7 @@
     <value>PodWin はプライベート セッション用ストレージを確認できませんでした。セッションをもう一度確認してください。</value>
   </data>
   <data name="FirstRunSessionCreate" xml:space="preserve">
-    <value>PodWin は、コンテナー用のプライベート セッションを作成して起動し、接続します。先に名前とサイズを選択します。</value>
+    <value>名前とリソースを選択し、同意する内容を確認してください。</value>
   </data>
   <data name="FirstRunSessionChecking" xml:space="preserve">
     <value>保存された PodWin セッションがあるか確認しています...</value>
@@ -1075,13 +1075,13 @@
     <value>PodWin は、保存された PodWin セッションがあるか確認できませんでした。</value>
   </data>
   <data name="FirstRunSessionRetained" xml:space="preserve">
-    <value>PodWin は前回のセッションを保持しています。もう一度開けます。</value>
+    <value>保存された PodWin セッションを利用できます。</value>
   </data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve">
     <value>空のプライベート セッション フォルダーがあるため、セットアップできません。セッションを作成する前に、このフォルダーを削除してください。</value>
   </data>
   <data name="FirstRunSessionUnusable" xml:space="preserve">
-    <value>PodWin が再利用できないセッション フォルダーが見つかりました。完了しなかったセットアップの後などに起こります。PodWin はこのフォルダーを削除しません。最初からやり直すには、PodWin を閉じて、下に表示されているフォルダーを削除してください。手順は、ユーザー ガイドの「Stored data」セクションにあります。</value>
+    <value>保存されたセッション データには手動での対応が必要です。</value>
   </data>
   <data name="FirstRunSessionWorking" xml:space="preserve">
     <value>承認されたセッション操作を実行しています。</value>
@@ -1090,7 +1090,7 @@
     <value>操作の確認を待っています。</value>
   </data>
   <data name="FirstRunSessionStarted" xml:space="preserve">
-    <value>PodWin がセッションを保持しています。実行中であることを確認してから、接続してください。</value>
+    <value>PodWin セッションが起動しました。続行するには状態を確認してください。</value>
   </data>
   <data name="FirstRunSessionRunning" xml:space="preserve">
     <value>PodWin セッションは実行中です。コンテナーを管理するには接続してください。</value>
@@ -1125,176 +1125,14 @@
   <data name="FirstRunActionReconnect" xml:space="preserve">
     <value>再接続</value>
   </data>
+  <data name="FirstRunActionCheckState" xml:space="preserve">
+    <value>状態の確認</value>
+  </data>
   <data name="FirstRunActionConnect" xml:space="preserve">
     <value>接続</value>
   </data>
   <data name="FirstRunActionGuide" xml:space="preserve">
     <value>ガイドを読む</value>
-  </data>
-  <data name="FirstRunActionCheckAndConnect" xml:space="preserve">
-    <value>確認して接続</value>
-  </data>
-  <data name="FirstRunSessionStep1" xml:space="preserve">
-    <value>手順 1/3: PodWin セッションを起動しています。</value>
-  </data>
-  <data name="FirstRunSessionStep2" xml:space="preserve">
-    <value>手順 2/3: PodWin セッションが実行中であることを確認しています。</value>
-  </data>
-  <data name="FirstRunSessionStep3" xml:space="preserve">
-    <value>手順 3/3: コンテナー、イメージ、ボリュームを読み取っています。</value>
-  </data>
-  <data name="FirstRunSessionVerifyFailed" xml:space="preserve">
-    <value>手順 2/3 に失敗しました。PodWin はセッションが実行中であることを確認できませんでした。PodWin はセッションを保持します。</value>
-  </data>
-  <data name="FirstRunSessionReadFailed" xml:space="preserve">
-    <value>手順 3/3 に失敗しました。PodWin はセッションを読み取れませんでした。セッションは実行中で、PodWin が保持しています。</value>
-  </data>
-  <data name="FirstRunSessionResultUnknown" xml:space="preserve">
-    <value>セッションが作成されたかどうか、PodWin では判断できません。ほかの操作をする前に、もう一度確認してください。</value>
-  </data>
-  <data name="SessionNameInUse" xml:space="preserve">
-    <value>セッション {0} は、ほかのプログラムが開いているため、まだ実行中です。そのプログラムを閉じてから、[再確認] を選択してください。</value>
-  </data>
-  <data name="SessionNameInUseHeld" xml:space="preserve">
-    <value>セッション {0} は、ほかのプログラムが開いているため、まだ実行中です。PodWin もこの試行をまだ保持しています。そのプログラムと PodWin を閉じてから、PodWin をもう一度開いてください。</value>
-  </data>
-  <data name="FirstRunSessionResultUnknownHeld" xml:space="preserve">
-    <value>セッションが作成されたかどうか、PodWin では判断できません。PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
-  </data>
-  <data name="SessionAttemptHeldHint" xml:space="preserve">
-    <value>PodWin はこの試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
-  </data>
-  <data name="SessionLaunchOutcomeUnknownRecoveryHeld" xml:space="preserve">
-    <value>PodWin は、セッションが実行中か停止済みかを推測しません。PodWin がこの試行を保持している間は、[再確認] でも、試行が残したものを確認できません。PodWin をもう一度開くと、PodWin が保持されたものを確認します。</value>
-  </data>
-  <data name="SessionFlyoutGuidanceExternalHeld" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は、その作成の試行をまだ保持しています。PodWin を閉じてから、もう一度開いてください。</value>
-  </data>
-  <data name="SessionCheckDone" xml:space="preserve">
-    <value>再確認しました。</value>
-  </data>
-  <data name="SessionCheckNothingChanged" xml:space="preserve">
-    <value>再確認しました。変更はありません。</value>
-  </data>
-  <data name="SessionCheckCouldNotRead" xml:space="preserve">
-    <value>再確認しましたが、PodWin は必要な情報をすべて読み取れませんでした。</value>
-  </data>
-  <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
-    <value>{0} (ID {1}) を確認して接続しますか？</value>
-  </data>
-  <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve">
-    <value>PodWin は次の順に実行します。
-1. この PodWin セッションが実行中であることを確認します。VM が起動する場合があります。
-2. コンテナー、イメージ、ボリュームの一覧を読み取ります。
-この PC の CPU とメモリを使用します。既定のセッションと外部セッションは使用しません。いずれかの手順に失敗すると、PodWin は処理を中止して失敗を報告します。</value>
-  </data>
-  <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
-    <value>確認して接続</value>
-  </data>
-  <data name="SessionSwitchActionText" xml:space="preserve">
-    <value>PodWin セッションに切り替える</value>
-  </data>
-  <data name="SessionSwitchActionName" xml:space="preserve">
-    <value>PodWin セッションに切り替える</value>
-  </data>
-  <data name="SessionSwitchButton.Content" xml:space="preserve">
-    <value>PodWin セッションに切り替える</value>
-  </data>
-  <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションに切り替える</value>
-  </data>
-  <data name="SessionSwitchOpenControlsText" xml:space="preserve">
-    <value>セッション コントロールを開く</value>
-  </data>
-  <data name="SessionSwitchOpenControlsName" xml:space="preserve">
-    <value>タイトル バーのセッション コントロールを開く</value>
-  </data>
-  <data name="SessionNeedAnotherProgram" xml:space="preserve">
-    <value>接続中のセッションは別のプログラムのものであるため、読み取り専用です。プル、読み込み、実行には PodWin セッションが必要です。</value>
-  </data>
-  <data name="SessionNeedNotConfirmed" xml:space="preserve">
-    <value>PodWin セッションが実行中であることを確認できませんでした。プル、読み込み、実行には、実行中の PodWin セッションが必要です。</value>
-  </data>
-  <data name="SessionNeedWorking" xml:space="preserve">
-    <value>PodWin はセッションを処理しています。処理が終わると、プル、読み込み、実行を再び使用できます。</value>
-  </data>
-  <data name="SessionNeedLoadTitle" xml:space="preserve">
-    <value>読み込みは利用できません</value>
-  </data>
-  <data name="SessionNeedRunTitle" xml:space="preserve">
-    <value>実行は利用できません</value>
-  </data>
-  <data name="SessionSwitchTitle" xml:space="preserve">
-    <value>PodWin セッションに切り替えますか？</value>
-  </data>
-  <data name="SessionSwitchConfirm" xml:space="preserve">
-    <value>切り替える</value>
-  </data>
-  <data name="SessionSwitchLead" xml:space="preserve">
-    <value>PodWin は {0} との接続を閉じて、PodWin セッションに接続します。{0} は、コンテナーを含めてそのまま実行され続けます。PodWin が停止したり変更したりすることはありません。PodWin セッションが実行中になるまで、{0} に接続したままです。</value>
-  </data>
-  <data name="SessionSwitchCheckExplanation" xml:space="preserve">
-    <value>PodWin は PodWin セッションを保持していますが、実行中であることは確認されていません。PodWin は次の順に実行します。
-1. この PodWin セッションが実行中であることを確認します。VM が起動し、CPU とメモリを使用する場合があります。
-2. コンテナー、イメージ、ボリュームの一覧を読み取ります。
-いずれかの手順に失敗すると、PodWin は処理を中止します。接続はそのままです。</value>
-  </data>
-  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
-    <value>PodWin セッションはすでに実行中です。PodWin はコンテナー、イメージ、ボリュームの一覧を読み取ります。WSLc が仮想マシンを起動し、システム リソースを使用する場合があります。コンテナーの作成、起動、停止、削除は行いません。</value>
-  </data>
-  <data name="SessionSwitchFieldConnection" xml:space="preserve">
-    <value>閉じる接続</value>
-  </data>
-  <data name="SessionSwitchFieldConnectionId" xml:space="preserve">
-    <value>接続 ID</value>
-  </data>
-  <data name="SessionSwitchFieldPodWinSession" xml:space="preserve">
-    <value>PodWin セッション</value>
-  </data>
-  <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve">
-    <value>PodWin セッション ID</value>
-  </data>
-  <data name="SessionSwitchFailedTitle" xml:space="preserve">
-    <value>PodWin セッションに切り替えられませんでした</value>
-  </data>
-  <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
-    <value>{0} {1} には接続したままです。</value>
-  </data>
-  <data name="SessionSwitchFailedBeforeNoneMessage" xml:space="preserve">
-    <value>{0} 現在、PodWin はどのセッションにも接続していません。</value>
-  </data>
-  <data name="SessionSwitchFailedBeforeOtherMessage" xml:space="preserve">
-    <value>{0} 現在、PodWin は {1} に接続しています。</value>
-  </data>
-  <data name="SessionSwitchConnectionChanged" xml:space="preserve">
-    <value>PodWin が PodWin セッションを準備している間に接続が変わったため、切り替えは行われませんでした。</value>
-  </data>
-  <data name="SessionSwitchStoppedTitle" xml:space="preserve">
-    <value>切り替えは行われませんでした</value>
-  </data>
-  <data name="SessionSwitchNotOfferedMessage" xml:space="preserve">
-    <value>現在 PodWin セッションへの切り替えはできないため、PodWin は何も変更しませんでした。次の手順は、タイトル バーのセッション コントロールを開いて確認してください。</value>
-  </data>
-  <data name="SessionSwitchChangedMessage" xml:space="preserve">
-    <value>確認している間に接続または PodWin セッションが変わったため、PodWin は何も変更せずに停止しました。現在選べる操作は、タイトル バーのセッション コントロールを開いて確認してください。</value>
-  </data>
-  <data name="SessionSwitchClosedTitle" xml:space="preserve">
-    <value>{0} との接続を閉じました</value>
-  </data>
-  <data name="SessionSwitchClosedMessage" xml:space="preserve">
-    <value>PodWin は {0} との接続を閉じましたが、PodWin セッションに接続できませんでした。{0} は停止しておらず、実行され続けています。{1} [接続] を選択すると、PodWin セッションへの接続をもう一度試せます。</value>
-  </data>
-  <data name="SessionSwitchConnectAction.Content" xml:space="preserve">
-    <value>接続</value>
-  </data>
-  <data name="SessionSwitchConnectAction.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションに接続</value>
-  </data>
-  <data name="SessionPickerPodWinItem" xml:space="preserve">
-    <value>PodWin セッション ({0})</value>
-  </data>
-  <data name="SessionFlyoutGuidanceExternalCheck" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は先にセッションがあるかどうかを確認する必要があります。接続を解除してから、[再確認] を選択してください。</value>
   </data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve">
     <value>コマンド パレット</value>
@@ -1752,12 +1590,6 @@
   <data name="ShellUpdateBusyMessage" xml:space="preserve">
     <value>WSLc を使用するには、先に更新操作を完了するか、キャンセルしてください。</value>
   </data>
-  <data name="ShellBusyTitle" xml:space="preserve">
-    <value>PodWin は処理中です</value>
-  </data>
-  <data name="ShellBusyMessage" xml:space="preserve">
-    <value>別の操作を実行中のため、PodWin は何も変更しませんでした。その操作が終わってからもう一度お試しください。</value>
-  </data>
   <data name="ShellSnapshotStale" xml:space="preserve">
     <value>前回取得したスナップショット: {0:g}。最後の更新に失敗しました。</value>
   </data>
@@ -1801,7 +1633,7 @@
     <value>セッション イベントを監視</value>
   </data>
   <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve">
-    <value>この特定の PodWin セッションのイベントを監視</value>
+    <value>PodWin が所有するこの特定のセッションのイベントを監視</value>
   </data>
   <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve">
     <value>監視を開始</value>
@@ -1810,7 +1642,7 @@
     <value>セッション イベントを監視: {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>監視を開始すると、このダイアログが開いている間、実行中のこの特定の PodWin セッションからの今後のイベントを監視することに同意したことになります。監視を開始する前のイベントは利用できません。</value>
+    <value>監視を開始すると、このダイアログが開いている間、PodWin が所有する実行中のこの特定のセッションからの今後のイベントを監視することに同意したことになります。監視を開始する前のイベントは利用できません。</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>セッション</value>
@@ -1921,16 +1753,16 @@
     <value>{0}. {1}</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。切り替えると、PodWin が作成します。</value>
+    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。接続を解除してから、[セッションの作成] を選択してください。</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。切り替えると、PodWin がもう一度開きます。</value>
+    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。接続を解除してから、[再接続] を選択してください。</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は保持しているセッションを再利用できません。対処方法を表示するには、接続を解除してください。</value>
+    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。PodWin は保持しているセッションを再利用できません。対処方法を表示するには、接続を解除してください。</value>
   </data>
   <data name="SessionFlyoutGuidanceOwned" xml:space="preserve">
-    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin セッションに切り替えてください。この接続はそのまま実行され続けます。</value>
+    <value>ネットワーク機能を使用するには、[状態の確認] で PodWin のセッションが実行中であることを確認してください。イメージのプルには、そのセッションへの接続も必要です。一覧からセッションを選び、[セッションの切り替え] を選択してください。</value>
   </data>
   <data name="ShellDisconnectButton.Content" xml:space="preserve">
     <value>接続解除</value>
@@ -1996,7 +1828,7 @@
     <value>終了中…</value>
   </data>
   <data name="ShellSessionStatusOwnedAttention" xml:space="preserve">
-    <value>{0}。PodWin セッションの確認が必要です。セッション パネルを参照してください。</value>
+    <value>{0}。PodWin が所有するセッションの確認が必要です。セッション パネルを参照してください。</value>
   </data>
   <data name="ShellNotConnectedMessage" xml:space="preserve">
     <value>選択したセッションの情報を取得するには、[接続] を選択してください。接続すると、そのセッションの仮想マシンが起動する場合があります。</value>
@@ -2023,7 +1855,7 @@
     <value>PodWin を今すぐ閉じ、ダウンロード済みの更新プログラムを適用してから、PodWin を再起動します。</value>
   </data>
   <data name="ShellUpdateRestartSummaryOwned" xml:space="preserve">
-    <value>PodWin を閉じ、PodWin セッション '{0}' を終了します。その後、更新プログラムを適用し、PodWin を再起動します。</value>
+    <value>PodWin を閉じ、アプリが所有するセッション '{0}' を終了します。その後、更新プログラムを適用し、PodWin を再起動します。</value>
   </data>
   <data name="DistributionConsentChannelLabel" xml:space="preserve">
     <value>チャネル</value>
@@ -2032,10 +1864,10 @@
     <value>影響</value>
   </data>
   <data name="ShellUpdateRestartNoOwned" xml:space="preserve">
-    <value>PodWin セッションは保持されていません。外部の WSLc セッションは停止しません。</value>
+    <value>PodWin が所有するセッションは保持されていません。外部の WSLc セッションは停止しません。</value>
   </data>
   <data name="ShellUpdateRestartOwned" xml:space="preserve">
-    <value>PodWin の終了前に、PodWin セッション '{0}' (ID {1}) とそのワークロードを終了します。ディスクは保持されます。外部セッションは停止しません。</value>
+    <value>PodWin の終了前に、PodWin が所有するセッション '{0}' (ID {1}) とそのワークロードを終了します。ディスクは保持されます。外部セッションは停止しません。</value>
   </data>
   <data name="ShellUpdateRestartTitle" xml:space="preserve">
     <value>再起動して PodWin {0} を適用しますか？</value>
@@ -2065,7 +1897,7 @@
     <value>接続先セッションのボリュームのインベントリと詳細を確認し、使用されていないボリュームを削除します。</value>
   </data>
   <data name="ShellDescriptionNetworks" xml:space="preserve">
-    <value>PodWin セッションのネットワークを確認します。</value>
+    <value>アプリが所有するセッションのネットワークを確認します。</value>
   </data>
   <data name="ShellDescriptionCompose" xml:space="preserve">
     <value>PodWin の Compose ファイル対応範囲を確認します。</value>
@@ -3071,7 +2903,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <comment>Release notes group title.</comment>
   </data>
   <data name="AboutNotesQualifiedBody.Text" xml:space="preserve">
-    <value>検出が成功すると、PodWinは情報提供用の「テスト済みバージョンより新しい」という通知を、3.1.0より新しいWSLcクライアントの場合、またはPodWinが確認していない26100以降のWindowsビルドの場合に表示します（確認済みのビルドは26100、26200、26300、28000です）。新しいWSLcバージョンや新しいWindowsビルドはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホストとチャネルのゲートが適用されます。PodWinはx64およびARM64のPCで動作します。PodWinは、同意後に正確なPodWin セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。PodWinはPodWin セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。PodWin セッションが実行中であることを確認した後、ネットワーク一覧と検査の読み取りがサポートされます。PodWin セッション、イメージ取得、Agent Sandboxesには、Windows 11ビルド26100以降が必要です。ビルド26100および26200では、PodWin セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300以降では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。PodWinはWSLc SDK 3.1.0でビルドされています。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、WSLcクライアント3.0.3以降が必要です。</value>
+    <value>検出が成功すると、PodWinは情報提供用の「テスト済みバージョンより新しい」という通知を、3.1.0より新しいWSLcクライアントの場合、またはPodWinが確認していない26100以降のWindowsビルドの場合に表示します（確認済みのビルドは26100、26200、26300、28000です）。新しいWSLcバージョンや新しいWindowsビルドはブロックされません。WSLcクライアントまたはランタイムのバージョンがない、形式が正しくない、または3.0.3より古い場合に限り、PodWinは理由を表示して拒否します。ホストとチャネルのゲートが適用されます。PodWinはx64およびARM64のPCで動作します。PodWinは、同意後に正確なPodWin所有セッション内で実行中のコンテナーについて、セッション全体のリソース使用状況のスナップショットをオンデマンドで1回読み取ります。これはライブ統計、自動更新、ストリーミングを行わない単一のスナップショットです。報告されないランタイムメトリックは「報告なし」と表示されます。タイトルバーのセッションステータスフライアウトから、「セッション イベントを監視」を開きます。ダイアログで「監視を開始」を選択するとストリームを開始できます。「監視を開始」より前のイベントは利用できません。ストリームが終了または失敗した場合、またはPodWin所有セッションや所有者が変わった場合、ダイアログは監視を切断済みとし、タイムラインを不完全としてマークします。PodWinはPodWin所有セッションを管理し、イメージを取得し、Agent Sandboxesルートを使用できます。PodWin所有セッションが実行中であることを確認した後、ネットワーク一覧と検査の読み取りがサポートされます。PodWin所有セッション、イメージ取得、Agent Sandboxesには、Windows 11ビルド26100以降が必要です。ビルド26100および26200では、所有セッション、イメージ取得、Agent SandboxesのSDKルートにインストール済みWSLcランタイム3.0.5以降が必要です。ビルド26300以降では、インストール済みランタイム3.0.3以降がこれらのルートで動作します。PodWinはWSLc SDK 3.1.0でビルドされています。通常のコンテナー操作はSDKオーナールートを使用し、すべてのSDKゲートに加えて、WSLcクライアント3.0.3以降の要件を維持します。CLIルートの読み取りとイメージ、ネットワーク、ボリュームの削除には、WSLcクライアント3.0.3以降が必要です。</value>
   </data>
   <data name="AboutNotesUnsupportedHeader.Text" xml:space="preserve">
     <value>WSLcバージョンがない、形式が正しくない、または古い場合</value>
@@ -3220,9 +3052,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="UpdatesCancelDownload.AutomationProperties.Name" xml:space="preserve">
     <value>更新のダウンロードをキャンセル</value>
   </data>
-  <data name="UpdatesStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>更新の状態</value>
-  </data>
   <data name="UpdatesIdle" xml:space="preserve">
     <value>更新は、ユーザーが要求した場合にのみ確認します。GitHub Releases への接続にアカウントやトークンは使用しません。</value>
   </data>
@@ -3323,9 +3152,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerLogsStopLabel.Text" xml:space="preserve">
     <value>停止</value>
   </data>
-  <data name="ContainerLogsStateLabel.AutomationProperties.Name" xml:space="preserve">
-    <value>ログ ストリームの状態</value>
-  </data>
   <data name="ContainerLogsTail.Header" xml:space="preserve">
     <value>末尾の行数</value>
   </data>
@@ -3412,9 +3238,6 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainerLogsPauseAutoScroll.AutomationProperties.Name" xml:space="preserve">
     <value>ログ出力の自動スクロールを一時停止</value>
-  </data>
-  <data name="ContainerLogsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>ログ操作の状態</value>
   </data>
   <data name="ContainerLogsCopy.AutomationProperties.Name" xml:space="preserve">
     <value>表示中のログをコピー</value>
@@ -3516,7 +3339,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>リソース使用状況を読み取る</value>
   </data>
   <data name="ContainerReadResourceUsage.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションのリソース使用状況を読み取る</value>
+    <value>所有セッションのリソース使用状況を読み取る</value>
   </data>
   <data name="ResourceUsageNotRead" xml:space="preserve">
     <value>リソース使用状況はまだ読み取られていません。</value>
@@ -3552,13 +3375,13 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>現在のセッションではリソース使用状況を利用できません。</value>
   </data>
   <data name="ResourceUsageDisconnected" xml:space="preserve">
-    <value>リソース使用状況を読み取る前に、実行中の PodWin セッションに接続してください。</value>
+    <value>リソース使用状況を読み取る前に、実行中の PodWin が所有するセッションに接続してください。</value>
   </data>
   <data name="ResourceUsageExternal" xml:space="preserve">
-    <value>リソース使用状況は、接続中の PodWin セッションでのみ利用できます。外部セッションでは利用できません。</value>
+    <value>リソース使用状況は、接続中の PodWin が所有するセッションでのみ利用できます。外部セッションでは利用できません。</value>
   </data>
   <data name="ResourceUsageOwnerNotRunning" xml:space="preserve">
-    <value>リソース使用状況を読み取るには、PodWin セッションが実行中であることを確認する必要があります。</value>
+    <value>リソース使用状況を読み取るには、PodWin が所有するセッションが実行中であることを確認する必要があります。</value>
   </data>
   <data name="ResourceUsageUnsupported" xml:space="preserve">
     <value>この WSLc クライアントは、検証済みのリソース使用状況の読み取りをサポートしていません。</value>
@@ -3573,7 +3396,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>セッション ID</value>
   </data>
   <data name="ResourceUsageConsentExplanation" xml:space="preserve">
-    <value>PodWin は、この PodWin セッションで実行中のコンテナーから、CPU とメモリの有限スナップショットを 1 つだけ取得します。監視を開始したり、自動的にポーリングしたりすることはありません。</value>
+    <value>PodWin は、この PodWin 所有セッションで実行中のコンテナーから、CPU とメモリの有限スナップショットを 1 つだけ取得します。監視を開始したり、自動的にポーリングしたりすることはありません。</value>
   </data>
   <data name="ResourceUsageConsentConfirm" xml:space="preserve">
     <value>スナップショットを読み取る</value>
@@ -3588,7 +3411,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
     <value>古いスナップショット</value>
   </data>
   <data name="ContainerResourceUsageStale.Message" xml:space="preserve">
-    <value>以前の値は現在の値ではありません。更新するには、この PodWin セッションを対象に新しい確認が必要です。</value>
+    <value>以前の値は現在の値ではありません。更新するには、この所有セッションを対象に新しい確認が必要です。</value>
   </data>
   <data name="ContainerResourceUsageContainerHeader.Text" xml:space="preserve">
     <value>コンテナー</value>
@@ -3963,9 +3786,6 @@ ID: {1}
   <data name="ContainerDetailsLogsTab.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーのログ</value>
   </data>
-  <data name="ContainerDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>inspect の状態</value>
-  </data>
   <data name="ContainerDetailsLoading" xml:space="preserve">
     <value>inspect データを読み取っています。環境変数の値は、表示するまで非表示です。</value>
   </data>
@@ -4047,9 +3867,6 @@ ID: {1}
   <data name="ContainerDetailsCopyAllLabel.Text" xml:space="preserve">
     <value>すべてコピー</value>
   </data>
-  <data name="ContainerDetailsActionStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>クリップボード操作の状態</value>
-  </data>
   <data name="ContainerDetailsJson.AutomationProperties.Name" xml:space="preserve">
     <value>コンテナーの inspect JSON。環境変数の値は既定で伏せられています</value>
   </data>
@@ -4082,9 +3899,6 @@ ID: {1}
   </data>
   <data name="PublishedPortSelectedUrl.AutomationProperties.Name" xml:space="preserve">
     <value>ブラウザーで開く選択済みの URL</value>
-  </data>
-  <data name="PublishedPortStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>公開ポートを開くブラウザーの起動状況</value>
   </data>
   <data name="PublishedPortOpen.AutomationProperties.Name" xml:space="preserve">
     <value>選択した公開ポートをブラウザーで開く</value>
@@ -4278,7 +4092,7 @@ ID: {1}
     <value>ローカル タグ付けを使用できません</value>
   </data>
   <data name="ImageTagUnavailableReason" xml:space="preserve">
-    <value>タグ付けには、現在実行中の PodWin セッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
+    <value>タグ付けには、PodWin が所有する現在実行中のセッションと、検証済みアダプターが必要です。運用環境の WSLc タグ付けルートは検証されていません。</value>
   </data>
   <data name="ImageTagSourceLabel.Text" xml:space="preserve">
     <value>ソース イメージ ID</value>
@@ -4395,9 +4209,6 @@ ID: {1}
   </data>
   <data name="ImageDetailsUsedByTab.AutomationProperties.Name" xml:space="preserve">
     <value>このイメージを使用しているコンテナー</value>
-  </data>
-  <data name="ImageDetailsStatus.AutomationProperties.Name" xml:space="preserve">
-    <value>イメージの詳細の取得状況</value>
   </data>
   <data name="ImageDetailsLoading" xml:space="preserve">
     <value>イメージの詳細を読み取っています...</value>
@@ -4702,7 +4513,7 @@ ID: {1}
     <value>プルするイメージの参照</value>
   </data>
   <data name="ImagePullReference.AutomationProperties.HelpText" xml:space="preserve">
-    <value>次に、対象のイメージと PodWin セッションを確認します。ユーザーが確認するまでダウンロードは開始されません。</value>
+    <value>次に、対象のイメージと PodWin が所有するセッションを確認します。ユーザーが確認するまでダウンロードは開始されません。</value>
   </data>
       <data name="ImagePullDialog.Title" xml:space="preserve">
     <value>イメージをプル</value>
@@ -4715,17 +4526,17 @@ ID: {1}
     <value>キャンセル</value>
   </data>
   <data name="ImagePullSignpost.Text" xml:space="preserve">
-    <value>次に、対象のイメージと PodWin セッションを確認します。ユーザーが確認するまでダウンロードは開始されません。</value>
+    <value>次に、対象のイメージと PodWin が所有するセッションを確認します。ユーザーが確認するまでダウンロードは開始されません。</value>
   </data>
   <data name="ImagePullDialogUnavailable.Title" xml:space="preserve">
     <value>プルは利用できません</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
+  <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
+    <value>プルには、PodWin が所有し、実行中であることを確認済みの環境が必要です。外部セッションに接続しても、そのセッションの所有権を得ることはありません。</value>
+  </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>プルは利用できません</value>
-  </data>
-  <data name="ImagePullDialogValidation.AutomationProperties.Name" xml:space="preserve">
-    <value>イメージの参照に関する問題</value>
   </data>
   <data name="ImagePullDialogInvalidReference" xml:space="preserve">
     <value>URL スキームや認証情報を含めずにリポジトリを入力してください。必要に応じて、タグまたは sha256 ダイジェストを指定できます。</value>
@@ -4743,13 +4554,10 @@ ID: {1}
     <value>イメージのプル中</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>プルには、接続済みで実行中の PodWin セッションが必要です。プルによってセッションが作成または起動されることはありません。</value>
-  </data>
-  <data name="ImagePullPodWinBusy" xml:space="preserve">
-    <value>PodWin は別の操作を実行中です。その操作が終わると、プルを再び使用できます。</value>
+    <value>プルには、PodWin が所有し、実行中であることを確認済みのセッションが必要です。ユーザーの同意を得て [状態の確認] を実行し、セッションが実行中であることを確認するまで、プルは無効です。外部セッションに接続しても、そのセッションの所有権は得られません。プルによってセッションが作成または起動されることはありません。</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
-    <value>プルには、確認済みの PodWin セッションが必要です。</value>
+    <value>プルには、確認済みの PodWin 所有セッションが必要です。</value>
   </data>
   <data name="ImagePullConfirmationTitle" xml:space="preserve">
     <value>このイメージをプルしますか？</value>
@@ -4798,6 +4606,414 @@ ID: {1}
   </data>
   <data name="ImagePullStageComplete" xml:space="preserve">
     <value>レイヤーの処理が完了</value>
+  </data>
+  <data name="ImagePullSourceLabel.Text" xml:space="preserve">
+    <value>取得元</value>
+  </data>
+  <data name="ImagePullSource.AutomationProperties.Name" xml:space="preserve">
+    <value>取得元</value>
+  </data>
+  <data name="ImagePickerSourceStarters" xml:space="preserve">
+    <value>安全なスターター</value>
+  </data>
+  <data name="ImagePickerSourceDirect" xml:space="preserve">
+    <value>参照を入力</value>
+  </data>
+  <data name="ImagePickerFilter.PlaceholderText" xml:space="preserve">
+    <value>スターターを絞り込む…</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>スターターイメージを絞り込む</value>
+  </data>
+  <data name="ImagePickerFilter.AutomationProperties.HelpText" xml:space="preserve">
+    <value>名前、概要、参照に一致します</value>
+  </data>
+  <data name="ImagePickerPills.AutomationProperties.Name" xml:space="preserve">
+    <value>スターターのカテゴリ</value>
+  </data>
+  <data name="ImagePickerList.AutomationProperties.Name" xml:space="preserve">
+    <value>スターターイメージ</value>
+  </data>
+  <data name="ImagePickerListsNoticeTitle.Text" xml:space="preserve">
+    <value>最近のイメージとピン留めしたイメージ</value>
+  </data>
+  <data name="ImagePickerStartNewList.Content" xml:space="preserve">
+    <value>新しいリストを開始</value>
+  </data>
+  <data name="ImagePickerStartNewList.AutomationProperties.Name" xml:space="preserve">
+    <value>新しいリストを開始 (最近のイメージ、ピン留めしたイメージ、許可したレジストリ)</value>
+  </data>
+  <data name="ImagePickerPillAll" xml:space="preserve">
+    <value>すべて</value>
+  </data>
+  <data name="ImagePickerPillPinned" xml:space="preserve">
+    <value>ピン留め</value>
+  </data>
+  <data name="ImagePickerPillRecent" xml:space="preserve">
+    <value>最近</value>
+  </data>
+  <data name="CatalogCategory_MicrosoftDotNet" xml:space="preserve">
+    <value>Microsoft と .NET</value>
+  </data>
+  <data name="CatalogCategory_WebProxies" xml:space="preserve">
+    <value>Web とプロキシ</value>
+  </data>
+  <data name="CatalogCategory_DatabasesCaches" xml:space="preserve">
+    <value>データベースとキャッシュ</value>
+  </data>
+  <data name="CatalogCategory_LanguagesTools" xml:space="preserve">
+    <value>言語とツール</value>
+  </data>
+  <data name="CatalogCategory_SandboxesOs" xml:space="preserve">
+    <value>ベース OS とエージェント サンドボックス</value>
+  </data>
+  <data name="ImagePickerBadgeDockerOfficial" xml:space="preserve">
+    <value>Docker 公式イメージ</value>
+  </data>
+  <data name="ImagePickerBadgeDockerSponsored" xml:space="preserve">
+    <value>Docker がスポンサーするオープンソース</value>
+  </data>
+  <data name="ImagePickerBadgePublisher" xml:space="preserve">
+    <value>発行元: {0}</value>
+  </data>
+  <data name="ImagePickerArchitectures" xml:space="preserve">
+    <value>アーキテクチャ: {0}</value>
+  </data>
+  <data name="ImagePickerArchBoth" xml:space="preserve">
+    <value>x64 と ARM64</value>
+  </data>
+  <data name="ImagePickerArchX64Only" xml:space="preserve">
+    <value>x64 のみ</value>
+  </data>
+  <data name="ImagePickerArchArm64Only" xml:space="preserve">
+    <value>ARM64 のみ</value>
+  </data>
+  <data name="ImagePickerArchNameX64" xml:space="preserve">
+    <value>x64</value>
+  </data>
+  <data name="ImagePickerArchNameArm64" xml:space="preserve">
+    <value>ARM64</value>
+  </data>
+  <data name="ImagePickerArchitectureNotice" xml:space="preserve">
+    <value>このイメージは {0} のみに対応しています。この PC は {1} を使用しているため、イメージが実行できない場合があります。</value>
+  </data>
+  <data name="ImagePickerNoteShell" xml:space="preserve">
+    <value>シェルを起動します。PodWin の実行には端末がないため、コンテナーはすぐに停止します。</value>
+  </data>
+  <data name="ImagePickerNotePullOnly" xml:space="preserve">
+    <value>実行するには、ファイルまたはコードが必要です。</value>
+  </data>
+  <data name="ImagePickerBlocked" xml:space="preserve">
+    <value>組織によってブロックされています</value>
+  </data>
+  <data name="ImagePickerBlockedReason" xml:space="preserve">
+    <value>組織が {0} からのイメージをブロックしています。別のイメージを選んでください。</value>
+  </data>
+  <data name="ImagePickerLiveBlockedReason" xml:space="preserve">
+    <value>組織が {0} からのイメージをブロックしています。[取得元] で別の項目を選んでください。</value>
+  </data>
+  <data name="ImagePickerPulledOn" xml:space="preserve">
+    <value>プル日時: {0}</value>
+  </data>
+  <data name="ImagePickerPinnedReference" xml:space="preserve">
+    <value>ピン留めしたイメージ</value>
+  </data>
+  <data name="ImagePickerPinName" xml:space="preserve">
+    <value>{0} をピン留めする</value>
+  </data>
+  <data name="ImagePickerUnpinName" xml:space="preserve">
+    <value>{0} のピン留めを外す</value>
+  </data>
+  <data name="ImagePickerPinFull" xml:space="preserve">
+    <value>ピン留めできるのは 50 件までです。別のイメージをピン留めするには、どれかのピン留めを外してください。</value>
+  </data>
+  <data name="ImagePickerPinNotSaved" xml:space="preserve">
+    <value>新しいリストを開始するまで、PodWin は何も保存しません。</value>
+  </data>
+  <data name="ImagePickerRowPinned" xml:space="preserve">
+    <value>ピン留め済み</value>
+  </data>
+  <data name="ImagePickerRowChosen" xml:space="preserve">
+    <value>選択済み</value>
+  </data>
+  <data name="ImagePickerEmptyFilter" xml:space="preserve">
+    <value>フィルターに一致するイメージはありません。フィルターを変更するか、クリアしてください。</value>
+  </data>
+  <data name="ImagePickerResultCount" xml:space="preserve">
+    <value>表示中のイメージ: {0}</value>
+  </data>
+  <data name="ImagePickerCatalogUnavailable" xml:space="preserve">
+    <value>PodWin はスターターイメージの一覧を読み取れません。引き続き、[取得元] で [参照を入力] を選んで参照を入力できます。</value>
+  </data>
+  <data name="ImagePickerListsUnreadable" xml:space="preserve">
+    <value>PodWin は最近のイメージとピン留めしたイメージを読み取れませんでした。このダイアログをもう一度開くか新しいリストを開始するまで、何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
+  </data>
+  <data name="ImagePickerListsDamaged" xml:space="preserve">
+    <value>ファイルが破損しているため、PodWin は最近のイメージとピン留めしたイメージを読み取れません。ファイルはそのままにし、新しいリストを開始するまで何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
+  </data>
+  <data name="ImagePickerListsNewerVersion" xml:space="preserve">
+    <value>新しいバージョンの PodWin が最近のイメージとピン留めしたイメージを保存しました。このバージョンはファイルをそのままにし、新しいリストを開始するまで何も保存しません。新しいリストでは、許可したレジストリも解除されます。</value>
+  </data>
+  <data name="ImagePickerListsSaveFailed" xml:space="preserve">
+    <value>PodWin は、最近のイメージ、ピン留めしたイメージ、許可したレジストリを保存できませんでした。PodWin を閉じるまでは保持されます。</value>
+  </data>
+  <data name="ImagePickerListsStartFailed" xml:space="preserve">
+    <value>PodWin は新しいリストを開始できませんでした。もう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerListsStarted" xml:space="preserve">
+    <value>新しいリストを開始しました。</value>
+  </data>
+  <data name="ImagePickerChosenLine" xml:space="preserve">
+    <value>プルするイメージ: {0}</value>
+  </data>
+  <data name="ImagePickerReasonChoose" xml:space="preserve">
+    <value>続行するには、イメージを選択してください。</value>
+  </data>
+  <data name="ImagePickerReasonEnter" xml:space="preserve">
+    <value>続行するには、イメージの参照を入力してください。</value>
+  </data>
+  <data name="ImagePickerSourceMcr" xml:space="preserve">
+    <value>Microsoft Artifact Registry</value>
+  </data>
+  <data name="ImagePickerSourceDockerHub" xml:space="preserve">
+    <value>Docker Hub</value>
+  </data>
+  <data name="ImagePickerSourceQuay" xml:space="preserve">
+    <value>Quay.io</value>
+  </data>
+  <data name="ImagePickerLiveIntroSearch" xml:space="preserve">
+    <value>{0} のリポジトリを名前で検索します。PodWin は、操作したときにだけ {0} に接続します。</value>
+  </data>
+  <data name="ImagePickerLiveIntroLookUp" xml:space="preserve">
+    <value>{0} は、アプリを検索する機能を公開していません。nginx や bitnami/redis のように、リポジトリの正確な名前を入力して [照会] を選んでください。PodWin は、操作したときにだけ {0} に接続します。</value>
+  </data>
+  <data name="ImagePickerQuerySearchName" xml:space="preserve">
+    <value>検索テキスト</value>
+  </data>
+  <data name="ImagePickerQueryLookUpName" xml:space="preserve">
+    <value>リポジトリ名</value>
+  </data>
+  <data name="ImagePickerQuerySearchPlaceholder" xml:space="preserve">
+    <value>リポジトリを検索…</value>
+  </data>
+  <data name="ImagePickerQueryLookUpPlaceholder" xml:space="preserve">
+    <value>nginx または bitnami/redis</value>
+  </data>
+  <data name="ImagePickerActionSearch" xml:space="preserve">
+    <value>検索</value>
+  </data>
+  <data name="ImagePickerActionLookUp" xml:space="preserve">
+    <value>照会</value>
+  </data>
+  <data name="ImagePickerAllowedStatus" xml:space="preserve">
+    <value>PodWin が {0} に接続することを許可しています。</value>
+  </data>
+  <data name="ImagePickerAllowedForNow" xml:space="preserve">
+    <value>このダイアログを閉じるまで、PodWin は {0} に接続できます。この選択は保存できません。</value>
+  </data>
+  <data name="ImagePickerTakeBackText" xml:space="preserve">
+    <value>取り消す</value>
+  </data>
+  <data name="ImagePickerTakeBackName" xml:space="preserve">
+    <value>{0} への接続許可を取り消す</value>
+  </data>
+  <data name="ImagePickerTakenBack" xml:space="preserve">
+    <value>PodWin は、{0} に接続する前に、もう一度確認します。</value>
+  </data>
+  <data name="ImagePickerTakeBackNotSaved" xml:space="preserve">
+    <value>PodWin はこれを保存できませんでした。PodWin を閉じるまでは、もう一度確認します。保存するには、もう一度 [取り消す] を選んでください。</value>
+  </data>
+  <data name="ImagePickerAllowedNotSaved" xml:space="preserve">
+    <value>PodWin を閉じるまで、PodWin は {0} に接続できます。この選択は保存できなかったため、次回、もう一度確認します。</value>
+  </data>
+  <data name="ImagePickerFirstUseTitle" xml:space="preserve">
+    <value>{0} に接続しますか?</value>
+  </data>
+  <data name="ImagePickerFirstUseMcr" xml:space="preserve">
+    <value>PodWin は Microsoft Artifact Registry (mcr.microsoft.com) の公開リストを読み取り、この PC 上で検索します。そのため、検索テキストやタグのフィルターはレジストリに送信されません。送信されるのは、リポジトリを開いたときのリポジトリ名と、タグを照会したときのタグ名です。ほかの Web サイトと同様に、レジストリはこの PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseDockerHub" xml:space="preserve">
+    <value>Docker Hub (hub.docker.com) は、照会したリポジトリの正確な名前と、タグを照会したときのタグ名を受け取ります。匿名プルの上限を表示するため、PodWin は auth.docker.io と registry-1.docker.io にも接続します。これらが受け取るのは固定のテスト名だけで、入力したテキストは受け取りません。auth.docker.io は PodWin に匿名のトークンを発行し、PodWin はそれを registry-1.docker.io にだけ渡します。ほかの Web サイトと同様に、どちらもこの PC の IP アドレスを受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseQuay" xml:space="preserve">
+    <value>Quay.io (quay.io) は、検索したテキスト、開いたリポジトリの名前、入力したタグのフィルターまたはタグ名を受け取ります。ほかの Web サイトと同様に、この PC の IP アドレスも受け取ります。PodWin はアカウントや識別子を送信しません。</value>
+  </data>
+  <data name="ImagePickerFirstUseNotSaved" xml:space="preserve">
+    <value>PodWin はリスト ファイルを使用できないため、選択を保存できません。次回、もう一度確認します。</value>
+  </data>
+  <data name="ImagePickerAllowSearch" xml:space="preserve">
+    <value>許可して検索</value>
+  </data>
+  <data name="ImagePickerAllowLookUp" xml:space="preserve">
+    <value>許可して照会</value>
+  </data>
+  <data name="ImagePickerNotNow.Content" xml:space="preserve">
+    <value>今はしない</value>
+  </data>
+  <data name="ImagePickerLiveCancel.Content" xml:space="preserve">
+    <value>検索をキャンセル</value>
+  </data>
+  <data name="ImagePickerWorkingSearch" xml:space="preserve">
+    <value>{0} を検索しています…</value>
+  </data>
+  <data name="ImagePickerWorkingTags" xml:space="preserve">
+    <value>{0} からタグを読み取っています…</value>
+  </data>
+  <data name="ImagePickerWorkingMore" xml:space="preserve">
+    <value>{0} からさらに読み取っています…</value>
+  </data>
+  <data name="ImagePickerWorkingTag" xml:space="preserve">
+    <value>{0} でタグを照会しています…</value>
+  </data>
+  <data name="ImagePickerLookupCanceled" xml:space="preserve">
+    <value>キャンセルしました。PodWin は {0} の応答を待つのをやめました。</value>
+  </data>
+  <data name="ImagePickerRepositoriesFound" xml:space="preserve">
+    <value>見つかったリポジトリ: {0}</value>
+  </data>
+  <data name="ImagePickerTagsFound" xml:space="preserve">
+    <value>表示中のタグ: {0}</value>
+  </data>
+  <data name="ImagePickerMoreAvailable" xml:space="preserve">
+    <value>ほかにもあります。</value>
+  </data>
+  <data name="ImagePickerNoRepositories" xml:space="preserve">
+    <value>この検索に一致するリポジトリはありません。別のキーワードをお試しください。</value>
+  </data>
+  <data name="ImagePickerNoTags" xml:space="preserve">
+    <value>一致するタグはありません。フィルターを変更するか、正確な名前でタグを照会してください。</value>
+  </data>
+  <data name="ImagePickerTagFound" xml:space="preserve">
+    <value>タグ {0} が見つかりました。</value>
+  </data>
+  <data name="ImagePickerAllowanceLeft" xml:space="preserve">
+    <value>Docker Hub によると、お使いの IP アドレスの匿名プルの残りは {0} / {1} です。同じネットワークの他の利用者と共有されます。</value>
+  </data>
+  <data name="ImagePickerAllowanceLeftIn" xml:space="preserve">
+    <value>Docker Hub によると、お使いの IP アドレスの匿名プルの残りは、{2}あたり {0} / {1} です。同じネットワークの他の利用者と共有されます。</value>
+  </data>
+  <data name="ImagePickerWindowHour" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="ImagePickerWindowHours" xml:space="preserve">
+    <value>{0} 時間</value>
+  </data>
+  <data name="ImagePickerWindowMinute" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="ImagePickerWindowMinutes" xml:space="preserve">
+    <value>{0} 分</value>
+  </data>
+  <data name="ImagePickerAllowanceUnknown" xml:space="preserve">
+    <value>匿名プルの残り: 報告なし</value>
+  </data>
+  <data name="ImagePickerEnterSearch" xml:space="preserve">
+    <value>検索するテキストを入力してください。</value>
+  </data>
+  <data name="ImagePickerEnterRepository" xml:space="preserve">
+    <value>リポジトリの名前を入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidSearch" xml:space="preserve">
+    <value>100 文字以内で入力してください。制御文字は使えません。</value>
+  </data>
+  <data name="ImagePickerInvalidRepository" xml:space="preserve">
+    <value>nginx や bitnami/redis のように、リポジトリ名を小文字で入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidTag" xml:space="preserve">
+    <value>latest や 1.0 のように、タグ名を入力してください。</value>
+  </data>
+  <data name="ImagePickerInvalidFilter" xml:space="preserve">
+    <value>128 文字以内で入力してください。制御文字は使えません。</value>
+  </data>
+  <data name="ImagePickerNotAllowed" xml:space="preserve">
+    <value>PodWin が {0} に接続することを許可していません。[{1}] を選ぶと、PodWin が確認します。</value>
+  </data>
+  <data name="ImagePickerFailOffline" xml:space="preserve">
+    <value>PodWin は {0} に接続できませんでした。ネットワーク接続を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailTimedOut" xml:space="preserve">
+    <value>{0} が時間内に応答しませんでした。しばらくしてからもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailRateLimited" xml:space="preserve">
+    <value>{0} がリクエストを制限しています。しばらくしてからもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailRateLimitedAt" xml:space="preserve">
+    <value>{0} がリクエストを制限しています。{1} 以降にもう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailNotFoundRepository" xml:space="preserve">
+    <value>{0} に、その名前のリポジトリはありません。名前を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailNotFoundTag" xml:space="preserve">
+    <value>このリポジトリに、その名前のタグはありません。名前を確認して、もう一度お試しください。</value>
+  </data>
+  <data name="ImagePickerFailRefused" xml:space="preserve">
+    <value>{0} がリクエストを拒否しました。しばらくしてからもう一度お試しいただくか、[取得元] で [{1}] を選んでください。</value>
+  </data>
+  <data name="ImagePickerFailRedirected" xml:space="preserve">
+    <value>{0} が PodWin を別のアドレスに転送しました。PodWin はリダイレクトに従いません。しばらくしてからもう一度お試しいただくか、[取得元] で [{1}] を選んでください。</value>
+  </data>
+  <data name="ImagePickerFailUnexpected" xml:space="preserve">
+    <value>{0} が、PodWin で使用できない応答を返しました。しばらくしてからもう一度お試しいただくか、[取得元] で [{1}] を選んでください。</value>
+  </data>
+  <data name="ImagePickerTagsHeading" xml:space="preserve">
+    <value>{0} のタグ</value>
+  </data>
+  <data name="ImagePickerLiveBack.Content" xml:space="preserve">
+    <value>結果に戻る</value>
+  </data>
+  <data name="ImagePickerTagFilter.PlaceholderText" xml:space="preserve">
+    <value>タグを絞り込む…</value>
+  </data>
+  <data name="ImagePickerTagFilter.AutomationProperties.Name" xml:space="preserve">
+    <value>タグを絞り込む</value>
+  </data>
+  <data name="ImagePickerApplyFilter.Content" xml:space="preserve">
+    <value>フィルターを適用</value>
+  </data>
+  <data name="ImagePickerExactTag.PlaceholderText" xml:space="preserve">
+    <value>正確なタグ名…</value>
+  </data>
+  <data name="ImagePickerExactTag.AutomationProperties.Name" xml:space="preserve">
+    <value>正確なタグ名</value>
+  </data>
+  <data name="ImagePickerLookUpTag.Content" xml:space="preserve">
+    <value>タグを照会</value>
+  </data>
+  <data name="ImagePickerShowMore.Content" xml:space="preserve">
+    <value>さらに表示</value>
+  </data>
+  <data name="ImagePickerTagsEnd" xml:space="preserve">
+    <value>一覧はここで終わりです。ほかのタグを使うには、正確な名前で照会してください。</value>
+  </data>
+  <data name="ImagePickerRepositoryList.AutomationProperties.Name" xml:space="preserve">
+    <value>見つかったリポジトリ</value>
+  </data>
+  <data name="ImagePickerTagList.AutomationProperties.Name" xml:space="preserve">
+    <value>タグ</value>
+  </data>
+  <data name="ImagePickerNotReported" xml:space="preserve">
+    <value>報告なし</value>
+  </data>
+  <data name="ImagePickerArchNeither" xml:space="preserve">
+    <value>x64 または ARM64 の Linux ビルドなし</value>
+  </data>
+  <data name="ImagePickerTagSize" xml:space="preserve">
+    <value>圧縮サイズ: {0}</value>
+  </data>
+  <data name="ImagePickerTagUpdated" xml:space="preserve">
+    <value>更新日: {0}</value>
+  </data>
+  <data name="ImagePickerArchitectureNoticeNone" xml:space="preserve">
+    <value>このイメージには、この PC のアーキテクチャである {0} 用の Linux ビルドがないため、実行できない場合があります。</value>
+  </data>
+  <data name="ImagePickerNoticeShort" xml:space="preserve">
+    <value>{0} のみ対応です。この PC は {1} のため、実行できない場合があります。</value>
+  </data>
+  <data name="ImagePickerNoticeShortNone" xml:space="preserve">
+    <value>{0} 用の Linux ビルドがないため、実行できない場合があります。</value>
+  </data>
+  <data name="ImagePullConfirmationDigest" xml:space="preserve">
+    <value>このタグを照会したとき、レジストリは {0} を報告しました。タグは変更されることがあり、PodWin は、このダイジェストではなくタグを取得します。</value>
   </data>
   <data name="PublishedPortLaunching" xml:space="preserve">
     <value>ブラウザーの起動を要求しています...</value>
@@ -4849,7 +5065,7 @@ ID: {1}
     <value>ネットワークを読み取る</value>
   </data>
   <data name="NetworksRead.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションのネットワークを読み取る</value>
+    <value>所有セッションのネットワークを読み取る</value>
   </data>
   <data name="NetworksRead.AccessKey" xml:space="preserve">
     <value>R</value>
@@ -4903,7 +5119,7 @@ ID: {1}
     <value>操作</value>
   </data>
   <data name="NetworksList.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションで確認されたネットワークと接続済みのエンドポイント</value>
+    <value>所有セッションで確認されたネットワークと接続済みのエンドポイント</value>
   </data>
   <data name="NetworksEndpointsHelp" xml:space="preserve">
     <value>今回の読み取りで確認できたエンドポイントの数です。検出されなかった接続先や参照については不明です。</value>
@@ -5009,7 +5225,7 @@ ID: {1}
     <value>ネットワークを削除できませんでした</value>
   </data>
   <data name="NetworksOwnerRequired" xml:space="preserve">
-    <value>ネットワークを読み取るには、実行中の PodWin セッションに接続してください。</value>
+    <value>ネットワークを読み取るには、実行中の所有セッションに接続してください。</value>
   </data>
   <data name="NetworksConfirming" xml:space="preserve">
     <value>対象のセッションを読み取るための確認を待っています。ネットワークはまだ読み取っていません。</value>
@@ -5021,7 +5237,7 @@ ID: {1}
     <value>ネットワークの読み取りがキャンセルされました。現在のネットワーク インベントリは取得できていません。</value>
   </data>
   <data name="NetworksReadFailed" xml:space="preserve">
-    <value>ネットワークの読み取りに失敗したか、読み取りを利用できません。現在のネットワーク インベントリは取得できていません。再試行する前に、PodWin セッションの状態とランタイムの機能を確認してください。</value>
+    <value>ネットワークの読み取りに失敗したか、読み取りを利用できません。現在のネットワーク インベントリは取得できていません。再試行する前に、所有セッションの状態とランタイムの機能を確認してください。</value>
   </data>
   <data name="NetworksEmpty" xml:space="preserve">
     <value>{0} ではネットワークが確認されませんでした。順番に読み取った結果であり、同一時点のスナップショットではありません。</value>
@@ -5030,10 +5246,10 @@ ID: {1}
     <value>{0} でネットワークが確認されました。参照をすべて取得できたかどうかは不明です。</value>
   </data>
   <data name="NetworksConfirmTitle" xml:space="preserve">
-    <value>PodWin セッションのネットワークを読み取りますか？</value>
+    <value>所有セッションのネットワークを読み取りますか？</value>
   </data>
   <data name="NetworksConfirmExplanation" xml:space="preserve">
-    <value>PodWin は、指定された PodWin セッションのネットワークを読み取り、詳細を確認します。読み取りによって VM が起動する場合があります。PodWin は、PodWin セッションが実行中であることを事前に確認する必要があります。セッションの起動、引き継ぎ、既定のセッションの選択は行いません。</value>
+    <value>PodWin は、指定された PodWin 所有セッションのネットワークを読み取り、詳細を確認します。読み取りによって VM が起動する場合があります。PodWin は、所有セッションが実行中であることを事前に確認する必要があります。セッションの起動、引き継ぎ、既定のセッションの選択は行いません。</value>
   </data>
   <data name="ConsentFieldSession" xml:space="preserve">
     <value>セッション</value>
@@ -5165,7 +5381,7 @@ ID: {1}
     <value>PodWin を閉じています</value>
   </data>
   <data name="ShutdownClosingMessage" xml:space="preserve">
-    <value>現在のセッション処理とクリーンアップが完了すると、PodWin が閉じます。PodWin セッションがある場合は、必ず解放してから閉じます。</value>
+    <value>現在のセッション処理とクリーンアップが完了すると、PodWin が閉じます。所有セッションがある場合は、必ず解放してから閉じます。</value>
   </data>
   <data name="OwnedSessionExitFailedTitle" xml:space="preserve">
     <value>終了処理が完了していません</value>
@@ -5213,7 +5429,7 @@ ID: {1}
     <value>リポジトリを入力してください。必要に応じてタグまたは sha256 ダイジェストを指定できます。URL スキームや認証情報は含めないでください。参照を確認してから、もう一度お試しください。</value>
   </data>
   <data name="OperationFailedPullRefused" xml:space="preserve">
-    <value>イメージのプルが拒否されました。公開イメージの特定のタグを指定し、対象の PodWin セッションが実行中であることと、ランタイムを利用できることを確認してから、もう一度お試しください。</value>
+    <value>イメージのプルが拒否されました。公開イメージの特定のタグを指定し、対象の PodWin 所有環境が実行中であることと、ランタイムを利用できることを確認してから、もう一度お試しください。</value>
   </data>
   <data name="OperationFailedImagePull" xml:space="preserve">
     <value>イメージをプルできませんでした。リポジトリとタグ、レジストリへのアクセス、ネットワーク接続、ディスクの空き領域を確認してください。PodWin はプライベート レジストリへのサインインにはまだ対応していません。一部のレイヤーが残っている可能性があるため、再試行する前にインベントリを更新してください。</value>
@@ -5261,7 +5477,7 @@ ID: {1}
     <value>新しいエージェント サンドボックスごとの累積出力上限です。</value>
   </data>
   <data name="AgentSandboxSettingsDefaultsNote.Text" xml:space="preserve">
-    <value>既定値は、新しいエージェント サンドボックスにのみ適用されます。実行中のサンドボックスや PodWin セッションの割り当ては変わりません。</value>
+    <value>既定値は、新しいエージェント サンドボックスにのみ適用されます。実行中のサンドボックスや PodWin 所有セッションの割り当ては変わりません。</value>
   </data>
   <data name="AgentSandboxSettingsOutputBudget.AutomationProperties.Name" xml:space="preserve">
     <value>サンドボックスの出力上限 (MiB): 新しいエージェント サンドボックスの既定値</value>
@@ -5387,19 +5603,13 @@ ID: {1}
     <value>WSLc セッションに接続</value>
   </data>
   <data name="NetworksEmptySubtitleNotConnected" xml:space="preserve">
-    <value>ネットワークの読み取りには、実行中の PodWin セッションが必要です。</value>
+    <value>ネットワークの読み取りには、実行中の所有セッションが必要です。</value>
   </data>
   <data name="NetworksEmptyTitleExternalSession" xml:space="preserve">
-    <value>PodWin セッションが必要です</value>
+    <value>所有セッションが必要です</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
-    <value>ネットワークの読み取りには PodWin セッションが必要です。PodWin セッションに切り替えても、この接続はそのまま実行され続けます。</value>
-  </data>
-  <data name="NetworksEmptySubtitleExternalSessionControls" xml:space="preserve">
-    <value>ネットワークの読み取りには、実行中の PodWin セッションが必要です。タイトル バーのセッション コントロールを開いて、その用意の仕方を確認してください。</value>
-  </data>
-  <data name="NetworksEmptySubtitleSwitching" xml:space="preserve">
-    <value>PodWin は自身のセッションに切り替えています。切り替えが終わると、ネットワークの読み取りを再び使用できます。</value>
+    <value>ネットワークの読み取りには、実行中の PodWin 所有セッションが必要です。セッション コントロールで接続を解除し、PodWin セッションを作成するか再接続して、状態を確認してください。</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>ネットワークはまだ読み取られていません</value>
@@ -5414,7 +5624,7 @@ ID: {1}
     <value>続行するには、読み取りを承認してください。</value>
   </data>
   <data name="NetworksEmptySubtitleReading" xml:space="preserve">
-    <value>PodWin セッションのネットワークの詳細を確認しています。</value>
+    <value>所有セッションのネットワークの詳細を確認しています。</value>
   </data>
   <data name="NetworksEmptyTitleCanceled" xml:space="preserve">
     <value>ネットワークの読み取りが完了していません</value>
@@ -5465,7 +5675,10 @@ ID: {1}
   <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>イメージをプル…</value></data>
   <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>プルしています…</value></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve">
-    <value>イメージを PodWin セッションにプルする</value>
+    <value>イメージを PodWin 所有セッションにプルする</value>
+  </data>
+  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve">
+    <value>実行中の PodWin 所有セッションが必要です</value>
   </data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve">
     <value>MCP オン</value>
@@ -5484,6 +5697,15 @@ ID: {1}
   </data>
   <data name="NetworksOpenSessionControlsActionText" xml:space="preserve">
     <value>セッション コントロールを開く</value>
+  </data>
+  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve">
+    <value>セッション コントロールを開く</value>
+  </data>
+  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve">
+    <value>タイトル バーのセッション コントロールを開く</value>
+  </data>
+  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve">
+    <value>タイトル バーのセッション コントロールを開く</value>
   </data>
   <data name="CommandPaletteShortcutComma" xml:space="preserve">
     <value>Ctrl+,</value>
@@ -5630,7 +5852,7 @@ ID: {1}
     <value>再検出する前に接続を解除してください。</value>
   </data>
   <data name="EnvironmentNoExternalSessionsConnected" xml:space="preserve">
-    <value>外部 WSLc セッションが見つかりませんでした。PodWin セッションは上に表示されています。</value>
+    <value>外部 WSLc セッションが見つかりませんでした。PodWin が管理するセッションは上に表示されています。</value>
   </data>
   <data name="AgentSandboxKillStoppingLabel.Text" xml:space="preserve">
     <value>停止中…</value>
@@ -5775,16 +5997,16 @@ ID: {1}
     <value>R</value>
   </data>
   <data name="NetworksReadActionName" xml:space="preserve">
-    <value>PodWin セッションのネットワークを読み取る</value>
+    <value>所有セッションのネットワークを読み取る</value>
   </data>
   <data name="NetworksRefresh.AutomationProperties.Name" xml:space="preserve">
-    <value>PodWin セッションのネットワークを更新</value>
+    <value>所有セッションのネットワークを更新</value>
   </data>
   <data name="NetworksRefresh.Content" xml:space="preserve">
     <value>更新</value>
   </data>
   <data name="NetworksRefreshActionName" xml:space="preserve">
-    <value>PodWin セッションのネットワークを更新</value>
+    <value>所有セッションのネットワークを更新</value>
   </data>
   <data name="NetworksRefreshActionText" xml:space="preserve">
     <value>更新</value>
@@ -6187,6 +6409,8 @@ ID: {1}
   <data name="ContainerRunOutcomeRefusedMessage" xml:space="preserve"><value>何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedOwnerBusyMessage" xml:space="preserve"><value>別の PodWin の操作が実行中です。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedStalePlanMessage" xml:space="preserve"><value>確認後に設定またはセッションが変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
+  <data name="ContainerRunOutcomeRefusedMountMessage" xml:space="preserve"><value>共有しているフォルダーが確認後に変更されました。何も変更されませんでした。もう一度確認してください。</value></data>
+  <data name="ContainerRunOutcomeRefusedPortMessage" xml:space="preserve"><value>公開しているポートが空いていません。別のプログラムが使っているか、Windows が予約しています。何も変更されませんでした。もう一度確認してください。</value></data>
   <data name="ContainerRunOutcomeRefusedSessionUnavailableMessage" xml:space="preserve"><value>選択したターゲットで PodWin セッションが実行されていません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedCapabilityUnavailableMessage" xml:space="preserve"><value>この PC またはビルドでは実行できません。何も変更されませんでした。</value></data>
   <data name="ContainerRunOutcomeRefusedUnclassifiedMessage" xml:space="preserve"><value>PodWin がイメージを確認できませんでした。何も変更されませんでした。</value></data>
@@ -6198,6 +6422,7 @@ ID: {1}
   <data name="ContainerRunOutcomeCreateFailedMessage" xml:space="preserve"><value>PodWin はコンテナーを作成できませんでした。</value></data>
   <data name="ContainerRunOutcomeCreateNameConflictMessage" xml:space="preserve"><value>コンテナー名は既に使用されています。何も作成されませんでした。</value></data>
   <data name="ContainerRunOutcomeCreatePortConflictMessage" xml:space="preserve"><value>要求されたホスト ポートは既に使用されています。何も作成されませんでした。</value></data>
+  <data name="ContainerRunOutcomeCreatePrivateFileMessage" xml:space="preserve"><value>PodWin は環境変数の値用の非公開ファイルを作成できませんでした。何も作成されませんでした。</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedTitle" xml:space="preserve"><value>コンテナーは作成されましたが開始できませんでした</value></data>
   <data name="ContainerRunOutcomeCreatedStartFailedMessage" xml:space="preserve"><value>コンテナーは作成された状態で残されています。</value></data>
   <data name="ContainerRunOutcomeRunningTitle" xml:space="preserve"><value>コンテナーを実行中</value></data>
@@ -6218,7 +6443,7 @@ ID: {1}
   <data name="ContainerRunErrorImageReferenceInvalid" xml:space="preserve"><value>このイメージ名は有効ではありません。</value></data>
   <data name="ContainerRunErrorSessionInvalid" xml:space="preserve"><value>既存のセッションを選択してください。</value></data>
   <data name="ContainerRunErrorFieldNotSupported" xml:space="preserve"><value>この設定は、このバージョンの PodWin では使用できません。</value></data>
-  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>公開できるポートは 1 つだけです。</value></data>
+  <data name="ContainerRunErrorPortsTooMany" xml:space="preserve"><value>公開できるポートは 10 個までです。</value></data>
   <data name="ContainerRunErrorPortMappingRequired" xml:space="preserve"><value>ホスト ポートとコンテナー ポートの両方を入力してください。</value></data>
   <data name="ContainerRunErrorPortMappingInvalid" xml:space="preserve"><value>1 から 65535 までの有効なポート番号を使用してください。</value></data>
   <data name="ContainerRunErrorPortHostAddressNotLoopback" xml:space="preserve"><value>ポートを公開できるのは 127.0.0.1 のみです。</value></data>
@@ -6228,7 +6453,127 @@ ID: {1}
   <data name="ContainerRunErrorPortProtocolNotSupported" xml:space="preserve"><value>サポートされているのは TCP ポートのみです。</value></data>
   <data name="ContainerRunErrorCapabilityUnavailable" xml:space="preserve"><value>この PC では、現在の WSLc セットアップでコンテナーを実行できません。</value></data>
   <data name="ContainerRunErrorClientVersionUnreviewed" xml:space="preserve"><value>PodWin は、この WSLc バージョンでは確認されていません。</value></data>
+  <data name="ContainerRunErrorPortHostPortDuplicate" xml:space="preserve"><value>このホスト ポートは別のポートで既に使われています。別のポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortHostPortInUse" xml:space="preserve"><value>この PC の別のプログラムがこのポートを使っています。別のホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorPortHostPortReserved" xml:space="preserve"><value>Windows は PodWin によるポート {0} の使用を許可していません。このポートは予約されているか、別のプログラムが占有しています。別のホスト ポートを入力してください。</value></data>
+  <data name="ContainerRunErrorWorkingDirectoryInvalid" xml:space="preserve"><value>/app のような Linux の絶対パスを入力してください。</value></data>
+  <data name="ContainerRunErrorEnvironmentTooMany" xml:space="preserve"><value>環境変数の値は 50 個まで設定できます。</value></data>
+  <data name="ContainerRunErrorEnvironmentNameRequired" xml:space="preserve"><value>名前を入力するか、この値を削除してください。</value></data>
+  <data name="ContainerRunErrorEnvironmentNameInvalid" xml:space="preserve"><value>使用できるのは、文字、数字、アンダースコア (_) のみです。名前を数字で始めることはできません。</value></data>
+  <data name="ContainerRunErrorEnvironmentNameDuplicate" xml:space="preserve"><value>この名前は別の値で既に使われています。別の名前を入力してください。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueInvalid" xml:space="preserve"><value>この値は送信できません。null 文字が含まれているか、32768 文字を超えています。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueRequired" xml:space="preserve"><value>{0} の値を入力してください。</value></data>
+  <data name="ContainerRunErrorEnvironmentLicenseNotAccepted" xml:space="preserve"><value>続行するには、{0} のライセンスに同意してください。</value></data>
+  <data name="ContainerRunErrorMountsTooMany" xml:space="preserve"><value>追加できるフォルダーとボリュームは 10 個までです。</value></data>
+  <data name="ContainerRunErrorMountSourceRequired" xml:space="preserve"><value>フォルダーまたはボリュームを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderInvalid" xml:space="preserve"><value>C:\Projects\app のような、ローカル ドライブ上のフォルダーの完全なパスを使用してください。</value></data>
+  <data name="ContainerRunErrorMountFolderNotLocal" xml:space="preserve"><value>ネットワーク パスとデバイス パスは共有できません。ローカル ドライブ上のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderDriveRoot" xml:space="preserve"><value>フォルダーを選んでください。ドライブ全体は選択できません。</value></data>
+  <data name="ContainerRunErrorMountFolderProtected" xml:space="preserve"><value>このフォルダーは Windows の一部であるか、PodWin 自身のデータを含んでいるため、共有できません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>このパスはリンク (シンボリック リンクまたはジャンクション) を経由しています。代わりに実際のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>このフォルダーは存在しません。既存のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin はこのフォルダーを読み取れません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderRealPathUnknown" xml:space="preserve"><value>PodWin はこのフォルダーの実際の場所を確認できません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>このボリュームは現在の一覧にありません。ボリュームを更新してから、もう一度選んでください。</value></data>
+  <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>/data のような Linux の絶対パスを入力してください。/ だけは使用できません。</value></data>
+  <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>このパスは別のマウントで既に使われています。別のパスを入力してください。</value></data>
+  <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>再起動ポリシーには WSLc 3.1.0 以降が必要です。WSLc を更新するか、[再起動しない] を選んでください。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>再起動ポリシーを使うと値はファイルで送信されるため、値に改行を含めることはできません。改行を削除するか、[再起動しない] を選んでください。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>値に Ctrl+Z 文字 (U+001A) を含めることはできません。WSLc はこれを値の終わりとして読み取り、残りを無視することがあります。削除してください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
+  <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>その他のポート</value></data>
+  <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>環境変数の値</value></data>
+  <data name="ContainerRunGroupMounts" xml:space="preserve"><value>フォルダーとボリューム</value></data>
+  <data name="ContainerRunGroupAdvanced" xml:space="preserve"><value>詳細設定</value></data>
+  <data name="ContainerRunGroupPresets" xml:space="preserve"><value>プリセット</value></data>
+  <data name="ContainerRunGroupHeaderCount" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="ContainerRunGroupHeaderAttention" xml:space="preserve"><value>{0} (要確認)</value></data>
+  <data name="ContainerRunMorePortsNeedPublish" xml:space="preserve"><value>先に [この PC のみに 1 つのポートを公開する] をオンにしてください。そのあと、ポートを追加できます。</value></data>
+  <data name="ContainerRunPortsUnknown" xml:space="preserve"><value>この PC が使っているポートを PodWin が読み取れなかったため、このポートが空いているかどうかは判断できません。</value></data>
+  <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>ボリュームの一覧が最新ではないため、今はボリュームを選べません。ボリュームの画面を開いて、一覧を更新してください。</value></data>
+  <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>再起動ポリシーには、PodWin とインストール済みのランタイムの両方で WSLc 3.1.0 以降が必要です。</value></data>
+  <data name="ContainerRunRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。変更するには、コンテナーを作り直してください。</value></data>
+  <data name="ContainerRunRestartNoteNo" xml:space="preserve"><value>PodWin はこのコンテナーを自動的には再起動しません。再起動ポリシーは、コンテナーの作成後に追加できません。</value></data>
+  <data name="ContainerRunMountReadsFolder" xml:space="preserve"><value>コンテナーはこのフォルダーを読み取れます。</value></data>
+  <data name="ContainerRunMountChangesFolder" xml:space="preserve"><value>コンテナーはこのフォルダー内のファイルを読み取り、変更し、削除できます。</value></data>
+  <data name="ContainerRunBrowseFailed" xml:space="preserve"><value>PodWin がフォルダーの選択ダイアログを開けませんでした。代わりにフォルダーのパスを入力してください。</value></data>
+  <data name="ContainerRunRestartLabelNo" xml:space="preserve"><value>再起動しない</value></data>
+  <data name="ContainerRunRestartLabelOnFailure" xml:space="preserve"><value>失敗時</value></data>
+  <data name="ContainerRunRestartLabelAlways" xml:space="preserve"><value>常に</value></data>
+  <data name="ContainerRunRestartLabelUnlessStopped" xml:space="preserve"><value>停止した場合を除く</value></data>
+  <data name="ContainerRunRowLabelPort" xml:space="preserve"><value>追加のポート {0}</value></data>
+  <data name="ContainerRunRowLabelEnvironment" xml:space="preserve"><value>環境変数の値 {0}</value></data>
+  <data name="ContainerRunRowLabelMount" xml:space="preserve"><value>フォルダーまたはボリューム {0}</value></data>
+  <data name="ContainerRunRowMessage" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="ContainerRunRowHostAddressName" xml:space="preserve"><value>127.0.0.1、ホスト アドレス (この PC に固定)</value></data>
+  <data name="ContainerRunRowHostPortHeader" xml:space="preserve"><value>ホスト ポート</value></data>
+  <data name="ContainerRunRowContainerPortHeader" xml:space="preserve"><value>コンテナー ポート</value></data>
+  <data name="ContainerRunRowHostPortName" xml:space="preserve"><value>追加のポート {0}、この PC 上のホスト ポート</value></data>
+  <data name="ContainerRunRowContainerPortName" xml:space="preserve"><value>追加のポート {0}、コンテナー ポート (TCP)</value></data>
+  <data name="ContainerRunRowPortRemoveName" xml:space="preserve"><value>追加のポート {0} を削除</value></data>
+  <data name="ContainerRunRowEnvironmentNameHeader" xml:space="preserve"><value>名前</value></data>
+  <data name="ContainerRunRowEnvironmentValueHeader" xml:space="preserve"><value>値</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenText" xml:space="preserve"><value>この値を非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRevealText" xml:space="preserve"><value>この値を表示または非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentNameName" xml:space="preserve"><value>環境変数の値 {0}、名前</value></data>
+  <data name="ContainerRunRowEnvironmentValueName" xml:space="preserve"><value>環境変数の値 {0}、値</value></data>
+  <data name="ContainerRunRowEnvironmentHiddenName" xml:space="preserve"><value>環境変数の値 {0}、この値を非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRevealName" xml:space="preserve"><value>環境変数の値 {0}、この値を表示または非表示にする</value></data>
+  <data name="ContainerRunRowEnvironmentRemoveName" xml:space="preserve"><value>環境変数の値 {0} を削除</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseText" xml:space="preserve"><value>ライセンスに同意します: {0}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseName" xml:space="preserve"><value>環境変数の値 {0}、ライセンスに同意する: {1}</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLink" xml:space="preserve"><value>ライセンスを読む</value></data>
+  <data name="ContainerRunRowEnvironmentLicenseLinkName" xml:space="preserve"><value>ライセンスを読む: {0}</value></data>
+  <data name="ContainerRunRowValueRequired" xml:space="preserve"><value>必須</value></data>
+  <data name="ContainerRunRowMountFolderHeader" xml:space="preserve"><value>Windows のフォルダー</value></data>
+  <data name="ContainerRunRowMountVolumeHeader" xml:space="preserve"><value>ボリューム</value></data>
+  <data name="ContainerRunRowMountTargetHeader" xml:space="preserve"><value>コンテナー内のパス</value></data>
+  <data name="ContainerRunRowMountReadOnlyText" xml:space="preserve"><value>読み取り専用</value></data>
+  <data name="ContainerRunRowMountBrowseText" xml:space="preserve"><value>参照…</value></data>
+  <data name="ContainerRunRowMountFolderName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、Windows のフォルダー</value></data>
+  <data name="ContainerRunRowMountVolumeName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、ボリューム</value></data>
+  <data name="ContainerRunRowMountTargetName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、コンテナー内のパス</value></data>
+  <data name="ContainerRunRowMountAccessName" xml:space="preserve"><value>フォルダーまたはボリューム {0}、読み取り専用</value></data>
+  <data name="ContainerRunRowMountRemoveName" xml:space="preserve"><value>フォルダーまたはボリューム {0} を削除</value></data>
+  <data name="ContainerRunRowMountBrowseName" xml:space="preserve"><value>参照: フォルダーまたはボリューム {0} の Windows のフォルダー</value></data>
+  <data name="ContainerRunApplyArgumentLineBreak" xml:space="preserve"><value>このプリセットには改行を含む引数があり、フォームには表示できません。何も変更されていません。</value></data>
+  <data name="ContainerRunApplyTooMany" xml:space="preserve"><value>このプリセットのポート、値、フォルダーの数がフォームの上限を超えています。何も変更されていません。</value></data>
+  <data name="ContainerRunPresetSaved" xml:space="preserve"><value>プリセット「{0}」を保存しました。</value></data>
+  <data name="ContainerRunPresetReplaced" xml:space="preserve"><value>プリセット「{0}」を置き換えました。</value></data>
+  <data name="ContainerRunPresetRenamed" xml:space="preserve"><value>プリセットの名前を「{0}」に変更しました。</value></data>
+  <data name="ContainerRunPresetDeleted" xml:space="preserve"><value>プリセット「{0}」を削除しました。</value></data>
+  <data name="ContainerRunPresetApplied" xml:space="preserve"><value>プリセット「{0}」でフォームに入力しました。何も実行されていません。</value></data>
+  <data name="ContainerRunPresetNameInvalid" xml:space="preserve"><value>1 ～ 64 文字で、制御文字を含まないプリセット名を入力してください。</value></data>
+  <data name="ContainerRunPresetNameTaken" xml:space="preserve"><value>この名前のプリセットは既にあります。</value></data>
+  <data name="ContainerRunPresetLimitReached" xml:space="preserve"><value>プリセットは 50 個まで保存できます。先に 1 つ削除してください。</value></data>
+  <data name="ContainerRunPresetNotFound" xml:space="preserve"><value>このプリセットは存在しません。</value></data>
+  <data name="ContainerRunPresetUnavailable" xml:space="preserve"><value>新しい一覧を開始するまで、PodWin はプリセットのファイルを変更できません。</value></data>
+  <data name="ContainerRunPresetTooLarge" xml:space="preserve"><value>このプリセットは大きすぎて保存できないか、保存できない文字を含んでいます。</value></data>
+  <data name="ContainerRunPresetFailed" xml:space="preserve"><value>PodWin がプリセットを保存できませんでした。もう一度お試しください。</value></data>
+  <data name="ContainerRunPresetStartedNew" xml:space="preserve"><value>新しい一覧を開始しました。PodWin は以前のファイルをその隣に保管しています。</value></data>
+  <data name="ContainerRunPresetNoticeInvalid" xml:space="preserve"><value>プリセットのファイルが破損しているため、PodWin は使用も変更もできません。ファイルはそのまま保管されます。プリセットを保存するには、新しい一覧を開始してください。</value></data>
+  <data name="ContainerRunPresetNoticeNewer" xml:space="preserve"><value>プリセットのファイルは新しいバージョンの PodWin によって保存されたため、このバージョンでは使用も変更もできません。ファイルはそのまま保管されます。プリセットを保存するには、新しい一覧を開始してください。</value></data>
+  <data name="ContainerRunPresetNoticeUnreadable" xml:space="preserve"><value>今は PodWin がプリセットのファイルを読み取れません。ファイルはそのまま保管されます。フォームを閉じて、後でもう一度開いてください。</value></data>
+  <data name="ContainerRunPresetPromptReplace" xml:space="preserve"><value>プリセット「{0}」を、現在のフォームの内容で置き換えますか?</value></data>
+  <data name="ContainerRunPresetPromptDelete" xml:space="preserve"><value>プリセット「{0}」を削除しますか? この操作は元に戻せません。</value></data>
+  <data name="ContainerRunPresetPromptReplaceButton" xml:space="preserve"><value>置き換える</value></data>
+  <data name="ContainerRunPresetPromptDeleteButton" xml:space="preserve"><value>削除</value></data>
+  <data name="ContainerRunFieldPorts" xml:space="preserve"><value>公開ポート</value></data>
+  <data name="ContainerRunFieldWorkingDirectory" xml:space="preserve"><value>作業ディレクトリ</value></data>
+  <data name="ContainerRunFieldEnvironment" xml:space="preserve"><value>環境変数の値</value></data>
+  <data name="ContainerRunFieldMounts" xml:space="preserve"><value>フォルダーとボリューム</value></data>
+  <data name="ContainerRunFieldRestart" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunReviewEnvironmentHidden" xml:space="preserve"><value>{0}: 非表示</value></data>
+  <data name="ContainerRunReviewEnvironmentVisible" xml:space="preserve"><value>{0}={1}</value></data>
+  <data name="ContainerRunReviewEnvironmentLicense" xml:space="preserve"><value>{0}: ライセンス {1} に同意済み</value></data>
+  <data name="ContainerRunReviewMountFolder" xml:space="preserve"><value>{0} → {1} ({2})</value></data>
+  <data name="ContainerRunReviewMountVolume" xml:space="preserve"><value>ボリューム「{0}」→ {1} ({2})</value></data>
+  <data name="ContainerRunAccessReadOnly" xml:space="preserve"><value>読み取り専用</value></data>
+  <data name="ContainerRunAccessReadWrite" xml:space="preserve"><value>読み取りと書き込み</value></data>
+  <data name="ContainerRunReviewWarnFolderRead" xml:space="preserve"><value>読み取り専用で共有する Windows のフォルダーを、コンテナーは読み取れます。</value></data>
+  <data name="ContainerRunReviewWarnFolderWrite" xml:space="preserve"><value>読み取りと書き込みで共有する Windows のフォルダー内のファイルを、コンテナーは読み取り、変更し、削除できます。</value></data>
+  <data name="ContainerRunReviewRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。</value></data>
+  <data name="ContainerRunReviewCliRoute" xml:space="preserve"><value>再起動ポリシーはコマンド ラインでしか使えないため、PodWin はこのコンテナーを WSLc のコマンド ラインで作成します。そのコマンドの実行中は、この PC 上の他のプログラムが引数とフォルダーのパスを見られます。環境変数の値は、PodWin があとで削除するプライベートなファイルで渡されます。</value></data>
   <data name="ContainerRunDialog.Title" xml:space="preserve"><value>イメージを実行</value></data>
   <data name="ContainerRunDialog.PrimaryButtonText" xml:space="preserve"><value>確認</value></data>
   <data name="ContainerRunDialog.CloseButtonText" xml:space="preserve"><value>キャンセル</value></data>
@@ -6250,6 +6595,32 @@ ID: {1}
   <data name="ContainerRunHostPort.AutomationProperties.Name" xml:space="preserve"><value>この PC のホスト ポート</value></data>
   <data name="ContainerRunContainerPort.Header" xml:space="preserve"><value>コンテナー ポート</value></data>
   <data name="ContainerRunContainerPort.AutomationProperties.Name" xml:space="preserve"><value>コンテナー ポート (TCP)</value></data>
+  <data name="ContainerRunAddPort.Content" xml:space="preserve"><value>ポートを追加</value></data>
+  <data name="ContainerRunAddEnvironment.Content" xml:space="preserve"><value>値を追加</value></data>
+  <data name="ContainerRunAddFolder.Content" xml:space="preserve"><value>フォルダーを追加…</value></data>
+  <data name="ContainerRunAddVolume.Content" xml:space="preserve"><value>ボリュームを追加</value></data>
+  <data name="ContainerRunEnvironmentHelp.Text" xml:space="preserve"><value>非表示の値はマスクされます。PodWin は、それらを確認画面に表示せず、お客様が求めない限りプリセットに保存せず、ログにも書き込みません。</value></data>
+  <data name="ContainerRunMountsHelp.Text" xml:space="preserve"><value>共有したフォルダーやボリュームは、コンテナーから見えます。Windows のフォルダーは、最初は読み取り専用です。</value></data>
+  <data name="ContainerRunWorkingDirectory.Header" xml:space="preserve"><value>作業ディレクトリ</value></data>
+  <data name="ContainerRunWorkingDirectory.PlaceholderText" xml:space="preserve"><value>/app</value></data>
+  <data name="ContainerRunWorkingDirectory.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内の作業ディレクトリ</value></data>
+  <data name="ContainerRunWorkingDirectoryHelp.Text" xml:space="preserve"><value>/app のような Linux の絶対パス。空のままにすると、イメージ自身の作業ディレクトリが使われます。</value></data>
+  <data name="ContainerRunRestart.Header" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunRestart.AutomationProperties.Name" xml:space="preserve"><value>再起動ポリシー</value></data>
+  <data name="ContainerRunPresetsHelp.Text" xml:space="preserve"><value>プリセットには、このフォームの内容が保存されます。プリセットを適用するとフォームに入力されるだけで、何も実行されません。</value></data>
+  <data name="ContainerRunPresetPick.Header" xml:space="preserve"><value>保存済みのプリセット</value></data>
+  <data name="ContainerRunPresetPick.PlaceholderText" xml:space="preserve"><value>プリセットを選んでください</value></data>
+  <data name="ContainerRunPresetPick.AutomationProperties.Name" xml:space="preserve"><value>保存済みのプリセット</value></data>
+  <data name="ContainerRunPresetName.Header" xml:space="preserve"><value>プリセット名</value></data>
+  <data name="ContainerRunPresetName.AutomationProperties.Name" xml:space="preserve"><value>プリセット名</value></data>
+  <data name="ContainerRunPresetIncludeHidden.Content" xml:space="preserve"><value>非表示の値も保存する</value></data>
+  <data name="ContainerRunPresetIncludeHiddenWarning.Text" xml:space="preserve"><value>非表示の値は、プリセットには含まれません。保存すると、暗号化されていないファイルにプレーン テキストとして書き込まれます。</value></data>
+  <data name="ContainerRunPresetApply.Text" xml:space="preserve"><value>適用</value></data>
+  <data name="ContainerRunPresetSave.Text" xml:space="preserve"><value>保存</value></data>
+  <data name="ContainerRunPresetRename.Text" xml:space="preserve"><value>名前の変更</value></data>
+  <data name="ContainerRunPresetDelete.Text" xml:space="preserve"><value>削除…</value></data>
+  <data name="ContainerRunPresetStartNew.Content" xml:space="preserve"><value>新しい一覧を開始</value></data>
+  <data name="ContainerRunPresetPromptCancel.Content" xml:space="preserve"><value>キャンセル</value></data>
   <data name="ImageRunAction.Text" xml:space="preserve"><value>実行…</value></data>
   <data name="ImageRunAction.AutomationProperties.Name" xml:space="preserve"><value>イメージをコンテナーとして実行</value></data>
   <data name="ContainerRunResultOpenInBrowser" xml:space="preserve"><value>ブラウザーで開く</value></data>

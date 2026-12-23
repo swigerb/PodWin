@@ -167,15 +167,10 @@ public sealed class NativeSmokeOwnedSessionTests
     [Fact]
     public async Task StartFailureIsReportedAsUnknownWithoutAHeldTarget()
     {
-        var (fake, service, flow) = Compose(OwnedStartFailureArgument);
+        var (fake, _, flow) = Compose(OwnedStartFailureArgument);
         Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, await flow.CreateAsync(OwnedRequest, Answer(true), default));
-        // The start failed after PodWin took its storage, so PodWin holds the attempt until it closes, and the text
-        // says what to do.
-        Assert.Equal(
-            "PodWin could not confirm the outcome. The session state is unknown. " +
-            "PodWin still holds this attempt. Close PodWin, then open it again.", flow.StatusText);
+        Assert.Equal("PodWin could not confirm the outcome. The session state is unknown.", flow.StatusText);
         Assert.StartsWith("PodWin does not assume the session is running or stopped.", flow.RecoveryText);
-        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(SessionState.Unknown, flow.State);
         Assert.Null(flow.Target);
         Assert.Equal("info,storage:create,owner:create,owner:start-fail", fake.Trace);
@@ -184,27 +179,6 @@ public sealed class NativeSmokeOwnedSessionTests
         Assert.Equal(SessionLaunchFlowState.Failed, await flow.ObserveAsync((_, _) => Task.FromResult(asked = true), default));
         Assert.False(asked);
         Assert.DoesNotContain(await SessionsAsync(fake), session => session.Name == "PodWin");
-    }
-
-    [Fact]
-    public async Task TheFakeStorageKeepsTheFolderLockedWhileAnAttemptIsHeldAndUnusableAfterItIsReleased()
-    {
-        var (fake, service, flow) = Compose(OwnedStartFailureArgument);
-        Assert.Equal(RetainedSessionProbeResult.None, fake.ProbeRetainedSession(OwnedRequest));
-        Assert.Null(fake.ReadRetainedSessionRequest());
-
-        await flow.CreateAsync(OwnedRequest, Answer(true), default);
-
-        // Real storage can't open its record while PodWin holds the lease. A fake that answered None here let the
-        // check lift the hold, and a second Create then failed with "Session unavailable".
-        Assert.Equal(RetainedSessionProbeResult.Unknown, fake.ProbeRetainedSession(OwnedRequest));
-        Assert.Throws<IOException>(() => fake.ReadRetainedSessionRequest());
-
-        await service.DisposeAsync();
-
-        // The attempt never became ready, so what it left can't be reused.
-        Assert.Equal(RetainedSessionProbeResult.Unusable, fake.ProbeRetainedSession(OwnedRequest));
-        Assert.Equal(OwnedRequest, fake.ReadRetainedSessionRequest());
     }
 
     [Fact]
@@ -364,94 +338,6 @@ public sealed class NativeSmokeOwnedSessionTests
                 ["--session", "PodWin", "image", "list", "--all", "--no-trunc", "--format", "json"], default));
             Assert.Equal("storage:create", fake.Trace);
         }
-    }
-
-    [Theory]
-    [InlineData(SessionSwitchArgument)]
-    [InlineData(SessionSwitchConnectFailureArgument)]
-    public void SessionSwitchFixturesAcceptTheOwnedRequestAndRunAlone(string argument)
-    {
-        var fake = FromArguments([argument]);
-        using var lease = fake.CreateNew(OwnedRequest);
-        Assert.Equal(OwnedStoragePath, lease.StoragePath);
-        Assert.Equal("storage:create", fake.Trace);
-
-        foreach (var other in new[] { OwnedSessionArgument, EmptyPickerArgument, RetainedReusableArgument })
-        {
-            Assert.Throws<ArgumentException>(() => FromArguments([argument, other]));
-            Assert.Throws<ArgumentException>(() => FromArguments([other, argument]));
-        }
-        Assert.Throws<ArgumentException>(() =>
-            FromArguments([SessionSwitchArgument, SessionSwitchConnectFailureArgument]));
-    }
-
-    [Fact]
-    public async Task TheSwitchJourneyLeavesTheTraceTheHarnessExpectsAndStopsNothing()
-    {
-        var (fake, service, flow) = Compose(SessionSwitchArgument);
-        await using var disposable = service;
-        var connection = new ConnectionService(new WslcClient(fake), new ConnectionConsent(), fake);
-
-        // The person is connected to the external session first.
-        await connection.ConnectAsync(new RuntimeSession(69, "UI smoke"), default);
-        const string connected = "gate:Inventory,info,containers,images";
-        Assert.Equal(connected, fake.Trace);
-
-        // Create the PodWin session and check that it runs, while that connection is still open.
-        flow.AuthorizeConsolidatedConnect();
-        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, await flow.CreateAsync(OwnedRequest, Answer(true), default));
-        Assert.Equal(SessionState.Running, flow.State);
-        const string checkedSession = connected +
-            ",info,storage:create,owner:create,owner:start,info,storage:ready:70" +
-            ",info,owned:containers,owned:images,info";
-        Assert.Equal(checkedSession, fake.Trace);
-
-        // Only then does PodWin close its own connection and connect to the PodWin session.
-        connection.Disconnect();
-        Assert.Equal(checkedSession, fake.Trace);
-        await connection.ConnectAsync(owned, default);
-        const string switched = checkedSession + ",gate:Inventory,info,owned:containers,owned:images";
-        Assert.Equal(switched, fake.Trace);
-        Assert.Equal(2, fake.InventoryReads);
-        Assert.DoesNotContain("terminate", fake.Trace, StringComparison.Ordinal);
-
-        // The journey then goes back to the external session and switches to the PodWin session that already runs.
-        // The external reads never start failing, and the switch to a running session adds only its own connection.
-        connection.Disconnect();
-        await connection.ConnectAsync(new RuntimeSession(69, "UI smoke"), default);
-        const string connectedAgain = switched + ",gate:Inventory,info,containers,images";
-        Assert.Equal(connectedAgain, fake.Trace);
-        connection.Disconnect();
-        await connection.ConnectAsync(owned, default);
-        Assert.Equal(connectedAgain + ",gate:Inventory,info,owned:containers,owned:images", fake.Trace);
-        Assert.Equal(4, fake.InventoryReads);
-        Assert.DoesNotContain("terminate", fake.Trace, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task TheConnectFailureFixtureFailsOnlyTheSecondReadOfTheContainersOnce()
-    {
-        var (fake, service, flow) = Compose(SessionSwitchConnectFailureArgument);
-        await using var disposable = service;
-        var connection = new ConnectionService(new WslcClient(fake), new ConnectionConsent(), fake);
-
-        // The check is the first read, so creating and checking the session succeed.
-        flow.AuthorizeConsolidatedConnect();
-        Assert.Equal(SessionLaunchFlowState.ReadyForObservation, await flow.CreateAsync(OwnedRequest, Answer(true), default));
-        Assert.Equal(SessionState.Running, flow.State);
-        Assert.DoesNotContain("-fail", fake.Trace, StringComparison.Ordinal);
-        var checkedSession = fake.Trace;
-
-        // The connection is the second read. It fails before the images are read.
-        await Assert.ThrowsAsync<WslcCommandException>(() => connection.ConnectAsync(owned, default));
-        Assert.Equal(checkedSession + ",gate:Inventory,info,owned:containers-fail", fake.Trace);
-
-        // Asking again works, so the person can recover with the one action that connects again.
-        Assert.NotNull(await connection.ConnectAsync(owned, default));
-        Assert.Equal(
-            checkedSession + ",gate:Inventory,info,owned:containers-fail" +
-            ",gate:Inventory,info,owned:containers,owned:images",
-            fake.Trace);
     }
 
     [Fact]

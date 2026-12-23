@@ -78,8 +78,8 @@ again**. If you don't manage this PC, ask your administrator.
   create your PodWin session. Containers from Docker Desktop, Podman, or Rancher Desktop never
   appear in PodWin.
 
-PodWin session storage
-----------------------
+Owned session storage
+---------------------
 
 **A retained PodWin session already exists on this PC. Choose Reconnect to use
 it. To start a new session instead, first remove the retained session; see the
@@ -107,76 +107,37 @@ and try again. If the message comes back, report it with the action that you tri
 names a path that needs private access, follow `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ instead.
 
-**Step 2 of 3 failed: PodWin couldn't confirm that the session runs. PodWin keeps the
-session.**
+Pull image: finding an image
+----------------------------
 
-PodWin created or reopened the session, but the check didn't finish. Select **Check &
-connect**. One confirmation covers the check and the connection.
+**Safe starters**, **Recent**, and **Pinned** come from files on this PC. PodWin contacts
+Microsoft Artifact Registry, Docker Hub, or Quay.io only after you allow that registry and ask
+it to **Search** or **Look up**. **Type a reference** works whatever a registry answers.
 
-**Step 3 of 3 failed: PodWin couldn't read the session. It runs, and PodWin keeps it.**
-
-Select **Connect** to read its containers, images, and volumes again.
-
-**PodWin can't tell whether a session was created, and it still holds that attempt. Close
-PodWin, then open it again.**
-
-The request failed after PodWin took its private session folder. PodWin keeps that folder
-locked until it closes, because nothing proves that WSLc has finished with the disk, and it
-never lets go early. While PodWin holds the attempt, no check can read the folder. **Check
-again** then reports that nothing changed, and **Create session** and **Reconnect** stay
-away. Close PodWin. When it holds an owner, it asks first (see `Closing PodWin`_). Then open
-PodWin again. PodWin finds the folder that the attempt left, and the card shows it.
-
-**PodWin found a session folder that it can't reuse, for example after a setup that didn't
-finish. PodWin never deletes it. To start over, close PodWin and remove the folder shown
-below. The Stored data section of the user guide has the steps.**
-
-This is the card after PodWin opened again. The folder that a failed setup left has no usable
-ownership record or disk. If you might need what is in it, keep a copy. Follow the steps in
-`Stored data <user-guide.rst#stored-data>`_, then open PodWin and select **Create session**.
-
-**PodWin can't tell whether a session was created. Check again before you do anything else.**
-
-The request ended without a result, and PodWin holds nothing from it. For example, you
-canceled it before PodWin took its folder. PodWin doesn't assume that it created a session,
-and it doesn't offer **Create session** yet. Select **Check again**. The check reads the session
-folders and the names of the registered sessions, and it doesn't start a VM. Every check says
-what it found, also when nothing changed. **Create session** returns only after a check that
-began later finds no kept session and no session with the requested name.
-
-**The session {name} is still running, because another program has it open. PodWin still holds
-this attempt. Close that program, close PodWin, then open PodWin again.**
-
-WSLc refuses a second session with the same name. This happens when another program still has
-the session open after PodWin closed. WSLc refuses the name when the session starts, which is
-after PodWin took its folder, so PodWin holds the attempt, as above. Close that program and
-PodWin, then open PodWin again. PodWin never creates a session under another name, and it never
-deletes anything. PodWin knows that it did not create a second session, so this is not an
-unknown result.
-
-**The session {name} is still running, because another program has it open. Close that program,
-then select Check again.** A check shows this text when it finds the name taken while PodWin
-holds nothing. Close that program, then select **Check again**. When the name is free, PodWin
-offers **Create session** again.
-
-**Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
-finish, and nothing closed. The message names the connection that PodWin has now. Usually that
-is **You are still connected to** the session you were using, and that session is untouched.
-If the connection changed while PodWin prepared its session, the message says which
-connection exists now, or that PodWin isn't connected. On a PC that can't run a PodWin
-session, PodWin says so before it asks you anything.
-
-**Connection to {name} closed** means that PodWin closed its connection to the session you
-left, then couldn't connect to the PodWin session. The session you left was not stopped and
-keeps running. Select **Connect** to try the PodWin session again.
-
-**Nothing was switched** means that the switch wasn't offered when you chose it, or that the
-connection or the PodWin session changed while you reviewed. PodWin stopped before it changed
-anything. Open the session controls in the title bar to see what is offered now.
-
-**PodWin is busy** means that you chose **Connect** while another operation was still running,
-for example while a switch closed one connection and opened the next. PodWin changed nothing.
-Try again when that operation finishes.
+* **PodWin couldn't reach the registry, or it didn't answer in time:** Check your network
+  connection, then choose **Search** or **Look up** again. PodWin never repeats a lookup by itself.
+* **The registry is limiting requests:** Wait for the time that the message gives, then try
+  again. For Docker Hub, the dialog also shows how many anonymous pulls are left.
+* **The registry refused the request, sent an answer that PodWin can't use, or sent PodWin to
+  another address:** Try again later, or choose **Type a reference** in **From** and enter the
+  image.
+* **No repository or tag is found:** Check the spelling. Docker Hub needs the exact name of a
+  repository, such as ``nginx`` or ``bitnami/redis``.
+* **Blocked by your organization:** A Windows policy limits the registries that WSLc may use.
+  PodWin turns off the search of a blocked registry and its rows, and **Review pull…** stays off
+  for a typed reference to it. Choose an image from an allowed registry, or ask your
+  administrator.
+* **A notice about recent and pinned images:** PodWin can't read, or can't save, the small file
+  that keeps them. It leaves the file as it is and saves nothing until you choose **Start a new
+  list**, which also forgets the registries that you allowed. If PodWin couldn't save, your lists
+  and your choices stay until you close PodWin.
+* **PodWin couldn't save this. It will ask again until you close PodWin:** You took a permission
+  back, and PodWin couldn't write its list file, for example because another copy of PodWin was
+  writing it. PodWin asks again in this run, but the file still allows the registry, so a
+  restart would search without asking. Choose **Take back** again to save it. The row beside
+  **Take back** stays until the save works.
+* **PodWin asks before it contacts a registry again:** You took the permission back, started a
+  new list, or reset PodWin. Choose **Allow** in the notice to continue.
 
 Log and inventory failures
 --------------------------
@@ -253,11 +214,10 @@ Previously successful rows remain marked stale until a successful refresh.
 Overlapping shell operations are refused with safe guidance. If another dialog
 is already open, a second request is declined and does not grant consent.
 
-**Pull unavailable** in the pull dialog, the bar above the **Images** list, or **PodWin session
-required** on **Networks** means that PodWin hasn't confirmed that your PodWin session is
-running. Select **Switch to PodWin session**. If nothing is connected, select **Create
-session**, **Reconnect**, or **Check & connect** on the setup card instead. Connecting to a
-session that PodWin didn't create doesn't enable them.
+**Pull unavailable** in the pull dialog, or a disabled **Read networks**, means that PodWin
+hasn't confirmed that your PodWin session is running. Select **Create session** or
+**Reconnect**, or **Check state** if the session is already open. Connecting to a session that
+PodWin didn't create doesn't enable them.
 
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
@@ -421,7 +381,7 @@ For the manual fallback, close PodWin and verify the exact GUID-named directory 
 <user-guide.rst#retained-sandbox-data>`_: run ``wslc info``, restart Windows if it lists the
 sandbox, and remove only that one verified directory once ``wslc info`` no longer lists it. If it
 is still listed after the restart, keep the folder and ask for help. Never remove the whole
-``.podwin`` directory, the ``PodWin.Sessions.Store`` PodWin session root, or another sandbox
+``.podwin`` directory, the ``PodWin.Sessions.Store`` owned-session root, or another sandbox
 directory as a troubleshooting shortcut.
 
 Settings and local diagnostics

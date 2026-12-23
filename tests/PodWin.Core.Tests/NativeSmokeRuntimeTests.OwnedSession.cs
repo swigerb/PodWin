@@ -106,7 +106,7 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Get-EnvironmentCapabilityExpectations $hostBuild $hostArchitecture", actions,
             StringComparison.Ordinal);
-        Assert.Contains("Image pull in the PodWin session. Not qualified.", actionsWithExpectations,
+        Assert.Contains("Owned-session image pull. Not qualified.", actionsWithExpectations,
             StringComparison.Ordinal);
         Assert.Contains("Ordinary container actions. Not qualified.", actionsWithExpectations,
             StringComparison.Ordinal);
@@ -339,14 +339,14 @@ public sealed partial class NativeSmokeRuntimeTests
         using var document = JsonDocument.Parse(run.Output.Trim());
         var notQualified = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["EnvironmentCapability_OwnedImagePull"] = "Image pull in the PodWin session. Not qualified.",
+            ["EnvironmentCapability_OwnedImagePull"] = "Owned-session image pull. Not qualified.",
             ["EnvironmentCapability_OrdinaryContainerActions"] = "Ordinary container actions. Not qualified.",
             ["EnvironmentCapability_AgentSandboxCreation"] = "Agent sandbox creation. Not qualified."
         };
         var qualified = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["EnvironmentCapability_OwnedImagePull"] =
-                "Image pull in the PodWin session. Needs a confirmed running owner.",
+                "Owned-session image pull. Needs a confirmed running owner.",
             ["EnvironmentCapability_OrdinaryContainerActions"] =
                 "Ordinary container actions. Supported on this PC.",
             ["EnvironmentCapability_AgentSandboxCreation"] =
@@ -504,7 +504,6 @@ public sealed partial class NativeSmokeRuntimeTests
 
     [Theory]
     [InlineData("OwnedSession")]
-    [InlineData("SessionSwitch")]
     [InlineData("OwnedStartFailure")]
     [InlineData("LateTermination")]
     [InlineData("ConsentPreview")]
@@ -517,7 +516,6 @@ public sealed partial class NativeSmokeRuntimeTests
         var constant = switchName switch
         {
             "OwnedSession" => NativeSmokeRuntime.OwnedSessionArgument,
-            "SessionSwitch" => NativeSmokeRuntime.SessionSwitchArgument,
             "OwnedStartFailure" => NativeSmokeRuntime.OwnedStartFailureArgument,
             "LateTermination" => NativeSmokeRuntime.LateTerminationArgument,
             "ConsentPreview" => NativeSmokeRuntime.ConsentPreviewArgument,

@@ -42,11 +42,12 @@ public sealed class HarnessParameterBindingTests
             Case("-CrashPreview Saved", "CrashPreview"),
             Case("-CrashPreview Saved -CrashPreviewAppearance Light", "CrashPreview"),
             Case("-OwnedSession", "OwnedSession"),
-            Case("-SessionSwitch", "SessionSwitch"),
             Case("-Events", "Events"),
             Case("-AltF4Close", "AltF4Close"),
             Case("-CloseWithDialog -CloseDialog UserGuideDialog", "CloseWithDialog"),
             Case("-ImagePull", "ImagePull"),
+            Case("-ImagePicker", "ImagePicker"),
+            Case("-ImagePicker -MinimumSize", "ImagePicker"),
             Case("-ImageTag", "ImageTag"),
             Case("-ImageLoad", "ImageLoad"),
             Case("-ImageRemove", "ImageRemove"),
@@ -105,10 +106,9 @@ public sealed class HarnessParameterBindingTests
             Invalid("-ContainerRun -ContainerStart"),
             Invalid("-ContainerRun -OwnedSession"),
             Invalid("-ContainerRun -ImagePull"),
-            Invalid("-ContainerRun -Volumes"),
-            Invalid("-SessionSwitch -OwnedSession"),
-            Invalid("-SessionSwitch -EmptyPicker"),
-            Invalid("-SessionSwitch -RetainedReusableClose")
+            Invalid("-ImagePicker -ImagePull"),
+            Invalid("-ImagePicker -PseudoLocale"),
+            Invalid("-ContainerRun -Volumes")
         };
 
         var script = """
@@ -318,6 +318,8 @@ public sealed class HarnessParameterBindingTests
             "default",
             "-Volumes",
             "-ImagePull",
+            "-ImagePicker",
+            "-ImagePicker -MinimumSize",
             "-Maximize",
             "-MinimumSize",
             "-MinimumSize -Volumes",

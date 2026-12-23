@@ -27,8 +27,8 @@ public sealed class ResponsivePageSourceContractTests
         Assert.Equal("Auto", (string?)viewport.Attribute("VerticalScrollBarVisibility"));
         var controls = Assert.Single(viewport.Elements(ui + "StackPanel"));
         Assert.Equal("{StaticResource PodWinSpaceMedium}", (string?)controls.Attribute("Spacing"));
-        Assert.Equal(["ImagesToolbar", "ImagesSessionSwitchBar", "ImagesOutcomeBar", "ImagesActionStatus",
-                "HumanSandboxTrialProgressHost", "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
+        Assert.Equal(["ImagesToolbar", "ImagesOutcomeBar", "ImagesActionStatus", "HumanSandboxTrialProgressHost",
+                "ImagesPullPanel", "ImagesLoadPanel", "ImagesInventoryToolbar"],
             controls.Elements().Select(Key));
         Assert.Equal("Collapsed", (string?)Named(page, "HumanSandboxTrialProgressHost").Attribute("Visibility"));
 
@@ -63,7 +63,7 @@ public sealed class ResponsivePageSourceContractTests
         Assert.DoesNotContain(page.Descendants(), element =>
             (string?)element.Attribute("AutomationProperties.AutomationId") == "ImagesDetails");
         var actionStatus = Named(page, "ImagesActionStatus");
-        Assert.Equal("Polite", (string?)actionStatus.Attribute("AutomationProperties.LiveSetting"));
+        Assert.Equal("Polite", LiveRegionSource.Announces(actionStatus));
         Assert.Equal("{StaticResource PodWinCaptionStyle}", (string?)actionStatus.Attribute("Style"));
         Assert.Equal("{x:Bind local:ImagesPage.VisibleWithText(ImagesActionStatus.Text), Mode=OneWay}",
             (string?)actionStatus.Attribute("Visibility"));

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PodWin.Core;
 
@@ -32,34 +31,7 @@ public enum FirstRunSessionSetupState
     Running,
     Stopped,
     Connected,
-    AwaitingConsent,
-
-    /// <summary>Step 1 of 3: PodWin creates or reopens the session.</summary>
-    StartingSession,
-
-    /// <summary>Step 2 of 3: PodWin checks that the session runs.</summary>
-    VerifyingSession,
-
-    /// <summary>Step 3 of 3: PodWin reads the session's lists.</summary>
-    ReadingLists,
-
-    /// <summary>Step 2 failed. PodWin keeps the session.</summary>
-    VerifyFailed,
-
-    /// <summary>Step 3 failed. The session runs and PodWin keeps it.</summary>
-    ReadFailed,
-
-    /// <summary>PodWin can't tell whether a session was created.</summary>
-    ResultUnknown,
-
-    /// <summary>WSLc refused the name, because another program has the session open.</summary>
-    NameInUse,
-
-    /// <summary>PodWin can't tell whether a session was created, and it still holds that attempt. Only closing PodWin lets go.</summary>
-    ResultUnknownHeld,
-
-    /// <summary>WSLc refused the name, and PodWin still holds that attempt. Only closing PodWin lets go.</summary>
-    NameInUseHeld
+    AwaitingConsent
 }
 
 public enum FirstRunSetupAction
@@ -70,11 +42,9 @@ public enum FirstRunSetupAction
     Create,
     RemoveEmptyRoot,
     Reconnect,
+    CheckState,
     Connect,
-    Guide,
-
-    /// <summary>One consent for the state check and the connection.</summary>
-    CheckAndConnect
+    Guide
 }
 
 public sealed record FirstRunSetupInput(
@@ -86,10 +56,7 @@ public sealed record FirstRunSetupInput(
     bool PrerequisitesCanRetry = true,
     RuntimeAvailability RuntimeAvailability = RuntimeAvailability.Available,
     string? BlockingStoragePath = null,
-    bool PrerequisitePanelVisible = false,
-    string? SessionName = null,
-    SetupCheckReport CheckReport = SetupCheckReport.None,
-    int CheckSerial = 0);
+    bool PrerequisitePanelVisible = false);
 
 public static class FirstRunCardLayout
 {
@@ -140,18 +107,6 @@ public sealed record FirstRunSessionInput
     public required RetainedSessionProbeResult Retained { get; init; }
     public bool IsRetainedProbeInFlight { get; init; }
     public bool IsRetainedProbeExhausted { get; init; }
-
-    /// <summary>The step of the confirmed action that is working now, or None.</summary>
-    public SessionSetupStep Step { get; init; }
-
-    /// <summary>The step that failed while PodWin kept the session.</summary>
-    public SessionSetupFailedStep FailedStep { get; init; }
-
-    /// <summary>A result that keeps Create session and Reconnect away until a check clears it.</summary>
-    public SessionSetupHold Hold { get; init; }
-
-    /// <summary>PodWin itself still holds the attempt that the hold comes from.</summary>
-    public bool HoldHeldByPodWin { get; init; }
 }
 
 public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : ObservableObject
@@ -194,34 +149,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
     public partial FirstRunSetupAction SessionAction { get; private set; }
 
     public bool SessionActionVisible => SessionAction != FirstRunSetupAction.None;
-
-    /// <summary>
-    /// True while the confirmed action works through its steps. The session step has no button then, so the card
-    /// brings the step itself into view.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool SessionStepWorking { get; private set; }
-
-    /// <summary>
-    /// The text that the card announces once: a step as it begins, or a failure. Empty for every other state, because
-    /// the card already shows those offers.
-    /// </summary>
-    [ObservableProperty]
-    public partial string SessionAnnouncement { get; private set; } = "";
-
-    /// <summary>
-    /// True when <see cref="SessionAnnouncement"/> reports a failure. The notice that the operation ends with says a
-    /// failure, so the card leaves it to the notice. The answer of <b>Check again</b> is not a failure.
-    /// </summary>
-    [ObservableProperty]
-    public partial bool SessionAnnouncementIsFailure { get; private set; }
-
-    /// <summary>
-    /// Counts the checks that reported. A finding that repeats is still news to the person who pressed Check again, so
-    /// the announcement is new whenever this changes.
-    /// </summary>
-    [ObservableProperty]
-    public partial int SessionAnnouncementSerial { get; private set; }
 
     [ObservableProperty]
     public partial string SessionActionLabel { get; private set; } = "";
@@ -286,23 +213,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         SessionStatus = projection.SessionStatus;
         SessionAction = projection.SessionAction;
         SessionActionLabel = ActionLabel(SessionAction);
-        SessionStepWorking = input.Session is FirstRunSessionSetupState.AwaitingConsent or
-            FirstRunSessionSetupState.Creating or FirstRunSessionSetupState.StartingSession or
-            FirstRunSessionSetupState.VerifyingSession or FirstRunSessionSetupState.ReadingLists;
-        SessionAnnouncement = input.Session is FirstRunSessionSetupState.StartingSession or
-            FirstRunSessionSetupState.VerifyingSession or FirstRunSessionSetupState.ReadingLists or
-            FirstRunSessionSetupState.VerifyFailed or FirstRunSessionSetupState.ReadFailed or
-            FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.NameInUse or
-            FirstRunSessionSetupState.ResultUnknownHeld or FirstRunSessionSetupState.NameInUseHeld ||
-            ShowsCheckReport(input) && input.CheckReport != SetupCheckReport.None
-            ? projection.SessionStatus
-            : string.Empty;
-        SessionAnnouncementSerial = input.CheckSerial;
-        SessionAnnouncementIsFailure = SessionAnnouncement.Length > 0 &&
-            !(ShowsCheckReport(input) && input.CheckReport != SetupCheckReport.None) &&
-            input.Session is FirstRunSessionSetupState.VerifyFailed or FirstRunSessionSetupState.ReadFailed or
-                FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.NameInUse or
-                FirstRunSessionSetupState.ResultUnknownHeld or FirstRunSessionSetupState.NameInUseHeld;
         ConnectedStatus = projection.ConnectedStatus;
         IsVisible = projection.IsVisible;
         IsRuntimeUnavailableOnThisPc = projection.IsRuntimeUnavailableOnThisPc;
@@ -354,12 +264,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 strings.GetString("FirstRunSessionCheckFailed"), FirstRunSetupAction.CheckAgain),
             FirstRunSessionSetupState.Creating => (
                 strings.GetString("FirstRunSessionWorking"), FirstRunSetupAction.None),
-            FirstRunSessionSetupState.StartingSession => (
-                strings.GetString("FirstRunSessionStep1"), FirstRunSetupAction.None),
-            FirstRunSessionSetupState.VerifyingSession => (
-                strings.GetString("FirstRunSessionStep2"), FirstRunSetupAction.None),
-            FirstRunSessionSetupState.ReadingLists => (
-                strings.GetString("FirstRunSessionStep3"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Retained => (
                 strings.GetString("FirstRunSessionRetained"), FirstRunSetupAction.Reconnect),
             FirstRunSessionSetupState.EmptyPrivateRoot => (
@@ -367,36 +271,13 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             FirstRunSessionSetupState.Unusable => (
                 strings.GetString("FirstRunSessionUnusable"), FirstRunSetupAction.None),
             FirstRunSessionSetupState.Started => (
-                strings.GetString("FirstRunSessionStarted"), FirstRunSetupAction.CheckAndConnect),
-            FirstRunSessionSetupState.VerifyFailed => (
-                strings.GetString("FirstRunSessionVerifyFailed"), FirstRunSetupAction.CheckAndConnect),
+                strings.GetString("FirstRunSessionStarted"), FirstRunSetupAction.CheckState),
             FirstRunSessionSetupState.Running => (
                 strings.GetString("FirstRunSessionRunning"), FirstRunSetupAction.Connect),
-            FirstRunSessionSetupState.ReadFailed => (
-                strings.GetString("FirstRunSessionReadFailed"), FirstRunSetupAction.Connect),
             FirstRunSessionSetupState.Stopped => (
                 strings.GetString("FirstRunSessionStopped"), FirstRunSetupAction.None),
-            FirstRunSessionSetupState.ResultUnknown => (
-                strings.GetString("FirstRunSessionResultUnknown"), FirstRunSetupAction.CheckAgain),
-            FirstRunSessionSetupState.NameInUse => (
-                string.Format(
-                    CultureInfo.CurrentCulture,
-                    strings.GetString(WslcSdkFailureText.SessionNameInUseKey),
-                    input.SessionName ?? string.Empty),
-                FirstRunSetupAction.CheckAgain),
-            FirstRunSessionSetupState.ResultUnknownHeld => (
-                strings.GetString("FirstRunSessionResultUnknownHeld"), FirstRunSetupAction.CheckAgain),
-            FirstRunSessionSetupState.NameInUseHeld => (
-                string.Format(
-                    CultureInfo.CurrentCulture,
-                    strings.GetString(WslcSdkFailureText.SessionNameInUseHeldKey),
-                    input.SessionName ?? string.Empty),
-                FirstRunSetupAction.CheckAgain),
             _ => (strings.GetString("FirstRunSessionCreate"), FirstRunSetupAction.Create)
         };
-        // A check that finished says so before the text, also when the text is the same as before.
-        if (ShowsCheckReport(input))
-            session = (SetupCheckReportText.Compose(strings, input.CheckReport, session.Item1), session.Item2);
         var connected = input.Connected
             ? strings.GetString("FirstRunConnected")
             : strings.GetString("FirstRunConnectedPending");
@@ -424,15 +305,6 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
                 : null);
     }
 
-    /// <summary>The states that a check can end in, so a finding belongs before their text. Other states never carry it.</summary>
-    private static bool ShowsCheckReport(FirstRunSetupInput input) =>
-        input.CheckReport != SetupCheckReport.None &&
-        input.Session is FirstRunSessionSetupState.ResultUnknown or FirstRunSessionSetupState.ResultUnknownHeld or
-            FirstRunSessionSetupState.NameInUse or FirstRunSessionSetupState.NameInUseHeld or
-            FirstRunSessionSetupState.CheckFailed or FirstRunSessionSetupState.None or
-            FirstRunSessionSetupState.Retained or FirstRunSessionSetupState.Unusable or
-            FirstRunSessionSetupState.EmptyPrivateRoot;
-
     public static FirstRunSessionSetupState FromRetainedProbe(
         RetainedSessionProbeResult result, bool probeInFlight = false,
         bool retriesExhausted = false) =>
@@ -456,38 +328,16 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
             return FirstRunSessionSetupState.Connected;
         if (input.IsAwaitingConsent)
             return FirstRunSessionSetupState.AwaitingConsent;
-        // The steps come from the flow, because step 3 runs after the flow itself is idle.
-        switch (input.Step)
-        {
-            case SessionSetupStep.Starting:
-                return FirstRunSessionSetupState.StartingSession;
-            case SessionSetupStep.Checking:
-                return FirstRunSessionSetupState.VerifyingSession;
-            case SessionSetupStep.Reading:
-                return FirstRunSessionSetupState.ReadingLists;
-        }
         if (input.IsBusy || input.IsLaunchingOrObserving)
             return FirstRunSessionSetupState.Creating;
         if (input.HasTarget)
         {
-            if (input.IsRunning)
-                return input.FailedStep == SessionSetupFailedStep.Read
-                    ? FirstRunSessionSetupState.ReadFailed
-                    : FirstRunSessionSetupState.Running;
-            if (input.IsStopped && !input.HasFailedOrUnknownOutcome)
-                return FirstRunSessionSetupState.Stopped;
-            return input.FailedStep == SessionSetupFailedStep.Check
-                ? FirstRunSessionSetupState.VerifyFailed
-                : FirstRunSessionSetupState.Started;
+            return input.IsRunning
+                ? FirstRunSessionSetupState.Running
+                : input.IsStopped && !input.HasFailedOrUnknownOutcome
+                    ? FirstRunSessionSetupState.Stopped
+                    : FirstRunSessionSetupState.Started;
         }
-        // Until a check clears it, an unknown result or a taken name is the only thing the card says. A check that is
-        // running shows its own progress. While PodWin itself holds the attempt, the card says so and says what to do.
-        if (input.Hold != SessionSetupHold.None && !input.IsRetainedProbeInFlight)
-            return input.Hold == SessionSetupHold.NameInUse
-                ? input.HoldHeldByPodWin ? FirstRunSessionSetupState.NameInUseHeld : FirstRunSessionSetupState.NameInUse
-                : input.HoldHeldByPodWin
-                    ? FirstRunSessionSetupState.ResultUnknownHeld
-                    : FirstRunSessionSetupState.ResultUnknown;
         return FromRetainedProbe(
             input.Retained, input.IsRetainedProbeInFlight, input.IsRetainedProbeExhausted);
     }
@@ -500,7 +350,7 @@ public sealed partial class FirstRunSetupViewModel(IUiStrings strings) : Observa
         FirstRunSetupAction.Create => strings.GetString("FirstRunActionCreate"),
         FirstRunSetupAction.RemoveEmptyRoot => strings.GetString("FirstRunActionRemoveEmptyRoot"),
         FirstRunSetupAction.Reconnect => strings.GetString("FirstRunActionReconnect"),
-        FirstRunSetupAction.CheckAndConnect => strings.GetString("FirstRunActionCheckAndConnect"),
+        FirstRunSetupAction.CheckState => strings.GetString("FirstRunActionCheckState"),
         FirstRunSetupAction.Connect => strings.GetString("FirstRunActionConnect"),
         FirstRunSetupAction.Guide => strings.GetString("FirstRunActionGuide"),
         _ => throw new InvalidOperationException("Unknown first-run setup action.")

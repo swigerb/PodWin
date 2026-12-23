@@ -182,7 +182,7 @@ internal sealed class ConsentReadToEnd : IDisposable
     private Button? FindPrimaryButton()
     {
         foreach (var button in Buttons(dialog))
-            if (ConsentConsequence.RoleOf(button.Name) == ConsentButtonRole.Primary)
+            if (button.Name == ConsentConsequence.PrimaryButton)
                 return button;
         return null;
     }
