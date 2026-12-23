@@ -626,6 +626,15 @@ public sealed class ImageArchiveRefusalTests
         // The limits, lowered so that no test needs a big file.
         new("file-is-over-the-limit", ImageArchiveRefusal.FileTooLarge, Detail: "1000",
             Limits: _ => Lower(limits => limits with { MaxFileBytes = 1000 })),
+        new("json-documents-are-over-the-total-that-is-held-in-memory", ImageArchiveRefusal.JsonTooLarge,
+            Limits: _ => Lower(limits => limits with { MaxJsonBufferBytes = 100 })),
+        new("tar-of-a-root-file-system", ImageArchiveRefusal.RootFilesystemExport,
+            Bytes: _ => new RawTar()
+                .Dir("bin").File("bin/busybox", [1, 2, 3]).Symlink("bin/sh", "busybox")
+                .Dir("dev").CharDevice("dev/null").Fifo("dev/log")
+                .Dir("etc").File("etc/passwd", TestArchive.Utf8("root:x:0:0\n"))
+                .Dir("usr").Dir("usr/bin")
+                .ToArray()),
         new("layers-are-over-the-limit", ImageArchiveRefusal.UnpackedTooLarge, Detail: Defect.AnyDetail,
             Limits: _ => Lower(limits => limits with { MaxUnpackedBytes = layers.Sum(layer => (long)layer.Length) - 1 })),
         new("layer-is-over-the-limit", ImageArchiveRefusal.LayerTooLarge, Layer: 1, Detail: Defect.AnyDetail,
@@ -690,6 +699,48 @@ public sealed class ImageArchiveRefusalTests
     [Fact]
     public void EveryDefectHasOneUniqueName() =>
         Assert.Equal(Defects.Count, Defects.Select(defect => defect.Name).Distinct().Count());
+
+    [Fact]
+    public void EveryNamedRefusalHasAHostileFixture()
+    {
+        // SourceChanged is not a way to read one archive wrongly: it is what the copy says when the bytes of its second
+        // reading differ from those of the first. The tests of the copy have it, with a source that changes.
+        var covered = Defects.Select(defect => defect.Expected).ToHashSet();
+        var missing = Enum.GetValues<ImageArchiveRefusal>()
+            .Where(reason => reason is not (ImageArchiveRefusal.None or ImageArchiveRefusal.SourceChanged) && !covered.Contains(reason));
+        Assert.Empty(missing);
+    }
+
+    [Fact]
+    public void EveryLimitIsLoweredByAHostileFixture()
+    {
+        // A limit that no fixture lowers could be changed to anything. These two are tried at their product values.
+        var atProductValue = new Dictionary<string, string>
+        {
+            [nameof(ImageArchiveLimits.MaxTags)] = "nine-tags",
+            [nameof(ImageArchiveLimits.MaxJsonDepth)] = "manifest-nests-too-deep"
+        };
+        var lowered = new HashSet<string>();
+        foreach (var defect in Defects.Where(defect => defect.Limits is not null))
+        {
+            var layout = ArchiveLayouts.All.First(defect.Applies);
+            var limits = defect.Build(layout).Limits;
+            foreach (var property in typeof(ImageArchiveLimits).GetProperties())
+            {
+                if (property.Name != nameof(ImageArchiveLimits.Default) &&
+                    !Equals(property.GetValue(limits), property.GetValue(ImageArchiveLimits.Default)))
+                    lowered.Add(property.Name);
+            }
+        }
+
+        var unlowered = typeof(ImageArchiveLimits).GetProperties()
+            .Select(property => property.Name)
+            .Where(name => name != nameof(ImageArchiveLimits.Default) && !lowered.Contains(name))
+            .ToList();
+        Assert.Equal(atProductValue.Keys.Order(), unlowered.Where(name => name != "EqualityContract").Order());
+        foreach (var fixture in atProductValue.Values)
+            Assert.Contains(Defects, defect => defect.Name == fixture);
+    }
 
     [Fact]
     public void ATarOfAWholeRootFileSystemIsNamedAsSuch()
