@@ -148,7 +148,7 @@ public sealed class StoreReadinessTests
             StringComparison.Ordinal);
         Assert.DoesNotContain("launchable = false;", source, StringComparison.Ordinal);
         Assert.Contains(
-            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted);",
+            "viewModel.Environment is not null,\n            channelCapabilities.SupportsOwnedSessions,\n            sessionFlyout.RetainedSessionState,\n            HasPendingSessionSwitch,\n            sessionFlyout.IsRetainedSessionProbeInFlight,\n            sessionFlyout.RetainedSessionProbeExhausted,\n            sessionFlow.SetupHold);",
             source.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
 

@@ -128,6 +128,47 @@ public sealed class SessionLaunchSdkFailureTests
         Assert.Equal(WslcSdkFailure.None, general.SdkFailure);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARefusedSessionNameIsAKnownFailureThatHoldsCreateUntilCheckedAgain(bool reconnect)
+    {
+        const int alreadyExists = unchecked((int)0x800700B7);
+        await using var rig = new Rig(Stage.Start, reconnect, Native(@"native text at C:\secret\owner", alreadyExists));
+
+        var state = await rig.RunAsync();
+
+        // WSLc created nothing, so this is a plain failure with its own text. It is not an unknown result.
+        Assert.Equal(SessionLaunchFlowState.Failed, state);
+        Assert.Equal(
+            "The session PodWin SDK refusal 333 is still running, because another program has it open. " +
+            "Close that program, then connect again.",
+            rig.Flow.StatusText);
+        Assert.Null(rig.Flow.RecoveryText);
+        Assert.Equal(SessionSetupHold.NameInUse, rig.Flow.SetupHold);
+        Assert.DoesNotContain("secret", rig.Flow.StatusText, StringComparison.Ordinal);
+        Assert.Equal(1, rig.OwnersCreated);
+
+        await using var coordinated = new Rig(Stage.Start, reconnect, Native("native", alreadyExists));
+        var outcome = reconnect
+            ? await coordinated.Launch.ReconnectAsync(coordinated.Request, coordinated.Request, default)
+            : await coordinated.Launch.CreateAsync(coordinated.Request, coordinated.Request, default);
+        Assert.Equal(SessionLaunchFailureKind.Failed, outcome.FailureKind);
+        Assert.Equal(WslcSdkFailure.SessionNameInUse, outcome.SdkFailure);
+    }
+
+    [Fact]
+    public async Task AnExistingFileBeforeTheStartIsNotATakenNameAndStaysAnUnknownResult()
+    {
+        await using var rig = new Rig(Stage.CreateOwner, false, Native("exists", unchecked((int)0x800700B7)));
+
+        var state = await rig.RunAsync();
+
+        Assert.Equal(SessionLaunchFlowState.OutcomeUnknown, state);
+        Assert.Equal(unknownOutcome, rig.Flow.StatusText);
+        Assert.Equal(SessionSetupHold.ResultUnknown, rig.Flow.SetupHold);
+    }
+
     private sealed class Rig : IAsyncDisposable
     {
         private static readonly RuntimeSession target = new(29, "PodWin SDK refusal 333");

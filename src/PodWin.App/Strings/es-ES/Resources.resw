@@ -202,7 +202,7 @@
     <value>PodWin no pudo confirmar el resultado. El estado de la sesión es desconocido.</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
-    <value>PodWin no supone que la sesión esté en ejecución o detenida. Si se mantiene una sesión, elija Comprobar estado para volver a leerla con su confirmación. De lo contrario, reinicie PodWin y elija Volver a conectar para inspeccionar la sesión conservada antes de volver a intentarlo.</value>
+    <value>PodWin no supone que la sesión esté en ejecución o detenida. Si PodWin mantiene la sesión, elija Comprobar estado para volver a leerla con su confirmación. De lo contrario, elija Volver a comprobar. PodWin solo vuelve a ofrecer Crear sesión cuando esa comprobación no encuentra ninguna sesión.</value>
   </data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve">
     <value>WSLc no pudo poner a disposición la máquina virtual de esta sesión. PodWin no pudo confirmar el estado de la sesión. Antes de volver a intentarlo, compruebe que la característica Plataforma de máquina virtual está habilitada en Windows y que Windows no tiene ninguna actualización ni reinicio pendiente.</value>
@@ -1067,7 +1067,7 @@
     <value>PodWin no pudo comprobar el almacenamiento privado de la sesión. Vuelva a comprobar la sesión.</value>
   </data>
   <data name="FirstRunSessionCreate" xml:space="preserve">
-    <value>Elija un nombre y los recursos y, a continuación, revise el consentimiento.</value>
+    <value>PodWin creará una sesión privada para sus contenedores, la iniciará y se conectará a ella. Antes elige usted su nombre y su tamaño.</value>
   </data>
   <data name="FirstRunSessionChecking" xml:space="preserve">
     <value>Comprobando si hay una sesión de PodWin conservada...</value>
@@ -1076,7 +1076,7 @@
     <value>PodWin no pudo comprobar si hay una sesión de PodWin conservada.</value>
   </data>
   <data name="FirstRunSessionRetained" xml:space="preserve">
-    <value>Hay una sesión de PodWin conservada disponible.</value>
+    <value>PodWin conservó su sesión de la última vez. Se puede volver a abrir.</value>
   </data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve">
     <value>Una carpeta de sesión privada vacía está bloqueando la configuración. Quítela antes de crear la sesión.</value>
@@ -1091,7 +1091,7 @@
     <value>Esperando su confirmación.</value>
   </data>
   <data name="FirstRunSessionStarted" xml:space="preserve">
-    <value>Su sesión de PodWin se inició. Compruebe su estado para continuar.</value>
+    <value>PodWin mantiene su sesión. Compruebe que está en ejecución y, después, conéctese.</value>
   </data>
   <data name="FirstRunSessionRunning" xml:space="preserve">
     <value>Su sesión de PodWin está en ejecución. Conéctese para administrar sus contenedores.</value>
@@ -1126,14 +1126,122 @@
   <data name="FirstRunActionReconnect" xml:space="preserve">
     <value>Volver a conectar</value>
   </data>
-  <data name="FirstRunActionCheckState" xml:space="preserve">
-    <value>Comprobar estado</value>
-  </data>
   <data name="FirstRunActionConnect" xml:space="preserve">
     <value>Conectar</value>
   </data>
   <data name="FirstRunActionGuide" xml:space="preserve">
     <value>Leer la guía</value>
+  </data>
+  <data name="FirstRunActionCheckAndConnect" xml:space="preserve">
+    <value>Comprobar y conectar</value>
+  </data>
+  <data name="FirstRunSessionStep1" xml:space="preserve">
+    <value>Paso 1 de 3: iniciando su sesión de PodWin.</value>
+  </data>
+  <data name="FirstRunSessionStep2" xml:space="preserve">
+    <value>Paso 2 de 3: comprobando que su sesión de PodWin está en ejecución.</value>
+  </data>
+  <data name="FirstRunSessionStep3" xml:space="preserve">
+    <value>Paso 3 de 3: leyendo sus contenedores, imágenes y volúmenes.</value>
+  </data>
+  <data name="FirstRunSessionVerifyFailed" xml:space="preserve">
+    <value>Error en el paso 2 de 3: PodWin no pudo confirmar que la sesión está en ejecución. PodWin conserva la sesión.</value>
+  </data>
+  <data name="FirstRunSessionReadFailed" xml:space="preserve">
+    <value>Error en el paso 3 de 3: PodWin no pudo leer la sesión. Está en ejecución y PodWin la conserva.</value>
+  </data>
+  <data name="FirstRunSessionResultUnknown" xml:space="preserve">
+    <value>PodWin no puede saber si se creó una sesión. Compruébelo de nuevo antes de hacer nada más.</value>
+  </data>
+  <data name="SessionNameInUse" xml:space="preserve">
+    <value>La sesión {0} sigue en ejecución porque otro programa la tiene abierta. Cierre ese programa y vuelva a conectar.</value>
+  </data>
+  <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
+    <value>¿Comprobar y conectar {0} (ID {1})?</value>
+  </data>
+  <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve">
+    <value>PodWin hará lo siguiente, por orden:
+1. comprobar que la sesión exacta de PodWin está en ejecución, lo que puede iniciar su VM;
+2. leer su inventario de contenedores, imágenes y volúmenes.
+Esto usa CPU y memoria de este equipo. No se usan la sesión predeterminada ni las sesiones externas. Si un paso falla, PodWin detiene la secuencia e informa del error.</value>
+  </data>
+  <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
+    <value>Comprobar y conectar</value>
+  </data>
+  <data name="SessionSwitchActionText" xml:space="preserve">
+    <value>Cambiar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchActionName" xml:space="preserve">
+    <value>Cambiar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchButton.Content" xml:space="preserve">
+    <value>Cambiar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve">
+    <value>Cambiar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchOpenControlsText" xml:space="preserve">
+    <value>Abrir controles de sesión</value>
+  </data>
+  <data name="SessionSwitchOpenControlsName" xml:space="preserve">
+    <value>Abrir los controles de sesión en la barra de título</value>
+  </data>
+  <data name="SessionSwitchImagesBar" xml:space="preserve">
+    <value>Esta conexión es de solo lectura. Extraer, Cargar y Ejecutar necesitan la sesión de PodWin.</value>
+  </data>
+  <data name="SessionSwitchTitle" xml:space="preserve">
+    <value>¿Cambiar a la sesión de PodWin?</value>
+  </data>
+  <data name="SessionSwitchConfirm" xml:space="preserve">
+    <value>Cambiar</value>
+  </data>
+  <data name="SessionSwitchLead" xml:space="preserve">
+    <value>PodWin cerrará su conexión con {0} y después se conectará a la sesión de PodWin. {0} sigue en ejecución con sus contenedores. PodWin no la detiene ni la modifica. Seguirá conectado a {0} hasta que la sesión de PodWin esté en ejecución.</value>
+  </data>
+  <data name="SessionSwitchCheckExplanation" xml:space="preserve">
+    <value>PodWin mantiene la sesión de PodWin, pero nada demuestra que esté en ejecución. PodWin hará lo siguiente, por orden:
+1. comprobar que la sesión exacta de PodWin está en ejecución, lo que puede iniciar su VM y usar CPU y memoria;
+2. leer su inventario de contenedores, imágenes y volúmenes.
+Si un paso falla, PodWin detiene la secuencia y usted sigue conectado.</value>
+  </data>
+  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
+    <value>La sesión de PodWin ya está en ejecución. PodWin leerá su inventario de contenedores, imágenes y volúmenes, lo que usa algo de CPU y memoria.</value>
+  </data>
+  <data name="SessionSwitchFieldConnection" xml:space="preserve">
+    <value>Conexión que se cierra</value>
+  </data>
+  <data name="SessionSwitchFieldConnectionId" xml:space="preserve">
+    <value>ID de la conexión</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSession" xml:space="preserve">
+    <value>Sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve">
+    <value>ID de la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchFailedTitle" xml:space="preserve">
+    <value>No se pudo cambiar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
+    <value>{0} Sigue conectado a {1}.</value>
+  </data>
+  <data name="SessionSwitchClosedTitle" xml:space="preserve">
+    <value>Conexión con {0} cerrada</value>
+  </data>
+  <data name="SessionSwitchClosedMessage" xml:space="preserve">
+    <value>PodWin cerró su conexión con {0} y después no pudo conectarse a la sesión de PodWin. {0} no se detuvo y sigue en ejecución. {1} Elija Conectar para intentarlo de nuevo con la sesión de PodWin.</value>
+  </data>
+  <data name="SessionSwitchConnectAction.Content" xml:space="preserve">
+    <value>Conectar</value>
+  </data>
+  <data name="SessionSwitchConnectAction.AutomationProperties.Name" xml:space="preserve">
+    <value>Conectar a la sesión de PodWin</value>
+  </data>
+  <data name="SessionPickerPodWinItem" xml:space="preserve">
+    <value>Sesión de PodWin ({0})</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalCheck" xml:space="preserve">
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. PodWin debe comprobar antes si existe. Desconéctese y elija Volver a comprobar.</value>
   </data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve">
     <value>Paleta de comandos</value>
@@ -1754,16 +1862,16 @@
     <value>{0}. {1}</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve">
-    <value>Las redes y la extracción de imágenes requieren una sesión propiedad de PodWin. Desconéctese y, a continuación, elija Crear sesión.</value>
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. PodWin la creará cuando cambie.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve">
-    <value>Las redes y la extracción de imágenes requieren una sesión propiedad de PodWin. Desconéctese y, a continuación, elija Volver a conectar.</value>
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. PodWin la volverá a abrir cuando cambie.</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve">
-    <value>Las redes y la extracción de imágenes requieren una sesión propiedad de PodWin. PodWin no puede reutilizar su sesión conservada. Desconéctese para ver cómo solucionarlo.</value>
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. PodWin no puede reutilizar su sesión conservada. Desconéctese para ver cómo solucionarlo.</value>
   </data>
   <data name="SessionFlyoutGuidanceOwned" xml:space="preserve">
-    <value>Para usar las redes, elija Comprobar estado y confirme que la sesión de PodWin está en ejecución. La extracción de imágenes también requiere una conexión con ella: selecciónela en la lista y, a continuación, elija Cambiar de sesión.</value>
+    <value>Extraer, Cargar, Ejecutar y las redes necesitan la sesión de PodWin. Cambie a ella. Esta conexión sigue en ejecución.</value>
   </data>
   <data name="ShellDisconnectButton.Content" xml:space="preserve">
     <value>Desconectar</value>
@@ -4437,7 +4545,7 @@ Puertos: {5}</value>
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
   <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>La extracción necesita un entorno propiedad de PodWin confirmado y en ejecución. Conectarse a una sesión externa no otorga la propiedad.</value>
+    <value>La extracción necesita la sesión de PodWin, y esta conexión es de solo lectura. Cambie a la sesión de PodWin para extraer una imagen.</value>
   </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>Extracción no disponible</value>
@@ -4461,7 +4569,7 @@ Puertos: {5}</value>
     <value>Extracción de imagen en curso</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>La extracción requiere un entorno propiedad de PodWin confirmado y en ejecución. La extracción permanece deshabilitada hasta que una comprobación de estado con consentimiento lo confirme. Conectarse a una sesión externa no otorga la propiedad. La extracción nunca creará ni iniciará un entorno.</value>
+    <value>La extracción requiere la sesión de PodWin, conectada y en ejecución. La extracción nunca crea ni inicia una sesión. Use Cambiar a la sesión de PodWin para conectarse a ella.</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>La extracción requiere una sesión propiedad de PodWin confirmada.</value>
@@ -5105,10 +5213,10 @@ Puertos: {5}</value>
     <value>Se requiere una sesión propia en ejecución para leer redes.</value>
   </data>
   <data name="NetworksEmptyTitleExternalSession" xml:space="preserve">
-    <value>Se requiere una sesión propia</value>
+    <value>Se requiere la sesión de PodWin</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
-    <value>Las lecturas de redes requieren una sesión propiedad de PodWin en ejecución. En los controles de sesión, desconéctese y, después, cree o vuelva a conectar la sesión de PodWin y compruebe su estado.</value>
+    <value>Las lecturas de redes requieren la sesión de PodWin. Esta conexión sigue en ejecución cuando cambie a ella.</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>Aún no se han leído las redes</value>
@@ -5174,10 +5282,7 @@ Puertos: {5}</value>
   <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>Extraer imagen…</value></data>
   <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>Extrayendo…</value></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve">
-    <value>Extraer una imagen en la sesión propiedad de PodWin</value>
-  </data>
-  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve">
-    <value>Requiere una sesión propiedad de PodWin en ejecución</value>
+    <value>Extraer una imagen en la sesión de PodWin</value>
   </data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve">
     <value>MCP activado</value>
@@ -5196,15 +5301,6 @@ Puertos: {5}</value>
   </data>
   <data name="NetworksOpenSessionControlsActionText" xml:space="preserve">
     <value>Abrir controles de sesión</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve">
-    <value>Abrir controles de sesión</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve">
-    <value>Abrir los controles de sesión en la barra de título</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve">
-    <value>Abrir los controles de sesión en la barra de título</value>
   </data>
   <data name="CommandPaletteShortcutComma" xml:space="preserve">
     <value>Ctrl+,</value>

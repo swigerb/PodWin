@@ -107,6 +107,37 @@ and try again. If the message comes back, report it with the action that you tri
 names a path that needs private access, follow `Retained session storage access repair
 <user-guide.rst#retained-session-storage-access-repair>`_ instead.
 
+**Step 2 of 3 failed: PodWin couldn't confirm that the session runs. PodWin keeps the
+session.**
+
+PodWin created or reopened the session, but the check didn't finish. Select **Check &
+connect**. One confirmation covers the check and the connection.
+
+**Step 3 of 3 failed: PodWin couldn't read the session. It runs, and PodWin keeps it.**
+
+Select **Connect** to read its containers, images, and volumes again.
+
+**PodWin can't tell whether a session was created. Check again before you do anything else.**
+
+The request ended without a result. PodWin doesn't assume that it created a session, and it
+doesn't offer **Create session** yet. Select **Check again**. The check reads the session
+folders and the names of the registered sessions, and it doesn't start a VM. **Create session**
+returns only after a check that began later finds no kept session and no session with the
+requested name.
+
+**The session {name} is still running, because another program has it open. Close that program,
+then connect again.**
+
+WSLc refuses a second session with the same name. This happens when another program still has
+the session open after PodWin closed. Close that program, then select **Check again**. PodWin
+never creates a session under another name, and it never deletes anything. PodWin knows that it
+did not create a second session, so this is not an unknown result.
+
+**Couldn't switch to the PodWin session** means that **Switch to PodWin session** did not
+finish. If the message ends with **You are still connected to** a name, nothing closed, and
+that session is untouched. If it says that PodWin closed its connection, the session you left
+was not stopped and keeps running. Select **Connect** to try the PodWin session again.
+
 Log and inventory failures
 --------------------------
 
@@ -182,10 +213,11 @@ Previously successful rows remain marked stale until a successful refresh.
 Overlapping shell operations are refused with safe guidance. If another dialog
 is already open, a second request is declined and does not grant consent.
 
-**Pull unavailable** in the pull dialog, or a disabled **Read networks**, means that PodWin
-hasn't confirmed that your PodWin session is running. Select **Create session** or
-**Reconnect**, or **Check state** if the session is already open. Connecting to a session that
-PodWin didn't create doesn't enable them.
+**Pull unavailable** in the pull dialog, the bar above the **Images** list, or **PodWin session
+required** on **Networks** means that PodWin hasn't confirmed that your PodWin session is
+running. Select **Switch to PodWin session**. If nothing is connected, select **Create
+session**, **Reconnect**, or **Check & connect** on the setup card instead. Connecting to a
+session that PodWin didn't create doesn't enable them.
 
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.

@@ -1208,7 +1208,7 @@ public sealed class SessionFlyoutStateTests
 
         Assert.Contains(
             "callbacks.ConnectedSession() is null && !callbacks.IsBusy()", selection);
-        Assert.Contains("parts.Picker.SelectedItem is not RuntimeSession", selection);
+        Assert.Contains("parts.Picker.SelectedItem is not SessionPickerItem", selection);
         Assert.Equal(1, Regex.Count(selection, @"callbacks\.ClearConnection\(\);"));
         Assert.Contains("callbacks.ShowDisconnectedSelectionNotice();", selection);
         Assert.Contains("SessionConsentText.Switch", confirmation);
@@ -1228,7 +1228,9 @@ public sealed class SessionFlyoutStateTests
         Assert.DoesNotContain("SessionPicker.ItemsSource", window, StringComparison.Ordinal);
         Assert.DoesNotContain("ShellSessionsNone", window, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(presenter, @"parts\.Picker\.ItemsSource\s*="));
-        Assert.Contains("parts.Picker.ItemsSource = sessionFlow.ExternalSessions;", sync);
+        Assert.Contains("parts.Picker.ItemsSource = items;", sync);
+        Assert.Contains("SessionPickerItem.Build(", sync);
+        Assert.Contains("sessionFlow.ExternalSessions", sync);
         Assert.DoesNotContain("Discover", flyoutOpen, StringComparison.Ordinal);
         Assert.DoesNotContain("ApplyDiscoveredSessions", flyoutOpen, StringComparison.Ordinal);
         Assert.DoesNotContain("RefreshExternalSessions", flyoutOpen, StringComparison.Ordinal);
@@ -1310,7 +1312,7 @@ public sealed class SessionFlyoutStateTests
             StringComparison.Ordinal);
         Assert.Matches(
             @"private async void CheckAgain_Click\([^)]*\)\s*=>\s*" +
-            @"await RefreshRetainedSessionAsync\(callbacks\.LifetimeToken\);",
+            @"await CheckAgainAsync\(\);",
             presenter);
         Assert.Contains("sessionFlyout.Dispose();", window, StringComparison.Ordinal);
     }
@@ -1422,7 +1424,7 @@ public sealed class SessionFlyoutStateTests
 
     [Theory]
     [InlineData(RetainedSessionProbeResult.None, false, "SessionFlyoutGuidanceExternalCreate")]
-    [InlineData(RetainedSessionProbeResult.Unknown, false, "SessionFlyoutGuidanceExternalCreate")]
+    [InlineData(RetainedSessionProbeResult.Unknown, false, "SessionFlyoutGuidanceExternalCheck")]
     [InlineData(RetainedSessionProbeResult.Reusable, false, "SessionFlyoutGuidanceExternalReconnect")]
     [InlineData(RetainedSessionProbeResult.Unusable, false, "SessionFlyoutGuidanceExternalUnusable")]
     [InlineData(RetainedSessionProbeResult.None, true, "SessionFlyoutGuidanceOwned")]

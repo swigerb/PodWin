@@ -249,7 +249,7 @@ public sealed class FirstRunSetupViewModelTests
             .Replace("\n", "", StringComparison.Ordinal)
             .Replace(" ", "", StringComparison.Ordinal);
         Assert.Contains(
-            "caseFirstRunSetupAction.CheckAgain:awaitsessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);",
+            "caseFirstRunSetupAction.CheckAgain:awaitsessionFlyout.CheckAgainAsync();",
             handler, StringComparison.Ordinal);
     }
 
@@ -372,11 +372,11 @@ public sealed class FirstRunSetupViewModelTests
     }
 
     [Fact]
-    public void StartedSessionOffersCheckState()
+    public void StartedSessionOffersCheckAndConnect()
     {
         var projection = Project(FirstRunSessionSetupState.Started);
 
-        Assert.Equal(FirstRunSetupAction.CheckState, projection.SessionAction);
+        Assert.Equal(FirstRunSetupAction.CheckAndConnect, projection.SessionAction);
         Assert.Equal(
             LocalizationTests.English.GetString("FirstRunSessionStarted"),
             projection.SessionStatus);

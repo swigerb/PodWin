@@ -197,15 +197,18 @@ public sealed partial class NetworksViewModel(
         ? EmptyStateActionKind.Unavailable
         : HasNoMatches
             ? EmptyStateActionKind.ClearFilters
-            : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
+            : State == NetworkInventoryState.ExternalSession && IsSwitchOffered
+                ? EmptyStateActionKind.SwitchToPodWinSession
+                : ResolveEmptyStateAction(State, observedItems is null || observedItems.Length == 0, CanRead);
     public bool IsEmptyStateActionVisible => EmptyStateAction is
         EmptyStateActionKind.Connect or EmptyStateActionKind.Read or EmptyStateActionKind.OpenSessionControls
-            or EmptyStateActionKind.ClearFilters;
+            or EmptyStateActionKind.ClearFilters or EmptyStateActionKind.SwitchToPodWinSession;
     public string EmptyStateActionText => EmptyStateAction switch
     {
         EmptyStateActionKind.Connect => strings.GetString("EmptyStateConnectActionText"),
         EmptyStateActionKind.Read => strings.GetString("NetworksReadActionText"),
         EmptyStateActionKind.OpenSessionControls => strings.GetString("NetworksOpenSessionControlsActionText"),
+        EmptyStateActionKind.SwitchToPodWinSession => strings.GetString("SessionSwitchActionText"),
         EmptyStateActionKind.ClearFilters => strings.GetString("EmptyStateClearFiltersActionText"),
         _ => ""
     };
@@ -229,6 +232,16 @@ public sealed partial class NetworksViewModel(
     [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
     public partial bool IsBusy { get; private set; }
+
+    /// <summary>
+    /// True while the shell offers <b>Switch to PodWin session</b>. An external connection then gets that action in
+    /// place of Open session controls; the shell sets it from the same plan that the flyout uses.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
+    [NotifyPropertyChangedFor(nameof(IsEmptyStateActionVisible))]
+    [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
+    public partial bool IsSwitchOffered { get; set; }
 
     [ObservableProperty]
     public partial string Status { get; private set; } = strings.GetString("NetworksOwnerRequired");

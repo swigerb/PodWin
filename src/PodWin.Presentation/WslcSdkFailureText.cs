@@ -11,6 +11,10 @@ public static class WslcSdkFailureText
         WslcSdkFailure.WslUpdateNeeded => "WslcFailureWslUpdateNeeded",
         WslcSdkFailure.ContainersBlockedByPolicy => "WslcFailureContainersBlocked",
         WslcSdkFailure.RegistryBlockedByPolicy => "WslcFailureRegistryBlocked",
+        // The message names the session, so only the session flow formats it. See SessionNameInUseKey.
         _ => null
     };
+
+    /// <summary>The message for a taken session name. Its <c>{0}</c> is the exact session name.</summary>
+    public const string SessionNameInUseKey = "SessionNameInUse";
 }

@@ -157,7 +157,7 @@ public sealed class EnvironmentActionsTests
         Assert.DoesNotContain("RunConnectAsync", connect);
 
         Assert.Contains(
-            "if (disposed || isSelectingSession || parts.Picker.SelectedItem is not RuntimeSession)",
+            "if (disposed || isSelectingSession || parts.Picker.SelectedItem is not SessionPickerItem)",
             presenter);
         var disconnect = Method(app, "private void DisconnectSession()");
         Assert.Contains("ClearConnection();", disconnect);

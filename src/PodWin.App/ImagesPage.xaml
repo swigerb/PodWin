@@ -76,6 +76,18 @@
                             AutomationProperties.AutomationId="ImagesLoadOpenButton"
                             Click="Load_Click" />
                 </controls:WrapRow>
+                <InfoBar x:Name="ImagesSessionSwitchBar" Severity="Informational" IsClosable="False"
+                         IsOpen="{x:Bind SessionSwitch.IsBarVisible, Mode=OneWay}"
+                         Message="{x:Bind SessionSwitch.BarMessage, Mode=OneWay}"
+                         AutomationProperties.AutomationId="ImagesSessionSwitchBar">
+                    <InfoBar.ActionButton>
+                        <Button x:Name="ImagesSessionSwitchButton"
+                                Content="{x:Bind SessionSwitch.ActionText, Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind SessionSwitch.ActionName, Mode=OneWay}"
+                                AutomationProperties.AutomationId="ImagesSwitchToPodWinSession"
+                                Click="SessionSwitch_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
                 <controls:OutcomeBar x:Name="ImagesOutcomeBar" OutcomeId="ImagesOutcome"
                                      Outcome="{x:Bind ViewModel.Outcome, Mode=OneWay}"
                                      CanRead="{x:Bind ViewModel.CanRefresh, Mode=OneWay}"

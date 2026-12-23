@@ -13,7 +13,8 @@
                  Severity="Warning" IsClosable="False"
                  IsOpen="{x:Bind ViewModel.LacksRunningOwner, Mode=OneWay}">
             <InfoBar.ActionButton>
-                <Button x:Uid="ImagePullOpenSessionControls"
+                <Button Content="{x:Bind SessionSwitch.ActionText, Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind SessionSwitch.ActionName, Mode=OneWay}"
                         AutomationProperties.AutomationId="ImagePullOpenSessionControls"
                         Click="OpenSessionControls_Click" />
             </InfoBar.ActionButton>

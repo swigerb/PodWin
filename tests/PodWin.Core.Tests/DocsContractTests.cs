@@ -1003,7 +1003,7 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("no current build", combined);
         Assert.DoesNotContain("cannot yet prove", combined);
         Assert.DoesNotContain("not an enabled pull feature", combined);
-        Assert.Contains("consented Check state", combined);
+        Assert.Contains("only after a check that you confirmed", combined);
     }
 
     [Fact]
