@@ -191,7 +191,8 @@ internal sealed class TarHeaderReader
         if (!HasValidChecksum(block))
             throw Refuse(ImageArchiveRefusal.TarDamaged);
         var magic = block.AsSpan(magicOffset, magicLength);
-        var posix = magic.SequenceEqual("ustar\000"u8);
+        // Go decides between USTAR and the others by the six bytes of the magic, and does not look at the version.
+        var posix = magic[..6].SequenceEqual("ustar\0"u8);
         var gnu = magic.SequenceEqual("ustar  \0"u8);
         if (!posix && !gnu && magic.ContainsAnyExcept((byte)0))
             throw Refuse(ImageArchiveRefusal.TarDamaged);
@@ -339,11 +340,12 @@ internal sealed class TarHeaderReader
         }
     }
 
-    // Two empty blocks end the archive. Only empty blocks may follow, up to the tail limit, and then the stream ends.
+    // An empty block ends the archive when a second one follows it, or the end of the stream, as Go reads it. Only empty blocks
+    // may follow, up to the tail limit, and then the stream ends.
     private void ReadEnd()
     {
         if (!ReadBlock())
-            throw Refuse(ImageArchiveRefusal.TarNoEndMarker);
+            return;
         if (!IsEmpty(block))
             throw Refuse(ImageArchiveRefusal.TarDamaged);
         var tail = (long)blockSize * 2;

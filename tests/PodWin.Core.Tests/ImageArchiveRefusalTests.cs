@@ -205,7 +205,6 @@ public sealed class ImageArchiveRefusalTests
         new("cut-inside-a-header", ImageArchiveRefusal.TarTruncated, Bytes: bytes => bytes[..(bytes.Length / 2 / 512 * 512 + 100)]),
         new("cut-inside-a-file", ImageArchiveRefusal.TarTruncated, Bytes: bytes => bytes[..(512 + 100)]),
         new("no-end-marker", ImageArchiveRefusal.TarNoEndMarker, Bytes: Drop(1024)),
-        new("one-empty-block", ImageArchiveRefusal.TarNoEndMarker, Bytes: Drop(512)),
         new("data-after-the-end-marker", ImageArchiveRefusal.TarTrailingData, Bytes: Append(1, 2, 3)),
         new("data-in-the-end-marker", ImageArchiveRefusal.TarDamaged, Bytes: bytes => { bytes[^1] = 1; return bytes; }),
         new("zeros-without-end", ImageArchiveRefusal.TarTrailingData, Bytes: Append(new byte[70 * 1024])),

@@ -118,6 +118,15 @@ public sealed class ImageArchiveFormatsTests
     }
 
     [Theory]
+    [MemberData(nameof(Layouts))]
+    public void ALayerThatEndsWithOneEmptyBlockIsAValidLayer(string layout)
+    {
+        // Go takes one empty block and the end of the file as the end of a tar archive, and so do some tools that write one.
+        var oneBlock = new TinyImage { Layers = [image.Layers[0], image.Layers[1][..^512], image.Layers[2]] };
+        AssertSameBytes(ArchiveRun.Expected(oneBlock), ArchiveRun.Output(ArchiveLayouts.Build(layout, oneBlock)));
+    }
+
+    [Theory]
     [InlineData(RuntimeArchitecture.X64, "amd64", null, ArchitectureSupport.Supported)]
     [InlineData(RuntimeArchitecture.X64, "arm64", "v8", ArchitectureSupport.NotSupported)]
     [InlineData(RuntimeArchitecture.Arm64, "arm64", "v8", ArchitectureSupport.Supported)]

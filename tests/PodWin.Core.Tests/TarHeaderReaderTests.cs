@@ -256,6 +256,15 @@ public sealed class TarHeaderReaderTests
     }
 
     [Fact]
+    public void AUstarMagicWithAnEmptyVersionIsUstarAndItsPrefixIsJoined()
+    {
+        // Go decides by the six bytes of the magic. Some tools write NUL NUL where the standard says 0 0.
+        var tar = new RawTar().Raw(RawTar.Header("c", 0, prefix: "a/b", magic: "ustar\0\0\0"), []).ToArray();
+
+        Assert.Equal("a/b/c", Assert.Single(ReadAll(tar)).Name);
+    }
+
+    [Fact]
     public void ReadsAHeaderWithoutAMagicAndRefusesAnotherMagic()
     {
         var v7 = new RawTar().Raw(RawTar.Header("old", 0, magic: "\0\0\0\0\0\0\0\0"), []).ToArray();
@@ -371,6 +380,35 @@ public sealed class TarHeaderReaderTests
             .File("file", [1]).ToArray();
 
         Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(tar));
+    }
+
+    [Fact]
+    public void AnArchiveThatEndsWithOneEmptyBlockAndTheEndOfTheStreamIsRead()
+    {
+        // Go takes this as the end of an archive, and so do some tools that write one.
+        var tar = new RawTar().File("a", [1]).ToArray(endBlocks: 1);
+
+        Assert.Equal("a", Assert.Single(ReadAll(tar)).Name);
+        Assert.Equal("a", Assert.Single(ReadAll(tar, forwardOnly: true)).Name);
+    }
+
+    [Fact]
+    public void OneEmptyBlockIsNotAnEndWhenWhatFollowsIsNotAWholeEmptyBlock()
+    {
+        var oneBlock = new RawTar().File("a", [1]).ToArray(endBlocks: 1);
+        var cut = oneBlock.Concat(new byte[100]).ToArray();
+        var header = oneBlock.Concat(new RawTar().File("b", [2]).ToArray()).ToArray();
+
+        Assert.Equal(ImageArchiveRefusal.TarTruncated, Refusal(cut));
+        Assert.Equal(ImageArchiveRefusal.TarDamaged, Refusal(header));
+    }
+
+    [Fact]
+    public void AnArchiveWithoutAnyEmptyBlockHasNoEnd()
+    {
+        var tar = new RawTar().File("a", [1]).ToArray(endBlocks: 0);
+
+        Assert.Equal(ImageArchiveRefusal.TarNoEndMarker, Refusal(tar));
     }
 
     [Theory]
