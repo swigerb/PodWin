@@ -251,6 +251,21 @@ The initial notice describes discovery only; **Checking WSLc** replaces stale
 notice text when the view model starts discovery. Source contracts do not
 establish Narrator announcements or native UIA behavior.
 
+Run form rows
+-------------
+
+Each row of the Run form (an extra port, an environment value, a folder or a volume) has a
+name, its fields, one message beside each field, and a **Remove** button. The button is the
+last control of its row in the tab order and in the order that a screen reader reads, and it
+sits in the top right corner of the row. A new row takes the focus in its first input, which
+the dialog finds by name (``RunRowFocus``), so Narrator reads the field and not "Remove
+additional port 1". After **Remove**, the focus goes to the first input of the row that took
+its place, else of the row before it, else to the **Add** button of that group, so another
+press of Space can't remove a second row. Source contracts pin the order of the controls in
+the row templates and the names that the dialog looks up, and ``RunRowFocusTests`` pin the
+decisions. The ``-ContainerRun`` journey checks the focus after each add and removal in the
+QA VM. None of this proves what Narrator says.
+
 High-contrast and text-scale owner run book
 -------------------------------------------
 

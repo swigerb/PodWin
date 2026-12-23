@@ -747,7 +747,52 @@ public sealed class ContainerRunUiContractTests
             Assert.Contains($"FocusAfterRemoval(", Method(code, $"private void {remove}_Click("), StringComparison.Ordinal);
         var after = Method(code, "private static void FocusAfterRemoval<T>(");
         Assert.Contains("addButton.Focus(FocusState.Programmatic);", after, StringComparison.Ordinal);
-        Assert.Contains("ContainerFromItem(", after, StringComparison.Ordinal);
+        Assert.Contains("RunRowFocus.RowAfterRemoval(", after, StringComparison.Ordinal);
+        Assert.Contains("FocusFirstInput(rows, items[index])", after, StringComparison.Ordinal);
+    }
+
+    // The keyboard goes to a row's first input, found by its name, and never to a Remove button. Which input and which row are
+    // decided in RunRowFocus and tested there. This pins what only the dialog can do: look the control up by that name.
+    [Fact]
+    public void TheFocusLooksTheFirstInputUpByItsNameAndNeverFallsBackToTheFirstControlThatTakesTheFocus()
+    {
+        var code = DialogCode();
+        var first = Method(code, "private static bool FocusFirstInput(");
+
+        Assert.Contains("RunRowFocus.FirstInput(row)", first, StringComparison.Ordinal);
+        Assert.Contains("ContainerFromItem(row)", first, StringComparison.Ordinal);
+        Assert.Contains(".FindName(name)", first, StringComparison.Ordinal);
+        Assert.DoesNotContain("FindFirstFocusableElement(container)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("FindFirstFocusableElement(rows", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARowsRemoveButtonIsTheLastControlOfItsRowInTheTabOrderAndTheFirstInputsHaveTheNamesThatTheFocusUses()
+    {
+        var doc = Dialog();
+        var rows = new (string Template, string Input, string Remove, string? Skip)[]
+        {
+            ("MorePortRowTemplate", RunRowFocus.PortInput, "PortRemove", null),
+            ("EnvironmentRowTemplate", RunRowFocus.EnvironmentInput, "EnvRemove", null),
+            ("MountRowTemplate", RunRowFocus.FolderInput, "MountRemove", "MountVolumeBox"),
+            ("MountRowTemplate", RunRowFocus.VolumeInput, "MountRemove", "MountFolderPanel")
+        };
+
+        foreach (var (key, input, remove, skip) in rows)
+        {
+            var template = doc.Descendants().Single(e => Attribute(e, xaml + "Key") == key);
+            // The controls that this kind of row loads: a folder row has no volume list, and a volume row has no folder panel.
+            var controls = template.Descendants()
+                .Where(e => interactiveNames.Contains(e.Name.LocalName) &&
+                    Attribute(e, xaml + "Name") != skip && !e.Ancestors().Any(a => Attribute(a, xaml + "Name") == skip))
+                .ToList();
+
+            Assert.Contains(template.Descendants(), e => Attribute(e, xaml + "Name") == input);
+            Assert.Equal(input, Attribute(controls.First(), xaml + "Name"));
+            Assert.Contains($"'{remove}'", Attribute(controls.Last(), automationId), StringComparison.Ordinal);
+            Assert.Equal(1, controls.Count(control => Attribute(control, automationId).Contains($"'{remove}'", StringComparison.Ordinal)));
+            Assert.All(controls, control => Assert.Null(control.Attribute("TabIndex")));
+        }
     }
 
     [Fact]

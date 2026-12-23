@@ -10,215 +10,234 @@
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsRunEnabled, Mode=OneWay}"
     Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
     <ContentDialog.Resources>
-        <!-- One row of the More ports group. Each field has its own message below it. -->
+        <!--
+            One row of the More ports group. Each field has its own message below it. The Remove button comes after the fields in
+            the tab order and in the order that a screen reader reads, and sits in the top right corner of the row.
+        -->
         <DataTemplate x:Key="MorePortRowTemplate" x:DataType="presentation:RunPortRow">
-            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                        AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                        Loaded="PortRow_Loaded" Unloaded="Row_Unloaded">
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <Button Grid.Column="1" Click="RemovePort_Click"
-                            AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortRemove', Number), Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind RemoveName, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  AutomationProperties.AccessibilityView="Raw" />
-                    </Button>
-                </Grid>
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="127.0.0.1" VerticalAlignment="Bottom"
-                               AutomationProperties.Name="{x:Bind HostAddressName}"
-                               FontFamily="{StaticResource PodWinMonospaceFont}" />
-                    <NumberBox x:Name="RowHostPortBox" Grid.Column="1" Minimum="1" Maximum="65535"
-                               Header="{x:Bind HostPortHeader}"
-                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortHost', Number), Mode=OneWay}"
-                               AutomationProperties.Name="{x:Bind HostPortName, Mode=OneWay}"
-                               Value="{x:Bind HostPortValue, Mode=TwoWay}" />
-                    <NumberBox x:Name="RowContainerPortBox" Grid.Column="2" Minimum="1" Maximum="65535"
-                               Header="{x:Bind ContainerPortHeader}"
-                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortContainer', Number), Mode=OneWay}"
-                               AutomationProperties.Name="{x:Bind ContainerPortName, Mode=OneWay}"
-                               Value="{x:Bind ContainerPortValue, Mode=TwoWay}" />
-                </Grid>
-                <TextBlock x:Name="RowHostPortError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortHostError', Number), Mode=OneWay}"
-                           Text="{x:Bind HostPortMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(HostPortMessage), Mode=OneWay}" />
-                <TextBlock x:Name="RowContainerPortError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortContainerError', Number), Mode=OneWay}"
-                           Text="{x:Bind ContainerPortMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ContainerPortMessage), Mode=OneWay}" />
-            </StackPanel>
+            <Grid RowSpacing="{StaticResource PodWinSpaceXSmall}" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                  Loaded="PortRow_Loaded" Unloaded="Row_Unloaded">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="127.0.0.1" VerticalAlignment="Bottom"
+                                   AutomationProperties.Name="{x:Bind HostAddressName}"
+                                   FontFamily="{StaticResource PodWinMonospaceFont}" />
+                        <NumberBox x:Name="RowHostPortBox" Grid.Column="1" Minimum="1" Maximum="65535"
+                                   Header="{x:Bind HostPortHeader}"
+                                   AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortHost', Number), Mode=OneWay}"
+                                   AutomationProperties.Name="{x:Bind HostPortName, Mode=OneWay}"
+                                   Value="{x:Bind HostPortValue, Mode=TwoWay}" />
+                        <NumberBox x:Name="RowContainerPortBox" Grid.Column="2" Minimum="1" Maximum="65535"
+                                   Header="{x:Bind ContainerPortHeader}"
+                                   AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortContainer', Number), Mode=OneWay}"
+                                   AutomationProperties.Name="{x:Bind ContainerPortName, Mode=OneWay}"
+                                   Value="{x:Bind ContainerPortValue, Mode=TwoWay}" />
+                    </Grid>
+                    <TextBlock x:Name="RowHostPortError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortHostError', Number), Mode=OneWay}"
+                               Text="{x:Bind HostPortMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(HostPortMessage), Mode=OneWay}" />
+                    <TextBlock x:Name="RowContainerPortError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortContainerError', Number), Mode=OneWay}"
+                               Text="{x:Bind ContainerPortMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ContainerPortMessage), Mode=OneWay}" />
+                </StackPanel>
+                <Button Grid.Column="1" Click="RemovePort_Click"
+                        AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('PortRemove', Number), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind RemoveName, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind RemoveName, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                              AutomationProperties.AccessibilityView="Raw" />
+                </Button>
+            </Grid>
         </DataTemplate>
 
         <!--
             One environment value. A hidden value is typed in a PasswordBox, and the text box that shows a value does not exist
-            while the value is hidden, so no control holds it where UI Automation could read it.
+            while the value is hidden, so no control holds it where UI Automation could read it. The Remove button comes after the
+            fields in the tab order and sits in the top right corner of the row.
         -->
         <DataTemplate x:Key="EnvironmentRowTemplate" x:DataType="presentation:RunEnvironmentRow">
-            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                        AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                        Loaded="EnvironmentRow_Loaded" Unloaded="Row_Unloaded">
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <Button Grid.Column="1" Click="RemoveEnvironment_Click"
-                            AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvRemove', Number), Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind RemoveLabel, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind RemoveLabel, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  AutomationProperties.AccessibilityView="Raw" />
-                    </Button>
-                </Grid>
-                <TextBox x:Name="VariableNameBox" Header="{x:Bind NameHeader}"
-                         AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvName', Number), Mode=OneWay}"
-                         AutomationProperties.Name="{x:Bind NameLabel, Mode=OneWay}"
-                         FontFamily="{StaticResource PodWinMonospaceFont}"
-                         Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock x:Name="VariableNameError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvNameError', Number), Mode=OneWay}"
-                           Text="{x:Bind NameMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(NameMessage), Mode=OneWay}" />
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <PasswordBox x:Name="VariablePasswordBox" x:Load="{x:Bind ShowsPasswordBox, Mode=OneWay}"
+            <Grid RowSpacing="{StaticResource PodWinSpaceXSmall}" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                  Loaded="EnvironmentRow_Loaded" Unloaded="Row_Unloaded">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <TextBox x:Name="VariableNameBox" Header="{x:Bind NameHeader}"
+                             AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvName', Number), Mode=OneWay}"
+                             AutomationProperties.Name="{x:Bind NameLabel, Mode=OneWay}"
+                             FontFamily="{StaticResource PodWinMonospaceFont}"
+                             Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock x:Name="VariableNameError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvNameError', Number), Mode=OneWay}"
+                               Text="{x:Bind NameMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(NameMessage), Mode=OneWay}" />
+                    <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <PasswordBox x:Name="VariablePasswordBox" x:Load="{x:Bind ShowsPasswordBox, Mode=OneWay}"
+                                     Header="{x:Bind ValueHeader}"
+                                     PlaceholderText="{x:Bind ValuePlaceholder, Mode=OneWay}"
+                                     PasswordRevealMode="Hidden"
+                                     AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValue', Number), Mode=OneWay}"
+                                     AutomationProperties.Name="{x:Bind ValueLabel, Mode=OneWay}"
+                                     Password="{x:Bind Value, Mode=OneWay}"
+                                     PasswordChanged="ValuePassword_Changed" Loaded="EnvironmentValue_Loaded" />
+                        <TextBox x:Name="VariableValueBox" x:Load="{x:Bind ShowsText, Mode=OneWay}"
                                  Header="{x:Bind ValueHeader}"
                                  PlaceholderText="{x:Bind ValuePlaceholder, Mode=OneWay}"
-                                 PasswordRevealMode="Hidden"
                                  AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValue', Number), Mode=OneWay}"
                                  AutomationProperties.Name="{x:Bind ValueLabel, Mode=OneWay}"
-                                 Password="{x:Bind Value, Mode=OneWay}"
-                                 PasswordChanged="ValuePassword_Changed" Loaded="EnvironmentValue_Loaded" />
-                    <TextBox x:Name="VariableValueBox" x:Load="{x:Bind ShowsText, Mode=OneWay}"
-                             Header="{x:Bind ValueHeader}"
-                             PlaceholderText="{x:Bind ValuePlaceholder, Mode=OneWay}"
-                             AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValue', Number), Mode=OneWay}"
-                             AutomationProperties.Name="{x:Bind ValueLabel, Mode=OneWay}"
-                             FontFamily="{StaticResource PodWinMonospaceFont}"
-                             Text="{x:Bind Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Loaded="EnvironmentValue_Loaded" />
-                    <ToggleButton Grid.Column="1" VerticalAlignment="Bottom"
-                                  Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(IsHidden), Mode=OneWay}"
-                                  IsChecked="{x:Bind IsRevealed, Mode=TwoWay}"
-                                  AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvReveal', Number), Mode=OneWay}"
-                                  AutomationProperties.Name="{x:Bind RevealLabel, Mode=OneWay}"
-                                  ToolTipService.ToolTip="{x:Bind RevealText}">
-                        <FontIcon Glyph="&#xE7B3;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  AutomationProperties.AccessibilityView="Raw" />
-                    </ToggleButton>
-                </Grid>
-                <TextBlock x:Name="VariableValueError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValueError', Number), Mode=OneWay}"
-                           Text="{x:Bind ValueMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ValueMessage), Mode=OneWay}" />
-                <CheckBox x:Name="VariableHiddenBox" Content="{x:Bind HiddenText}"
-                          IsChecked="{x:Bind IsHidden, Mode=TwoWay}"
-                          AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvHidden', Number), Mode=OneWay}"
-                          AutomationProperties.Name="{x:Bind HiddenLabel, Mode=OneWay}" />
-                <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                            Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(HasLicense), Mode=OneWay}">
-                    <CheckBox x:Name="VariableLicenseBox" Content="{x:Bind LicenseAcceptText, Mode=OneWay}"
-                              IsChecked="{x:Bind LicenseAccepted, Mode=TwoWay}"
-                              AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicense', Number), Mode=OneWay}"
-                              AutomationProperties.Name="{x:Bind LicenseLabel, Mode=OneWay}" />
-                    <HyperlinkButton NavigateUri="{x:Bind LicenseUri, Mode=OneWay}"
-                                     Content="{x:Bind LicenseLinkText}"
-                                     Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(HasLicenseLink), Mode=OneWay}"
-                                     AutomationProperties.Name="{x:Bind LicenseLinkLabel, Mode=OneWay}"
-                                     AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicenseLink', Number), Mode=OneWay}" />
-                    <TextBlock x:Name="VariableLicenseError" Style="{StaticResource PodWinFieldErrorStyle}"
-                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicenseError', Number), Mode=OneWay}"
-                               Text="{x:Bind LicenseMessage, Mode=OneWay}"
-                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(LicenseMessage), Mode=OneWay}" />
+                                 FontFamily="{StaticResource PodWinMonospaceFont}"
+                                 Text="{x:Bind Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Loaded="EnvironmentValue_Loaded" />
+                        <ToggleButton Grid.Column="1" VerticalAlignment="Bottom"
+                                      Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(IsHidden), Mode=OneWay}"
+                                      IsChecked="{x:Bind IsRevealed, Mode=TwoWay}"
+                                      AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvReveal', Number), Mode=OneWay}"
+                                      AutomationProperties.Name="{x:Bind RevealLabel, Mode=OneWay}"
+                                      ToolTipService.ToolTip="{x:Bind RevealText}">
+                            <FontIcon Glyph="&#xE7B3;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                        </ToggleButton>
+                    </Grid>
+                    <TextBlock x:Name="VariableValueError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvValueError', Number), Mode=OneWay}"
+                               Text="{x:Bind ValueMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(ValueMessage), Mode=OneWay}" />
+                    <CheckBox x:Name="VariableHiddenBox" Content="{x:Bind HiddenText}"
+                              IsChecked="{x:Bind IsHidden, Mode=TwoWay}"
+                              AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvHidden', Number), Mode=OneWay}"
+                              AutomationProperties.Name="{x:Bind HiddenLabel, Mode=OneWay}" />
+                    <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
+                                Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(HasLicense), Mode=OneWay}">
+                        <CheckBox x:Name="VariableLicenseBox" Content="{x:Bind LicenseAcceptText, Mode=OneWay}"
+                                  IsChecked="{x:Bind LicenseAccepted, Mode=TwoWay}"
+                                  AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicense', Number), Mode=OneWay}"
+                                  AutomationProperties.Name="{x:Bind LicenseLabel, Mode=OneWay}" />
+                        <HyperlinkButton NavigateUri="{x:Bind LicenseUri, Mode=OneWay}"
+                                         Content="{x:Bind LicenseLinkText}"
+                                         Visibility="{x:Bind local:ContainerRunDialog.VisibleWhen(HasLicenseLink), Mode=OneWay}"
+                                         AutomationProperties.Name="{x:Bind LicenseLinkLabel, Mode=OneWay}"
+                                         AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicenseLink', Number), Mode=OneWay}" />
+                        <TextBlock x:Name="VariableLicenseError" Style="{StaticResource PodWinFieldErrorStyle}"
+                                   AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvLicenseError', Number), Mode=OneWay}"
+                                   Text="{x:Bind LicenseMessage, Mode=OneWay}"
+                                   Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(LicenseMessage), Mode=OneWay}" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+                <Button Grid.Column="1" Click="RemoveEnvironment_Click"
+                        AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('EnvRemove', Number), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind RemoveLabel, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind RemoveLabel, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                              AutomationProperties.AccessibilityView="Raw" />
+                </Button>
+            </Grid>
         </DataTemplate>
 
-        <!-- One folder or volume. A folder starts read-only. -->
+        <!--
+            One folder or volume. A folder starts read-only. The Remove button comes after the fields in the tab order and sits in
+            the top right corner of the row.
+        -->
         <DataTemplate x:Key="MountRowTemplate" x:DataType="presentation:RunMountRow">
-            <StackPanel Spacing="{StaticResource PodWinSpaceXSmall}"
-                        AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
-                        Loaded="MountRow_Loaded" Unloaded="Row_Unloaded">
-                <Grid ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
-                               Style="{ThemeResource BodyStrongTextBlockStyle}" />
-                    <Button Grid.Column="1" Click="RemoveMount_Click"
-                            AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountRemove', Number), Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind RemoveLabel, Mode=OneWay}"
-                            ToolTipService.ToolTip="{x:Bind RemoveLabel, Mode=OneWay}">
-                        <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
-                                  AutomationProperties.AccessibilityView="Raw" />
-                    </Button>
-                </Grid>
-                <Grid x:Name="MountFolderPanel" x:Load="{x:Bind IsFolder}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="MountFolderBox"
-                             Header="{x:Bind SourceHeader}"
-                             AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSource', Number), Mode=OneWay}"
-                             AutomationProperties.Name="{x:Bind SourceLabel, Mode=OneWay}"
+            <Grid RowSpacing="{StaticResource PodWinSpaceXSmall}" ColumnSpacing="{StaticResource PodWinSpaceMedium}"
+                  AutomationProperties.Name="{x:Bind Title, Mode=OneWay}"
+                  Loaded="MountRow_Loaded" Unloaded="Row_Unloaded">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="{StaticResource PodWinSpaceXSmall}">
+                    <Grid x:Name="MountFolderPanel" x:Load="{x:Bind IsFolder}" ColumnSpacing="{StaticResource PodWinSpaceMedium}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="MountFolderBox"
+                                 Header="{x:Bind SourceHeader}"
+                                 AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSource', Number), Mode=OneWay}"
+                                 AutomationProperties.Name="{x:Bind SourceLabel, Mode=OneWay}"
+                                 FontFamily="{StaticResource PodWinMonospaceFont}"
+                                 Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                 Loaded="MountSource_Loaded" />
+                        <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{x:Bind BrowseText}"
+                                Click="BrowseFolder_Click"
+                                AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowse', Number), Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind BrowseLabel, Mode=OneWay}" />
+                    </Grid>
+                    <TextBlock x:Name="MountBrowseError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowseError', Number), Mode=OneWay}"
+                               Text="{x:Bind BrowseMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(BrowseMessage), Mode=OneWay}" />
+                    <ComboBox x:Name="MountVolumeBox" x:Load="{x:Bind IsVolume}" HorizontalAlignment="Stretch"
+                              Header="{x:Bind SourceHeader}"
+                              AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSource', Number), Mode=OneWay}"
+                              AutomationProperties.Name="{x:Bind SourceLabel, Mode=OneWay}"
+                              ItemsSource="{x:Bind VolumeChoices, Mode=OneWay}"
+                              SelectedItem="{x:Bind SelectedVolume, Mode=TwoWay}"
+                              Loaded="MountSource_Loaded" />
+                    <TextBlock x:Name="MountSourceError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSourceError', Number), Mode=OneWay}"
+                               Text="{x:Bind SourceMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(SourceMessage), Mode=OneWay}" />
+                    <TextBox x:Name="MountTargetBox" Header="{x:Bind TargetHeader}"
+                             AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountTarget', Number), Mode=OneWay}"
+                             AutomationProperties.Name="{x:Bind TargetLabel, Mode=OneWay}"
                              FontFamily="{StaticResource PodWinMonospaceFont}"
-                             Text="{x:Bind Source, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                             Loaded="MountSource_Loaded" />
-                    <Button Grid.Column="1" VerticalAlignment="Bottom" Content="{x:Bind BrowseText}"
-                            Click="BrowseFolder_Click"
-                            AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowse', Number), Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind BrowseLabel, Mode=OneWay}" />
-                </Grid>
-                <TextBlock x:Name="MountBrowseError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountBrowseError', Number), Mode=OneWay}"
-                           Text="{x:Bind BrowseMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(BrowseMessage), Mode=OneWay}" />
-                <ComboBox x:Name="MountVolumeBox" x:Load="{x:Bind IsVolume}" HorizontalAlignment="Stretch"
-                          Header="{x:Bind SourceHeader}"
-                          AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSource', Number), Mode=OneWay}"
-                          AutomationProperties.Name="{x:Bind SourceLabel, Mode=OneWay}"
-                          ItemsSource="{x:Bind VolumeChoices, Mode=OneWay}"
-                          SelectedItem="{x:Bind SelectedVolume, Mode=TwoWay}"
-                          Loaded="MountSource_Loaded" />
-                <TextBlock x:Name="MountSourceError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountSourceError', Number), Mode=OneWay}"
-                           Text="{x:Bind SourceMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(SourceMessage), Mode=OneWay}" />
-                <TextBox x:Name="MountTargetBox" Header="{x:Bind TargetHeader}"
-                         AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountTarget', Number), Mode=OneWay}"
-                         AutomationProperties.Name="{x:Bind TargetLabel, Mode=OneWay}"
-                         FontFamily="{StaticResource PodWinMonospaceFont}"
-                         Text="{x:Bind ContainerPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <TextBlock x:Name="MountTargetError" Style="{StaticResource PodWinFieldErrorStyle}"
-                           AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountTargetError', Number), Mode=OneWay}"
-                           Text="{x:Bind TargetMessage, Mode=OneWay}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(TargetMessage), Mode=OneWay}" />
-                <CheckBox Content="{x:Bind ReadOnlyText}" IsChecked="{x:Bind ReadOnly, Mode=TwoWay}"
-                          AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountReadOnly', Number), Mode=OneWay}"
-                          AutomationProperties.Name="{x:Bind AccessLabel, Mode=OneWay}" />
-                <TextBlock Text="{x:Bind AccessNote, Mode=OneWay}" TextWrapping="Wrap"
-                           Style="{StaticResource PodWinCaptionStyle}"
-                           Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(AccessNote), Mode=OneWay}" />
-            </StackPanel>
+                             Text="{x:Bind ContainerPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock x:Name="MountTargetError" Style="{StaticResource PodWinFieldErrorStyle}"
+                               AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountTargetError', Number), Mode=OneWay}"
+                               Text="{x:Bind TargetMessage, Mode=OneWay}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(TargetMessage), Mode=OneWay}" />
+                    <CheckBox Content="{x:Bind ReadOnlyText}" IsChecked="{x:Bind ReadOnly, Mode=TwoWay}"
+                              AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountReadOnly', Number), Mode=OneWay}"
+                              AutomationProperties.Name="{x:Bind AccessLabel, Mode=OneWay}" />
+                    <TextBlock Text="{x:Bind AccessNote, Mode=OneWay}" TextWrapping="Wrap"
+                               Style="{StaticResource PodWinCaptionStyle}"
+                               Visibility="{x:Bind local:ContainerRunDialog.VisibleWithText(AccessNote), Mode=OneWay}" />
+                </StackPanel>
+                <Button Grid.Column="1" Click="RemoveMount_Click"
+                        AutomationProperties.AutomationId="{x:Bind local:ContainerRunDialog.RowId('MountRemove', Number), Mode=OneWay}"
+                        AutomationProperties.Name="{x:Bind RemoveLabel, Mode=OneWay}"
+                        ToolTipService.ToolTip="{x:Bind RemoveLabel, Mode=OneWay}">
+                    <FontIcon Glyph="&#xE711;" FontFamily="Segoe Fluent Icons" FontSize="16"
+                              AutomationProperties.AccessibilityView="Raw" />
+                </Button>
+            </Grid>
         </DataTemplate>
     </ContentDialog.Resources>
     <Grid MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">

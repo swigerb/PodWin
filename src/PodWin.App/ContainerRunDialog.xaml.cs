@@ -339,25 +339,39 @@ public sealed partial class ContainerRunDialog : ContentDialog, IAsyncDisposable
         }
     }
 
-    // A row that was just added takes the focus, so the keyboard continues where the person is working.
+    // A row that was just added takes the focus in its first input, so the keyboard continues where the person is working and a
+    // screen reader reads the field, not the Remove button.
     private static void FocusNewRow(ItemsControl rows, object? row)
     {
         if (row is null)
             return;
         rows.UpdateLayout();
-        if (rows.ContainerFromItem(row) is { } container && FocusManager.FindFirstFocusableElement(container) is Control first)
-            first.Focus(FocusState.Programmatic);
+        FocusFirstInput(rows, row);
     }
 
-    // After a row is removed, the focus goes to the row that took its place, or to the button that adds one.
+    // After a row is removed, the focus goes to the first input of the row that took its place, else of the row before it, else to
+    // the button that adds a row of that group. It never lands on a Remove button, so another press of Space removes nothing.
     private static void FocusAfterRemoval<T>(ItemsControl rows, IList<T> items, int removedIndex, Control addButton)
         where T : class
     {
         rows.UpdateLayout();
-        if (items.Count > 0 && rows.ContainerFromItem(items[Math.Min(removedIndex, items.Count - 1)]) is { } container &&
-            FocusManager.FindFirstFocusableElement(container) is Control next)
-            next.Focus(FocusState.Programmatic);
-        else
-            addButton.Focus(FocusState.Programmatic);
+        if (RunRowFocus.RowAfterRemoval(removedIndex, items.Count) is { } index && FocusFirstInput(rows, items[index]))
+            return;
+        addButton.Focus(FocusState.Programmatic);
+    }
+
+    // The first input of a row is found by its name in the template of the row, not as the first control that takes the focus.
+    private static bool FocusFirstInput(ItemsControl rows, object row)
+    {
+        if (RunRowFocus.FirstInput(row) is not { } name ||
+            rows.ContainerFromItem(row) is not { } container ||
+            VisualTreeHelper.GetChildrenCount(container) == 0 ||
+            VisualTreeHelper.GetChild(container, 0) is not FrameworkElement root ||
+            root.FindName(name) is not Control input)
+            return false;
+        if (input.Focus(FocusState.Programmatic))
+            return true;
+        // A control that is made of parts, such as a NumberBox, hands the focus to the part that takes it.
+        return FocusManager.FindFirstFocusableElement(input) is Control part && part.Focus(FocusState.Programmatic);
     }
 }

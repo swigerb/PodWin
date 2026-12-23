@@ -333,6 +333,26 @@ function Test-ContainerRunFocusedId([string] $Id) {
     }
 }
 
+# Whether the keyboard focus is in the element with this id or in a part of it, such as the text box inside a number box, which
+# is what UI Automation reports as focused. A few levels are enough, and only a yes or no leaves this function.
+function Test-ContainerRunFocusWithin([string] $Id) {
+    try {
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if (-not $focused -or -not (Test-PodWinOwnedElement $focused)) { return $false }
+        $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+        $element = $focused
+        for ($level = 0; $level -lt 4 -and $element; $level++) {
+            if ($element.Current.AutomationId -ceq $Id) { return $true }
+            $element = $walker.GetParent($element)
+        }
+        $false
+    }
+    catch {
+        if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
+        $false
+    }
+}
+
 # A hidden value is typed in a password box, which UI Automation can't fill in, so it goes in with the keyboard. The focus has
 # to be in the box first, or the text would land in another field.
 function Send-ContainerRunHiddenValue([string] $Id, [string] $Secret) {
@@ -454,6 +474,20 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     }
     Set-ContainerRunPort 8085
     Invoke-Button 'ContainerRunAddPort'
+    # The keyboard goes to a new row's first input, and never to its Remove button. Removing a row passes the keyboard to the
+    # row that took its place, else to the row before it, else to Add a port.
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the host port of the new port row'
+    Invoke-Button 'ContainerRunAddPort'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 2) } 'the focus in the host port of the second new port row'
+    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 2)
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the row before the port row that was removed'
+    Invoke-Button 'ContainerRunAddPort'
+    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 1)
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the port row that took the place of the one that was removed'
+    Invoke-Button (Get-ContainerRunRowId 'PortRemove' 1)
+    $null = Wait-ForUi { Test-ContainerRunFocusedId 'ContainerRunAddPort' } 'the focus on Add a port after the last port row was removed'
+    Invoke-Button 'ContainerRunAddPort'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'PortHost' 1) } 'the focus in the host port of the port row that was added again'
     Set-ContainerRunNumber (Get-ContainerRunRowId 'PortContainer' 1) 8086
     Set-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1) 8090
     $inUse = Get-ResourceValue 'ContainerRunErrorPortHostPortInUse'
@@ -465,6 +499,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     # Environment values: a name that is not one, then a plain value and a hidden one.
     Open-ContainerRunGroup 'ContainerRunGroupEnvironment'
     Invoke-Button 'ContainerRunAddEnvironment'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'EnvName' 1) } 'the focus in the name of the new environment value'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1) '1BAD'
     $badName = Get-ResourceValue 'ContainerRunErrorEnvironmentNameInvalid'
     $badNameLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $badName
@@ -481,6 +516,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     # Folders and volumes: a folder starts read-only, and a folder that does not exist is refused.
     Open-ContainerRunGroup 'ContainerRunGroupMounts'
     Invoke-Button 'ContainerRunAddFolder'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'MountSource' 1) } 'the focus in the folder of the new folder row'
     Invoke-Button (Get-ContainerRunRowId 'MountBrowse' 1)
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SmokeData' } 'the folder that the picker chose'
     if (-not (Test-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $true)) { throw 'A new folder was not read-only.' }
@@ -501,6 +537,7 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'MountSourceError' 1) $unplaced $unplacedLine 'the folder that Windows cannot place'
     Set-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $false
     Invoke-Button 'ContainerRunAddVolume'
+    $null = Wait-ForUi { Test-ContainerRunFocusWithin (Get-ContainerRunRowId 'MountSource' 2) } 'the focus in the volume list of the new volume row'
     Select-ContainerRunListItem (Get-ContainerRunRowId 'MountSource' 2) 'smoke-volume'
     Set-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 2) '/vol'
 
