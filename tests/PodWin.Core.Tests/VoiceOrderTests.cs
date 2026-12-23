@@ -98,6 +98,31 @@ public sealed class VoiceOrderTests
         Assert.True(VoiceOrder.IsCovered(VoiceSubject.Count, page, false, false));
     }
 
+    // A banner that is still open reports the read it ended in, not a filter. The count that a filter changes is the page's
+    // to say, unless a dialog is open or the list is out of date.
+    [Theory]
+    [InlineData(VoiceSubject.Read)]
+    [InlineData(VoiceSubject.Count)]
+    public void ACountThatFollowsTheFilterIsNotCoveredByAResultButStillByADialog(string subject)
+    {
+        var page = new FakePage { IsListCurrent = true };
+        page.Outcome.Show(Succeeded("Volume deleted"), session, InventoryRefresh.Succeeded);
+        Assert.True(VoiceOrder.IsCovered(subject, page, false, false));
+
+        page.CountFollowsFilter = true;
+
+        Assert.False(VoiceOrder.IsCovered(subject, page, false, false));
+        Assert.True(VoiceOrder.IsCovered(subject, page, dialogIsOpen: true, lineIsInsideDialog: false));
+    }
+
+    [Fact]
+    public void ACountThatFollowsTheFilterOfAnOutOfDateListStaysSilent()
+    {
+        var page = new FakePage { IsListCurrent = false, IsListOutOfDate = true, CountFollowsFilter = true };
+
+        Assert.True(VoiceOrder.IsCovered(VoiceSubject.Count, page, false, false));
+    }
+
     [Fact]
     public void ACountThatChangedWithTheSameSnapshotIsSaidByThePageAndANewSnapshotByTheFooter()
     {
@@ -186,5 +211,7 @@ public sealed class VoiceOrderTests
         public bool IsListOutOfDate { get; set; }
 
         public bool IsReadLineShown { get; set; }
+
+        public bool CountFollowsFilter { get; set; }
     }
 }

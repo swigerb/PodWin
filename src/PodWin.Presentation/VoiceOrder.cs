@@ -17,6 +17,12 @@ public interface IPageVoices
 
     /// <summary>A line on the page says how the last read went.</summary>
     bool IsReadLineShown { get; }
+
+    /// <summary>
+    /// The count that the page's count line shows last changed because the person filtered or sorted the list, and no
+    /// read came since. A result banner reports reads, so it says nothing about this count, and the line speaks.
+    /// </summary>
+    bool CountFollowsFilter => false;
 }
 
 /// <summary>The kinds of line that a page's state can cover. A line of any other kind is covered only by a dialog.</summary>
@@ -62,10 +68,13 @@ public static class VoiceOrder
             return true;
         if (page is null)
             return false;
+        // A result reports a read. A count that changed because the person filtered the list is no read, so a result
+        // that is still open does not cover it.
+        var coveredByResult = ReadLinesAreCovered(page) && !page.CountFollowsFilter;
         return subject switch
         {
-            VoiceSubject.Read => ReadLinesAreCovered(page),
-            VoiceSubject.Count => ReadLinesAreCovered(page) || !page.IsListCurrent,
+            VoiceSubject.Read => coveredByResult,
+            VoiceSubject.Count => coveredByResult || !page.IsListCurrent,
             _ => false
         };
     }

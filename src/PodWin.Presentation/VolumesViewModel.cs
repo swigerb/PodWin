@@ -22,6 +22,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     private VolumeInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private DateTimeOffset? capturedAt;
+    private (VolumeInventoryState State, DateTimeOffset? Snapshot)? filteredAt;
     private RuntimeSession? connectedSession;
     private HashSet<VolumeListItem> visibleRows = new(ReferenceEqualityComparer.Instance);
     private HashSet<string> uniqueNames = new(StringComparer.Ordinal);
@@ -128,6 +129,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
     public bool IsListOutOfDate => InventoryState is VolumeInventoryState.Failed or VolumeInventoryState.Stale;
     public bool IsReadLineShown => IsStatusVisible;
+
+    // The count line shows the count of the filtered list. The person's filter changes it without a read, and only a read
+    // moves the state or the snapshot, so these two tell the two causes apart.
+    public bool CountFollowsFilter => filteredAt is { } basis && basis.State == InventoryState && basis.Snapshot == capturedAt;
     public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);
@@ -168,9 +173,15 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [RelayCommand]
     private void ClearFilters() => SearchText = "";
 
-    partial void OnSearchTextChanged(string value) => Filter();
-    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnSearchTextChanged(string value) => FilterByPerson();
+    partial void OnSortIndexChanged(int value) => FilterByPerson();
     partial void OnRuntimeAvailabilityChanged(RuntimeAvailability value) => Filter();
+
+    private void FilterByPerson()
+    {
+        Filter();
+        filteredAt = (InventoryState, capturedAt);
+    }
 
     public bool CanUseIdentity(VolumeListItem row) =>
         CanUseRows && visibleRows.Contains(row) &&

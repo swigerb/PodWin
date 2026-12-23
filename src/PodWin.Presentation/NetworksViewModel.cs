@@ -87,6 +87,7 @@ public sealed partial class NetworksViewModel(
     private NetworkListItem[]? observedItems;
     private IReadOnlyList<ContainerSummary>? containerInventory;
     private DateTimeOffset? capturedAt;
+    private (NetworkInventoryState State, DateTimeOffset? Snapshot)? filteredAt;
     private NetworkMutationInventory? mutationInventory;
     private RuntimeCapabilityContext? mutationCapabilities;
     private RuntimeSession? connectedSession;
@@ -230,6 +231,10 @@ public sealed partial class NetworksViewModel(
     public bool IsListCurrent => State == NetworkInventoryState.Ready;
     public bool IsListOutOfDate => State == NetworkInventoryState.Failed;
     public bool IsReadLineShown => IsStatusVisible;
+
+    // The status line shows the count of the filtered list. The person's filter changes it without a read, and only a read
+    // moves the state or the snapshot, so these two tell the two causes apart.
+    public bool CountFollowsFilter => filteredAt is { } basis && basis.State == State && basis.Snapshot == capturedAt;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRead))]
@@ -448,8 +453,14 @@ public sealed partial class NetworksViewModel(
         ApplyMutation(snapshot, capabilities);
     }
 
-    partial void OnSearchTextChanged(string value) => Filter();
-    partial void OnSortIndexChanged(int value) => Filter();
+    partial void OnSearchTextChanged(string value) => FilterByPerson();
+    partial void OnSortIndexChanged(int value) => FilterByPerson();
+
+    private void FilterByPerson()
+    {
+        Filter();
+        filteredAt = (State, capturedAt);
+    }
 
     public async Task<bool> DeleteAsync(
         NetworkListItem row,

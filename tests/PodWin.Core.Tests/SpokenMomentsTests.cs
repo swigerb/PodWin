@@ -123,6 +123,26 @@ public sealed class SpokenMomentsTests
         Assert.Equal(["VolumesInventoryStatus"], stage.HeardLines);
     }
 
+    // The banner reports the read that the Delete ended in. A filter that the person types afterwards changes the count
+    // without a read, so the count line speaks it, once.
+    [Fact]
+    public async Task AFilterTypedWhileTheBannerIsOpenIsSpokenByTheCountLineOnce()
+    {
+        var (model, stage) = Volumes();
+        await Delete(model, stage, TimeSpan.Zero, _ => Task.FromResult(VolumeInventory(0, volumes: ["cache", "logs"])));
+        stage.Advance(second);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        var before = model.InventoryCaption;
+
+        model.SearchText = "cac";
+        stage.Advance(second);
+
+        Assert.True(model.Outcome.ReportsRead);
+        Assert.NotEqual(before, model.InventoryCaption);
+        Assert.Equal(["Banner", "VolumesInventoryCount"], stage.HeardLines);
+        Assert.Equal(model.InventoryCaption, stage.Heard[1].Text);
+    }
+
     [Fact]
     public async Task TheReasonForADisabledDeleteIsSpokenEveryTimeItIsAsked()
     {
@@ -197,6 +217,41 @@ public sealed class SpokenMomentsTests
 
         Assert.Equal(NetworkInventoryState.Failed, model.State);
         Assert.Equal(["Banner"], stage.HeardLines);
+    }
+
+    // After a Delete whose read worked, the banner stays open until the next read. It reports that read and not the filter
+    // that the person types afterwards, so the count that the filter changes is spoken, once.
+    [Fact]
+    public async Task AFilterTypedWhileTheBannerIsOpenIsSpokenByTheStatusLineOnce()
+    {
+        var (model, stage, _) = Networks(names: ["alpha", "beta"]);
+        await DeleteNetwork(model, stage, _ => Task.FromResult(NetworkInventory(names: ["beta", "gamma"])));
+        stage.Advance(second);
+        Assert.Equal(["Banner"], stage.HeardLines);
+        var before = model.Status;
+
+        model.SearchText = "gam";
+        stage.Advance(second);
+
+        Assert.True(model.Outcome.ReportsRead);
+        Assert.NotEqual(before, model.Status);
+        Assert.Equal(["Banner", "NetworksStatus"], stage.HeardLines);
+        Assert.Equal(model.Status, stage.Heard[1].Text);
+    }
+
+    // The filter was typed first. The read that the Delete ends in is still a read, and the banner still reports it.
+    [Fact]
+    public async Task AFilterTypedBeforeADeleteDoesNotMakeTheReadThatItReportsSpeakAgain()
+    {
+        var (model, stage, _) = Networks(names: ["alpha", "beta"]);
+        model.SearchText = "alp";
+        stage.Advance(second);
+        Assert.Equal(["NetworksStatus"], stage.HeardLines);
+
+        await DeleteNetwork(model, stage, _ => Task.FromResult(NetworkInventory(names: ["beta", "gamma"])));
+        stage.Advance(second);
+
+        Assert.Equal(["NetworksStatus", "Banner"], stage.HeardLines);
     }
 
     [Fact]
