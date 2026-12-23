@@ -42,6 +42,25 @@ public sealed class ImageLoadDiskSpaceTests
         Assert.Equal(2, ImageLoadDiskSpace.Calculate(gib, new(privateRoot, 50 * gib), new(sessionRoot, 50 * gib)).Volumes.Count);
 
     [Fact]
+    public void TheIdentityOfTheVolumeDecidesWhenBothHaveOneAndNotTheTextOfTheRoot()
+    {
+        // A substituted drive or a junction gives two texts for one volume.
+        var one = ImageLoadDiskSpace.Calculate(
+            10 * gib, new(@"C:\", 100 * gib, "1a2b3c4d"), new(@"X:\data", 100 * gib, "1a2b3c4d"));
+        var volume = Assert.Single(one.Volumes);
+        Assert.Equal((@"C:\", 22 * gib), (volume.Root, volume.NeededBytes));
+
+        // The same text can only mean one volume at one moment, but when the identities differ the volumes do.
+        var two = ImageLoadDiskSpace.Calculate(
+            10 * gib, new(@"C:\", 100 * gib, "1a2b3c4d"), new(@"C:\", 100 * gib, "5e6f7a8b"));
+        Assert.Equal(2, two.Volumes.Count);
+
+        // A volume without an identity is compared by the text of its root, as before.
+        Assert.Single(ImageLoadDiskSpace.Calculate(gib, new(@"C:\", 50 * gib, "1a2b3c4d"), new(@"c:", 50 * gib)).Volumes);
+        Assert.Equal(2, ImageLoadDiskSpace.Calculate(gib, new(@"C:\", 50 * gib, "1a2b3c4d"), new(@"D:\", 50 * gib)).Volumes.Count);
+    }
+
+    [Fact]
     public void WhatIsFreeIsEnoughWhenItIsAsMuchAsNeededAndNotWhenItIsOneByteLess()
     {
         var needed = 12 * gib;

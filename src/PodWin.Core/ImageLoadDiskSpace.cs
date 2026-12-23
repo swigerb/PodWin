@@ -1,10 +1,13 @@
 namespace PodWin.Core;
 
 /// <summary>
-/// A volume and the space that is free on it. The root names the volume: <c>C:\</c>, or the root of a share. Two roots that
-/// differ only by upper and lower case, or by a closing backslash, are the same volume.
+/// A volume and the space that is free on it. The root is what a person sees: <c>C:\</c>, a folder where a volume is mounted,
+/// or the root of a share. The identity is what Windows says the volume is, from <see cref="VolumeProbe"/>. When both
+/// volumes have one, it alone decides whether they are the same, because a junction, a mounted folder or a substituted
+/// drive gives two texts for one volume, and one text for two. Without it, two roots that differ only by upper and lower
+/// case, or by a closing backslash, are the same volume.
 /// </summary>
-public readonly record struct VolumeSpace(string Root, long FreeBytes);
+public readonly record struct VolumeSpace(string Root, long FreeBytes, string? Identity = null);
 
 /// <summary>What one volume needs for a load, and what it has.</summary>
 public sealed record VolumeRequirement(string Root, long NeededBytes, long FreeBytes)
@@ -24,7 +27,7 @@ public sealed record ImageLoadDiskSpace(IReadOnlyList<VolumeRequirement> Volumes
 {
     public const long HeadroomBytes = 2L * 1024 * 1024 * 1024;
 
-    /// <summary>True when every volume has what it needs. This is what turns Load on.</summary>
+    /// <summary>True when every volume has what it needs.</summary>
     public bool IsEnough => Volumes.All(volume => volume.IsEnough);
 
     /// <summary>One entry when both folders are on one volume, otherwise the private folder first and then the session data.</summary>
@@ -33,9 +36,7 @@ public sealed record ImageLoadDiskSpace(IReadOnlyList<VolumeRequirement> Volumes
         ArgumentOutOfRangeException.ThrowIfNegative(unpackedBytes);
         ArgumentException.ThrowIfNullOrWhiteSpace(privateFolder.Root);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionData.Root);
-        var sameVolume = string.Equals(
-            privateFolder.Root.TrimEnd('\\'), sessionData.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
-        if (sameVolume)
+        if (SameVolume(privateFolder, sessionData))
         {
             // The two folders see one volume, and so one number of free bytes: the smaller one is the safe one.
             var free = Math.Min(privateFolder.FreeBytes, sessionData.FreeBytes);
@@ -46,6 +47,11 @@ public sealed record ImageLoadDiskSpace(IReadOnlyList<VolumeRequirement> Volumes
             new(sessionData.Root, Needed(unpackedBytes, 1), sessionData.FreeBytes)
         ]);
     }
+
+    private static bool SameVolume(VolumeSpace first, VolumeSpace second) =>
+        first.Identity is { } firstIdentity && second.Identity is { } secondIdentity
+            ? string.Equals(firstIdentity, secondIdentity, StringComparison.Ordinal)
+            : string.Equals(first.Root.TrimEnd('\\'), second.Root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
     // The copies and the headroom, without a number that wraps around.
     private static long Needed(long unpackedBytes, int copies)
