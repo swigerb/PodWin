@@ -583,7 +583,10 @@ public sealed class LiveRegionContractTests
             .Select(path => Path.GetRelativePath(root, path))
             .Order(StringComparer.Ordinal)
             .ToArray();
-        Assert.Equal(["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "MainWindow.xaml.cs"], raisers);
+        // The Run form and Pull image say their own messages in an open dialog. Neither of them speaks for a bar.
+        Assert.Equal(
+            ["ContainerRunDialog.xaml.cs", @"Controls\InfoBarVoice.cs", "ImagePullDialog.xaml.cs", "MainWindow.xaml.cs"],
+            raisers);
     }
 
     // The one exception to "dialog first": a person who waits for the result of an operation hears it at once, also while the
