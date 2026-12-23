@@ -169,11 +169,10 @@ public interface ISessionSwitchPorts
 
     /// <summary>
     /// Creates, reopens, or checks the PodWin session while the connection stays open, and returns it only when it is
-    /// proven to run. <paramref name="settings"/> are exactly the settings that the review showed. Throws
-    /// <see cref="SessionSwitchPrepareException"/> otherwise.
+    /// proven to run. It runs exactly what <paramref name="review"/> showed: the same session, with the same settings.
+    /// Throws <see cref="SessionSwitchPrepareException"/> otherwise.
     /// </summary>
-    Task<RuntimeSession> PrepareAsync(
-        SessionSwitchPlan plan, SessionCreationRequest? settings, CancellationToken cancellationToken);
+    Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken);
 
     /// <summary>Clears PodWin's own connection state. It stops, terminates, and changes nothing in any session.</summary>
     void CloseConnection(RuntimeSession connection);
@@ -203,15 +202,21 @@ public static class SessionSwitchRules
     }
 
     /// <summary>
-    /// The PodWin session, only when nothing but a proven run could have produced it. The old connection closes only
-    /// after this returns a session. Creating, reopening, and checking must also have finished their flow, because a
-    /// session that is still being checked is not yet proven.
+    /// The PodWin session, only when nothing but a proven run could have produced it, and only when it is the session
+    /// that the review named. The old connection closes only after this returns a session. Creating, reopening, and
+    /// checking must also have finished their flow, because a session that is still being checked is not yet proven.
     /// </summary>
     public static RuntimeSession? ProvenTarget(
-        SessionSwitchPlan plan, RuntimeSession? target, SessionState state, bool flowFinished) =>
-        target is not null && state == SessionState.Running && (plan == SessionSwitchPlan.UseRunning || flowFinished)
+        SessionSwitchReview review, RuntimeSession? target, SessionState state, bool flowFinished)
+    {
+        ArgumentNullException.ThrowIfNull(review);
+        return target is not null && state == SessionState.Running &&
+            (review.Plan == SessionSwitchPlan.UseRunning || flowFinished) &&
+            string.Equals(target.Name, review.PodWinSessionName, StringComparison.Ordinal) &&
+            (review.PodWinSession is null || target == review.PodWinSession)
             ? target
             : null;
+    }
 }
 
 /// <summary>
@@ -256,7 +261,7 @@ public static class SessionSwitchFlow
         try
         {
             // What runs is exactly what the review showed, never settings that were read again afterwards.
-            target = await ports.PrepareAsync(plan, review.Settings, cancellationToken);
+            target = await ports.PrepareAsync(review, cancellationToken);
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {

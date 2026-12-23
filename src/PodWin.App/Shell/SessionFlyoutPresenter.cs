@@ -482,12 +482,11 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             return accepted;
         }
 
-        public Task<RuntimeSession> PrepareAsync(
-            SessionSwitchPlan plan, SessionCreationRequest? settings, CancellationToken cancellationToken)
+        public Task<RuntimeSession> PrepareAsync(SessionSwitchReview review, CancellationToken cancellationToken)
         {
             // From here on the person has agreed, and the pages that need the PodWin session wait for the result.
             presenter.callbacks.SwitchingChanged(true);
-            return presenter.PrepareSwitchTargetAsync(plan, settings, cancellationToken);
+            return presenter.PrepareSwitchTargetAsync(review, cancellationToken);
         }
 
         public void CloseConnection(RuntimeSession connection)
@@ -507,18 +506,18 @@ internal sealed class SessionFlyoutPresenter : IDisposable
     }
 
     // The review already covered the exact session and its settings, so the flow's own dialogs answer yes at once, and
-    // the settings are exactly the ones that the review showed. The flow still proves that the session runs before the
-    // current connection closes.
+    // the settings are exactly the ones that the review showed. The flow still proves that the session runs, and that it
+    // is the session that the review named, before the current connection closes.
     private async Task<RuntimeSession> PrepareSwitchTargetAsync(
-        SessionSwitchPlan plan, SessionCreationRequest? reviewed, CancellationToken cancellationToken)
+        SessionSwitchReview review, CancellationToken cancellationToken)
     {
         static Task<bool> Reviewed(SessionLaunchConfirmation confirmation, CancellationToken token) =>
             Task.FromResult(true);
 
-        switch (plan)
+        switch (review.Plan)
         {
             case SessionSwitchPlan.Create:
-                var request = reviewed ?? throw new InvalidOperationException();
+                var request = review.Settings ?? throw new InvalidOperationException();
                 if (sessionFlow.RefuseUnqualifiedCreate() is not null)
                     throw new SessionSwitchPrepareException(sessionFlow.StatusText);
                 sessionFlow.AuthorizeConsolidatedConnect();
@@ -530,7 +529,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
             case SessionSwitchPlan.Reopen:
                 sessionFlow.AuthorizeConsolidatedConnect();
                 await sessionFlow.ReconnectAsync(
-                    reviewed ?? throw new InvalidOperationException(), Reviewed, cancellationToken);
+                    review.Settings ?? throw new InvalidOperationException(), Reviewed, cancellationToken);
                 break;
             case SessionSwitchPlan.Check:
                 sessionFlow.AuthorizeConsolidatedConnect();
@@ -539,7 +538,7 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         }
 
         return SessionSwitchRules.ProvenTarget(
-                plan, sessionFlow.Target, sessionFlow.State,
+                review, sessionFlow.Target, sessionFlow.State,
                 sessionFlow.FlowState is SessionLaunchFlowState.ReadyForObservation or SessionLaunchFlowState.Running)
             ?? throw new SessionSwitchPrepareException(sessionFlow.StatusText);
     }
