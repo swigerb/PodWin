@@ -81,7 +81,7 @@ public sealed class NativeSmokeSandboxServices : ISandboxManager, ISandboxActivi
     public async Task<SandboxInstance> CreateAsync(SandboxConfig config, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (!runtime.IsAgentOperationConsent || config != NativeSmokeRuntime.AgentOperationConfig)
+        if (!runtime.IsAgentOperationConsent || !NativeSmokeRuntime.IsAgentOperationCreateConfig(config))
             throw Refused();
         return await operations.RunAsync(
             SandboxOperation.Create, config, NativeSmokeRuntime.AgentOperationCreateId, [],

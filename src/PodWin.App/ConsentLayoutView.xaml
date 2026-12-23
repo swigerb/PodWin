@@ -19,7 +19,8 @@
         <Style x:Key="ConsentFieldMonospaceValueWellStyle" TargetType="Border"
                BasedOn="{StaticResource PodWinValueWellStyle}" />
     </UserControl.Resources>
-    <ScrollViewer x:Uid="ConsentContentScroll"
+    <ScrollViewer x:Name="ContentScroll"
+                  x:Uid="ConsentContentScroll"
                   IsTabStop="True"
                   VerticalScrollBarVisibility="Auto"
                   VerticalScrollMode="Auto"
@@ -33,6 +34,24 @@
                        TextWrapping="Wrap"
                        IsTextSelectionEnabled="True"
                        AutomationProperties.AutomationId="ConsentConsequence" />
+            <TextBlock x:Name="ReadToEndText"
+                       Visibility="Collapsed"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite"
+                       AutomationProperties.AutomationId="ConsentReadToEnd" />
+            <StackPanel x:Name="HostListPanel" Spacing="{StaticResource PodWinSpaceSmall}">
+                <TextBlock x:Name="HostListHeading"
+                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                           TextWrapping="Wrap"
+                           AutomationProperties.AutomationId="ConsentHostsHeading" />
+                <StackPanel x:Name="HostRows" Spacing="{StaticResource PodWinSpaceCompact}" />
+                <TextBlock x:Name="HostListNote"
+                           Style="{StaticResource PodWinDescriptionStyle}"
+                           TextWrapping="Wrap"
+                           IsTextSelectionEnabled="True"
+                           AutomationProperties.AutomationId="ConsentHostsNote" />
+            </StackPanel>
             <Grid x:Name="FieldsGrid"
                   ColumnSpacing="{StaticResource PodWinSpaceMedium}"
                   RowSpacing="{StaticResource PodWinSpaceCompact}">

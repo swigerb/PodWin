@@ -63,9 +63,9 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Contains("Agents can't add destinations; only you can.", content.Explanation, StringComparison.Ordinal);
         Assert.Equal("Allow these destinations", content.PrimaryButton);
         Assert.Equal(strings.GetString("AgentSandboxConsentCancel"), content.CloseButton);
-        Assert.Equal("Scroll to the end of the list to turn on Allow these destinations. Cancel is always available.",
+        Assert.Equal("Scroll to the end of this text to turn on Allow these destinations. Cancel is always available.",
             content.ReadToEndHint);
-        Assert.Equal("You reached the end of the list. Allow these destinations is now available.", content.ReadToEndDone);
+        Assert.Equal("You reached the end of the text. Allow these destinations is now available.", content.ReadToEndDone);
     }
 
     [Fact]

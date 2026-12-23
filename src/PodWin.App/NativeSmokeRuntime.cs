@@ -51,7 +51,7 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
                 switch (request.Operation)
                 {
                     case SandboxOperation.Create:
-                        await manager.CreateAsync(NativeSmokeRuntime.AgentOperationConfig, token);
+                        await manager.CreateAsync(request.Config ?? NativeSmokeRuntime.AgentOperationConfig, token);
                         break;
                     case SandboxOperation.Execute:
                         await manager.ExecuteAsync(request.Id, request.Argv, token);
@@ -67,18 +67,25 @@ internal sealed class NativeSmokeAgentOperationConsentScenario(
         }
     }
 
+    // The Create requests name hosts so that the dialog shows allowed, not allowed and mixed requests and a request without
+    // a network. The last request is the one that the journey accepts.
     internal static ImmutableArray<NativeSmokeAgentOperationRequest> Requests =>
     [
-        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, []),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationMixedConfig),
         new(SandboxOperation.Execute, NativeSmokeRuntime.AgentOperationExistingId,
             NativeSmokeRuntime.AgentOperationArgv),
         new(SandboxOperation.Destroy, NativeSmokeRuntime.AgentOperationExistingId, []),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationNotAllowedConfig),
+        new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [],
+            NativeSmokeRuntime.AgentOperationNoNetworkConfig),
         new(SandboxOperation.Create, NativeSmokeRuntime.AgentOperationCreateId, [])
     ];
 }
 
 internal sealed record NativeSmokeAgentOperationRequest(
-    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv);
+    SandboxOperation Operation, Guid Id, ImmutableArray<string> Argv, SandboxConfig? Config = null);
 
 internal sealed class NativeSmokeSandboxOperationGate(
     Func<ISandboxAuthorizer> authorizer, NativeSmokeRuntime runtime)
@@ -222,6 +229,26 @@ internal sealed partial class NativeSmokeRuntime(
     internal static readonly SandboxConfig AgentOperationConfig = new(
         "ubuntu:24.04", new NetworkPolicy(["api.github.com"]),
         new SandboxLimits(600, 30, 1024, cumulativeOutputBudgetBytes: 2048), 2, 1024);
+    // An agent names hosts that the seeded person did not allow. The config holds only what was allowed, and the request
+    // keeps what was asked for, as the MCP tools record it.
+    internal const string AgentOperationUnallowedHost = "internal.example.com";
+    internal static readonly SandboxConfig AgentOperationMixedConfig = RequestedAgentConfig(
+        ["api.github.com"], ["api.github.com", AgentOperationUnallowedHost]);
+    internal static readonly SandboxConfig AgentOperationNotAllowedConfig = RequestedAgentConfig(
+        [], [AgentOperationUnallowedHost]);
+    internal static readonly SandboxConfig AgentOperationNoNetworkConfig = RequestedAgentConfig([], []);
+    internal static bool IsAgentOperationCreateConfig(SandboxConfig config) =>
+        config == AgentOperationConfig || ReferenceEquals(config, AgentOperationMixedConfig) ||
+        ReferenceEquals(config, AgentOperationNotAllowedConfig) ||
+        ReferenceEquals(config, AgentOperationNoNetworkConfig);
+    private static SandboxConfig RequestedAgentConfig(string[] allowed, string[] requested)
+    {
+        var config = new SandboxConfig(
+            "ubuntu:24.04", new NetworkPolicy(allowed),
+            new SandboxLimits(600, 30, 1024, cumulativeOutputBudgetBytes: 2048), 2, 1024);
+        SandboxRequestedDestinations.Record(config, [.. requested]);
+        return config;
+    }
     internal static readonly ImmutableArray<string> AgentOperationArgv =
         ["/usr/bin/printf", "%s", "native-smoke-execute"];
     internal static readonly Guid RetainedSandboxStorageA = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");

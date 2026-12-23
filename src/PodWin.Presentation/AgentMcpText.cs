@@ -18,22 +18,31 @@ public static class AgentMcpText
         strings.GetString("AgentSandboxesEnableDialogPrimary"),
         strings.GetString("AgentSandboxConsentCancel"));
 
+    // With destinations, a Create dialog lists the requested hosts before every other detail, marks each as allowed by the
+    // person or not, and keeps its primary button off until the list was seen to its end. Every other dialog and every
+    // Create dialog without destinations keeps the 1.6.0 layout.
     public static ConsentContent Operation(IUiStrings strings, SandboxOperation operation, SandboxConfig config,
-        Guid id, string? containerId, ImmutableArray<string> argv, RuntimeChannel channel)
+        Guid id, string? containerId, ImmutableArray<string> argv, RuntimeChannel channel, bool destinations = false)
     {
         if (channel is not (RuntimeChannel.Direct or RuntimeChannel.Store))
             throw new ArgumentOutOfRangeException(nameof(channel));
+        var hostsFirst = destinations && operation is SandboxOperation.Create;
         var capability = strings.GetString("AgentSandboxesCapability");
         var note = operation switch
         {
-            SandboxOperation.Create => Format(strings, "AgentSandboxAuthorizeCreateNote", capability),
+            SandboxOperation.Create => Format(strings,
+                hostsFirst ? "AgentSandboxAuthorizeCreateNoteDestinations" : "AgentSandboxAuthorizeCreateNote", capability),
             SandboxOperation.Destroy => Format(strings, channel == RuntimeChannel.Direct
                 ? "AgentSandboxAuthorizeDestroyNote"
                 : "AgentSandboxAuthorizeDestroyNoteStore", capability),
             _ => capability
         };
         if (operation is SandboxOperation.Create && !config.NetworkPolicy.AllowedHosts.IsDefaultOrEmpty)
-            note = $"{note} {strings.GetString("AgentSandboxAuthorizeCreateNetworkNote")}";
+        {
+            var networkNote = strings.GetString(
+                hostsFirst ? "AgentSandboxAuthorizeCreateNetworkNoteDestinations" : "AgentSandboxAuthorizeCreateNetworkNote");
+            note = $"{note} {networkNote}";
+        }
         var fields = ImmutableArray.CreateBuilder<ConsentField>();
         if (operation is SandboxOperation.Create or SandboxOperation.Execute or SandboxOperation.Destroy)
             fields.Add(new(strings.GetString("AgentSandboxFieldRequester"), strings.GetString("AgentSandboxValueRequester")));
@@ -50,8 +59,9 @@ public static class AgentMcpText
                 config.CpuCount.ToString(CultureInfo.CurrentCulture),
                 strings.GetString("ConsentFieldCpus"),
                 Format(strings, "ConsentValueMemory", config.MemorySizeInMB))));
-        fields.Add(new(strings.GetString("AgentSandboxFieldAllowedHosts"),
-            AllowedHostsText(strings, config.NetworkPolicy.AllowedHosts)));
+        if (!hostsFirst)
+            fields.Add(new(strings.GetString("AgentSandboxFieldAllowedHosts"),
+                AllowedHostsText(strings, config.NetworkPolicy.AllowedHosts)));
         fields.Add(new(
             strings.GetString("AgentSandboxFieldTimeouts"),
             Format(
@@ -72,10 +82,13 @@ public static class AgentMcpText
                 strings.GetString("AgentSandboxTokenBudgetDisabled")));
         if (!argv.IsDefaultOrEmpty)
             fields.Add(new(strings.GetString("AgentSandboxFieldCommand"), DisplayJson(argv), true));
+        var hostList = hostsFirst ? HostListFor(strings, config) : null;
+        var primary = strings.GetString(PrimaryKey(operation));
+        var gated = hostList is { Hosts.IsDefaultOrEmpty: false };
         return new(
             strings.GetString(TitleKey(operation)), fields.ToImmutable(),
             Format(strings, "AgentSandboxAuthorizeExplanation", note),
-            strings.GetString(PrimaryKey(operation)),
+            primary,
             strings.GetString("AgentSandboxConsentCancel"),
             operation is SandboxOperation.Kill or SandboxOperation.Destroy or SandboxOperation.Reclaim
                 ? ConsentTone.Caution
@@ -85,7 +98,28 @@ public static class AgentMcpText
                 SandboxOperation.Kill => strings.GetString("AgentSandboxKillTag"),
                 SandboxOperation.Destroy => strings.GetString("AgentSandboxDestroyTag"),
                 _ => ""
-            });
+            },
+            hostList,
+            gated ? Format(strings, "ConsentReadToEndHint", primary) : "",
+            gated ? Format(strings, "ConsentReadToEndDone", primary) : "");
+    }
+
+    // The hosts that the agent asked for, each marked with words and an icon, in the order of the request. A host that the
+    // person did not allow never reaches the sandbox, so the list says that the sandbox starts without it.
+    private static ConsentHostList HostListFor(IUiStrings strings, SandboxConfig config)
+    {
+        var requested = SandboxRequestedDestinations.For(config);
+        var allowedMark = strings.GetString("AgentSandboxHostAllowed");
+        var notAllowedMark = strings.GetString("AgentSandboxHostNotAllowed");
+        var hosts = requested.Select(host => config.NetworkPolicy.Covers(host)
+            ? new ConsentHost(host, ConsentHostMark.Allowed, allowedMark,
+                Format(strings, "AgentSandboxHostRowName", host, allowedMark))
+            : new ConsentHost(host, ConsentHostMark.NotAllowed, notAllowedMark,
+                Format(strings, "AgentSandboxHostRowName", host, notAllowedMark))).ToImmutableArray();
+        return new(
+            strings.GetString("AgentSandboxHostsHeading"), hosts, strings.GetString("AgentSandboxHostsNone"),
+            hosts.Any(host => host.Mark == ConsentHostMark.NotAllowed)
+                ? strings.GetString("AgentSandboxHostsNotAllowedNote") : "");
     }
 
     private static readonly JsonSerializerOptions displayOptions =

@@ -13,14 +13,17 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
     private readonly IUiStrings strings;
     private readonly PodWinChannelCapabilities channelCapabilities;
     private readonly LocalDiagnostics diagnostics;
+    private readonly SandboxHostRequestMode hostRequests;
     public AgentMcpController(AgentMcpHost host, AgentSandboxSession session, IUiStrings strings,
-        PodWinChannelCapabilities channelCapabilities, LocalDiagnostics diagnostics)
+        PodWinChannelCapabilities channelCapabilities, LocalDiagnostics diagnostics,
+        SandboxHostRequestMode hostRequests = SandboxHostRequestMode.Legacy)
     {
         this.host = host;
         this.session = session;
         this.strings = strings;
         this.channelCapabilities = channelCapabilities;
         this.diagnostics = diagnostics;
+        this.hostRequests = hostRequests;
         host.Changed += HostChanged;
     }
 
@@ -53,7 +56,8 @@ internal sealed class AgentMcpController : IAgentMcpController, IDisposable
                 current.Limits,
                 current.CpuCount,
                 current.MemorySizeInMB,
-                RecordNetworkPolicyDiagnostic);
+                RecordNetworkPolicyDiagnostic,
+                hostRequests);
         });
         return Task.CompletedTask;
     }

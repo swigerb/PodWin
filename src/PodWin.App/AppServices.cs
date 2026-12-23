@@ -154,7 +154,12 @@ internal static partial class AppServices
         services.AddSingleton(provider => new AgentSandboxes.WinUiSandboxConsent(
             () => provider.GetRequiredService<Core.Contracts.ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>())
+        {
+            // The operation-consent scenario drives the destination layout of the Create dialog with synthetic requests.
+            DestinationsAvailable = static () =>
+                SandboxEgressFeature.IsEnabled || NativeSmokeRuntime.Instance.IsAgentOperationConsent
+        });
         services.AddSingleton<IAgentSandboxDialogs>(provider =>
             provider.GetRequiredService<AgentSandboxes.WinUiSandboxConsent>());
         services.ForwardHumanSandboxTrialConfirmation<AgentSandboxes.WinUiSandboxConsent>();

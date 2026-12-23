@@ -711,7 +711,7 @@ public sealed partial class NativeSmokeRuntimeTests
         var runtime = NativeSmokeRuntime.FromArguments(
             [NativeSmokeRuntime.AgentOperationConsentArgument]);
         var session = new AgentSandboxSession();
-        var dialogs = new AgentOperationDialogs([false, false, false, true]);
+        var dialogs = new AgentOperationDialogs([false, false, false, false, false, true]);
         var consent = new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher());
         var manager = new AgentOperationManager(() => consent, runtime);
         var scenario = new NativeSmokeAgentOperationConsentScenario(session, manager, runtime);
@@ -719,12 +719,39 @@ public sealed partial class NativeSmokeRuntimeTests
         await scenario.RunAsync(default);
 
         Assert.Equal(
-            [SandboxOperation.Create, SandboxOperation.Execute,
-                SandboxOperation.Destroy, SandboxOperation.Create],
+            [SandboxOperation.Create, SandboxOperation.Execute, SandboxOperation.Destroy,
+                SandboxOperation.Create, SandboxOperation.Create, SandboxOperation.Create],
             dialogs.RequestedOperations.ToArray());
         Assert.Equal(1, runtime.AgentSandboxOperations);
         Assert.True(NativeSmokeRuntime.AgentOperationArgv.SequenceEqual(dialogs.Requests[1].Argv));
         Assert.True(session.IsEnabled);
+    }
+
+    [Fact]
+    public async Task AgentOperationConsentCreateRequestsAskForAllowedNotAllowedMixedAndNoHostsAndEndWithTheAcceptedOne()
+    {
+        var runtime = NativeSmokeRuntime.FromArguments(
+            [NativeSmokeRuntime.AgentOperationConsentArgument]);
+        var session = new AgentSandboxSession();
+        var dialogs = new AgentOperationDialogs([false, false, false, false, false, true]);
+        var manager = new AgentOperationManager(
+            () => new AgentSandboxConsent(session, dialogs, new InlineAgentDispatcher()), runtime);
+
+        await new NativeSmokeAgentOperationConsentScenario(session, manager, runtime).RunAsync(default);
+
+        (string, ConsentHostMark)[] Rows(int request) => AgentMcpText.Operation(
+                LocalizationTests.English, SandboxOperation.Create, dialogs.Requests[request].Config,
+                dialogs.Requests[request].Id, null, [], RuntimeChannel.Direct, destinations: true)
+            .HostList!.Hosts.Select(host => (host.Host, host.Mark)).ToArray();
+        Assert.Equal(
+            [("api.github.com", ConsentHostMark.Allowed), ("internal.example.com", ConsentHostMark.NotAllowed)],
+            Rows(0));
+        Assert.Equal([("internal.example.com", ConsentHostMark.NotAllowed)], Rows(3));
+        Assert.Empty(Rows(4));
+        Assert.Equal([("api.github.com", ConsentHostMark.Allowed)], Rows(5));
+        Assert.Equal(["api.github.com"], dialogs.Requests[5].Config.NetworkPolicy.AllowedHosts.ToArray());
+        Assert.Empty(dialogs.Requests[3].Config.NetworkPolicy.AllowedHosts);
+        Assert.Equal(NativeSmokeRuntime.AgentOperationConfig, dialogs.Requests[5].Config);
     }
 
     [Theory]

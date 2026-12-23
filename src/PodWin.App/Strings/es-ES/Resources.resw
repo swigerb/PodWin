@@ -6070,8 +6070,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SandboxPresetExplanation" xml:space="preserve"><value>Los programas de los nuevos espacios aislados de agentes podrán intercambiar datos con estos destinos a través de PodWin. PodWin comprueba cada nombre de host y el nombre del servidor TLS, resuelve el nombre en este equipo y rechaza las direcciones privadas, de bucle invertido y otras direcciones no públicas. Cualquier dato que un espacio aislado pueda leer podría enviarse allí. Los espacios aislados en ejecución conservan sus destinos hasta que se detengan. Los agentes no pueden agregar destinos; solo usted puede hacerlo.</value></data>
   <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Permitir estos destinos</value></data>
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Permitir la nueva lista</value></data>
-  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Desplácese hasta el final de la lista para activar «{0}». Cancelar siempre está disponible.</value></data>
-  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Ha llegado al final de la lista. «{0}» ya está disponible.</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Desplácese hasta el final de este texto para activar «{0}». Cancelar siempre está disponible.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Ha llegado al final del texto. «{0}» ya está disponible.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Destinos de red</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Permitido por usted</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>No permitido</value></data>

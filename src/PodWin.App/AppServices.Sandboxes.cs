@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Core.Egress;
+using PodWin.McpServer;
 using PodWin.Presentation;
 using PodWin.App.AgentSandboxes;
 
@@ -33,7 +34,10 @@ internal static partial class AppServices
         services.AddSingleton<IAgentSandboxDispatcher, WinUiSandboxDispatcher>();
         services.AddSingleton(provider => new WinUiSandboxConsent(() => provider.GetRequiredService<ISandboxManager>(),
             provider.GetRequiredService<IUiStrings>(),
-            provider.GetRequiredService<PodWinChannelCapabilities>()));
+            provider.GetRequiredService<PodWinChannelCapabilities>())
+        {
+            DestinationsAvailable = static () => SandboxEgressFeature.IsEnabled
+        });
         services.AddSingleton<IAgentSandboxDialogs>(provider => provider.GetRequiredService<WinUiSandboxConsent>());
         services.AddSingleton<AgentSandboxConsent>();
         services.AddSingleton<ISandboxAuthorizer>(provider => provider.GetRequiredService<AgentSandboxConsent>());
@@ -66,7 +70,8 @@ internal static partial class AppServices
             provider.GetRequiredService<AgentSandboxSession>(),
             provider.GetRequiredService<IUiStrings>(),
             provider.GetRequiredService<PodWinChannelCapabilities>(),
-            provider.GetRequiredService<LocalDiagnostics>()));
+            provider.GetRequiredService<LocalDiagnostics>(),
+            SandboxEgressFeature.IsEnabled ? SandboxHostRequestMode.NarrowToAllowed : SandboxHostRequestMode.Legacy));
         services.AddSingleton<IRetainedSandboxStore>(_ => new PrivateSessionStorage.RetainedSandboxStore(
             storagePaths.SandboxDirectory, storagePaths.SessionDirectory,
             storagePaths.PrivateStoreDirectory is { } privateStore

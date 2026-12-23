@@ -16,6 +16,13 @@ internal sealed partial class ConsentLayoutView : UserControl
         else
             RootPanel.Children.Remove(ConsequenceText);
 
+        if (!content.RequiresReadingToEnd)
+            RootPanel.Children.Remove(ReadToEndText);
+        if (content.HostList is { } hostList)
+            BuildHostList(hostList);
+        else
+            RootPanel.Children.Remove(HostListPanel);
+
         if (content.Fields.Length == 0)
         {
             RootPanel.Children.Remove(FieldsGrid);
@@ -45,5 +52,40 @@ internal sealed partial class ConsentLayoutView : UserControl
             FieldsGrid.Children.Add(label);
             FieldsGrid.Children.Add(valueContainer);
         }
+    }
+
+    // The last thing in the text. A person has seen the text to its end when the bottom of this element is in view.
+    internal FrameworkElement EndOfText => ExplanationText;
+
+    internal void ShowReadToEnd(string text)
+    {
+        ReadToEndText.Text = text;
+        ReadToEndText.Visibility = Visibility.Visible;
+    }
+
+    // The destinations: each one has an icon and words, in the order of the request.
+    private void BuildHostList(ConsentHostList list)
+    {
+        HostListHeading.Text = list.Heading;
+        if (list.Hosts.IsDefaultOrEmpty)
+        {
+            var none = new TextBlock
+            {
+                Text = list.EmptyText,
+                Style = (Style)Resources["ConsentFieldValueStyle"]
+            };
+            AutomationProperties.SetAutomationId(none, "ConsentHostsNone");
+            HostRows.Children.Add(none);
+        }
+        else
+        {
+            for (var n = 0; n < list.Hosts.Length; n++)
+                HostRows.Children.Add(new ConsentHostRow(n, list.Hosts[n]));
+        }
+
+        if (list.Note.Length > 0)
+            HostListNote.Text = list.Note;
+        else
+            HostListPanel.Children.Remove(HostListNote);
     }
 }

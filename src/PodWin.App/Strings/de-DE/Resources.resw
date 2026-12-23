@@ -6036,8 +6036,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxPresetExplanation" xml:space="preserve"><value>Programme in neuen Agent-Sandboxes können über PodWin Daten mit diesen Zielen austauschen. PodWin prüft jeden Hostnamen und TLS-Servernamen, löst den Namen auf diesem PC auf und lehnt private, Loopback- und andere nicht öffentliche Adressen ab. Alles, was eine Sandbox lesen kann, könnte dorthin gesendet werden. Laufende Sandboxes behalten ihre Ziele, bis sie beendet werden. Agenten können keine Ziele hinzufügen; das können nur Sie.</value></data>
   <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Diese Ziele zulassen</value></data>
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Neue Liste zulassen</value></data>
-  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scrollen Sie zum Ende der Liste, um „{0}“ zu aktivieren. „Abbrechen“ steht immer zur Verfügung.</value></data>
-  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Sie haben das Ende der Liste erreicht. „{0}“ ist jetzt verfügbar.</value></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scrollen Sie zum Ende dieses Textes, um „{0}“ zu aktivieren. „Abbrechen“ steht immer zur Verfügung.</value></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>Sie haben das Ende des Textes erreicht. „{0}“ ist jetzt verfügbar.</value></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Netzwerkziele</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Von Ihnen zugelassen</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Nicht zugelassen</value></data>

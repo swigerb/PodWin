@@ -1,0 +1,201 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using PodWin.Presentation;
+using Windows.Foundation;
+
+namespace PodWin.App;
+
+/// <summary>
+/// Keeps the primary button of a consent dialog off until the person has seen the end of its text, or until the text fits
+/// without scrolling. Cancel is never touched and keeps its default focus: this code moves no focus, sets no timer and
+/// never closes the dialog. It reads where the last element of the text is inside every scroll viewer around it, so it
+/// follows a wheel, the keyboard, touch, UI Automation and a focus change alike, and it does not depend on which of the
+/// viewers (the consent view's own or the dialog's) is the one that scrolls. ConsentReadGate decides; this class only
+/// measures and shows the result.
+/// </summary>
+internal sealed class ConsentReadToEnd : IDisposable
+{
+    private readonly ContentDialog dialog;
+    private readonly ConsentLayoutView view;
+    private readonly ConsentContent content;
+    private readonly ConsentReadGate gate = new();
+    private readonly List<ScrollViewer> viewers = [];
+    private readonly List<Action> detach = [];
+    private bool hinted;
+    private bool opened;
+    private bool disposed;
+    private string? helpTextBeforeHint;
+
+    private ConsentReadToEnd(ContentDialog dialog, ConsentLayoutView view, ConsentContent content)
+    {
+        this.dialog = dialog;
+        this.view = view;
+        this.content = content;
+        dialog.IsPrimaryButtonEnabled = false;
+        dialog.Opened += Dialog_Opened;
+        dialog.LayoutUpdated += Dialog_LayoutUpdated;
+        dialog.Closing += Dialog_Closing;
+        dialog.Closed += Dialog_Closed;
+    }
+
+    /// <summary>Gates the dialog when its content asks for it. Dispose the result when the dialog has closed.</summary>
+    public static ConsentReadToEnd? AttachIfRequired(ContentDialog dialog, ConsentContent content) =>
+        content.RequiresReadingToEnd && dialog.Content is ConsentLayoutView view
+            ? new ConsentReadToEnd(dialog, view, content)
+            : null;
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        dialog.Opened -= Dialog_Opened;
+        dialog.LayoutUpdated -= Dialog_LayoutUpdated;
+        dialog.Closing -= Dialog_Closing;
+        dialog.Closed -= Dialog_Closed;
+        foreach (var undo in detach)
+            undo();
+        detach.Clear();
+        viewers.Clear();
+    }
+
+    private void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
+    {
+        opened = true;
+        Evaluate();
+    }
+
+    private void Dialog_LayoutUpdated(object? sender, object args) => Evaluate();
+
+    private void Dialog_Closing(ContentDialog sender, ContentDialogClosingEventArgs args) => Dispose();
+
+    private void Dialog_Closed(ContentDialog sender, ContentDialogClosedEventArgs args) => Dispose();
+
+    private void Evaluate()
+    {
+        // Nothing is measured before the dialog is shown, because its template and its viewers are not there yet.
+        if (disposed || !opened)
+            return;
+        CollectViewers();
+
+        // The viewer that hides the most decides, because the person must see the end in all of them. A text that has not
+        // been laid out yet is never the end.
+        double viewport = 0, extent = 0;
+        var laidOut = viewers.Count > 0;
+        if (laidOut)
+        {
+            viewport = extent = 1;
+            foreach (var viewer in viewers)
+            {
+                var bottom = EndBottomIn(viewer);
+                if (bottom is not { } end || !(viewer.ViewportHeight > 0))
+                {
+                    laidOut = false;
+                    viewport = extent = 0;
+                    break;
+                }
+                if (end - viewer.ViewportHeight > extent - viewport)
+                {
+                    viewport = viewer.ViewportHeight;
+                    extent = end;
+                }
+            }
+        }
+
+        if (gate.Update(0, viewport, extent))
+        {
+            Open();
+            return;
+        }
+        if (laidOut && !hinted)
+            ShowHint();
+    }
+
+    // The viewers are the consent view's own and every one that the dialog puts around it.
+    private void CollectViewers()
+    {
+        for (DependencyObject? parent = view.EndOfText; parent is not null; parent = VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is not ScrollViewer viewer || viewers.Contains(viewer))
+                continue;
+            viewers.Add(viewer);
+            viewer.ViewChanged += Viewer_ViewChanged;
+            viewer.SizeChanged += Viewer_SizeChanged;
+            detach.Add(() =>
+            {
+                viewer.ViewChanged -= Viewer_ViewChanged;
+                viewer.SizeChanged -= Viewer_SizeChanged;
+            });
+        }
+    }
+
+    private void Viewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs args) => Evaluate();
+
+    private void Viewer_SizeChanged(object sender, SizeChangedEventArgs args) => Evaluate();
+
+    // Where the bottom of the text is, in the coordinates of the viewer, which includes how far the viewer is scrolled.
+    private double? EndBottomIn(ScrollViewer viewer)
+    {
+        var end = view.EndOfText;
+        if (!(end.ActualHeight > 0) || !(end.ActualWidth > 0))
+            return null;
+        try
+        {
+            return end.TransformToVisual(viewer)
+                .TransformBounds(new Rect(0, 0, end.ActualWidth, end.ActualHeight)).Bottom;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or
+            System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    // The hint says why the primary button is off. It is shown only when the text turned out to need scrolling, and it is
+    // also the description of the button, which a screen reader reads with the button's name.
+    private void ShowHint()
+    {
+        hinted = true;
+        view.ShowReadToEnd(content.ReadToEndHint);
+        if (FindPrimaryButton() is { } primary)
+        {
+            helpTextBeforeHint = AutomationProperties.GetHelpText(primary);
+            AutomationProperties.SetHelpText(primary, content.ReadToEndHint);
+        }
+    }
+
+    private void Open()
+    {
+        dialog.IsPrimaryButtonEnabled = true;
+        if (hinted)
+        {
+            if (FindPrimaryButton() is { } primary)
+                AutomationProperties.SetHelpText(primary, helpTextBeforeHint ?? "");
+            if (content.ReadToEndDone.Length > 0)
+                view.ShowReadToEnd(content.ReadToEndDone);
+        }
+        Dispose();
+    }
+
+    private Button? FindPrimaryButton()
+    {
+        foreach (var button in Buttons(dialog))
+            if (ConsentConsequence.RoleOf(button.Name) == ConsentButtonRole.Primary)
+                return button;
+        return null;
+    }
+
+    private static IEnumerable<Button> Buttons(DependencyObject parent)
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is Button button)
+                yield return button;
+            foreach (var descendant in Buttons(child))
+                yield return descendant;
+        }
+    }
+}

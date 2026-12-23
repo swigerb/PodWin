@@ -2451,8 +2451,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxPresetExplanation" xml:space="preserve"><value>Programs in new agent sandboxes will be able to exchange data with these destinations through PodWin. PodWin checks each host name and TLS server name, looks the name up on this PC, and refuses private, loopback, and other non-public addresses. Anything a sandbox can read could be sent to them. Running sandboxes keep their destinations until they stop. Agents can't add destinations; only you can.</value></data>
   <data name="SandboxPresetConsentPrimary" xml:space="preserve"><value>Allow these destinations</value></data>
   <data name="SandboxPresetUpdatePrimary" xml:space="preserve"><value>Allow the new list</value></data>
-  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scroll to the end of the list to turn on {0}. Cancel is always available.</value><comment>{0} is the text of the primary button.</comment></data>
-  <data name="ConsentReadToEndDone" xml:space="preserve"><value>You reached the end of the list. {0} is now available.</value><comment>{0} is the text of the primary button.</comment></data>
+  <data name="ConsentReadToEndHint" xml:space="preserve"><value>Scroll to the end of this text to turn on {0}. Cancel is always available.</value><comment>{0} is the text of the primary button.</comment></data>
+  <data name="ConsentReadToEndDone" xml:space="preserve"><value>You reached the end of the text. {0} is now available.</value><comment>{0} is the text of the primary button.</comment></data>
   <data name="AgentSandboxHostsHeading" xml:space="preserve"><value>Network destinations</value></data>
   <data name="AgentSandboxHostAllowed" xml:space="preserve"><value>Allowed by you</value></data>
   <data name="AgentSandboxHostNotAllowed" xml:space="preserve"><value>Not allowed</value></data>
