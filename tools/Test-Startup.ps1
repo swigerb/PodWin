@@ -11,6 +11,12 @@ default-off Delete options, and requires zero container mutations.
 ContainerStart selects a full-ID, exited synthetic container, verifies Start is
 offered in row and details actions, accepts exact-target consent, and requires one
 Start and a refresh that observes Running.
+ContainerShell drives Open shell against a fake launcher that starts no terminal and no process. In the connected PodWin
+session it checks the row menu (an access key on a running container, the reason on an exited one), the review (exact
+session, container, full ID and user, the choice of shell, Cancel as the default, and a path that can't be used), Esc and
+Cancel with no launch, a shell that is not found, a container that stopped after the list was read, a shell that opens
+with its status line, Windows Terminal that goes missing, and the question on closing PodWin with a shell open. It is
+the scenario for -ExpectTextScale 2 and -ExpectHighContrast.
 Copy buttons use a fixture-whitelisted in-memory sink; the Windows clipboard is
 neither read nor changed. Close/reopen resets reveal.
 EvidenceDirectory, when supplied, must already exist and receives only images
@@ -335,6 +341,7 @@ param(
     [switch] $ContainerActions,
     [switch] $ContainerStart,
     [switch] $ContainerRun,
+    [switch] $ContainerShell,
     [switch] $PrerequisiteRetry,
     [switch] $UnknownArchitecture,
     [switch] $RightToLeft,
@@ -439,6 +446,12 @@ function Resolve-NativeSmokeScenario([System.Collections.IDictionary] $BoundPara
     foreach ($option in @('RightToLeft', 'Language')) {
         if ($boundScenarios -contains 'ContainerRun' -and $BoundParameters.ContainsKey($option)) {
             throw ("Invalid native smoke scenario combination: -ContainerRun -{0}." -f $option)
+        }
+    }
+    # The same holds for --native-smoke-container-shell.
+    foreach ($option in @('UnknownArchitecture', 'RightToLeft', 'Language')) {
+        if ($boundScenarios -contains 'ContainerShell' -and $BoundParameters.ContainsKey($option)) {
+            throw ("Invalid native smoke scenario combination: -ContainerShell -{0}." -f $option)
         }
     }
     if ($boundScenarios -contains 'SandboxDestinations') {
@@ -1033,6 +1046,8 @@ function Stop-CloseWithDialogWatchdog {
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerRun.ps1')
 
+. (Join-Path $PSScriptRoot 'Test-Startup.ContainerShell.ps1')
+
 . (Join-Path $PSScriptRoot 'Test-Startup.TextFit.ps1')
 
 . (Join-Path $PSScriptRoot 'Test-Startup.ContainerDetails.ps1')
@@ -1254,6 +1269,7 @@ try {
     if ($ContainerActions) { $startInfo.Arguments = '--native-smoke-container-actions' }
     if ($ContainerStart) { $startInfo.Arguments = '--native-smoke-container-start' }
     if ($ContainerRun) { $startInfo.Arguments = '--native-smoke-container-run' }
+    if ($ContainerShell) { $startInfo.Arguments = '--native-smoke-container-shell' }
     if ($Volumes) { $startInfo.Arguments = '--native-smoke-volumes' }
     if ($ImageRemove) { $startInfo.Arguments = '--native-smoke-image-remove' }
     if ($ImagePrune) { $startInfo.Arguments = '--native-smoke-image-prune' }
@@ -1635,6 +1651,11 @@ try {
     if ($ContainerRun) {
         $phase = 'synthetic container run'
         Assert-ContainerRun
+        return
+    }
+    if ($ContainerShell) {
+        $phase = 'synthetic container shell'
+        Assert-ContainerShell
         return
     }
 
@@ -2415,7 +2436,7 @@ finally {
                         Invoke-Button 'PrimaryButton'
                     }
                     elseif ($OwnedSession -or $Events -or $ImagePull -or
-                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun) {
+                            $resolvedScenario -eq 'ImageTag' -or $resolvedScenario -eq 'ImageLoad' -or $LateTermination -or $ContainerRun -or $ContainerShell) {
                         $exitTitle = Get-ExpectedUiText (
                             Get-ResourceValue 'OwnedSessionExitTitle')
                         $null = Wait-ForUi { Visible-Name $exitTitle } 'owned-session exit consent'
