@@ -135,7 +135,9 @@ public enum RunConfigurationErrorCode
     MountTargetInvalid,
     MountTargetDuplicate,
     RestartPolicyUnavailable,
-    EnvironmentValueLineBreak
+    EnvironmentValueLineBreak,
+    /// <summary>The folder exists, but Windows can't say where it really is.</summary>
+    MountFolderRealPathUnknown
 }
 
 public sealed record RunConfigurationError(

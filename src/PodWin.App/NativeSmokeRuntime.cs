@@ -1213,6 +1213,9 @@ internal sealed partial class NativeSmokeRuntime(
     internal const string RunSmokeFolder = @"C:\SmokeData";
     internal const string RunSmokeMissingFolder = @"C:\SmokeMissing";
     internal const string RunSmokeLinkFolder = @"C:\SmokeLink";
+    // A short name that Windows says is C:\SmokeData, and a folder that Windows can't place at all.
+    internal const string RunSmokeAliasFolder = @"C:\SMOKED~1";
+    internal const string RunSmokeUnplacedFolder = @"C:\SmokeUnplaced";
     internal const int RunSmokePortInUse = 8090;
 
     internal IRunFolderChecker RunFolderChecker { get; } = new SmokeRunFolderChecker();
@@ -1225,14 +1228,16 @@ internal sealed partial class NativeSmokeRuntime(
 
     private sealed class SmokeRunFolderChecker : IRunFolderChecker
     {
-        public RunFolderProblem Check(string path) => path switch
+        public RunFolderCheck Check(string path) => path switch
         {
-            RunSmokeFolder => RunFolderProblem.None,
-            RunSmokeMissingFolder => RunFolderProblem.Missing,
-            RunSmokeLinkFolder => RunFolderProblem.Link,
-            @"C:\" => RunFolderProblem.DriveRoot,
-            _ when path.StartsWith(@"\\", StringComparison.Ordinal) => RunFolderProblem.NotLocal,
-            _ => RunFolderProblem.Invalid
+            RunSmokeFolder => RunFolderCheck.Shareable(path),
+            RunSmokeAliasFolder => RunFolderCheck.Shareable(RunSmokeFolder),
+            RunSmokeMissingFolder => RunFolderCheck.Refused(RunFolderProblem.Missing),
+            RunSmokeLinkFolder => RunFolderCheck.Refused(RunFolderProblem.Link),
+            RunSmokeUnplacedFolder => RunFolderCheck.Refused(RunFolderProblem.RealPathUnknown),
+            @"C:\" => RunFolderCheck.Refused(RunFolderProblem.DriveRoot),
+            _ when path.StartsWith(@"\\", StringComparison.Ordinal) => RunFolderCheck.Refused(RunFolderProblem.NotLocal),
+            _ => RunFolderCheck.Refused(RunFolderProblem.Invalid)
         };
     }
 

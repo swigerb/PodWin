@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using PodWin.Core;
 using PodWin.Presentation;
+using static PodWin.Core.Tests.WindowsPathNames;
 
 namespace PodWin.Core.Tests;
 
@@ -36,14 +37,23 @@ internal static class RunFormFixtures
         }
     }
 
-    internal sealed class FakeFolders(Func<string, RunFolderProblem> decide) : IRunFolderChecker
+    /// <summary>The answer of a fake that has no real path of its own: a folder that is fine is the folder as it was typed.</summary>
+    internal static RunFolderCheck FolderAnswer(RunFolderProblem problem, string path) =>
+        problem == RunFolderProblem.None
+            ? RunFolderCheck.Shareable(RunFolderRules.Normalize(path))
+            : RunFolderCheck.Refused(problem);
+
+    internal sealed class FakeFolders(Func<string, RunFolderProblem> decide, Func<string, string>? realPath = null) : IRunFolderChecker
     {
         public List<string> Checked { get; } = [];
 
-        public RunFolderProblem Check(string path)
+        public RunFolderCheck Check(string path)
         {
             Checked.Add(path);
-            return decide(path);
+            var problem = decide(path);
+            return problem == RunFolderProblem.None && realPath is not null
+                ? RunFolderCheck.Shareable(realPath(path))
+                : FolderAnswer(problem, path);
         }
     }
 
@@ -473,6 +483,7 @@ public sealed class ContainerRunFormTests
     [InlineData(RunFolderProblem.Protected, "ContainerRunErrorMountFolderProtected")]
     [InlineData(RunFolderProblem.Unreadable, "ContainerRunErrorMountFolderUnreadable")]
     [InlineData(RunFolderProblem.Invalid, "ContainerRunErrorMountFolderInvalid")]
+    [InlineData(RunFolderProblem.RealPathUnknown, "ContainerRunErrorMountFolderRealPathUnknown")]
     public void AFolderThatTheCheckerRefusesIsFlaggedBesideItsFieldAndKeepsReviewOff(RunFolderProblem problem, string key)
     {
         var model = Named(new RunFormServices { Folders = new RunFormFixtures.FakeFolders(_ => problem) });
@@ -488,11 +499,14 @@ public sealed class ContainerRunFormTests
     }
 
     [Fact]
-    public void AFolderIsSharedAsTheCheckerReadItAndTheReviewSaysWhatTheContainerCanDo()
+    public void AFolderIsSharedUnderTheRealPathThatTheCheckerGaveAndTheReviewSaysWhatTheContainerCanDo()
     {
-        var model = Named(new RunFormServices { Folders = new RunFormFixtures.FakeFolders(_ => RunFolderProblem.None) });
+        var folders = new RunFormFixtures.FakeFolders(
+            _ => RunFolderProblem.None,
+            path => path == "C:/PROJEC~1/app/" ? @"C:\Projects\app" : RunFolderRules.Normalize(path));
+        var model = Named(new RunFormServices { Folders = folders });
         var read = model.AddFolder()!;
-        read.Source = "C:/Projects/app/";
+        read.Source = "C:/PROJEC~1/app/";
         read.ContainerPath = "/src";
         var write = model.AddFolder()!;
         write.Source = @"C:\Data";
@@ -507,6 +521,39 @@ public sealed class ContainerRunFormTests
         Assert.Equal([@"C:\Projects\app → /src (read-only)", @"C:\Data → /data (read-write)"], lines);
         Assert.Contains(T("ContainerRunReviewWarnFolderRead"), review.Explanation, StringComparison.Ordinal);
         Assert.Contains(T("ContainerRunReviewWarnFolderWrite"), review.Explanation, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheFormWithTheRealCheckerSharesTheLongNameOfAShortNameAndRefusesPodWinStorageBehindItsShortName()
+    {
+        var temp = Path.Combine(Path.GetTempPath(), "podwin-form-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var project = Directory.CreateDirectory(Path.Combine(temp, "Projects With Spaces", "Application Folder")).FullName;
+            var storage = Directory.CreateDirectory(Path.Combine(temp, "profile", ".podwin", "PodWin.RunFiles.Store")).FullName;
+            if (!TryShortPath(project, out var shortProject) || !TryShortPath(storage, out var shortStorage))
+                return;
+            var model = Named(new RunFormServices { Folders = new WindowsRunFolderChecker([storage], temp + "-no-windows") });
+            var row = model.AddFolder()!;
+            row.ContainerPath = "/data";
+
+            row.Source = shortProject;
+
+            var shared = Assert.Single(model.Plan!.Mounts).Source;
+            Assert.Equal(LongPath(project), shared);
+            Assert.Equal(
+                T("ContainerRunReviewMountFolder", LongPath(project), "/data", T("ContainerRunAccessReadOnly")),
+                model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value);
+
+            row.Source = shortStorage;
+
+            Assert.Null(model.Plan);
+            Assert.Equal(T("ContainerRunErrorMountFolderProtected"), row.SourceMessage);
+        }
+        finally
+        {
+            Directory.Delete(temp, recursive: true);
+        }
     }
 
     [Fact]

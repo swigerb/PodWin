@@ -399,13 +399,13 @@ public sealed partial class ContainerRunViewModel : ObservableObject
     // Folder checks read the disk, so a result is kept until the form asks again.
     private sealed class CachedFolderChecker(IRunFolderChecker inner) : IRunFolderChecker
     {
-        private readonly Dictionary<string, RunFolderProblem> results = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, RunFolderCheck> results = new(StringComparer.Ordinal);
 
-        public RunFolderProblem Check(string path)
+        public RunFolderCheck Check(string path)
         {
-            if (!results.TryGetValue(path, out var problem))
-                results[path] = problem = inner.Check(path);
-            return problem;
+            if (!results.TryGetValue(path, out var check))
+                results[path] = check = inner.Check(path);
+            return check;
         }
 
         public void Clear() => results.Clear();

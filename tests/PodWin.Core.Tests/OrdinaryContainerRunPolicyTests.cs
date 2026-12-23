@@ -549,18 +549,26 @@ public sealed class OrdinaryContainerRunPolicyTests
     }
 
     [Fact]
-    public void AFolderPathReachesThePlanAsTheCheckerReadItWithBackslashesAndNoTrailingSeparator()
+    public void AFolderReachesThePlanUnderTheRealPathThatTheCheckerGaveAndNeverAsTyped()
     {
+        var folders = new FakeFolders(realPath: path => path switch
+        {
+            @"C:\PROGRA~1\app" => @"C:\Program Files\app",
+            "S:/proj/" => @"C:\Users\me\proj",
+            _ => path
+        });
+
         var plan = AssertPlan(
             ValidConfiguration(mounts:
             [
-                Folder(@"C:\Projects\app\", "/one"),
-                Folder("C:/Projects/other", "/two"),
-                Folder("D:/Shared/", "/three")
+                Folder(@"C:\PROGRA~1\app", "/one"),
+                Folder("S:/proj/", "/two"),
+                Folder(@"D:\Shared", "/three")
             ]),
-            Facts());
+            new OrdinaryRunHostFacts { Folders = folders });
 
-        Assert.Equal([@"C:\Projects\app", @"C:\Projects\other", @"D:\Shared"], plan.Mounts.Select(mount => mount.Source));
+        Assert.Equal([@"C:\Program Files\app", @"C:\Users\me\proj", @"D:\Shared"], plan.Mounts.Select(mount => mount.Source));
+        Assert.Equal([@"C:\PROGRA~1\app", "S:/proj/", @"D:\Shared"], folders.Checked);
     }
 
     [Theory]
@@ -570,6 +578,7 @@ public sealed class OrdinaryContainerRunPolicyTests
     [InlineData(RunFolderProblem.Link, RunConfigurationErrorCode.MountFolderLink)]
     [InlineData(RunFolderProblem.Missing, RunConfigurationErrorCode.MountFolderMissing)]
     [InlineData(RunFolderProblem.Unreadable, RunConfigurationErrorCode.MountFolderUnreadable)]
+    [InlineData(RunFolderProblem.RealPathUnknown, RunConfigurationErrorCode.MountFolderRealPathUnknown)]
     public void EachFolderProblemIsFlaggedBesideTheSourceWithItsOwnCode(RunFolderProblem problem, RunConfigurationErrorCode code)
     {
         var validation = Validate(
@@ -861,14 +870,17 @@ public sealed class OrdinaryContainerRunPolicyTests
     private static OrdinaryRunHostFacts Facts(RunFolderProblem problem = RunFolderProblem.None) =>
         new() { Folders = new FakeFolders(_ => problem), Volumes = new HostVolumeSnapshot(["data", "pgdata"]) };
 
-    private sealed class FakeFolders(Func<string, RunFolderProblem>? answer = null) : IRunFolderChecker
+    private sealed class FakeFolders(Func<string, RunFolderProblem>? answer = null, Func<string, string>? realPath = null) : IRunFolderChecker
     {
         public List<string> Checked { get; } = [];
 
-        public RunFolderProblem Check(string path)
+        public RunFolderCheck Check(string path)
         {
             Checked.Add(path);
-            return answer?.Invoke(path) ?? RunFolderProblem.None;
+            var problem = answer?.Invoke(path) ?? RunFolderProblem.None;
+            return problem == RunFolderProblem.None && realPath is not null
+                ? RunFolderCheck.Shareable(realPath(path))
+                : RunFormFixtures.FolderAnswer(problem, path);
         }
     }
 

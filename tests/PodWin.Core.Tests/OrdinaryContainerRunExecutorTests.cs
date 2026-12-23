@@ -403,6 +403,41 @@ public sealed class OrdinaryContainerRunExecutorTests
     }
 
     [Fact]
+    public async Task AFolderThatNowResolvesToAnotherPathThanTheReviewShowedStopsTheRunBeforeAnythingIsCreated()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls, realPath: path => path == @"C:\two" ? @"C:\somewhere\else" : path);
+
+        var result = await RunAsync(native, runPlan: MountPlan(
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\one", "/one", true),
+            new OrdinaryRunMount(OrdinaryRunMountKind.WindowsFolder, @"C:\two", "/two", true)), folders: folders);
+
+        Assert.Equal(
+            new OrdinaryContainerRunResult(
+                OrdinaryContainerRunOutcome.Refused, OrdinaryContainerRunFailure.MountRefused, null, null, null),
+            result);
+        Assert.Equal(0, native.CreateCalls);
+        Assert.DoesNotContain("create", native.Calls);
+    }
+
+    [Fact]
+    public async Task TheFoldersThatAreCreatedAreTheReviewedRealPathsAndNothingElse()
+    {
+        var native = new FakeSession([new(imageReference, digest)]);
+        var folders = new RecordingFolders(native.Calls);
+        var mounts = new OrdinaryRunMount[]
+        {
+            new(OrdinaryRunMountKind.WindowsFolder, @"C:\Program Files\app", "/app", true)
+        };
+
+        var result = await RunAsync(native, runPlan: MountPlan(mounts), folders: folders);
+
+        Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
+        Assert.Equal(@"C:\Program Files\app", Assert.Single(native.CreatedSpec!.Mounts).Source);
+        Assert.Contains(@"check:C:\Program Files\app", native.Calls);
+    }
+
+    [Fact]
     public async Task ASharedFolderWithNothingToCheckItIsNeverCreated()
     {
         var native = new FakeSession([new(imageReference, digest)]);
@@ -448,12 +483,18 @@ public sealed class OrdinaryContainerRunExecutorTests
         new(new(7, "owned"), imageReference, "sha256:" + digest, "run-337", ImmutableArray<string>.Empty,
             ImmutableArray<OrdinaryRunPort>.Empty, mounts: [.. mounts]);
 
-    private sealed class RecordingFolders(List<string> calls, Func<string, RunFolderProblem>? answer = null) : IRunFolderChecker
+    private sealed class RecordingFolders(
+        List<string> calls,
+        Func<string, RunFolderProblem>? answer = null,
+        Func<string, string>? realPath = null) : IRunFolderChecker
     {
-        public RunFolderProblem Check(string path)
+        public RunFolderCheck Check(string path)
         {
             calls.Add("check:" + path);
-            return answer?.Invoke(path) ?? RunFolderProblem.None;
+            var problem = answer?.Invoke(path) ?? RunFolderProblem.None;
+            return problem == RunFolderProblem.None && realPath is not null
+                ? RunFolderCheck.Shareable(realPath(path))
+                : RunFormFixtures.FolderAnswer(problem, path);
         }
     }
 

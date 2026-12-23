@@ -491,6 +491,14 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Assert-ContainerRunRefusal (Get-ContainerRunRowId 'MountSourceError' 1) $missing $missingLine 'the folder that does not exist'
     Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SmokeData'
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'MountSourceError' 1) $missing $missingLine 'the folder that does not exist'
+    # A folder that Windows can't place is refused with its own words, and never shared as it was typed.
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SmokeUnplaced'
+    $unplaced = Get-ResourceValue 'ContainerRunErrorMountFolderRealPathUnknown'
+    $unplacedLine = Get-ContainerRunRowLine 'ContainerRunRowLabelMount' 1 $unplaced
+    Assert-ContainerRunRefusal (Get-ContainerRunRowId 'MountSourceError' 1) $unplaced $unplacedLine 'the folder that Windows cannot place'
+    # A short name that Windows says is C:\SmokeData is fine, and the review below must show C:\SmokeData, not the short name.
+    Set-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1) 'C:\SMOKED~1'
+    Assert-ContainerRunFixed (Get-ContainerRunRowId 'MountSourceError' 1) $unplaced $unplacedLine 'the folder that Windows cannot place'
     Set-ContainerRunToggle (Get-ContainerRunRowId 'MountReadOnly' 1) $false
     Invoke-Button 'ContainerRunAddVolume'
     Select-ContainerRunListItem (Get-ContainerRunRowId 'MountSource' 2) 'smoke-volume'
@@ -541,7 +549,7 @@ function Assert-ContainerRunFormPreset($Form, [int] $Baseline) {
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1)) -ceq 'MODE' } 'the first environment name of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq 'smoke' } 'the first environment value of the preset'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'EnvName' 2)) -ceq 'API_TOKEN' } 'the hidden environment name of the preset'
-    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SmokeData' } 'the folder of the preset'
+    $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountSource' 1)) -ceq 'C:\SMOKED~1' } 'the folder of the preset, as it was typed'
     $null = Wait-ForUi { (Get-ContainerRunField (Get-ContainerRunRowId 'MountTarget' 2)) -ceq '/vol' } 'the volume path of the preset'
     if ((Get-ContainerRunNumber 'ContainerRunHostPort') -ne 8085 -or (Get-ContainerRunNumber (Get-ContainerRunRowId 'PortHost' 1)) -ne 8086) {
         throw 'The preset did not restore its published ports.'

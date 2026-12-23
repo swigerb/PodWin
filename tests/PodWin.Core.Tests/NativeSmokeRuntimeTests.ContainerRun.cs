@@ -303,6 +303,39 @@ public sealed partial class NativeSmokeRuntimeTests
         var result = await owner.RunContainerAsync(model.Plan, default);
         Assert.Equal(OrdinaryContainerRunOutcome.Running, result.Outcome);
     }
+    // The journey types a short name and a folder that Windows can't place. The form must treat them as the real folders would be
+    // treated: the review shows the path that Windows gave, and the folder that can't be placed is refused with its own text.
+    [Fact]
+    public void AShortNameInTheRunFormIsReviewedAsTheRealFolderAndAnUnplacedFolderIsRefusedWithItsOwnText()
+    {
+        var (fake, _) = RunFixture();
+        var image = new ImageSummary(
+            NativeSmokeRuntime.RunImageId(NativeSmokeRuntime.RunRunningReference),
+            "example.invalid/podwin/run-running", "fixture", "2 MB");
+        var services = new PodWin.Presentation.RunFormServices
+        {
+            Ports = fake.RunPortReader,
+            Folders = fake.RunFolderChecker
+        };
+        var model = new PodWin.Presentation.ContainerRunViewModel(
+            LocalizationTests.English, image, runTarget, fake.ContainerRunCapabilityContext(RuntimeChannel.Direct),
+            services: services) { Name = "smoke-alias" };
+        var row = model.AddFolder()!;
+        row.ContainerPath = "/data";
+
+        row.Source = NativeSmokeRuntime.RunSmokeAliasFolder;
+
+        Assert.Equal(NativeSmokeRuntime.RunSmokeFolder, Assert.Single(model.Plan!.Mounts).Source);
+        var shown = model.ReviewContent!.Fields.Single(field => field.Label == "Folders and volumes").Value;
+        Assert.Contains(NativeSmokeRuntime.RunSmokeFolder, shown, StringComparison.Ordinal);
+        Assert.DoesNotContain("SMOKED~1", shown, StringComparison.Ordinal);
+
+        row.Source = NativeSmokeRuntime.RunSmokeUnplacedFolder;
+
+        Assert.Null(model.Plan);
+        Assert.Equal(RunFormFixtures.T("ContainerRunErrorMountFolderRealPathUnknown"), row.SourceMessage);
+    }
+
     // The Volumes list reads every container in one call, and the fixed endpoint container is one of them. Without it the list
     // would say that it can't tell what uses a volume, and a Run form that opens a volume row needs the list.
     [Fact]

@@ -6426,6 +6426,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>Ce chemin passe par un lien (un lien symbolique ou une jonction). Choisissez plutôt le vrai dossier.</value></data>
   <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>Ce dossier n’existe pas. Choisissez un dossier existant.</value></data>
   <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin ne peut pas lire ce dossier. Choisissez un autre dossier.</value></data>
+  <data name="ContainerRunErrorMountFolderRealPathUnknown" xml:space="preserve"><value>PodWin ne peut pas déterminer où se trouve réellement ce dossier. Choisissez un autre dossier.</value></data>
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Ce volume n’est pas dans la liste actuelle. Actualisez les volumes, puis choisissez-le de nouveau.</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Saisissez un chemin Linux absolu, par exemple /data. Le chemin / seul n’est pas autorisé.</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Un autre montage utilise déjà ce chemin. Saisissez-en un autre.</value></data>

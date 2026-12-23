@@ -97,6 +97,8 @@ public sealed class RunConfigurationErrorCodeTests
             sourceMessage, RunConfigurationErrorCode.MountFolderMissing, none),
         new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.Unreadable)), "Mounts[0].Source",
             sourceMessage, RunConfigurationErrorCode.MountFolderUnreadable, none),
+        new(() => Run(Cfg(mounts: [Folder(@"C:\x")]), host: Facts(RunFolderProblem.RealPathUnknown)), "Mounts[0].Source",
+            sourceMessage, RunConfigurationErrorCode.MountFolderRealPathUnknown, none),
         new(() => Run(Cfg(mounts: [Volume("gone")]), host: Facts()), "Mounts[0].Source",
             sourceMessage, RunConfigurationErrorCode.MountVolumeUnknown, none),
         new(() => Run(Cfg(mounts: [Volume("data", "/")]), host: Facts()), "Mounts[0].Target",
@@ -200,7 +202,7 @@ public sealed class RunConfigurationErrorCodeTests
 
     private sealed class FixedFolders(RunFolderProblem problem) : IRunFolderChecker
     {
-        public RunFolderProblem Check(string path) => problem;
+        public RunFolderCheck Check(string path) => RunFormFixtures.FolderAnswer(problem, path);
     }
 
     private static OrdinaryRunHostFacts Facts(RunFolderProblem problem = RunFolderProblem.None) =>

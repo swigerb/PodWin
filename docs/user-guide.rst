@@ -545,11 +545,14 @@ one is also written next to **Review**, which stays off until the form is valid.
   value. PodWin does not put a hidden value in a message, a log or a preset unless you ask.
 * **Folders and volumes:** Share up to ten Windows folders and named volumes with the
   container. A folder starts read-only. If you let the container change a folder, the review
-  warns that it can change and delete files there. PodWin refuses a folder on a network or
-  device path, a whole drive, a link (a symbolic link or a junction), a folder that belongs to
-  Windows, and PodWin's own data. It checks each folder again right before the run, and
-  refuses the run if one changed. To choose a volume, open **Volumes** and refresh the list
-  first.
+  warns that it can change and delete files there. PodWin asks Windows where each folder
+  really is, so a short name such as ``PODWIN~2`` or a drive made with ``subst`` leads to the
+  same answer as the long name. The review shows that real path, and the container gets it.
+  PodWin refuses a folder on a network or device path, a whole drive, a link (a symbolic
+  link or a junction), a folder that belongs to Windows, PodWin's own data under any of its
+  names, and a folder that Windows can't place. It checks each folder again right before the
+  run, and refuses the run if one changed. To choose a volume, open **Volumes** and refresh
+  the list first.
 * **Advanced:** Set the working directory, an absolute Linux path such as ``/app``, and the
   restart policy: no restart, on failure, always or unless stopped. A restart policy needs
   WSLc 3.1.0 or later in PodWin and in the installed runtime, and it can't be changed after
@@ -1072,9 +1075,9 @@ Limits
 * Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
   environment file, UDP port, port range, or network choice.
 * Run can share a Windows folder only on a local drive, and never through a link, a whole
-  drive, a folder that belongs to Windows, or PodWin's own data. A restart policy can't be
-  changed after the container is created, and a preset can't hold a hidden value unless you
-  choose to save it as plain text.
+  drive, a folder that belongs to Windows, or PodWin's own data, by any name that Windows
+  gives the folder. A restart policy can't be changed after the container is created, and a
+  preset can't hold a hidden value unless you choose to save it as plain text.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * A copied MCP configuration works for one launch at most: it stops when you turn off MCP or
   close PodWin. PodWin never writes into another app's files. You paste the configuration

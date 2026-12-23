@@ -51,6 +51,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.MountFolderLink => "ContainerRunErrorMountFolderLink",
         RunConfigurationErrorCode.MountFolderMissing => "ContainerRunErrorMountFolderMissing",
         RunConfigurationErrorCode.MountFolderUnreadable => "ContainerRunErrorMountFolderUnreadable",
+        RunConfigurationErrorCode.MountFolderRealPathUnknown => "ContainerRunErrorMountFolderRealPathUnknown",
         RunConfigurationErrorCode.MountVolumeUnknown => "ContainerRunErrorMountVolumeUnknown",
         RunConfigurationErrorCode.MountTargetInvalid => "ContainerRunErrorMountTargetInvalid",
         RunConfigurationErrorCode.MountTargetDuplicate => "ContainerRunErrorMountTargetDuplicate",

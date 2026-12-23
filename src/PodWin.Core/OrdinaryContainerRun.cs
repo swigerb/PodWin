@@ -312,8 +312,9 @@ public static class OrdinaryContainerRunPolicy
                     valid = false;
                 }
 
+            string? realPath = null;
             var sourceError = mount.Kind == ContainerMountKind.Bind
-                ? FolderError(mount.Source, host.Folders)
+                ? FolderError(mount.Source, host.Folders, out realPath)
                 : VolumeError(mount.Source, host.Volumes);
             if (sourceError is { } code)
             {
@@ -336,8 +337,8 @@ public static class OrdinaryContainerRunPolicy
 
             if (valid)
                 result.Add(mount.Kind == ContainerMountKind.Bind
-                    // The review shows, and WSLc gets, the path as the checker read it.
-                    ? new(OrdinaryRunMountKind.WindowsFolder, RunFolderRules.Normalize(mount.Source), mount.Target, mount.ReadOnly)
+                    // The review shows, and WSLc gets, the real path that Windows gave the folder, not the text that was typed.
+                    ? new(OrdinaryRunMountKind.WindowsFolder, realPath!, mount.Target, mount.ReadOnly)
                     : new(OrdinaryRunMountKind.Volume, mount.Source, mount.Target, mount.ReadOnly));
         }
 
@@ -345,20 +346,28 @@ public static class OrdinaryContainerRunPolicy
     }
 
     // Without a checker nothing can say that the folder is safe, so the answer is that it can't be read.
-    private static RunConfigurationErrorCode? FolderError(string? source, IRunFolderChecker? folders)
+    private static RunConfigurationErrorCode? FolderError(string? source, IRunFolderChecker? folders, out string? realPath)
     {
+        realPath = null;
         if (string.IsNullOrEmpty(source))
             return RunConfigurationErrorCode.MountSourceRequired;
 
-        return (folders?.Check(source) ?? RunFolderProblem.Unreadable) switch
+        var check = folders?.Check(source);
+        if (check is { IsShareable: true, RealPath: { } real })
         {
-            RunFolderProblem.None => null,
+            realPath = real;
+            return null;
+        }
+
+        return (check?.Problem ?? RunFolderProblem.Unreadable) switch
+        {
             RunFolderProblem.Invalid => RunConfigurationErrorCode.MountFolderInvalid,
             RunFolderProblem.NotLocal => RunConfigurationErrorCode.MountFolderNotLocal,
             RunFolderProblem.DriveRoot => RunConfigurationErrorCode.MountFolderDriveRoot,
             RunFolderProblem.Protected => RunConfigurationErrorCode.MountFolderProtected,
             RunFolderProblem.Link => RunConfigurationErrorCode.MountFolderLink,
             RunFolderProblem.Missing => RunConfigurationErrorCode.MountFolderMissing,
+            RunFolderProblem.RealPathUnknown => RunConfigurationErrorCode.MountFolderRealPathUnknown,
             _ => RunConfigurationErrorCode.MountFolderUnreadable
         };
     }

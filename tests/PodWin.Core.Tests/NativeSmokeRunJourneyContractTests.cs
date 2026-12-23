@@ -875,6 +875,8 @@ public sealed class NativeSmokeRunJourneyContractTests
 
         Assert.Contains($"'{NativeSmokeRuntime.RunSmokeFolder}'", code, StringComparison.Ordinal);
         Assert.Contains($"'{NativeSmokeRuntime.RunSmokeMissingFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeAliasFolder}'", code, StringComparison.Ordinal);
+        Assert.Contains($"'{NativeSmokeRuntime.RunSmokeUnplacedFolder}'", code, StringComparison.Ordinal);
         Assert.Contains($"'{NativeSmokeRuntime.SmokeVolumeName}'", code, StringComparison.Ordinal);
         Assert.Matches(@"'PortHost' 1\) " + NativeSmokeRuntime.RunSmokePortInUse + @"\n", code);
         Assert.Equal("3.1.1", NativeSmokeRuntime.RunSmokeWslcVersion);

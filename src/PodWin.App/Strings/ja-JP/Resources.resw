@@ -6425,6 +6425,7 @@ ID: {1}
   <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>このパスはリンク (シンボリック リンクまたはジャンクション) を経由しています。代わりに実際のフォルダーを選んでください。</value></data>
   <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>このフォルダーは存在しません。既存のフォルダーを選んでください。</value></data>
   <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin はこのフォルダーを読み取れません。別のフォルダーを選んでください。</value></data>
+  <data name="ContainerRunErrorMountFolderRealPathUnknown" xml:space="preserve"><value>PodWin はこのフォルダーの実際の場所を確認できません。別のフォルダーを選んでください。</value></data>
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>このボリュームは現在の一覧にありません。ボリュームを更新してから、もう一度選んでください。</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>/data のような Linux の絶対パスを入力してください。/ だけは使用できません。</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>このパスは別のマウントで既に使われています。別のパスを入力してください。</value></data>

@@ -6426,6 +6426,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorMountFolderLink" xml:space="preserve"><value>Esta ruta pasa por un vínculo (un vínculo simbólico o una unión). Elija la carpeta real en su lugar.</value></data>
   <data name="ContainerRunErrorMountFolderMissing" xml:space="preserve"><value>Esta carpeta no existe. Elija una carpeta existente.</value></data>
   <data name="ContainerRunErrorMountFolderUnreadable" xml:space="preserve"><value>PodWin no puede leer esta carpeta. Elija otra carpeta.</value></data>
+  <data name="ContainerRunErrorMountFolderRealPathUnknown" xml:space="preserve"><value>PodWin no puede averiguar dónde está realmente esta carpeta. Elija otra carpeta.</value></data>
   <data name="ContainerRunErrorMountVolumeUnknown" xml:space="preserve"><value>Este volumen no está en la lista actual. Actualice los volúmenes y vuelva a elegirlo.</value></data>
   <data name="ContainerRunErrorMountTargetInvalid" xml:space="preserve"><value>Escriba una ruta absoluta de Linux, por ejemplo /data. La ruta / sola no se permite.</value></data>
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Otro montaje ya usa esta ruta. Escriba una distinta.</value></data>

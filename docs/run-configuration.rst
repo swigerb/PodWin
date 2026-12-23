@@ -150,19 +150,31 @@ the field and refuses the Run.
   slashes), and not on a mapped network drive. The drive type comes from the drive letter,
   so a lost share can't hang the check.
 * It is not a whole drive.
-* It is not the Windows folder, PodWin's own storage, or a folder that holds one of them, such
-  as the user's profile folder.
 * No part of the path is a symbolic link or a junction. Other reparse points, such as cloud
   placeholders, are not treated as links.
-* It exists and can be listed. The check only reads: it never creates, opens or changes
-  anything in the folder.
+* It exists and can be listed.
+* Windows says where it really is. Windows names one folder in more than one way: the long
+  name, a short (8.3) name such as ``PODWIN~2``, another letter case, a drive from ``subst``.
+  PodWin opens the folder, which reads nothing in it, and asks Windows for its real path
+  (``GetFinalPathNameByHandle``, after the link checks). A folder that Windows can't place
+  is refused with its own message, never shared as it was typed.
+* It is not the Windows folder, PodWin's own storage, or a folder that holds one of them,
+  such as the user's profile folder. This is decided on real paths, not on text: PodWin
+  places each protected folder the same way and compares the two real paths. A protected
+  folder that does not exist yet is placed through the nearest folder above it that exists. So
+  a short name, a substituted drive, another letter case and a separator at the end all reach
+  the same answer as the long name.
+
+The check never creates or changes anything in the folder. It opens the folder only to ask
+Windows for its real path. The real path is what the review shows and what WSLc gets. The Run
+asks again right before it creates the container, and refuses to run when the folder is no
+longer fine, or when Windows now gives another path than the review showed.
 
 The container path is an absolute Linux path, not ``/``, and each path is used once. A folder
 starts read-only. The review warns that the container can read the folders that are
 read-only, and that it can read, change and delete files in a folder that is read-write. A
 named volume is chosen from the Volumes list, which has to be current, so a name that is not
-in it is refused. Short (8.3) names are not expanded, and the length of the command line is
-not checked before WSLc is called.
+in it is refused. The length of the command line is not checked before WSLc is called.
 
 Host ports
 ----------

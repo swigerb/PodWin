@@ -324,6 +324,9 @@ public static class OrdinaryContainerRunExecutor
         }
     }
 
+    // A folder can change after the review, so each one is asked about again, the same way as in the review. It must still be
+    // fine, and Windows must still give the path that the review showed. A folder that is not there, went through a link, or now
+    // is somewhere else is not shared.
     private static bool FoldersAreStillSafe(OrdinaryContainerRunPlan plan, IRunFolderChecker? folders)
     {
         var shared = plan.Mounts.Where(mount => mount.Kind == OrdinaryRunMountKind.WindowsFolder).ToArray();
@@ -334,7 +337,9 @@ public static class OrdinaryContainerRunExecutor
 
         try
         {
-            return shared.All(mount => folders.Check(mount.Source) == RunFolderProblem.None);
+            return shared.All(mount =>
+                folders.Check(mount.Source) is { IsShareable: true, RealPath: { } real } &&
+                string.Equals(real, mount.Source, StringComparison.Ordinal));
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
