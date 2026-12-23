@@ -135,9 +135,11 @@ public sealed class ImageArchiveWriterTests
     }
 
     [Fact]
-    public void TheCopyReportsProgressAndEndsWithTheTotal()
+    public void TheCopyAndTheReadBackAreTwoStepsThatEachCountUpToTheLengthOfTheFile()
     {
-        var archive = ImageArchiveBuilder.Flat(image).ToTar();
+        // A layer of 3 MiB makes reports in the middle of each step, which are 1 MiB apart.
+        var big = new RawTar().File("data/big", Enumerable.Range(0, 3 * 1024 * 1024).Select(i => (byte)(i * 31 % 251)).ToArray()).ToArray();
+        var archive = ImageArchiveBuilder.Flat(new TinyImage { Layers = [big] }).ToTar();
         var plan = ArchiveRun.Plan(archive);
         var layout = OutputLayout.Create(plan);
         var reports = new List<ArchiveCopyProgress>();
@@ -147,8 +149,20 @@ public sealed class ImageArchiveWriterTests
             new Reporter(reports.Add), CancellationToken.None);
         ImageArchiveWriter.Verify(new MemoryStream(output.ToArray()), plan, layout, new Reporter(reports.Add), CancellationToken.None);
 
-        Assert.All(reports, report => Assert.Equal(layout.ProgressTotal, report.TotalBytes));
-        Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
+        // Every count is of the length of the file. Reading the copy back is not added to the copy: a file of 1 GiB used to end
+        // at 2 GB copied.
+        Assert.All(reports, report => Assert.Equal(layout.Length, report.TotalBytes));
+        Assert.All(reports, report => Assert.InRange(report.BytesCopied, 0, layout.Length));
+        var writing = reports.Where(report => !report.ReadingBack).ToList();
+        var reading = reports.Where(report => report.ReadingBack).ToList();
+        Assert.Equal(reports.OrderBy(report => report.ReadingBack), reports);
+        Assert.InRange(writing.Count, 5, int.MaxValue);
+        Assert.InRange(reading.Count, 5, int.MaxValue);
+        Assert.Equal(writing.Select(r => r.BytesCopied).Order(), writing.Select(r => r.BytesCopied));
+        Assert.Equal(reading.Select(r => r.BytesCopied).Order(), reading.Select(r => r.BytesCopied));
+        Assert.Equal(layout.Length, writing[^1].BytesCopied);
+        Assert.Equal(0, reading[0].BytesCopied);
+        Assert.Equal(layout.Length, reading[^1].BytesCopied);
     }
 
     [Theory]

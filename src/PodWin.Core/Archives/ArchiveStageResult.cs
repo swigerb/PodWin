@@ -16,7 +16,12 @@ public interface IStagedArchive : IDisposable
     ArchiveCleanupResult Cleanup();
 }
 
-public sealed record ArchiveCopyProgress(long BytesCopied, long TotalBytes);
+/// <summary>
+/// How far the writing of the private copy or the reading of the file has come. <see cref="ReadingBack"/> is set once the copy is
+/// written and PodWin reads it again to compare it: that is a step of its own, counted against the same length, and it starts
+/// from nothing again, so a count never says more than the length of the file.
+/// </summary>
+public sealed record ArchiveCopyProgress(long BytesCopied, long TotalBytes, bool ReadingBack = false);
 
 public sealed record ArchiveCleanupResult(ArchiveCleanupState State, int? ErrorCode = null);
 

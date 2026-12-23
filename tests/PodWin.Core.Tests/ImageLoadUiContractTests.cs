@@ -239,6 +239,7 @@ public sealed class ImageLoadUiContractTests
     [Theory]
     [InlineData(ImageLoadPhase.Checking, "ImageLoadProgressChecking")]
     [InlineData(ImageLoadPhase.Staging, "ImageLoadProgressCopying")]
+    [InlineData(ImageLoadPhase.Verifying, "ImageLoadProgressVerifying")]
     public async Task WhilePodWinReadsTheArchiveTheStatusSaysWhatItDoesAndNeverThatImagesAreLoading(ImageLoadPhase phase, string key)
     {
         var model = Create();
@@ -279,6 +280,22 @@ public sealed class ImageLoadUiContractTests
     }
 
     [Fact]
+    public void TheTextOfTheReadOfTheCopyIsItsOwnAndDoesNotSayThatAnythingIsCopied()
+    {
+        // The read of the finished copy counts bytes read, from nothing, so it must not say copied, or a file of 1 GiB reads as
+        // 2 GB copied again.
+        Assert.DoesNotContain("copied", Strings("en-US")["ImageLoadProgressVerifying"], StringComparison.OrdinalIgnoreCase);
+        foreach (var locale in locales)
+        {
+            var text = Strings(locale)["ImageLoadProgressVerifying"];
+            Assert.False(string.IsNullOrWhiteSpace(text), locale);
+            Assert.Contains("{0}", text, StringComparison.Ordinal);
+            Assert.NotEqual(Strings(locale)["ImageLoadProgressCopying"], text);
+            Assert.NotEqual(Strings(locale)["ImageLoadProgressChecking"], text);
+        }
+    }
+
+    [Fact]
     public async Task CancelingStatusStaysUntilTheOperationSettles()
     {
         var model = Create();
@@ -313,6 +330,11 @@ public sealed class ImageLoadUiContractTests
         model.UpdateProgress();
         Assert.NotEqual(copyingSoon, model.Status);
         Assert.Equal("Copying", model.StatusPhase);
+
+        // The read of the finished copy is a step of its own: it is announced once, and its counts are not.
+        reporter.Report(new(ImageLoadPhase.Verifying, 1024, 4096, null));
+        model.UpdateProgress();
+        Assert.Equal("Verifying", model.StatusPhase);
 
         reporter.Report(new(ImageLoadPhase.Loading, 4096, 4096, null));
         model.UpdateProgress();

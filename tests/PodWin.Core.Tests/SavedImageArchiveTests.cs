@@ -149,9 +149,17 @@ public sealed class SavedImageArchiveTests
             var result = await staging.StageAsync(check, ArchiveRun.PlentyOfSpace(check), new ImmediateProgress(reports.Add), default);
             using var archive = Assert.IsAssignableFrom<IStagedArchive>(result.Staged);
             ImageArchiveFormatsTests.AssertSameBytes(ArchiveRun.Expected(large), await File.ReadAllBytesAsync(archive.Path));
-            Assert.Equal(reports.Select(r => r.BytesCopied).Order(), reports.Select(r => r.BytesCopied));
+            // The copy and the read of the copy are two steps. Each counts from nothing up to the length of the file, and the
+            // read of the copy is not added to the copy.
+            var length = new FileInfo(archive.Path).Length;
+            foreach (var step in reports.GroupBy(report => report.ReadingBack))
+                Assert.Equal(step.Select(r => r.BytesCopied).Order(), step.Select(r => r.BytesCopied));
+            Assert.All(reports, report => Assert.Equal(length, report.TotalBytes));
             Assert.All(reports, report => Assert.True(report.BytesCopied <= report.TotalBytes));
-            Assert.Equal(reports[^1].TotalBytes, reports[^1].BytesCopied);
+            Assert.Equal([false, true], reports.Select(report => report.ReadingBack).Distinct());
+            Assert.Equal(length, reports.Where(report => !report.ReadingBack).Max(report => report.BytesCopied));
+            Assert.Equal(length, reports[^1].BytesCopied);
+            Assert.True(reports[^1].ReadingBack);
         }
         finally { ArchiveStagerTests.DeleteWorkspace(workspace); }
     }

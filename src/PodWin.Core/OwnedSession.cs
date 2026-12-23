@@ -401,10 +401,12 @@ public sealed class OwnedSessionService(
                 return Refused(ImageLoadRefusal.StalePlan);
             if (owner is not IImageLoadOwner loadOwner)
                 return Refused(ImageLoadRefusal.Unavailable);
-            // The copy is made from the same open file that the check read, so the file cannot change in between.
+            // The copy is made from the same open file that the check read, so the file cannot change in between. Reading the
+            // copy back to compare it is a step of its own, and its count starts from nothing.
             var stage = await staging.StageAsync(check, diskSpace,
                 new InlineProgress<ArchiveCopyProgress>(p => progress.Report(
-                    new(ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))), cancellationToken)
+                    new(p.ReadingBack ? ImageLoadPhase.Verifying : ImageLoadPhase.Staging, p.BytesCopied, p.TotalBytes, null))),
+                cancellationToken)
                 .ConfigureAwait(false);
             var notNeeded = new ArchiveCleanupResult(ArchiveCleanupState.NotNeeded);
             if (stage.StalePlan)

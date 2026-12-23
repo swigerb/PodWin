@@ -176,7 +176,7 @@ public sealed class ImageLoadTests
     }
 
     [Fact]
-    public async Task ProgressNamesTheCheckThenTheCopyThenTheLoad()
+    public async Task ProgressNamesTheCheckThenTheCopyThenTheReadOfTheCopy()
     {
         await using var rig = await Rig.CreateAsync();
         var seen = new List<(ImageLoadPhase Phase, long Done, long Total)>();
@@ -184,7 +184,8 @@ public sealed class ImageLoadTests
 
         await ImageLoadFlow.RunAsync(rig.Service, rig.Staging, request, rig.Target, progress, CancellationToken.None);
 
-        Assert.Equal([(ImageLoadPhase.Checking, 5L, 10L), (ImageLoadPhase.Staging, 7L, 10L)], seen);
+        Assert.Equal(
+            [(ImageLoadPhase.Checking, 5L, 10L), (ImageLoadPhase.Staging, 7L, 10L), (ImageLoadPhase.Verifying, 10L, 10L)], seen);
     }
 
     [Theory]
@@ -963,6 +964,7 @@ public sealed class ImageLoadTests
             Calls++;
             Order.Add("stage");
             progress?.Report(new(7, 10));
+            progress?.Report(new(10, 10, ReadingBack: true));
             AfterCopy?.Invoke();
             return Task.FromResult(new ImageLoadStageResult(
                 Failure, Failure == ArchiveStageFailure.None ? new Staged(this) : null, Cleanup: StageCleanup));

@@ -1370,6 +1370,11 @@ writing and deleting (it is not made read-only). It is read back once more and c
 with the plan: the headers, the config, the manifest, the hash of every layer and the
 end. Only that pinned file is given to WSLc. A format check is not a trust check.
 
+The write and the read back are two steps with a count each, from nothing to the length of
+the file (``ArchiveCopyProgress.ReadingBack`` tells them apart). The page says **Preparing
+archive… {0} copied** and then **Checking the copy… {0} read**, so a file of 1 GiB never
+reads as 2 GB copied, and the second step is announced once like the first.
+
 **The private archive.** PodWin hands WSLc neither the person's file nor a plain copy of
 it. WSLc sees one layout whatever came in:
 

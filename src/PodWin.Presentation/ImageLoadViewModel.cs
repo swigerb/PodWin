@@ -13,6 +13,7 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
 {
     private const string checkingPhase = "Checking";
     private const string copyingPhase = "Copying";
+    private const string verifyingPhase = "Verifying";
     private const string loadingPhase = "Loading";
     private CancellationTokenSource? cancellation;
     private ImageLoadProgress? latestProgress;
@@ -232,11 +233,13 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
             Interlocked.Exchange(ref latestProgress, null) is not { } update)
             return;
         // Reading and writing the archive is preparation. Only the phase of WSLc says that images are loading. The check only
-        // reads, so it does not say copied, and none of the texts says how large the file is.
+        // reads, so it does not say copied, and neither does the read of the finished copy, which is a step of its own with a
+        // count of its own. None of the texts says how large the file is.
         (Status, StatusPhase) = update.Phase switch
         {
             ImageLoadPhase.Loading => (strings.GetString("ImageLoadProgressLoading"), loadingPhase),
             ImageLoadPhase.Checking => (CheckingText(update.CopiedBytes), checkingPhase),
+            ImageLoadPhase.Verifying => (VerifyingText(update.CopiedBytes), verifyingPhase),
             _ => (CopyingText(update.CopiedBytes), copyingPhase)
         };
     }
@@ -259,6 +262,10 @@ public sealed partial class ImageLoadViewModel(IUiStrings strings, OutcomeBanner
     private string CopyingText(long copied) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressCopying"),
             BinarySizeFormatter.Format(copied, CultureInfo.CurrentCulture));
+
+    private string VerifyingText(long read) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ImageLoadProgressVerifying"),
+            BinarySizeFormatter.Format(read, CultureInfo.CurrentCulture));
 
     private static string HResultText(int hresult) =>
         "0x" + hresult.ToString("X8", CultureInfo.InvariantCulture);

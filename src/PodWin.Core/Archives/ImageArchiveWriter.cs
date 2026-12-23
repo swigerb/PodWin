@@ -26,9 +26,6 @@ internal sealed class OutputLayout
     public required long Length { get; init; }
     public required byte[] ManifestBytes { get; init; }
 
-    /// <summary>Writing and checking the file again are one progress: the file, and then its layers once more.</summary>
-    public long ProgressTotal => Length + Members.Where(member => member.Kind == OutputKind.Layer).Sum(member => member.Length);
-
     public static OutputLayout Create(ImageArchivePlan plan)
     {
         var members = new List<OutputMember>();
@@ -128,7 +125,7 @@ internal static class ImageArchiveWriter
         IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
     {
         output.SetLength(layout.Length);
-        var total = layout.ProgressTotal;
+        var total = layout.Length;
         long written = 0, reported = 0;
         void Advance(long bytes, bool force = false)
         {
@@ -203,12 +200,14 @@ internal static class ImageArchiveWriter
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
         output.Flush();
-        progress?.Report(new(layout.Length, total));
+        progress?.Report(new(total, total));
     }
 
     /// <summary>
     /// Reads the pinned private archive once more and compares it with what was written: headers, config, manifest, the hash
-    /// of every layer, and the end of the archive. Throws <see cref="InvalidDataException"/> at the first difference.
+    /// of every layer, and the end of the archive. Throws <see cref="InvalidDataException"/> at the first difference. The
+    /// progress it reports is a step of its own (<see cref="ArchiveCopyProgress.ReadingBack"/>), counted from nothing against
+    /// the length of the file, so that the bytes that it reads are never added to the bytes that were copied.
     /// </summary>
     public static void Verify(
         Stream archive, ImageArchivePlan plan, OutputLayout layout, IProgress<ArchiveCopyProgress>? progress,
@@ -216,12 +215,13 @@ internal static class ImageArchiveWriter
     {
         if (archive.Length != layout.Length)
             throw new InvalidDataException("The private archive has another size.");
-        var total = layout.ProgressTotal;
+        var total = layout.Length;
         var header = new byte[512];
         var buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
         try
         {
-            long done = 0, reported = 0;
+            long reported = 0;
+            progress?.Report(new(0, total, ReadingBack: true));
             foreach (var member in layout.Members)
             {
                 ReadExactly(archive, header);
@@ -239,11 +239,10 @@ internal static class ImageArchiveWriter
                             throw new InvalidDataException("The private archive ended early.");
                         hash.AppendData(buffer, 0, chunk);
                         remaining -= chunk;
-                        done += chunk;
-                        if (progress is not null && done - reported >= 1024 * 1024)
+                        if (progress is not null && archive.Position - reported >= 1024 * 1024)
                         {
-                            reported = done;
-                            progress.Report(new(Math.Min(layout.Length + done, total), total));
+                            reported = archive.Position;
+                            progress.Report(new(Math.Min(reported, total), total, ReadingBack: true));
                         }
                     }
                     if (Convert.ToHexStringLower(hash.GetHashAndReset()) != layer.DiffId)
@@ -268,7 +267,7 @@ internal static class ImageArchiveWriter
             ReadExactly(archive, buffer.AsSpan(0, 1024));
             if (buffer.AsSpan(0, 1024).ContainsAnyExcept((byte)0) || archive.ReadByte() != -1)
                 throw new InvalidDataException("The end of the private archive changed.");
-            progress?.Report(new(total, total));
+            progress?.Report(new(total, total, ReadingBack: true));
         }
         finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
