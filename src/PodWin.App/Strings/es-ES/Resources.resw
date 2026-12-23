@@ -2125,6 +2125,9 @@
   <data name="McpEarlierConfigurationsOn" xml:space="preserve">
     <value>MCP vuelve a estar activado con una conexión nueva. Una configuración que copió antes no funciona. Copie una nueva y reemplace la antigua en su cliente.</value>
   </data>
+  <data name="McpEarlierConfigurationsLaunch" xml:space="preserve">
+    <value>Una configuración que copió en una ejecución anterior ya no funciona. Copie una nueva y reemplace la antigua en su cliente.</value>
+  </data>
   <data name="AgentSandboxesCopyConfigFailed" xml:space="preserve">
     <value>El portapapeles no está disponible. No se copió nada.</value>
   </data>

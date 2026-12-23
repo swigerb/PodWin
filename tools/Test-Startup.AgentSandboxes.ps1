@@ -922,6 +922,46 @@ function Assert-AgentConnectionActions([bool] $Serving) {
     }
 }
 
+# Turning MCP on says that earlier configurations no longer work. The result line carries the sentence and is the one voice.
+# The notice repeats it on the connection card and is not a live region. Nothing is copied in these journeys,
+# so the sentence is the one for a configuration from an earlier launch.
+function Assert-EarlierConfigurationsNotice([bool] $Visible) {
+    $launch = Get-ResourceValue 'McpEarlierConfigurationsLaunch'
+    if (-not $Visible) {
+        # A closed notice has no size. An open notice that is scrolled out of view still has one.
+        $closed = Wait-ForUiOptional {
+            $element = By-Id 'AgentMcpEarlierConfigurations'
+            if (-not $element) { return $true }
+            $bounds = $element.Current.BoundingRectangle
+            if ($bounds.Width -le 0 -or $bounds.Height -le 0) { $true }
+        } 5000
+        if (-not $closed) {
+            [Console]::Error.WriteLine('AgentEarlierConfigurationsFailed; Step=NoticeClosed')
+            throw 'The notice about earlier configurations stayed after MCP was turned off.'
+        }
+        return
+    }
+    if (-not (Wait-ForUiOptional { By-Id 'AgentMcpEarlierConfigurations' } 5000)) {
+        [Console]::Error.WriteLine('AgentEarlierConfigurationsFailed; Step=NoticeShown')
+        throw 'Turning MCP on did not show the notice that earlier configurations no longer work.'
+    }
+    $notice = Wait-InViewport { By-Id 'AgentMcpEarlierConfigurations' } 'the notice about earlier configurations' -PreserveFocus
+    $expectedName = (Get-ResourceValue 'McpEarlierConfigurationsTitle') + ' ' + $launch
+    if ($notice.Current.Name -cne $expectedName) {
+        [Console]::Error.WriteLine("AgentEarlierConfigurationsFailed; Step=NoticeName; Name=$($notice.Current.Name)")
+        throw 'The notice did not give its title and its message as its accessible name.'
+    }
+    $expectedLine = (Get-ResourceValue 'AgentSandboxesPreferenceSaved') + ' ' + $launch
+    $line = Wait-ForUiOptional {
+        $element = By-Id 'AgentSandboxesLastAction'
+        if ($element -and $element.Current.Name -ceq $expectedLine) { $element }
+    } 5000
+    if (-not $line) {
+        [Console]::Error.WriteLine('AgentEarlierConfigurationsFailed; Step=ResultLine')
+        throw 'Turning MCP on did not say in the result line that a configuration from an earlier launch no longer works.'
+    }
+}
+
 function Assert-AgentSandboxMcpEnableJourney {
     $enableTrace = "$startupTrace,agent:mcp:enable"
     $disabledTrace = "$enableTrace,agent:mcp:disable"
@@ -1078,13 +1118,15 @@ function Assert-AgentSandboxMcpEnableJourney {
     }
     Assert-VisibleBounds $endpoint $window.Current.BoundingRectangle 'synthetic MCP client configuration'
     Assert-AgentConnectionActions $true
+    Assert-EarlierConfigurationsNotice $true
     $disable = Wait-ForUi { $element = By-Id 'AgentMcpDisable'; if ($element -and $element.Current.IsEnabled) { $element } } `
         'enabled Agent MCP Disable action'
     Assert-Calls 0 $enableTrace
-    Write-Host "PASS: Agent Sandboxes MCP enable confirmed in Dark for this launch, exposed the synthetic client configuration, and dispatched exactly agent:mcp:enable; $enableTrace"
+    Write-Host "PASS: Agent Sandboxes MCP enable confirmed in Dark for this launch, exposed the synthetic client configuration, said that earlier configurations no longer work, and dispatched exactly agent:mcp:enable; $enableTrace"
 
     Invoke-Button 'AgentMcpDisable'
     $null = & $selectDisabledPage 'Dark'
+    Assert-EarlierConfigurationsNotice $false
     Assert-Calls 0 $disabledTrace
-    Write-Host "PASS: Agent Sandboxes MCP listener disabled again with exact per-launch dispatch and no persisted live authority; $disabledTrace"
+    Write-Host "PASS: Agent Sandboxes MCP listener disabled again with exact per-launch dispatch, no notice, and no persisted live authority; $disabledTrace"
 }

@@ -210,8 +210,10 @@ card in place, and never dispatches Destroy.
 .PARAMETER AgentSandboxMcpEnable
 Uses a fresh Disabled Agent Sandboxes listener snapshot. Light declines the
 per-launch enable dialog without dispatch. Dark confirms it, requires the
-synthetic client configuration, and then disables the listener again. A fresh
-process always starts Disabled because this fake stores no consent across launches.
+synthetic client configuration, requires the result line and the notice to say
+that earlier configurations no longer work, and then disables the listener
+again, which closes the notice. A fresh process always starts Disabled because
+this fake stores no consent across launches.
 .PARAMETER AgentOperationConsent
 Dispatches synthetic Create, Execute, and Destroy requests through the shipped
 AgentSandboxConsent and WinUiSandboxConsent path. It cancels every request,
