@@ -201,7 +201,7 @@
     <value>PodWin は操作結果を確認できませんでした。セッションの状態は不明です。</value>
   </data>
   <data name="SessionLaunchOutcomeUnknownRecovery" xml:space="preserve">
-    <value>PodWin は、セッションが実行中か停止済みかを推測しません。セッションが保持されている場合は、[状態の確認] を選択して、確認に同意したうえで状態を取得し直してください。それ以外の場合は、PodWin を再起動して [再接続] を選び、保存されたセッションの状態を確認してからやり直してください。</value>
+    <value>PodWin は、セッションが実行中か停止済みかを推測しません。PodWin がセッションを保持している場合は、[状態の確認] を選択して、確認に同意したうえで状態を取得し直してください。それ以外の場合は、[再確認] を選択してください。この確認でセッションが見つからなかった場合にのみ、PodWin は [セッションの作成] を再び表示します。</value>
   </data>
   <data name="SessionLaunchVmUnavailable" xml:space="preserve">
     <value>WSLc はこのセッションの仮想マシンを利用できる状態にできませんでした。PodWin はセッションの状態を確認できませんでした。もう一度試す前に、Windows の仮想マシン プラットフォームが有効で、保留中の更新または再起動がないことを確認してください。</value>
@@ -1066,7 +1066,7 @@
     <value>PodWin はプライベート セッション用ストレージを確認できませんでした。セッションをもう一度確認してください。</value>
   </data>
   <data name="FirstRunSessionCreate" xml:space="preserve">
-    <value>名前とリソースを選択し、同意する内容を確認してください。</value>
+    <value>PodWin は、コンテナー用のプライベート セッションを作成して起動し、接続します。先に名前とサイズを選択します。</value>
   </data>
   <data name="FirstRunSessionChecking" xml:space="preserve">
     <value>保存された PodWin セッションがあるか確認しています...</value>
@@ -1075,7 +1075,7 @@
     <value>PodWin は、保存された PodWin セッションがあるか確認できませんでした。</value>
   </data>
   <data name="FirstRunSessionRetained" xml:space="preserve">
-    <value>保存された PodWin セッションを利用できます。</value>
+    <value>PodWin は前回のセッションを保持しています。もう一度開けます。</value>
   </data>
   <data name="FirstRunSessionEmptyPrivateRoot" xml:space="preserve">
     <value>空のプライベート セッション フォルダーがあるため、セットアップできません。セッションを作成する前に、このフォルダーを削除してください。</value>
@@ -1090,7 +1090,7 @@
     <value>操作の確認を待っています。</value>
   </data>
   <data name="FirstRunSessionStarted" xml:space="preserve">
-    <value>PodWin セッションが起動しました。続行するには状態を確認してください。</value>
+    <value>PodWin がセッションを保持しています。実行中であることを確認してから、接続してください。</value>
   </data>
   <data name="FirstRunSessionRunning" xml:space="preserve">
     <value>PodWin セッションは実行中です。コンテナーを管理するには接続してください。</value>
@@ -1125,14 +1125,122 @@
   <data name="FirstRunActionReconnect" xml:space="preserve">
     <value>再接続</value>
   </data>
-  <data name="FirstRunActionCheckState" xml:space="preserve">
-    <value>状態の確認</value>
-  </data>
   <data name="FirstRunActionConnect" xml:space="preserve">
     <value>接続</value>
   </data>
   <data name="FirstRunActionGuide" xml:space="preserve">
     <value>ガイドを読む</value>
+  </data>
+  <data name="FirstRunActionCheckAndConnect" xml:space="preserve">
+    <value>確認して接続</value>
+  </data>
+  <data name="FirstRunSessionStep1" xml:space="preserve">
+    <value>手順 1/3: PodWin セッションを起動しています。</value>
+  </data>
+  <data name="FirstRunSessionStep2" xml:space="preserve">
+    <value>手順 2/3: PodWin セッションが実行中であることを確認しています。</value>
+  </data>
+  <data name="FirstRunSessionStep3" xml:space="preserve">
+    <value>手順 3/3: コンテナー、イメージ、ボリュームを読み取っています。</value>
+  </data>
+  <data name="FirstRunSessionVerifyFailed" xml:space="preserve">
+    <value>手順 2/3 に失敗しました。PodWin はセッションが実行中であることを確認できませんでした。PodWin はセッションを保持します。</value>
+  </data>
+  <data name="FirstRunSessionReadFailed" xml:space="preserve">
+    <value>手順 3/3 に失敗しました。PodWin はセッションを読み取れませんでした。セッションは実行中で、PodWin が保持しています。</value>
+  </data>
+  <data name="FirstRunSessionResultUnknown" xml:space="preserve">
+    <value>セッションが作成されたかどうか、PodWin では判断できません。ほかの操作をする前に、もう一度確認してください。</value>
+  </data>
+  <data name="SessionNameInUse" xml:space="preserve">
+    <value>セッション {0} は、ほかのプログラムが開いているため、まだ実行中です。そのプログラムを閉じてから、もう一度接続してください。</value>
+  </data>
+  <data name="SessionLaunchCheckConnectTitle" xml:space="preserve">
+    <value>{0} (ID {1}) を確認して接続しますか？</value>
+  </data>
+  <data name="SessionLaunchCheckConnectExplanation" xml:space="preserve">
+    <value>PodWin は次の順に実行します。
+1. この PodWin セッションが実行中であることを確認します。VM が起動する場合があります。
+2. コンテナー、イメージ、ボリュームの一覧を読み取ります。
+この PC の CPU とメモリを使用します。既定のセッションと外部セッションは使用しません。いずれかの手順に失敗すると、PodWin は処理を中止して失敗を報告します。</value>
+  </data>
+  <data name="SessionLaunchCheckConnectConfirm" xml:space="preserve">
+    <value>確認して接続</value>
+  </data>
+  <data name="SessionSwitchActionText" xml:space="preserve">
+    <value>PodWin セッションに切り替える</value>
+  </data>
+  <data name="SessionSwitchActionName" xml:space="preserve">
+    <value>PodWin セッションに切り替える</value>
+  </data>
+  <data name="SessionSwitchButton.Content" xml:space="preserve">
+    <value>PodWin セッションに切り替える</value>
+  </data>
+  <data name="SessionSwitchButton.AutomationProperties.Name" xml:space="preserve">
+    <value>PodWin セッションに切り替える</value>
+  </data>
+  <data name="SessionSwitchOpenControlsText" xml:space="preserve">
+    <value>セッション コントロールを開く</value>
+  </data>
+  <data name="SessionSwitchOpenControlsName" xml:space="preserve">
+    <value>タイトル バーのセッション コントロールを開く</value>
+  </data>
+  <data name="SessionSwitchImagesBar" xml:space="preserve">
+    <value>この接続は読み取り専用です。プル、読み込み、実行には PodWin セッションが必要です。</value>
+  </data>
+  <data name="SessionSwitchTitle" xml:space="preserve">
+    <value>PodWin セッションに切り替えますか？</value>
+  </data>
+  <data name="SessionSwitchConfirm" xml:space="preserve">
+    <value>切り替える</value>
+  </data>
+  <data name="SessionSwitchLead" xml:space="preserve">
+    <value>PodWin は {0} との接続を閉じて、PodWin セッションに接続します。{0} は、コンテナーを含めてそのまま実行され続けます。PodWin が停止したり変更したりすることはありません。PodWin セッションが実行中になるまで、{0} に接続したままです。</value>
+  </data>
+  <data name="SessionSwitchCheckExplanation" xml:space="preserve">
+    <value>PodWin は PodWin セッションを保持していますが、実行中であることは確認されていません。PodWin は次の順に実行します。
+1. この PodWin セッションが実行中であることを確認します。VM が起動し、CPU とメモリを使用する場合があります。
+2. コンテナー、イメージ、ボリュームの一覧を読み取ります。
+いずれかの手順に失敗すると、PodWin は処理を中止します。接続はそのままです。</value>
+  </data>
+  <data name="SessionSwitchUseRunningExplanation" xml:space="preserve">
+    <value>PodWin セッションはすでに実行中です。PodWin はコンテナー、イメージ、ボリュームの一覧を読み取ります。CPU とメモリを少し使用します。</value>
+  </data>
+  <data name="SessionSwitchFieldConnection" xml:space="preserve">
+    <value>閉じる接続</value>
+  </data>
+  <data name="SessionSwitchFieldConnectionId" xml:space="preserve">
+    <value>接続 ID</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSession" xml:space="preserve">
+    <value>PodWin セッション</value>
+  </data>
+  <data name="SessionSwitchFieldPodWinSessionId" xml:space="preserve">
+    <value>PodWin セッション ID</value>
+  </data>
+  <data name="SessionSwitchFailedTitle" xml:space="preserve">
+    <value>PodWin セッションに切り替えられませんでした</value>
+  </data>
+  <data name="SessionSwitchFailedBeforeMessage" xml:space="preserve">
+    <value>{0} {1} には接続したままです。</value>
+  </data>
+  <data name="SessionSwitchClosedTitle" xml:space="preserve">
+    <value>{0} との接続を閉じました</value>
+  </data>
+  <data name="SessionSwitchClosedMessage" xml:space="preserve">
+    <value>PodWin は {0} との接続を閉じましたが、PodWin セッションに接続できませんでした。{0} は停止しておらず、実行され続けています。{1} [接続] を選択すると、PodWin セッションへの接続をもう一度試せます。</value>
+  </data>
+  <data name="SessionSwitchConnectAction.Content" xml:space="preserve">
+    <value>接続</value>
+  </data>
+  <data name="SessionSwitchConnectAction.AutomationProperties.Name" xml:space="preserve">
+    <value>PodWin セッションに接続</value>
+  </data>
+  <data name="SessionPickerPodWinItem" xml:space="preserve">
+    <value>PodWin セッション ({0})</value>
+  </data>
+  <data name="SessionFlyoutGuidanceExternalCheck" xml:space="preserve">
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は先にセッションがあるかどうかを確認する必要があります。接続を解除してから、[再確認] を選択してください。</value>
   </data>
   <data name="CommandPaletteDialog.Title" xml:space="preserve">
     <value>コマンド パレット</value>
@@ -1753,16 +1861,16 @@
     <value>{0}. {1}</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalCreate" xml:space="preserve">
-    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。接続を解除してから、[セッションの作成] を選択してください。</value>
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。切り替えると、PodWin が作成します。</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalReconnect" xml:space="preserve">
-    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。接続を解除してから、[再接続] を選択してください。</value>
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。切り替えると、PodWin がもう一度開きます。</value>
   </data>
   <data name="SessionFlyoutGuidanceExternalUnusable" xml:space="preserve">
-    <value>ネットワーク機能とイメージのプルには、PodWin が所有するセッションが必要です。PodWin は保持しているセッションを再利用できません。対処方法を表示するには、接続を解除してください。</value>
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin は保持しているセッションを再利用できません。対処方法を表示するには、接続を解除してください。</value>
   </data>
   <data name="SessionFlyoutGuidanceOwned" xml:space="preserve">
-    <value>ネットワーク機能を使用するには、[状態の確認] で PodWin のセッションが実行中であることを確認してください。イメージのプルには、そのセッションへの接続も必要です。一覧からセッションを選び、[セッションの切り替え] を選択してください。</value>
+    <value>プル、読み込み、実行、ネットワーク機能には PodWin セッションが必要です。PodWin セッションに切り替えてください。この接続はそのまま実行され続けます。</value>
   </data>
   <data name="ShellDisconnectButton.Content" xml:space="preserve">
     <value>接続解除</value>
@@ -4436,7 +4544,7 @@ ID: {1}
     <comment>Visible title of the unavailable image-pull warning.</comment>
   </data>
   <data name="ImagePullDialogUnavailable.Message" xml:space="preserve">
-    <value>プルには、PodWin が所有し、実行中であることを確認済みの環境が必要です。外部セッションに接続しても、そのセッションの所有権を得ることはありません。</value>
+    <value>プルには PodWin セッションが必要ですが、この接続は読み取り専用です。イメージをプルするには、PodWin セッションに切り替えてください。</value>
   </data>
   <data name="ImagePullDialogUnavailable.AutomationProperties.Name" xml:space="preserve">
     <value>プルは利用できません</value>
@@ -4460,7 +4568,7 @@ ID: {1}
     <value>イメージのプル中</value>
   </data>
   <data name="ImagePullUnavailable" xml:space="preserve">
-    <value>プルには、PodWin が所有し、実行中であることを確認済みのセッションが必要です。ユーザーの同意を得て [状態の確認] を実行し、セッションが実行中であることを確認するまで、プルは無効です。外部セッションに接続しても、そのセッションの所有権は得られません。プルによってセッションが作成または起動されることはありません。</value>
+    <value>プルには、接続済みで実行中の PodWin セッションが必要です。プルによってセッションが作成または起動されることはありません。接続するには [PodWin セッションに切り替える] を使用してください。</value>
   </data>
   <data name="ImagePullOptionsNote" xml:space="preserve">
     <value>プルには、確認済みの PodWin 所有セッションが必要です。</value>
@@ -5104,10 +5212,10 @@ ID: {1}
     <value>ネットワークの読み取りには、実行中の所有セッションが必要です。</value>
   </data>
   <data name="NetworksEmptyTitleExternalSession" xml:space="preserve">
-    <value>所有セッションが必要です</value>
+    <value>PodWin セッションが必要です</value>
   </data>
   <data name="NetworksEmptySubtitleExternalSession" xml:space="preserve">
-    <value>ネットワークの読み取りには、実行中の PodWin 所有セッションが必要です。セッション コントロールで接続を解除し、PodWin セッションを作成するか再接続して、状態を確認してください。</value>
+    <value>ネットワークの読み取りには PodWin セッションが必要です。PodWin セッションに切り替えても、この接続はそのまま実行され続けます。</value>
   </data>
   <data name="NetworksEmptyTitleNotRead" xml:space="preserve">
     <value>ネットワークはまだ読み取られていません</value>
@@ -5173,10 +5281,7 @@ ID: {1}
   <data name="ImagesPullOpenIdleLabel" xml:space="preserve"><value>イメージをプル…</value></data>
   <data name="ImagesPullOpenPullingLabel" xml:space="preserve"><value>プルしています…</value></data>
   <data name="ImagesPullOpenAvailableTooltip" xml:space="preserve">
-    <value>イメージを PodWin 所有セッションにプルする</value>
-  </data>
-  <data name="ImagesPullOpenUnavailableTooltip" xml:space="preserve">
-    <value>実行中の PodWin 所有セッションが必要です</value>
+    <value>イメージを PodWin セッションにプルする</value>
   </data>
   <data name="AgentSandboxesMcpBadgeOn" xml:space="preserve">
     <value>MCP オン</value>
@@ -5195,15 +5300,6 @@ ID: {1}
   </data>
   <data name="NetworksOpenSessionControlsActionText" xml:space="preserve">
     <value>セッション コントロールを開く</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.Content" xml:space="preserve">
-    <value>セッション コントロールを開く</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.AutomationProperties.Name" xml:space="preserve">
-    <value>タイトル バーのセッション コントロールを開く</value>
-  </data>
-  <data name="ImagePullOpenSessionControls.ToolTipService.ToolTip" xml:space="preserve">
-    <value>タイトル バーのセッション コントロールを開く</value>
   </data>
   <data name="CommandPaletteShortcutComma" xml:space="preserve">
     <value>Ctrl+,</value>

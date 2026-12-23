@@ -66,14 +66,15 @@ public sealed class ImageLoadUiContractTests
     [Fact]
     public void LoadOpenTooltipUsesLocalizedPlainKeysInEveryShippedLocale()
     {
+        // The bar on the Images page explains why Load is unavailable, so only the available state has a tooltip.
         var source = Read("src", "PodWin.App", "ImageRowText.cs");
-        Assert.Contains("ownerRunning ? \"ImagesLoadOpenAvailableTooltip\" : \"EnvironmentCapabilityReasonOwner\"",
+        Assert.Contains("ownerRunning ? Strings.GetString(\"ImagesLoadOpenAvailableTooltip\") : null",
             source, StringComparison.Ordinal);
         foreach (var locale in locales)
         {
             var strings = Strings(locale);
             Assert.False(string.IsNullOrWhiteSpace(strings["ImagesLoadOpenAvailableTooltip"]));
-            Assert.False(string.IsNullOrWhiteSpace(strings["EnvironmentCapabilityReasonOwner"]));
+            Assert.False(string.IsNullOrWhiteSpace(strings["SessionSwitchImagesBar"]));
         }
     }
 

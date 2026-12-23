@@ -153,6 +153,11 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private string? repairableStoragePath;
     private bool consolidatedConnectAuthorized;
     private bool canUseRuntime = true;
+    private SessionSetupStep setupStep;
+    private SessionSetupFailedStep failedStep;
+    private SessionSetupHold setupHold;
+    private string? setupHoldName;
+    private long setupHoldCheck;
     private IReadOnlyList<RuntimeSession> discoveredSessions = [];
     private IReadOnlyList<RuntimeSession> externalSessions = [];
     private SessionDiscoveryState sessionDiscoveryState = SessionDiscoveryState.NotStarted;
@@ -183,6 +188,21 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     }
 
     public RuntimeSession? Target => actions.Target;
+
+    /// <summary>The step of the confirmed action that is working now. Step 3 runs after the flow itself is idle.</summary>
+    public SessionSetupStep SetupStep => setupStep;
+
+    /// <summary>The step that failed while PodWin keeps the session.</summary>
+    public SessionSetupFailedStep FailedStep => failedStep;
+
+    /// <summary>
+    /// An unknown result or a taken name keeps Create session and Reconnect away until
+    /// <see cref="CompleteSetupHoldCheck"/> proves that nothing is left behind.
+    /// </summary>
+    public SessionSetupHold SetupHold => setupHold;
+
+    /// <summary>The name that the held attempt asked for.</summary>
+    public string? SetupHoldName => setupHoldName;
     public IReadOnlyList<RuntimeSession> ExternalSessions => externalSessions;
     public bool HasExternalSessions => ExternalSessions.Count > 0;
     public bool CanUseRuntime => canUseRuntime;
@@ -358,7 +378,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
     public Task<SessionLaunchFlowState> ObserveAsync(
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
-        RunConfirmedAsync(SessionLaunchAction.Observe, confirm, cancellationToken);
+        RunConfirmedAsync(
+            SessionLaunchAction.Observe, confirm, cancellationToken, TakeConsolidatedConnectAuthorization());
 
     public Task<SessionLaunchFlowState> TerminateAsync(
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken) =>
@@ -375,6 +396,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (!TryBegin())
             return SetFlowState(SessionLaunchFlowState.Busy);
 
+        var continuesToReading = false;
         try
         {
             if (cancellationToken.IsCancellationRequested)
@@ -389,6 +411,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             sessionVmUnavailable = false;
             launchFailureCause = WslcSdkFailure.None;
             NotifyState();
+            BeginSetupAttempt();
             SetFlowState(SessionLaunchFlowState.Launching);
             var outcome = reconnect
                 ? await actions.ReconnectAsync(request, request, cancellationToken)
@@ -403,6 +426,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 launchFailureCause = outcome.SdkFailure;
                 state = SessionState.Unknown;
                 stateUncertain = true;
+                // PodWin can't tell whether a session was created. Nothing offers Create until a check proves it.
+                SetHold(SessionSetupHold.ResultUnknown, request.Name);
                 return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
             }
 
@@ -421,10 +446,12 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                     state = SessionState.Unknown;
                     stateUncertain = true;
                     NotifyState();
+                    SetHold(SessionSetupHold.ResultUnknown, request.Name);
                     return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
                 }
                 stateUncertain = true;
                 NotifyState();
+                SetStep(SessionSetupStep.Checking);
                 SetFlowState(SessionLaunchFlowState.Observing);
                 SessionState observed;
                 try
@@ -443,6 +470,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                     state = SessionState.Unknown;
                     stateUncertain = true;
                     NotifyState();
+                    SetFailedStep(SessionSetupFailedStep.Check);
                     return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
                 }
                 if (Target != target || actions.State == SessionState.Stopped && observed != SessionState.Stopped)
@@ -450,17 +478,24 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                     state = SessionState.Unknown;
                     stateUncertain = true;
                     NotifyState();
+                    SetFailedStep(SessionSetupFailedStep.Check);
                     return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
                 }
                 state = observed;
                 stateUncertain = observed == SessionState.Unknown;
                 NotifyState();
-                return SetFlowState(observed switch
+                if (observed == SessionState.Running)
                 {
-                    SessionState.Running => SessionLaunchFlowState.ReadyForObservation,
-                    SessionState.Stopped => SessionLaunchFlowState.Stopped,
-                    _ => SessionLaunchFlowState.OutcomeUnknown
-                });
+                    // Step 3 follows at once, so the card never shows a Connect button in between.
+                    continuesToReading = true;
+                    SetStep(SessionSetupStep.Reading);
+                    return SetFlowState(SessionLaunchFlowState.ReadyForObservation);
+                }
+                if (observed == SessionState.Unknown)
+                    SetFailedStep(SessionSetupFailedStep.Check);
+                return SetFlowState(observed == SessionState.Stopped
+                    ? SessionLaunchFlowState.Stopped
+                    : SessionLaunchFlowState.OutcomeUnknown);
             }
 
             state = SessionState.Unknown;
@@ -484,6 +519,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 if (outcome.FailureKind == SessionLaunchFailureKind.CapabilityUnavailable)
                     diagnostics?.Record(DiagnosticEvent.SessionCreateRefused);
             }
+            else if (outcome.FailureKind == SessionLaunchFailureKind.Failed &&
+                outcome.SdkFailure == WslcSdkFailure.SessionNameInUse)
+            {
+                // A known result: WSLc refused the name and created nothing. Only a check lifts the hold.
+                storageFailureMessage = NameInUseText(request.Name);
+                repairableStoragePath = null;
+                SetHold(SessionSetupHold.NameInUse, request.Name);
+            }
             else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
             {
                 storageFailureMessage = WslcSdkFailureText.MessageKey(outcome.SdkFailure) is { } cause
@@ -498,13 +541,19 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         {
             return SetFlowState(SessionLaunchFlowState.Canceled);
         }
-        finally { End(); }
+        finally
+        {
+            if (!continuesToReading)
+                SetStep(SessionSetupStep.None);
+            End();
+        }
     }
 
     private async Task<SessionLaunchFlowState> RunConfirmedAsync(
         SessionLaunchAction action,
         Func<SessionLaunchConfirmation, CancellationToken, Task<bool>> confirm,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool consolidated = false)
     {
         ArgumentNullException.ThrowIfNull(confirm);
         var target = Target;
@@ -513,13 +562,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (!TryBegin())
             return SetFlowState(SessionLaunchFlowState.Busy);
 
+        var continuesToReading = false;
         try
         {
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
             SetFlowState(SessionLaunchFlowState.AwaitingConsent);
             bool accepted;
-            try { accepted = await ConfirmAsync(confirm, CreateConfirmation(action, target), cancellationToken); }
+            try { accepted = await ConfirmAsync(confirm, CreateConfirmation(action, target, consolidated), cancellationToken); }
             catch (OperationCanceledException) { return SetFlowState(SessionLaunchFlowState.Canceled); }
             if (!accepted)
                 return SetFlowState(SessionLaunchFlowState.ConsentDeclined);
@@ -537,6 +587,8 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
             stateUncertain = true;
             NotifyState();
+            if (action == SessionLaunchAction.Observe)
+                BeginSetupAttempt(SessionSetupStep.Checking);
             SetFlowState(action == SessionLaunchAction.Observe
                 ? SessionLaunchFlowState.Observing : SessionLaunchFlowState.Terminating);
             var result = action == SessionLaunchAction.Observe
@@ -550,6 +602,14 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                     : result == SessionState.Stopped ? SessionState.Stopped : SessionState.Unknown;
             stateUncertain = false;
             NotifyState();
+            if (action == SessionLaunchAction.Observe && state == SessionState.Running && consolidated)
+            {
+                // Step 3 follows at once, so the card never shows a Connect button in between.
+                continuesToReading = true;
+                SetStep(SessionSetupStep.Reading);
+            }
+            else if (action == SessionLaunchAction.Observe && state == SessionState.Unknown)
+                SetFailedStep(SessionSetupFailedStep.Check);
             return SetFlowState(state switch
             {
                 SessionState.Running => SessionLaunchFlowState.Running,
@@ -572,10 +632,21 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             state = SessionState.Unknown;
             stateUncertain = true;
             NotifyState();
+            if (action == SessionLaunchAction.Observe)
+                SetFailedStep(SessionSetupFailedStep.Check);
             return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
         }
-        finally { End(); }
+        finally
+        {
+            if (!continuesToReading)
+                SetStep(SessionSetupStep.None);
+            End();
+        }
     }
+
+    /// <summary>The one review for Switch to PodWin session, in the channel's own words for the facts it keeps.</summary>
+    public ConsentContent SwitchReview(SessionSwitchReview review) =>
+        SessionConsentText.SwitchToPodWinSession(strings, channelCapabilities.Channel, review);
 
     private SessionLaunchConfirmation CreateConfirmation(SessionCreationRequest request, bool reconnect) =>
         reconnect
@@ -583,9 +654,11 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             : new(SessionLaunchAction.Create,
                 SessionConsentText.Create(strings, request, channelCapabilities.Channel), request, null);
 
-    private SessionLaunchConfirmation CreateConfirmation(SessionLaunchAction action, RuntimeSession target) =>
+    private SessionLaunchConfirmation CreateConfirmation(
+        SessionLaunchAction action, RuntimeSession target, bool consolidated) =>
         new(action, action switch
         {
+            SessionLaunchAction.Observe when consolidated => SessionConsentText.CheckAndConnect(strings, target),
             SessionLaunchAction.Observe => SessionConsentText.Observe(strings, target),
             SessionLaunchAction.Terminate => SessionConsentText.Terminate(strings, target),
             _ => throw new ArgumentOutOfRangeException(nameof(action))
@@ -661,6 +734,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         sessionVmUnavailable = true;
         diagnostics?.Record(DiagnosticEvent.SessionVmUnavailable);
         NotifyState();
+        SetFailedStep(SessionSetupFailedStep.Check);
         return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
     }
 
@@ -679,6 +753,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 storageFailureMessage = null;
                 repairableStoragePath = null;
                 unresolvedFlow = null;
+                SetHold(SessionSetupHold.None, null);
                 break;
         }
 
@@ -720,6 +795,99 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         if (Target != target || State != SessionState.Running)
             throw new IOException(strings.GetString("OwnedSessionUnavailable"));
         SetFlowState(SessionLaunchFlowState.Running);
+        EndReadingLists(failed: false);
+    }
+
+    /// <summary>Step 3 of 3 begins: PodWin reads the lists of the session it just proved to run.</summary>
+    public void BeginReadingLists()
+    {
+        SetFailedStep(SessionSetupFailedStep.None);
+        SetStep(SessionSetupStep.Reading);
+    }
+
+    /// <summary>Step 3 ends. A failed read keeps the running session and offers <b>Connect</b>.</summary>
+    public void EndReadingLists(bool failed)
+    {
+        SetStep(SessionSetupStep.None);
+        SetFailedStep(failed ? SessionSetupFailedStep.Read : SessionSetupFailedStep.None);
+    }
+
+    /// <summary>
+    /// Starts the check that can lift an unknown result or a taken name. A check counts only when it started after the
+    /// result and is still the latest one when it finishes.
+    /// </summary>
+    public long BeginSetupHoldCheck() => ++setupHoldCheck;
+
+    /// <summary>
+    /// Finishes the check. Pass null for what the check couldn't read. The hold lifts only when the folder check found
+    /// no problem and no registered session has the requested name. A registered session with that name is a taken
+    /// name. Nothing here starts a VM.
+    /// </summary>
+    public SetupHoldCheckOutcome CompleteSetupHoldCheck(
+        long check, RetainedSessionProbeResult? keptSession, IReadOnlyCollection<string>? registeredNames)
+    {
+        if (setupHold == SessionSetupHold.None || check != setupHoldCheck)
+            return SetupHoldCheckOutcome.NotCurrent;
+        if (keptSession is null or RetainedSessionProbeResult.Unknown || registeredNames is null)
+            return SetupHoldCheckOutcome.Inconclusive;
+        var name = setupHoldName ?? string.Empty;
+        if (registeredNames.Any(registered => string.Equals(registered, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            storageFailureMessage = NameInUseText(name);
+            unresolvedFlow = SessionLaunchFlowState.Failed;
+            SetHold(SessionSetupHold.NameInUse, name);
+            SetFlowState(SessionLaunchFlowState.Failed);
+            return SetupHoldCheckOutcome.NameInUse;
+        }
+
+        // Nothing is registered under the name. What the folder check found decides the next offer.
+        state = SessionState.Unknown;
+        stateUncertain = false;
+        storageFailureMessage = null;
+        launchFailureCause = WslcSdkFailure.None;
+        unresolvedFlow = null;
+        SetHold(SessionSetupHold.None, null);
+        SetFlowState(SessionLaunchFlowState.Ready);
+        NotifyState();
+        return SetupHoldCheckOutcome.Cleared;
+    }
+
+    private string NameInUseText(string name) => string.Format(
+        CultureInfo.CurrentCulture, strings.GetString(WslcSdkFailureText.SessionNameInUseKey), name);
+
+    private void BeginSetupAttempt(SessionSetupStep step = SessionSetupStep.Starting)
+    {
+        SetFailedStep(SessionSetupFailedStep.None);
+        SetStep(step);
+    }
+
+    private void SetStep(SessionSetupStep value)
+    {
+        if (setupStep == value)
+            return;
+        setupStep = value;
+        OnPropertyChanged(nameof(SetupStep));
+    }
+
+    private void SetFailedStep(SessionSetupFailedStep value)
+    {
+        if (failedStep == value)
+            return;
+        failedStep = value;
+        OnPropertyChanged(nameof(FailedStep));
+    }
+
+    private void SetHold(SessionSetupHold value, string? name)
+    {
+        if (setupHold == value && string.Equals(setupHoldName, name, StringComparison.Ordinal))
+            return;
+        // A check that started before the result says nothing about it, so every new hold supersedes earlier checks.
+        if (value != SessionSetupHold.None)
+            setupHoldCheck++;
+        setupHold = value;
+        setupHoldName = value == SessionSetupHold.None ? null : name;
+        OnPropertyChanged(nameof(SetupHold));
+        OnPropertyChanged(nameof(SetupHoldName));
     }
 
     private void End()

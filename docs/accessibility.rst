@@ -77,6 +77,14 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+**Switch to PodWin session** has the same label and accessible name in the
+flyout, on Networks, on Images, and in the Pull dialog. It opens one
+default-Cancel review (``SessionSwitchReviewDialog``) that names the connection
+that closes and the PodWin session. The **Set up PodWin** card announces each of
+its three steps once, when the step completes, and a failure once, through a
+polite live region. The card keeps a gutter beside its scroll bar so that the
+bar never covers the step's button.
+
 Contributor review checklist
 ----------------------------
 

@@ -23,6 +23,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     private readonly ImagesControlsCapState imagesControlsCap = new();
     private readonly InventoryRows rows;
     public ImagesViewModel ViewModel { get; private set; } = null!;
+    public SessionSwitchViewModel SessionSwitch { get; private set; } = null!;
     public bool ShowsImagePull { get; private set; }
     public bool ShowsImageLoad { get; private set; }
     public static bool Both(bool first, bool second) => first && second;
@@ -68,6 +69,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         ShowsImagePull = pages.ChannelCapabilities.ShowsImagePull;
         ShowsImageLoad = pages.ChannelCapabilities.ShowsImageLoad;
         ViewModel = pages.Main.Images;
+        SessionSwitch = pages.SessionSwitch;
         ViewModel.PropertyChanged += Images_PropertyChanged;
         ViewModel.Pull.PropertyChanged += Pull_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
@@ -131,6 +133,19 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
     }
 
     private void EmptyStateConnect_Click(object sender, RoutedEventArgs e) => pages.ConnectOrOpenSession();
+
+    private void SessionSwitch_Click(object sender, RoutedEventArgs e) => RequestSessionSwitchAction();
+
+    // One label and one command for the bar and the Pull dialog: the switch when it is offered, otherwise the
+    // session controls, which already carry the text and action for that case.
+    private void RequestSessionSwitchAction()
+    {
+        pullFocus.Cancel();
+        if (SessionSwitch.Action == SessionSwitchAction.Switch)
+            pages.SwitchToPodWinSession();
+        else
+            pages.OpenSessionControls();
+    }
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await ExecuteAsync();
 
     private async void Outcome_RefreshRequested(object? sender, EventArgs e)
@@ -596,7 +611,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         try
         {
             var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
-                () => dialog = new ImagePullDialog(ViewModel.Pull) { RequestedTheme = ActualTheme },
+                () => dialog = new ImagePullDialog(ViewModel.Pull, SessionSwitch) { RequestedTheme = ActualTheme },
                 prepare: null, lifetime);
             if (shown && dialog is { Accepted: true })
             {
@@ -615,8 +630,7 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         }
         if (dialog is { OpenSessionControlsRequested: true })
         {
-            pullFocus.Cancel();
-            pages.OpenSessionControls();
+            RequestSessionSwitchAction();
             return;
         }
         // Dismissed, declined, finished or failed: the launcher is where the user started, but it

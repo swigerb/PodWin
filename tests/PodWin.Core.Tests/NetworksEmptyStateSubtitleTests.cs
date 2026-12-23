@@ -17,7 +17,7 @@ public sealed class NetworksEmptyStateSubtitleTests
 
         Assert.Equal(NetworkInventoryState.ExternalSession, model.State);
         Assert.Equal(
-            "Network reads need a running PodWin-owned session. In session controls, disconnect, then create or reconnect the PodWin session and check its state.",
+            "Network reads need the PodWin session. This connection keeps running when you switch to it.",
             model.EmptyStateSubtitle);
         Assert.DoesNotContain("cannot inspect", model.EmptyStateSubtitle,
             StringComparison.OrdinalIgnoreCase);

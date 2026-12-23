@@ -90,6 +90,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         EmptyStateActionKind.Connect => "NetworksConnectSession",
         EmptyStateActionKind.OpenSessionControls => "NetworksOpenSessionControls",
+        EmptyStateActionKind.SwitchToPodWinSession => "NetworksSwitchToPodWinSession",
         EmptyStateActionKind.Read => "NetworksEmptyStateRead",
         EmptyStateActionKind.ClearFilters => "NetworksClearFilters",
         EmptyStateActionKind.Unavailable or EmptyStateActionKind.None => "",
@@ -105,6 +106,9 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
                 break;
             case EmptyStateActionKind.OpenSessionControls:
                 OpenSessionControls_Click(sender, e);
+                break;
+            case EmptyStateActionKind.SwitchToPodWinSession:
+                pages.SwitchToPodWinSession();
                 break;
             case EmptyStateActionKind.Read:
                 Read_Click(sender, e);

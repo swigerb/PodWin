@@ -79,7 +79,13 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         }
         catch (SessionOwnerException exception)
         {
-            return Failure(SessionLaunchFailureKind.OutcomeUnknown, WslcSdkFailures.Classify(exception));
+            // A refused name is a known result: WSLc created nothing. Any other failed call leaves the outcome unknown.
+            var cause = WslcSdkFailures.Classify(exception);
+            return Failure(
+                cause == WslcSdkFailure.SessionNameInUse
+                    ? SessionLaunchFailureKind.Failed
+                    : SessionLaunchFailureKind.OutcomeUnknown,
+                cause);
         }
         catch (OperationCanceledException)
         {

@@ -277,12 +277,34 @@ public sealed class NetworksViewModelTests
         model.UpdateAvailability();
 
         Assert.Equal(NetworkInventoryState.ExternalSession, model.State);
-        Assert.Equal("Owned session required", model.EmptyStateTitle);
+        Assert.Equal("PodWin session required", model.EmptyStateTitle);
         Assert.False(model.IsConnectActionVisible);
         Assert.Equal(EmptyStateActionKind.OpenSessionControls, model.EmptyStateAction);
         Assert.Equal("Open session controls", model.EmptyStateActionText);
         Assert.True(model.IsEmptyStateActionVisible);
         Assert.False(model.CanRead);
+    }
+
+    [Fact]
+    public void ExternalSessionOffersTheSwitchOnlyWhileTheShellOffersIt()
+    {
+        var model = new NetworksViewModel(LocalizationTests.English, new Reader { Target = null }, () => true);
+        model.UpdateAvailability();
+        var changes = new List<string?>();
+        model.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        model.IsSwitchOffered = true;
+
+        Assert.Equal(EmptyStateActionKind.SwitchToPodWinSession, model.EmptyStateAction);
+        Assert.Equal("Switch to PodWin session", model.EmptyStateActionText);
+        Assert.True(model.IsEmptyStateActionVisible);
+        Assert.Contains(nameof(NetworksViewModel.EmptyStateAction), changes);
+        Assert.DoesNotContain("disconnect", model.EmptyStateSubtitle, StringComparison.OrdinalIgnoreCase);
+
+        model.IsSwitchOffered = false;
+
+        Assert.Equal(EmptyStateActionKind.OpenSessionControls, model.EmptyStateAction);
+        Assert.Equal("Open session controls", model.EmptyStateActionText);
     }
 
     [Fact]

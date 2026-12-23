@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private long rootFlowDirectionChangedToken;
     private readonly NavigationViewModel navigation;
     private readonly FirstRunSetupViewModel firstRun;
+    private readonly SessionSwitchViewModel sessionSwitch;
     private readonly ConnectionService connection;
     private readonly SessionLaunchFlowViewModel sessionFlow;
     private readonly IPrivateStorageRepairer storageRepairer;
@@ -62,6 +63,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private double navigationPaneBaseWidth;
     private double navigationPaneMaximumWidth;
     private FrameworkElement? shownFirstRunStep;
+    private string announcedSessionStep = string.Empty;
     private Microsoft.UI.Dispatching.DispatcherQueueTimer titleBarActivationRefresh = null!;
     private readonly AppServiceLifetime serviceLifetime;
     private readonly OwnedSessionService ownedSession;
@@ -137,6 +139,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         this.serviceLifetime = serviceLifetime;
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
+        sessionSwitch = new(strings);
         connectionDialogs.Attach(this);
         pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
             InspectContainerAsync);
@@ -145,6 +148,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AgentSandboxes = agentSandboxes,
             ConnectOrOpenSession = ConnectOrOpenSession,
             OpenSessionControls = () => sessionFlyout.Open(),
+            SwitchToPodWinSession = SwitchToPodWinSession,
+            SessionSwitch = sessionSwitch,
             ShowContainer = ShowContainer,
             CreatePortLinks = createPortLinks,
             ChannelCapabilities = channelCapabilities,
@@ -273,6 +278,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SessionCapabilityText,
                 SessionFlyoutGuidancePanel,
                 SessionFlyoutGuidance,
+                SwitchToPodWinSessionButton,
                 RetainedSessionStatusText,
                 OwnedSessionStatusText,
                 OwnedSessionStatusPanel,
@@ -299,6 +305,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 DisconnectSession,
                 () => ShowOperationFailureNotice(new InvalidOperationException()),
                 ClearConnection,
+                CloseConnectionForSwitch,
+                ReportSwitchResult,
                 () => SetNotice(InfoBarSeverity.Informational, strings.GetString("ShellNotConnectedTitle"),
                     strings.GetString("ShellNotConnectedMessage")),
                 DiscoverAsync,
@@ -820,6 +828,71 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         UpdateControls();
     }
 
+    // Every entry point of Switch to PodWin session calls this. The presenter owns the command and its review.
+    private async void SwitchToPodWinSession()
+    {
+        if (closing)
+            return;
+        try
+        {
+            await sessionFlyout.SwitchToPodWinSessionAsync();
+        }
+        catch (OperationCanceledException) when (closing)
+        {
+        }
+    }
+
+    // The switch closes the old connection only after the PodWin session is proven to run. This clears PodWin's own
+    // connection state and nothing else: the connection's session keeps running, and nothing is stopped or changed.
+    private void CloseConnectionForSwitch()
+    {
+        ClearConnection();
+        viewModel.Networks.UpdateAvailability();
+        ApplySessionStatus();
+    }
+
+    // Cancel and a switch that was no longer offered say nothing: nothing was dispatched and nothing changed. A
+    // success already has its own connected notice. A failure says what closed, what didn't, and what to do next.
+    private void ReportSwitchResult(SessionSwitchResult result)
+    {
+        switch (result.Outcome)
+        {
+            case SessionSwitchOutcome.FailedBeforeClose:
+                SetNotice(InfoBarSeverity.Warning,
+                    strings.GetString("SessionSwitchFailedTitle"),
+                    string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        strings.GetString("SessionSwitchFailedBeforeMessage"),
+                        SwitchFailureDetail(result.Failure),
+                        result.Connection!.Name));
+                break;
+            case SessionSwitchOutcome.FailedAfterClose:
+                SetNotice(InfoBarSeverity.Warning,
+                    string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        strings.GetString("SessionSwitchClosedTitle"),
+                        result.Connection!.Name),
+                    string.Format(
+                        System.Globalization.CultureInfo.CurrentCulture,
+                        strings.GetString("SessionSwitchClosedMessage"),
+                        result.Connection.Name, SwitchFailureDetail(result.Failure)));
+                // One action that connects again. It reads the lists of the PodWin session, which is proven to run.
+                NoticeConnectPodWinSessionButton.Visibility = Visibility.Visible;
+                break;
+        }
+        UpdateControls();
+    }
+
+    private string SwitchFailureDetail(Exception? failure) => failure switch
+    {
+        SessionSwitchPrepareException prepare => prepare.Detail,
+        null => strings.GetString("OwnedSessionUnavailable"),
+        _ => OperationErrorBoundary.OperationFailureNotice(failure, strings).Message
+    };
+
+    private async void NoticeConnectPodWinSession_Click(object sender, RoutedEventArgs e) =>
+        await ConnectSessionAsync();
+
     // Shell entry point for every explicit inventory Connect, including an Environment row. Nothing calls it on
     // navigation, discovery, picker change, or flyout open.
     private async Task ConnectSessionAsync()
@@ -831,12 +904,12 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
         }
         // An explicit picker selection always wins, so an external target is never swapped for the owner.
-        if (client is not null && SessionPicker.SelectedItem is null && RunningOwnerTarget() is { } owner)
+        if (client is not null && sessionFlyout.SelectedSession is null && RunningOwnerTarget() is { } owner)
         {
             await RunConnectAsync(owner);
             return;
         }
-        if (SessionPicker.SelectedItem is not RuntimeSession selected || client is null)
+        if (sessionFlyout.SelectedSession is not { } selected || client is null)
         {
             ShowOperationFailureNotice(new InvalidOperationException());
             return;
@@ -865,6 +938,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         connectedSession = selected;
         ApplyInventory(snapshot);
         viewModel.Networks.UpdateAvailability();
+        // Whatever connected, the picker shows it, so the flyout never pairs a connection with an empty picker.
+        sessionFlyout.SelectConnectedSession(selected);
     }
 
     private async Task ConnectOwnedAfterConsentAsync(
@@ -895,11 +970,11 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
 
     private bool HasConnectTarget =>
         sessionFlow.SessionDiscoveryState == SessionDiscoveryState.Succeeded &&
-        (SessionPicker.SelectedItem is RuntimeSession || (SessionPicker.SelectedItem is null && RunningOwnerTarget() is not null));
+        (sessionFlyout.SelectedSession is not null || RunningOwnerTarget() is not null);
 
     private bool HasPendingSessionSwitch =>
         connectedSession is not null &&
-        SessionPicker.SelectedItem is RuntimeSession selected &&
+        sessionFlyout.SelectedSession is { } selected &&
         selected != connectedSession;
 
     async Task<bool> IConnectionDialogs.ConfirmConnectionAsync(RuntimeSession selected, CancellationToken cancellationToken)
@@ -1751,8 +1826,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             case FirstRunSetupAction.Reconnect:
                 await sessionFlyout.ReconnectOwnedSessionAsync();
                 break;
-            case FirstRunSetupAction.CheckState:
-                await sessionFlyout.ObserveOwnedSessionAsync();
+            case FirstRunSetupAction.CheckAndConnect:
+                await sessionFlyout.CheckAndConnectOwnedSessionAsync();
                 break;
             case FirstRunSetupAction.Connect:
                 await ConnectSessionAsync();
@@ -1761,7 +1836,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 await OpenUserGuideAsync();
                 break;
             case FirstRunSetupAction.CheckAgain:
-                await sessionFlyout.RefreshRetainedSessionAsync(lifetime.Token);
+                await sessionFlyout.CheckAgainAsync();
                 break;
         }
     }
@@ -1863,6 +1938,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         DiscoverButton.IsEnabled = canUseRuntime;
         PrerequisiteCheckAgain.IsEnabled = DiscoverButton.IsEnabled;
         DisconnectButton.IsEnabled = canUseRuntime && connectedSession is not null;
+        SwitchToPodWinSessionButton.IsEnabled = canUseRuntime;
         ConnectButton.IsEnabled = canUseRuntime && viewModel.Environment?.MeetsBaseline == true && HasConnectTarget;
         SwitchSessionButton.IsEnabled = canUseRuntime &&
             viewModel.Environment?.MeetsBaseline == true && HasPendingSessionSwitch;
@@ -1937,7 +2013,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             connectedSession?.Name,
             connectedSession is not null && owner == connectedSession,
             viewModel.Containers.InventoryState,
-            (SessionPicker.SelectedItem as RuntimeSession)?.Name,
+            sessionFlyout.SelectedSession?.Name,
             owner is not null,
             sessionFlow.State,
             flow switch
@@ -1957,9 +2033,13 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             sessionFlyout.RetainedSessionState,
             HasPendingSessionSwitch,
             sessionFlyout.IsRetainedSessionProbeInFlight,
-            sessionFlyout.RetainedSessionProbeExhausted);
+            sessionFlyout.RetainedSessionProbeExhausted,
+            sessionFlow.SetupHold);
         sessionStatus.Update(input);
         sessionFlyout.ApplyState(input);
+        // The pages that need the PodWin session read the same plan as the flyout, so every entry point agrees.
+        sessionSwitch.Update(input);
+        viewModel.Networks.IsSwitchOffered = sessionSwitch.IsOffered;
         viewModel.EnvironmentPage.ApplySessionActions(
             input, viewModel.Discovery.ActionLabel, CanUseRuntime(), owner);
         var status = sessionStatus.Summary;
@@ -2019,7 +2099,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 SessionLaunchFlowState.Failed or SessionLaunchFlowState.OutcomeUnknown,
             Retained = retained,
             IsRetainedProbeInFlight = sessionFlyout.IsRetainedSessionProbeInFlight,
-            IsRetainedProbeExhausted = retainedProbeExhausted
+            IsRetainedProbeExhausted = retainedProbeExhausted,
+            Step = sessionFlow.SetupStep,
+            FailedStep = sessionFlow.FailedStep,
+            Hold = sessionFlow.SetupHold
         });
         var prerequisitePanelVisible = PrerequisiteNoticeVisibility.For(
             noticeIsDiscovery, viewModel.Discovery.HasChecklist,
@@ -2035,7 +2118,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             session == FirstRunSessionSetupState.Unusable
                 ? sessionFlyout.RetainedSessionBlockingPath
                 : null,
-            PrerequisitePanelVisible: prerequisitePanelVisible));
+            PrerequisitePanelVisible: prerequisitePanelVisible,
+            SessionName: sessionFlow.SetupHoldName));
         viewModel.Containers.SuppressDisconnectedEmptyState = firstRun.SuppressDisconnectedEmptyState;
         viewModel.Containers.SuppressPrerequisiteBlockedEmptyState =
             firstRun.SuppressPrerequisiteBlockedEmptyState;
@@ -2049,9 +2133,27 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             firstRun.ShowSetupCard && navigation.Current == NavigationDestination.Containers
                 ? Visibility.Visible
                 : Visibility.Collapsed;
+        AnnounceSessionStep();
         UpdateFirstRunFrameMargin();
         if (CurrentFirstRunStep()?.Step is { } step && step != shownFirstRunStep)
             QueueShowFirstRunStep();
+    }
+
+    // Each step is announced once, when its text first shows, and a failure once. The text is a polite live region,
+    // so a screen reader says it after what is already being read. Offers that the card already shows stay quiet.
+    private void AnnounceSessionStep()
+    {
+        var announcement = FirstRunSetupCard.Visibility == Visibility.Visible
+            ? firstRun.SessionAnnouncement
+            : string.Empty;
+        if (string.Equals(announcement, announcedSessionStep, StringComparison.Ordinal))
+            return;
+        announcedSessionStep = announcement;
+        if (announcement.Length == 0)
+            return;
+        (FrameworkElementAutomationPeer.FromElement(FirstRunSessionStatusText)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(FirstRunSessionStatusText))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void FirstRunSetupCard_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -2068,6 +2170,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         { PrerequisiteActionVisible: true } => (FirstRunPrerequisiteStep, FirstRunPrerequisiteButton),
         { StorageActionVisible: true } => (FirstRunStorageStep, FirstRunStorageButton),
         { SessionActionVisible: true } => (FirstRunSessionStep, FirstRunSessionButton),
+        // While the steps run, the session step has no button. The step itself comes into view.
+        { SessionStepWorking: true } => (FirstRunSessionStep, FirstRunSessionStep),
         _ => null
     };
 
@@ -2263,6 +2367,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         noticeIsStorageRepairSuccess = false;
         NoticeRepairAccessButton.Visibility = Visibility.Collapsed;
         NoticeUserGuideLink.Visibility = Visibility.Collapsed;
+        NoticeConnectPodWinSessionButton.Visibility = Visibility.Collapsed;
         ApplyNoticeChrome();
         ApplyFirstRunSetup();
         Notice.Severity = severity;
