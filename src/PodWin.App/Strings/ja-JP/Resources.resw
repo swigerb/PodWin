@@ -3163,6 +3163,33 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerLogsStderrLabel" xml:space="preserve">
     <value>stderr</value>
   </data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve">
+    <value>表示</value>
+  </data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve">
+    <value>{0} の行を表示</value>
+  </data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve">
+    <value>いずれか 1 つのストリームは常にオンのままです。</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
+    <value>stdout の行はまだありません。</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
+    <value>stderr の行はまだありません。ターミナル (TTY) 付きで実行されるコンテナーは、すべてを stdout に出力します。</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
+    <value>フィルター結果をコピー</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve">
+    <value>フィルター結果を保存</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve">
+    <value>フィルター結果をコピー</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve">
+    <value>フィルター結果を保存</value>
+  </data>
   <data name="ContainerLogsStateIdle" xml:space="preserve">
     <value>待機中</value>
   </data>

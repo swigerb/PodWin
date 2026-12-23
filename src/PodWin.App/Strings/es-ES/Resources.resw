@@ -3164,6 +3164,33 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerLogsStderrLabel" xml:space="preserve">
     <value>error estándar</value>
   </data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve">
+    <value>Mostrar</value>
+  </data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve">
+    <value>Mostrar líneas de {0}</value>
+  </data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve">
+    <value>Siempre queda activado un flujo.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve">
+    <value>Aún no hay líneas de salida estándar.</value>
+  </data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve">
+    <value>Aún no hay líneas de error estándar. Un contenedor que se ejecuta con terminal (TTY) envía todo a la salida estándar.</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve">
+    <value>Copiar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve">
+    <value>Guardar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve">
+    <value>Copiar líneas filtradas</value>
+  </data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve">
+    <value>Guardar líneas filtradas</value>
+  </data>
   <data name="ContainerLogsStateIdle" xml:space="preserve">
     <value>Inactivo</value>
   </data>

@@ -25,6 +25,10 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     private string renderedSearch = "";
     private WindowId ownerWindowId;
     private bool refreshingOutput;
+    private string copyLabelText = "";
+    private string saveLabelText = "";
+    private string copyButtonName = "";
+    private string saveButtonName = "";
     private Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>>? sourceFactory;
 #if PODWIN_UI_SMOKE
     private FrameworkElement? nativeSmokeTimerStatusTarget;
@@ -73,6 +77,18 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
     public string BufferText => strings is null ? "" : string.Format(CultureInfo.CurrentCulture,
         strings.GetString("ContainerLogsBufferLimitText"), ViewModel.DroppedLines, ViewModel.TruncatedLines);
     public Visibility BufferVisibility => ViewModel.IsBufferLimited ? Visibility.Visible : Visibility.Collapsed;
+    public string StdoutToggleText => strings is null ? "" : strings.GetString("ContainerLogsStdoutLabel");
+    public string StderrToggleText => strings is null ? "" : strings.GetString("ContainerLogsStderrLabel");
+    public string StdoutToggleName => ToggleName(StdoutToggleText);
+    public string StderrToggleName => ToggleName(StderrToggleText);
+    public string LastStreamNote => strings is null ? "" : strings.GetString("ContainerLogsStreamLastNote");
+    public string FilterNoteText => strings is null ? "" : ViewModel.FilterNote(strings);
+    public Visibility FilterNoteVisibility =>
+        ViewModel.FilterHidesAllLines ? Visibility.Visible : Visibility.Collapsed;
+
+    private string ToggleName(string label) => strings is null
+        ? ""
+        : string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerLogsStreamToggleName"), label);
 
     public void Initialize(
         Func<ContainerLogOptions, CancellationToken, Task<IContainerLogSource>> factory,
@@ -94,6 +110,14 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         OnPropertyChanged(nameof(MatchCountText));
         OnPropertyChanged(nameof(MatchCountVisibility));
         OnPropertyChanged(nameof(BufferText));
+        CaptureExportLabels();
+        OnPropertyChanged(nameof(StdoutToggleText));
+        OnPropertyChanged(nameof(StderrToggleText));
+        OnPropertyChanged(nameof(StdoutToggleName));
+        OnPropertyChanged(nameof(StderrToggleName));
+        OnPropertyChanged(nameof(LastStreamNote));
+        OnPropertyChanged(nameof(FilterNoteText));
+        UpdateExportLabels();
         UpdateExportTooltips();
         UpdateExportLayout(ExportGroup.ActualWidth);
     }
@@ -151,6 +175,14 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         {
             OnPropertyChanged(nameof(BufferText));
             OnPropertyChanged(nameof(BufferVisibility));
+        }
+        if (args.PropertyName is nameof(ViewModel.ShowStdout) or nameof(ViewModel.ShowStderr) or
+            nameof(ViewModel.IsFiltered))
+            UpdateExportLabels();
+        if (args.PropertyName is nameof(ViewModel.FilterHidesAllLines) or nameof(ViewModel.ShowsTerminalHint))
+        {
+            OnPropertyChanged(nameof(FilterNoteText));
+            OnPropertyChanged(nameof(FilterNoteVisibility));
         }
         if (args.PropertyName is nameof(ViewModel.Lines) or nameof(ViewModel.Search))
             RefreshOutput();
@@ -327,6 +359,25 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         RefreshOutput();
     }
 
+    private void StdoutToggle_Click(object sender, RoutedEventArgs args)
+    {
+        ViewModel.ShowStdout = StdoutToggle.IsChecked == true;
+        SyncStreamToggles();
+    }
+
+    private void StderrToggle_Click(object sender, RoutedEventArgs args)
+    {
+        ViewModel.ShowStderr = StderrToggle.IsChecked == true;
+        SyncStreamToggles();
+    }
+
+    // The view model keeps one stream on, so the toggles show what it decided.
+    private void SyncStreamToggles()
+    {
+        StdoutToggle.IsChecked = ViewModel.ShowStdout;
+        StderrToggle.IsChecked = ViewModel.ShowStderr;
+    }
+
     private void Copy_Click(object sender, RoutedEventArgs args)
     {
         if (!RequireSecretsAcknowledgment())
@@ -387,6 +438,29 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             : Strings.GetString("ContainerLogsExportAcknowledgmentTooltip");
         ToolTipService.SetToolTip(CopyLogsButton, tooltip);
         ToolTipService.SetToolTip(SaveLogsButton, tooltip);
+    }
+
+    // The x:Uid resources give the unfiltered text and names; remember them to restore them.
+    private void CaptureExportLabels()
+    {
+        copyLabelText = CopyLabel.Text;
+        saveLabelText = SaveLabel.Text;
+        copyButtonName = AutomationProperties.GetName(CopyLogsButton);
+        saveButtonName = AutomationProperties.GetName(SaveLogsButton);
+    }
+
+    // Copy and Save use the lines on screen, so their names say so while a stream is hidden.
+    private void UpdateExportLabels()
+    {
+        if (strings is null)
+            return;
+        var filtered = ViewModel.IsFiltered;
+        CopyLabel.Text = filtered ? strings.GetString("ContainerLogsCopyFilteredText") : copyLabelText;
+        SaveLabel.Text = filtered ? strings.GetString("ContainerLogsSaveFilteredText") : saveLabelText;
+        AutomationProperties.SetName(CopyLogsButton,
+            filtered ? strings.GetString("ContainerLogsCopyFilteredName") : copyButtonName);
+        AutomationProperties.SetName(SaveLogsButton,
+            filtered ? strings.GetString("ContainerLogsSaveFilteredName") : saveButtonName);
     }
 
     private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text)

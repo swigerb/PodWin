@@ -1291,6 +1291,15 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerLogsTextFileType" xml:space="preserve"><value>Text file</value></data>
   <data name="ContainerLogsStdoutLabel" xml:space="preserve"><value>stdout</value></data>
   <data name="ContainerLogsStderrLabel" xml:space="preserve"><value>stderr</value></data>
+  <data name="ContainerLogsFilterLabel.Text" xml:space="preserve"><value>Show</value></data>
+  <data name="ContainerLogsStreamToggleName" xml:space="preserve"><value>Show {0} lines</value><comment>Accessible name of a stream toggle. {0} is the stream label shown on the toggle, such as stdout.</comment></data>
+  <data name="ContainerLogsStreamLastNote" xml:space="preserve"><value>One stream always stays on.</value></data>
+  <data name="ContainerLogsFilterEmptyStdout" xml:space="preserve"><value>No stdout lines so far.</value></data>
+  <data name="ContainerLogsFilterEmptyStderr" xml:space="preserve"><value>No stderr lines so far. A container that runs with a terminal (TTY) sends everything to stdout.</value></data>
+  <data name="ContainerLogsCopyFilteredText" xml:space="preserve"><value>Copy filtered</value></data>
+  <data name="ContainerLogsSaveFilteredText" xml:space="preserve"><value>Save filtered</value></data>
+  <data name="ContainerLogsCopyFilteredName" xml:space="preserve"><value>Copy filtered logs</value></data>
+  <data name="ContainerLogsSaveFilteredName" xml:space="preserve"><value>Save filtered logs to a file</value></data>
   <data name="ContainerLogsStateIdle" xml:space="preserve"><value>Idle</value></data>
   <data name="ContainerLogsStateReading" xml:space="preserve"><value>Following logs</value></data>
   <data name="ContainerLogsStateCompleted" xml:space="preserve"><value>Log stream ended</value></data>

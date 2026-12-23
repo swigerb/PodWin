@@ -29,6 +29,8 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     private bool stopStartupRequested;
     private volatile bool disposed;
     private bool secretsAcknowledged;
+    private bool showStdout = true;
+    private bool showStderr = true;
     private string exportErrorMessage = "";
     private bool exportErrorRequiresSecretsAcknowledgment;
     private static readonly TimeSpan stopTimeout = TimeSpan.FromSeconds(5);
@@ -108,7 +110,14 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     [NotifyPropertyChangedFor(nameof(LineCount))]
     [NotifyPropertyChangedFor(nameof(HasLines))]
     [NotifyPropertyChangedFor(nameof(ShowsIdlePrompt))]
+    [NotifyPropertyChangedFor(nameof(FilterHidesAllLines))]
+    [NotifyPropertyChangedFor(nameof(ShowsTerminalHint))]
     public partial IReadOnlyList<PresentedLogLine> Lines { get; private set; } = [];
+    /// <summary>Lines the viewer holds before the stream filter. The filter changes only what is shown.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FilterHidesAllLines))]
+    [NotifyPropertyChangedFor(nameof(ShowsTerminalHint))]
+    public partial int BufferedLineCount { get; private set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBufferLimited))]
     public partial long DroppedLines { get; private set; }
@@ -123,6 +132,49 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
     public bool ShowsIdlePrompt => State == ContainerLogsState.Idle && !HasLines;
     public bool ShowsTopBarFollow => State != ContainerLogsState.Idle;
     public bool ShowsTopBarStop => State != ContainerLogsState.Idle;
+
+    /// <summary>Shows standard output lines. Turning off the last shown stream is refused.</summary>
+    public bool ShowStdout
+    {
+        get => showStdout;
+        set => SetStream(ref showStdout, value, nameof(ShowStdout), showStderr);
+    }
+
+    /// <summary>Shows standard error lines. Turning off the last shown stream is refused.</summary>
+    public bool ShowStderr
+    {
+        get => showStderr;
+        set => SetStream(ref showStderr, value, nameof(ShowStderr), showStdout);
+    }
+
+    public bool IsFiltered => !showStdout || !showStderr;
+    public bool FilterHidesAllLines => IsFiltered && BufferedLineCount > 0 && LineCount == 0;
+    /// <summary>Stderr alone shows nothing while other lines exist. A container with a TTY sends everything to stdout.</summary>
+    public bool ShowsTerminalHint => FilterHidesAllLines && !showStdout;
+
+    public string FilterNote(IUiStrings strings)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        return ShowsTerminalHint ? strings.GetString("ContainerLogsFilterEmptyStderr")
+            : FilterHidesAllLines ? strings.GetString("ContainerLogsFilterEmptyStdout")
+            : "";
+    }
+
+    private void SetStream(ref bool field, bool value, string name, bool otherStream)
+    {
+        if (!value && !otherStream)
+        {
+            // Both off would show nothing. Notify again so a bound toggle returns to on.
+            OnPropertyChanged(name);
+            return;
+        }
+        if (!SetProperty(ref field, value, name))
+            return;
+        OnPropertyChanged(nameof(IsFiltered));
+        OnPropertyChanged(nameof(FilterHidesAllLines));
+        OnPropertyChanged(nameof(ShowsTerminalHint));
+        Refresh();
+    }
 
     public static string FormatMatchCount(string search, int count, IUiStrings strings)
     {
@@ -159,6 +211,7 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             lock (snapshotGate)
             {
                 Lines = [];
+                BufferedLineCount = 0;
                 latest = new([], 0, 0);
                 presented = new();
                 presentedSearch = "";
@@ -311,8 +364,10 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
             }
             presented = next;
             presentedSearch = search;
-            if (!SameLines(Lines, lines))
-                Lines = lines;
+            BufferedLineCount = lines.Length;
+            var shown = showStdout && showStderr ? lines : VisibleLines(lines);
+            if (!SameLines(Lines, shown))
+                Lines = shown;
             DroppedLines = snapshot.DroppedLines;
             TruncatedLines = snapshot.TruncatedLines;
             if (subscription?.Completion.IsFaulted == true)
@@ -324,6 +379,9 @@ public sealed partial class ContainerLogsViewModel : ObservableObject, IAsyncDis
                 State = subscription.Completion.IsCanceled ? ContainerLogsState.Stopped : ContainerLogsState.Completed;
         }
     }
+
+    private PresentedLogLine[] VisibleLines(PresentedLogLine[] lines) =>
+        [.. lines.Where(line => line.Line.Stream == LogOutput.StandardOutput ? showStdout : showStderr)];
 
     private static bool SameLines(IReadOnlyList<PresentedLogLine> current, PresentedLogLine[] next)
     {
