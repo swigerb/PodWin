@@ -1329,14 +1329,19 @@ needs a big file:
   and does not check or keep the rest;
 * gzip: a stream is stopped when it gave out more than 1 GiB and that is more than 200
   times its input, so that a layer with a file of 300 MiB of zeros is read. A gzip file
-  may unpack to at most 33 GiB. A stream may have 1,024
-  blocks of dynamic codes that give out nothing, and after that each further block has
-  to bring 1 KiB of output on average. Such a block costs the work for its code tables,
-  and without this rule a file of 16 GiB could keep a check busy for hours without giving
-  out a byte. With it, the blocks of a stream are at most one for each KiB that the output
-  limits allow, which is about 34 million and a few minutes of work. The code tables have
-  two levels, a root of ten bits and small tables for longer codes, so that a block of 31
-  bytes does not cost 32,768 entries.
+  may unpack to at most 33 GiB. A check may have 1,024 blocks of any kind that give out
+  nothing, and after that each further block has to bring 1 KiB of output on average.
+  The count is one for the whole check: the outer gzip file and every gzip layer share
+  it, and the output of all of them is credit for the blocks that come after it. A count
+  for each stream would give each of thousands of streams an allowance of its own. The
+  second pass, the copy, starts a count of its own, because it reads a part of the same
+  streams. A block costs the work of its header, a block of dynamic codes also the work
+  for its code tables, and a block of the fixed code or a stored block can be a few bits
+  or five bytes long. Without this rule a file of 16 GiB could keep a check busy for
+  hours without giving out a byte. With it, the blocks of a check are at most one for each
+  KiB that all its streams gave out, which is about 68 million and a few minutes of work.
+  The code tables have two levels, a root of ten bits and small tables for longer codes,
+  so that a block of 31 bytes does not cost 32,768 entries.
 
 The limits for all layers together (32 GiB and 1,000,000 entries) count the layers of every
 platform that an OCI index lists and the archive holds, also those that PodWin would not

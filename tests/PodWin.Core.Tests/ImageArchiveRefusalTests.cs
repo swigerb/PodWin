@@ -143,6 +143,12 @@ public sealed class ImageArchiveRefusalTests
     private static Func<TinyImage, TinyImage> GzipSecond(Func<byte[], byte[]> damage) =>
         _ => new() { StoreLayer = (index, unpacked) => index == 1 ? damage(TestArchive.Gzip(unpacked)) : TestArchive.Gzip(unpacked) };
 
+    // Every layer is stored as a gzip file that the same change has damaged. The check shares its allowance for blocks between
+    // the layers, so once one layer has used it up the layers that it reads after that are refused too, and which of them that
+    // is depends on the order of the files. The first layer is refused whatever that order is.
+    private static Func<TinyImage, TinyImage> GzipEvery(Func<byte[], byte[]> damage) =>
+        _ => new() { StoreLayer = (_, unpacked) => damage(TestArchive.Gzip(unpacked)) };
+
     // A member gets another name, and the manifest names it so.
     private static void Rename(ArchiveModel model, Member member, string name)
     {
@@ -151,16 +157,16 @@ public sealed class ImageArchiveRefusalTests
         model.Manifest.Data = TestArchive.Utf8(Encoding.UTF8.GetString(model.Manifest.Data).Replace(old, name, StringComparison.Ordinal));
     }
 
-    // The same bytes in a gzip member that has blocks of dynamic codes without output in front of its last part, and after the
-    // first part of the output, which is stored.
-    private static byte[] WithEmptyDynamicBlocks(byte[] gzip, int blocks, int outputFirst = 0)
+    // The same bytes in a gzip member that has blocks of one kind without output in front of its last part, and after the first
+    // part of the output, which is stored.
+    private static byte[] WithEmptyBlocks(byte[] gzip, int blocks, DeflateBlockKind kind = DeflateBlockKind.Dynamic, int outputFirst = 0)
     {
         var content = TestArchive.Gunzip(gzip);
         var bits = new DeflateBits();
         if (outputFirst > 0)
             DeflateBlocks.StoredBlocks(bits, content[..outputFirst], final: false);
         for (var i = 0; i < blocks; i++)
-            DeflateBlocks.EmptyBlock(bits);
+            DeflateBlocks.EmptyBlockOf(bits, kind);
         DeflateBlocks.StoredBlocks(bits, content[outputFirst..], final: true);
         return DeflateBlocks.Member(bits.ToArray(), content);
     }
@@ -273,11 +279,19 @@ public sealed class ImageArchiveRefusalTests
             Detail: Defect.AnyDetail,
             Limits: model => Lower(limits => limits with { MaxOuterBytes = model.ToTar().Length / 2 })),
         new("gzip-has-more-dynamic-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
-            Detail: "blocks", Gzip: gzip => WithEmptyDynamicBlocks(gzip, blocks: 3),
-            Limits: _ => Lower(limits => limits with { GzipDynamicBlockAllowance = 2 })),
-        new("gzip-has-dynamic-blocks-that-bring-less-output-than-they-must", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
-            Detail: "blocks", Gzip: gzip => WithEmptyDynamicBlocks(gzip, blocks: 1_027, outputFirst: 4_000),
-            Limits: _ => Lower(limits => limits with { GzipBytesPerDynamicBlock = 4_000 })),
+            Detail: "blocks", Gzip: gzip => WithEmptyBlocks(gzip, blocks: 3),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2 })),
+        new("gzip-has-more-blocks-of-the-fixed-code-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged,
+            AppliesTo: Gzipped, Detail: "blocks", Gzip: gzip => WithEmptyBlocks(gzip, blocks: 3, DeflateBlockKind.Fixed),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2 })),
+        new("gzip-has-more-stored-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
+            Detail: "blocks", Gzip: gzip => WithEmptyBlocks(gzip, blocks: 3, DeflateBlockKind.Stored),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2 })),
+        // 4,000 bytes of output pay for three blocks over the allowance at a kibibyte each, which is the default, and for one at
+        // 4,000 each. The member has three blocks over the allowance.
+        new("gzip-has-blocks-that-bring-less-output-than-they-must", ImageArchiveRefusal.GzipDamaged, AppliesTo: Gzipped,
+            Detail: "blocks", Gzip: gzip => WithEmptyBlocks(gzip, blocks: 1_025, outputFirst: 4_000),
+            Limits: _ => Lower(limits => limits with { GzipBytesPerBlock = 4_000 })),
 
         // Names of members of the outer archive.
         Name("absolute-name", "/etc/passwd", ImageArchiveRefusal.UnsafeName),
@@ -518,9 +532,17 @@ public sealed class ImageArchiveRefusalTests
             },
             Limits: _ => Lower(limits => limits with { GzipRatioFloorBytes = 100_000, GzipRatio = 20 })),
         new("layer-gzip-has-more-dynamic-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged,
-            AppliesTo: GzipLayers, Layer: 2, Detail: "blocks",
-            Image: GzipSecond(gzip => WithEmptyDynamicBlocks(gzip, blocks: 3)),
-            Limits: _ => Lower(limits => limits with { GzipDynamicBlockAllowance = 2 })),
+            AppliesTo: GzipLayers, Layer: 1, Detail: "blocks",
+            Image: GzipEvery(gzip => WithEmptyBlocks(gzip, blocks: 3)),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2, GzipBytesPerBlock = 1 << 20 })),
+        new("layer-gzip-has-more-blocks-of-the-fixed-code-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged,
+            AppliesTo: GzipLayers, Layer: 1, Detail: "blocks",
+            Image: GzipEvery(gzip => WithEmptyBlocks(gzip, blocks: 3, DeflateBlockKind.Fixed)),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2, GzipBytesPerBlock = 1 << 20 })),
+        new("layer-gzip-has-more-stored-blocks-without-output-than-the-allowance", ImageArchiveRefusal.GzipDamaged,
+            AppliesTo: GzipLayers, Layer: 1, Detail: "blocks",
+            Image: GzipEvery(gzip => WithEmptyBlocks(gzip, blocks: 3, DeflateBlockKind.Stored)),
+            Limits: _ => Lower(limits => limits with { GzipBlockAllowance = 2, GzipBytesPerBlock = 1 << 20 })),
 
         // Names in the layout of Docker 25, where every file is a blob named by its hash.
         new("blob-folder-has-another-hash-algorithm", ImageArchiveRefusal.UnsupportedLayout, AppliesTo: Blobs, Layer: 1,
@@ -868,6 +890,32 @@ public sealed class ImageArchiveRefusalTests
     [Fact]
     public void EveryDefectHasOneUniqueName() =>
         Assert.Equal(Defects.Count, Defects.Select(defect => defect.Name).Distinct().Count());
+
+    public static TheoryData<string> GzipLayerLayouts()
+    {
+        var data = new TheoryData<string>();
+        foreach (var layout in ArchiveLayouts.All.Where(ArchiveLayouts.HasGzipLayers))
+            data.Add(layout);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(GzipLayerLayouts))]
+    public void TheGzipLayersOfOneArchiveShareOneAllowanceForBlocksWithoutOutput(string layout)
+    {
+        // Every layer has four blocks, three of them without output, and the allowance is ten. No layer is over it alone, and the
+        // third layer that the check reads is over it with the others. Each block over the allowance needs a mebibyte of output.
+        var image = new TinyImage { StoreLayer = (_, unpacked) => WithEmptyBlocks(TestArchive.Gzip(unpacked), blocks: 3) };
+        var archive = ArchiveLayouts.Build(layout, image);
+        var shared = ImageArchiveLimits.Default with { GzipBlockAllowance = 10, GzipBytesPerBlock = 1 << 20 };
+
+        var refusal = ArchiveRun.Refusal(archive, shared);
+
+        Assert.Equal((ImageArchiveRefusal.GzipDamaged, "blocks"), (refusal.Reason, refusal.Detail));
+        Assert.NotNull(refusal.Layer);
+        // With room for the blocks of all the layers, the same archive is checked and copied.
+        Assert.NotEmpty(ArchiveRun.Output(archive, shared with { GzipBlockAllowance = 100 }));
+    }
 
     [Fact]
     public void EveryNamedRefusalHasAHostileFixture()

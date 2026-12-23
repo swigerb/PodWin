@@ -6,8 +6,8 @@ namespace PodWin.Core.Archives;
 /// Reads one gzip member (RFC 1952) and gives out the bytes that it holds. It decodes the deflate data (RFC 1951) itself,
 /// so that it knows exactly where the data ends. Then it checks the CRC-32 and the length that the member ends with, and
 /// requires that nothing follows. A stream of a library does not tell how far it read ahead, and so cannot do that.
-/// It stops a stream that gives out more than the limits allow for its size, and a stream of blocks of dynamic codes that give out
-/// next to nothing, which cost the work of their tables. A damaged stream throws
+/// It stops a stream that gives out more than the limits allow for its size, and blocks of any kind that give out next to
+/// nothing (see <see cref="GzipBlockBudget"/>, which every stream of a pass shares). A damaged stream throws
 /// <see cref="ImageArchiveRefusedException"/>, and the stream cannot be used after that.
 /// </summary>
 internal sealed class GzipDecoderStream : Stream
@@ -41,6 +41,7 @@ internal sealed class GzipDecoderStream : Stream
 
     private readonly Stream source;
     private readonly ImageArchiveLimits limits;
+    private readonly GzipBlockBudget blocks;
     private readonly CancellationToken token;
 
     private readonly byte[] input = new byte[history + inputSize];
@@ -61,7 +62,6 @@ internal sealed class GzipDecoderStream : Stream
     private State state = State.Header;
     private bool finalBlock;
     private int storedLeft;
-    private long dynamicBlocks;
     private int accountedEnd;
     private GzipHuffmanTable literal = fixedLiteral;
     private GzipHuffmanTable distance = fixedDistance;
@@ -69,10 +69,15 @@ internal sealed class GzipDecoderStream : Stream
     private readonly GzipHuffmanTable dynamicDistance = new();
     private readonly GzipHuffmanTable codeLengths = new();
 
-    public GzipDecoderStream(Stream source, ImageArchiveLimits limits, CancellationToken token)
+    /// <param name="blocks">
+    /// The blocks and the output of every gzip stream of the pass that this one is part of. A caller makes one for the pass and
+    /// gives it to all of them, so that the allowance for blocks that give out nothing is one for the whole check.
+    /// </param>
+    public GzipDecoderStream(Stream source, ImageArchiveLimits limits, GzipBlockBudget blocks, CancellationToken token)
     {
         this.source = source;
         this.limits = limits;
+        this.blocks = blocks;
         this.token = token;
     }
 
@@ -231,6 +236,7 @@ internal sealed class GzipDecoderStream : Stream
         {
             crc = Crc32.Update(crc, output.AsSpan(accountedEnd, outputEnd - accountedEnd));
             totalOut += outputEnd - accountedEnd;
+            blocks.AddOutput(outputEnd - accountedEnd);
             accountedEnd = outputEnd;
             if (totalOut > limits.GzipRatioFloorBytes && totalOut > (long)limits.GzipRatio * (inputBase + inputPos))
                 throw new ImageArchiveRefusedException(ImageArchiveRefusal.ExpansionTooLarge, detail: ScanBudget.Digits(limits.GzipRatio));
@@ -285,6 +291,9 @@ internal sealed class GzipDecoderStream : Stream
 
     private void ReadBlockHeader()
     {
+        // Every block counts, whatever its kind: the fixed code and a stored block need no tables, but a block of a few bits that
+        // gives out nothing still costs the work of its header, and a file of them lasts as long as the file is long.
+        blocks.CountBlock(outputEnd - accountedEnd);
         finalBlock = TakeBits(1) == 1;
         switch (TakeBits(2))
         {
@@ -307,24 +316,12 @@ internal sealed class GzipDecoderStream : Stream
                 state = State.Codes;
                 break;
             case 2:
-                CountDynamicBlock();
                 ReadDynamicTables();
                 state = State.Codes;
                 break;
             default:
                 throw Damaged("data");
         }
-    }
-
-    // A block of dynamic codes costs the work of its tables, however little it gives out, and it can be 12 bytes. Without a bound
-    // a file could keep a check busy with blocks that give out nothing for as long as it lasts. So a stream may have an allowance
-    // of such blocks, and after that each block has to bring its share of the output that came before it.
-    private void CountDynamicBlock()
-    {
-        dynamicBlocks++;
-        var excess = dynamicBlocks - limits.GzipDynamicBlockAllowance;
-        if (excess > 0 && totalOut + (outputEnd - accountedEnd) < excess * limits.GzipBytesPerDynamicBlock)
-            throw Damaged("blocks");
     }
 
     private State EndOfBlock() => finalBlock ? State.Trailer : State.BlockHeader;

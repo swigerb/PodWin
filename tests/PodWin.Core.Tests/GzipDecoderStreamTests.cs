@@ -89,7 +89,8 @@ public sealed class GzipDecoderStreamTests
 
     private static byte[] Decode(byte[] gzip, ImageArchiveLimits? limits = null, int chunk = 1 << 20, Stream? source = null)
     {
-        using var decoder = new GzipDecoderStream(source ?? new MemoryStream(gzip), limits ?? ImageArchiveLimits.Default, default);
+        limits ??= ImageArchiveLimits.Default;
+        using var decoder = new GzipDecoderStream(source ?? new MemoryStream(gzip), limits, new GzipBlockBudget(limits), default);
         using var output = new MemoryStream();
         var buffer = new byte[chunk];
         int read;
@@ -606,7 +607,8 @@ public sealed class GzipDecoderStreamTests
         const long wanted = 270_000_000;
         Assert.True(wanted > 256L * 1024 * 1024 && wanted / (double)gzip.Length > 500);
 
-        using var decoder = new GzipDecoderStream(new MemoryStream(gzip), ImageArchiveLimits.Default, default);
+        using var decoder = new GzipDecoderStream(
+            new MemoryStream(gzip), ImageArchiveLimits.Default, new GzipBlockBudget(ImageArchiveLimits.Default), default);
         var buffer = new byte[1 << 16];
         long read = 0;
         while (read < wanted)
@@ -622,7 +624,7 @@ public sealed class GzipDecoderStreamTests
     {
         var limits = ImageArchiveLimits.Default with { GzipRatioFloorBytes = 100_000, GzipRatio = 50 };
         using var decoder = new GzipDecoderStream(
-            new MemoryStream(Gzip(new byte[50_000_000], CompressionLevel.SmallestSize)), limits, default);
+            new MemoryStream(Gzip(new byte[50_000_000], CompressionLevel.SmallestSize)), limits, new GzipBlockBudget(limits), default);
         var buffer = new byte[64 * 1024];
         long total = 0;
         var exception = Assert.Throws<ImageArchiveRefusedException>(() =>
@@ -640,7 +642,8 @@ public sealed class GzipDecoderStreamTests
     {
         using var source = new CancellationTokenSource();
         using var decoder = new GzipDecoderStream(
-            new MemoryStream(Gzip(Content("mixed", 3_000_000))), ImageArchiveLimits.Default, source.Token);
+            new MemoryStream(Gzip(Content("mixed", 3_000_000))), ImageArchiveLimits.Default,
+            new GzipBlockBudget(ImageArchiveLimits.Default), source.Token);
         var buffer = new byte[4096];
         Assert.True(decoder.Read(buffer, 0, buffer.Length) > 0);
         source.Cancel();

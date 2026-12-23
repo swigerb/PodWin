@@ -4,36 +4,54 @@ namespace PodWin.Core.Tests;
 
 public sealed class GzipDynamicBlockTests
 {
-    // A gzip member of the given number of blocks of the given kind, which give out nothing, and a last block that ends it. The
-    // first output is stored in front of the blocks.
-    private static byte[] EmptyBlocks(int count, Func<DeflateBits, bool, DeflateBits> block, byte[]? firstOutput = null)
+    // A gzip member of the given number of blocks in all, which give out nothing and are all of one kind, and the last of them is
+    // the final block. Output that comes first is stored in front of them, in stored blocks, which are blocks in all too.
+    private static byte[] EmptyBlocks(int total, DeflateBlockKind kind, byte[]? firstOutput = null)
     {
         var content = firstOutput ?? [];
         var bits = new DeflateBits();
+        var written = 0;
         if (content.Length > 0)
+        {
             DeflateBlocks.StoredBlocks(bits, content, final: false);
-        for (var i = 0; i < count; i++)
-            block(bits, false);
-        bits.BlockHeader(true, 1).FixedSymbol(256);
+            written = (content.Length + 65_534) / 65_535;
+        }
+        for (; written < total - 1; written++)
+            DeflateBlocks.EmptyBlockOf(bits, kind);
+        DeflateBlocks.EmptyBlockOf(bits, kind, final: true);
         return DeflateBlocks.Member(bits.ToArray(), content);
     }
 
-    private static byte[] Decode(byte[] gzip, ImageArchiveLimits? limits = null, Stream? source = null)
+    private static byte[] StoredMember(byte[] content)
     {
-        using var decoder = new GzipDecoderStream(source ?? new MemoryStream(gzip), limits ?? ImageArchiveLimits.Default, default);
+        var bits = new DeflateBits();
+        DeflateBlocks.StoredBlocks(bits, content, final: true);
+        return DeflateBlocks.Member(bits.ToArray(), content);
+    }
+
+    private static byte[] Decode(byte[] gzip, ImageArchiveLimits? limits = null, Stream? source = null, GzipBlockBudget? budget = null)
+    {
+        limits ??= ImageArchiveLimits.Default;
+        using var decoder = new GzipDecoderStream(
+            source ?? new MemoryStream(gzip), limits, budget ?? new GzipBlockBudget(limits), default);
         using var output = new MemoryStream();
         decoder.CopyTo(output);
         return output.ToArray();
     }
 
-    private static ImageArchiveRefusedException Refuse(byte[] gzip, ImageArchiveLimits? limits = null) =>
-        Assert.Throws<ImageArchiveRefusedException>(() => Decode(gzip, limits));
+    private static ImageArchiveRefusedException Refuse(byte[] gzip, ImageArchiveLimits? limits = null, GzipBlockBudget? budget = null) =>
+        Assert.Throws<ImageArchiveRefusedException>(() => Decode(gzip, limits, budget: budget));
 
-    [Fact]
-    public void AStreamOfDynamicBlocksThatGiveOutNothingIsRefusedBeforeItIsRead()
+    [Theory]
+    // About 1 MiB of the block that costs a decoder most for its size: it builds two tables for 31 bytes of input.
+    [InlineData(DeflateBlockKind.DynamicDeep, 33_826)]
+    // A block of the fixed code is a byte and a quarter long, and a stored block is five bytes. A file of a few hundred
+    // kibibytes of them is read to its end when they are not counted.
+    [InlineData(DeflateBlockKind.Fixed, 200_000)]
+    [InlineData(DeflateBlockKind.Stored, 50_000)]
+    public void AStreamOfBlocksThatGiveOutNothingIsRefusedBeforeItIsRead(DeflateBlockKind kind, int blocks)
     {
-        // About 1 MiB of the block that costs a decoder most for its size: it builds two tables for 31 bytes of input.
-        var gzip = EmptyBlocks(33_826, DeflateBlocks.EmptyDeepBlock);
+        var gzip = EmptyBlocks(blocks, kind);
         var source = new MemoryStream(gzip);
 
         var refusal = Assert.Throws<ImageArchiveRefusedException>(() => Decode(gzip, source: source));
@@ -44,11 +62,15 @@ public sealed class GzipDynamicBlockTests
     }
 
     [Theory]
-    [InlineData(1024, true)]
-    [InlineData(1025, false)]
-    public void AStreamMayHaveAnAllowanceOfDynamicBlocksThatGiveOutNothingAndNotOneMore(int blocks, bool accepted)
+    [InlineData(DeflateBlockKind.Dynamic, 1024, true)]
+    [InlineData(DeflateBlockKind.Dynamic, 1025, false)]
+    [InlineData(DeflateBlockKind.Fixed, 1024, true)]
+    [InlineData(DeflateBlockKind.Fixed, 1025, false)]
+    [InlineData(DeflateBlockKind.Stored, 1024, true)]
+    [InlineData(DeflateBlockKind.Stored, 1025, false)]
+    public void ACheckMayHaveAnAllowanceOfBlocksThatGiveOutNothingAndNotOneMore(DeflateBlockKind kind, int blocks, bool accepted)
     {
-        var gzip = EmptyBlocks(blocks, DeflateBlocks.EmptyBlock);
+        var gzip = EmptyBlocks(blocks, kind);
 
         if (accepted)
             Assert.Empty(Decode(gzip));
@@ -56,18 +78,30 @@ public sealed class GzipDynamicBlockTests
             Assert.Equal("blocks", Refuse(gzip).Detail);
     }
 
+    // The output goes into stored blocks in front of the empty ones, which are blocks of the allowance too: the last of the
+    // blocks is the 1,024 + over, and has to have brought over times a kibibyte.
+    public static TheoryData<DeflateBlockKind, int, int, bool> OutputForTheBlocksOverTheAllowance()
+    {
+        var data = new TheoryData<DeflateBlockKind, int, int, bool>();
+        foreach (var kind in new[] { DeflateBlockKind.Dynamic, DeflateBlockKind.Fixed, DeflateBlockKind.Stored })
+        {
+            data.Add(kind, 3072, 3, true);
+            data.Add(kind, 3071, 3, false);
+            data.Add(kind, 3071, 2, true);
+            data.Add(kind, 3072, 4, false);
+            // More output than the buffer holds: what earlier reads gave out counts, and so does what the present one has decoded.
+            data.Add(kind, 196_605, 191, true);
+            data.Add(kind, 196_605, 192, false);
+        }
+        return data;
+    }
+
     [Theory]
-    [InlineData(3072, 3, true)]
-    [InlineData(3071, 3, false)]
-    [InlineData(3071, 2, true)]
-    [InlineData(3072, 4, false)]
-    // More output than the buffer holds: what earlier reads gave out counts, and so does what the present one has decoded.
-    [InlineData(196_605, 191, true)]
-    [InlineData(196_605, 192, false)]
-    public void EachDynamicBlockOverTheAllowanceHasToBringAKibibyteOfOutputOnAverage(int output, int over, bool accepted)
+    [MemberData(nameof(OutputForTheBlocksOverTheAllowance))]
+    public void EachBlockOverTheAllowanceHasToBringAKibibyteOfOutputOnAverage(DeflateBlockKind kind, int output, int over, bool accepted)
     {
         var content = Enumerable.Range(0, output).Select(i => (byte)(i % 251)).ToArray();
-        var gzip = EmptyBlocks(1024 + over, DeflateBlocks.EmptyBlock, content);
+        var gzip = EmptyBlocks(1024 + over, kind, content);
 
         if (accepted)
             Assert.Equal(content, Decode(gzip));
@@ -75,8 +109,11 @@ public sealed class GzipDynamicBlockTests
             Assert.Equal("blocks", Refuse(gzip).Detail);
     }
 
-    [Fact]
-    public void AnyNumberOfDynamicBlocksThatBringAKibibyteEachIsAccepted()
+    [Theory]
+    [InlineData(DeflateBlockKind.Dynamic)]
+    [InlineData(DeflateBlockKind.Fixed)]
+    [InlineData(DeflateBlockKind.Stored)]
+    public void AnyNumberOfBlocksThatBringAKibibyteEachIsAccepted(DeflateBlockKind kind)
     {
         // The literal a and four matches of 258 bytes at distance 1 make 1,033 bytes. The code of the distances has one symbol.
         var literalLengths = new byte[286];
@@ -91,11 +128,26 @@ public sealed class GzipDynamicBlockTests
         var bits = new DeflateBits();
         for (var i = 0; i < blocks; i++)
         {
-            DeflateBlocks.Header(bits, i == blocks - 1, literalLengths, distanceLengths);
-            literal.Write(bits, 'a');
-            for (var match = 0; match < 4; match++)
-                DeflateBlocks.Match(bits, literal, distance, 258, 1);
-            literal.Write(bits, 256);
+            var final = i == blocks - 1;
+            switch (kind)
+            {
+                case DeflateBlockKind.Dynamic:
+                    DeflateBlocks.Header(bits, final, literalLengths, distanceLengths);
+                    literal.Write(bits, 'a');
+                    for (var match = 0; match < 4; match++)
+                        DeflateBlocks.Match(bits, literal, distance, 258, 1);
+                    literal.Write(bits, 256);
+                    break;
+                case DeflateBlockKind.Fixed:
+                    bits.BlockHeader(final, 1).FixedSymbol('a');
+                    for (var match = 0; match < 4; match++)
+                        DeflateBlocks.FixedMatch(bits, 258, 1);
+                    bits.FixedSymbol(256);
+                    break;
+                default:
+                    bits.Stored(final, Enumerable.Repeat((byte)'a', 1033).ToArray());
+                    break;
+            }
         }
         var content = Enumerable.Repeat((byte)'a', blocks * 1033).ToArray();
 
@@ -103,18 +155,43 @@ public sealed class GzipDynamicBlockTests
     }
 
     [Fact]
-    public void OnlyBlocksOfDynamicCodesAreCounted()
+    public void TheStreamsOfOneCheckShareTheAllowance()
     {
-        // Blocks of the fixed code and stored blocks need no tables, and cost no more than their size.
-        var bits = new DeflateBits();
-        for (var i = 0; i < 3000; i++)
-        {
-            bits.BlockHeader(false, 1).FixedSymbol(256);
-            bits.Stored(false, []);
-        }
-        bits.BlockHeader(true, 1).FixedSymbol(256);
+        // 600 blocks are under the allowance of 1,024, and two members of them are over it.
+        var member = EmptyBlocks(600, DeflateBlockKind.Dynamic);
+        var shared = new GzipBlockBudget(ImageArchiveLimits.Default);
 
-        Assert.Empty(Decode(DeflateBlocks.Member(bits.ToArray(), [])));
+        Assert.Empty(Decode(member, budget: shared));
+        var refusal = Refuse(member, budget: shared);
+
+        Assert.Equal((ImageArchiveRefusal.GzipDamaged, "blocks"), (refusal.Reason, refusal.Detail));
+        // Each member with a count of its own would be accepted, however many of them there are.
+        Assert.Empty(Decode(member));
+        Assert.Empty(Decode(member));
+    }
+
+    [Theory]
+    // 3,072 bytes pay for the three blocks over the allowance that come after the first stream, which had one block.
+    [InlineData(1026, true)]
+    [InlineData(1027, false)]
+    public void TheOutputOfOneStreamIsCreditForTheBlocksOfTheNextOne(int blocks, bool accepted)
+    {
+        var shared = new GzipBlockBudget(ImageArchiveLimits.Default);
+        var first = new byte[3072];
+        var second = EmptyBlocks(blocks, DeflateBlockKind.Dynamic);
+
+        Assert.Equal(first, Decode(StoredMember(first), budget: shared));
+
+        if (accepted)
+        {
+            Assert.Empty(Decode(second, budget: shared));
+            // Alone, the same stream has no credit for its blocks over the allowance.
+            Assert.Equal("blocks", Refuse(second).Detail);
+        }
+        else
+        {
+            Assert.Equal("blocks", Refuse(second, budget: shared).Detail);
+        }
     }
 
     private static int Reverse(int code, int length)

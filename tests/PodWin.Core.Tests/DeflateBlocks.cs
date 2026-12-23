@@ -50,6 +50,22 @@ internal sealed class HuffmanCodes
     }
 }
 
+/// <summary>The kinds of deflate block that a test can write with no output.</summary>
+public enum DeflateBlockKind
+{
+    /// <summary>The smallest block of dynamic codes.</summary>
+    Dynamic,
+
+    /// <summary>A block of dynamic codes that costs the decoder most for its size.</summary>
+    DynamicDeep,
+
+    /// <summary>A block of the fixed code, which has no tables.</summary>
+    Fixed,
+
+    /// <summary>A stored block, which has no codes.</summary>
+    Stored
+}
+
 /// <summary>
 /// Writes dynamic blocks of a deflate stream (RFC 1951, 3.2.7) from code lengths that a test chooses, which no compressor
 /// would choose: codes of 15 bits, blocks without output, codes that are not complete.
@@ -202,6 +218,15 @@ internal static class DeflateBlocks
         Header(bits, final, literal, [1]);
         return HuffmanCodes.From(literal).Write(bits, 256);
     }
+
+    /// <summary>A block of the given kind that gives out nothing, which is all that the kinds have in common.</summary>
+    public static DeflateBits EmptyBlockOf(DeflateBits bits, DeflateBlockKind kind, bool final = false) => kind switch
+    {
+        DeflateBlockKind.Dynamic => EmptyBlock(bits, final),
+        DeflateBlockKind.DynamicDeep => EmptyDeepBlock(bits, final),
+        DeflateBlockKind.Fixed => bits.BlockHeader(final, 1).FixedSymbol(256),
+        _ => bits.Stored(final, [])
+    };
 
     private static readonly byte[] plainHeader = [0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 0xFF];
 

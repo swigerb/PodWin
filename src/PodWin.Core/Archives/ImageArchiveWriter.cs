@@ -156,7 +156,10 @@ internal static class ImageArchiveWriter
                 wanted.Add(layer.SourceIndex, member);
         }
 
-        var (outer, _) = ImageArchiveInput.OpenOuter(source, limits, token);
+        // This pass has a budget of its own. It reads the same bytes as the check, in the same order, and only some of its layers,
+        // and its streams share the budget for the same reason as the streams of the check do.
+        var gzipBlocks = new GzipBlockBudget(limits);
+        var (outer, _) = ImageArchiveInput.OpenOuter(source, limits, gzipBlocks, token);
         var reader = new TarHeaderReader(outer, limits, token);
         var buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
         try
@@ -173,7 +176,7 @@ internal static class ImageArchiveWriter
                 using var data = reader.OpenData();
                 Stream unpacked = data;
                 if (layer.Compression == StoredCompression.Gzip)
-                    unpacked = ImageArchiveInput.OpenGzip(data, limits, token);
+                    unpacked = ImageArchiveInput.OpenGzip(data, limits, gzipBlocks, token);
                 using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 long copied = 0;
                 int read;

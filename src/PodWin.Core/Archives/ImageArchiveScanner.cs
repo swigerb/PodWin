@@ -134,6 +134,11 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 /// than 4,096 entries, without reading them, and the loop over the tags stops at the ninth different one. What it keeps of them
 /// is a few thousand small objects at the most.
 /// </para>
+/// <para>
+/// <b>Time.</b> The outer gzip file and every gzip layer share one allowance of blocks that give out nothing (see
+/// <see cref="GzipBlockBudget"/>), so that the blocks of a check are bounded by the output that all its streams gave, and not
+/// one allowance for each of thousands of streams.
+/// </para>
 /// </remarks>
 internal sealed class ImageArchiveScanner(
     ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token, TimeProvider? clock = null)
@@ -147,6 +152,8 @@ internal sealed class ImageArchiveScanner(
     };
 
     private readonly ScanBudget budget = new(limits);
+    // The blocks of the outer gzip file and of every gzip layer that this check reads, as one: see GzipBlockBudget.
+    private readonly GzipBlockBudget gzipBlocks = new(limits);
     private readonly TimeProvider time = clock ?? TimeProvider.System;
     private ImageArchiveRefusalInfo? tripped;
     private long jsonBuffered;
@@ -163,7 +170,7 @@ internal sealed class ImageArchiveScanner(
         // Progress moves with every read of the source, and not only when a member starts, so it also moves while one layer of
         // many gigabytes is read.
         using var reporting = progress is null ? null : new ReportingStream(source, () => Report(source, length));
-        var (outer, gzip) = ImageArchiveInput.OpenOuter(reporting ?? source, limits, token);
+        var (outer, gzip) = ImageArchiveInput.OpenOuter(reporting ?? source, limits, gzipBlocks, token);
         var scan = new ArchiveScan { OuterGzip = gzip };
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var reader = new TarHeaderReader(outer, limits, token);
@@ -278,7 +285,7 @@ internal sealed class ImageArchiveScanner(
             Stream unpacked = input;
             if (member.Compression == StoredCompression.Gzip)
             {
-                unpacked = ImageArchiveInput.OpenGzip(input, limits, token);
+                unpacked = ImageArchiveInput.OpenGzip(input, limits, gzipBlocks, token);
                 unpackedHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                 // What comes out has to start like a tar archive, as a layer that is not packed has to.
                 var head = new byte[512];

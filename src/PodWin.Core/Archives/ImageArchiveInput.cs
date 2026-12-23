@@ -30,9 +30,11 @@ internal static class ImageArchiveInput
 
     /// <summary>
     /// Opens the outer archive of an image. The returned stream is forward-only unless it is the source itself. The second
-    /// value tells whether the file is a gzip file, which is read through its own decoder.
+    /// value tells whether the file is a gzip file, which is read through its own decoder. The decoder shares
+    /// <paramref name="blocks"/> with the streams of the layers, which belong to the same pass.
     /// </summary>
-    public static (Stream Tar, bool Gzip) OpenOuter(Stream source, ImageArchiveLimits limits, CancellationToken token)
+    public static (Stream Tar, bool Gzip) OpenOuter(
+        Stream source, ImageArchiveLimits limits, GzipBlockBudget blocks, CancellationToken token)
     {
         // A stream over a duplicated handle starts where the shared file pointer is, so the start is set first.
         source.Position = 0;
@@ -49,7 +51,7 @@ internal static class ImageArchiveInput
         }
 
         // A gzip file holds one tar archive. What comes out must start like one, and it is not unpacked a second time.
-        var decoder = new GzipDecoderStream(source, limits, token);
+        var decoder = new GzipDecoderStream(source, limits, blocks, token);
         var measured = new MeasuringReadStream(decoder, null, limits.MaxOuterBytes, ImageArchiveRefusal.UnpackedTooLarge);
         var unpackedHead = ReadHead(measured);
         if (unpackedHead.Length < 512 || !IsTarStart(unpackedHead))
@@ -71,9 +73,9 @@ internal static class ImageArchiveInput
         return filled == head.Length ? head : head[..filled];
     }
 
-    /// <summary>Opens a gzip stream for a layer.</summary>
-    public static Stream OpenGzip(Stream input, ImageArchiveLimits limits, CancellationToken token) =>
-        new GzipDecoderStream(input, limits, token);
+    /// <summary>Opens a gzip stream for a layer. It shares <paramref name="blocks"/> with the other streams of the pass.</summary>
+    public static Stream OpenGzip(Stream input, ImageArchiveLimits limits, GzipBlockBudget blocks, CancellationToken token) =>
+        new GzipDecoderStream(input, limits, blocks, token);
 
     // An empty archive starts with an empty block. A header with a tar magic but a wrong checksum is a damaged tar,
     // which the reader names; anything else is not an archive.
