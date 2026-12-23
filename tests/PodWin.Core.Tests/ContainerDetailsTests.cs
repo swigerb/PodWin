@@ -336,6 +336,7 @@ public sealed class ContainerDetailsTests
             @"private async void Dialog_Opened\([^)]*\)\s*\{\s*" +
             @"var cancellationToken = lifetime.Token;\s*try\s*\{\s*" +
             @"await contentLoaded\.WaitAsync\(cancellationToken\);\s*" +
+            @"(?:if \(AppShutdown\.HasBegun\)\s*return;\s*)?" +
             @"await ViewModel.LoadAsync\(cancellationToken\);\s*" +
             @"ViewModel\.LoadPublishedPortLinks\(PortLinks\);\s*\}\s*" +
             @"catch \(OperationCanceledException\) when \(cancellationToken.IsCancellationRequested\)\s*" +

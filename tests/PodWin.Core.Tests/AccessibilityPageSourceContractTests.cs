@@ -571,6 +571,10 @@ public sealed class AccessibilityPageSourceContractTests
         Assert.Contains("ImagesLayout.SizeChanged += (_, _) => UpdateImagesControlsCap();",
             code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.RevealWith = ImagesToolbar;", code, StringComparison.Ordinal);
+        // The toolbar wraps with the width and the labels, so the line of the buttons that made the result is not always
+        // its last one: the bar is told which buttons start the operations.
+        Assert.Contains(
+            "ImagesOutcomeBar.RevealButtons = [ImagesPullOpenButton, ImagesLoadOpenButton];", code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.SizeChanged += (_, _) => UpdateImagesControlsCap();",
             code, StringComparison.Ordinal);
         Assert.Contains("ImagesOutcomeBar.ResultChanged += (_, _) =>", code, StringComparison.Ordinal);

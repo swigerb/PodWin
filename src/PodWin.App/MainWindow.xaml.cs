@@ -2194,9 +2194,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             return;
         }
         // It stays silent when the page or a dialog says the same read. Any other dialog hides it, so it waits for that
-        // dialog to close.
+        // dialog to close, and for the pause after it.
         var cover = VoiceOrder.FooterCover(
-            viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowing(Root.XamlRoot),
+            viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowingOrJustClosed(Root.XamlRoot),
             ContentDialogPresenter.IsGivingResult(Root.XamlRoot));
         if (cover == StatusLineCover.Dialog)
         {

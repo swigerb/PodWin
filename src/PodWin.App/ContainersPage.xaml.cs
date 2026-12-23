@@ -644,7 +644,8 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
 
     // The page decides when it speaks at the moment of speaking: a result banner that appeared since the change already
     // tells the person this, and so does a dialog that reports the read. Any other dialog hides the line, which then
-    // waits for it to close and is said then. A newer change of the same line takes over from an older one that waits.
+    // waits for it to close, and for the pause after it, and is said then. A newer change of the same line takes over from
+    // an older one that waits.
     private readonly Dictionary<TextBlock, int> announcementVersions = [];
 
     private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null)
@@ -664,7 +665,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             status.ActualHeight <= 0)
             return;
         var cover = VoiceOrder.Cover(
-            subject ?? "", subject is null ? null : ViewModel, ContentDialogPresenter.IsShowing(XamlRoot),
+            subject ?? "", subject is null ? null : ViewModel, ContentDialogPresenter.IsShowingOrJustClosed(XamlRoot),
             ContentDialogPresenter.IsGivingResult(XamlRoot), lineIsInsideDialog: false);
         if (cover == StatusLineCover.Said)
             return;

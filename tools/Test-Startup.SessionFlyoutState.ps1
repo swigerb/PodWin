@@ -20,6 +20,10 @@ function Test-OutcomeSeverity($Bar, [string] $Severity) { Test-ElementText $Bar 
 #   First:  the pair, or else the result from the top of the view, with its action within reach. For a result that the
 #           page can't show whole, and only at the smallest window: the default window has the room in every language.
 #   Legacy: the text of the result and its action are in view together. Below 200% text nothing more is asked.
+#   Top:    for a page that has no buttons to keep with its result (Volumes, Containers, Networks): the whole result with
+#           its action, or else its text from the top of the view with its action within reach. Their controls get a share
+#           of the page, so at the smallest window at 200% text a long result, in a language with long words, can be taller
+#           than the room. In English the result fits there, and the Legacy check stands.
 function Get-OutcomeFramingMode(
     [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
     $smallest = $WindowWidthDip -lt 1000
@@ -35,17 +39,31 @@ function Get-OutcomeFramingMode(
     'First'
 }
 
+function Get-OutcomeFramingModeWithoutButtons(
+    [double] $TextScale, [double] $WindowWidthDip, [bool] $English, [bool] $Short) {
+    if ($WindowWidthDip -ge 1000 -or $TextScale -lt 2 -or ($English -and $Short)) { return 'Legacy' }
+    'Top'
+}
+
 # The buttons that a result of this operation is shown with, and the height that one of them has when it is whole.
-# Short is a result that the smallest window still shows whole in English: every one but a failed pull.
+# Short is a result that the smallest window still shows whole in English: every one but a failed pull. A page whose
+# result has no buttons to keep with it passes none (see Top above).
 function New-OutcomeFraming([string[]] $ButtonIds, [double] $WholeButtonHeight, [switch] $Short) {
     [pscustomobject]@{ ButtonIds = $ButtonIds; WholeButtonHeight = $WholeButtonHeight; Short = [bool] $Short }
 }
+
+# The framing of a result on a page that has no buttons to keep with it: Volumes, Containers and Networks. Every result
+# there fits whole at the smallest window in English.
+function New-OutcomeFramingWithoutButtons { New-OutcomeFraming @() 0 -Short }
 
 function Get-OutcomeFramingNow($Framing) {
     if (-not $Framing) { return 'Legacy' }
     $scale = Get-NativeScale
     $widthDip = $window.Current.BoundingRectangle.Width / $scale.Rasterization
     $english = -not $PseudoLocale -and ((-not $Language) -or $Language -like 'en*')
+    if (@($Framing.ButtonIds).Count -eq 0) {
+        return Get-OutcomeFramingModeWithoutButtons $scale.Text $widthDip $english $Framing.Short
+    }
     Get-OutcomeFramingMode $scale.Text $widthDip $english $Framing.Short
 }
 
@@ -89,9 +107,37 @@ function Get-OutcomeBottomGap($Bar, $Last, $Text, [bool] $LastIsButton, [double]
     }
 }
 
+# Where the nearest scroll viewer of a result is scrolled to, in DIP: its offset, its viewport and the extent of its content.
+# UI Automation gives the offset as a percent of what can be scrolled and the viewport as a percent of the content. Null where
+# the viewer says nothing, such as a page without one.
+function Get-OutcomeScrollState($Viewer, [double] $Raster) {
+    if (-not $Viewer) { return $null }
+    # What a failed run prints must never fail a check that would have passed: a viewer that can't say is no reading.
+    try {
+        $pattern = $null
+        if (-not $Viewer.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref] $pattern)) { return $null }
+        $viewport = $Viewer.Current.BoundingRectangle.Height / $Raster
+        $size = $pattern.Current.VerticalViewSize
+        $extent = if ($size -gt 0) { $viewport * 100 / $size } else { $viewport }
+        $percent = $pattern.Current.VerticalScrollPercent
+        [pscustomobject]@{
+            OffsetDip = if ($percent -ge 0) { $percent / 100 * ($extent - $viewport) } else { 0.0 }
+            ViewportDip = $viewport
+            ExtentDip = $extent
+        }
+    }
+    catch { $null }
+}
+
+function Get-OutcomeElementDip($Element, [double] $Raster) {
+    if ($Element) { $Element.Current.BoundingRectangle.Height / $Raster } else { [double]::NaN }
+}
+
 # Where a result and the buttons of its operation are right now. Nothing is scrolled. UI Automation reports only the
 # visible part of an element, so a part that is cut off is shorter than a whole one. The bar's bottom edge is read as
-# Get-OutcomeBottomGap says, and the last line of the text has to be whole whatever the padding is (LastLineWhole).
+# Get-OutcomeBottomGap says, and the last line of the text has to be whole whatever the padding is (LastLineWhole). The
+# heights, the place of the bar and the scroll state are not judged: they are what a failed run prints
+# (Format-OutcomeFramingDetail).
 function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $Framing, [bool] $OffersRefresh) {
     try {
         $bar = By-Id $Id
@@ -99,17 +145,24 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
         $scale = Get-NativeScale
         $raster = $scale.Rasterization
         $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $raster
-        $view = (Get-ViewportChain $bar { By-Id $Id } "the $Id result").Rect
+        $chain = Get-ViewportChain $bar { By-Id $Id } "the $Id result"
+        $view = $chain.Rect
         $titleElement = Find-DescendantByExactName $bar $Title
         $messageElement = Find-DescendantByExactName $bar $Message
         $refresh = if ($OffersRefresh) { By-Id "${Id}Refresh" } else { $null }
         $last = if ($OffersRefresh) { $refresh } else { $messageElement }
         $gap = Get-OutcomeBottomGap $bar $last $messageElement ([bool] $OffersRefresh) $raster
-        $buttons = @($Framing.ButtonIds | ForEach-Object {
+        $buttonReadings = @($Framing.ButtonIds | ForEach-Object {
             $button = By-Id $_
-            [bool] ($button -and (Test-VisibleBounds $button $view) -and
-                $button.Current.BoundingRectangle.Height -ge $Framing.WholeButtonHeight - 2)
+            $inView = [bool] ($button -and (Test-VisibleBounds $button $view))
+            [pscustomobject]@{
+                Id = $_
+                InView = $inView
+                HeightDip = Get-OutcomeElementDip $button $raster
+                Whole = [bool] ($inView -and $button.Current.BoundingRectangle.Height -ge $Framing.WholeButtonHeight - 2)
+            }
         })
+        $buttons = @($buttonReadings | ForEach-Object { $_.Whole })
         [pscustomobject]@{
             View = $view
             TitleWhole = [bool] ((Test-VisibleBounds $titleElement $view) -and
@@ -128,12 +181,47 @@ function Read-OutcomeFraming([string] $Id, [string] $Title, [string] $Message, $
             TitleTopDip = if ($titleElement) {
                 ($titleElement.Current.BoundingRectangle.Top - $view.Top) / $raster
             } else { [double]::NaN }
+            BarTopDip = ($bar.Current.BoundingRectangle.Top - $view.Top) / $raster
+            TitleHeightDip = Get-OutcomeElementDip $titleElement $raster
+            MessageHeightDip = Get-OutcomeElementDip $messageElement $raster
+            RefreshHeightDip = Get-OutcomeElementDip $refresh $raster
+            ButtonReadings = $buttonReadings
+            Scroll = Get-OutcomeScrollState (@($chain.Viewers) | Select-Object -First 1) $raster
         }
     }
     catch {
         if (Test-UiElementUnavailable $_.Exception) { return $null }
         throw
     }
+}
+
+# What a reading of a result saw, on one line: which parts were whole, where the bar ends, how tall each part is, where the
+# buttons are, and where the viewer is scrolled to. A run that fails prints the last reading, so that it can say why.
+function Format-OutcomeFramingDetail($Reading) {
+    $detail = 'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}; LeastGapDip={9:F0}; ButtonBeside={10}' -f
+        $Reading.View, $Reading.TitleWhole, $Reading.MessageWhole, $Reading.LastLineWhole, $Reading.RefreshWhole,
+        $Reading.BottomGapDip, $Reading.BottomEdgeShown, $Reading.ButtonsWhole, $Reading.TitleTopDip,
+        $Reading.LeastGapDip, $Reading.ButtonBeside
+    $buttons = @($Reading.ButtonReadings | ForEach-Object {
+        '{0}(whole={1}; inView={2}; heightDip={3:F1})' -f $_.Id, $_.Whole, $_.InView, $_.HeightDip
+    }) -join ', '
+    '{0}; BarTopDip={1:F1}; BarHeightDip={2:F1}; TitleHeightDip={3:F1}; MessageHeightDip={4:F1}; RefreshHeightDip={5:F1}; Buttons=[{6}]; Scroll=[{7}]' -f
+        $detail, $Reading.BarTopDip, $Reading.BarHeightDip, $Reading.TitleHeightDip, $Reading.MessageHeightDip,
+        $Reading.RefreshHeightDip, $buttons, (Format-OutcomeScroll $Reading.Scroll)
+}
+
+function Format-OutcomeScroll($Scroll) {
+    if (-not $Scroll) { return 'unknown' }
+    'offsetDip={0:F1}; viewportDip={1:F1}; extentDip={2:F1}' -f $Scroll.OffsetDip, $Scroll.ViewportDip, $Scroll.ExtentDip
+}
+
+# How the Images page split its height, for a failed run to print: the cap that the controls got, the usual one, the page's
+# height and whether a result is open. Empty for any other page.
+function Format-OutcomePageSplit([string] $Id) {
+    if ($Id -ne 'ImagesOutcome' -or -not (Get-Command Get-ImagesSplit -ErrorAction SilentlyContinue)) { return '' }
+    $page = Get-ImagesSplit
+    if (-not $page) { return '' }
+    '; Split=[Cap={0}; Usual={1}; Host={2}; ResultOpen={3}]' -f $page.Cap, $page.Usual, $page.Host, $page.ResultOpen
 }
 
 function Test-OutcomeFramingMet([string] $Mode, $Reading) {
@@ -148,25 +236,44 @@ function Test-OutcomeFramingMet([string] $Mode, $Reading) {
         'Pair' { $pair }
         'Whole' { $whole }
         'First' { $pair -or $fromTheTop }
+        'Top' { $whole -or $fromTheTop }
         default { throw "Unknown result framing '$Mode'." }
     }
+}
+
+# A result that was never framed as asked says what the last reading saw, and the window is saved as it was. The timeout
+# alone says nothing of why.
+function Write-OutcomeFramingTimeout([string] $Id, [string] $Label, [string] $Mode, $Reading) {
+    $detail = if ($Reading) { Format-OutcomeFramingDetail $Reading } else { 'the result was never read' }
+    [Console]::Error.WriteLine("OutcomeFramingTimedOut; Label=$Label; Mode=$Mode; $detail$(Format-OutcomePageSplit $Id)")
+    Save-OutcomeTimeoutScreenshot $Label
+}
+
+function Save-OutcomeTimeoutScreenshot([string] $Label) {
+    if (-not (Get-Command Save-DetailsScreenshot -ErrorAction SilentlyContinue)) { return }
+    try { Save-DetailsScreenshot ('outcome-timed-out-' + (($Label -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant())) }
+    catch { [Console]::Error.WriteLine("OutcomeTimeoutScreenshotFailed; Label=$Label") }
 }
 
 # The page corrects the place of a new result for 1.5 seconds. Only where it settles counts, and nothing here scrolls it.
 function Assert-OutcomeFraming(
     [string] $Mode, [string] $Id, [string] $Title, [string] $Message, [string] $Label, $Framing, [bool] $OffersRefresh) {
-    $null = Wait-ForUi {
-        Test-OutcomeFramingMet $Mode (Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh)
-    } "the $Label result in view as '$Mode' requires"
+    $seen = @{ Reading = $null }
+    try {
+        $null = Wait-ForUi {
+            $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
+            if ($reading) { $seen.Reading = $reading }
+            Test-OutcomeFramingMet $Mode $reading
+        } "the $Label result in view as '$Mode' requires"
+    }
+    catch {
+        if ($_.Exception.Message -match 'timed out') { Write-OutcomeFramingTimeout $Id $Label $Mode $seen.Reading }
+        throw
+    }
     Start-Sleep -Milliseconds 1700
     $reading = Read-OutcomeFraming $Id $Title $Message $Framing $OffersRefresh
     if (-not (Test-OutcomeFramingMet $Mode $reading)) {
-        $detail = if ($reading) {
-            'View={0}; TitleWhole={1}; MessageWhole={2}; LastLineWhole={3}; RefreshWhole={4}; BottomGapDip={5:F1}; BottomEdgeShown={6}; ButtonsWhole={7}; TitleTopDip={8:F1}; LeastGapDip={9:F0}; ButtonBeside={10}' -f
-                $reading.View, $reading.TitleWhole, $reading.MessageWhole, $reading.LastLineWhole, $reading.RefreshWhole,
-                $reading.BottomGapDip, $reading.BottomEdgeShown, $reading.ButtonsWhole, $reading.TitleTopDip,
-                $reading.LeastGapDip, $reading.ButtonBeside
-        } else { 'the result is gone' }
+        $detail = if ($reading) { Format-OutcomeFramingDetail $reading } else { 'the result is gone' }
         [Console]::Error.WriteLine("OutcomeFramingFailed; Label=$Label; Mode=$Mode; $detail")
         throw "The $Label result did not stay in view as '$Mode' requires after the page settled."
     }
@@ -178,7 +285,7 @@ function Assert-OutcomeFraming(
             $reading.BottomEdgeShown
         Assert-ImagesListKeepsItsRow $Label $(if ($whole) { $reading.BarHeightDip } else { [double]::NaN })
     }
-    if ($Mode -eq 'First' -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
+    if (($Mode -in 'First', 'Top') -and $OffersRefresh -and -not $reading.RefreshWhole) { Assert-OutcomeRefreshReachable $Id $Label }
 }
 
 # A result that is longer than the room is read from the top. Its button is reached by scrolling and with the keyboard.
@@ -275,6 +382,31 @@ function Assert-OutcomeIdDrawn([string] $BarId, [string] $IdPattern, [string] $L
 # seconds that a result's reveal runs is the worst moment for a timer or a queued callback of that result.
 function Set-OutcomeSeen { $script:OutcomeSeenAt = [System.Diagnostics.Stopwatch]::StartNew() }
 
+# What a part of a result looked like when a check of it timed out: whether it is whole inside the view, how tall it is
+# against how tall a whole one is, and how far below the top of the view it starts. UI Automation reports only the
+# visible part of an element, so a part that is cut off is shorter than a whole one.
+function Format-OutcomePartReading($Part, $View, [double] $Raster) {
+    if (-not $Part.Element) { return '{0}(missing)' -f $Part.Name }
+    $bounds = $Part.Element.Current.BoundingRectangle
+    '{0}(inView={1}; heightDip={2:F1} of {3:F1}; topDip={4:F1})' -f $Part.Name,
+        [bool] ($View -and (Test-VisibleBounds $Part.Element $View)), ($bounds.Height / $Raster), ($Part.Height / $Raster),
+        $(if ($View) { ($bounds.Top - $View.Top) / $Raster } else { [double]::NaN })
+}
+
+# A result whose text and button were never all on screen says what the last reading saw, and the window is saved as it was.
+function Write-OutcomeLegacyTimeout([string] $Id, [string] $Label, $Seen, [double] $Raster) {
+    $detail = try {
+        if (-not $Seen.Parts) { 'the result was never read' } else {
+            $parts = @($Seen.Parts | ForEach-Object { Format-OutcomePartReading $_ $Seen.View $Raster }) -join '; '
+            $viewer = if ($Seen.Chain) { @($Seen.Chain.Viewers) | Select-Object -First 1 }
+            'View={0}; Parts=[{1}]; Scroll=[{2}]' -f $Seen.View, $parts, (Format-OutcomeScroll (Get-OutcomeScrollState $viewer $Raster))
+        }
+    }
+    catch { 'the last reading is gone' }
+    [Console]::Error.WriteLine("OutcomeLegacyTimedOut; Label=$Label; $detail$(Format-OutcomePageSplit $Id)")
+    Save-OutcomeTimeoutScreenshot $Label
+}
+
 # A result says what the operation did, then whether the list was read again. The text and the refresh button must be
 # on screen together without scrolling. With a framing, the Images page has to show the result as its room allows.
 function Assert-OperationOutcome(
@@ -292,18 +424,29 @@ function Assert-OperationOutcome(
     } else {
         $scale = Get-NativeScale
         $lineHeight = 14 * [Math]::Max(1, $scale.Text) * $scale.Rasterization
-        $null = Wait-ForUi {
-            $bar = By-Id $Id
-            $view = if ($bar) { (Get-ViewportChain $bar { By-Id $Id } "$Label result").Rect }
-            $parts = @(
-                @{ Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
-                @{ Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }
-                if ($OffersRefresh) { @{ Element = By-Id $refreshId; Height = 30 * $scale.Rasterization } })
-            @($parts | Where-Object {
-                -not (Test-VisibleBounds $_.Element $view) -or
-                    $_.Element.Current.BoundingRectangle.Height -lt $_.Height
-            }).Count -eq 0
-        } "the $Label result text and its refresh button on screen together"
+        $seen = @{ Parts = $null; View = $null; Chain = $null }
+        try {
+            $null = Wait-ForUi {
+                $bar = By-Id $Id
+                $chain = if ($bar) { Get-ViewportChain $bar { By-Id $Id } "$Label result" }
+                $view = if ($chain) { $chain.Rect }
+                $parts = @(
+                    @{ Name = 'Title'; Element = Find-DescendantByExactName $bar $Title; Height = $lineHeight }
+                    @{ Name = 'Message'; Element = Find-DescendantByExactName $bar $Message; Height = $lineHeight }
+                    if ($OffersRefresh) { @{ Name = 'Refresh'; Element = By-Id $refreshId; Height = 30 * $scale.Rasterization } })
+                $seen.Parts = $parts
+                $seen.View = $view
+                $seen.Chain = $chain
+                @($parts | Where-Object {
+                    -not (Test-VisibleBounds $_.Element $view) -or
+                        $_.Element.Current.BoundingRectangle.Height -lt $_.Height
+                }).Count -eq 0
+            } "the $Label result text and its refresh button on screen together"
+        }
+        catch {
+            if ($_.Exception.Message -match 'timed out') { Write-OutcomeLegacyTimeout $Id $Label $seen $scale.Rasterization }
+            throw
+        }
     }
     if (-not $OffersRefresh -and (By-Id $refreshId)) { throw "The $Label result still offers to refresh the inventory." }
     Write-Host "PASS: the $Label result shows $Severity, '$Title' and '$Message'; refresh offered=$OffersRefresh."
@@ -342,14 +485,28 @@ function Show-ResultAgainBeforeTheClose([string] $Id, [scriptblock] $Show, [stri
 # that fits the page.
 function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label, [string] $Message = '') {
     $scale = Get-NativeScale
-    $null = Wait-ForUi {
-        $bar = By-Id $Id
-        $refresh = By-Id "${Id}Refresh"
-        if (-not ($bar -and $refresh)) { return $false }
-        $text = if ($Message) { Find-DescendantByExactName $bar $Message }
-        $gap = Get-OutcomeBottomGap $bar $refresh $text $true $scale.Rasterization
-        $gap.GapDip -ge $gap.LeastDip
-    } "the bottom edge of the $Label result on screen below its refresh button"
+    $seen = @{ Gap = $null }
+    try {
+        $null = Wait-ForUi {
+            $bar = By-Id $Id
+            $refresh = By-Id "${Id}Refresh"
+            if (-not ($bar -and $refresh)) { return $false }
+            $text = if ($Message) { Find-DescendantByExactName $bar $Message }
+            $gap = Get-OutcomeBottomGap $bar $refresh $text $true $scale.Rasterization
+            $seen.Gap = $gap
+            $gap.GapDip -ge $gap.LeastDip
+        } "the bottom edge of the $Label result on screen below its refresh button"
+    }
+    catch {
+        if ($_.Exception.Message -match 'timed out') {
+            $gapText = if ($seen.Gap) {
+                'BottomGapDip={0:F1}; LeastGapDip={1:F0}; ButtonBeside={2}' -f $seen.Gap.GapDip, $seen.Gap.LeastDip, $seen.Gap.Beside
+            } else { 'the bar or its button was never read' }
+            [Console]::Error.WriteLine("OutcomeBottomEdgeTimedOut; Label=$Label; $gapText")
+            Save-OutcomeTimeoutScreenshot $Label
+        }
+        throw
+    }
     Write-Host "PASS: the $Label result shows its bottom edge below its refresh button."
 }
 
@@ -403,11 +560,11 @@ function Assert-OperationOutcomeAtMinimumSize(
         if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
             throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
         }
-        if ((Get-OutcomeFramingNow $Framing) -ne 'First') {
+        if ((Get-OutcomeFramingNow $Framing) -notin 'First', 'Top') {
             $null = Wait-InViewport { By-Id $Id } "the $Label result at 900 x 640" -PreserveFocus
         }
         Assert-OperationOutcome $Id $Severity $Title $Message "$Label at 900 x 640" -OffersRefresh -Framing $Framing
-        if ($Framing) { Assert-OutcomeButtonsReachable $Framing "$Label at 900 x 640" }
+        if ($Framing -and @($Framing.ButtonIds).Count -gt 0) { Assert-OutcomeButtonsReachable $Framing "$Label at 900 x 640" }
     }
     finally {
         $transform.Resize($original.Width, $original.Height)

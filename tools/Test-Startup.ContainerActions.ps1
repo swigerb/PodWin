@@ -160,6 +160,7 @@ function Assert-ContainerActions {
         throw 'The stale list notice repeats what the container Delete result already says.'
     }
     Assert-FailedRefreshRecovery 'ContainersOutcome' 'ContainersDeleteSucceeded' '' 'container Delete' `
-        'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5
+        'container-delete-refresh-failed-dark' $failedRefreshTrace $deletedTrace 3 5 `
+        -Framing (New-OutcomeFramingWithoutButtons)
     if (By-IdPrefix 'ContainerActions_') { throw 'The deleted container is still listed after the refresh.' }
 }
