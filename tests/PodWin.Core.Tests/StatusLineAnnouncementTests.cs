@@ -11,12 +11,12 @@ public sealed class StatusLineAnnouncementTests
     {
         var (line, clock) = Open();
 
-        Assert.True(line.Change("Copied", "", isShown: true));
-        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, out var wait));
+        Assert.Equal(StatusLineWait.Start, line.Change("Copied", "", isShown: true));
+        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, isCovered: false, out var wait));
         Assert.Equal(pause, wait);
 
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
     }
 
     [Fact]
@@ -25,10 +25,10 @@ public sealed class StatusLineAnnouncementTests
         var (line, clock) = Open();
         Read(line, clock, "Copied");
 
-        Assert.True(line.Change("Copied", "", isShown: true));
+        Assert.Equal(StatusLineWait.Stop, line.Change("Copied", "", isShown: true));
         clock.Advance(pause);
 
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class StatusLineAnnouncementTests
         var (line, clock) = Open();
         Read(line, clock, "Copied");
 
-        Assert.False(line.Change("", "", isShown: true));
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineWait.Stop, line.Change("", "", isShown: true));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
         Read(line, clock, "Copied");
     }
 
@@ -53,7 +53,7 @@ public sealed class StatusLineAnnouncementTests
         line.Change("Copied", "", isShown: true);
         clock.Advance(pause);
 
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
     }
 
     [Fact]
@@ -62,9 +62,9 @@ public sealed class StatusLineAnnouncementTests
         var (line, clock) = Open();
         Read(line, clock, "Copied");
 
-        Assert.False(line.Change("Copied", "", isShown: false));
+        Assert.Equal(StatusLineWait.Stop, line.Change("Copied", "", isShown: false));
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
 
         Read(line, clock, "Copied");
     }
@@ -76,13 +76,13 @@ public sealed class StatusLineAnnouncementTests
         var line = new StatusLineAnnouncement(clock);
         line.Open("Ready", "", isShown: true);
 
-        Assert.True(line.Change("Ready", "", isShown: true));
+        Assert.Equal(StatusLineWait.Stop, line.Change("Ready", "", isShown: true));
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
 
         line.Change("Reading", "", isShown: true);
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
     }
 
     [Fact]
@@ -105,16 +105,16 @@ public sealed class StatusLineAnnouncementTests
         line.Change("Ready", "", isShown: true);
 
         clock.Advance(TimeSpan.FromMilliseconds(150));
-        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, out var wait));
+        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, isCovered: false, out var wait));
         Assert.Equal(TimeSpan.FromMilliseconds(250), wait);
 
         clock.Advance(wait);
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
 
         line.Change("Loading", "", isShown: true);
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class StatusLineAnnouncementTests
 
         line.Change("Reading", "", isShown: true);
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: false, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line, isShown: false));
 
         Read(line, clock, "Ready");
     }
@@ -147,7 +147,7 @@ public sealed class StatusLineAnnouncementTests
         line.Change("Ready", "", isShown: true);
         clock.Advance(pause);
 
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: false, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line, hasHeight: false));
         Read(line, clock, "Ready");
     }
 
@@ -159,7 +159,7 @@ public sealed class StatusLineAnnouncementTests
 
         clock.Advance(TimeSpan.FromHours(-1));
 
-        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, out var wait));
+        Assert.Equal(StatusLineStep.Wait, line.Settle(isShown: true, hasHeight: true, isCovered: false, out var wait));
         Assert.Equal(pause, wait);
     }
 
@@ -171,12 +171,12 @@ public sealed class StatusLineAnnouncementTests
 
         line.Close();
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
 
         line.Open("Ready", "", isShown: true);
         line.Change("Ready", "", isShown: true);
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class StatusLineAnnouncementTests
 
         line.Change("Copying 40 MB", "Copying", isShown: true);
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
 
         Read(line, clock, "Loading images", phase: "Loading");
     }
@@ -203,7 +203,7 @@ public sealed class StatusLineAnnouncementTests
         line.Change("Copying 9 MB", "Copying", isShown: true);
         clock.Advance(pause);
 
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
     [Fact]
@@ -211,10 +211,117 @@ public sealed class StatusLineAnnouncementTests
     {
         var (line, clock) = Open();
 
-        Assert.False(line.Change("", "Copying", isShown: true));
+        Assert.Equal(StatusLineWait.Stop, line.Change("", "Copying", isShown: true));
         clock.Advance(pause);
 
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+    }
+
+    // The progress of a transfer arrives every 200 ms and carries a new number each time. The number never moves the
+    // pause, so a step is read once, 400 ms after it began, and the numbers are never read on their own.
+    [Fact]
+    public void ANumberThatChangesEvery200MsForAMinuteNeverPostponesTheStep()
+    {
+        var (line, clock) = Open();
+        var heard = new List<(TimeSpan At, string Step)>();
+        var started = clock.GetUtcNow();
+        var step = "";
+        var waitUntil = DateTimeOffset.MinValue;
+
+        void Change(string text, string phase)
+        {
+            step = phase;
+            switch (line.Change(text, phase, isShown: true))
+            {
+                case StatusLineWait.Start:
+                    waitUntil = clock.GetUtcNow() + pause;
+                    break;
+                case StatusLineWait.Stop:
+                    waitUntil = DateTimeOffset.MinValue;
+                    break;
+            }
+        }
+
+        void Advance(TimeSpan span)
+        {
+            var end = clock.GetUtcNow() + span;
+            while (waitUntil != DateTimeOffset.MinValue && waitUntil <= end)
+            {
+                clock.Advance(waitUntil - clock.GetUtcNow());
+                waitUntil = DateTimeOffset.MinValue;
+                if (line.Settle(isShown: true, hasHeight: true, isCovered: false, out var wait) == StatusLineStep.Announce)
+                    heard.Add((clock.GetUtcNow() - started, step));
+                else if (wait > TimeSpan.Zero)
+                    waitUntil = clock.GetUtcNow() + wait;
+            }
+            clock.Advance(end - clock.GetUtcNow());
+        }
+
+        Change("Starting", "Starting");
+        Advance(TimeSpan.FromMilliseconds(1000));
+        for (var update = 1; update <= 300; update++)
+        {
+            Change($"Downloading: latest layer {update} MB / 300 MB", "Pulling");
+            Advance(TimeSpan.FromMilliseconds(200));
+        }
+
+        Assert.Equal(
+            [(TimeSpan.FromMilliseconds(400), "Starting"), (TimeSpan.FromMilliseconds(1400), "Pulling")],
+            heard);
+    }
+
+    [Fact]
+    public void ANewStepStartsItsOwnPauseAndTheNumbersInsideItDoNotMoveIt()
+    {
+        var (line, clock) = Open();
+
+        line.Change("Starting", "Starting", isShown: true);
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal(StatusLineWait.Start, line.Change("Downloading 1 MB", "Pulling", isShown: true));
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal(StatusLineWait.Keep, line.Change("Downloading 2 MB", "Pulling", isShown: true));
+
+        clock.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+    }
+
+    [Fact]
+    public void AnotherVoiceThatSpokeForTheLineKeepsItSilentNowAndWhenThatVoiceIsGone()
+    {
+        var (line, clock) = Open();
+
+        line.Change("Snapshot A", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line, isCovered: true));
+
+        Assert.Equal(StatusLineWait.Stop, line.Change("Snapshot A", "", isShown: true));
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+
+        Read(line, clock, "Snapshot B");
+    }
+
+    [Fact]
+    public void ATextThatIsShownQuietlyIsNotReadButTheNextOneIs()
+    {
+        var (line, clock) = Open();
+
+        line.Quiet("Trial finished");
+        line.Change("Trial finished", "", isShown: false);
+        line.Change("Trial finished", "", isShown: true);
+        clock.Advance(pause);
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
+
+        Read(line, clock, "Trial failed");
+    }
+
+    [Fact]
+    public void AQuietMarkForOneTextDoesNotSilenceAnotherText()
+    {
+        var (line, clock) = Open();
+
+        line.Quiet("Trial finished");
+        Read(line, clock, "Trial failed");
     }
 
     private static (StatusLineAnnouncement Line, ManualTimeProvider Clock) Open()
@@ -225,14 +332,18 @@ public sealed class StatusLineAnnouncementTests
         return (line, clock);
     }
 
+    private static StatusLineStep Settle(
+        StatusLineAnnouncement line, bool isShown = true, bool hasHeight = true, bool isCovered = false) =>
+        line.Settle(isShown, hasHeight, isCovered, out _);
+
     // The text changes and stays for the whole pause, then it is read exactly once.
     private static void Read(
         StatusLineAnnouncement line, ManualTimeProvider clock, string text, string phase = "")
     {
-        Assert.True(line.Change(text, phase, isShown: true));
+        Assert.Equal(StatusLineWait.Start, line.Change(text, phase, isShown: true));
         clock.Advance(pause);
-        Assert.Equal(StatusLineStep.Announce, line.Settle(isShown: true, hasHeight: true, out _));
-        Assert.Equal(StatusLineStep.Idle, line.Settle(isShown: true, hasHeight: true, out _));
+        Assert.Equal(StatusLineStep.Announce, Settle(line));
+        Assert.Equal(StatusLineStep.Idle, Settle(line));
     }
 
     private sealed class ManualTimeProvider : TimeProvider

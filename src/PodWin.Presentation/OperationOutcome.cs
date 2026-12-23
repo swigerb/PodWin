@@ -101,6 +101,7 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     [NotifyPropertyChangedFor(nameof(Title))]
     [NotifyPropertyChangedFor(nameof(Message))]
     [NotifyPropertyChangedFor(nameof(OffersRefresh))]
+    [NotifyPropertyChangedFor(nameof(ReportsRead))]
     public partial OutcomePresentation? Current { get; private set; }
 
     /// <summary>True while the operation's own session is connected.</summary>
@@ -112,6 +113,12 @@ public sealed partial class OutcomeBannerViewModel(IUiStrings strings, Func<Date
     public string Title => Current?.Title ?? "";
     public string Message => Current?.Message ?? "";
     public bool OffersRefresh => Current?.OffersRefresh == true;
+
+    /// <summary>
+    /// The open result says how the list read went, or that it needs a read. It then speaks for the page's read
+    /// lines. A result of something that can't have changed anything says nothing about the list.
+    /// </summary>
+    public bool ReportsRead => Current is not null && report is { MayHaveChanged: true };
     public RuntimeSession? Session { get; private set; }
 
     /// <summary>

@@ -15,7 +15,8 @@ public enum VolumeInventoryState
     Stale
 }
 
-public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOffset>? utcNow = null) : ObservableObject
+public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOffset>? utcNow = null)
+    : ObservableObject, IPageVoices
 {
     private IReadOnlyList<VolumeSummary>? volumes;
     private VolumeInventory? mutationInventory;
@@ -121,7 +122,12 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public bool IsCountVisible => HasInventory;
     public bool IsStale => InventoryState == VolumeInventoryState.Stale;
     public bool HasInventory => volumes is not null;
-    private bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => IsSessionConnected && InventoryState == VolumeInventoryState.Ready;
+    public bool IsListOutOfDate => InventoryState is VolumeInventoryState.Failed or VolumeInventoryState.Stale;
+    public bool IsReadLineShown => IsStatusVisible;
     public bool CanUseRows => CanRefresh && IsListCurrent;
     public bool CanInspectSelected => SelectedVolume is { } row && CanUseIdentity(row);
     public bool CanDeleteSelected => SelectedVolume is { } row && CanDelete(row);

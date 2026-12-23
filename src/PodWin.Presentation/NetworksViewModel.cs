@@ -74,7 +74,7 @@ public sealed record NetworkListItem(string Name, string Id, string Kind,
 
 public sealed partial class NetworksViewModel(
     IUiStrings strings, INetworkReader? reader = null, Func<bool>? isSessionConnected = null,
-    Func<DateTimeOffset>? utcNow = null) : ObservableObject
+    Func<DateTimeOffset>? utcNow = null) : ObservableObject, IPageVoices
 {
     private const string copyAutomationIdPrefix = "NetworkCopyId_";
     private const string endpointCopyAutomationIdPrefix = "NetworkEndpointCopyId_";
@@ -145,6 +145,8 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(row);
         ArgumentNullException.ThrowIfNull(clipboard);
+        // Every press is confirmed, so the same result is new again after it is cleared.
+        CopyStatus = "";
         if (!Items.Any(item => ReferenceEquals(item, row)))
         {
             CopyStatus = strings.GetString("NetworksCopyIdStale");
@@ -223,6 +225,12 @@ public sealed partial class NetworksViewModel(
     public bool IsStatusVisible => !(IsEmpty && State is NetworkInventoryState.NotConnected
         or NetworkInventoryState.ExternalSession or NetworkInventoryState.NotRead);
 
+    // What VoiceOrder needs to know about this page.
+    public bool IsTransferRunning => false;
+    public bool IsListCurrent => State == NetworkInventoryState.Ready;
+    public bool IsListOutOfDate => State == NetworkInventoryState.Failed;
+    public bool IsReadLineShown => IsStatusVisible;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanRead))]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
@@ -252,6 +260,7 @@ public sealed partial class NetworksViewModel(
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(clipboard);
+        CopyStatus = "";
         if (!Items.SelectMany(row => row.Endpoints).Any(item => ReferenceEquals(item, endpoint)))
         {
             CopyStatus = strings.GetString("NetworksEndpointCopyIdStale");

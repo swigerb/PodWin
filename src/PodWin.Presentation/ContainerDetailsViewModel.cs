@@ -184,9 +184,11 @@ public sealed partial class ContainerDetailsViewModel(
             portLinks.Load(currentInspect);
     }
 
+    // Every press is confirmed, so the same result is new again after it is cleared.
     public void SetActionStatus(string message)
     {
         OverviewActionStatus = "";
+        ActionStatus = "";
         ActionStatus = message;
     }
 

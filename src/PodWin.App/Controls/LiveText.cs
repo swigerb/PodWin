@@ -11,7 +11,7 @@ namespace PodWin.App.Controls;
 /// <summary>
 /// Makes a status line speak. <c>AutomationProperties.LiveSetting</c> only says how a change should be announced, and
 /// a <c>TextBlock</c> never raises the event itself, so nothing is read without this. <c>Announces</c> sets the live
-/// setting and raises the event when a visible line shows new text. <see cref="StatusLineAnnouncement"/> decides when;
+/// setting and raises the event when a visible line shows new text. <see cref="LiveLine"/> decides when and whether;
 /// this class only connects it to the element. The state lives on the element, so a page or dialog that goes away
 /// takes it along.
 /// </summary>
@@ -28,6 +28,17 @@ public static class LiveText
     public static readonly DependencyProperty PhaseProperty = DependencyProperty.RegisterAttached(
         "Phase", typeof(string), typeof(LiveText), new PropertyMetadata(""));
 
+    /// <summary>
+    /// The kind of line, from <see cref="VoiceSubject"/>, when its page can cover it: a page's read lines stay silent
+    /// while its result banner or a transfer speaks. Without a subject only an open dialog covers the line.
+    /// </summary>
+    public static readonly DependencyProperty SubjectProperty = DependencyProperty.RegisterAttached(
+        "Subject", typeof(string), typeof(LiveText), new PropertyMetadata(""));
+
+    /// <summary>The page's view model, as <see cref="IPageVoices"/>. It is read when the line is about to speak.</summary>
+    public static readonly DependencyProperty PageProperty = DependencyProperty.RegisterAttached(
+        "Page", typeof(object), typeof(LiveText), new PropertyMetadata(null));
+
     private static readonly DependencyProperty announcerProperty = DependencyProperty.RegisterAttached(
         "Announcer", typeof(object), typeof(LiveText), new PropertyMetadata(null));
 
@@ -40,6 +51,34 @@ public static class LiveText
     public static string GetPhase(TextBlock element) => (string?)element.GetValue(PhaseProperty) ?? "";
 
     public static void SetPhase(TextBlock element, string value) => element.SetValue(PhaseProperty, value);
+
+    public static string GetSubject(TextBlock element) => (string?)element.GetValue(SubjectProperty) ?? "";
+
+    public static void SetSubject(TextBlock element, string value) => element.SetValue(SubjectProperty, value);
+
+    public static object? GetPage(TextBlock element) => element.GetValue(PageProperty);
+
+    public static void SetPage(TextBlock element, object? value) => element.SetValue(PageProperty, value);
+
+    /// <summary>
+    /// Shows the result of something the person just did and says it, also when the line already shows the same text.
+    /// The line is cleared first, because the same text again is not a change.
+    /// </summary>
+    public static void Say(TextBlock element, string text)
+    {
+        element.Text = "";
+        element.Text = text;
+    }
+
+    /// <summary>
+    /// Shows a text that the person has just heard from something else, such as a dialog that gave the result, and
+    /// does not say it again.
+    /// </summary>
+    public static void ShowQuietly(TextBlock element, string text)
+    {
+        (element.GetValue(announcerProperty) as Announcer)?.Quiet(text);
+        element.Text = text;
+    }
 
     private static void OnAnnouncesChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
     {
@@ -55,79 +94,81 @@ public static class LiveText
         announcer?.Enable(setting != AutomationLiveSetting.Off);
     }
 
-    // Listens only while the element is loaded. Unloading stops the wait and the listeners, so a page that is cached or
-    // dropped is not kept busy or alive by a line that no longer shows.
-    private sealed class Announcer
+    // Connects one line to its LiveLine. It holds no decision: it answers questions about the element, forwards the
+    // events and runs the timer. Listening starts when the line loads and ends when it leaves the tree, so a page that is
+    // cached or dropped is not kept busy or alive by a line that no longer shows.
+    private sealed class Announcer : ILiveLineHost, IPauseTimer
     {
         private readonly TextBlock text;
-        private readonly StatusLineAnnouncement line = new(TimeProvider.System);
+        private readonly LiveLine line;
+        private readonly List<Action> stopObserving = [];
         private DispatcherQueueTimer? timer;
-        private long textToken;
-        private long visibilityToken;
-        private long phaseToken;
-        private bool enabled;
-        private bool attached;
 
         public Announcer(TextBlock text)
         {
             this.text = text;
+            line = new LiveLine(this, this, TimeProvider.System);
             text.Loaded += Text_Loaded;
             text.Unloaded += Text_Unloaded;
         }
 
-        public void Enable(bool value)
+        public void Enable(bool value) => line.Enable(value);
+
+        public void Quiet(string value) => line.Quiet(value);
+
+        private void Text_Loaded(object sender, RoutedEventArgs args) => line.Loaded();
+
+        private void Text_Unloaded(object sender, RoutedEventArgs args) => line.Unloaded();
+
+        string ILiveLineHost.Text => text.Text;
+
+        string ILiveLineHost.Phase => GetPhase(text);
+
+        string ILiveLineHost.Subject => GetSubject(text);
+
+        IPageVoices? ILiveLineHost.Page => GetPage(text) as IPageVoices;
+
+        bool ILiveLineHost.IsVisible => text.Visibility == Visibility.Visible;
+
+        bool ILiveLineHost.IsLoaded => text.IsLoaded;
+
+        bool ILiveLineHost.IsInTree => text.XamlRoot is not null && VisualTreeHelper.GetParent(text) is not null;
+
+        bool ILiveLineHost.HasHeight => text.ActualHeight > 0;
+
+        bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowing(root);
+
+        bool ILiveLineHost.IsInsideDialog => IsInsideDialog();
+
+        IEnumerable<bool> ILiveLineHost.VisibleSelfAndParents()
         {
-            enabled = value;
-            if (!enabled)
-                Detach();
-            else if (text.IsLoaded)
-                Attach();
+            for (DependencyObject? current = text; current is not null; current = VisualTreeHelper.GetParent(current))
+                if (current is UIElement element)
+                    yield return element.Visibility == Visibility.Visible;
         }
 
-        private void Text_Loaded(object sender, RoutedEventArgs args)
+        void ILiveLineHost.Observe()
         {
-            if (enabled)
-                Attach();
+            Observe(TextBlock.TextProperty);
+            Observe(UIElement.VisibilityProperty);
+            Observe(PhaseProperty);
         }
 
-        private void Text_Unloaded(object sender, RoutedEventArgs args) => Detach();
-
-        private void Attach()
+        void ILiveLineHost.StopObserving()
         {
-            if (attached)
-                return;
-            attached = true;
-            line.Open(text.Text, GetPhase(text), text.Visibility == Visibility.Visible);
-            textToken = text.RegisterPropertyChangedCallback(TextBlock.TextProperty, Changed);
-            visibilityToken = text.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, Changed);
-            phaseToken = text.RegisterPropertyChangedCallback(PhaseProperty, Changed);
+            foreach (var stop in stopObserving)
+                stop();
+            stopObserving.Clear();
         }
 
-        private void Detach()
-        {
-            if (!attached)
-                return;
-            attached = false;
-            text.UnregisterPropertyChangedCallback(TextBlock.TextProperty, textToken);
-            text.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, visibilityToken);
-            text.UnregisterPropertyChangedCallback(PhaseProperty, phaseToken);
-            line.Close();
-            if (timer is null)
-                return;
-            timer.Stop();
-            timer.Tick -= Timer_Tick;
-            timer = null;
-        }
+        void ILiveLineHost.UpdateLayout() => text.UpdateLayout();
 
-        private void Changed(DependencyObject sender, DependencyProperty property)
-        {
-            if (line.Change(text.Text, GetPhase(text), text.Visibility == Visibility.Visible))
-                Wait(StatusLineAnnouncement.Pause);
-            else
-                timer?.Stop();
-        }
+        void ILiveLineHost.Raise() =>
+            (FrameworkElementAutomationPeer.FromElement(text)
+                ?? FrameworkElementAutomationPeer.CreatePeerForElement(text))
+                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
-        private void Wait(TimeSpan delay)
+        void IPauseTimer.Start(TimeSpan delay)
         {
             if (timer is null)
             {
@@ -140,36 +181,25 @@ public static class LiveText
             timer.Start();
         }
 
-        private void Timer_Tick(DispatcherQueueTimer sender, object args)
+        void IPauseTimer.Cancel() => timer?.Stop();
+
+        private void Timer_Tick(DispatcherQueueTimer sender, object args) => line.Tick();
+
+        // Every callback is registered here and can only be removed through its entry in the list.
+        private void Observe(DependencyProperty property)
         {
-            sender.Stop();
-            if (!attached)
-                return;
-            var shown = IsShown();
-            if (shown)
-                text.UpdateLayout();
-            switch (line.Settle(shown, shown && text.ActualHeight > 0, out var wait))
-            {
-                case StatusLineStep.Wait:
-                    Wait(wait);
-                    break;
-                case StatusLineStep.Announce:
-                    (FrameworkElementAutomationPeer.FromElement(text)
-                        ?? FrameworkElementAutomationPeer.CreatePeerForElement(text))
-                        ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-                    break;
-            }
+            var token = text.RegisterPropertyChangedCallback(property, Changed);
+            stopObserving.Add(() => text.UnregisterPropertyChangedCallback(property, token));
         }
 
-        // A line in a tab or section that isn't shown is not on screen, even though it is loaded.
-        private bool IsShown()
+        private void Changed(DependencyObject sender, DependencyProperty property) => line.Changed();
+
+        private bool IsInsideDialog()
         {
-            if (!text.IsLoaded)
-                return false;
             for (DependencyObject? current = text; current is not null; current = VisualTreeHelper.GetParent(current))
-                if (current is UIElement { Visibility: not Visibility.Visible })
-                    return false;
-            return true;
+                if (current is ContentDialog)
+                    return true;
+            return false;
         }
     }
 }

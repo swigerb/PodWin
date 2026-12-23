@@ -132,6 +132,41 @@ public sealed class RetainedSandboxStorageViewModelTests
         Assert.Equal(0, h.Runner.Calls);
     }
 
+    // An InfoBar says its severity and message when it opens, and only then. A second result closes the bar and opens it
+    // again, so it is said, and it opens with the severity that belongs to the new message.
+    [Fact]
+    public async Task EveryNoticeClosesTheBarAndOpensItAgainWithTheSeverityOfTheNewMessage()
+    {
+        using var h = CreateHarness([Entry(id)]);
+        await h.View.RefreshAsync(default);
+        var item = Assert.Single(h.View.Items);
+        var opened = new List<(string Notice, RetainedStorageNoticeKind Kind)>();
+        h.View.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RetainedSandboxStorageViewModel.Notice))
+                opened.Add((h.View.Notice, h.View.NoticeKind));
+        };
+
+        h.View.CopyPath(item, new RecordingClipboard());
+        h.View.ReportPathCopied(false);
+        h.View.CopyPath(item, new RecordingClipboard());
+        h.View.CopyPath(item, new RecordingClipboard());
+
+        const string copied = "Retained sandbox folder path copied.";
+        var failed = LocalizationTests.English.GetString("RetainedSandboxPathCopyFailed");
+        Assert.Equal(
+            [
+                (copied, RetainedStorageNoticeKind.Success),
+                ("", RetainedStorageNoticeKind.Success),
+                (failed, RetainedStorageNoticeKind.Warning),
+                ("", RetainedStorageNoticeKind.Warning),
+                (copied, RetainedStorageNoticeKind.Success),
+                ("", RetainedStorageNoticeKind.Success),
+                (copied, RetainedStorageNoticeKind.Success)
+            ],
+            opened);
+    }
+
     [Fact]
     public async Task DeclineOrMissingConfirmationNeverAcquires()
     {

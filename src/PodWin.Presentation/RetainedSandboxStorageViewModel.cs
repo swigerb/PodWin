@@ -244,7 +244,13 @@ public sealed partial class RetainedSandboxStorageViewModel(
         SetNotice(value.Text, value.Kind, origin);
     private void SetNotice(string text, RetainedStorageNoticeKind kind, NoticeOrigin origin)
     {
-        Notice = text; NoticeKind = kind; noticeOrigin = origin;
+        // An InfoBar says its severity and message when it opens. A new notice closes the old one first, so every
+        // result is heard, also a second copy of the same text, and the severity is set before the bar opens.
+        if (text.Length > 0 && HasNotice)
+            Notice = "";
+        noticeOrigin = origin;
+        NoticeKind = kind;
+        Notice = text;
     }
     private string Format(string key, params object[] values) =>
         string.Format(CultureInfo.CurrentCulture, strings.GetString(key), values);
