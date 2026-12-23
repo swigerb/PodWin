@@ -6210,8 +6210,10 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerShellTerminateMany" xml:space="preserve"><value>Hay {0} shells abiertos o abriéndose en esta sesión. Terminan cuando la sesión se detiene.</value></data>
   <data name="ContainerShellContainerOne" xml:space="preserve"><value>Hay un shell abierto o abriéndose en este contenedor. Termina cuando el contenedor se detiene.</value></data>
   <data name="ContainerShellContainerMany" xml:space="preserve"><value>Hay {0} shells abiertos o abriéndose en este contenedor. Terminan cuando el contenedor se detiene.</value></data>
-  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Hay un shell abierto o abriéndose. Desconectar no lo cierra. Sigue abierto y mantiene la sesión en ejecución.</value></data>
-  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>Hay {0} shells abiertos o abriéndose. Desconectar no los cierra. Siguen abiertos y mantienen la sesión en ejecución.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Hay un shell abierto. Desconectar no lo cierra. Sigue abierto y mantiene la sesión en ejecución.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>Hay {0} shells abiertos. Desconectar no los cierra. Siguen abiertos y mantienen la sesión en ejecución.</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>Se está abriendo un shell. Si desconecta ahora, es posible que no se abra.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>Se están abriendo {0} shells. Si desconecta ahora, es posible que no se abran.</value></data>
   <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>¿Desconectar de {0}?</value></data>
   <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Desconectar</value></data>
   <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>Shell de PodWin: contenedor {0} en la sesión {1}</value></data>

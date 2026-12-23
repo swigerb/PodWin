@@ -74,14 +74,15 @@ public sealed class OpenShellConfirmationTests
     }
 
     [Fact]
-    public void DisconnectingAsksWhileAShellIsOpenAndSaysThatTheShellStaysOpenAndKeepsTheSessionRunning()
+    public void DisconnectingAsksWhileAShellIsOpenOrOpeningAndNamesWhatHappensToEach()
     {
         var content = SessionConsentText.Disconnect(english, session, several);
 
         Assert.Equal("Disconnect from PodWin?", content.Title);
         Assert.Equal(["PodWin", "70"], content.Fields.Select(field => field.Value));
         Assert.Equal(
-            "3 shells are open or opening. Disconnecting doesn't close them. They stay open and keep the session running.",
+            "2 shells are open. Disconnecting doesn't close them. They stay open and keep the session running. " +
+            "1 shell is still opening. If you disconnect now, it may not open.",
             content.Explanation);
         Assert.Equal("Disconnect", content.PrimaryButton);
         Assert.Equal("Cancel", content.CloseButton);
@@ -93,10 +94,14 @@ public sealed class OpenShellConfirmationTests
     {
         var plain = SessionConsentText.Switch(english, session, connected);
         var withShells = SessionConsentText.Switch(english, session, connected, one);
+        var whileOpening = SessionConsentText.Switch(english, session, connected, new ShellCounts(0, 1));
 
         Assert.Equal(
-            plain.Explanation + "\n\n1 shell is open or opening. Disconnecting doesn't close it. It stays open and keeps the session running.",
+            plain.Explanation + "\n\n1 shell is open. Disconnecting doesn't close it. It stays open and keeps the session running.",
             withShells.Explanation);
+        Assert.Equal(
+            plain.Explanation + "\n\n1 shell is still opening. If you disconnect now, it may not open.",
+            whileOpening.Explanation);
         Assert.Equal((plain.Title, plain.PrimaryButton), (withShells.Title, withShells.PrimaryButton));
         Assert.Equal(plain.Fields.AsEnumerable(), withShells.Fields.AsEnumerable());
     }

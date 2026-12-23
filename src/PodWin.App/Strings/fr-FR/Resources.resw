@@ -6210,8 +6210,10 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} shells sont ouverts ou en cours d'ouverture dans cette session. Ils se terminent lorsque la session s'arrête.</value></data>
   <data name="ContainerShellContainerOne" xml:space="preserve"><value>Un shell est ouvert ou en cours d'ouverture dans ce conteneur. Il se termine lorsque le conteneur s'arrête.</value></data>
   <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} shells sont ouverts ou en cours d'ouverture dans ce conteneur. Ils se terminent lorsque le conteneur s'arrête.</value></data>
-  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Un shell est ouvert ou en cours d'ouverture. La déconnexion ne le ferme pas. Il reste ouvert et maintient la session en cours d'exécution.</value></data>
-  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells sont ouverts ou en cours d'ouverture. La déconnexion ne les ferme pas. Ils restent ouverts et maintiennent la session en cours d'exécution.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Un shell est ouvert. La déconnexion ne le ferme pas. Il reste ouvert et maintient la session en cours d'exécution.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells sont ouverts. La déconnexion ne les ferme pas. Ils restent ouverts et maintiennent la session en cours d'exécution.</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>Un shell est en cours d'ouverture. Si vous vous déconnectez maintenant, il peut ne pas s'ouvrir.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} shells sont en cours d'ouverture. Si vous vous déconnectez maintenant, ils peuvent ne pas s'ouvrir.</value></data>
   <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Se déconnecter de {0} ?</value></data>
   <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Déconnecter</value></data>
   <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>Shell PodWin : conteneur {0} dans la session {1}</value></data>

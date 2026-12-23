@@ -213,8 +213,9 @@ public static class OpenShellText
         }
     }
 
-    // ---- Counts in the confirmations. A shell that is still opening counts as open, and every sentence that follows from it
-    // ---- says "may" where PodWin can't know whether the request was already sent.
+    // ---- Counts in the confirmations. A shell that is still opening counts in every question. Where a sentence promises
+    // ---- something that depends on the request having gone out (closing PodWin, disconnecting), it says "may", because PodWin
+    // ---- can't know whether it already did.
 
     /// <summary>When PodWin closes. Open shells keep the session running until they end. A shell that is still opening may.</summary>
     public static string Exit(IUiStrings strings, ShellCounts counts)
@@ -236,9 +237,22 @@ public static class OpenShellText
     public static string Container(IUiStrings strings, ShellCounts counts) =>
         Total(strings, counts, "ContainerShellContainerOne", "ContainerShellContainerMany");
 
-    /// <summary>When PodWin disconnects, or switches away, from the session that holds the shells: they stay open.</summary>
-    public static string Disconnect(IUiStrings strings, ShellCounts counts) =>
-        Total(strings, counts, "ContainerShellDisconnectOne", "ContainerShellDisconnectMany");
+    /// <summary>
+    /// When PodWin disconnects, or switches away, from the session that holds the shells. A shell that is open stays open
+    /// and keeps the session running. A shell that is still opening may not open at all: the check just before its request
+    /// sees the new connection and stops it, unless the request already went out.
+    /// </summary>
+    public static string Disconnect(IUiStrings strings, ShellCounts counts)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        var sentences = new List<string>(2);
+        if (counts.Open > 0)
+            sentences.Add(CountText.Format(counts.Open, "ContainerShellDisconnectOne", "ContainerShellDisconnectMany", strings));
+        if (counts.Opening > 0)
+            sentences.Add(CountText.Format(
+                counts.Opening, "ContainerShellDisconnectOpeningOne", "ContainerShellDisconnectOpeningMany", strings));
+        return string.Join(" ", sentences);
+    }
 
     private static string Total(IUiStrings strings, ShellCounts counts, string oneKey, string manyKey)
     {

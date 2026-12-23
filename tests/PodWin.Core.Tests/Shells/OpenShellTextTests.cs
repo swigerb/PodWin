@@ -315,13 +315,34 @@ public sealed class OpenShellTextTests
     }
 
     [Fact]
-    public void ThePendingShellCountsAsOpenInTheOtherQuestions()
+    public void ThePendingShellCountsAsOpenInTheQuestionsThatAreAboutTheSessionAndTheContainer()
     {
         var counts = new ShellCounts(Open: 1, Opening: 2);
 
         Assert.StartsWith("3 shells are open or opening in this session.", OpenShellText.Terminate(english, counts));
         Assert.StartsWith("3 shells are open or opening in this container.", OpenShellText.Container(english, counts));
-        Assert.StartsWith("3 shells are open or opening.", OpenShellText.Disconnect(english, counts));
+    }
+
+    [Theory]
+    [InlineData(1, 0, "1 shell is open. Disconnecting doesn't close it. It stays open and keeps the session running.")]
+    [InlineData(3, 0, "3 shells are open. Disconnecting doesn't close them. They stay open and keep the session running.")]
+    [InlineData(0, 1, "1 shell is still opening. If you disconnect now, it may not open.")]
+    [InlineData(0, 2, "2 shells are still opening. If you disconnect now, they may not open.")]
+    public void DisconnectingSaysWhatHappensToAnOpenShellAndToOneThatIsStillOpening(int open, int opening, string expected) =>
+        Assert.Equal(expected, OpenShellText.Disconnect(english, new ShellCounts(open, opening)));
+
+    [Fact]
+    public void DisconnectingWithShellsInBothStatesSaysBothAndNeverPromisesAnOpeningShellStaysOpen()
+    {
+        var both = OpenShellText.Disconnect(english, new ShellCounts(2, 1));
+        var openingOnly = OpenShellText.Disconnect(english, new ShellCounts(0, 2));
+
+        Assert.Equal(
+            OpenShellText.Disconnect(english, new ShellCounts(2, 0)) + " " + OpenShellText.Disconnect(english, new ShellCounts(0, 1)),
+            both);
+        Assert.DoesNotContain("stay", openingOnly, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("may not open", openingOnly);
+        Assert.Equal("", OpenShellText.Disconnect(english, ShellCounts.None));
     }
 
     [Fact]
@@ -332,7 +353,7 @@ public sealed class OpenShellTextTests
         Assert.Equal("1 shell is open or opening in this session. It ends when the session stops.", OpenShellText.Terminate(english, one));
         Assert.Equal("1 shell is open or opening in this container. It ends when the container stops.", OpenShellText.Container(english, one));
         Assert.Equal(
-            "1 shell is open or opening. Disconnecting doesn't close it. It stays open and keeps the session running.",
+            "1 shell is open. Disconnecting doesn't close it. It stays open and keeps the session running.",
             OpenShellText.Disconnect(english, one));
     }
 

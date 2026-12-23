@@ -605,8 +605,9 @@ What happens when the shell ends, or when you close its window:
   the session and all its containers stop.
 * Ending your PodWin session, switching to another session, and stopping, restarting or
   deleting the container already ask first. With a shell open, each question also says what
-  happens to the shell. Disconnecting from the session asks only while a shell is open, and
-  says that the shell stays open and keeps the session running.
+  happens to the shell. Disconnecting from the session asks only while a shell is open or
+  still opening. The question says that an open shell stays open and keeps the session
+  running, and that a shell that is still opening may not open.
 
 If a shell doesn't start, the terminal window and PodWin both say so. An image may not have
 the shell that you chose, and the message names it. When Windows Terminal is missing or its

@@ -170,8 +170,8 @@ public static class SessionConsentText
         ConsentTone.Caution);
 
     /// <summary>
-    /// Disconnecting has no question today. While a shell is open or opening it gets one: the shell stays open, and it
-    /// keeps the session running.
+    /// Disconnecting has no question today. While a shell is open or opening it gets one: an open shell stays open and keeps
+    /// the session running, and a shell that is still opening may not open.
     /// </summary>
     public static ConsentContent Disconnect(IUiStrings strings, RuntimeSession session, ShellCounts shells) => new(
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerShellDisconnectTitle"), session.Name),

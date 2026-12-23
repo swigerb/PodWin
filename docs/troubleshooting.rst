@@ -341,7 +341,8 @@ and that the session and all its containers stop then. **Keep PodWin open** is t
 With no session of its own to release, PodWin asks only this question. Ending the PodWin
 session, switching to another session, and stopping, restarting or deleting the container
 already ask first; with a shell open, each question also says what happens to the shell.
-Disconnecting asks only while a shell is open.
+Disconnecting asks only while a shell is open or still opening. An open shell stays open, and
+a shell that is still opening may not open.
 
 If the close confirmation cannot be shown because another dialog is open or
 the window's Xaml root is unavailable, PodWin shows **Shutdown incomplete**:

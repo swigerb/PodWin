@@ -840,9 +840,9 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     }
 
     // Disconnect only clears PodWin's own connection state: no runtime call, no termination, because nothing in any session
-    // is read or changed. The one question is for a shell that is open or opening: it stays open, and it keeps the
-    // session running. A retained PodWin-owned session stays retained and is reported as
-    // detached; the pages fall back to their existing not-connected state through the same path as a picker change.
+    // is read or changed. The one question is for a shell that is open or opening: an open shell stays open and keeps the
+    // session running, and a shell that is still opening may not open. A retained PodWin-owned session stays retained and is
+    // reported as detached; the pages fall back to their existing not-connected state through the same path as a picker change.
     private Task<bool>? DisconnectQuestion(RuntimeSession session) =>
         openShells.CountsIn(session) is { IsNone: false } shells
             ? ContentDialogPresenter.ConfirmAsync(

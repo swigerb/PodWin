@@ -747,7 +747,8 @@ internal sealed class SessionFlyoutPresenter : IDisposable
         Disconnect();
     }
 
-    // Disconnecting has no question, except while a shell is open: it stays open and keeps the session running.
+    // Disconnecting has no question, except while a shell is open or opening: an open shell stays open and keeps the session
+    // running, and a shell that is still opening may not open.
     private Task<bool>? DisconnectQuestion() =>
         callbacks.ConnectedSession() is { } session ? callbacks.DisconnectQuestion?.Invoke(session) : null;
 

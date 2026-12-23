@@ -2666,8 +2666,10 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} shells are open or opening in this session. They end when the session stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
   <data name="ContainerShellContainerOne" xml:space="preserve"><value>1 shell is open or opening in this container. It ends when the container stops.</value></data>
   <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} shells are open or opening in this container. They end when the container stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
-  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>1 shell is open or opening. Disconnecting doesn't close it. It stays open and keeps the session running.</value></data>
-  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells are open or opening. Disconnecting doesn't close them. They stay open and keep the session running.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>1 shell is open. Disconnecting doesn't close it. It stays open and keeps the session running.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells are open. Disconnecting doesn't close them. They stay open and keep the session running.</value><comment>{0} is the number of open shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>1 shell is still opening. If you disconnect now, it may not open.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} shells are still opening. If you disconnect now, they may not open.</value><comment>{0} is the number of shells that are still opening, two or more.</comment></data>
   <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Disconnect from {0}?</value><comment>{0} is the session name.</comment></data>
   <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Disconnect</value></data>
   <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin shell: container {0} in session {1}</value><comment>Shown in the terminal window. {0} is the container name. {1} is the session name.</comment></data>

@@ -6209,8 +6209,10 @@ ID: {1}
   <data name="ContainerShellTerminateMany" xml:space="preserve"><value>このセッションでシェルが {0} 個開いているか、開いている途中です。セッションが停止するとシェルも終了します。</value></data>
   <data name="ContainerShellContainerOne" xml:space="preserve"><value>このコンテナーでシェルが 1 つ開いているか、開いている途中です。コンテナーが停止するとシェルも終了します。</value></data>
   <data name="ContainerShellContainerMany" xml:space="preserve"><value>このコンテナーでシェルが {0} 個開いているか、開いている途中です。コンテナーが停止するとシェルも終了します。</value></data>
-  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>シェルが 1 つ開いているか、開いている途中です。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
-  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>シェルが {0} 個開いているか、開いている途中です。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>シェルが 1 つ開いています。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>シェルが {0} 個開いています。接続を解除してもシェルは閉じません。シェルは開いたままになり、セッションも実行され続けます。</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>シェルを 1 つ開いている途中です。今接続を解除すると、そのシェルが開かない場合があります。</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>シェルを {0} 個開いている途中です。今接続を解除すると、それらのシェルが開かない場合があります。</value></data>
   <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>{0} との接続を解除しますか？</value></data>
   <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>接続解除</value></data>
   <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin シェル: セッション {1} のコンテナー {0}</value></data>

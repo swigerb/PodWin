@@ -6176,8 +6176,10 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} Shells sind in dieser Sitzung geöffnet oder werden geöffnet. Sie werden beendet, wenn die Sitzung beendet wird.</value></data>
   <data name="ContainerShellContainerOne" xml:space="preserve"><value>Eine Shell ist in diesem Container geöffnet oder wird geöffnet. Sie wird beendet, wenn der Container beendet wird.</value></data>
   <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} Shells sind in diesem Container geöffnet oder werden geöffnet. Sie werden beendet, wenn der Container beendet wird.</value></data>
-  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Eine Shell ist geöffnet oder wird geöffnet. Durch das Trennen wird sie nicht geschlossen. Sie bleibt geöffnet und hält die Sitzung am Laufen.</value></data>
-  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} Shells sind geöffnet oder werden geöffnet. Durch das Trennen werden sie nicht geschlossen. Sie bleiben geöffnet und halten die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Eine Shell ist geöffnet. Durch das Trennen wird sie nicht geschlossen. Sie bleibt geöffnet und hält die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} Shells sind geöffnet. Durch das Trennen werden sie nicht geschlossen. Sie bleiben geöffnet und halten die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectOpeningOne" xml:space="preserve"><value>Eine Shell wird noch geöffnet. Wenn Sie jetzt trennen, wird die Shell möglicherweise nicht geöffnet.</value></data>
+  <data name="ContainerShellDisconnectOpeningMany" xml:space="preserve"><value>{0} Shells werden noch geöffnet. Wenn Sie jetzt trennen, werden die Shells möglicherweise nicht geöffnet.</value></data>
   <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Von {0} trennen?</value></data>
   <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Trennen</value></data>
   <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin-Shell: Container {0} in Sitzung {1}</value></data>
