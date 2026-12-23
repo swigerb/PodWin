@@ -94,14 +94,17 @@ public sealed partial class MainViewModel : ObservableObject
         RuntimeVersionNoticeMessage = "";
         Discovery = DiscoveryNotice.Checking(strings);
         // Checking again is how a person finds out that the administrator changed the policy, so it reads the policy again.
+        // It also asks WSLc again, so the last answer of WSLc no longer counts until WSLc answers below.
         Policy.Refresh();
+        Policy.ForgetAnswer();
         try
         {
             (await prerequisites.CheckAsync(RuntimeOperation.Discover, cancellationToken)).EnsureReady();
-            Environment = await client.DiscoverAsync(cancellationToken);
-            Discovery = DiscoveryNotice.FromEnvironment(strings, Environment);
-            // WSLc answered, and its answer outweighs the reading of the policy that came before it.
+            var discovered = await client.DiscoverAsync(cancellationToken);
+            // WSLc answered, and its answer outweighs the reading of the policy. The card hears it before anything else.
             Policy.NoteAnswer(WslcContainersAnswer.Accepted);
+            Environment = discovered;
+            Discovery = DiscoveryNotice.FromEnvironment(strings, discovered);
             List<string> notices = [];
             if (RuntimeCapabilities.IsNewerThanTested(Environment.ClientVersion))
                 notices.Add(string.Format(
@@ -127,9 +130,10 @@ public sealed partial class MainViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            Discovery = DiscoveryNotice.FromFailure(strings, ex);
-            if (Discovery.ContainersRefused)
+            var failure = DiscoveryNotice.FromFailure(strings, ex);
+            if (failure.ContainersRefused)
                 Policy.NoteAnswer(WslcContainersAnswer.Refused);
+            Discovery = failure;
             // Runtime exceptions may contain arbitrary CLI output; never pass them to logging.
             DiscoveryFailed(logger, ex.HResult);
             throw;

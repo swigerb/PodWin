@@ -9,8 +9,9 @@ namespace PodWin.Presentation;
 /// </summary>
 /// <remarks>
 /// WSLc's answer wins. PodWin's own reading only explains early, before WSLc has answered: a refusal of WSLc counts even
-/// where the reading says nothing, and an answer of WSLc that came after the reading outweighs a reading that says
-/// Blocked. The setup card asks again each time it is applied, so it never keeps an old decision.
+/// where the reading says nothing, and an answer of WSLc outweighs a reading that says Blocked. No later reading changes
+/// an answer, so the card never turns a refusal into a success or a success into a refusal. It asks again each time it
+/// is applied, so it never keeps an old decision of its own.
 /// </remarks>
 public sealed partial class ManagedSetupNotice(ManagedPolicy policy, IUiStrings strings) : ObservableObject
 {

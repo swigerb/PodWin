@@ -47,7 +47,7 @@ public sealed class ManagedSetupNoticeTests
     }
 
     [Fact]
-    public void AnAnswerCountsUntilTheNextReadingAndANewReadingForgetsIt()
+    public void AnAnswerCountsUntilWslcIsAskedAgainAndNoReadingTakesItBack()
     {
         var registry = new FakePolicyRegistry().Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 0));
         var policy = new ManagedPolicy(() => new WslPolicyReader(registry).Read());
@@ -56,16 +56,33 @@ public sealed class ManagedSetupNoticeTests
         policy.Refresh();
         Assert.True(notice.Update());
 
+        // WSLc accepts although the reading says Blocked. Neither the same reading nor a lifted policy nor a new block
+        // after the answer changes that: only WSLc can, when it is asked again.
         policy.NoteAnswer(WslcContainersAnswer.Accepted);
         Assert.False(notice.Update());
-
         policy.Refresh();
-        Assert.Equal(WslcContainersAnswer.None, policy.Answer);
-        Assert.True(notice.Update());
-
+        Assert.False(notice.Update());
         registry.Key("");
         policy.Refresh();
         Assert.False(notice.Update());
+        registry.Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 0));
+        policy.Refresh();
+        Assert.Equal(WslcContainersAnswer.Accepted, policy.Answer);
+        Assert.False(notice.Update());
+
+        // WSLc is asked again: until it answers, the reading explains.
+        policy.ForgetAnswer();
+        Assert.Equal(WslcContainersAnswer.None, policy.Answer);
+        Assert.True(notice.Update());
+
+        // WSLc refuses although nothing is set. A policy that is set in the meantime and one that is lifted change nothing.
+        registry.Key("");
+        policy.Refresh();
+        policy.NoteAnswer(WslcContainersAnswer.Refused);
+        Assert.True(notice.Update());
+        registry.Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 1));
+        policy.Refresh();
+        Assert.True(notice.Update());
     }
 
     [Fact]
@@ -142,7 +159,7 @@ public sealed class ManagedSetupNoticeTests
     }
 
     [Fact]
-    public async Task DiscoveryReadsThePolicyWslcAnswersAndAnewReadingMakesTheReadingCountAgain()
+    public async Task DiscoveryReadsThePolicyThenAsksWslcAndNoLaterReadingTakesItsAnswerBack()
     {
         var registry = new FakePolicyRegistry().Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 0));
         var runner = new ScriptedRunner(new CommandResult(0, discoveryJson, ""));
@@ -162,11 +179,12 @@ public sealed class ManagedSetupNoticeTests
         Assert.False(model.ManagedSetup.Update());
         Assert.NotNull(model.Environment);
 
-        // The person chooses Refresh on Environment. The reading is newer than the answer, so the reading explains again.
+        // The person chooses Refresh on Environment. The reading is the same, and a reading never replaces WSLc's answer.
         model.EnvironmentPage.Managed.Refresh();
 
         Assert.Equal(2, model.Policy.Reads);
-        Assert.True(model.ManagedSetup.Update());
+        Assert.Equal(WslcContainersAnswer.Accepted, model.Policy.Answer);
+        Assert.False(model.ManagedSetup.Update());
         Assert.Single(runner.Calls);
     }
 
@@ -208,6 +226,24 @@ public sealed class ManagedSetupNoticeTests
         Assert.False(model.Discovery.ContainersRefused);
         Assert.Equal(WslcContainersAnswer.None, model.Policy.Answer);
         // PodWin's own reading explains: WSLc has not answered.
+        Assert.True(model.ManagedSetup.Update());
+    }
+
+    [Fact]
+    public async Task AskingWslcAgainForgetsItsLastAnswerEvenWhenTheNewAnswerNeverComes()
+    {
+        var registry = new FakePolicyRegistry().Key("", FakePolicyRegistry.DWord("AllowWSLContainer", 0));
+        var runner = new ScriptedRunner(new CommandResult(0, discoveryJson, ""), new CommandResult(1, "", "unrelated stderr"));
+        var model = Model(runner, registry, out _);
+
+        await model.DiscoverCommand.ExecuteAsync(null);
+        Assert.Equal(WslcContainersAnswer.Accepted, model.Policy.Answer);
+        Assert.False(model.ManagedSetup.Update());
+
+        await Assert.ThrowsAnyAsync<Exception>(() => model.DiscoverCommand.ExecuteAsync(null));
+
+        // The old success is not a success of this check, so only the reading is left to explain.
+        Assert.Equal(WslcContainersAnswer.None, model.Policy.Answer);
         Assert.True(model.ManagedSetup.Update());
     }
 

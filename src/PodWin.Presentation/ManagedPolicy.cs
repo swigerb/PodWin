@@ -3,10 +3,10 @@ using PodWin.Core.Policy;
 
 namespace PodWin.Presentation;
 
-/// <summary>What WSLc itself said about WSL containers, after the policy was last read.</summary>
+/// <summary>What WSLc itself said about WSL containers the last time PodWin asked it.</summary>
 public enum WslcContainersAnswer
 {
-    /// <summary>WSLc has not answered since the policy was read.</summary>
+    /// <summary>WSLc has not answered since PodWin asked it, or PodWin has not asked it.</summary>
     None,
 
     /// <summary>WSLc did something that needs WSL containers to be allowed.</summary>
@@ -22,8 +22,8 @@ public enum WslcContainersAnswer
 /// watcher. A read touches only a registry key: it starts no VM, uses no network and changes nothing.
 /// </summary>
 /// <remarks>
-/// WSLc's answer wins. PodWin's own reading only explains early, so a new reading forgets the answer that came before it
-/// and an answer counts until the next reading. Use it on the UI thread only.
+/// WSLc's answer wins. PodWin's own reading only explains early, before WSLc has answered, so no reading replaces an
+/// answer: it counts until WSLc is asked again. Use it on the UI thread only.
 /// </remarks>
 public sealed class ManagedPolicy(Func<WslPolicySnapshot> read)
 {
@@ -43,17 +43,16 @@ public sealed class ManagedPolicy(Func<WslPolicySnapshot> read)
 
     /// <summary>
     /// Reads the policy now. A read that fails is never shown as a policy that is not set: every policy is then
-    /// <see cref="WslPolicyState.CouldNotRead"/>.
+    /// <see cref="WslPolicyState.CouldNotRead"/>. The answer of WSLc stays as it is.
     /// </summary>
     public void Refresh()
     {
         Snapshot = ReadOrUnreadable();
-        Answer = WslcContainersAnswer.None;
         Reads++;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Records what WSLc answered. It counts until the next reading.</summary>
+    /// <summary>Records what WSLc answered. It counts until WSLc is asked again.</summary>
     public void NoteAnswer(WslcContainersAnswer answer)
     {
         if (answer == Answer)
@@ -61,6 +60,9 @@ public sealed class ManagedPolicy(Func<WslPolicySnapshot> read)
         Answer = answer;
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>WSLc is about to be asked again, so what it said before no longer counts.</summary>
+    public void ForgetAnswer() => NoteAnswer(WslcContainersAnswer.None);
 
     private WslPolicySnapshot ReadOrUnreadable()
     {
