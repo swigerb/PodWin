@@ -1553,7 +1553,7 @@ public sealed partial class NativeSmokeRuntimeTests
             .ReplaceLineEndings("\n");
 
         Assert.DoesNotContain("By-Name 'smoke'", source, StringComparison.Ordinal);
-        Assert.Equal(6, Regex.Count(
+        Assert.Equal(7, Regex.Count(
             source, @"Find-RowByText \$\w+ 'smoke'", RegexOptions.CultureInvariant));
         var humanTrial = FunctionBody(source, "function Open-HumanSandboxTrialConsent {");
         Assert.Contains("Find-RowByText $imageList 'smoke'", humanTrial, StringComparison.Ordinal);
