@@ -87,13 +87,13 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreUsesAStableDistinctOwnedSessionName()
+    public void LegacyOwnedSessionNamesAreTheReconnectFallbackOfEachChannel()
     {
-        Assert.Equal("PodWin", PodWinChannelCapabilities.Direct.OwnedSessionName);
-        Assert.Equal("PodWinStore", PodWinChannelCapabilities.Store.OwnedSessionName);
+        Assert.Equal("PodWin", PodWinChannelCapabilities.Direct.LegacyOwnedSessionName);
+        Assert.Equal("PodWinStore", PodWinChannelCapabilities.Store.LegacyOwnedSessionName);
         Assert.NotEqual(
-            PodWinChannelCapabilities.Direct.OwnedSessionName,
-            PodWinChannelCapabilities.Store.OwnedSessionName);
+            PodWinChannelCapabilities.Direct.LegacyOwnedSessionName,
+            PodWinChannelCapabilities.Store.LegacyOwnedSessionName);
         var composition = SourceTree.Read(@"src\PodWin.App\AppServices.Sessions.cs");
         Assert.Contains("new OwnedSessionRequestDefaults(", composition, StringComparison.Ordinal);
         Assert.Contains(
@@ -102,14 +102,13 @@ public sealed class StoreReadinessTests
     }
 
     [Fact]
-    public void StoreAndDirectCapabilityMembersMatchExceptOwnedSessionIdentity()
+    public void StoreAndDirectCapabilityMembersMatchExceptTheLegacyOwnedSession()
     {
         var direct = PodWinChannelCapabilities.Direct;
         var store = PodWinChannelCapabilities.Store;
         var exception = new[]
         {
             nameof(PodWinChannelCapabilities.Channel),
-            nameof(PodWinChannelCapabilities.OwnedSessionName),
             nameof(PodWinChannelCapabilities.LegacyOwnedSessionName),
             nameof(PodWinChannelCapabilities.LegacyOwnedSessionRequest)
         };
@@ -121,8 +120,8 @@ public sealed class StoreReadinessTests
 
         Assert.Equal(RuntimeChannel.Direct, direct.Channel);
         Assert.Equal(RuntimeChannel.Store, store.Channel);
-        Assert.Equal("PodWin", direct.OwnedSessionName);
-        Assert.Equal("PodWinStore", store.OwnedSessionName);
+        Assert.Equal("PodWin", direct.LegacyOwnedSessionName);
+        Assert.Equal("PodWinStore", store.LegacyOwnedSessionName);
     }
 
     [Fact]

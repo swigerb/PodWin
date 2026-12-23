@@ -29,7 +29,6 @@ public sealed class PodWinChannelCapabilities
 
     public RuntimeChannel Channel { get; }
     public string LegacyOwnedSessionName => Channel == RuntimeChannel.Direct ? "PodWin" : "PodWinStore";
-    public string OwnedSessionName => LegacyOwnedSessionName;
     public SessionCreationRequest LegacyOwnedSessionRequest => new(LegacyOwnedSessionName, 2, 2048);
     public bool SupportsOwnedSessions => Channel is RuntimeChannel.Direct or RuntimeChannel.Store;
     public bool SupportsImagePull => SupportsOwnedSessions;
