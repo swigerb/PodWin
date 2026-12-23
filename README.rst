@@ -21,7 +21,8 @@ What you can do
 
 * **Run containers.** Pull a public image, run it, and open its web page in your
   browser. Start, stop, restart, and delete containers. Copy a file or folder
-  into or out of a container after you review it.
+  into or out of a container after you review it. A copy into a container can
+  replace or delete items that have the same names there.
 * **Find problems.** Follow and search logs, inspect settings, see container
   health, watch session events, and check CPU and memory use.
 * **Clean up.** Browse images, volumes, and networks, and remove the ones you no

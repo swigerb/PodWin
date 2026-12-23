@@ -124,6 +124,16 @@ function Get-ContainerCopyFromReviewValues([string] $Path, [string] $Target, [st
     @('smoke-files', ('c' * 64), 'PodWin', $Path, (Get-ContainerCopyFolder $Target), $Limit)
 }
 
+# A copy into a container replaces files and can delete a folder, and WSLc can't ask first. The review has to say it in the
+# words of ContainerCopyToReplaceNotice, which the unit tests keep inside the explanation and the help of the folder field.
+function Assert-ContainerCopyReplaceNotice([string] $Notice) {
+    $explanation = Wait-ForUi { By-Id 'ConsentExplanation' } 'the explanation of the Copy to review'
+    $shown = Read-ElementText $explanation
+    if (-not $shown.Contains($Notice)) {
+        throw "The Copy to review doesn't say what a copy replaces and deletes. It says: '$shown'."
+    }
+}
+
 function Close-ContainerCopyReview([string] $Direction) {
     Invoke-Button 'CloseButton'
     $null = Wait-ForUi { -not (By-Id "ContainerCopy${Direction}ReviewDialog") } "the Copy $Direction review to close"
@@ -432,11 +442,17 @@ function Assert-ContainerCopyTo {
     $notes = Join-Path $src 'notes.txt'
     $contents = Get-ContainerCopyText 'ContainerCopyContentsValue' @(1, 0, '12 bytes')
     $values = @($notes, $contents, 'smoke-files', ('c' * 64), 'PodWin', '/srv/inbox')
+    $replaceNotice = Get-ContainerCopyText 'ContainerCopyToReplaceNotice'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
+    $folderHelp = (Wait-ForUi { By-Id 'ContainerCopyToFolder' } 'the folder field').Current.HelpText
+    if (-not $folderHelp.Contains($replaceNotice)) {
+        throw "The help of the folder field doesn't say what a copy replaces and deletes: '$folderHelp'."
+    }
     $null = Wait-ForUi { Visible-Name (Get-ContainerCopyText 'ContainerCopyToPlanSummary' @(1, 0, '12 bytes')) } 'the plan of the file'
     Save-DetailsScreenshot 'container-copy-to-dialog'
     Invoke-Button 'ContainerCopyToReview'
     Assert-ContainerCopyReview 'To' $values $toExplanation
+    Assert-ContainerCopyReplaceNotice $replaceNotice
     Assert-ConsentTone 'Copy to the container review' -Caution
     Save-DetailsScreenshot 'container-copy-to-review'
     Close-ContainerCopyReview 'To'

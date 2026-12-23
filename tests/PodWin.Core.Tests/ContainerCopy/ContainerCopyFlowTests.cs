@@ -205,7 +205,9 @@ public sealed class ContainerCopyFlowTests
                 ("Container", "web"), ("Container ID", id), ("Session", "podwin-test"),
                 ("Folder in the container", "/srv/app")],
             review.Fields.Select(field => (field.Label, field.Value)));
-        Assert.Contains("Files with the same names in the container are replaced", review.Explanation, StringComparison.Ordinal);
+        Assert.Contains("Files with the same names in the container are replaced. If a folder there has the name of a file " +
+            "that you send, the folder is deleted with everything in it. A folder with the same name as yours keeps its " +
+            "other files, and its owner becomes root.", review.Explanation, StringComparison.Ordinal);
         Assert.Contains("chmod", review.Explanation, StringComparison.Ordinal);
         Assert.Equal("Copied to the container", outcome.Report!.Title);
         Assert.Null(outcome.FolderToOpen);

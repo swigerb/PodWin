@@ -586,7 +586,9 @@ gone, and when that folder is inside PodWin's own storage.
    ID, the session and the folder. Nothing is sent until you select **Copy**.
 
 A copy into a container changes it, so the review is a caution. **Files with the same names in the
-folder are replaced**: WSLc can't ask first, and PodWin can't undo it. The copied items belong to
+container are replaced.** If a folder there has the name of a file that you send, the folder is
+deleted with everything in it. A folder with the same name as yours keeps its other files, and its
+owner becomes root. WSLc can't ask first, and PodWin can't undo it. The copied items belong to
 root. Files get the mode 0644 and folders 0755, so a script needs ``chmod +x`` in the container,
 and a program that runs as another user may need ``chown``. Files keep their modification times.
 
@@ -1008,8 +1010,10 @@ Limits
 * Health shows what the runtime reported at the last read. It doesn't update by itself.
 * Copying files handles one file or one folder at a time, and only in the session that PodWin
   created. PodWin refuses links, junctions and special files, and it doesn't copy owners or
-  permissions. A copy into a container replaces files with the same names without asking,
-  because WSLc can't ask first. `Copy files to and from a container`_ lists every limit.
+  permissions. A copy into a container replaces files with the same names. If a folder there has
+  the name of a file that you send, the folder is deleted with everything in it. A folder with
+  the same name as yours keeps its other files, and its owner becomes root. WSLc can't ask first,
+  and PodWin can't undo it. `Copy files to and from a container`_ lists every limit.
 * Registry sign-in and pulls from private registries are not available.
 * MCP is opt-in for each launch and uses only a local named pipe.
 * Network allowlisting is deny-all only: any listed host is refused.

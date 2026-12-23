@@ -3053,7 +3053,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyToFolder.Header" xml:space="preserve"><value>コンテナー内のフォルダー</value></data>
   <data name="ContainerCopyToFolder.PlaceholderText" xml:space="preserve"><value>/home/ユーザー</value></data>
   <data name="ContainerCopyToFolder.AutomationProperties.Name" xml:space="preserve"><value>コンテナー内のフォルダー</value></data>
-  <data name="ContainerCopyToFolder.AutomationProperties.HelpText" xml:space="preserve"><value>コンテナー内に存在するフォルダーの絶対パスです。同じ名前のファイルは置き換えられます。</value></data>
+  <data name="ContainerCopyToFolder.AutomationProperties.HelpText" xml:space="preserve"><value>コンテナー内に存在するフォルダーの絶対パスです。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
   <data name="ContainerCopyToSignpost.Text" xml:space="preserve"><value>次に、PodWin がコピーする内容を確認します。ユーザーが確認するまでコピーは行われません。</value></data>
   <data name="ContainerCopyToIssue.AutomationProperties.Name" xml:space="preserve"><value>コピーの問題</value></data>
   <data name="ContainerCopyClashTitle" xml:space="preserve"><value>この名前はすでに使われています</value></data>
@@ -3078,7 +3078,8 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromReviewExplanation" xml:space="preserve"><value>PodWin は WSLc にこのパスを要求し、選択したフォルダーに保存します。コンテナー内のものは何も実行しません。PodWin は、出力されたすべての内容を確認してから保持し、リンク、デバイス、Windows で保存できない名前、サイズの上限を超えるものを拒否します。拒否されたコピーでは何も保存されず、PodWin は一時フォルダーを削除するか、その場所をお知らせします。フォルダーにこの名前の項目がすでにある場合は、先にどうするかを確認します。保存したファイルは、ドライブが対応している場合はダウンロードしたものとしてマークされるため、Windows は注意して扱います。</value></data>
   <data name="ContainerCopyFromReviewNoMarks" xml:space="preserve"><value>このドライブではファイルをダウンロードしたものとしてマークできないため、Windows は開く前に警告しません。</value></data>
   <data name="ContainerCopyToReviewTitle" xml:space="preserve"><value>このコンテナーにコピーしますか？</value></data>
-  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin は、このファイルまたはフォルダーだけを、コンテナー内の指定したフォルダーに送ります。WSLc は事前に確認できないため、コンテナー内の同じ名前のファイルは置き換えられます。ファイルは root が所有し、モードは 0644 です。フォルダーのモードは 0755 です。必要に応じて、コンテナー内で chmod または chown を使用してください。PodWin は、リンク、デバイス、読み取り中に変更されるものを拒否します。</value></data>
+  <data name="ContainerCopyToReviewExplanation" xml:space="preserve"><value>PodWin は、このファイルまたはフォルダーだけを、コンテナー内の指定したフォルダーに送ります。コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。WSLc は事前に確認できず、PodWin は元に戻せません。ファイルは root が所有し、モードは 0644 です。フォルダーのモードは 0755 です。必要に応じて、コンテナー内で chmod または chown を使用してください。PodWin は、リンク、デバイス、読み取り中に変更されるものを拒否します。</value></data>
+  <data name="ContainerCopyToReplaceNotice" xml:space="preserve"><value>コンテナー内の同じ名前のファイルは置き換えられます。送信するファイルと同じ名前のフォルダーがコンテナー内にある場合、そのフォルダーは中身ごと削除されます。送信するフォルダーと同じ名前のフォルダーは、ほかのファイルが残り、所有者は root になります。</value></data>
   <data name="ContainerCopyConfirm" xml:space="preserve"><value>コピー</value></data>
   <data name="ContainerCopyCancel" xml:space="preserve"><value>キャンセル</value></data>
   <data name="ContainerCopyProgressTitleFrom" xml:space="preserve"><value>{0} からコピーしています</value></data>
