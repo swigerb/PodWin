@@ -370,6 +370,11 @@ public sealed class LiveRegionContractTests
             footer.IndexOf("RaiseAutomationEvent", StringComparison.Ordinal));
         Assert.Matches(@"footerAnnouncement\?\.Stop\(\);", window);
 
+        // Both ask it when they are about to speak, which can be after their page left the window.
+        Assert.Matches(
+            @"public static bool IsShowing\(XamlRoot\? xamlRoot\)\s*=>\s*xamlRoot is not null\s*&&",
+            Stripped("ContentDialogPresenter.cs"));
+
         var containers = Member(Stripped("ContainersPage.xaml.cs"), @"void ScheduleStatusAnnouncement\(", 4);
         Assert.Matches(@"VoiceOrder\.IsCovered\(\s*subject\s*,\s*ViewModel\s*,", containers);
         Assert.Matches(@"VoiceOrder\.DialogCovers\(", containers);

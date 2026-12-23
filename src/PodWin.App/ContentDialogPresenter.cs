@@ -15,8 +15,9 @@ internal static class ContentDialogPresenter
     private static readonly ConditionalWeakTable<XamlRoot, DialogPresentationTracker> states = new();
     private static readonly ConditionalWeakTable<XamlRoot, Func<CancellationToken, Task>> beforeShow = new();
 
-    public static bool IsShowing(XamlRoot xamlRoot) =>
-        states.TryGetValue(xamlRoot, out var state) && state.IsActive;
+    // A page or footer asks this when it is about to speak, and it may already have left the window by then.
+    public static bool IsShowing(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.IsActive;
 
     public static void RegisterBeforeShow(
         XamlRoot xamlRoot, Func<CancellationToken, Task> callback) =>

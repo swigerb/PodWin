@@ -107,7 +107,11 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
   again, and the status line says it. Lines bind ``controls:LiveText.Page`` and
   name their kind in ``controls:LiveText.Subject`` (``Read`` or ``Count``) for this.
 * The footer stays silent when a dialog is open and when the page under it shows
-  its own read line, a transfer or a result that reports the read.
+  its own read line, a transfer or a result that reports the read. The footer
+  waits until no operation runs and then for the same pause, so a dialog or a
+  result that the operation ends in speaks first. The count caption of the
+  Containers page is not a live line: the footer says a read of that page, and
+  the page says only the count that filtering changed.
 * A result that a dialog already gave, such as the result of **Try in sandbox**,
   is shown on the page without being said again.
 
