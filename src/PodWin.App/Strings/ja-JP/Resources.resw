@@ -6454,6 +6454,23 @@ ID: {1}
   <data name="StarterLaunchRunFormTitle" xml:space="preserve"><value>イメージを実行</value><comment>Follows "Step 2 of 2:" in the title of the Run form of Pull and run.</comment></data>
   <data name="StarterLaunchRunFormName" xml:space="preserve"><value>イメージをコンテナーとして実行</value><comment>Follows "Step 2 of 2:" in the accessible name of the Run form of Pull and run.</comment></data>
   <data name="StarterLaunchReviewImage" xml:space="preserve"><value>PodWin はステップ 1 でこのイメージをプルしました。コンテナーは、まさにこのイメージ ID から開始されます。</value></data>
+  <data name="StarterLaunchPullMessage" xml:space="preserve"><value>{0} を {1} にダウンロードしますか？ネットワーク帯域幅とディスク領域を使用します。失敗した場合やキャンセルした場合は、不完全なレイヤーが残ることがあります。ダウンロードが終わると、PodWin はイメージの一覧を読み取り、何かを作成または起動する前に、ステップ 2 でもう一度確認します。このステップでは、コンテナーの作成も起動も行われません。</value><comment>Step 1 of Pull and run. {0} is the exact image reference and {1} the name of the session. Replaces the message of the plain pull review, which says that no environment starts and that the list needs a refresh.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedTitle" xml:space="preserve"><value>イメージをプルしました。PodWin がイメージを特定できなかったため、コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the pulled image is not in the list that was read after the pull, or its row can't be told apart from another.</comment></data>
+  <data name="StarterLaunchOutcomeNotIdentifiedMessage" xml:space="preserve"><value>一覧を更新し、イメージを見つけて、その行から実行してください。</value></data>
+  <data name="StarterLaunchOutcomeChangedTitle" xml:space="preserve"><value>イメージをプルしました。セッションまたはそのイメージ一覧が変わったため、コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the environment or the list changed between the pull and step 2.</comment></data>
+  <data name="StarterLaunchOutcomeChangedMessage" xml:space="preserve"><value>起動するには、その行からイメージを実行してください。</value></data>
+  <data name="StarterLaunchOutcomeDeclinedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動されませんでした</value><comment>Title of the result of Pull and run when the person did not go on with step 2.</comment></data>
+  <data name="StarterLaunchOutcomeDeclinedMessage" xml:space="preserve"><value>イメージは一覧に残っています。</value></data>
+  <data name="StarterLaunchOutcomeNotStartedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動しませんでした</value><comment>Title of the result of Pull and run when the run was refused or failed. The reason follows in the message.</comment></data>
+  <data name="StarterLaunchOutcomeReason" xml:space="preserve"><value>{0}。{1}</value><comment>The reason that a run did not start. {0} is the title of the run result, without a final period, and {1} its message.</comment></data>
+  <data name="StarterLaunchOutcomeUnknownTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーが起動したかどうか、PodWin には判断できません</value></data>
+  <data name="StarterLaunchOutcomeExitedTitle" xml:space="preserve"><value>イメージをプルしました。コンテナーは起動し、すぐに終了しました</value></data>
+  <data name="StarterLaunchOutcomeExitedMessage" xml:space="preserve"><value>理由を確認するには、ログを開いてください。{0}</value><comment>{0} is what the run result says about the end of the container.</comment></data>
+  <data name="StarterLaunchOutcomeStartedTitle" xml:space="preserve"><value>イメージをプルしました。{0} を実行中です</value><comment>{0} is the name of the container.</comment></data>
+  <data name="StarterLaunchPullAndRunText" xml:space="preserve"><value>プルして実行…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of step 1. Nothing downloads from this button.</comment></data>
+  <data name="StarterLaunchPullOnlyText" xml:space="preserve"><value>プルのみ…</value><comment>Button of the image picker for a starter that keeps running. It opens the review of the pull and starts no container.</comment></data>
+  <data name="StarterLaunchPullAndRunHelp" xml:space="preserve"><value>最初にプルの内容を確認します。イメージをプルした後、コンテナーを起動する前に、PodWin がもう一度確認します。</value></data>
+  <data name="StarterLaunchPullOnlyHelp" xml:space="preserve"><value>プルの内容を確認します。コンテナーは起動しません。</value></data>
   <data name="ContainerRunVolumesUnavailable" xml:space="preserve"><value>ボリュームの一覧が最新ではないため、今はボリュームを選べません。ボリュームの画面を開いて、一覧を更新してください。</value></data>
   <data name="ContainerRunRestartUnavailable" xml:space="preserve"><value>再起動ポリシーには、PodWin とインストール済みのランタイムの両方で WSLc 3.1.0 以降が必要です。</value></data>
   <data name="ContainerRunRestartNote" xml:space="preserve"><value>再起動ポリシーは、コンテナーの作成後に変更できません。変更するには、コンテナーを作り直してください。</value></data>
