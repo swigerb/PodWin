@@ -47,6 +47,15 @@ internal sealed partial class ShellChoiceView : UserControl
         Update();
     }
 
+    // A space at an end is never part of a shell path, and often comes with a paste. It goes when the person leaves the field,
+    // so that the review shows exactly what runs. Control characters stay, and the model refuses them with their reason.
+    private void PathBox_LostFocus(object sender, RoutedEventArgs args)
+    {
+        var tidy = ShellReviewModel.WithoutOuterSpaces(PathBox.Text);
+        if (!string.Equals(tidy, PathBox.Text, StringComparison.Ordinal))
+            PathBox.Text = tidy;
+    }
+
     private void Update()
     {
         var message = model.PathMessage;

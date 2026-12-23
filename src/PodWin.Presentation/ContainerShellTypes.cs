@@ -1,3 +1,4 @@
+using System.Globalization;
 using PodWin.Core;
 using PodWin.Core.Shells;
 
@@ -107,38 +108,78 @@ public readonly record struct ContainerShellOpened(bool Started, Task Completion
 
 public enum ShellChoice { Sh, Bash, Other }
 
-/// <summary>The shell that the person picked in the review. A path of their own is checked with the one rule of Core.</summary>
+/// <summary>
+/// The shell that the person picked in the review. What the review shows is what runs: the path is exactly the text of the
+/// field, and nothing is trimmed or cleaned on the way to the launch. A text that the one rule of Core can't take, or that
+/// has a space at an end, is refused with its reason beside the field. <see cref="WithoutOuterSpaces"/> is for the field: it
+/// takes off the spaces that came with a paste, before the path is judged and before the person confirms.
+/// </summary>
 public sealed class ShellReviewModel(IUiStrings strings)
 {
     public const string DefaultShell = "/bin/sh";
     public const string BashShell = "/bin/bash";
 
+    private enum PathProblem { None, Empty, Control, EdgeSpace, Invalid }
+
     public ShellChoice Choice { get; set; } = ShellChoice.Sh;
 
     public string CustomPath { get; set; } = "";
 
-    /// <summary>The path that <c>wslc</c> would run. Spaces around a path of their own are not part of it.</summary>
+    /// <summary>The path that <c>wslc</c> would run: the shell that was picked, or exactly the text of a path of their own.</summary>
     public string ShellPath => Choice switch
     {
         ShellChoice.Sh => DefaultShell,
         ShellChoice.Bash => BashShell,
-        _ => CustomPath.Trim()
+        _ => CustomPath
     };
 
-    public bool IsValid => ShellInput.IsValidShellPath(ShellPath);
+    public bool IsValid => Problem == PathProblem.None;
 
     /// <summary>The reason that a path of their own can't be used, beside its field. Empty when there is nothing to say.</summary>
-    public string PathMessage
+    public string PathMessage => Problem switch
     {
-        get
-        {
-            if (Choice != ShellChoice.Other || IsValid)
-                return "";
-            return ShellPath.Length == 0
-                ? strings.GetString("ContainerShellPathEmpty")
-                : string.Format(
-                    System.Globalization.CultureInfo.CurrentCulture, strings.GetString("ContainerShellPathInvalid"),
-                    ShellLimits.MaxShellPathLength);
-        }
+        PathProblem.Empty => strings.GetString("ContainerShellPathEmpty"),
+        PathProblem.Control => strings.GetString("ContainerShellPathControl"),
+        PathProblem.EdgeSpace => strings.GetString("ContainerShellPathSpaces"),
+        PathProblem.Invalid => string.Format(
+            CultureInfo.CurrentCulture, strings.GetString("ContainerShellPathInvalid"), ShellLimits.MaxShellPathLength),
+        _ => ""
+    };
+
+    /// <summary>
+    /// A path of their own without the spaces at its ends, which are never part of a shell path and often come with a paste.
+    /// Control characters are never taken off, not even a tab at an end: they are refused, with their reason, instead.
+    /// </summary>
+    public static string WithoutOuterSpaces(string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+            return "";
+        var start = 0;
+        var end = text.Length;
+        while (start < end && IsEdgeSpace(text[start]))
+            start++;
+        while (end > start && IsEdgeSpace(text[end - 1]))
+            end--;
+        return text[start..end];
     }
+
+    private PathProblem Problem => Choice == ShellChoice.Other ? Judge(CustomPath) : PathProblem.None;
+
+    private static PathProblem Judge(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return PathProblem.Empty;
+        if (path.Any(IsControl))
+            return PathProblem.Control;
+        if (IsEdgeSpace(path[0]) || IsEdgeSpace(path[^1]))
+            return PathProblem.EdgeSpace;
+        return ShellInput.IsValidShellPath(path) ? PathProblem.None : PathProblem.Invalid;
+    }
+
+    // What a terminal would act on, or take for the end of a line: the same characters that the rule of Core refuses.
+    private static bool IsControl(char character) =>
+        char.IsControl(character) ||
+        CharUnicodeInfo.GetUnicodeCategory(character) is UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
+
+    private static bool IsEdgeSpace(char character) => char.IsWhiteSpace(character) && !IsControl(character);
 }

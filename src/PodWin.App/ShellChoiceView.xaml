@@ -11,6 +11,7 @@
                  IsSpellCheckEnabled="False"
                  IsTextPredictionEnabled="False"
                  TextChanged="PathBox_TextChanged"
+                 LostFocus="PathBox_LostFocus"
                  AutomationProperties.AutomationId="ContainerShellPath" />
         <TextBlock x:Name="PathMessage"
                    Style="{StaticResource PodWinFieldErrorStyle}"

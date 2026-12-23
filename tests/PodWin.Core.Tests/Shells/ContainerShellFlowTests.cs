@@ -440,10 +440,24 @@ public sealed class ContainerShellFlowTests
         Assert.Equal("The container or the connection changed. Refresh the list and try again.", model.Outcome.Message);
     }
 
+    // A path is refused as it was typed: nothing is trimmed or cleaned on the way to the launch, so a path that the review
+    // showed with a tab, a line break or a space at an end never runs as something else.
     [Theory]
     [InlineData("zsh")]
     [InlineData("")]
+    [InlineData("   ")]
     [InlineData("/bin/s\u0007h")]
+    [InlineData(" /usr/bin/zsh")]
+    [InlineData("/usr/bin/zsh ")]
+    [InlineData(" /usr/bin/zsh\t")]
+    [InlineData("/usr/bin/zsh\t")]
+    [InlineData("\t/usr/bin/zsh")]
+    [InlineData("/usr/bin/zsh\n")]
+    [InlineData("/usr/bin/zsh\u00A0")]
+    [InlineData("/usr/bin/zsh\u3000")]
+    [InlineData("/usr/bin/z\tsh")]
+    [InlineData("/usr/bin/z\u2028sh")]
+    [InlineData("/usr/bin/zsh\u0007")]
     public async Task APathThatTheRuleRefusesNeverReachesTheLauncher(string path)
     {
         var kit = new ShellUiKit();
@@ -462,7 +476,10 @@ public sealed class ContainerShellFlowTests
     [Theory]
     [InlineData(ShellChoice.Sh, "", "/bin/sh")]
     [InlineData(ShellChoice.Bash, "", "/bin/bash")]
-    [InlineData(ShellChoice.Other, " /usr/bin/zsh ", "/usr/bin/zsh")]
+    [InlineData(ShellChoice.Other, "/usr/bin/zsh", "/usr/bin/zsh")]
+    [InlineData(ShellChoice.Other, "/opt/my shell/bash", "/opt/my shell/bash")]
+    [InlineData(ShellChoice.Other, "/opt/a;b/sh", "/opt/a;b/sh")]
+    [InlineData(ShellChoice.Other, "/opt/ü/zsh", "/opt/ü/zsh")]
     public async Task TheLaunchRunsExactlyTheShellThatWasChosen(ShellChoice choice, string path, string expected)
     {
         var kit = new ShellUiKit();
@@ -504,6 +521,74 @@ public sealed class ContainerShellFlowTests
 
         model.Choice = ShellChoice.Bash;
         Assert.True(model.IsValid);
+        Assert.Equal("", model.PathMessage);
+    }
+
+    // What the review shows is what runs: the path is exactly the text, and a text that the rule can't take, because of a
+    // space at an end or a control character, says so beside the field instead of being changed.
+    [Theory]
+    [InlineData("/usr/bin/zsh", true, "")]
+    [InlineData("/opt/my shell/bash", true, "")]
+    [InlineData("", false, "Enter the path of the shell. It starts with /.")]
+    [InlineData("   ", false, "Enter the path of the shell. It starts with /.")]
+    [InlineData("\t", false, "Enter the path of the shell. It starts with /.")]
+    [InlineData(" /usr/bin/zsh", false, "Remove the space at the start or end of the path.")]
+    [InlineData("/usr/bin/zsh ", false, "Remove the space at the start or end of the path.")]
+    [InlineData("/usr/bin/zsh\u00A0", false, "Remove the space at the start or end of the path.")]
+    [InlineData("\u3000/usr/bin/zsh", false, "Remove the space at the start or end of the path.")]
+    [InlineData("/usr/bin/zsh\t", false, "Remove control characters, such as a tab or a line break, from the path.")]
+    [InlineData(" \t/usr/bin/zsh", false, "Remove control characters, such as a tab or a line break, from the path.")]
+    [InlineData("/usr/bin/z\u0007sh", false, "Remove control characters, such as a tab or a line break, from the path.")]
+    [InlineData("/usr/bin/z\u2028sh", false, "Remove control characters, such as a tab or a line break, from the path.")]
+    [InlineData("usr/bin/zsh", false, "A path starts with /, has at most 255 characters and has no control characters.")]
+    public void APathOfTheirOwnIsNeverChangedAndEveryRefusalSaysWhatToRemove(string text, bool valid, string message)
+    {
+        var model = new ShellReviewModel(LocalizationTests.English) { Choice = ShellChoice.Other, CustomPath = text };
+
+        Assert.Equal(text, model.ShellPath);
+        Assert.Equal(valid, model.IsValid);
+        Assert.Equal(message, model.PathMessage);
+        Assert.Equal(valid, ShellInput.IsValidShellPath(text) && text == text.Trim());
+    }
+
+    // A lone surrogate can't travel through the attribute of a theory, so the path is made here.
+    [Fact]
+    public void ABrokenPairOfSurrogatesInAPathIsRefusedWithTheGeneralRule()
+    {
+        var model = new ShellReviewModel(LocalizationTests.English)
+        {
+            Choice = ShellChoice.Other,
+            CustomPath = "/usr/bin/" + (char)0xD800
+        };
+
+        Assert.False(model.IsValid);
+        Assert.Equal(
+            "A path starts with /, has at most 255 characters and has no control characters.", model.PathMessage);
+    }
+
+    [Theory]
+    [InlineData(" /bin/zsh ", "/bin/zsh")]
+    [InlineData("\u00A0/bin/zsh\u3000", "/bin/zsh")]
+    [InlineData("/opt/my shell/bash", "/opt/my shell/bash")]
+    [InlineData("/bin/zsh\t", "/bin/zsh\t")]
+    [InlineData(" \t/bin/zsh", "\t/bin/zsh")]
+    [InlineData("/bin/zsh \t ", "/bin/zsh \t")]
+    [InlineData("   ", "")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void OnlySpacesAtTheEndsOfAPathAreTakenOffAndControlCharactersStayToBeRefused(string? typed, string expected) =>
+        Assert.Equal(expected, ShellReviewModel.WithoutOuterSpaces(typed));
+
+    [Fact]
+    public void ASpaceThatCameWithAPasteIsTakenOffBeforeThePathIsJudgedAndTheReviewShowsTheResult()
+    {
+        var model = new ShellReviewModel(LocalizationTests.English) { Choice = ShellChoice.Other, CustomPath = "/usr/bin/zsh " };
+        Assert.False(model.IsValid);
+
+        model.CustomPath = ShellReviewModel.WithoutOuterSpaces(model.CustomPath);
+
+        Assert.True(model.IsValid);
+        Assert.Equal("/usr/bin/zsh", model.ShellPath);
         Assert.Equal("", model.PathMessage);
     }
 

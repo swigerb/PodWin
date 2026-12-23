@@ -156,6 +156,20 @@ public sealed class ShellUiSourceContractTests
         Assert.DoesNotMatch(@"OpenShellAsync|Launcher|LaunchAsync", click);
     }
 
+    [Fact]
+    public void ThePathFieldTakesTheSpacesOffAnEndThroughTheModelWhenItLosesTheFocusAndTrimsNothingElse()
+    {
+        var view = XDocument.Parse(SourceTree.Read(@"src\PodWin.App\ShellChoiceView.xaml"));
+        var box = Assert.Single(
+            view.Descendants(presentation + "TextBox"), item => (string?)item.Attribute(xaml + "Name") == "PathBox");
+        var code = Regex.Replace(SourceTree.ReadCode(@"src\PodWin.App\ShellChoiceView.xaml.cs"), @"\s+", " ");
+
+        Assert.Equal("PathBox_LostFocus", (string?)box.Attribute("LostFocus"));
+        Assert.Contains("ShellReviewModel.WithoutOuterSpaces(PathBox.Text)", code, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"\.Trim(Start|End)?\(", code);
+        Assert.DoesNotMatch(@"\.Trim(Start|End)?\(", SourceTree.ReadCode(@"src\PodWin.Presentation\ContainerShellTypes.cs"));
+    }
+
     // The decisions are in Presentation and have their own tests. What a source guard can still tell is that the window and the
     // flyout call those decisions with the list of shells and with the session that closes, and decide nothing of their own.
     [Fact]

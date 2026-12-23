@@ -6174,6 +6174,8 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerShellPathHeader" xml:space="preserve"><value>Ruta del shell en el contenedor</value></data>
   <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Escriba la ruta del shell. Empieza por /.</value></data>
   <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Una ruta empieza por /, tiene como máximo {0} caracteres y no contiene caracteres de control.</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Quite el espacio al principio o al final de la ruta.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Quite de la ruta los caracteres de control, como una tabulación o un salto de línea.</value></data>
   <data name="ContainerShellReviewData" xml:space="preserve"><value>Un shell puede leer y cambiar los datos de este contenedor, incluidos los secretos que contiene, y los datos de las carpetas de Windows montadas en él.</value></data>
   <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Cerrar la ventana no detiene el contenedor. Los programas que haya iniciado en el shell pueden seguir ejecutándose.</value></data>
   <data name="ContainerShellReviewSession" xml:space="preserve"><value>Si cierra PodWin primero, la sesión sigue en ejecución hasta que termine este shell. Después se detienen la sesión y todos sus contenedores.</value></data>

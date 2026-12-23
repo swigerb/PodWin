@@ -6174,6 +6174,8 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerShellPathHeader" xml:space="preserve"><value>Chemin du shell dans le conteneur</value></data>
   <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Saisissez le chemin du shell. Il commence par /.</value></data>
   <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Un chemin commence par /, comporte au plus {0} caractères et ne contient aucun caractère de contrôle.</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Supprimez l'espace au début ou à la fin du chemin.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Supprimez du chemin les caractères de contrôle, par exemple une tabulation ou un saut de ligne.</value></data>
   <data name="ContainerShellReviewData" xml:space="preserve"><value>Un shell peut lire et modifier les données de ce conteneur, y compris les secrets qu'il contient, ainsi que les données des dossiers Windows qui y sont montés.</value></data>
   <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>La fermeture de la fenêtre n'arrête pas le conteneur. Les programmes que vous avez lancés dans le shell peuvent continuer à s'exécuter.</value></data>
   <data name="ContainerShellReviewSession" xml:space="preserve"><value>Si vous fermez PodWin d'abord, la session continue de s'exécuter jusqu'à la fin de ce shell. Ensuite, la session et tous ses conteneurs s'arrêtent.</value></data>

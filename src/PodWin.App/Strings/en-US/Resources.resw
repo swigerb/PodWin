@@ -2630,6 +2630,8 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerShellPathHeader" xml:space="preserve"><value>Path of the shell in the container</value></data>
   <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Enter the path of the shell. It starts with /.</value></data>
   <data name="ContainerShellPathInvalid" xml:space="preserve"><value>A path starts with /, has at most {0} characters and has no control characters.</value><comment>{0} is the largest number of characters.</comment></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Remove the space at the start or end of the path.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Remove control characters, such as a tab or a line break, from the path.</value></data>
   <data name="ContainerShellReviewData" xml:space="preserve"><value>A shell can read and change data in this container, including secrets that it holds, and data in Windows folders that are mounted in it.</value></data>
   <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Closing the window doesn't stop the container. Programs that you started in the shell may keep running.</value></data>
   <data name="ContainerShellReviewSession" xml:space="preserve"><value>If you close PodWin first, the session keeps running until this shell ends. Then the session and all its containers stop.</value></data>

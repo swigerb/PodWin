@@ -6173,6 +6173,8 @@ ID: {1}
   <data name="ContainerShellPathHeader" xml:space="preserve"><value>コンテナー内のシェルのパス</value></data>
   <data name="ContainerShellPathEmpty" xml:space="preserve"><value>シェルのパスを入力してください。パスは / で始まります。</value></data>
   <data name="ContainerShellPathInvalid" xml:space="preserve"><value>パスは / で始まり、{0} 文字以内で、制御文字を含めることはできません。</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>パスの先頭または末尾の空白を削除してください。</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>パスから、タブや改行などの制御文字を削除してください。</value></data>
   <data name="ContainerShellReviewData" xml:space="preserve"><value>シェルは、このコンテナー内のデータ (保持されているシークレットを含む) と、マウントされている Windows フォルダー内のデータを読み取ったり変更したりできます。</value></data>
   <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>ウィンドウを閉じても、コンテナーは停止しません。シェルで開始したプログラムは実行され続ける場合があります。</value></data>
   <data name="ContainerShellReviewSession" xml:space="preserve"><value>先に PodWin を閉じると、このシェルが終了するまでセッションは実行され続けます。その後、セッションとそのすべてのコンテナーが停止します。</value></data>

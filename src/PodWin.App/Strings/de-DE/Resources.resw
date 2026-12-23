@@ -6140,6 +6140,8 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerShellPathHeader" xml:space="preserve"><value>Pfad der Shell im Container</value></data>
   <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Geben Sie den Pfad der Shell ein. Er beginnt mit /.</value></data>
   <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Ein Pfad beginnt mit /, hat höchstens {0} Zeichen und enthält keine Steuerzeichen.</value></data>
+  <data name="ContainerShellPathSpaces" xml:space="preserve"><value>Entfernen Sie das Leerzeichen am Anfang oder Ende des Pfads.</value></data>
+  <data name="ContainerShellPathControl" xml:space="preserve"><value>Entfernen Sie Steuerzeichen, zum Beispiel einen Tabulator oder einen Zeilenumbruch, aus dem Pfad.</value></data>
   <data name="ContainerShellReviewData" xml:space="preserve"><value>Eine Shell kann Daten in diesem Container lesen und ändern, auch darin gespeicherte Geheimnisse, sowie Daten in Windows-Ordnern, die darin eingebunden sind.</value></data>
   <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Das Schließen des Fensters beendet den Container nicht. Programme, die Sie in der Shell gestartet haben, laufen möglicherweise weiter.</value></data>
   <data name="ContainerShellReviewSession" xml:space="preserve"><value>Wenn Sie zuerst PodWin schließen, läuft die Sitzung weiter, bis diese Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
