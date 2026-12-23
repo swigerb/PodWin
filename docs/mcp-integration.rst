@@ -135,6 +135,12 @@ Create, execute, and destroy each need UI confirmation. Failures use protocol
 errors or fixed, redacted tool errors, never an empty success. Command exit
 codes, including nonzero codes, remain command results.
 
+When WSLc refuses a call for a reason that the user or an administrator can fix,
+the tool error names it: ``ContainersBlockedByPolicy``, ``RegistryBlockedByPolicy``,
+``WslUpdateNeeded`` or ``PodWinUpdateNeeded``. Any other failure stays
+``SandboxOperationFailed``. These codes carry no number, message or path. The
+Agent Sandboxes page tells the user what to do about an agent's failed create.
+
 ``exec_command`` preserves the exact argv array across the MCP boundary. When
 the image provides POSIX ``sh`` and the required private-tmp operations, PodWin
 starts a minimal lifecycle wrapper. It uses one of two modes:

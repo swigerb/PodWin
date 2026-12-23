@@ -117,7 +117,15 @@ public sealed class SandboxMcpTools(ISandboxManager manager, Func<SandboxServerD
                 SandboxTtlExpiredException or TimeoutException => "Timeout",
                 SandboxTokenBudgetException => "TokenBudgetUnavailable",
                 OperationCanceledException => "Canceled",
-                _ => "SandboxOperationFailed"
+                _ => WslcSdkFailures.Classify(ex) switch
+                {
+                    // Causes that the user or an administrator can fix. The code carries no number or message.
+                    WslcSdkFailure.PodWinUpdateNeeded => "PodWinUpdateNeeded",
+                    WslcSdkFailure.WslUpdateNeeded => "WslUpdateNeeded",
+                    WslcSdkFailure.ContainersBlockedByPolicy => "ContainersBlockedByPolicy",
+                    WslcSdkFailure.RegistryBlockedByPolicy => "RegistryBlockedByPolicy",
+                    _ => "SandboxOperationFailed"
+                }
             });
         }
     }
