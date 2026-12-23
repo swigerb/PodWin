@@ -18,9 +18,10 @@ public sealed class OperationOutcomeTests
     private const string runtimeText = "private runtime output";
 
     /// <param name="Results">What this flow can report. The runtime can't produce the others.</param>
+    /// <param name="CanSkipRead">Whether a result can come without any read of the list after it.</param>
     private sealed record Flow(
         string Succeeded, string Failed, OperationResult[] Results,
-        Func<OperationResult, InventoryRefresh, Task<OutcomeBannerViewModel>> RunAsync);
+        Func<OperationResult, InventoryRefresh, Task<OutcomeBannerViewModel>> RunAsync, bool CanSkipRead = false);
 
     private static readonly OperationResult[] mutationResults =
         [OperationResult.NotStarted, OperationResult.Succeeded, OperationResult.Failed, OperationResult.Unknown];
@@ -28,11 +29,12 @@ public sealed class OperationOutcomeTests
     private static readonly Dictionary<string, Flow> flows = new()
     {
         ["Load"] = new("Archive loaded", "Archive not loaded",
-            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed], LoadAsync),
+            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed], LoadAsync, CanSkipRead: true),
         ["Pull"] = new("Image pulled", "Image not pulled",
-            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed, OperationResult.Unknown], PullAsync),
+            [OperationResult.Succeeded, OperationResult.Canceled, OperationResult.Failed, OperationResult.Unknown], PullAsync,
+            CanSkipRead: true),
         ["Run"] = new("Container is running", "Container could not be created",
-            [.. mutationResults, OperationResult.NeedsAttention], RunContainerAsync),
+            [.. mutationResults, OperationResult.NeedsAttention], RunContainerAsync, CanSkipRead: true),
         ["Start"] = new("Container started", "Container not started",
             [.. mutationResults, OperationResult.NeedsAttention], (result, refresh) => ContainerAsync(ContainerMutationAction.Start, result, refresh)),
         ["Stop"] = new("Container stopped", "Container not stopped", mutationResults,
@@ -55,8 +57,9 @@ public sealed class OperationOutcomeTests
         foreach (var (name, flow) in flows)
             foreach (var result in flow.Results)
                 foreach (var refresh in Enum.GetValues<InventoryRefresh>())
-                    // Only pull leaves the read to the user. Every other flow reads before it shows a result.
-                    if (refresh != InventoryRefresh.NotRun || name == "Pull")
+                    // Most flows read before they show a result. Three can come without a read: a pull leaves it to the
+                    // user, a load stops before WSLc was asked or loses its session, and a run skips it when the window closes.
+                    if (refresh != InventoryRefresh.NotRun || flow.CanSkipRead)
                         data.Add(name, result, refresh);
         return data;
     }
@@ -258,15 +261,24 @@ public sealed class OperationOutcomeTests
     private static async Task<OutcomeBannerViewModel> LoadAsync(OperationResult result, InventoryRefresh refresh)
     {
         var outcome = Banner();
+        // The list is read only after WSLc was asked to load. A load that stopped before that has no read to show, and a
+        // load that finished can still lose its session before the read starts.
+        var dispatched = refresh != InventoryRefresh.NotRun || result == OperationResult.Succeeded;
+        var reads = 0;
         await new ImageLoadViewModel(strings, outcome).RunAsync(session, (_, _) => Task.FromResult(new ImageLoadResult(
                 result switch
                 {
                     OperationResult.Succeeded => ImageLoadOutcome.Succeeded,
                     OperationResult.Canceled => ImageLoadOutcome.Canceled,
                     _ => ImageLoadOutcome.Failed
-                }, ImageLoadRefusal.None, ArchiveStageFailure.None, null, new(ArchiveCleanupState.Succeeded), Dispatched: true)),
-            _ => refresh == InventoryRefresh.Failed
-                ? throw new IOException(runtimeText) : Task.FromResult(new ImageLoadRefresh(refresh)), default);
+                }, ImageLoadRefusal.None, ArchiveStageFailure.None, null, new(ArchiveCleanupState.Succeeded), dispatched)),
+            _ =>
+            {
+                reads++;
+                return refresh == InventoryRefresh.Failed
+                    ? throw new IOException(runtimeText) : Task.FromResult(new ImageLoadRefresh(refresh));
+            }, default);
+        Assert.Equal(dispatched ? 1 : 0, reads);
         return outcome;
     }
 
@@ -306,8 +318,12 @@ public sealed class OperationOutcomeTests
             OperationResult.NeedsAttention => OrdinaryContainerRunOutcome.ExitedQuickly,
             OperationResult.Failed => OrdinaryContainerRunOutcome.CreateFailed,
             _ => OrdinaryContainerRunOutcome.Unknown
-        }, OrdinaryContainerRunFailure.Unclassified, null, null, null)), session, ContainerRunOutcomePresenter.Refresh(
-            refresh == InventoryRefresh.Succeeded ? ContainerRunPostRun.Refreshed : ContainerRunPostRun.RefreshFailed));
+        }, OrdinaryContainerRunFailure.Unclassified, null, null, null)), session, ContainerRunOutcomePresenter.Refresh(refresh switch
+        {
+            InventoryRefresh.Succeeded => ContainerRunPostRun.Refreshed,
+            InventoryRefresh.Failed => ContainerRunPostRun.RefreshFailed,
+            _ => ContainerRunPostRun.Skipped
+        }));
         return Task.FromResult(outcome);
     }
 
