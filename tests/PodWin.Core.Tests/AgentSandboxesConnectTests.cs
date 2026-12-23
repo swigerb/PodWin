@@ -410,6 +410,22 @@ public sealed class AgentSandboxesConnectTests
             string.Format(System.Globalization.CultureInfo.CurrentCulture, English.GetString("RetainedSandboxRemoveHelp"), tagRemove));
     }
 
+    [Fact]
+    public void TheGuideAndTheIntegrationPageSayEachTagWordForWord()
+    {
+        static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var guide = OneLine(SourceTree.Read(@"docs\user-guide.rst"));
+        var integration = OneLine(SourceTree.Read(@"docs\mcp-integration.rst"));
+
+        foreach (var key in new[] { "AgentSandboxKillTag", "AgentSandboxDestroyTag", "RetainedSandboxRemoveTag" })
+        {
+            Assert.Contains(English.GetString(key), guide, StringComparison.Ordinal);
+            Assert.Contains(English.GetString(key), integration, StringComparison.Ordinal);
+        }
+        Assert.Contains("until you turn off MCP or close PodWin", guide, StringComparison.Ordinal);
+        Assert.Contains("until you turn off MCP or close PodWin", integration, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("de-DE")]
