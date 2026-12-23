@@ -6113,4 +6113,77 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>Images nicht entfernt</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} von {1} Images entfernt</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>Nichts zu entfernen</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>Shell öffnen…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>Shell im Container öffnen</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>Shell öffnen nicht verfügbar</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Shell öffnen nicht verfügbar</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>Shell öffnen erfordert die verbundene PodWin-Sitzung.</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Shell öffnen ist für Container, die Agent Sandboxes verwaltet, nicht verfügbar.</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>Shell öffnen erfordert einen laufenden Container.</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>Shell öffnen erfordert WSLc-Client und -Runtime ab Version 3.1.0.</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>Shell öffnen ist auf diesem PC nicht verfügbar.</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Shell öffnen ist nicht verfügbar: {0}</value></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>Die Shell-Hilfe von PodWin fehlt. Installieren Sie PodWin erneut aus dem Microsoft Store.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias podwin-shell.exe in den Windows-Einstellungen.</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal kann den Pfad der Shell-Hilfe von PodWin nicht verarbeiten.</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal ist nicht installiert. Holen Sie es im Microsoft Store.</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Aktivieren Sie den App-Ausführungsalias wt.exe in den Windows-Einstellungen.</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>Shell in {0} öffnen?</value></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>Shell öffnen</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>Vollständige ID</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>Ausgeführt als</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (Standard)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>Auszuführende Shell</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (Standard)</value></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>Anderer Pfad…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>Pfad der Shell im Container</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Geben Sie den Pfad der Shell ein. Er beginnt mit /.</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>Ein Pfad beginnt mit /, hat höchstens {0} Zeichen und enthält keine Steuerzeichen.</value></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>Eine Shell kann Daten in diesem Container lesen und ändern, auch darin gespeicherte Geheimnisse, sowie Daten in Windows-Ordnern, die darin eingebunden sind.</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Das Schließen des Fensters beendet den Container nicht. Programme, die Sie in der Shell gestartet haben, laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>Wenn Sie zuerst PodWin schließen, läuft die Sitzung weiter, bis diese Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal speichert möglicherweise einen eigenen Verlauf. PodWin zeichnet nicht auf, was Sie eingeben oder sehen.</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>Shell wird geöffnet…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>Shell für {0} geöffnet</value></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>Die Shell für {0} wurde beendet oder getrennt</value></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>In ihr gestartete Programme laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>Die Shell wurde nicht gestartet</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>Dieses Image enthält möglicherweise {0} nicht.</value></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>Das Terminalfenster zeigt den Grund.</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>Der Container wird nicht ausgeführt.</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin hat den Kontakt zum Shell-Fenster für {0} verloren</value></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>Die Shell und darin gestartete Programme laufen möglicherweise weiter.</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>Die Shell wurde nicht geöffnet</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal hat die Shell nicht geöffnet. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal konnte nicht gestartet werden. Es ist möglicherweise blockiert oder entfernt. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin und das Terminalfenster haben nicht dieselben Rechte. Es wurde nichts gestartet. Prüfen Sie, ob eines von beiden als Administrator ausgeführt wird.</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin konnte das Programm im Terminalfenster nicht überprüfen und hat deshalb nichts gesendet. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin konnte die Anforderung nicht vorbereiten. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>Der Container oder die Verbindung hat sich geändert. Aktualisieren Sie die Liste, und versuchen Sie es erneut.</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin konnte nicht bestätigen, dass der Container noch der ist, den Sie geprüft haben.</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin konnte die Verbindung zum Terminalfenster nicht vorbereiten. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin konnte die Details des Containers nicht lesen. Im Container wurde nichts gestartet.</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>Eine Shell ist noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung weiter, bis die Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>{0} Shells sind noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung weiter, bis die Shells beendet sind. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>Eine Shell wird noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung möglicherweise weiter, bis die Shell beendet ist. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>{0} Shells werden noch geöffnet. Wenn Sie PodWin jetzt schließen, läuft die Sitzung möglicherweise weiter, bis die Shells beendet sind. Danach werden die Sitzung und alle ihre Container beendet.</value></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>PodWin geöffnet lassen</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>PodWin schließen, während eine Shell geöffnet ist?</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>PodWin schließen</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>Eine Shell ist in dieser Sitzung geöffnet oder wird geöffnet. Sie wird beendet, wenn die Sitzung beendet wird.</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} Shells sind in dieser Sitzung geöffnet oder werden geöffnet. Sie werden beendet, wenn die Sitzung beendet wird.</value></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>Eine Shell ist in diesem Container geöffnet oder wird geöffnet. Sie wird beendet, wenn der Container beendet wird.</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} Shells sind in diesem Container geöffnet oder werden geöffnet. Sie werden beendet, wenn der Container beendet wird.</value></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>Eine Shell ist geöffnet oder wird geöffnet. Durch das Trennen wird sie nicht geschlossen. Sie bleibt geöffnet und hält die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} Shells sind geöffnet oder werden geöffnet. Durch das Trennen werden sie nicht geschlossen. Sie bleiben geöffnet und halten die Sitzung am Laufen.</value></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Von {0} trennen?</value></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Trennen</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin-Shell: Container {0} in Sitzung {1}</value></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>Die Shell wurde nicht gestartet. PodWin konnte den WSLc-Client (wslc.exe) nicht starten.</value></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>Die Shell wurde nicht gestartet. Dieses Image enthält möglicherweise {0} nicht.</value></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>Die Shell wurde nicht gestartet. Die Meldungen oben nennen den Grund.</value></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Drücken Sie die Eingabetaste, um dieses Fenster zu schließen.</value></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>Die Shell wurde nicht geöffnet. Der Container oder die Verbindung hat sich seit der Prüfung möglicherweise geändert.</value></data>
 </root>

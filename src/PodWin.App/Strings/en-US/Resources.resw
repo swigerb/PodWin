@@ -2603,4 +2603,77 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ImagesRemoveFailed" xml:space="preserve"><value>Images not removed</value></data>
   <data name="ImagesRemovePartial" xml:space="preserve"><value>{0} of {1} images removed</value><comment>{0} is the number of images removed. {1} is the number of images in the request.</comment></data>
   <data name="ImagesPruneNothingTitle" xml:space="preserve"><value>Nothing to remove</value></data>
+  <data name="ContainerShellAction.Text" xml:space="preserve"><value>Open shell…</value></data>
+  <data name="ContainerShellAction.AutomationProperties.Name" xml:space="preserve"><value>Open shell in container</value></data>
+  <data name="ContainerShellAction.AccessKey" xml:space="preserve"><value>H</value></data>
+  <data name="ContainerShellUnavailableReason.Text" xml:space="preserve"><value>Open shell unavailable</value></data>
+  <data name="ContainerShellUnavailableReason.AutomationProperties.Name" xml:space="preserve"><value>Open shell unavailable</value></data>
+  <data name="ContainerShellReasonSession" xml:space="preserve"><value>Open shell needs the connected PodWin session.</value></data>
+  <data name="ContainerShellReasonManaged" xml:space="preserve"><value>Open shell isn't available for containers that Agent Sandboxes manage.</value></data>
+  <data name="ContainerShellReasonNotRunning" xml:space="preserve"><value>Open shell needs a running container.</value></data>
+  <data name="ContainerShellReasonWslc" xml:space="preserve"><value>Open shell needs WSLc client and runtime 3.1.0 or later.</value></data>
+  <data name="ContainerShellReasonHost" xml:space="preserve"><value>Open shell isn't available on this PC.</value></data>
+  <data name="ContainerShellReasonCapability" xml:space="preserve"><value>Open shell is unavailable: {0}</value><comment>{0} is the reason, in English, from the capability check.</comment></data>
+  <data name="ContainerShellReasonBrokerMissing" xml:space="preserve"><value>PodWin's shell helper is missing. Reinstall PodWin from the Microsoft Store.</value></data>
+  <data name="ContainerShellReasonBrokerAlias" xml:space="preserve"><value>Turn on the podwin-shell.exe app execution alias in Windows Settings.</value></data>
+  <data name="ContainerShellReasonBrokerPath" xml:space="preserve"><value>Windows Terminal can't take the path of PodWin's shell helper.</value></data>
+  <data name="ContainerShellReasonTerminalMissing" xml:space="preserve"><value>Windows Terminal isn't installed. Get it from the Microsoft Store.</value></data>
+  <data name="ContainerShellReasonTerminalAlias" xml:space="preserve"><value>Turn on the wt.exe app execution alias in Windows Settings.</value></data>
+  <data name="ContainerShellReviewTitle" xml:space="preserve"><value>Open a shell in {0}?</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellReviewConfirm" xml:space="preserve"><value>Open shell</value></data>
+  <data name="ContainerShellFieldFullId" xml:space="preserve"><value>Full ID</value></data>
+  <data name="ContainerShellFieldUser" xml:space="preserve"><value>Runs as</value></data>
+  <data name="ContainerShellUserRoot" xml:space="preserve"><value>root (the default)</value></data>
+  <data name="ContainerShellChoiceHeader" xml:space="preserve"><value>Shell to run</value></data>
+  <data name="ContainerShellChoiceSh" xml:space="preserve"><value>{0} (default)</value><comment>{0} is the path of the default shell.</comment></data>
+  <data name="ContainerShellChoiceOther" xml:space="preserve"><value>Another path…</value></data>
+  <data name="ContainerShellPathHeader" xml:space="preserve"><value>Path of the shell in the container</value></data>
+  <data name="ContainerShellPathEmpty" xml:space="preserve"><value>Enter the path of the shell. It starts with /.</value></data>
+  <data name="ContainerShellPathInvalid" xml:space="preserve"><value>A path starts with /, has at most {0} characters and has no control characters.</value><comment>{0} is the largest number of characters.</comment></data>
+  <data name="ContainerShellReviewData" xml:space="preserve"><value>A shell can read and change data in this container, including secrets that it holds, and data in Windows folders that are mounted in it.</value></data>
+  <data name="ContainerShellReviewKeepsRunning" xml:space="preserve"><value>Closing the window doesn't stop the container. Programs that you started in the shell may keep running.</value></data>
+  <data name="ContainerShellReviewSession" xml:space="preserve"><value>If you close PodWin first, the session keeps running until this shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellReviewHistory" xml:space="preserve"><value>Windows Terminal may keep its own history. PodWin doesn't record what you type or see.</value></data>
+  <data name="ContainerShellOpening" xml:space="preserve"><value>Opening shell…</value></data>
+  <data name="ContainerShellResultOpened" xml:space="preserve"><value>Shell opened for {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultEnded" xml:space="preserve"><value>The shell for {0} ended or was detached</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultEndedDetail" xml:space="preserve"><value>Programs started in it may keep running.</value></data>
+  <data name="ContainerShellResultNotStarted" xml:space="preserve"><value>The shell didn't start</value></data>
+  <data name="ContainerShellResultNotFoundDetail" xml:space="preserve"><value>This image may not have {0}.</value><comment>{0} is the path of the shell.</comment></data>
+  <data name="ContainerShellResultStartFailedDetail" xml:space="preserve"><value>The terminal window shows why.</value></data>
+  <data name="ContainerShellResultStoppedDetail" xml:space="preserve"><value>The container isn't running.</value></data>
+  <data name="ContainerShellResultLost" xml:space="preserve"><value>PodWin lost contact with the shell window for {0}</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerShellResultLostDetail" xml:space="preserve"><value>The shell and programs started in it may keep running.</value></data>
+  <data name="ContainerShellResultNotOpened" xml:space="preserve"><value>The shell wasn't opened</value></data>
+  <data name="ContainerShellDetailNoBroker" xml:space="preserve"><value>Windows Terminal didn't open the shell. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailTerminalNotStarted" xml:space="preserve"><value>Windows Terminal couldn't be started. It may be blocked or removed. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailElevation" xml:space="preserve"><value>PodWin and the terminal window don't have the same rights. Nothing was started. Check whether one of them runs as administrator.</value></data>
+  <data name="ContainerShellDetailRefused" xml:space="preserve"><value>PodWin couldn't verify the program in the terminal window, so it sent nothing. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailNotPrepared" xml:space="preserve"><value>PodWin couldn't prepare the request. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailChanged" xml:space="preserve"><value>The container or the connection changed. Refresh the list and try again.</value></data>
+  <data name="ContainerShellDetailNotConfirmed" xml:space="preserve"><value>PodWin couldn't confirm that the container is still the one you reviewed.</value></data>
+  <data name="ContainerShellDetailCancelled" xml:space="preserve"><value>Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailPipe" xml:space="preserve"><value>PodWin couldn't prepare the connection to the terminal window. Nothing was started in the container.</value></data>
+  <data name="ContainerShellDetailNotRead" xml:space="preserve"><value>PodWin couldn't read the container's details. Nothing was started in the container.</value></data>
+  <data name="ContainerShellExitOpenOne" xml:space="preserve"><value>1 shell is still open. If you close PodWin now, the session keeps running until the shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellExitOpenMany" xml:space="preserve"><value>{0} shells are still open. If you close PodWin now, the session keeps running until the shells end. Then the session and all its containers stop.</value><comment>{0} is the number of open shells, two or more.</comment></data>
+  <data name="ContainerShellExitOpeningOne" xml:space="preserve"><value>1 shell is still opening. If you close PodWin now, the session may keep running until the shell ends. Then the session and all its containers stop.</value></data>
+  <data name="ContainerShellExitOpeningMany" xml:space="preserve"><value>{0} shells are still opening. If you close PodWin now, the session may keep running until the shells end. Then the session and all its containers stop.</value><comment>{0} is the number of shells that are still opening, two or more.</comment></data>
+  <data name="ContainerShellExitKeepOpen" xml:space="preserve"><value>Keep PodWin open</value></data>
+  <data name="ContainerShellExitOnlyTitle" xml:space="preserve"><value>Close PodWin while a shell is open?</value></data>
+  <data name="ContainerShellExitOnlyConfirm" xml:space="preserve"><value>Close PodWin</value></data>
+  <data name="ContainerShellTerminateOne" xml:space="preserve"><value>1 shell is open or opening in this session. It ends when the session stops.</value></data>
+  <data name="ContainerShellTerminateMany" xml:space="preserve"><value>{0} shells are open or opening in this session. They end when the session stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellContainerOne" xml:space="preserve"><value>1 shell is open or opening in this container. It ends when the container stops.</value></data>
+  <data name="ContainerShellContainerMany" xml:space="preserve"><value>{0} shells are open or opening in this container. They end when the container stops.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectOne" xml:space="preserve"><value>1 shell is open or opening. Disconnecting doesn't close it. It stays open and keeps the session running.</value></data>
+  <data name="ContainerShellDisconnectMany" xml:space="preserve"><value>{0} shells are open or opening. Disconnecting doesn't close them. They stay open and keep the session running.</value><comment>{0} is the number of shells, two or more.</comment></data>
+  <data name="ContainerShellDisconnectTitle" xml:space="preserve"><value>Disconnect from {0}?</value><comment>{0} is the session name.</comment></data>
+  <data name="ContainerShellDisconnectConfirm" xml:space="preserve"><value>Disconnect</value></data>
+  <data name="ContainerShellBrokerBanner" xml:space="preserve"><value>PodWin shell: container {0} in session {1}</value><comment>Shown in the terminal window. {0} is the container name. {1} is the session name.</comment></data>
+  <data name="ContainerShellBrokerStartFailed" xml:space="preserve"><value>The shell didn't start. PodWin couldn't start the WSLc client (wslc.exe).</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerShellNotFound" xml:space="preserve"><value>The shell didn't start. This image may not have {0}.</value><comment>Shown in the terminal window. {0} is the path of the shell.</comment></data>
+  <data name="ContainerShellBrokerEarlyExit" xml:space="preserve"><value>The shell didn't start. The messages above show why.</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerPressEnter" xml:space="preserve"><value>Press Enter to close this window.</value><comment>Shown in the terminal window.</comment></data>
+  <data name="ContainerShellBrokerDeclined" xml:space="preserve"><value>The shell wasn't opened. The container or the connection may have changed since the review.</value><comment>Shown in the terminal window.</comment></data>
 </root>
