@@ -573,12 +573,12 @@ one is also written next to **Review**, which stays off until the form is valid.
 
 Run has no TTY, standard input, entry point, user, label, CPU or memory limit, health check,
 environment file, UDP port, port range, or network choice, and it does not run Compose files.
-Every result is reported honestly: running, exited quickly, not created, refused because a
-shared folder changed or a published port is no longer free, created but not started (the
-container ID is shown and the container is left in place), or outcome unknown when PodWin
-lost contact with the operation. If the
-Containers list could not be read after the run, the result says so and offers **Refresh
-inventory**. Check **Containers** before you try again.
+Every result is reported honestly: running, exited quickly (with its exit code when PodWin
+can read it), not created, refused because a shared folder changed or a published port is no
+longer free, created but not started (the container ID is shown and the container is left in
+place), or outcome unknown when PodWin lost contact with the operation. If the Containers
+list could not be read after the run, the result says so and offers **Refresh inventory**.
+Check **Containers** before you try again.
 
 Container logs
 --------------

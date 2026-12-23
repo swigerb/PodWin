@@ -45,8 +45,10 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(containerId);
 
+        // An opened container always has a first process, which the SDK attaches by itself.
         return InvokeNative<IOrdinaryRunNativeContainer>(() =>
-            new SdkOrdinaryRunNativeContainer(session.OpenContainer(containerId, ProcessOutputMode.Discard)));
+            new SdkOrdinaryRunNativeContainer(
+                session.OpenContainer(containerId, ProcessOutputMode.Discard), hasInitProcess: true));
     }
 
     public IOrdinaryRunNativeContainer Create(OrdinaryNativeCreateSpec spec)
@@ -56,7 +58,9 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
         return InvokeNative(() =>
         {
             var settings = SdkOrdinaryContainerSettings.Build(spec);
-            return new SdkOrdinaryRunNativeContainer(session.CreateContainer(settings));
+            // Settings without a first process make a container without one, and the SDK has no exit code to give for it.
+            return new SdkOrdinaryRunNativeContainer(
+                session.CreateContainer(settings), hasInitProcess: settings.InitProcess is not null);
         });
     }
 
@@ -83,33 +87,21 @@ internal sealed class SdkOrdinaryRunNativeSession : IOrdinaryRunNativeSession
 internal sealed class SdkOrdinaryRunNativeContainer : IOrdinaryRunNativeContainer
 {
     private readonly Container container;
+    private readonly bool hasInitProcess;
 
-    public SdkOrdinaryRunNativeContainer(Container container) =>
+    public SdkOrdinaryRunNativeContainer(Container container, bool hasInitProcess)
+    {
         this.container = container;
+        this.hasInitProcess = hasInitProcess;
+    }
 
     public string Id => InvokeNative(() => container.Id);
 
     public void Start() => InvokeNative(container.Start);
 
     public OrdinaryNativeObservation Observe() =>
-        InvokeNative(() =>
-        {
-            var state = container.State;
-            return state switch
-            {
-                ContainerState.Created =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Created, null),
-                ContainerState.Running =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Running, null),
-                ContainerState.Exited =>
-                    new OrdinaryNativeObservation(
-                        OrdinaryNativeState.Exited,
-                        container.InitProcess.ExitCode),
-                ContainerState.Deleted =>
-                    new OrdinaryNativeObservation(OrdinaryNativeState.Deleted, null),
-                _ => new OrdinaryNativeObservation(OrdinaryNativeState.Unknown, null)
-            };
-        });
+        InvokeNative(() => SdkOrdinaryContainerObservation.From(
+            container.State, hasInitProcess, () => container.InitProcess.ExitCode));
 
     public void Dispose() => InvokeNative(container.Dispose);
 

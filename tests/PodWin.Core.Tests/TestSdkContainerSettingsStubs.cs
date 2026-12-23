@@ -9,6 +9,8 @@ internal enum PortProtocol { TCP = 0, UDP = 1 }
 
 internal enum ProcessOutputMode { Discard = 0, Stream = 1, Event = 2 }
 
+internal enum ContainerState { Invalid = 0, Created = 1, Running = 2, Exited = 3, Deleted = 4 }
+
 internal sealed class ContainerPortMapping(ushort windowsPort, ushort containerPort, PortProtocol protocol)
 {
     public ushort WindowsPort { get; set; } = windowsPort;

@@ -113,6 +113,14 @@ element (lines 139 to 149), and a working directory only when it is not empty (l
 working directory, and the image keeps its entry point and command. Arguments replace the
 image's command, as they always did.
 
+A Run with no arguments, no values and no working directory sends no first process at all.
+The SDK's ``Container.InitProcess`` throws for a container that was made without one
+(``Container.cpp``), so PodWin never asks it for the exit code of such a container. When
+that container exits within the observation window, which an image without a command does at
+once, the result says that it exited, without a code, and not that its state is unknown. A
+container that the command line route created is opened with a first process, and its exit
+code is read as before.
+
 Environment values and secrets
 ------------------------------
 

@@ -345,6 +345,25 @@ public sealed class OrdinaryContainerRunExecutorTests
     }
 
     [Fact]
+    public async Task AnExitWithoutACodeIsReportedAsAnExitAndNeverAsUnknown()
+    {
+        var container = new FakeContainer(new AdvancingTimeProvider())
+        {
+            OnObserve = elapsed => elapsed >= TimeSpan.FromMilliseconds(250)
+                ? new(OrdinaryNativeState.Exited, null)
+                : new(OrdinaryNativeState.Running, null)
+        };
+        var native = new FakeSession([new(imageReference, digest)], container);
+
+        var result = await RunAsync(native);
+
+        Assert.Equal(
+            new OrdinaryContainerRunResult(
+                OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, container.Id, null, null),
+            result);
+    }
+
+    [Fact]
     public async Task ObservationFailureIsUnknownAndDisposesHandle()
     {
         var container = new FakeContainer(new AdvancingTimeProvider())

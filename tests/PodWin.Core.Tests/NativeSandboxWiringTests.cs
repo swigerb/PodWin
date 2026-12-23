@@ -231,6 +231,21 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
+    public void SdkOrdinaryRunAdapterTellsEachContainerWhetherItHasAFirstProcessAndReadsItsCodeOnlyThroughTheObservation()
+    {
+        string text = ReadRepoFile(
+            "src", "PodWin.App", "SdkOrdinaryContainerRunner.cs").ReplaceLineEndings("\n");
+
+        // The behavior is tested in SdkOrdinaryContainerObservationTests. This pins that both ways to get a container decide
+        // it, which the missing default of the parameter forces, and that nothing reads the exit code around the observation.
+        Assert.Contains("public SdkOrdinaryRunNativeContainer(Container container, bool hasInitProcess)", text);
+        Assert.Contains("hasInitProcess: settings.InitProcess is not null", text);
+        Assert.Contains("ProcessOutputMode.Discard), hasInitProcess: true)", text);
+        Assert.Contains("SdkOrdinaryContainerObservation.From(", text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"InitProcess\.ExitCode"));
+    }
+
+    [Fact]
     public void SdkOrdinaryRunAdapterMapsNativeFailuresWithoutMessageText()
     {
         string text = ReadRepoFile(

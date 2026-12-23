@@ -162,6 +162,24 @@ public sealed class ContainerRunConsentTextTests
     }
 
     [Fact]
+    public void AnExitWithoutACodeNamesTheContainerAndNeverInventsACode()
+    {
+        var presentation = ContainerRunOutcomePresenter.Report(
+            LocalizationTests.English,
+            new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "container-1", null, null));
+        var withCode = ContainerRunOutcomePresenter.Report(
+            LocalizationTests.English,
+            new(OrdinaryContainerRunOutcome.ExitedQuickly, OrdinaryContainerRunFailure.None, "container-1", 3, null));
+
+        Assert.Equal("Container exited quickly", presentation.Title);
+        Assert.Contains("exited during the observation window.", presentation.Detail, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit code", presentation.Detail, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("container-1", presentation.Detail, StringComparison.Ordinal);
+        Assert.Contains("exit code 3", withCode.Detail, StringComparison.Ordinal);
+        Assert.True(presentation.MayHaveChanged);
+    }
+
+    [Fact]
     public void ConflictFailuresUseSpecificMessages()
     {
         var name = ContainerRunOutcomePresenter.Report(
