@@ -88,6 +88,38 @@ function Assert-AgentSandboxLogsShortcut([hashtable] $Sandbox, [string] $Theme, 
     Select-Navigation 'NavigateAgentSandboxes' "$Theme Agent Sandboxes after Logs"
 }
 
+# Reads the Kill Switch tag and its button in one snapshot, after the caller has scrolled the tag into view, and names every
+# condition that failed. A gap under one physical pixel counts as touching, as it does in Test-RectInside.
+function Measure-KillTag($Kill, $KillTag, [System.Windows.Rect] $Viewport, [string] $ExpectedTag, [string] $ExpectedHelp,
+        [double] $Scale) {
+    $text = [string] (Read-ElementText $KillTag)
+    $help = [string] $Kill.Current.HelpText
+    $tagRect = $KillTag.Current.BoundingRectangle
+    $killRect = $Kill.Current.BoundingRectangle
+    $offscreen = [bool] $KillTag.Current.IsOffscreen
+    $tagHasBounds = -not $tagRect.IsEmpty -and $tagRect.Width -gt 0 -and $tagRect.Height -gt 0
+    $killHasBounds = -not $killRect.IsEmpty -and $killRect.Width -gt 0 -and $killRect.Height -gt 0
+    $failed = [System.Collections.Generic.List[string]]::new()
+    if ($text -cne $ExpectedTag) { $failed.Add('TagText') }
+    if ($help -cne $ExpectedHelp) { $failed.Add('ButtonHelp') }
+    if (-not $tagHasBounds) { $failed.Add('TagBounds') }
+    elseif ($offscreen -or -not (Test-RectInside $tagRect $Viewport)) { $failed.Add('TagInView') }
+    if (-not $killHasBounds) { $failed.Add('ButtonBounds') }
+    $gapText = 'n/a'
+    if ($tagHasBounds -and $killHasBounds) {
+        $gap = $tagRect.Top - $killRect.Bottom
+        $inDip = if ($Scale -gt 0) { $gap / $Scale } else { [double]::NaN }
+        $gapText = '{0}px ({1} DIP)' -f $gap.ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture),
+            $inDip.ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
+        if ($gap -lt 1) { $failed.Add('TagBelowButton') }
+    }
+    $shownText = $text -replace '[\r\n;]', ' '
+    [pscustomobject]@{
+        Failed = $failed.ToArray()
+        Facts = "TagText='$shownText'; ButtonHelpMatch=$($help -ceq $ExpectedHelp); TagBounds=$tagRect; TagOffscreen=$offscreen; ButtonBounds=$killRect; Viewport=$Viewport; Gap=$gapText"
+    }
+}
+
 function Assert-AgentSandboxesJourney {
     Initialize-KeyboardInput
     $expectedSandboxes = @(
@@ -195,17 +227,26 @@ function Assert-AgentSandboxesJourney {
                 [Console]::Error.WriteLine("AgentSandboxKillEnabledFailed; Theme=$theme; Id=$($sandbox.MachineId); Stopping=$($sandbox.Stopping); Enabled=$($kill.Current.IsEnabled)")
                 throw 'A Stopping card did not disable Kill Switch, or a runnable card did not keep it enabled.'
             }
-            # The tag is visible text under the button and part of its description, and it must not crowd the button.
+            # The tag is visible text under the button and part of its description, and it must not crowd the button. A person
+            # scrolls to the tag before judging it, so the tag is brought into view first, and then the tag and the button
+            # are measured together. The message names each condition that failed.
+            $rasterizationScale = (Get-NativeScale).Rasterization
             $expectedKillTag = Get-ExpectedUiText (Get-ResourceValue 'AgentSandboxKillTag')
             $expectedKillHelp = (Get-ExpectedUiText (Get-ResourceValue $(
                     if ($sandbox.Stopping) { 'AgentSandboxKillRetryHelp' } else { 'AgentSandboxKillHelp' }))) -f $expectedKillTag
-            $killTag = Wait-ForUiOptional { By-Id "AgentSandboxKillTag_$($sandbox.MachineId)" } 5000
-            $killTagBounds = if ($killTag) { $killTag.Current.BoundingRectangle } else { [System.Windows.Rect]::Empty }
-            if (-not $killTag -or (Read-ElementText $killTag) -cne $expectedKillTag -or
-                $kill.Current.HelpText -cne $expectedKillHelp -or
-                $killTagBounds.IsEmpty -or $killTagBounds.IntersectsWith($kill.Current.BoundingRectangle)) {
-                [Console]::Error.WriteLine("AgentSandboxKillTagFailed; Theme=$theme; Id=$($sandbox.MachineId); TagPresent=$([bool]$killTag); HelpMatch=$($kill.Current.HelpText -ceq $expectedKillHelp)")
-                throw 'A populated sandbox did not show its Kill Switch tag below the button, or its button description lacked the tag.'
+            $killTagId = "AgentSandboxKillTag_$($sandbox.MachineId)"
+            if (-not (Wait-ForUiOptional { By-Id $killTagId } 5000)) {
+                [Console]::Error.WriteLine("AgentSandboxKillTagFailed; Theme=$theme; Id=$($sandbox.MachineId); Failed=TagPresent")
+                throw 'A populated sandbox did not expose its Kill Switch tag.'
+            }
+            $killTag = Wait-InViewport { By-Id $killTagId } "the Kill Switch tag of sandbox $($sandbox.MachineId)" -PreserveFocus
+            $kill = Wait-ForUi { By-Id $killId } "the Kill Switch button of sandbox $($sandbox.MachineId) beside its tag"
+            $tagViewport = (Get-ViewportChain $killTag { By-Id $killTagId } 'the Kill Switch tag').Rect
+            $tagMeasure = Measure-KillTag $kill $killTag $tagViewport $expectedKillTag $expectedKillHelp $rasterizationScale
+            if ($tagMeasure.Failed.Count -gt 0) {
+                $failedNames = $tagMeasure.Failed -join ','
+                [Console]::Error.WriteLine("AgentSandboxKillTagFailed; Theme=$theme; Id=$($sandbox.MachineId); Failed=$failedNames; $($tagMeasure.Facts)")
+                throw "A populated sandbox's Kill Switch tag failed these conditions: $failedNames."
             }
 
             Show-Element $copyContainer
@@ -232,7 +273,6 @@ function Assert-AgentSandboxesJourney {
             }
             $killBounds = $kill.Current.BoundingRectangle
             $killCenterY = $killBounds.Top + $killBounds.Height / 2
-            $rasterizationScale = (Get-NativeScale).Rasterization
             $centerTolerance = 4 * $rasterizationScale
             $ttlText = if ($killParent) {
                 @($killParent.FindAll(
