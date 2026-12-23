@@ -514,6 +514,21 @@ function Assert-ContainerRunFormGroups($Form, [int] $Baseline) {
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 1) 'MODE'
     Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvNameError' 1) $badName $badNameLine 'the environment name that starts with a digit'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) 'smoke'
+    # A value with Ctrl+Z (U+001A) is refused with its own words, because WSLc can read that character as the end of the values.
+    # A box that does not keep the character can't be typed into, which leaves the checks of the form alone.
+    $ctrlZValue = 'smoke' + [char] 0x1A + 'tail'
+    Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) $ctrlZValue
+    if ((Get-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1)) -ceq $ctrlZValue) {
+        $ctrlZ = Get-ResourceValue 'ContainerRunErrorEnvironmentValueControlZ'
+        $ctrlZLine = Get-ContainerRunRowLine 'ContainerRunRowLabelEnvironment' 1 $ctrlZ
+        Assert-ContainerRunRefusal (Get-ContainerRunRowId 'EnvValueError' 1) $ctrlZ $ctrlZLine 'the environment value with Ctrl+Z'
+        Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) 'smoke'
+        Assert-ContainerRunFixed (Get-ContainerRunRowId 'EnvValueError' 1) $ctrlZ $ctrlZLine 'the environment value with Ctrl+Z'
+    }
+    else {
+        Write-Host 'NOTE: the environment value box does not keep a Ctrl+Z character, so its refusal was not checked in the window.'
+        Set-ContainerRunField (Get-ContainerRunRowId 'EnvValue' 1) 'smoke'
+    }
     Invoke-Button 'ContainerRunAddEnvironment'
     Set-ContainerRunField (Get-ContainerRunRowId 'EnvName' 2) 'API_TOKEN'
     $null = Wait-ForUi { Test-ContainerRunToggle (Get-ContainerRunRowId 'EnvHidden' 2) $true } 'the value of API_TOKEN to start hidden'

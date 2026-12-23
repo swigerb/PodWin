@@ -2649,6 +2649,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Another mount already uses this path. Enter a different one.</value></data>
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Restart policies need WSLc 3.1.0 or later. Update WSLc, or choose No restart.</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>A restart policy sends values in a file, so a value can't have a line break. Remove the line break, or choose No restart.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>A value can't contain the Ctrl+Z character (U+001A). WSLc can read it as the end of the values and drop the rest. Remove it.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Check this setting and try again.</value></data>
   <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>More ports</value></data>
   <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Environment values</value></data>

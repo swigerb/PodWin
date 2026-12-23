@@ -117,7 +117,11 @@ Environment values and secrets
 ------------------------------
 
 A name starts with a letter or an underscore and holds letters, digits and underscores. A
-value has at most 32768 characters and no null character. A name that contains PASSWORD,
+value has at most 32768 characters, no null character and no Ctrl+Z character (U+001A).
+WSLc reads an environment file in text mode, where that character ends the file, so a value
+with it would be cut and every value after it dropped without an error. Both routes refuse
+such a value beside its field, so it stays valid when a restart policy is chosen later. A
+name that contains PASSWORD,
 SECRET, TOKEN, KEY or CREDENTIAL starts hidden until the person chooses, and a hidden value
 is typed in a password box. ``RunSecretText`` carries every value: its ``ToString`` is
 ``(hidden)``, its hash code is its length, and a serializer finds no property with the text.

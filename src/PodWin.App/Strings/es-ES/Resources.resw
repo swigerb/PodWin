@@ -6434,6 +6434,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Otro montaje ya usa esta ruta. Escriba una distinta.</value></data>
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Las directivas de reinicio requieren WSLc 3.1.0 o posterior. Actualice WSLc o elija «Sin reinicio».</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Con una directiva de reinicio, los valores se envían en un archivo, por lo que un valor no puede tener saltos de línea. Quite el salto de línea o elija «Sin reinicio».</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>Un valor no puede contener el carácter Ctrl+Z (U+001A). WSLc puede leerlo como el final de los valores y descartar el resto. Quítelo.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Compruebe esta configuración e inténtelo de nuevo.</value></data>
   <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>Más puertos</value></data>
   <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Valores de entorno</value></data>

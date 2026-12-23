@@ -546,6 +546,8 @@ one is also written next to **Review**, which stays off until the form is valid.
   **Keep this value hidden**, and PodWin turns it on by itself for a name that contains
   password, secret, token, key or credential. The review shows only the name of a hidden
   value. PodWin does not put a hidden value in a message, a log or a preset unless you ask.
+  A value can't contain the Ctrl+Z character (U+001A), because WSLc can read it as the end
+  of the values and drop the rest.
 * **Folders and volumes:** Share up to ten Windows folders and named volumes with the
   container. A folder starts read-only. If you let the container change a folder, the review
   warns that it can change and delete files there. PodWin asks Windows where each folder

@@ -6434,6 +6434,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Un autre montage utilise déjà ce chemin. Saisissez-en un autre.</value></data>
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Les stratégies de redémarrage nécessitent WSLc 3.1.0 ou version ultérieure. Mettez WSLc à jour ou choisissez « Pas de redémarrage ».</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Avec une stratégie de redémarrage, les valeurs sont envoyées dans un fichier : une valeur ne peut donc pas contenir de saut de ligne. Supprimez le saut de ligne ou choisissez « Pas de redémarrage ».</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>Une valeur ne peut pas contenir le caractère Ctrl+Z (U+001A). WSLc peut le lire comme la fin des valeurs et ignorer le reste. Supprimez-le.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Vérifiez ce paramètre, puis réessayez.</value></data>
   <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>Autres ports</value></data>
   <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Valeurs d’environnement</value></data>

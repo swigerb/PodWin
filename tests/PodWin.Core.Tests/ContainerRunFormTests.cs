@@ -392,6 +392,33 @@ public sealed class ContainerRunFormTests
     }
 
     [Fact]
+    public void AValueWithTheCtrlZCharacterIsFlaggedBesideItsValueOnBothRoutesAndClearsWhenItIsRemoved()
+    {
+        var model = Named();
+        var row = model.AddEnvironment()!;
+        row.Name = "MODE";
+        row.Value = "smoke\u001Atail";
+
+        var message = T("ContainerRunErrorEnvironmentValueControlZ");
+        Assert.Null(model.Plan);
+        Assert.False(model.IsRunEnabled);
+        Assert.Equal(message, row.ValueMessage);
+        Assert.Equal(
+            T("ContainerRunRowMessage", T("ContainerRunRowLabelEnvironment", 1), message), model.ReviewHint);
+        Assert.True(model.IsEnvironmentExpanded);
+
+        // With a restart policy, WSLc would read the value from a file and cut it there. It is refused the same way.
+        model.RestartIndex = (int)OrdinaryRestartPolicy.Always;
+        Assert.Equal(message, row.ValueMessage);
+        Assert.Null(model.Plan);
+
+        row.Value = "smoke tail";
+
+        Assert.Equal("", row.ValueMessage);
+        Assert.Equal(OrdinaryRunRoute.Cli, model.Plan!.Route);
+    }
+
+    [Fact]
     public void AnEnvironmentNameThatRepeatsIsFlaggedOnTheSecondRow()
     {
         var model = Named();

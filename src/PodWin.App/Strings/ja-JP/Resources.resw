@@ -6433,6 +6433,7 @@ ID: {1}
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>このパスは別のマウントで既に使われています。別のパスを入力してください。</value></data>
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>再起動ポリシーには WSLc 3.1.0 以降が必要です。WSLc を更新するか、[再起動しない] を選んでください。</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>再起動ポリシーを使うと値はファイルで送信されるため、値に改行を含めることはできません。改行を削除するか、[再起動しない] を選んでください。</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>値に Ctrl+Z 文字 (U+001A) を含めることはできません。WSLc はこれを値の終わりとして読み取り、残りを無視することがあります。削除してください。</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>この設定を確認して、もう一度お試しください。</value></data>
   <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>その他のポート</value></data>
   <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>環境変数の値</value></data>

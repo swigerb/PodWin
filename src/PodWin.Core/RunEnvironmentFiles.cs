@@ -106,8 +106,8 @@ public sealed partial class PrivateRunEnvironmentFiles : IRunEnvironmentFileStor
         }
     }
 
-    // One NAME=value on each line. A value that WSLc would read as more than one line can't be carried, and the policy has
-    // refused it already, so reaching one here is a defect. The message never holds a value.
+    // One NAME=value on each line. A value that WSLc would read as more than one line, or as the end of the file, can't be
+    // carried, and the policy has refused it already, so reaching one here is a defect. The message never holds a value.
     private static byte[] Encode(IReadOnlyList<OrdinaryRunEnvironmentValue> values)
     {
         var text = new StringBuilder();
@@ -116,6 +116,7 @@ public sealed partial class PrivateRunEnvironmentFiles : IRunEnvironmentFileStor
             var value = variable.Value.Reveal();
             if (!RunInputRules.IsEnvironmentName(variable.Name) ||
                 !RunInputRules.CanBeSent(value) ||
+                RunInputRules.HasEndOfFileCharacter(value) ||
                 value.AsSpan().IndexOfAny('\r', '\n') >= 0)
                 throw new ArgumentException("A value can't be written to an environment file.", nameof(values));
             text.Append(variable.Name).Append('=').Append(value).Append('\n');

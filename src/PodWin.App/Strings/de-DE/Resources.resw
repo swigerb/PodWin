@@ -6400,6 +6400,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="ContainerRunErrorMountTargetDuplicate" xml:space="preserve"><value>Ein anderer Mount verwendet diesen Pfad bereits. Geben Sie einen anderen ein.</value></data>
   <data name="ContainerRunErrorRestartPolicyUnavailable" xml:space="preserve"><value>Neustartrichtlinien erfordern WSLc 3.1.0 oder höher. Aktualisieren Sie WSLc, oder wählen Sie „Kein Neustart“.</value></data>
   <data name="ContainerRunErrorEnvironmentValueLineBreak" xml:space="preserve"><value>Mit einer Neustartrichtlinie werden Werte in einer Datei gesendet, deshalb darf ein Wert keinen Zeilenumbruch enthalten. Entfernen Sie den Zeilenumbruch, oder wählen Sie „Kein Neustart“.</value></data>
+  <data name="ContainerRunErrorEnvironmentValueControlZ" xml:space="preserve"><value>Ein Wert darf das Zeichen Strg+Z (U+001A) nicht enthalten. WSLc kann es als Ende der Werte lesen und den Rest verwerfen. Entfernen Sie es.</value></data>
   <data name="ContainerRunErrorGeneric" xml:space="preserve"><value>Überprüfen Sie diese Einstellung, und versuchen Sie es erneut.</value></data>
   <data name="ContainerRunGroupMorePorts" xml:space="preserve"><value>Weitere Ports</value></data>
   <data name="ContainerRunGroupEnvironment" xml:space="preserve"><value>Umgebungswerte</value></data>

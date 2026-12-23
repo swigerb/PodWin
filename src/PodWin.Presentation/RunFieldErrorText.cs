@@ -58,6 +58,7 @@ public static class RunFieldErrorText
         RunConfigurationErrorCode.MountTargetDuplicate => "ContainerRunErrorMountTargetDuplicate",
         RunConfigurationErrorCode.RestartPolicyUnavailable => "ContainerRunErrorRestartPolicyUnavailable",
         RunConfigurationErrorCode.EnvironmentValueLineBreak => "ContainerRunErrorEnvironmentValueLineBreak",
+        RunConfigurationErrorCode.EnvironmentValueControlZ => "ContainerRunErrorEnvironmentValueControlZ",
         _ => GenericKey
     };
 

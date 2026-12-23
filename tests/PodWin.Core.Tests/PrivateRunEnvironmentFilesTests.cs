@@ -166,6 +166,8 @@ public sealed class PrivateRunEnvironmentFilesTests : IDisposable
     [InlineData("a\nb")]
     [InlineData("a\rb")]
     [InlineData("a\0b")]
+    [InlineData("a\u001Ab")]
+    [InlineData("\u001A")]
     public void AValueThatTheFileCanNotCarryIsRefusedWithoutEchoingIt(string value)
     {
         var error = Assert.Throws<ArgumentException>(() => Store().Create([new("A", new(secret + value), true)]));

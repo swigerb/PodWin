@@ -139,7 +139,9 @@ public enum RunConfigurationErrorCode
     /// <summary>The folder exists, but Windows can't say where it really is.</summary>
     MountFolderRealPathUnknown,
     /// <summary>Windows reserves the host port, so no program can bind it. The error's subject is the port.</summary>
-    PortHostPortReserved
+    PortHostPortReserved,
+    /// <summary>The value has U+001A (Ctrl+Z), which ends a file that WSLc reads in text mode.</summary>
+    EnvironmentValueControlZ
 }
 
 public sealed record RunConfigurationError(

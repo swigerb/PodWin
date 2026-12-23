@@ -117,6 +117,8 @@ public sealed class RunConfigurationErrorCodeTests
         new(() => Run(Cfg(restartPolicy: "always", environment: [Variable("A", "x\ny")]), capabilities: known310), "Environment[0].Value",
             "A value with a line break can't be sent with a restart policy.",
             RunConfigurationErrorCode.EnvironmentValueLineBreak, none),
+        new(() => Run(Cfg(environment: [Variable("A", "x\u001Ay")])), "Environment[0].Value",
+            "A value with Ctrl+Z (U+001A) can't be sent.", RunConfigurationErrorCode.EnvironmentValueControlZ, none),
         new(() => Run(Cfg(ports: [null!])), portField,
             "Provide a port mapping.", RunConfigurationErrorCode.PortMappingRequired,
             [(portField, RunConfigurationErrorCode.PortMappingInvalid)]),

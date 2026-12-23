@@ -48,4 +48,11 @@ internal static class RunInputRules
         value is { Length: <= MaximumEnvironmentValueLength } &&
         !value.Contains('\0') &&
         IsWellFormed(value);
+
+    /// <summary>
+    /// True when the value has U+001A (Ctrl+Z). WSLc reads an environment file in text mode, where that character ends the
+    /// file: the value would be cut there and every value after it dropped, without an error. No route sends such a value, so it
+    /// stays valid when the restart policy, which chooses the file, changes.
+    /// </summary>
+    public static bool HasEndOfFileCharacter(string? value) => value is not null && value.Contains('\u001A');
 }

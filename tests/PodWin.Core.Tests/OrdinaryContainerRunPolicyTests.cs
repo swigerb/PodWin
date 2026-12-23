@@ -462,6 +462,51 @@ public sealed class OrdinaryContainerRunPolicyTests
         Assert.NotNull(AssertPlan(ValidConfiguration(environment: [Variable("A", "pair \ud83d\ude00")])));
     }
 
+    // WSLc 3.1.0 reads the environment file in text mode, where U+001A (Ctrl+Z) ends the file: that value would be cut and every
+    // later one dropped without an error. Both routes refuse it, so a value stays valid when the restart policy changes.
+    [Theory]
+    [InlineData("a\u001Ab")]
+    [InlineData("\u001A")]
+    [InlineData("\u001Aend")]
+    [InlineData("start\u001A")]
+    public void AValueWithTheCtrlZCharacterIsFlaggedBesideItsFieldOnBothRoutes(string value)
+    {
+        var variables = new[] { Variable("A", "fine"), Variable("B", value) };
+
+        var sdk = Validate(ValidConfiguration(environment: variables));
+        var cli = Validate(ValidConfiguration(environment: variables, restartPolicy: "always"), capabilities: Wslc310);
+
+        foreach (var validation in new[] { sdk, cli })
+        {
+            var error = Assert.Single(validation.Errors);
+            Assert.Equal("Environment[1].Value", error.Field);
+            Assert.Equal(RunConfigurationErrorCode.EnvironmentValueControlZ, error.Code);
+            Assert.Equal(1, error.Index);
+            Assert.Null(validation.Plan);
+        }
+    }
+
+    [Fact]
+    public void OnlyTheCtrlZCharacterIsRefusedAndNeverEchoedWhileItsNeighborsAndOtherControlCharactersStayFine()
+    {
+        const string marker = "pw-marker-3c1f9a-never-print";
+        var refused = Validate(ValidConfiguration(environment: [Variable("A", marker + "\u001A" + marker)]));
+
+        var error = Assert.Single(refused.Errors);
+        Assert.DoesNotContain(marker, error.Message + error.Field + error.Subject, StringComparison.Ordinal);
+        Assert.NotNull(AssertPlan(ValidConfiguration(environment: [Variable("A", "tab\there \u0019 \u001B escape \u007F")])));
+    }
+
+    [Fact]
+    public void AValueWithCtrlZAndALineBreakOnTheCommandLineRouteIsFlaggedOnceForTheCtrlZ()
+    {
+        var validation = Validate(
+            ValidConfiguration(environment: [Variable("A", "one\ntwo\u001Athree")], restartPolicy: "always"),
+            capabilities: Wslc310);
+
+        Assert.Equal(RunConfigurationErrorCode.EnvironmentValueControlZ, Assert.Single(validation.Errors).Code);
+    }
+
     [Fact]
     public void ARequiredValueIsNamedWhenItIsEmpty()
     {

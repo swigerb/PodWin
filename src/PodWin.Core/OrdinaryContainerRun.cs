@@ -437,6 +437,14 @@ public static class OrdinaryContainerRunPolicy
                     RunConfigurationErrorCode.EnvironmentValueInvalid) { Index = index });
                 valid = false;
             }
+            else if (RunInputRules.HasEndOfFileCharacter(variable.Value))
+            {
+                // WSLc reads its environment file in text mode, where Ctrl+Z ends the file. Both routes refuse it, so that a
+                // value does not become wrong when a restart policy is chosen later.
+                errors.Add(new(field + ".Value", "A value with Ctrl+Z (U+001A) can't be sent.",
+                    RunConfigurationErrorCode.EnvironmentValueControlZ) { Index = index });
+                valid = false;
+            }
             else if (route == OrdinaryRunRoute.Cli && variable.Value.AsSpan().IndexOfAny('\r', '\n') >= 0)
             {
                 // The command line route sends values in a file that holds one value on each line.
