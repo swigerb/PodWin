@@ -2,9 +2,11 @@ using System.ComponentModel;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using PodWin.App.Controls;
 using PodWin.Core;
 using PodWin.Core.Contracts;
 using PodWin.Presentation;
@@ -24,6 +26,9 @@ public sealed partial class AgentSandboxesPage : Page
     public AgentSandboxesPage()
     {
         InitializeComponent();
+        // InfoBar announces that it opened only if its automation peer already exists. This one opens with the first
+        // retained-storage result, which has no other voice.
+        FrameworkElementAutomationPeer.CreatePeerForElement(RetainedNotice);
         AgentConnectionCard.SizeChanged += (_, args) => UpdateConnectionLayout(args.NewSize.Width);
     }
 
@@ -107,8 +112,9 @@ public sealed partial class AgentSandboxesPage : Page
     {
         var copied = ClipboardCopy.TryCopy(WindowsClipboardWriter.Instance, () => ViewModel.ClientConfiguration,
             ClipboardWriteOptions.Private);
-        CopyConfigStatus.Text = pages.Strings.GetString(copied
-            ? "AgentSandboxesCopyConfigCopied" : "AgentSandboxesCopyConfigFailed");
+        // Every press is confirmed, also when the result is the same as the last one.
+        LiveText.Say(CopyConfigStatus, pages.Strings.GetString(copied
+            ? "AgentSandboxesCopyConfigCopied" : "AgentSandboxesCopyConfigFailed"));
         CopyConfigStatus.Visibility = Visibility.Visible;
     }
 

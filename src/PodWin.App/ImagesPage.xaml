@@ -129,6 +129,8 @@
                                    Visibility="{x:Bind ViewModel.IsPullInventoryStatusVisible, Mode=OneWay}"
                                    AutomationProperties.AutomationId="ImagesPullInventoryStatus"
                                    controls:LiveText.Announces="Polite"
+                                   controls:LiveText.Subject="Read"
+                                   controls:LiveText.Page="{x:Bind ViewModel}"
                                    Style="{StaticResource PodWinCaptionStyle}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
@@ -211,7 +213,9 @@
                                Visibility="{x:Bind ViewModel.IsToolbarStatusVisible, Mode=OneWay}"
                                AutomationProperties.AutomationId="ImagesInventoryStatus"
                                Style="{StaticResource PodWinCaptionStyle}" VerticalAlignment="Center"
-                               controls:LiveText.Announces="Polite" />
+                               controls:LiveText.Announces="Polite"
+                               controls:LiveText.Subject="Read"
+                               controls:LiveText.Page="{x:Bind ViewModel}" />
                 </controls:WrapRow>
             </StackPanel>
         </ScrollViewer>

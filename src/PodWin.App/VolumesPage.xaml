@@ -92,6 +92,8 @@
                            TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                            AutomationProperties.AutomationId="VolumesInventoryStatus"
                            controls:LiveText.Announces="Polite"
+                           controls:LiveText.Subject="Read"
+                           controls:LiveText.Page="{x:Bind ViewModel}"
                            Visibility="{x:Bind ViewModel.IsInventoryStatusVisible, Mode=OneWay}" />
                 <Grid x:Name="VolumesInventoryCaption"
                       Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}">
@@ -105,6 +107,9 @@
                     <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.InventoryCaption, Mode=OneWay}"
                                TextWrapping="Wrap" Style="{StaticResource PodWinCaptionStyle}"
                                AutomationProperties.AutomationId="VolumesInventoryCount"
+                               controls:LiveText.Announces="Polite"
+                               controls:LiveText.Subject="Count"
+                               controls:LiveText.Page="{x:Bind ViewModel}"
                                Visibility="{x:Bind ViewModel.IsCountVisible, Mode=OneWay}" />
                 </Grid>
             </StackPanel>

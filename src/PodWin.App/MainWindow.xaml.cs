@@ -50,6 +50,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     private Inventory? inventory;
     private bool busy;
     private bool closing;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? footerAnnouncement;
+    private string footerAnnouncementText = "";
     private bool discoveryInProgress;
     private bool discoveryFailed;
     private readonly SessionStatusViewModel sessionStatus;
@@ -454,6 +456,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             AppShutdown.Begin();
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
+            footerAnnouncement?.Stop();
 #if PODWIN_UI_SMOKE
             titleBarRegionRefresh.Stop();
 #endif
@@ -2137,21 +2140,43 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         PaneFooterContext.Text = PaneFooterText.Compose(version, channelCapabilities.Channel, strings);
     }
 
+    // The footer is the last voice. It waits until no operation runs and then for the pause that every status line waits,
+    // so that a dialog or a result that the same operation ends in speaks first. Only the latest text is kept.
     private void ScheduleSnapshotAnnouncement(string expectedText)
     {
-        _ = DispatcherQueue.TryEnqueue(() =>
+        footerAnnouncementText = expectedText;
+        if (footerAnnouncement is null)
         {
-            if (closing || inventory is null ||
-                viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
-                !string.Equals(SnapshotText.Text, expectedText, StringComparison.Ordinal))
-                return;
-            SnapshotText.UpdateLayout();
-            if (SnapshotText.ActualHeight <= 0)
-                return;
-            (FrameworkElementAutomationPeer.FromElement(SnapshotText)
-                ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
-                ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        });
+            footerAnnouncement = DispatcherQueue.CreateTimer();
+            footerAnnouncement.IsRepeating = false;
+            footerAnnouncement.Tick += (_, _) => AnnounceSnapshot();
+        }
+        footerAnnouncement.Stop();
+        footerAnnouncement.Interval = StatusLineAnnouncement.Pause;
+        footerAnnouncement.Start();
+    }
+
+    private void AnnounceSnapshot()
+    {
+        if (closing || inventory is null ||
+            viewModel.Containers.InventoryState != ContainerInventoryState.Ready ||
+            !string.Equals(SnapshotText.Text, footerAnnouncementText, StringComparison.Ordinal))
+            return;
+        if (busy)
+        {
+            footerAnnouncement!.Start();
+            return;
+        }
+        // It stays silent when a dialog is open, or when the page says the same read.
+        if (VoiceOrder.FooterIsCovered(
+                viewModel.PageThatSpeaksForFooter(navigation.Current), ContentDialogPresenter.IsShowing(Root.XamlRoot)))
+            return;
+        SnapshotText.UpdateLayout();
+        if (SnapshotText.ActualHeight <= 0)
+            return;
+        (FrameworkElementAutomationPeer.FromElement(SnapshotText)
+            ?? FrameworkElementAutomationPeer.CreatePeerForElement(SnapshotText))
+            ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void Containers_PropertyChanged(object? sender, PropertyChangedEventArgs args)

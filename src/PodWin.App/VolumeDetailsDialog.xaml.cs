@@ -7,12 +7,14 @@ namespace PodWin.App;
 public sealed partial class VolumeDetailsDialog : ContentDialog, IAsyncDisposable, IDialogViewport
 {
     private readonly CancellationTokenSource lifetime = new();
+    private readonly ContentLoadedGate contentLoaded = new();
     private readonly DialogViewport viewport;
 
     public VolumeDetailsDialog(VolumeDetailsViewModel viewModel)
     {
         ViewModel = viewModel;
         InitializeComponent();
+        DialogBody.Loaded += (_, _) => contentLoaded.Loaded();
         viewport = new DialogViewport(this, DialogBody, DialogHeader, null, DialogSectionsRow);
         Bindings.Update();
     }
@@ -32,11 +34,13 @@ public sealed partial class VolumeDetailsDialog : ContentDialog, IAsyncDisposabl
         Hide();
     }
 
+    // The status line reads text that it finds at load as old news, so the data loads after the content has.
     private async void Dialog_Opened(ContentDialog sender, ContentDialogOpenedEventArgs args)
     {
         var cancellationToken = lifetime.Token;
         try
         {
+            await contentLoaded.WaitAsync(cancellationToken);
             await ViewModel.LoadAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

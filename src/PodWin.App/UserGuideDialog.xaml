@@ -91,6 +91,7 @@
                       Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                       Visibility="{x:Bind ViewModel.IsLoadFailed, Mode=OneWay}" />
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Status, Mode=OneWay}" TextWrapping="Wrap"
+                       AutomationProperties.AutomationId="UserGuideStatusText"
                        controls:LiveText.Announces="Polite" />
         </Grid>
         <TextBox Grid.Row="1" x:Name="FilterBox" x:Uid="UserGuideFilter"

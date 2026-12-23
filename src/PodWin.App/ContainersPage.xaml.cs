@@ -37,6 +37,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
     private readonly double paneColumnSpacing;
     private readonly double selectionActionRowSpacing;
     private ShellPages pages = null!;
+    private DateTimeOffset? countSnapshot;
     private bool synchronizingSelection;
     private InventoryRefreshRestore? refreshRestore;
     private StackPanel? emptyStateRoot;
@@ -84,6 +85,7 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         pages = (ShellPages)e.Parameter;
         ContainerRowText.Use(pages.Strings);
         ViewModel = pages.Main.Containers;
+        countSnapshot = ViewModel.CapturedAt;
         ViewModel.PropertyChanged += Inventory_PropertyChanged;
         uiSettings.TextScaleFactorChanged += TextScaleFactor_Changed;
         Bindings.Update();
@@ -267,10 +269,16 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
         }
         if (e.PropertyName == nameof(ViewModel.ItemCountText) &&
             ViewModel.InventoryState == ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(ItemCount);
+        {
+            // A new snapshot is a read, and the footer says it. The page says only what filtering did to the count.
+            var filtered = VoiceOrder.PageSpeaksForCount(countSnapshot, ViewModel.CapturedAt);
+            countSnapshot = ViewModel.CapturedAt;
+            if (filtered)
+                ScheduleStatusAnnouncement(ItemCount);
+        }
         else if (e.PropertyName == nameof(ViewModel.InventoryStatus) &&
             ViewModel.InventoryState != ContainerInventoryState.Ready)
-            ScheduleStatusAnnouncement(InventoryStatus);
+            ScheduleStatusAnnouncement(InventoryStatus, VoiceSubject.Read);
         if (e.PropertyName == nameof(ViewModel.Items))
             SynchronizeRows();
         else if (e.PropertyName == nameof(ViewModel.SelectedContainers))
@@ -634,12 +642,19 @@ public sealed partial class ContainersPage : Page, ICommandPaletteInventoryRefre
             ScheduleStatusAnnouncement(ActionStatus);
     }
 
-    private void ScheduleStatusAnnouncement(TextBlock status) =>
+    // The page decides when it speaks at the moment of speaking: a result banner or a dialog that appeared since the
+    // change already tells the person this. Lines that are not about a read (subject null) are covered by a dialog only.
+    private void ScheduleStatusAnnouncement(TextBlock status, string? subject = null) =>
         DispatcherQueue.TryEnqueue(() =>
         {
             status.UpdateLayout();
             if (status.Visibility != Visibility.Visible || string.IsNullOrEmpty(status.Text) ||
                 status.ActualHeight <= 0)
+                return;
+            var dialogIsOpen = ContentDialogPresenter.IsShowing(XamlRoot);
+            if (subject is null
+                ? VoiceOrder.DialogCovers(dialogIsOpen, lineIsInsideDialog: false)
+                : VoiceOrder.IsCovered(subject, ViewModel, dialogIsOpen, lineIsInsideDialog: false))
                 return;
             status.StartBringIntoView();
             (FrameworkElementAutomationPeer.FromElement(status)

@@ -341,14 +341,10 @@
                     <TextBlock Text="{x:Bind ViewModel.RetainedStorage.SummaryText, Mode=OneWay}"
                                Visibility="{x:Bind ViewModel.RetainedStorage.HasSummary, Mode=OneWay}"
                                TextWrapping="Wrap" AutomationProperties.AutomationId="AgentSandboxesRetainedSummary" />
-                    <InfoBar AutomationProperties.AutomationId="AgentSandboxesRetainedNotice"
-                             AutomationProperties.Name="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}"
+                    <InfoBar x:Name="RetainedNotice" AutomationProperties.AutomationId="AgentSandboxesRetainedNotice"
                              IsClosable="False" IsOpen="{x:Bind ViewModel.RetainedStorage.HasNotice, Mode=OneWay}"
-                             Severity="{x:Bind local:AgentSandboxesPage.RetainedSeverity(ViewModel.RetainedStorage.NoticeKind), Mode=OneWay}">
-                        <TextBlock Text="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}" TextWrapping="Wrap"
-                                   AutomationProperties.AutomationId="AgentSandboxesRetainedNoticeText"
-                                   controls:LiveText.Announces="Polite" />
-                    </InfoBar>
+                             Message="{x:Bind ViewModel.RetainedStorage.Notice, Mode=OneWay}"
+                             Severity="{x:Bind local:AgentSandboxesPage.RetainedSeverity(ViewModel.RetainedStorage.NoticeKind), Mode=OneWay}" />
                     <controls:EmptyStateView AutomationProperties.AutomationId="AgentSandboxesRetainedEmptyState"
                                              TitleAutomationId="AgentSandboxesRetainedEmptyStateTitle" Glyph="&#xEDA2;"
                                              Visibility="{x:Bind ViewModel.RetainedStorage.IsEmpty, Mode=OneWay}"

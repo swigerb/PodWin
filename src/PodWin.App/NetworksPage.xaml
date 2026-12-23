@@ -77,7 +77,9 @@
                            Style="{StaticResource PodWinCaptionStyle}"
                            Visibility="{x:Bind ViewModel.IsStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksStatus"
-                           controls:LiveText.Announces="Polite" />
+                           controls:LiveText.Announces="Polite"
+                           controls:LiveText.Subject="Read"
+                           controls:LiveText.Page="{x:Bind ViewModel}" />
                 <TextBlock Text="{x:Bind ViewModel.CopyStatus, Mode=OneWay}" TextWrapping="Wrap"
                            Visibility="{x:Bind ViewModel.IsCopyStatusVisible, Mode=OneWay}"
                            AutomationProperties.AutomationId="NetworksCopyStatus"
