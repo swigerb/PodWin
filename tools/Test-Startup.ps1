@@ -198,8 +198,10 @@ through its confirmation dialog, verifies the item, removes it, and requires
 the fake settings-store trace to record the confirmed add and removal.
 .PARAMETER RetainedStorage
 Launches the NativeSmoke-only retained sandbox storage fixture and checks the
-read-only list, consent, exact fake dispatch, refusal, and partial-result journey.
-It rejects Maximize and any other native-smoke fixture argument.
+read-only list, each Remove tag, consent (with the tag above the fields and in
+the description of the primary action), exact fake dispatch, refusal, and
+partial-result journey. It rejects Maximize and any other native-smoke fixture
+argument.
 .PARAMETER AgentSandboxKill
 Uses two fixed Agent Sandbox cards. It verifies that leaving the focused Kill
 Switch uninvoked dispatches nothing, then confirms one exact stop by keyboard.
@@ -213,7 +215,9 @@ process always starts Disabled because this fake stores no consent across launch
 .PARAMETER AgentOperationConsent
 Dispatches synthetic Create, Execute, and Destroy requests through the shipped
 AgentSandboxConsent and WinUiSandboxConsent path. It cancels every request,
-checks the exact command and sandbox summary, proves Close is the safe default,
+checks the exact command and sandbox summary, requires the Destroy tag above the
+fields and in the description of the primary action (and no tag on Cancel, Create
+or Execute), proves Close is the safe default,
 then confirms one Create and requires exactly one fake operation. No sandbox,
 listener, WSLc session, or network is created.
 .PARAMETER OwnedStartFailure

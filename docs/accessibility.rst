@@ -64,6 +64,14 @@ Agent connection card's copy actions use ``AgentMcpCopyJson``,
 ``AgentMcpCopyForClaudeDesktop``. While MCP is off the three buttons are disabled
 and their description says why.
 
+In the Destroy approval and in the retained-data dialog, the tag is also a line
+above the fields (``ConsentConsequence``). The dialog and its primary button
+carry it as their description, and Cancel carries nothing.
+``ConsentConsequence`` in ``PodWin.Presentation`` decides which dialogs show the
+line and which button carries the text. The VM scenarios
+``-AgentOperationConsent`` and ``-RetainedStorage`` check that the dialog found
+its primary button in the visual tree.
+
 Container rows use the ``ContainerDetails_``, ``ContainerActions_``,
 ``ContainerCopyIdAction_`` and ``ContainerLogsAction_`` prefixes followed by the
 full container ID, not the 12-character short ID shown in the row, so two
