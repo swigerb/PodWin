@@ -16,9 +16,15 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     private readonly InventoryRows rows;
     private CancellationTokenSource? activeRead;
     private int interactions;
+    // The same delegates are added and removed: WinUI removes a routed handler by the COM object that it was given.
+    private readonly PointerEventHandler pointerInput;
+    private readonly KeyEventHandler keyInput;
+    private UIElement? inputRoot;
     public NetworksViewModel ViewModel { get; private set; } = null!;
     public NetworksPage()
     {
+        pointerInput = MarkInteraction;
+        keyInput = MarkInteraction;
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         BoundedViewport.Attach(NetworksHeaderViewport, NetworksLayout);
@@ -33,9 +39,9 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         rows = new(NetworksColumnHeaders, NetworksList, InventoryRowLayout.NetworksColumnsWidth,
             item => InventoryRowIdentity.For((NetworkListItem)item, pages.Strings));
         NetworksLayout.SizeChanged += (_, _) => UpdateRows();
-        // Whatever the person presses or clicks on this page chooses where focus goes.
-        AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkInteraction), true);
-        AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkInteraction), true);
+        // Whatever the person presses or types in the window chooses where focus goes: the title-bar search and the
+        // navigation pane too, not only this page. The window's content is known once the page is in it.
+        Loaded += (_, _) => WatchWindowInput();
     }
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
@@ -61,7 +67,11 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         uiSettings.TextScaleFactorChanged -= TextScaleFactor_Changed;
         base.OnNavigatedFrom(e);
     }
-    private void Page_Unloaded(object sender, RoutedEventArgs e) => activeRead?.Cancel();
+    private void Page_Unloaded(object sender, RoutedEventArgs e)
+    {
+        UnwatchWindowInput();
+        activeRead?.Cancel();
+    }
 
     private void TextScaleFactor_Changed(UISettings sender, object args) =>
         DispatcherQueue.TryEnqueue(() =>
@@ -147,6 +157,29 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
 
     private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;
 
+    private void WatchWindowInput()
+    {
+        if (inputRoot is not null || XamlRoot?.Content is not { } root)
+            return;
+        inputRoot = root;
+        root.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);
+        root.AddHandler(UIElement.KeyDownEvent, keyInput, true);
+    }
+
+    private void UnwatchWindowInput()
+    {
+        if (inputRoot is not { } root)
+            return;
+        inputRoot = null;
+        root.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);
+        root.RemoveHandler(UIElement.KeyDownEvent, keyInput);
+    }
+
+    // Focus that someone else put outside this page, such as in the title-bar search, is not this page's to take.
+    private bool FocusIsOutsideThePage() =>
+        XamlRoot is { } root && FocusManager.GetFocusedElement(root) is DependencyObject focused &&
+        !VisualTree.IsWithin(focused, this);
+
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } || !ViewModel.CanDelete(row))
@@ -156,7 +189,7 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
         await pages.DeleteNetworkAsync(row, XamlRoot);
         // The person may have gone elsewhere while the delete ran. Focus stays where they put it.
         if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
-            NetworksOutcomeBar.FocusRefresh(() => interactions == before);
+            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
     }
 
     private async void Read_Click(object sender, RoutedEventArgs e) => await ReadAsync();

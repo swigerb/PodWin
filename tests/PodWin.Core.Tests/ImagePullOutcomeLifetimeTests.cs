@@ -267,14 +267,26 @@ public sealed class ImagePullOutcomeLifetimeTests
         Assert.Contains("DispatcherQueuePriority.Low", focus, StringComparison.Ordinal);
         Assert.True(focus.IndexOf("isStillWanted()", StringComparison.Ordinal) < focus.IndexOf("RefreshButton.Focus(", StringComparison.Ordinal));
 
-        // A press or a key on the page, handled or not, is the person choosing. It is counted from the start of the delete.
-        Assert.Contains("AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(MarkInteraction), true);", page, StringComparison.Ordinal);
-        Assert.Contains("AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(MarkInteraction), true);", page, StringComparison.Ordinal);
+        // A press or a key anywhere in the window, handled or not, is the person choosing: the title-bar search and the
+        // navigation pane count too, not only this page. It is counted from the start of the delete. The same delegates
+        // that were added are removed, because WinUI matches a handler by the COM object that it was given.
+        Assert.Contains("root.AddHandler(UIElement.PointerPressedEvent, pointerInput, true);", page, StringComparison.Ordinal);
+        Assert.Contains("root.AddHandler(UIElement.KeyDownEvent, keyInput, true);", page, StringComparison.Ordinal);
+        Assert.Contains("root.RemoveHandler(UIElement.PointerPressedEvent, pointerInput);", page, StringComparison.Ordinal);
+        Assert.Contains("root.RemoveHandler(UIElement.KeyDownEvent, keyInput);", page, StringComparison.Ordinal);
+        Assert.Contains("XamlRoot?.Content is not { } root", page, StringComparison.Ordinal);
+        Assert.Contains("Loaded += (_, _) => WatchWindowInput();", page, StringComparison.Ordinal);
+        Assert.Contains("UnwatchWindowInput();", page[page.IndexOf("private void Page_Unloaded(", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        Assert.DoesNotContain("new PointerEventHandler(", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("new KeyEventHandler(", page, StringComparison.Ordinal);
         Assert.Contains("private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;", page, StringComparison.Ordinal);
+        // Focus that someone put outside the page, such as in the title-bar search, is not the page's to take.
+        Assert.Contains("!VisualTree.IsWithin(focused, this)", page, StringComparison.Ordinal);
         var delete = page[page.IndexOf("private async void Delete_Click(", StringComparison.Ordinal)..];
         delete = delete[..delete.IndexOf("\n    }\n", StringComparison.Ordinal)];
         Assert.True(delete.IndexOf("var before = interactions;", StringComparison.Ordinal) <
             delete.IndexOf("await pages.DeleteNetworkAsync(", StringComparison.Ordinal));
-        Assert.Contains("NetworksOutcomeBar.FocusRefresh(() => interactions == before);", delete, StringComparison.Ordinal);
+        Assert.Contains("NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());",
+            delete, StringComparison.Ordinal);
     }
 }
