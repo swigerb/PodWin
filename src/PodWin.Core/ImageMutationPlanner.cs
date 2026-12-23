@@ -61,9 +61,7 @@ public static class ImageMutationPlanner
         if (targetReference.LastIndexOf(':') <= targetReference.LastIndexOf('/'))
             throw new ArgumentException("Tag destinations must include an explicit tag.", nameof(targetReference));
 
-        if (inventory.Images.Any(image =>
-                image.Id != exactImageId &&
-                string.Equals($"{image.Repository}:{image.Tag}", targetReference, StringComparison.Ordinal)))
+        if (ImageTagHolder.Of(inventory, exactImageId, targetReference) is not null)
             throw new ArgumentException("The target reference already identifies a different image.", nameof(targetReference));
 
         return Create(ImageMutationKind.Tag, snapshot,
@@ -141,6 +139,38 @@ public static class ImageMutationPlanner
 
     private static string Hash(string value) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+}
+
+/// <summary>
+/// Finds the image that already has a name. A tag points to one image, and PodWin does not move it from an image that has it:
+/// the person has to choose another name, and the check and the refusal both say which image holds this one.
+/// </summary>
+public static class ImageTagHolder
+{
+    /// <returns>The image that has <paramref name="reference"/> and is not <paramref name="exactImageId"/>, or null.</returns>
+    public static ImageSummary? Of(Inventory inventory, string exactImageId, string reference)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        return inventory.Images.FirstOrDefault(image =>
+            !string.Equals(image.Id, exactImageId, StringComparison.Ordinal) &&
+            string.Equals($"{image.Repository}:{image.Tag}", reference, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// What else the image is called, so that a person can tell which image holds the name: its first other reference in
+    /// order, or null when the name is the only one that it has.
+    /// </summary>
+    public static string? OtherNameOf(Inventory inventory, ImageSummary holder, string reference)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(holder);
+        return inventory.Images
+            .Where(image => string.Equals(image.Id, holder.Id, StringComparison.Ordinal))
+            .Select(image => $"{image.Repository}:{image.Tag}")
+            .Where(name => !string.Equals(name, reference, StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault();
+    }
 }
 
 internal static class ImageIdentity

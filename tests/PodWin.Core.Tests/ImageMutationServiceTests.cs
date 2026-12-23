@@ -341,28 +341,45 @@ public sealed class ImageMutationServiceTests
     }
 
     [Fact]
-    public void TagOutcomeTextDistinguishesEveryPreAndPostDispatchState()
+    public void TagReportDistinguishesEveryPreAndPostDispatchState()
     {
         var model = new ImageTagViewModel(
             new KeyStrings(), new([], [], DateTimeOffset.UtcNow),
             Image(usedId, "example/web", "stable"), new(70, "PodWin"), true, "");
+        OperationReport Report(ImageMutationExecutionResult result) => model.Report(new(result, InventoryRefresh.NotRun));
 
-        Assert.Equal("ImageTagAlreadyTagged", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Succeeded, nameof(ImageTagExecutionOutcome.AlreadyTagged))));
-        Assert.Equal("ImageTagSucceeded", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Succeeded)));
-        Assert.Equal("ImageTagPlanStale", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.TagPlanStale))));
-        Assert.Equal("ImageTagSessionUnavailable", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.SessionUnavailable))));
-        Assert.Equal("ImageTagNotStarted", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, nameof(ImageTagExecutionOutcome.NotStarted))));
-        Assert.Equal("ImageTagCanceled", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.NotAttempted, wasCanceled: true)));
-        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Unknown, "PortOutcomeUnknown")));
-        Assert.Equal("ImageTagUnknownOutcome", model.OutcomeText(TagResult(
-            ImageMutationItemStatus.Unknown, "CanceledDuringMutation", wasCanceled: true)));
+        var already = Report(TagResult(ImageMutationItemStatus.Succeeded, nameof(ImageTagExecutionOutcome.AlreadyTagged)));
+        Assert.Equal(("ImageTagTitleAlreadyTagged", "ImageTagResultAlreadyTagged", OperationResult.Succeeded, true),
+            (already.Title, already.Detail, already.Result, already.NothingChanged));
+        var added = Report(TagResult(ImageMutationItemStatus.Succeeded));
+        Assert.Equal(("ImageTagTitleAdded", "ImageTagResultAdded", OperationResult.Succeeded, false),
+            (added.Title, added.Detail, added.Result, added.NothingChanged));
+        // Everything that stopped before WSLc was asked says so, and is no unknown result.
+        foreach (var (code, text) in new[]
+        {
+            (nameof(ImageTagExecutionOutcome.TagPlanStale), "ImageTagPlanStale"),
+            (nameof(ImageTagExecutionOutcome.SessionUnavailable), "ImageTagSessionUnavailable"),
+            (nameof(ImageTagExecutionOutcome.NotStarted), "ImageTagNotStarted")
+        })
+        {
+            var stopped = Report(TagResult(ImageMutationItemStatus.NotAttempted, code));
+            Assert.Equal(("ImageTagTitleNotAdded", text, OperationResult.Failed, true),
+                (stopped.Title, stopped.Detail, stopped.Result, stopped.NothingChanged));
+        }
+        var canceled = Report(TagResult(ImageMutationItemStatus.NotAttempted, wasCanceled: true));
+        Assert.Equal((OperationResult.Canceled, "ImageTagCanceled", true),
+            (canceled.Result, canceled.Detail, canceled.NothingChanged));
+        // After WSLc was asked, what can't be confirmed is unknown. It never says nothing changed, and it never asks for a repeat.
+        foreach (var unknown in new[]
+        {
+            TagResult(ImageMutationItemStatus.Unknown, "PortOutcomeUnknown"),
+            TagResult(ImageMutationItemStatus.Unknown, "CanceledDuringMutation", wasCanceled: true)
+        })
+        {
+            var report = Report(unknown);
+            Assert.Equal((OperationResult.Unknown, false), (report.Result, report.NothingChanged));
+            Assert.Equal("OutcomeUnknownTitle", report.Title);
+        }
     }
 
     [Fact]
@@ -407,7 +424,7 @@ public sealed class ImageMutationServiceTests
         var item = Assert.Single(result.Items);
         Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
         Assert.Equal("CanceledDuringMutation", item.ErrorCode);
-        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
+        Assert.Equal(OperationResult.Unknown, ImageTagModel().Report(new(result, InventoryRefresh.NotRun)).Result);
     }
 
     [Fact]
@@ -426,7 +443,7 @@ public sealed class ImageMutationServiceTests
         var item = Assert.Single(result.Items);
         Assert.Equal(ImageMutationItemStatus.Unknown, item.Status);
         Assert.Equal("CanceledDuringTagVerification", item.ErrorCode);
-        Assert.Equal("ImageTagUnknownOutcome", ImageTagModel().OutcomeText(result));
+        Assert.Equal(OperationResult.Unknown, ImageTagModel().Report(new(result, InventoryRefresh.NotRun)).Result);
         Assert.Equal(1, port.TagCount);
     }
 

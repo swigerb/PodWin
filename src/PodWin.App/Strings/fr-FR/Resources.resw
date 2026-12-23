@@ -4152,6 +4152,16 @@ Réseaux : {11}</value>
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>Étiquetage non démarré. L'opération n'a pas pu commencer ; rien n'a été envoyé ni modifié.</value>
   </data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>Ajouter une étiquette locale</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>Vérifier l'étiquette…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>Retour</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} désigne déjà l'image {1} ({2}). Choisissez une autre étiquette.</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} désigne déjà une autre image ({1}). Choisissez une autre étiquette.</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>Étiquette ajoutée</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} désigne maintenant l'image {1}. Ses autres étiquettes sont conservées.</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>Déjà étiquetée</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} désigne déjà cette image. Rien n'a été modifié.</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>Étiquette non ajoutée</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>ID de l'image copié. Il est exclu de l'historique du Presse-papiers et n'est pas synchronisé avec d'autres appareils.</value>
   </data>

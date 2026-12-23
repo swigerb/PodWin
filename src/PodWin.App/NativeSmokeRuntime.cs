@@ -426,11 +426,13 @@ internal sealed partial class NativeSmokeRuntime(
         var events = arguments.Contains(EventsArgument, StringComparer.Ordinal);
         var imageTag = arguments.Contains(ImageTagArgument, StringComparer.Ordinal);
         if (imageTag && arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument) != 1)
             throw new ArgumentException("The image-tag native smoke scenario runs alone.", nameof(arguments));
         var imageLoad = arguments.Contains(ImageLoadArgument, StringComparer.Ordinal);
         if (imageLoad && arguments.Count(argument =>
-                argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
+                argument.StartsWith("--native-smoke-", StringComparison.Ordinal) &&
+                argument != PseudoLocaleArgument) != 1)
             throw new ArgumentException("The image-load native smoke scenario runs alone.", nameof(arguments));
         if (events && arguments.Count(argument =>
                 argument.StartsWith("--native-smoke-", StringComparison.Ordinal)) != 1)
@@ -1490,6 +1492,8 @@ internal sealed partial class NativeSmokeRuntime(
     internal void RecordLookup(string entry) => Record(entry);
 
     internal void RecordVolumeDetailsClosed() => Record("volume-details:closed");
+    // The reads of one tag, counted from the first: the one before the plan, the two before the tag goes out, and the one that
+    // checks the result. The stale list shows at the first read of the service, and the failed read is the one after the tag.
     internal void BeforeImageTagInventoryRead(int readNumber, string targetReference)
     {
         lock (gate)
@@ -1499,7 +1503,7 @@ internal sealed partial class NativeSmokeRuntime(
                 imageTagStaleInventory = true;
                 trace.Add("owned:image-tag-stale");
             }
-            if (targetReference == TagUncertainReference && readNumber >= 3)
+            if (targetReference == TagUncertainReference && readNumber >= 4)
                 throw new IOException("Synthetic image-tag refresh failure.");
         }
     }

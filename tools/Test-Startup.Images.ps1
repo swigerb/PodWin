@@ -168,20 +168,19 @@ function Assert-ImageTagMutationDelta(
     }
 }
 
-function Assert-ImageTagStatusCleared([string] $Description) {
-    $null = Wait-ForUi {
-        # An empty status takes no space, so it isn't in the UI Automation tree.
-        -not (By-Id 'ImagesActionStatus')
-    } "$Description cleared status"
+# A result of a tag is shown by the page's result banner, and a dialog that was declined leaves none.
+function Assert-ImageTagNoResult([string] $Description) {
+    $null = Wait-ForUi { -not (By-Id 'ImagesOutcome') } "$Description leaves no result"
 }
 
-function Assert-ImageTagStatus([string] $ResourceKey, [string] $Description) {
-    $expected = Get-ResourceValue $ResourceKey
-    $status = Wait-ForUi {
-        $candidate = By-Id 'ImagesActionStatus'
-        if ($candidate -and $candidate.Current.Name -ceq $expected) { $candidate }
-    } "$Description exact resource status"
-    Assert-StatusText $status $window.Current.BoundingRectangle $Description
+# The second step of the dialog is the consent: the exact image, the exact name and the session, with Cancel in focus.
+function Assert-ImageTagReviewStep([string] $Reference, [string] $Description) {
+    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
+    $null = Wait-ForUi { Visible-Name $consentTitle } "$Description review step"
+    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $Reference, 'PodWin'
+    $null = Wait-ForUi { Visible-Name $consentMessage } "$Description exact source, destination, and session"
+    Assert-ConsentFocusedId 'CloseButton' "$Description review step: Cancel has the focus"
 }
 
 function Assert-ImageTagJourney {
@@ -197,67 +196,95 @@ function Assert-ImageTagJourney {
     $null = Wait-ForUi { By-Id 'ImageInventory' } 'local tag image inventory'
 
     $alias = 'example.invalid/podwin/alias:fixture'
+    $existing = 'example.invalid/podwin/existing:fixture'
+    $collision = 'example.invalid/podwin/collision:fixture'
+    $stale = 'example.invalid/podwin/stale:fixture'
+    $uncertain = 'example.invalid/podwin/uncertain:fixture'
+    $sourceShort = 'fedcba987654'
+    $collisionHolderShort = 'bbbbbbbbbbbb'
+    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
+
+    # Cancel in the review step adds nothing and leaves no result.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'cancel'
+    Assert-ImageTagNoResult 'cancel'
     Invoke-Button 'ImageTagReview'
-    $consentTitle = Get-ResourceValue 'ImageTagConfirmationTitle'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'local tag consent'
-    $sourceId = 'sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
-    $consentMessage = (Get-ResourceValue 'ImageTagConfirmationMessage') -f $sourceId, $alias, 'PodWin'
-    $null = Wait-ForUi { Visible-Name $consentMessage } 'consent exact source, destination, and session'
+    Assert-ImageTagReviewStep $alias 'cancel'
     Invoke-Button 'CloseButton'
-    Assert-ImageTagStatus 'ImageTagCanceled' 'cancel'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the canceled local tag dialog to close'
+    Assert-ImageTagNoResult 'cancel after the dialog closed'
     Assert-ImageTagMutationDelta $before 0 'cancel'
 
+    # Back from the review keeps what was typed, and Cancel there adds nothing either.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/collision:fixture'
-    Assert-ImageTagStatusCleared 'collision'
+    $box = Open-ImageTagDialog $alias
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { By-Id 'ImageTagValidation' } 'collision validation'
-    $null = Wait-ForUi {
-        By-Name (Get-ResourceValue 'ImageTagInvalidReference')
-    } 'collision exact validation resource'
+    Assert-ImageTagReviewStep $alias 'back'
+    Invoke-Button 'SecondaryButton'
+    $box = Wait-ForUi { By-Id 'ImageTagTarget' } 'the local tag name box after Back'
+    if ($box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -cne $alias) {
+        throw 'Back from the review did not keep the name that was typed.'
+    }
+    if (Visible-Name $consentTitle) { throw 'Back from the review left the consent on screen.' }
+    Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after Back'
+    Assert-ImageTagMutationDelta $before 0 'back'
+
+    # A name that another image has is refused beside the field with that image's short ID. The dialog stays on its first step.
+    $before = Get-ImageTagMutationCount
+    $null = Open-ImageTagDialog $collision
+    Assert-ImageTagNoResult 'collision'
+    Invoke-Button 'ImageTagReview'
+    $heldText = (Get-ResourceValue 'ImageTagHeldByAnotherUnnamed') -f $collision, $collisionHolderShort
+    $heldReason = Wait-ForUi {
+        $candidate = By-Id 'ImageTagTargetError'
+        if ($candidate -and $candidate.Current.Name -ceq $heldText) { $candidate }
+    } 'the collision reason beside the field, with the short ID of the other image'
     if (Visible-Name $consentTitle) { throw 'A colliding local tag opened confirmation.' }
     Assert-ImageTagMutationDelta $before 0 'collision'
     Invoke-Button 'CloseButton'
+    $null = Wait-ForUi { -not (By-Id 'ContentScrollViewer') } 'the local tag dialog to close after the collision'
 
+    # The image has the name already: the review is the consent, and the result says that nothing changed.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/existing:fixture'
-    Assert-ImageTagStatusCleared 'already-tagged'
+    $null = Open-ImageTagDialog $existing
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'already-tagged confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagAlreadyTagged' 'already-tagged'
+    Assert-ImageTagReviewStep $existing 'already-tagged'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAlreadyTagged') (
+        (Get-OutcomeText 'ImageTagResultAlreadyTagged') -f $existing) 'already-tagged'
     Assert-ImageTagMutationDelta $before 0 'already-tagged'
 
+    # A tag that goes out: one list read follows it, and the result says both.
     $before = Get-ImageTagMutationCount
     $null = Open-ImageTagDialog $alias
-    Assert-ImageTagStatusCleared 'alias success'
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'alias success confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagSucceeded' 'alias success'
+    Assert-ImageTagReviewStep $alias 'alias success'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Success' (Get-OutcomeText 'ImageTagTitleAdded') (
+        ((Get-OutcomeText 'ImageTagResultAdded') -f $alias, $sourceShort) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'alias success'
     Assert-ImageTagMutationDelta $before 1 'alias success'
 
+    # The list changed after the review: nothing is sent.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/stale:fixture'
-    Assert-ImageTagStatusCleared 'stale-plan'
+    $null = Open-ImageTagDialog $stale
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'stale-plan confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagPlanStale' 'stale-plan'
+    Assert-ImageTagReviewStep $stale 'stale-plan'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Error' (Get-OutcomeText 'ImageTagTitleNotAdded') (
+        Get-OutcomeText 'ImageTagPlanStale') 'stale-plan'
     Assert-ImageTagMutationDelta $before 0 'stale-plan'
 
+    # The tag went out and the check of the result failed: unknown, never a repeat.
     $before = Get-ImageTagMutationCount
-    $null = Open-ImageTagDialog 'example.invalid/podwin/uncertain:fixture'
-    Assert-ImageTagStatusCleared 'uncertain outcome'
+    $null = Open-ImageTagDialog $uncertain
     Invoke-Button 'ImageTagReview'
-    $null = Wait-ForUi { Visible-Name $consentTitle } 'uncertain outcome confirmation'
-    Invoke-Button 'PrimaryButton'
-    Assert-ImageTagStatus 'ImageTagUnknownOutcome' 'uncertain outcome'
+    Assert-ImageTagReviewStep $uncertain 'uncertain outcome'
+    Invoke-Button 'ImageTagConfirm'
+    Assert-OperationOutcome 'ImagesOutcome' 'Warning' (Get-OutcomeText 'OutcomeUnknownTitle') (
+        ((Get-OutcomeText 'OutcomeUnknownMessage') -f $uncertain) + ' ' + (Get-OutcomeText 'OutcomeRefreshed')) 'uncertain outcome'
     Assert-ImageTagMutationDelta $before 1 'uncertain outcome'
-    Write-Host 'PASS: local tag cancel, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
+    Write-Host 'PASS: local tag cancel, back, collision, already-present, alias, stale-plan, and uncertain-outcome journeys completed.'
 }
 
 function Assert-ImagePullSignpostNoOverlap(

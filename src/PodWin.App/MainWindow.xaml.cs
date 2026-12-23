@@ -1191,71 +1191,36 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             row.Image, target, available, reason);
     }
 
-    private async Task<ImageMutationExecutionResult> TagImageAsync(
-        ImageTagViewModel model, ImageMutationPlan plan, XamlRoot? xamlRoot)
+    private async Task<ImageTagRun> TagImageAsync(ImageTagViewModel model)
     {
-        ImageMutationExecutionResult? outcome = null;
+        ImageTagRun? run = null;
         await RunOperationAsync(async token =>
         {
+            // The dialog's review step was the consent, for this image, this name and this session. What can still have changed
+            // is read again here: the session, and the list, right before the change.
             if (!channelCapabilities.SupportsImageTag ||
                 ownedSession.Lifecycle is not { State: SessionState.Running } owner ||
                 owner.Target != model.TargetSession ||
                 model.TargetSession != connectedSession)
             {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
-                return;
-            }
-            var content = string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                strings.GetString("ImageTagConfirmationMessage"),
-                model.SourceId, plan.TargetReference, model.TargetSession.Name);
-            var dialog = new ContentDialog
-            {
-                XamlRoot = Root.XamlRoot,
-                RequestedTheme = DialogTheme.Of(Root.XamlRoot),
-                Title = strings.GetString("ImageTagConfirmationTitle"),
-                Content = content,
-                PrimaryButtonText = strings.GetString("ImageTagConfirm"),
-                CloseButtonText = strings.GetString("ImageTagCancel"),
-                DefaultButton = ContentDialogButton.Close
-            };
-            if (await ContentDialogPresenter.ShowAsync(dialog, token) != ContentDialogResult.Primary)
-            {
-                outcome = ImageTagOutcomeFactory.ConsentCanceled(model.SourceId);
-                return;
-            }
-
-            token.ThrowIfCancellationRequested();
-            if (ownedSession.Lifecycle is not { State: SessionState.Running } current ||
-                current.Target != model.TargetSession ||
-                model.TargetSession != connectedSession)
-            {
-                outcome = ImageTagOutcomeFactory.SessionUnavailable(model.SourceId);
+                run = new(ImageTagOutcomeFactory.SessionUnavailable(model.SourceId), InventoryRefresh.NotRun);
                 return;
             }
 #if PODWIN_UI_SMOKE
-            var port = new NativeSmokeImageMutationPort(
-                mutationRunner, model.TargetSession, plan.TargetReference!);
+            var port = new NativeSmokeImageMutationPort(mutationRunner, model.TargetSession, model.Reference);
 #else
             var port = new WslcImageMutationPort(
                 mutationRunner, model.TargetSession, ContainerCapabilityContext());
 #endif
-            var service = new ImageMutationService(port);
-            try
-            {
-                outcome = await service.ExecuteAsync(plan, service.Confirm(plan), token);
-            }
-            catch (ImageMutationPlanStaleException)
-            {
-                outcome = ImageTagOutcomeFactory.PlanStale(model.SourceId);
-                return;
-            }
-            if (outcome.IsSuccess)
-            {
-                var refreshed = await port.ReadInventoryAsync(token);
-                ApplyInventory(refreshed);
-            }
+            var flow = await ImageTagFlow.RunAsync(port, model.SourceId, model.Reference, token);
+            // One list read follows a tag that can have gone out, and its failure belongs to the result and not to the tag.
+            var refresh = flow.MayHaveChanged
+                ? await TryReadResultInventoryAsync(
+                    model.TargetSession, () => connectedSession == model.TargetSession, token)
+                : InventoryRefresh.NotRun;
+            run = flow with { Refresh = refresh };
         });
-        return outcome ?? ImageTagOutcomeFactory.NotStarted(model.SourceId);
+        return run ?? new(ImageTagOutcomeFactory.NotStarted(model.SourceId), InventoryRefresh.NotRun);
     }
 
     private ContainerRunViewModel CreateContainerRunViewModel(ImageListItem row)

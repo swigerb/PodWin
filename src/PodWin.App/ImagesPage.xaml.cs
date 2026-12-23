@@ -407,10 +407,12 @@ public sealed partial class ImagesPage : Page, ICommandPaletteInventoryRefresh
         var shown = await ContentDialogPresenter.ShowOwnedAsync(XamlRoot,
             () => dialog = new ImageTagDialog(model) { RequestedTheme = ActualTheme },
             prepare: null, pages.AppLifetimeToken);
-        if (!shown || dialog?.AcceptedPlan is not { } plan)
+        // The dialog was the consent: its second step names the exact image, the exact name and the session. Cancel adds nothing.
+        if (!shown || dialog?.Accepted != true)
             return;
-        var result = await pages.TagImageAsync(model, plan, XamlRoot);
-        LiveText.Say(ImagesActionStatus, model.OutcomeText(result));
+        var run = await pages.TagImageAsync(model);
+        if (!pages.AppLifetimeToken.IsCancellationRequested)
+            ViewModel.Outcome.Show(model.Report(run), model.TargetSession, run.Refresh);
     }
 
     private async void TryInSandbox_Click(object sender, RoutedEventArgs e)

@@ -8,7 +8,8 @@ public enum ImageTagExecutionOutcome
     AlreadyTagged,
     SessionUnavailable,
     TagPlanStale,
-    NotStarted
+    NotStarted,
+    HeldByAnotherImage
 }
 
 public static class ImageTagOutcomeFactory
@@ -31,7 +32,15 @@ public static class ImageTagOutcomeFactory
         [new(imageId, ImageMutationItemStatus.NotAttempted,
             nameof(ImageTagExecutionOutcome.NotStarted))],
         wasCanceled: false);
+
+    /// <summary>The list that was read right before the change shows the name on another image. Nothing was sent.</summary>
+    public static ImageMutationExecutionResult HeldByAnotherImage(string imageId) => new(
+        [new(imageId, ImageMutationItemStatus.NotAttempted,
+            nameof(ImageTagExecutionOutcome.HeldByAnotherImage))],
+        wasCanceled: false);
 }
+
+public enum ImageTagStep { Edit, Review }
 
 public sealed partial class ImageTagViewModel(
     IUiStrings strings,
@@ -53,9 +62,46 @@ public sealed partial class ImageTagViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanReview))]
+    [NotifyPropertyChangedFor(nameof(CanPrimary))]
     public partial string TargetReference { get; set; } = "";
 
-    public bool CanReview => IsAvailable && !string.IsNullOrWhiteSpace(TargetReference);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEditStep))]
+    [NotifyPropertyChangedFor(nameof(IsReviewStep))]
+    [NotifyPropertyChangedFor(nameof(CanReview))]
+    [NotifyPropertyChangedFor(nameof(CanConfirm))]
+    [NotifyPropertyChangedFor(nameof(CanPrimary))]
+    [NotifyPropertyChangedFor(nameof(StepTitle))]
+    [NotifyPropertyChangedFor(nameof(PrimaryButtonText))]
+    public partial ImageTagStep Step { get; private set; }
+
+    /// <summary>Why the name can't be used. It shows beside the field, in the step where the person can change the name.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; private set; } = "";
+
+    public bool HasError => Error.Length > 0;
+    public bool IsEditStep => Step == ImageTagStep.Edit;
+    public bool IsReviewStep => Step == ImageTagStep.Review;
+
+    /// <summary>The name that is reviewed and added: what the person typed, without the spaces around it.</summary>
+    public string Reference => TargetReference.Trim();
+
+    public bool CanReview => IsAvailable && IsEditStep && !string.IsNullOrWhiteSpace(TargetReference);
+    public bool CanConfirm => IsAvailable && IsReviewStep;
+
+    /// <summary>The primary button does the next thing of the step, and is off while there is nothing to do.</summary>
+    public bool CanPrimary => CanReview || CanConfirm;
+
+    public string StepTitle => strings.GetString(IsReviewStep ? "ImageTagConfirmationTitle" : "ImageTagStepEditTitle");
+    public string PrimaryButtonText => strings.GetString(IsReviewStep ? "ImageTagConfirm" : "ImageTagReviewButton");
+    public string BackButtonText => strings.GetString("ImageTagBack");
+
+    /// <summary>The consent: the exact image, the exact name and the session. Adding the tag needs nothing else.</summary>
+    public string ReviewMessage => string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        strings.GetString("ImageTagConfirmationMessage"), SourceId, Reference, SessionText);
+
+    partial void OnTargetReferenceChanged(string value) => Error = "";
 
     public ImageMutationPlan CreatePlan()
     {
@@ -64,24 +110,100 @@ public sealed partial class ImageTagViewModel(
         return ImageMutationPlanner.CreateTagPlan(inventory, Source.Id, TargetReference.Trim());
     }
 
+    /// <summary>
+    /// Checks the name against the list that this window has read and moves to the review. A name that another image has is
+    /// refused here with the name and the short ID of that image, and so is a name that can't be a tag. Nothing is sent: the
+    /// list is read again right before the change, and that read decides.
+    /// </summary>
+    /// <returns>True when the dialog is now in the review step.</returns>
+    public bool TryReview()
+    {
+        if (!CanReview)
+            return false;
+        if (ImageTagHolder.Of(inventory, Source.Id, Reference) is { } holder)
+        {
+            Error = HeldByAnotherImage(Reference, holder.Id, ImageTagHolder.OtherNameOf(inventory, holder, Reference));
+            return false;
+        }
+        try
+        {
+            CreatePlan();
+        }
+        catch (Exception error)
+        {
+            Error = DraftError(error);
+            return false;
+        }
+        Error = "";
+        Step = ImageTagStep.Review;
+        return true;
+    }
+
+    /// <summary>Back to the name, with what was typed, so that it can be changed.</summary>
+    public void Back()
+    {
+        if (IsReviewStep)
+            Step = ImageTagStep.Edit;
+    }
+
+    public string HeldByAnotherImage(string reference, string holderId, string? otherName) => otherName is null
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            strings.GetString("ImageTagHeldByAnotherUnnamed"), reference, ImageIdText.Shorten(holderId))
+        : string.Format(System.Globalization.CultureInfo.CurrentCulture,
+            strings.GetString("ImageTagHeldByAnother"), reference, otherName, ImageIdText.Shorten(holderId));
+
     public string DraftError(Exception error) =>
         strings.GetString(error is ArgumentException
             ? "ImageTagInvalidReference"
             : "ImageTagDraftError");
 
-    public string OutcomeText(ImageMutationExecutionResult result)
+    /// <summary>
+    /// What the page's result banner says about the tag. Everything that stopped before WSLc was asked says that nothing was
+    /// changed; what happened after it was asked and can't be confirmed is called unknown, and never asks for a repeat.
+    /// </summary>
+    public OperationReport Report(ImageTagRun run)
     {
+        ArgumentNullException.ThrowIfNull(run);
+        var result = run.Result;
         var item = result.Items.Single();
+        var reference = Reference;
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        // The texts of the refusals say that nothing was sent or changed.
+        OperationReport NotAdded(string detail, OperationResult kind = OperationResult.Failed) =>
+            new(kind, strings.GetString("ImageTagTitleNotAdded"), detail, NothingChanged: true);
         return item.ErrorCode switch
         {
-            nameof(ImageTagExecutionOutcome.AlreadyTagged) => strings.GetString("ImageTagAlreadyTagged"),
-            nameof(ImageTagExecutionOutcome.SessionUnavailable) => strings.GetString("ImageTagSessionUnavailable"),
-            nameof(ImageTagExecutionOutcome.TagPlanStale) => strings.GetString("ImageTagPlanStale"),
-            nameof(ImageTagExecutionOutcome.NotStarted) => strings.GetString("ImageTagNotStarted"),
-            _ when result.IsSuccess => strings.GetString("ImageTagSucceeded"),
+            nameof(ImageTagExecutionOutcome.AlreadyTagged) => new(OperationResult.Succeeded,
+                strings.GetString("ImageTagTitleAlreadyTagged"),
+                string.Format(culture, strings.GetString("ImageTagResultAlreadyTagged"), reference), NothingChanged: true),
+            nameof(ImageTagExecutionOutcome.HeldByAnotherImage) => NotAdded(run.Holder is { } holder
+                ? HeldByAnotherImage(reference, holder.ImageId, holder.OtherName) + " " + strings.GetString("OutcomeNothingChanged")
+                : strings.GetString("ImageTagNotStarted")),
+            nameof(ImageTagExecutionOutcome.SessionUnavailable) => NotAdded(strings.GetString("ImageTagSessionUnavailable")),
+            nameof(ImageTagExecutionOutcome.TagPlanStale) => NotAdded(strings.GetString("ImageTagPlanStale")),
+            nameof(ImageTagExecutionOutcome.NotStarted) => NotAdded(strings.GetString("ImageTagNotStarted")),
+            _ when result.IsSuccess => new(OperationResult.Succeeded, strings.GetString("ImageTagTitleAdded"),
+                string.Format(culture, strings.GetString("ImageTagResultAdded"), reference, ImageIdText.Shorten(SourceId))),
             _ when item.Status == ImageMutationItemStatus.NotAttempted && result.WasCanceled =>
-                strings.GetString("ImageTagCanceled"),
-            _ => strings.GetString("ImageTagUnknownOutcome")
+                NotAdded(strings.GetString("ImageTagCanceled"), OperationResult.Canceled),
+            _ => OperationReport.Unknown(strings, reference)
         };
     }
+}
+
+/// <summary>The image that holds the name that the person asked for, as the list read right before the change showed it.</summary>
+/// <param name="OtherName">What else the image is called, or null when the name is its only one.</param>
+public sealed record ImageTagHolderInfo(string ImageId, string? OtherName);
+
+/// <summary>What the host did for one reviewed tag: the result of the change and the read of the list that followed it.</summary>
+public sealed record ImageTagRun(
+    ImageMutationExecutionResult Result, InventoryRefresh Refresh, ImageTagHolderInfo? Holder = null)
+{
+    /// <summary>
+    /// True when the tag can have gone out, so that the list is read once. A change that stopped before WSLc was asked, or found
+    /// that the image already had the name, leaves the list as it is.
+    /// </summary>
+    public bool MayHaveChanged => Result.Items.Any(item =>
+        item.Status != ImageMutationItemStatus.NotAttempted &&
+        item.ErrorCode != nameof(ImageTagExecutionOutcome.AlreadyTagged));
 }

@@ -4151,6 +4151,16 @@ ID: {1}
   <data name="ImageTagNotStarted" xml:space="preserve">
     <value>タグ付けは開始されていません。操作を開始できなかったため、何も送信も変更もされていません。</value>
   </data>
+  <data name="ImageTagStepEditTitle" xml:space="preserve"><value>ローカル タグを追加</value></data>
+  <data name="ImageTagReviewButton" xml:space="preserve"><value>タグを確認…</value></data>
+  <data name="ImageTagBack" xml:space="preserve"><value>戻る</value></data>
+  <data name="ImageTagHeldByAnother" xml:space="preserve"><value>{0} は既にイメージ {1} ({2}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagHeldByAnotherUnnamed" xml:space="preserve"><value>{0} は既に別のイメージ ({1}) を指しています。別のタグを選んでください。</value></data>
+  <data name="ImageTagTitleAdded" xml:space="preserve"><value>タグを追加しました</value></data>
+  <data name="ImageTagResultAdded" xml:space="preserve"><value>{0} がイメージ {1} を指すようになりました。他のタグは保持されます。</value></data>
+  <data name="ImageTagTitleAlreadyTagged" xml:space="preserve"><value>既にタグ付け済みです</value></data>
+  <data name="ImageTagResultAlreadyTagged" xml:space="preserve"><value>{0} は既にこのイメージを指しています。何も変更されていません。</value></data>
+  <data name="ImageTagTitleNotAdded" xml:space="preserve"><value>タグを追加できませんでした</value></data>
   <data name="ImagesActionIdCopied" xml:space="preserve">
     <value>イメージ ID をコピーしました。クリップボードの履歴には残らず、他のデバイスにも同期されません。</value>
   </data>
