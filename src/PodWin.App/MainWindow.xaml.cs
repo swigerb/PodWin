@@ -168,6 +168,8 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
             CreateNetworkAsync = CreateNetworkAsync,
+            ConnectNetworkAsync = ConnectNetworkAsync,
+            DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
@@ -1164,6 +1166,44 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
                 (plan, consent, cancellation) =>
                     connection.CreateNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task ConnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.ConnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.ConnectNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task DisconnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DisconnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.DisconnectNetworkAsync(plan, consent, context, cancellation),
                 readToken =>
                 {
                     if (connectedSession is not { } session)

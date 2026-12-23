@@ -311,8 +311,10 @@ public sealed class NetworkCreateUiContractTests
     {
         var code = PageCode();
 
-        Assert.Contains("item.IsEnabled = ViewModel.CanStartDelete(row);", Method(code, "private void RowActions_Opening("),
-            StringComparison.Ordinal);
+        var opening = Method(code, "private void RowActions_Opening(");
+        Assert.Contains("id == row.ConnectAutomationId ? ViewModel.CanStartConnect(row)", opening, StringComparison.Ordinal);
+        Assert.Contains(": id == row.DisconnectAutomationId ? ViewModel.CanStartDisconnect(row)", opening, StringComparison.Ordinal);
+        Assert.Contains(": ViewModel.CanStartDelete(row);", opening, StringComparison.Ordinal);
         Assert.Contains("!ViewModel.CanStartDelete(row)", Method(code, "private async void Delete_Click("),
             StringComparison.Ordinal);
         Assert.Contains("Networks_CreatedRowShown", code, StringComparison.Ordinal);

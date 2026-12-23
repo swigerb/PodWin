@@ -194,7 +194,8 @@
                                     </DataTemplate>
                                 </DropDownButton.ContentTemplate>
                                 <DropDownButton.Flyout>
-                                    <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}">
+                                    <Flyout FlyoutPresenterStyle="{StaticResource PodWinInfoFlyoutPresenterStyle}"
+                                            Opened="EndpointsFlyout_Opened" Closed="EndpointsFlyout_Closed">
                                         <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                             <TextBlock Text="{x:Bind EndpointsTitle}" TextWrapping="Wrap"
                                                        Style="{ThemeResource BodyStrongTextBlockStyle}" />
@@ -203,7 +204,12 @@
                                                            TabFocusNavigation="Local">
                                                 <ItemsRepeater.ItemTemplate>
                                                     <DataTemplate x:DataType="presentation:NetworkEndpointListItem">
-                                                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
+                                                        <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}"
+                                                              RowSpacing="{StaticResource PodWinSpaceXSmall}">
+                                                            <Grid.RowDefinitions>
+                                                                <RowDefinition Height="Auto" />
+                                                                <RowDefinition Height="Auto" />
+                                                            </Grid.RowDefinitions>
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="Auto" />
@@ -236,6 +242,19 @@
                                                                              ToolTipService.ToolTip="{x:Bind ViewContainerToolTip}"
                                                                              AutomationProperties.Name="{x:Bind ViewContainerAccessibleName}"
                                                                              AutomationProperties.AutomationId="{x:Bind ViewContainerAutomationId}" />
+                                                            <StackPanel Grid.Row="1" Grid.ColumnSpan="3"
+                                                                        Spacing="{StaticResource PodWinSpaceXSmall}">
+                                                                <Button x:Uid="NetworksEndpointDisconnect"
+                                                                        Tag="{x:Bind}" Click="DisconnectEndpoint_Click"
+                                                                        IsEnabled="{x:Bind local:NetworksPage.BothOn(CanDisconnect, Gate.IsClear), Mode=OneWay}"
+                                                                        AutomationProperties.Name="{x:Bind DisconnectAccessibleName}"
+                                                                        AutomationProperties.AutomationId="{x:Bind DisconnectAutomationId}"
+                                                                        AutomationProperties.HelpText="{x:Bind DisconnectUnavailableReason}" />
+                                                                <TextBlock Text="{x:Bind DisconnectUnavailableReason}" TextWrapping="Wrap"
+                                                                           Style="{StaticResource PodWinCaptionStyle}"
+                                                                           Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanDisconnect)}"
+                                                                           AutomationProperties.AutomationId="{x:Bind DisconnectReasonAutomationId}" />
+                                                            </StackPanel>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsRepeater.ItemTemplate>
@@ -276,6 +295,21 @@
                                           AutomationProperties.AccessibilityView="Raw" />
                                 <Button.Flyout>
                                     <MenuFlyout Opening="RowActions_Opening">
+                                        <MenuFlyoutItem x:Uid="NetworksRowConnect" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind ConnectAutomationId}"
+                                                        AutomationProperties.HelpText="{x:Bind ConnectUnavailableReason}"
+                                                        Click="Connect_Click" />
+                                        <MenuFlyoutItem Text="{x:Bind ConnectUnavailableReason}" IsEnabled="False"
+                                                        Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanConnect)}"
+                                                        AutomationProperties.AutomationId="{x:Bind ConnectReasonAutomationId}" />
+                                        <MenuFlyoutItem x:Uid="NetworksRowDisconnect" Tag="{x:Bind}"
+                                                        AutomationProperties.AutomationId="{x:Bind DisconnectAutomationId}"
+                                                        AutomationProperties.HelpText="{x:Bind DisconnectUnavailableReason}"
+                                                        Click="Disconnect_Click" />
+                                        <MenuFlyoutItem Text="{x:Bind DisconnectUnavailableReason}" IsEnabled="False"
+                                                        Visibility="{x:Bind local:NetworksPage.ReasonVisibility(CanDisconnect)}"
+                                                        AutomationProperties.AutomationId="{x:Bind DisconnectReasonAutomationId}" />
+                                        <MenuFlyoutSeparator />
                                         <MenuFlyoutItem x:Uid="NetworksRowDelete" Tag="{x:Bind}"
                                                         AutomationProperties.AutomationId="{x:Bind DeleteAutomationId}"
                                                         AutomationProperties.HelpText="{x:Bind DeleteUnavailableReason}"

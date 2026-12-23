@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 using Windows.UI.ViewManagement;
@@ -152,9 +153,16 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     {
         if (sender is not MenuFlyout menu)
             return;
+        // Every action waits for another operation of the window, so each item is checked again as the menu opens. The
+        // items tell themselves apart by the automation ID that their row gave them.
         foreach (var item in menu.Items.OfType<MenuFlyoutItem>())
             if (item.Tag is NetworkListItem row)
-                item.IsEnabled = ViewModel.CanStartDelete(row);
+            {
+                var id = Microsoft.UI.Xaml.Automation.AutomationProperties.GetAutomationId(item);
+                item.IsEnabled = id == row.ConnectAutomationId ? ViewModel.CanStartConnect(row)
+                    : id == row.DisconnectAutomationId ? ViewModel.CanStartDisconnect(row)
+                    : ViewModel.CanStartDelete(row);
+            }
     }
 
     private void MarkInteraction(object sender, RoutedEventArgs e) => interactions++;
@@ -195,6 +203,87 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
     }
 
     private int createInFlight;
+    private int attachInFlight;
+    private FlyoutBase? openEndpointsFlyout;
+
+    // The endpoint list is a flyout. It is closed before a dialog opens, so that the dialog is the only thing on screen.
+    private void EndpointsFlyout_Opened(object? sender, object e) => openEndpointsFlyout = sender as FlyoutBase;
+
+    private void EndpointsFlyout_Closed(object? sender, object e)
+    {
+        if (ReferenceEquals(openEndpointsFlyout, sender))
+            openEndpointsFlyout = null;
+    }
+
+    private async void Connect_Click(object sender, RoutedEventArgs e) =>
+        await ChooseAndChangeAsync(sender, NetworkAttachmentAction.Connect);
+
+    private async void Disconnect_Click(object sender, RoutedEventArgs e) =>
+        await ChooseAndChangeAsync(sender, NetworkAttachmentAction.Disconnect);
+
+    // The menu opens a dialog with the containers of the session. Its review and the command follow in the window's
+    // one operation, like Delete does.
+    private async Task ChooseAndChangeAsync(object sender, NetworkAttachmentAction action)
+    {
+        if (sender is not MenuFlyoutItem { Tag: NetworkListItem row } ||
+            Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            if (ViewModel.AttachmentPicker(row, action) is not { } picker)
+                return;
+            var xamlRoot = XamlRoot;
+            NetworkAttachDialog? dialog = null;
+            await ContentDialogPresenter.ShowOwnedAsync(
+                xamlRoot, () => dialog = new NetworkAttachDialog(picker) { RequestedTheme = ActualTheme },
+                prepare: null, pages.AppLifetimeToken);
+            if (dialog?.Accepted != true)
+                return;
+            await ChangeAsync(picker.Request, xamlRoot);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this dialog flow.
+        }
+        finally
+        {
+            Volatile.Write(ref attachInFlight, 0);
+        }
+    }
+
+    // Disconnect also starts from the endpoint list of a network, where the container is already chosen.
+    private async void DisconnectEndpoint_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: NetworkEndpointListItem endpoint } ||
+            !ViewModel.CanStartDisconnect(endpoint) || ViewModel.NetworkOf(endpoint) is not { } row ||
+            Interlocked.CompareExchange(ref attachInFlight, 1, 0) != 0)
+            return;
+        try
+        {
+            openEndpointsFlyout?.Hide();
+            await ChangeAsync(new(NetworkAttachmentAction.Disconnect, row.Id, endpoint.Id), XamlRoot);
+        }
+        catch (OperationCanceledException) when (pages.AppLifetimeToken.IsCancellationRequested)
+        {
+            // Window closure cancels this flow.
+        }
+        finally
+        {
+            Volatile.Write(ref attachInFlight, 0);
+        }
+    }
+
+    private async Task ChangeAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot)
+    {
+        await Task.Yield();
+        var before = interactions;
+        await (request.Action == NetworkAttachmentAction.Connect
+            ? pages.ConnectNetworkAsync(request, xamlRoot)
+            : pages.DisconnectNetworkAsync(request, xamlRoot));
+        // The person may have gone elsewhere while the change ran. Focus stays where they put it.
+        if (ViewModel.Outcome.OffersRefresh && !ViewModel.IsListVisible)
+            NetworksOutcomeBar.FocusRefresh(() => interactions == before && !FocusIsOutsideThePage());
+    }
 
     private async void CreateNetwork_Click(object sender, RoutedEventArgs e)
     {
@@ -271,4 +360,6 @@ public sealed partial class NetworksPage : Page, INetworkReadConsent
 
     public static Visibility ReasonVisibility(bool canDelete) =>
         canDelete ? Visibility.Collapsed : Visibility.Visible;
+
+    public static bool BothOn(bool first, bool second) => first && second;
 }

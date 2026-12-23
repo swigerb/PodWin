@@ -558,6 +558,18 @@ public sealed class NetworksViewModelTests
                     resources["NetworksEndpointCopyId.AutomationProperties.Name"]));
                 continue;
             }
+            if (uid == "NetworksEndpointDisconnect")
+            {
+                // The name says which container and network. The button is on only for a container that PodWin can
+                // disconnect, and only while the window is idle (see NetworkAttachmentViewModelTests).
+                Assert.Equal("DisconnectEndpoint_Click", (string?)control.Attribute("Click"));
+                Assert.Equal("{x:Bind DisconnectAccessibleName}", (string?)control.Attribute("AutomationProperties.Name"));
+                Assert.Equal("{x:Bind local:NetworksPage.BothOn(CanDisconnect, Gate.IsClear), Mode=OneWay}",
+                    (string?)control.Attribute("IsEnabled"));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksEndpointDisconnect.Content"]));
+                Assert.False(string.IsNullOrWhiteSpace(resources["NetworksEndpointDisconnectName"]));
+                continue;
+            }
             if (control.Name.LocalName == "Button" &&
                 (string?)control.Attribute(xaml + "Name") == "NetworksRead")
             {
