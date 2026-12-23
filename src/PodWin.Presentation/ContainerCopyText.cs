@@ -134,6 +134,7 @@ public static class ContainerCopyText
                         result.MarksMissing > 0
                             ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyMarksMissing"), result.MarksMissing)
                             : "",
+                        result.AccessNotRestored ? strings.GetString("ContainerCopyAccessNotRestored") : "",
                         cleanupText));
             case ContainerCopyStatus.Canceled:
                 return Report(OperationResult.Canceled, strings.GetString("ContainerCopyFromCanceledTitle"),

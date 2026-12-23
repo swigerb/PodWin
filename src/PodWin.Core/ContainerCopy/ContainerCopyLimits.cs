@@ -80,6 +80,15 @@ public sealed class ContainerCopyDisk
     internal bool CanMark(PinnedFolder chosen, string chosenText) =>
         CanMarkFilesIn is { } answer ? answer(chosenText) : chosen.SupportsNamedStreams;
 
+    /// <summary>
+    /// Resets the access list of the item that was moved into place, by its full path and whether it is a folder, so that
+    /// it inherits from the folder it landed in. False when that failed.
+    /// </summary>
+    internal Func<string, bool, bool> RestoreAccess { get; init; } = InheritedAccess.TryRestore;
+
+    /// <summary>True when the drive of the chosen folder keeps access lists. A drive that does not has nothing to reset.</summary>
+    internal Func<PinnedFolder, bool> KeepsAccessLists { get; init; } = static folder => folder.SupportsAccessLists;
+
     private static long ReadFreeBytes(string path)
     {
         if (!GetDiskFreeSpaceExW(path, out var available, out _, out _))

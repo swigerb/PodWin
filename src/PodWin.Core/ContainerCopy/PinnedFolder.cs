@@ -65,6 +65,9 @@ internal sealed class PinnedFolder : IDisposable
 
     public SourceIdentity Identity { get; }
 
+    /// <summary>True when the drive of this folder keeps an access list for each file. A FAT or exFAT drive does not.</summary>
+    public bool SupportsAccessLists => NativeFiles.SupportsAccessLists(Handle);
+
     /// <summary>True when the drive of this folder keeps named streams, which the mark of the web needs. A FAT or exFAT drive does not.</summary>
     public bool SupportsNamedStreams => NativeFiles.SupportsNamedStreams(Handle);
 

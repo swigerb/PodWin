@@ -1335,6 +1335,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>Saved {0} from {1} to {2}. Files: {3}. Folders: {4}. Total size: {5}.</value><comment>{0} is the name of the copied file or folder, {1} the container name, {2} the path on this PC, {3} the number of files, {4} the number of folders and {5} the total size.</comment></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>The item that was there is unchanged.</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>The file that was there is replaced.</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin couldn't give the saved item the permissions of this folder, so only you and Windows can open it.</value></data>
   <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Files without the mark of the web: {0}. This drive can't keep it, so Windows won't warn you before you open them.</value><comment>{0} is the number of files.</comment></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copy canceled</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Nothing was saved, and PodWin removed its temporary files.</value></data>

@@ -147,6 +147,7 @@ public sealed class ContainerFileDownloaderTests
             .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
 
         Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.False(result.AccessNotRestored);
         static string[] Rules(string path) => new FileInfo(path).GetAccessControl()
             .GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier))
             .Cast<FileSystemAccessRule>()
@@ -156,6 +157,47 @@ public sealed class ContainerFileDownloaderTests
         var moved = Path.Combine(folder.Target, "data", "a.txt");
         Assert.False(new FileInfo(moved).GetAccessControl().AreAccessRulesProtected);
         Assert.Equal(Rules(control), Rules(moved));
+    }
+
+    [Theory]
+    [InlineData(true, true, false)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public async Task AFailedResetOfTheAccessListIsSaidOnlyOnADriveThatKeepsAccessLists(bool resets, bool keepsLists, bool said)
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.File("report.txt"));
+        var disk = new ContainerCopyDisk { RestoreAccess = (_, _) => resets, KeepsAccessLists = _ => keepsLists };
+
+        var result = await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/report.txt"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal(ContainerCopyStatus.Completed, result.Status);
+        Assert.Equal(said, result.AccessNotRestored);
+        Assert.Equal("hello", File.ReadAllText(Path.Combine(folder.Target, "report.txt")));
+    }
+
+    [Fact]
+    public async Task TheAccessListOfAFolderThatWasMovedIntoPlaceIsResetByItsFullPathAndKind()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt"));
+        var seen = new List<(string Path, bool IsFolder)>();
+        var disk = new ContainerCopyDisk
+        {
+            RestoreAccess = (path, isFolder) =>
+            {
+                seen.Add((path, isFolder));
+                return true;
+            }
+        };
+
+        await new ContainerFileDownloader(new FakeCopyProcess { Output = () => new MemoryStream(tar) }, disk)
+            .DownloadAsync(CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        var (path, isFolder) = Assert.Single(seen);
+        Assert.True(isFolder);
+        Assert.Equal(Path.GetFullPath(Path.Combine(folder.Target, "data")), Path.GetFullPath(path), ignoreCase: true);
     }
 
     [Fact]

@@ -54,6 +54,11 @@ public sealed record ContainerCopyTarget(bool CanMarkFiles);
 /// <summary>What a copy from a container did. It carries counts and fixed reasons, never a name from the container.</summary>
 /// <param name="FinalPath">Where the copied item is, after a completed copy.</param>
 /// <param name="MarksMissing">The files that could not get the mark of the web, for example on a FAT drive.</param>
+/// <param name="AccessNotRestored">
+/// True when the copied item could not take the permissions of the folder it landed in, although the drive keeps access
+/// lists, so it still has the private list of the staging folder: only the user and the system can open it. A drive that
+/// keeps none has nothing to reset, and this is false.
+/// </param>
 /// <param name="Cleanup">Whether the staging folder is gone. When it is not, its path is in it.</param>
 public sealed record ContainerDownloadResult(
     ContainerCopyStatus Status,
@@ -65,6 +70,7 @@ public sealed record ContainerDownloadResult(
     int Folders = 0,
     long Bytes = 0,
     int MarksMissing = 0,
+    bool AccessNotRestored = false,
     ContainerCopyCleanup? Cleanup = null);
 
 /// <summary>
@@ -226,11 +232,13 @@ public sealed class ContainerFileDownloader(
         extractor.VerifyTree();
         target.EnsureUnchanged();
         var commit = await DownloadCommit.CommitAsync(
-            staging, target, targetText, extracted, limits.MaxPathLength, resolveClash, cancellationToken).ConfigureAwait(false);
+            staging, target, targetText, extracted, limits.MaxPathLength, copyDisk.RestoreAccess, resolveClash, cancellationToken)
+            .ConfigureAwait(false);
         var done = commit.Moved
             ? new ContainerDownloadResult(
                 ContainerCopyStatus.Completed, null, commit.FinalPath, commit.KeptBoth, commit.Replaced,
-                extracted.Files, extracted.Folders, extracted.Bytes, extracted.MarksMissing)
+                extracted.Files, extracted.Folders, extracted.Bytes, extracted.MarksMissing,
+                AccessNotRestored: !commit.AccessRestored && copyDisk.KeepsAccessLists(target))
             : new ContainerDownloadResult(ContainerCopyStatus.Canceled);
         return await FinishAsync(done, staging).ConfigureAwait(false);
     }
@@ -331,6 +339,7 @@ internal static class DownloadCommit
         string targetText,
         ExtractedDownload item,
         int maxPathLength,
+        Func<string, bool, bool> restoreAccess,
         Func<ContainerCopyClash, CancellationToken, Task<ContainerCopyClashChoice>> resolveClash,
         CancellationToken cancellationToken)
     {
@@ -344,7 +353,7 @@ internal static class DownloadCommit
             target.EnsureUnchanged();
             var error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: false);
             if (error == 0)
-                return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth, replaced: false);
+                return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth, replaced: false, restoreAccess);
             if (error is not (NativeFiles.ErrorAlreadyExists or NativeFiles.ErrorFileExists))
                 throw NativeFiles.ToException(error, "The copy could not be moved to its place.");
 
@@ -374,7 +383,8 @@ internal static class DownloadCommit
                     error = NativeFiles.Rename(staged.Handle, target.ChildPath(destinationName), replace: true);
                     if (error != 0)
                         throw NativeFiles.ToException(error, "The copy could not replace the file.");
-                    return Moved(staging.Pin, target, targetText, staged, item, destinationName, keptBoth: false, replaced: true);
+                    return Moved(
+                        staging.Pin, target, targetText, staged, item, destinationName, keptBoth: false, replaced: true, restoreAccess);
                 default:
                     return new DownloadCommitResult(false, null, false, false, false);
             }
@@ -391,7 +401,7 @@ internal static class DownloadCommit
 
     private static DownloadCommitResult Moved(
         PinnedFolder staging, PinnedFolder target, string targetText, StagedItem staged, ExtractedDownload item,
-        string destinationName, bool keptBoth, bool replaced)
+        string destinationName, bool keptBoth, bool replaced, Func<string, bool, bool> restoreAccess)
     {
         // Windows says where the item is now, and it has to be the place that PodWin named. If it is anywhere else, it
         // goes back to the staging folder, where the cleanup removes it, and the copy is refused.
@@ -407,7 +417,7 @@ internal static class DownloadCommit
         staged.Dispose();
         return new DownloadCommitResult(
             true, Path.Combine(targetText, destinationName), keptBoth, replaced,
-            InheritedAccess.TryRestore(NativeFiles.ToDisplayPath(final), item.IsFolder));
+            restoreAccess(NativeFiles.ToDisplayPath(final), item.IsFolder));
     }
 
     internal static string NextFreeName(PinnedFolder target, string targetText, string name, bool isFolder, int maxPathLength)

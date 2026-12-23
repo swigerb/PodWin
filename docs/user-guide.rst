@@ -560,7 +560,9 @@ it. A drive that can't hold the mark, such as a FAT or exFAT drive, gets none. T
 that before you confirm, and the result says how many files lack it. Files keep the modification
 time that the container gave them.
 PodWin doesn't copy owners or permissions: a saved item has the permissions of the folder that you
-chose. After a copy, **Open folder** in the result shows the folder in File Explorer.
+chose. If PodWin can't give it those permissions, for example on a network share that doesn't
+allow it, the result says so, and only you and Windows can open the item. After a copy, **Open
+folder** in the result shows the folder in File Explorer.
 
 PodWin refuses the whole copy, says why and saves nothing when the container sends:
 

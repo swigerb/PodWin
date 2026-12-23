@@ -3103,6 +3103,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{1} の {0} を {2} に保存しました。ファイル: {3}。フォルダー: {4}。合計サイズ: {5}。</value></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>もとの項目は変更されていません。</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>もとのファイルは置き換えられました。</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin は、保存した項目にこのフォルダーのアクセス許可を設定できなかったため、開けるのはあなたと Windows だけです。</value></data>
   <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Web のマークがないファイル: {0}。このドライブはマークを保存できないため、Windows は開く前に警告しません。</value></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>コピーをキャンセルしました</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>何も保存されず、PodWin は一時ファイルを削除しました。</value></data>

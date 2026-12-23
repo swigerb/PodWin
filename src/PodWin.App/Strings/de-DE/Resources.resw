@@ -3068,6 +3068,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{0} aus {1} wurde in {2} gespeichert. Dateien: {3}. Ordner: {4}. Gesamtgröße: {5}.</value></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>Das vorhandene Element wurde nicht geändert.</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>Die vorhandene Datei wurde ersetzt.</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin konnte dem gespeicherten Element nicht die Berechtigungen dieses Ordners geben. Deshalb können nur Sie und Windows es öffnen.</value></data>
   <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Dateien ohne Mark of the Web: {0}. Dieses Laufwerk kann sie nicht speichern, daher warnt Windows Sie nicht, bevor Sie die Dateien öffnen.</value></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Kopieren abgebrochen</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Es wurde nichts gespeichert, und PodWin hat seine temporären Dateien entfernt.</value></data>

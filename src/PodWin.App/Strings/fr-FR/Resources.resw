@@ -3104,6 +3104,7 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>{0} de {1} a été enregistré dans {2}. Fichiers : {3}. Dossiers : {4}. Taille totale : {5}.</value></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>L'élément déjà présent n'a pas été modifié.</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>Le fichier déjà présent a été remplacé.</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin n'a pas pu donner à l'élément enregistré les autorisations de ce dossier ; seuls vous et Windows peuvent donc l'ouvrir.</value></data>
   <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Fichiers sans marque du web : {0}. Ce lecteur ne peut pas la conserver ; Windows ne vous avertira donc pas avant que vous les ouvriez.</value></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copie annulée</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Rien n'a été enregistré, et PodWin a supprimé ses fichiers temporaires.</value></data>

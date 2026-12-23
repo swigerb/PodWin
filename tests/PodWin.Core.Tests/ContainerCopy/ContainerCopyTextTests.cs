@@ -114,6 +114,25 @@ public sealed class ContainerCopyTextTests
     }
 
     [Fact]
+    public void AnItemThatCouldNotTakeThePermissionsOfItsFolderSaysSoBeforeTheCleanup()
+    {
+        var result = new ContainerDownloadResult(
+            ContainerCopyStatus.Completed, FinalPath: @"C:\Dest\report.txt", Files: 1, Bytes: 5, MarksMissing: 1,
+            AccessNotRestored: true, Cleanup: new ContainerCopyCleanup(true));
+
+        var report = ContainerCopyText.FromResult(english, container, "/data/report.txt", result, 1L << 30);
+        var quiet = ContainerCopyText.FromResult(
+            english, container, "/data/report.txt", result with { AccessNotRestored = false }, 1L << 30);
+
+        Assert.Equal(
+            "Files without the mark of the web: 1. This drive can't keep it, so Windows won't warn you before you open them. " +
+            "PodWin couldn't give the saved item the permissions of this folder, so only you and Windows can open it. " +
+            "PodWin removed its temporary files.",
+            report.Detail[(report.Detail.IndexOf("Files without", StringComparison.Ordinal))..]);
+        Assert.DoesNotContain("permissions", quiet.Detail, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ALeftoverStagingFolderIsNamedAndNeedsAttention()
     {
         var left = new ContainerCopyCleanup(false, @"C:\Dest\.podwin-copy-0123456789abcdef");

@@ -3104,6 +3104,7 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyFromDoneDetail" xml:space="preserve"><value>Se guardó {0} de {1} en {2}. Archivos: {3}. Carpetas: {4}. Tamaño total: {5}.</value></data>
   <data name="ContainerCopyKeptBoth" xml:space="preserve"><value>El elemento que ya estaba no se modificó.</value></data>
   <data name="ContainerCopyReplaced" xml:space="preserve"><value>Se reemplazó el archivo que ya estaba.</value></data>
+  <data name="ContainerCopyAccessNotRestored" xml:space="preserve"><value>PodWin no pudo asignar al elemento guardado los permisos de esta carpeta, por lo que solo usted y Windows pueden abrirlo.</value></data>
   <data name="ContainerCopyMarksMissing" xml:space="preserve"><value>Archivos sin la marca de la Web: {0}. Esta unidad no puede conservarla, por lo que Windows no le avisará antes de que los abra.</value></data>
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copia cancelada</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>No se guardó nada y PodWin quitó sus archivos temporales.</value></data>
