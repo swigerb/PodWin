@@ -3175,7 +3175,7 @@ public sealed class LocalizationTests
             "AboutNotesUnsupportedHeader.Text", "AboutNotesUnsupportedBody.Text",
             "AboutNotesArchitectureHeader.Text", "AboutNotesArchitectureBody.Text",
             "AboutNotesActivationHeader.Text", "AboutNotesActivationBody.Text",
-            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text",
+            "AboutNotesAgentHeader.Text", "AboutNotesAgentBody.Text", "AboutNotesAgentBodyDestinations.Text",
             "AboutNotesComposeHeader.Text", "AboutNotesComposeBody.Text",
             "AboutNotesPrivacyHeader.Text", "AboutNotesPrivacyBody.Text",
             "AboutNotesUpdatesHeader.Text", "AboutNotesUpdatesBody.Text"

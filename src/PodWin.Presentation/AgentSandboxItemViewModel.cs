@@ -264,8 +264,8 @@ public sealed partial class AgentSandboxItemViewModel : ObservableObject
     public string CopyIdName => string.Format(CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxCopyIdName"), IdText);
     public string CopyContainerIdName => string.Format(
         CultureInfo.CurrentCulture, parent.Strings.GetString("AgentSandboxCopyContainerIdName"), ContainerId);
-    // Policy is requested only; this keeps the not-enforced qualifier on every item.
-    public string QualifierHelp => parent.Strings.GetString("AgentSandboxQualifier");
+    // The page's own qualifier, so that an item never says anything else than the page does about what a sandbox can reach.
+    public string QualifierHelp => parent.PolicyQualifier;
 
     [RelayCommand]
     private Task KillAsync(CancellationToken token) => parent.KillAsync(Id, token);

@@ -43,8 +43,10 @@ public sealed partial class AgentSandboxesViewModel(
     public bool HasRetainedStorage => RetainedStorage is not null;
     public string ScopeCaption { get; } = string.Format(
         CultureInfo.CurrentCulture, strings.GetString("AgentSandboxesScopeCaption"), strings.GetString("AgentSandboxKillTag"));
-    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context.
-    public string PolicyQualifier { get; } = strings.GetString("AgentSandboxQualifier");
+    // The qualifier stays visible in the page caption and is repeated in the scope flyout for context. It says what a sandbox
+    // can reach, so it follows whether destinations are available, like every other text that says so.
+    public string PolicyQualifier { get; } = strings.GetString(
+        destinations is not null ? "AgentSandboxQualifierDestinations" : "AgentSandboxQualifier");
 
     public ObservableCollection<AgentSandboxItemViewModel> Items { get; } = [];
     [ObservableProperty]

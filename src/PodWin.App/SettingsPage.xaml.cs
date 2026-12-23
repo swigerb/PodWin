@@ -75,7 +75,7 @@ public sealed partial class SettingsPage : Page
         }
         if (!pages.ChannelCapabilities.ShowsAgentSandboxSettings)
             SettingsSandboxDetails.Visibility = Visibility.Collapsed;
-        AboutContent.Content ??= new AboutSection(pages.Strings, pages.AppLifetimeToken);
+        AboutContent.Content ??= new AboutSection(pages.Strings, pages.AppLifetimeToken, Destinations is not null);
 #if PODWIN_DIRECT
         DistributionContent.Content ??= new DirectUpdates.UpdatesSection(pages.Updates);
 #else
