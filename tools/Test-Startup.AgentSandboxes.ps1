@@ -645,7 +645,8 @@ function Scroll-ConsentTextWithWheel([string] $Label) {
     if (-not $scroll) { return }
     $x = [int] ($scroll.Bounds.Left + $scroll.Bounds.Width / 2)
     $y = [int] ($scroll.Bounds.Top + $scroll.Bounds.Height / 2)
-    for ($notch = 0; $notch -lt 60 -and $scroll.Pattern.Current.VerticalScrollPercent -lt 99; $notch++) {
+    # A dialog that keeps its primary action off until the text was read needs the very end in view, so go on to the end.
+    for ($notch = 0; $notch -lt 60 -and $scroll.Pattern.Current.VerticalScrollPercent -lt 99.9; $notch++) {
         Invoke-PointerWheel $x $y -1
     }
     if ($scroll.Pattern.Current.VerticalScrollPercent -lt 99) {
