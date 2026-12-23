@@ -197,7 +197,8 @@ public sealed class ContainerRunUiContractTests
         var scroll = Assert.Single(doc.Descendants(), e => e.Name.LocalName == "ScrollViewer");
 
         Assert.Equal("Auto", (string?)scroll.Attribute("VerticalScrollBarVisibility"));
-        Assert.True(double.Parse((string)scroll.Attribute("MaxHeight")!,
+        Assert.Null(scroll.Attribute("MaxHeight"));
+        Assert.True(double.Parse((string)scroll.Parent!.Attribute("MaxHeight")!,
             System.Globalization.CultureInfo.InvariantCulture) <= 600);
         Assert.Equal(["*", "Auto"], scroll.Parent!.Elements().First().Elements().Select(row => (string?)row.Attribute("Height")));
         Assert.All(Interactive(doc), control => Assert.Contains(control.Ancestors(), a => a == scroll));

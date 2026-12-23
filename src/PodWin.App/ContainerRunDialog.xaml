@@ -8,12 +8,12 @@
     DefaultButton="Close"
     IsPrimaryButtonEnabled="{x:Bind ViewModel.IsRunEnabled, Mode=OneWay}"
     Opened="Dialog_Opened" PrimaryButtonClick="Dialog_PrimaryButtonClick">
-    <Grid RowSpacing="{StaticResource PodWinSpaceMedium}">
+    <Grid MaxHeight="560" RowSpacing="{StaticResource PodWinSpaceMedium}">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto"
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="ContainerRunScroll">
             <StackPanel MinWidth="360" Spacing="{StaticResource PodWinSpaceMedium}">
                 <InfoBar x:Uid="ContainerRunUnavailable"

@@ -71,8 +71,14 @@ function Save-AboutScreenshotAtHead([string] $Name) {
 function Assert-AboutPublisherAttributionVisible(
     [Diagnostics.Stopwatch] $ExpandedObserved,
     [int] $MaximumMilliseconds = 1000) {
-    $attribution = Wait-ForAboutRevealElement 'AboutPublisherAttribution' `
-        $ExpandedObserved 'About MightyB publisher attribution' $MaximumMilliseconds
+    $attribution = if ((Get-NativeScale).Text -gt 1) {
+        # At larger text sizes the setup link and this line don't fit in one small window, so people scroll to it.
+        Wait-InViewport { By-Id 'AboutPublisherAttribution' } 'About MightyB publisher attribution' -PreserveFocus
+    }
+    else {
+        Wait-ForAboutRevealElement 'AboutPublisherAttribution' `
+            $ExpandedObserved 'About MightyB publisher attribution' $MaximumMilliseconds
+    }
     $chain = Get-ViewportChain $attribution
     Assert-VisibleBounds $attribution $chain.Rect 'About MightyB publisher attribution'
     $resourcePath = Join-Path $PSScriptRoot '..\src\PodWin.App\Strings\en-US\Resources.resw'
