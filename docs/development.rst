@@ -523,6 +523,16 @@ Successful compilation/resources alone are not native
 XAML proof, and the maximized pass does not close the default-size layout gate.
 The job's time limit is 65 minutes; comments in the workflow show how the budget
 adds up.
+The manual ``UI at large text`` workflow runs the Store smoke build at 200% text, in the
+light theme and in High Contrast, on hosted x64 desktops of 1920 by 1080 at 100% display
+scale. That is the same layout space as the test VM's 3840 by 2160 at 200%. Without inputs
+it runs every journey in its list. To run some of them:
+
+.. code-block:: powershell
+
+    gh workflow run ui-large-text.yml --ref dev -f scenarios="-ImagePull; -Volumes -MinimumSize" -f modes=Text200
+
+Each job uploads the captures and failure records of its journeys.
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:
