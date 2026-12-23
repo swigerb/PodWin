@@ -657,8 +657,8 @@ the endpoint list. They are off for the ``host`` and ``none`` networks, which WS
 another operation of the window runs, they are off without a reason of their own, because the whole window waits.
 
 **Connect container…** opens a list of the containers of the session that aren't on the network yet, each with its
-state. A container that has no network of its own to leave stays in the list with its reason, and **Review** stays
-off for it: it uses the host network, no network, or the network of another container. The dialog asks for:
+state. A container that can't join another network stays in the list with its reason, and **Review** stays off for
+it: it uses the host network, no network, or the network of another container. The dialog asks for:
 
 * **Container**: the one to connect. The list shows its name, the first 12 characters of its ID and its state.
 * **Network alias (optional)**: 1 to 63 letters (a to z and A to Z), digits and hyphens, starting and ending with a
