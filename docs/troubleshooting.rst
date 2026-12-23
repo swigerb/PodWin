@@ -187,6 +187,14 @@ hasn't confirmed that your PodWin session is running. Select **Create session** 
 **Reconnect**, or **Check state** if the session is already open. Connecting to a session that
 PodWin didn't create doesn't enable them.
 
+**Create volume…** is off in these cases. PodWin hasn't read the volume list yet, or the last read
+failed: choose **Read volume inventory** or **Refresh**, because PodWin checks the name against a current
+list. PodWin is busy with another operation: wait for it to finish. Your WSLc is older than 3.1.0: the page
+says so, and updating WSLc turns the button on. This PC or WSLc doesn't meet another requirement of the
+create command, for example when PodWin can't recognize the processor architecture: the page says so. If a result
+says **Result unknown**, PodWin has read the list once and says whether it shows the volume. It never runs the
+command again by itself. If you still want the volume, check the list and create it again.
+
 An empty list belongs only to the connected session. PodWin cannot show containers from Docker
 Desktop.
 

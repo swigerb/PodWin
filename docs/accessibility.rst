@@ -77,6 +77,18 @@ any runtime operation. Verify in the native app that the dialog, resulting
 state text, focus order, access keys, Narrator announcements, theme variants,
 and 200 percent text scaling remain usable.
 
+The Volumes page's **Create volume…** button (access key L, ``VolumesCreateButton``) sits beside
+**Refresh**. While it is off, its help text and tooltip give the reason. A reason that a person can
+only fix by updating WSLc is also text on the page (``VolumesCreateNotice``), because the keyboard
+can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
+It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
+after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
+reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
+(``VolumeCreateReviewHint``), outside the scroll area so that it stays in view, and a message is
+announced once, after typing pauses. The body is kept inside the window at any text size
+(``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
+message once and that the reason, **Review** and **Cancel** stay in view.
+
 Contributor review checklist
 ----------------------------
 

@@ -506,7 +506,7 @@ to the location you choose. Canceling the picker writes nothing.
 Volumes and networks
 --------------------
 
-**Volumes** is an inventory for the connected WSLc session. Visiting the page does
+**Volumes** is an inventory for the connected WSLc session, and the place to create a volume. Visiting the page does
 not read the runtime. Choose **Read volume inventory** from the empty state to list volumes
 after connecting; later reads use **Refresh**. PodWin shows the name, driver, scope,
 mountpoint, and reported size with filter, sort, and a single snapshot caption. Choose a
@@ -525,6 +525,40 @@ Refresh and inspect errors are shown as failures, never as successful empty inve
 If a refresh fails after a successful read, PodWin keeps the last snapshot visibly marked as
 stale and disables details until another successful refresh.
 
+**Create a volume**
+
+Choose **Create volume…** next to **Refresh**. The button is on while the volume list is
+current and PodWin isn't busy, because PodWin checks the name against that list. It needs
+WSLc 3.1.0 or later. With an older version the button is off, and the page says why.
+
+The form asks for:
+
+* **Volume name**: 1 to 255 letters (a to z and A to Z), digits, underscores, periods and hyphens,
+  starting with a letter or digit. PodWin checks the name as you type. It refuses a name that the list
+  already holds, including one that differs only by capital letters.
+* **Type**: **Guest (recommended)** keeps the data inside the session's disk. **VHD** makes a separate
+  virtual disk on this PC.
+* **Maximum size (GB)**, for a VHD volume only: a whole number from 1 to 1,024. The disk can grow
+  up to this size.
+
+When **Review** is off, the reason is shown beside the field and next to the buttons. Choose **Review**
+to see **Create volume {name}?** with the session, the exact name, the type and, for a VHD volume, the maximum
+size in GB and in bytes. For your PodWin session it also shows the free space on the session's drive, and it says
+so when the size is larger. For another session PodWin doesn't know the drive and shows **Not known**. **Cancel**
+is the default button.
+
+After you confirm, PodWin reads the volume list again and checks the name once more. If the name is still free,
+it runs one command, ``wslc --session <exact session> volume create --driver guest <name>``, or for a VHD volume
+``wslc --session <exact session> volume create --driver vhd --opt SizeBytes=<bytes> <name>``. PodWin never
+repeats it by itself. Then it reads the list once and shows one result:
+
+* **Volume {name} created**, with the new row selected and in view.
+* **Volume not created**, because a program was faster and the name exists now. Nothing changed.
+* When WSLc didn't answer or the answer wasn't clear, the result is **Result unknown**, and it says whether the
+  refreshed list shows the volume.
+* **Volume {name} created. The list doesn't show it yet.** Choose **Refresh inventory** to read the list again.
+* **Volume {name} created. Inventory refresh failed.** Choose **Refresh inventory** to read the list again.
+
 **Delete an unused volume**
 
 Each volume row has an actions menu with **Delete**, and the volume details dialog
@@ -540,8 +574,8 @@ button. Right before removal, PodWin re-reads a fresh volume inventory and refus
 to remove the volume if it is now in use or usage cannot be verified. It then runs
 ``wslc --session <exact session> volume remove <name>`` without force removal. After
 removal, PodWin refreshes the inventory. The result is deleted, not deleted, unknown,
-or deleted with a failed refresh. PodWin never creates volumes or removes
-in-use volumes. Force removal, pruning, and VHDX or disk reclamation are unavailable.
+or deleted with a failed refresh. PodWin never removes in-use volumes. Force removal,
+pruning, and VHDX or disk reclamation are unavailable.
 Stopping a sandbox does not delete its disk or prove that a volume is unused or safe
 to remove.
 
@@ -878,6 +912,8 @@ feature needs. PodWin is built with WSLc SDK 3.1.0.
   Sandbox. Start, Restart and Run were not.
 * **WSLc 3.0.5 or later:** Every feature is available on every supported Windows build, unless
   this guide names another limit.
+* **WSLc 3.1.0 or later:** Creating a volume needs it. With an older version the **Create volume…**
+  button is off, and the page says so.
 * **WSLc 3.0.3 and 3.0.4 on builds 26100 and 26200:** You can connect to existing sessions, read
   their containers, images, volumes and logs, and remove images and volumes. Your PodWin
   session, image pull, networks, Run, container actions and agent sandboxes need 3.0.5 or
@@ -896,9 +932,10 @@ Limits
 
 * PodWin is not a Docker Engine client and provides no Docker API, Kubernetes, or Compose
   compatibility. It does not load or run Compose files.
-* Volumes and networks can be listed, inspected, and deleted when they are unused. Creating
-  them, removing one that is in use, force removal, pruning, and VHDX or disk reclamation
-  are unavailable.
+* Volumes can be listed, inspected, created and deleted when they are unused. Networks can be
+  listed, inspected, and deleted when they are unused. Creating a network, removing a volume or
+  network that is in use, force removal, pruning, and VHDX or disk reclamation are unavailable.
+  Creating a volume needs WSLc 3.1.0 or later.
 * PodWin has no live statistics. **Read resource usage** takes one snapshot of the running
   containers when you ask for it.
 * Registry sign-in and pulls from private registries are not available.

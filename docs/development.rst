@@ -28,9 +28,14 @@ Ordinary container actions use ``ContainerCreateStartStopDelete`` and keep every
 a recognized architecture, Direct or Store channel, Windows build 26100 or later, the exact SDK package 3.1.0, and the runtime and client floors.
 CLI-route reads and image, network and volume removal require Windows 11 build 22621 or later,
 and WSLc client 3.0.3 or later.
+Creating a volume uses the same route and host gates, and needs WSLc client 3.1.0 or later:
+``ResourceCreationCapability`` adds that floor on top of the removal capability and adds no
+``RuntimeOperation`` member. The option names that PodWin sends were checked against the WSLc 3.1.0
+source only.
 The route table also lists GPU and VHD volumes as SdkOwner operations, but neither
-has a product path: no UI or App caller exists, ``EnableGpu`` is false, and
-``RuntimeOperation.VhdVolumes`` is only a route-table entry. Consent and ownership
+has an SDK product path: no UI or App caller exists, ``EnableGpu`` is false, and
+``RuntimeOperation.VhdVolumes`` is only a route-table entry. PodWin creates VHD volumes
+only through the CLI route above (``volume create --driver vhd``). Consent and ownership
 gates remain unchanged.
 PodWin can read one on-demand, session-wide resource usage snapshot of the running
 containers in the exact PodWin-owned session after consent. This is a single
@@ -313,9 +318,9 @@ It runs alone except with ``-AgentSandboxes``, ``-LargeInventory``, or ``-Volume
 It rejects ``-Maximize``.
 ``-ImagePull`` reuses ``--native-smoke-owned-session``: after create and observe it rediscovers and connects to ``UI smoke``, proves picking ``PodWin`` keeps that connection and inventory with no dispatch, declines **Switch session**, and then confirms the switch to ``PodWin``. The selected switch target is restored after Cancel, and both switch dialogs require the session flyout to be absent. It opens **Pull image…** on Images and cancels that dialog with no dispatch. It then reopens the dialog, enters one synthetic reference, and continues. The consent dialog that follows is declined with no dispatch, then confirmed. It requires the completion status, the exact ``owned:image-pull`` dispatch, and, after the Refresh the status asks for, the synthetic image on screen inside the list. The fake stands in for the SDK pull owner and accepts only a few fixed references. It then pulls a synthetic reference whose next list read fails once, and requires the failed-refresh result described below. It pulls a synthetic failing reference and requires the exact error result, the exact ``owned:image-pull-fail`` dispatch and no completion text, and pulls a synthetic cancelable reference, invokes Cancel pull and requires the exact cancellation result and the ``owned:image-pull-cancel`` dispatch; after a final Refresh neither image is listed. It runs alone.
 
-Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete) and ``-OwnedSession`` (network Delete). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
+Seven scenarios check the result of an operation whose list read fails once: ``-ImageLoad``, ``-ImagePull``, ``-ContainerRun``, ``-ContainerActions`` (Delete), ``-ImagePrune``, ``-Volumes`` (Delete and Create volume) and ``-OwnedSession`` (network Delete). Each requires a warning that names both results, with its text and **Refresh inventory** on screen together, then one read and no second operation, then success. Each saves a ``*-refresh-failed*`` capture.
 ``-Volumes`` launches ``--native-smoke-volumes``; the fixture never fails an
-inventory read and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
+inventory read on its own, reports WSLc client 3.1.0 (the first version that creates a volume) and runs alone except with ``-MinimumSize``. It connects to the fake session, verifies
 that opening Volumes dispatches nothing, then uses the explicit Refresh to read
 the synthetic multirow inventory and its container-usage read.
 It verifies that Delete is disabled with an in-use reason for the referenced
@@ -328,8 +333,25 @@ verifies option, label, and status values are redacted, then proves the explicit
 Reveal action changes only the open dialog by reopening details and requiring
 the values to be redacted again. It then disconnects and requires the list and
 details action to clear, reconnects, and requires the page to remain not read
-without stale rows until the next Refresh. It runs alone except with ``-MinimumSize`` and never
-dispatches a volume mutation.
+without stale rows until the next Refresh. It then deletes ``smoke-volume`` with a list read that
+fails once, as described above.
+The last part of the journey creates volumes through **Create volume…**, with ``zz-`` names that sort after
+the synthetic rows. It runs at the window size of the run, and the form check runs again at 900 x 640 and
+puts the window back. The form refuses a taken name, the same name in other capitals and ``-bad``
+beside the field and next to **Review**, and dispatches nothing. At 900 x 640 the reason that **Review**
+is off, **Review** and **Cancel** lie inside the window with a VHD form open. Cancel is the focused default
+in each review, the review of a guest volume and of a 10 GB VHD volume name every value that is sent (the VHD
+review also names the exact bytes and the fixture's 8 GB of free space), and Cancel dispatches nothing. Then it creates
+a guest volume (``zz-guest``) and a 4 GB VHD volume (``zz-vhd``), and requires the success result, one dispatch
+each, and the new row selected, in view, with the driver that WSLc lists and a **Delete** action that is on.
+It creates names for the other results: ``zz-race`` exists in WSLc but not in the list (already exists, nothing
+changed), ``zz-unknown`` gets no answer (unknown, and the list is read once), ``zz-lag`` is left out of the first list
+read (the warning that the list doesn't show it yet, and one **Refresh inventory** settles it) and ``zz-refresh-fails``
+fails the first list read (the failed-refresh warning, which is also checked at 900 x 640, and one **Refresh inventory**
+settles it). Every step compares the exact ordered trace, so no command is repeated. ``NativeSmokeVolumeCreateTests``
+runs the same services on the same fake and pins each of these traces and read counts in the script. It runs
+alone except with ``-MinimumSize``. Only a confirmed Delete or a confirmed Create volume review dispatches a volume mutation:
+the ``volume remove`` command and the ``volume create`` commands above, each once.
 ``-AgentSandboxes`` launches ``--native-smoke-agent-sandboxes-populated`` and visits the three fixed fake cards in Light and Dark. It requires all deadline captions, the exact 64-character container-ID copy names, adjacency between each visible container ID and its copy button at the native rasterization scale without overlapping the TTL pill or Kill Switch, and the focus-only Tab order from sandbox copy to container copy to Kill Switch. It never invokes Copy or Kill Switch and requires zero runtime dispatch. It runs alone except with ``-MinimumSize`` or ``-PseudoLocale`` and rejects ``-Maximize``.
 ``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It runs alone and rejects ``-Maximize``.
 ``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness declines **Enable MCP for this launch** and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen, and records exactly ``agent:mcp:enable``. It then disables the listener and requires the Disabled badge, no client configuration, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. It runs alone and rejects ``-Maximize``.
