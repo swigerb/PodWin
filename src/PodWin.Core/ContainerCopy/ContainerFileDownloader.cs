@@ -114,6 +114,12 @@ public sealed class ContainerFileDownloader(
         {
             return await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
         }
+        catch (Exception)
+        {
+            // Anything else is a bug or the environment. The caller hears about it, and the folder is still left as it was.
+            await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
+            throw;
+        }
     }
 
     private async Task<ContainerDownloadResult> RunAsync(

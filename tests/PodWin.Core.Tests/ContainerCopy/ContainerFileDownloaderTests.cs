@@ -201,6 +201,23 @@ public sealed class ContainerFileDownloaderTests
     }
 
     [Fact]
+    public async Task AnUnexpectedFailureOfTheProcessIsReportedAndStillLeavesTheFolderAsItWas()
+    {
+        using var folder = new CopyTestFolder();
+        var tar = TarFixtures.Build(TarFixtureEntry.Directory("data"), TarFixtureEntry.File("data/a.txt"));
+        var process = new FakeCopyProcess
+        {
+            Output = () => new MemoryStream(tar),
+            AfterStreams = () => throw new InvalidOperationException("The process failed in a way that nobody planned for.")
+        };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new ContainerFileDownloader(process).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None));
+
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
     public async Task NothingOnStandardOutputWithExitCodeZeroIsRefusedLikeAPromptThatWasDeclined()
     {
         using var folder = new CopyTestFolder();
