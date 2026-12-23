@@ -523,6 +523,8 @@ tests so a new host requires an explicit policy and test update.
 ``-MissingGuide`` proves the user guide's read-failure state without a special build or launch argument. It copies the compiled NativeSmoke payload into a fresh ``PodWinMissingGuide-<id>`` directory under the user's temporary folder (acquired by an atomic move; any link or reparse point in the payload is refused), deletes only the copy's ``docs\user-guide.rst``, checks that ``PodWin.dll`` and the executable match the source by SHA-256, reruns the payload gate on the copy, and launches it. In Light and Dark it opens the guide and requires the read-failure status inside the dialog, initial keyboard focus on the footer Close button, and Tab and Shift+Tab stops that stay inside the dialog and never land on the empty section list or guide text. It captures ``user-guide-missing-focus-<theme>.png`` and dialog backgrounds, closes with Esc, requires focus back on the guide link, and asserts no runtime dispatch. The source payload is never modified, and only the owned copy is removed afterward. It runs alone and rejects ``-Maximize``.
 ``-CrashPreview Saved|Unavailable`` runs the NativeSmoke-only crash dialog before any WinUI startup. ``Saved`` writes a redacted fixture entry, verifies the displayed payload path, the **Open diagnostics folder** and **Close** buttons, and the default-safe copy, captures the dialog, then chooses Close so Explorer never opens. ``Unavailable`` verifies the exact storage remediation and a single Close button, then sends Esc while the dialog is foreground. Both require exit code 1. ``Saved`` acquires a fresh fixture directory by an atomic move and fails closed if ``NativeSmokeCrashPreview`` already exists; ``Unavailable`` never touches it. The compiled payload gate rejects ``NativeSmokeCrashPreview`` from production assemblies.
 
+A crash of the NativeSmoke build says what crashed it. Every run except ``-CrashPreview`` names a new file in ``PODWIN_SMOKE_CRASH_RECORD`` before it launches PodWin, and ``NativeSmokeCrashRecord`` (NativeSmoke build only, rejected from production assemblies by the payload gate) writes one line to it before the crash dialog opens: the exception type, its HRESULT, the inner types, the message that WinUI reports with it, and the stacks. The build runs fakes, so the record holds PodWin's own exception and nothing of a user. The crash dialog keeps the process alive, so the harness checks for the record in every wait (``Assert-Running``) and fails at once with ``PodWin crashed during <phase>`` and the first frames of the stack, instead of waiting for a later symptom. A failure record (``failure.json``) of any run carries the whole redacted record as ``PodWinCrash``, and the run removes the file when it ends.
+
 After restoring the app for ``win-x64``, use built-in Windows PowerShell UIA on an
 unlocked interactive Windows desktop. PowerShell 7 (``pwsh`` on PATH) is also
 required for the metadata-only preflight; no additional NuGet packages are needed.
@@ -808,29 +810,42 @@ seconds in any case (RevealWindow in src\PodWin.Presentation). When a native
 smoke scenario times out waiting for a result to be in view, it prints what its
 last reading saw and where the viewer was scrolled to.
 
-A person who takes over ends the window. So does a key, a click or the wheel in
-the viewer, and so does a focus move into it that an input device makes, such as
-Tab or Shift+Tab from the navigation pane or an access key: WinUI scrolls the
-element that gets the focus into view, and the bar must not scroll it away again.
-The bar listens to GettingFocus on the viewer, which bubbles, and asks
-ScrollRevealGuard.IsPersonsFocusMove (src\PodWin.Presentation) with what the event
-says. A programmatic move is never the person's. The app's own moves that ask for
-a keyboard or pointer state report an input device too, such as the focus that
-FocusRestorer.Restore gives back to the opener of a dialog, which keeps the
-keyboard state. They run inside AppFocus.Moving (AppFocusMoves in
-src\PodWin.Presentation), so a result that opens while the focus returns is still
-revealed, and a test fails when other code moves the focus with such a state
-outside it. Focus that Narrator, Voice Access or another tool moves through UI
-Automation is programmatic and reports no input device, like the Focus() calls
-that the app makes with FocusState.Programmatic. Nothing in the event tells the two
-apart, so those moves keep the reveal until the window runs out
-(``docs\accessibility.rst``).
+A person who takes over ends the window: a key or a click anywhere in the window,
+or the wheel in the viewer. The bar listens for the key and the click at the root of
+the window (XamlRoot.Content), also after a control handled them, the way
+NetworksPage counts the input of a person. So Tab or Shift+Tab from the navigation
+pane or the list, an access key and a click end it before WinUI scrolls the element
+that gets the focus into view, which the bar must not scroll away again. The bar
+does not listen to GettingFocus. Its InputDevice is the last input device that a
+person used, not the device of that move, and WinUI's own moves keep the focus state
+of the old focus when the focused element is collapsed, disabled or removed, so a
+rule built on it ended the reveal of a result that a refresh had just changed. A
+dialog is a popup outside the root and has a viewer of its own. Focus that Narrator,
+Voice Access or another tool moves through UI Automation is a programmatic move,
+like the Focus() calls that the app makes with FocusState.Programmatic, and it
+raises no key or click. Nothing tells the two apart, so those moves keep the reveal
+until the window runs out (``docs\accessibility.rst``).
 
 A page that comes back lays itself out before its result bar has loaded, and a
 bar that has not loaded can't be measured. So a bar that loads with a result
 raises ResultChanged, and the Images page measures the result again and gives
 it the room that it needs. The image pull scenario leaves for Settings while the
 failed pull is open and requires the same framing when Images is shown again.
+A result that opens while the page settles is measured in a layout that is not
+final, and the toolbar above it can grow afterwards without the result changing
+size. So the bar looks again for as long as it reveals, and raises ResultChanged
+whenever what the result needs is no longer what the page was told
+(ImagesVerticalBudget.SpaceChanged in src\PodWin.Presentation). The page also
+follows the size of its toolbar, so that the cap never stays at what an earlier
+layout needed.
+
+The header of an inventory list copies the widths of its columns from the first row
+that shows columns. A stacked row doesn't lay out its columns, and a row that was
+switched to columns a moment ago hasn't laid them out yet: such a row can report an
+infinite width, and GridLength refuses it. That exception closed PodWin from a
+SizeChanged handler when a window grew wide at 200% text. InventoryColumnHeaders
+skips a stacked row, and copies a width only when
+InventoryRowLayout.IsUsableColumnWidth (src\PodWin.Presentation) accepts it.
 
 The status lines that screen readers hear follow the same rule. LiveLine in
 src\PodWin.Presentation runs its events and its timer ticks as LateWork, and asks
