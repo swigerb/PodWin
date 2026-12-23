@@ -463,6 +463,40 @@ public class NativeSandboxWiringTests
     }
 
     [Fact]
+    public void SandboxContainerSetsEveryWindowsProxyVariableToEmptyThroughItsInitProcess()
+    {
+        var text = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs"), @"\s+", " ");
+
+        Assert.Contains(
+            "InitProcess = new ProcessSettings { CommandLine = new List<string>(InitCommand), " +
+            "OutputMode = ProcessOutputMode.Discard, EnableStandardInput = false, " +
+            "EnvironmentVariables = new Dictionary<string, string>( " +
+            "SandboxContainerEnvironment.ProxyFree, StringComparer.Ordinal) },",
+            text);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(text, @"new ContainerSettings\("));
+    }
+
+    [Fact]
+    public void SandboxSessionIsBuiltFromTheSettingsRecordAndNoAppFileNamesHostLoopback()
+    {
+        var owner = System.Text.RegularExpressions.Regex.Replace(
+            ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkSandboxOwner.cs"), @"\s+", " ");
+
+        Assert.Contains("var settings = SandboxSessionSettings.For(request);", owner);
+        Assert.Contains(
+            "new Session(new SessionSettings(request.Name, storagePath) { CpuCount = settings.CpuCount, " +
+            "MemorySizeInMB = settings.MemorySizeInMB, Timeout = settings.BootTimeout, " +
+            "EnableGpu = settings.EnableGpu }),",
+            owner);
+        foreach (var file in Directory.EnumerateFiles(
+                     RepoDirectory("src", "PodWin.App"), "*.cs", SearchOption.AllDirectories)
+                     .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                    !path.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+            Assert.DoesNotContain("HostLoopback", File.ReadAllText(file), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void SdkAdapterPullsCancelablyAndWaitsForTheNativePullToSettle()
     {
         var text = ReadRepoFile("src", "PodWin.App", "AgentSandboxes", "SdkNativeSandbox.cs");
