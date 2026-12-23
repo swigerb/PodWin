@@ -236,6 +236,14 @@ images on every read, never fails a read, and can be used with ``-MinimumSize``.
 ``tools\Test-Startup.ps1 -LargeInventory`` times three filters (a UIA-observed
 upper bound) and checks that an unchanged refresh keeps the list scroll offset,
 keyboard focus, and selection on Containers and Images.
+At the smallest window the selection area that opens under the Containers list
+makes the list lower and leaves its scroll offset, so the selected row could
+slide below the visible part. The page looks at the list before the selection
+changes. When the list got lower and the row that holds the person's place (the
+one selected row, or among several the selected row that has the focus) was
+wholly in view and is not now, the page scrolls it back without animation, as
+late work (ContainerListPlace in src\PodWin.Presentation). A row that the person
+had scrolled out of view stays where it is.
 After the failing start, closing PodWin asks for explicit consent because the
 session outcome is unknown. Declining keeps PodWin open and releases nothing.
 Confirming releases only PodWin's retained owner handle for that exact request;
