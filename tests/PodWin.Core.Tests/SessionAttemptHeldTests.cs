@@ -19,6 +19,7 @@ public sealed class SessionAttemptHeldTests
     private static readonly int generalFailure = unchecked((int)0x80004005);
     private static readonly int alreadyExists = unchecked((int)0x800700B7);
     private const int sharingViolation = 32;
+    private const long keptSessionId = 29;
 
     [Fact]
     public async Task AFailedStartKeepsTheStorageLockedSoTheFolderCheckCannotAnswerUntilPodWinCloses()
@@ -141,6 +142,40 @@ public sealed class SessionAttemptHeldTests
         Assert.True(Directory.Exists(projection.BlockingStoragePath));
     }
 
+    // The documented case where another program keeps PodWin's session open: the earlier run kept its folder, and the
+    // session is still registered when PodWin opens again. The start of the reopen fails. PodWin proved nothing about
+    // that session, so it must not claim it: no check could ever succeed on a session whose start was never validated,
+    // and the card would offer Check & connect for good. It is the same attempt that any other failed start leaves.
+    [Theory]
+    [InlineData(false, FirstRunSessionSetupState.ResultUnknownHeld)]
+    [InlineData(true, FirstRunSessionSetupState.NameInUseHeld)]
+    public async Task AFailedReopenOfASessionThatIsStillRegisteredLeavesAnAttemptPodWinHoldsAndNoSessionItClaims(
+        bool nameTaken, FirstRunSessionSetupState expected)
+    {
+        await using var attempt = await Attempt.FailReopenAsync(
+            nameTaken ? alreadyExists : generalFailure, stillRegistered: true);
+
+        Assert.Null(attempt.Service.Lifecycle);
+        Assert.Null(attempt.Flow.Target);
+        Assert.True(attempt.Service.HoldsUnfinishedAttempt);
+        Assert.Equal(expected, attempt.CardState());
+        // No step failed while PodWin kept a session: there is none, so the card has nothing to check or connect.
+        Assert.Equal(SessionSetupFailedStep.None, attempt.Flow.FailedStep);
+        var projection = FirstRunSetupViewModel.Project(
+            new(FirstRunPrerequisiteState.Ready, FirstRunStorageState.Ready, attempt.CardState(), false, false,
+                SessionName: attempt.Flow.SetupHoldName),
+            english);
+        Assert.Equal(FirstRunSetupAction.CheckAgain, projection.SessionAction);
+        Assert.Contains("close PodWin", projection.SessionStatus, StringComparison.OrdinalIgnoreCase);
+        // The flyout offers the same way forward, and neither Check state nor Terminate for a session PodWin never proved.
+        var flyout = SessionFlyoutActions.For(attempt.FlyoutInput());
+        Assert.Equal([SessionFlyoutAction.CheckAgain, SessionFlyoutAction.Discover], flyout.Primary);
+        Assert.Empty(flyout.Secondary);
+        // PodWin's own lock keeps the folder unreadable, exactly as after a failed create.
+        Assert.Equal(RetainedSessionProbeResult.Unknown, attempt.Storage.ProbeRetainedSession(request));
+        Assert.Equal(1, attempt.OwnersCreated);
+    }
+
     private sealed class Attempt : IAsyncDisposable
     {
         private readonly string parent;
@@ -180,6 +215,32 @@ public sealed class SessionAttemptHeldTests
             Assert.NotEqual(SessionSetupHold.None, attempt.Flow.SetupHold);
             return attempt;
         }
+
+        // An earlier PodWin run kept a ready folder for session 29. The reopen fails when it starts the session. When
+        // the session is still registered, discovery lists it, as WSLc does while another program keeps it open.
+        public static async Task<Attempt> FailReopenAsync(int startFailure, bool stillRegistered)
+        {
+            var attempt = new Attempt(startFailure);
+            using (var lease = attempt.Storage.CreateNew(request))
+                lease.MarkReady(new RuntimeSession(keptSessionId, request.Name));
+            if (stillRegistered)
+                attempt.discovery.Sessions = [new RuntimeSession(keptSessionId, request.Name)];
+            attempt.Flow.AuthorizeConsolidatedConnect();
+            var state = await attempt.Flow.ReconnectAsync(request, (_, _) => Task.FromResult(true), CancellationToken.None);
+            Assert.True(state is SessionLaunchFlowState.OutcomeUnknown or SessionLaunchFlowState.Failed, state.ToString());
+            Assert.NotEqual(SessionSetupHold.None, attempt.Flow.SetupHold);
+            return attempt;
+        }
+
+        // What the shell tells the flyout, from the flow's own facts. The probe is the real read of the real folder.
+        public SessionStatusInput FlyoutInput() => new(
+            null, false, ContainerInventoryState.Ready, null,
+            Flow.Target is not null, Flow.State, SessionStatusOperation.None,
+            Flow.FlowState == SessionLaunchFlowState.OutcomeUnknown, Flow.FlowState == SessionLaunchFlowState.Failed,
+            false, false, true, true, true,
+            RetainedSession: Storage.ProbeRetainedSession(request),
+            RetainedSessionProbeFailed: true,
+            SetupHold: Flow.SetupHold, SetupHoldHeldByPodWin: Flow.SetupHoldHeldByPodWin);
 
         // Closing PodWin releases the lease and the owner. A new launch starts with a new service and a new flow.
         public async Task RestartAsync()
@@ -269,13 +330,18 @@ public sealed class SessionAttemptHeldTests
 
     private sealed class Runner : ICommandRunner
     {
+        // The sessions that WSLc lists. A session that another program keeps open stays listed.
+        public IReadOnlyList<RuntimeSession> Sessions { get; set; } = [];
+
         public Task<CommandResult> RunAsync(IReadOnlyList<string> arguments, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
             // Only the read-only discovery answers. Anything else would be a call that no test may make.
+            var listed = string.Join(",", Sessions.Select(session => $"{{\"ID\":{session.Id},\"Name\":\"{session.Name}\"}}"));
             return Task.FromResult(arguments.SequenceEqual(["info", "--format", "json"])
                 ? new CommandResult(0,
-                    "{\"Client\":{\"Version\":\"3.0.4\"},\"Server\":{\"SessionManagerVersion\":\"3.0.3\",\"Sessions\":[]}}", "")
+                    "{\"Client\":{\"Version\":\"3.0.4\"},\"Server\":{\"SessionManagerVersion\":\"3.0.3\",\"Sessions\":[" +
+                    listed + "]}}", "")
                 : new CommandResult(1, "", "not allowed in a test"));
         }
     }

@@ -281,10 +281,6 @@ public sealed class OwnedSessionService(
                 }, CancellationToken.None).ConfigureAwait(false);
                 ownerRequest = request;
                 AttachOwnerCallbacks();
-                var lifecycle = retainedDisk
-                    ? null
-                    : new SessionLifecycle(new Runtime(this, target), () => State, InvalidateStartEvidence);
-                Lifecycle = lifecycle;
                 cancellationToken.ThrowIfCancellationRequested();
 
                 // This explicit settings confirmation authorizes reconnect's potentially VM-starting action.
@@ -298,6 +294,7 @@ public sealed class OwnedSessionService(
                     cancellationToken.ThrowIfCancellationRequested();
 
                     var after = await discovery.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+                    var registered = target;
                     if (retainedDisk)
                     {
                         if (!MeetsClientBaseline(after))
@@ -308,15 +305,19 @@ public sealed class OwnedSessionService(
                             throw new InvalidOperationException("The reopened registration could not be identified.");
                         cancellationToken.ThrowIfCancellationRequested();
                         lease!.Rebind(named[0]);
-                        lifecycle = new SessionLifecycle(
-                            new Runtime(this, named[0]), () => State, InvalidateStartEvidence);
-                        Lifecycle = lifecycle;
+                        registered = named[0];
                     }
                     else
                         RequireExactRegistration(after, target);
                     cancellationToken.ThrowIfCancellationRequested();
                     MarkStartSucceeded();
-                    return lifecycle!;
+                    // The session counts as PodWin's only now that its registration is proven again, as after a create.
+                    // A reopen that fails before this point leaves an attempt that PodWin holds and no session: no check
+                    // can succeed on a session whose start was never validated.
+                    var lifecycle = new SessionLifecycle(
+                        new Runtime(this, registered), () => State, InvalidateStartEvidence);
+                    Lifecycle = lifecycle;
+                    return lifecycle;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException and not SessionOwnerException)
                 {

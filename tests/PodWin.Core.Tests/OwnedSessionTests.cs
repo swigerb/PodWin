@@ -1984,9 +1984,9 @@ public sealed class OwnedSessionTests
         Assert.Equal("reconnect", failure.Operation);
         Assert.Equal(error.HResult, failure.NativeHResult);
         Assert.Same(error, failure.InnerException);
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
-        Assert.NotEqual(SessionState.Running, await recovered.ObserveAsync(CancellationToken.None));
+        // The start was never validated, so no session counts as PodWin's. PodWin holds the attempt and nothing else.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
         Assert.False(storage.Disposed);
@@ -2009,8 +2009,8 @@ public sealed class OwnedSessionTests
         await Assert.ThrowsAsync<SessionOwnerException>(() =>
             service.ReconnectAsync(Request, Request, CancellationToken.None));
 
-        var recovered = Assert.IsType<SessionLifecycle>(service.Lifecycle);
-        Assert.Equal(SessionState.Unknown, await recovered.ObserveAsync(CancellationToken.None));
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
         Assert.Equal(2, factory.Discovery.Calls);
         Assert.Equal(["start"], factory.Owner.Calls);
         Assert.False(factory.Owner.Disposed);
@@ -2036,7 +2036,9 @@ public sealed class OwnedSessionTests
         };
         await using var service = new OwnedSessionService(storage, factory, new(factory.Discovery));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ReconnectAsync(Request, Request, cancellation.Token));
-        Assert.Equal(SessionState.Unknown, await Assert.IsType<SessionLifecycle>(service.Lifecycle).ObserveAsync(default));
+        // The registration was read but not proven again before the cancel, so no session counts as PodWin's.
+        Assert.Null(service.Lifecycle);
+        Assert.True(service.HoldsUnfinishedAttempt);
     }
 
     [Fact]
