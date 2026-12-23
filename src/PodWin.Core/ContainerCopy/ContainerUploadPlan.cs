@@ -56,6 +56,11 @@ public sealed class ContainerUploadPlan
     public long TotalBytes { get; }
 }
 
+/// <summary>What a test does while the walk of a source runs. A hook gets the full path of the name that is being walked.</summary>
+/// <param name="AfterChildOpened">After the name was opened and checked, and before its folder is held. Only a handle that anyone may move holds the folder then.</param>
+/// <param name="AfterChildClosed">After the handle of the name was closed again. Only the folders that the walk holds are open then.</param>
+internal sealed record WalkHooks(Action<string>? AfterChildOpened = null, Action<string>? AfterChildClosed = null);
+
 /// <summary>
 /// Walks the file or folder that a person chose, once. It opens every name without following a link and refuses links
 /// and special files, a whole drive, a file on another PC, and PodWin's own session and sandbox storage, also when
@@ -69,15 +74,15 @@ public static class ContainerUploadPlanner
     public static ContainerUploadPlan Plan(
         string sourcePath, PodWinStorageGuard storage, ContainerUploadLimits? limits = null,
         CancellationToken cancellationToken = default) =>
-        Plan(sourcePath, storage, limits, afterChildOpened: null, cancellationToken);
+        Plan(sourcePath, storage, limits, hooks: null, cancellationToken);
 
     /// <summary>
-    /// The walk with a hook that runs after a name has been opened and checked, with its full path, and before a folder
-    /// is held. It is the one moment where the walk holds a folder only by a handle that anyone may move. A test uses it
-    /// to change the folder right there, as a program that writes in the source could.
+    /// The walk with hooks for a test. They run while the walk is at the two moments where a folder is not held by
+    /// every means: when a name has been opened and checked, before its folder is held, and when the handle of a name has
+    /// been closed again. A test changes the folders right there, as a program that writes in the source could.
     /// </summary>
     internal static ContainerUploadPlan Plan(
-        string sourcePath, PodWinStorageGuard storage, ContainerUploadLimits? limits, Action<string>? afterChildOpened,
+        string sourcePath, PodWinStorageGuard storage, ContainerUploadLimits? limits, WalkHooks? hooks,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(storage);
@@ -139,25 +144,29 @@ public static class ContainerUploadPlanner
                 if (!IsRepresentable(childName))
                     throw new ContainerUploadRefusedException(ContainerUploadRefusal.NameNotRepresentable);
                 var child = frame.Pin.ChildPath(childName);
-                using var handle = LocalSources.Open(child, forRead: false, out var info);
-                // The handle says where the child really is. It has to be in the folder that is held.
-                if (!frame.Pin.IsChildPath(NativeFiles.FinalPath(handle), childName))
-                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceChanged);
-                if (entries.Count >= rule.MaxEntries)
-                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.TooManyEntries);
-                if (!info.IsFolder && info.Size > rule.MaxFileBytes)
-                    throw new ContainerUploadRefusedException(ContainerUploadRefusal.FileTooLarge);
-
-                var childRelative = frame.Relative + "/" + childName;
-                entries.Add(new ContainerUploadEntry(
-                    childRelative, info.IsFolder, info.IsFolder ? 0 : info.Size, info.ModifiedUnixSeconds)
+                SourceInfo info;
+                using (var handle = LocalSources.Open(child, forRead: false, out info))
                 {
-                    FullPath = NativeFiles.ToDisplayPath(child),
-                    Identity = info.Identity
-                });
-                afterChildOpened?.Invoke(child);
-                if (info.IsFolder)
-                    frames.Push(WalkFrame.OpenChild(frame.Pin, childName, info.Identity, childRelative));
+                    // The handle says where the child really is. It has to be in the folder that is held.
+                    if (!frame.Pin.IsChildPath(NativeFiles.FinalPath(handle), childName))
+                        throw new ContainerUploadRefusedException(ContainerUploadRefusal.SourceChanged);
+                    if (entries.Count >= rule.MaxEntries)
+                        throw new ContainerUploadRefusedException(ContainerUploadRefusal.TooManyEntries);
+                    if (!info.IsFolder && info.Size > rule.MaxFileBytes)
+                        throw new ContainerUploadRefusedException(ContainerUploadRefusal.FileTooLarge);
+
+                    var childRelative = frame.Relative + "/" + childName;
+                    entries.Add(new ContainerUploadEntry(
+                        childRelative, info.IsFolder, info.IsFolder ? 0 : info.Size, info.ModifiedUnixSeconds)
+                    {
+                        FullPath = NativeFiles.ToDisplayPath(child),
+                        Identity = info.Identity
+                    });
+                    hooks?.AfterChildOpened?.Invoke(child);
+                    if (info.IsFolder)
+                        frames.Push(WalkFrame.OpenChild(frame.Pin, childName, info.Identity, childRelative));
+                }
+                hooks?.AfterChildClosed?.Invoke(child);
             }
         }
         catch (PinnedFolderException)

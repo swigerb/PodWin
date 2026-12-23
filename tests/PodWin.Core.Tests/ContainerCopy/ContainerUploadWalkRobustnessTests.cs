@@ -10,11 +10,14 @@ public sealed class ContainerUploadWalkRobustnessTests
     private static ContainerUploadRefusal RefusalOf(Action plan) =>
         Assert.Throws<ContainerUploadRefusedException>(plan).Reason;
 
+    // Windows also refuses to move a folder that has an open handle somewhere below it, whoever holds it. So the walk
+    // is looked at when the handle of a name was closed again: then the folder that is listed is held by the pin only.
     [Fact]
-    public void TheWalkHoldsTheFoldersAboveTheOneThatItListsSoNothingCanMoveThem()
+    public void TheFolderThatTheWalkListsIsHeldSoNothingCanMoveOrDeleteItBetweenTwoNames()
     {
         using var source = new UploadSource();
         source.Write(Path.Combine("sub", "inner", "a.txt"), "a");
+        source.Write(Path.Combine("sub", "inner", "b.txt"), "b");
         source.Write("top.txt", "t");
         var blocked = new List<string>();
 
@@ -31,18 +34,16 @@ public sealed class ContainerUploadWalkRobustnessTests
             }
         }
 
-        var plan = ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, null, opened =>
+        var plan = ContainerUploadPlanner.Plan(source.Folder, PodWinStorageGuard.None, null, new WalkHooks(AfterChildClosed: closed =>
         {
-            if (!opened.EndsWith("a.txt", StringComparison.Ordinal))
+            // a.txt is the first name of the deepest folder, and b.txt is still to come.
+            if (!closed.EndsWith("a.txt", StringComparison.Ordinal))
                 return;
-            // The file inside the deepest folder is opened: that folder and the ones above it are held.
-            Try("root", source.Folder);
-            Try("sub", Path.Combine(source.Folder, "sub"));
             Try("inner", Path.Combine(source.Folder, "sub", "inner"));
-        }, CancellationToken.None);
+        }), CancellationToken.None);
 
-        Assert.Equal(["inner", "root", "sub"], blocked.Order(StringComparer.Ordinal));
-        Assert.Equal(2, plan.FileCount);
+        Assert.Equal(["inner"], blocked);
+        Assert.Equal(3, plan.FileCount);
     }
 
     [Theory]
@@ -59,7 +60,7 @@ public sealed class ContainerUploadWalkRobustnessTests
         var sub = Path.Combine(source.Folder, "sub");
 
         var refusal = RefusalOf(() => ContainerUploadPlanner.Plan(
-            source.Folder, PodWinStorageGuard.None, null, opened =>
+            source.Folder, PodWinStorageGuard.None, null, new WalkHooks(AfterChildOpened: opened =>
             {
                 if (!opened.EndsWith("sub", StringComparison.Ordinal))
                     return;
@@ -72,7 +73,7 @@ public sealed class ContainerUploadWalkRobustnessTests
                     Directory.CreateDirectory(sub);
                     File.WriteAllText(Path.Combine(sub, "a.txt"), "a");
                 }
-            }, CancellationToken.None));
+            }), CancellationToken.None));
 
         Assert.Equal(ContainerUploadRefusal.SourceChanged, refusal);
     }
