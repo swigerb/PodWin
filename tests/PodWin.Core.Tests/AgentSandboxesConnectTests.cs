@@ -528,11 +528,69 @@ public sealed class AgentSandboxesConnectTests
         var consequence = Assert.Single(layout.Descendants(ui + "TextBlock"), element =>
             (string?)element.Attribute(xaml + "Name") == "ConsequenceText");
         Assert.Equal("ConsentConsequence", (string?)consequence.Attribute("AutomationProperties.AutomationId"));
-        Assert.Contains("ConsequenceText.Text = content.Consequence;",
+    }
+
+    // Which dialogs show the tag line and which parts carry the tag are decided by ConsentConsequence, which has no WinUI
+    // type. The dialog code only follows it. That it found the buttons in the visual tree is checked in the VM by
+    // -AgentOperationConsent and -RetainedStorage.
+    [Fact]
+    public void OnlyAnActionWithATagShowsTheTagLineAndCarriesItOnTheDialogAndThePrimaryButton()
+    {
+        var config = new SandboxConfig("alpine:3.20", new NetworkPolicy([]), new SandboxLimits(300, 30), 1, 512);
+        var id = Guid.Parse("0f8fad5b-d9cb-469f-a165-70867728950e");
+        ConsentContent Operation(SandboxOperation operation) => AgentMcpText.Operation(
+            English, operation, config, id, "c1", [], RuntimeChannel.Store);
+        var retained = RetainedSandboxStorageText.Consent(English, PodWinChannelCapabilities.Direct,
+            new RetainedSandboxStorageEntry(
+                id, RetainedSandboxStorageState.Removable, RetainedSandboxStorageIssue.None, [], null));
+
+        // Requests without a tag show no empty line, and nothing carries a description.
+        foreach (var content in new[]
+            { Operation(SandboxOperation.Create), Operation(SandboxOperation.Execute), AgentMcpText.Enable(English) })
+        {
+            Assert.False(ConsentConsequence.ShowsLine(content));
+            Assert.Equal("", ConsentConsequence.DialogDescription(content));
+            Assert.All(Enum.GetValues<ConsentButtonRole>(), role =>
+                Assert.Equal("", ConsentConsequence.ButtonDescription(content, role)));
+        }
+
+        // An action with a tag shows it, and the dialog and the primary button carry it. Cancel carries nothing.
+        foreach (var (content, tag) in new[]
+            { (Operation(SandboxOperation.Destroy), tagDestroy), (Operation(SandboxOperation.Kill), tagKill), (retained, tagRemove) })
+        {
+            Assert.True(ConsentConsequence.ShowsLine(content));
+            Assert.Equal(tag, ConsentConsequence.DialogDescription(content));
+            Assert.Equal(tag, ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Primary));
+            Assert.Equal("", ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Close));
+            Assert.Equal("", ConsentConsequence.ButtonDescription(content, ConsentButtonRole.Secondary));
+        }
+    }
+
+    [Fact]
+    public void AButtonIsFoundByTheExactNameThatWinUiGivesItsTemplatePart()
+    {
+        Assert.Equal(ConsentButtonRole.Primary, ConsentConsequence.RoleOf("PrimaryButton"));
+        Assert.Equal(ConsentButtonRole.Secondary, ConsentConsequence.RoleOf("SecondaryButton"));
+        Assert.Equal(ConsentButtonRole.Close, ConsentConsequence.RoleOf("CloseButton"));
+        Assert.All(new string?[] { null, "", "Button", "primarybutton", "PrimaryButton ", "CloseButtonText", "ConsentFieldValue0" },
+            name => Assert.Null(ConsentConsequence.RoleOf(name)));
+    }
+
+    // The dialog code has to ask ConsentConsequence for each decision. Which buttons it found in the visual tree is checked
+    // in the VM, so this only holds that the questions are asked.
+    [Fact]
+    public void TheDialogCodeAsksConsentConsequenceForEachOfItsDecisions()
+    {
+        Assert.Contains("ConsentConsequence.ShowsLine(content)",
             SourceTree.Read(@"src\PodWin.App\ConsentLayoutView.xaml.cs"), StringComparison.Ordinal);
         var presenter = SourceTree.Read(@"src\PodWin.App\ContentDialogPresenter.cs");
-        Assert.Contains("DescribeWithConsequence(dialog, content.Consequence)", presenter, StringComparison.Ordinal);
-        Assert.Contains("AutomationProperties.SetHelpText(primary, consequence)", presenter, StringComparison.Ordinal);
+        string[] calls =
+        [
+            "ConsentConsequence.ShowsLine(content)", "ConsentConsequence.DialogDescription(content)",
+            "ConsentConsequence.RoleOf(button.Name)", "ConsentConsequence.ButtonDescription(content, role)"
+        ];
+        foreach (var call in calls)
+            Assert.Contains(call, presenter, StringComparison.Ordinal);
     }
 
     [Fact]

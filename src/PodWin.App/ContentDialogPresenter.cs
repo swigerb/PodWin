@@ -183,8 +183,7 @@ internal static class ContentDialogPresenter
             DefaultButton = ContentDialogButton.Close
         };
         AutomationProperties.SetName(dialog, content.Title);
-        if (content.Consequence.Length > 0)
-            DescribeWithConsequence(dialog, content.Consequence);
+        DescribeWithConsequence(dialog, content);
         prepare?.Invoke(dialog);
         return await ShowAsync(
             dialog, ContentDialogPresentationKind.Consent, cancellationToken) ==
@@ -192,28 +191,31 @@ internal static class ContentDialogPresenter
     }
 
     // The action's tag is read with the dialog and with its primary button, as it is read with a button on a page.
-    private static void DescribeWithConsequence(ContentDialog dialog, string consequence)
+    // ConsentConsequence decides what each part says. This code finds the buttons by the name that WinUI gives their
+    // template part, and the VM scenarios -AgentOperationConsent and -RetainedStorage check that it found them.
+    private static void DescribeWithConsequence(ContentDialog dialog, ConsentContent content)
     {
-        AutomationProperties.SetHelpText(dialog, consequence);
+        if (!ConsentConsequence.ShowsLine(content))
+            return;
+        AutomationProperties.SetHelpText(dialog, ConsentConsequence.DialogDescription(content));
         dialog.Opened += (opened, _) =>
         {
-            if (FindPrimaryButton(opened) is { } primary)
-                AutomationProperties.SetHelpText(primary, consequence);
+            foreach (var button in Buttons(opened))
+                if (ConsentConsequence.RoleOf(button.Name) is { } role)
+                    AutomationProperties.SetHelpText(button, ConsentConsequence.ButtonDescription(content, role));
         };
     }
 
-    private static Button? FindPrimaryButton(DependencyObject parent)
+    private static IEnumerable<Button> Buttons(DependencyObject parent)
     {
-        var primaryButtonName = string.Concat(nameof(ContentDialogButton.Primary), nameof(Button));
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
         {
             var child = VisualTreeHelper.GetChild(parent, index);
-            if (child is Button button && button.Name == primaryButtonName)
-                return button;
-            if (FindPrimaryButton(child) is { } match)
-                return match;
+            if (child is Button button)
+                yield return button;
+            foreach (var descendant in Buttons(child))
+                yield return descendant;
         }
-        return null;
     }
 
     private sealed class InitialCloseFocus : IDisposable

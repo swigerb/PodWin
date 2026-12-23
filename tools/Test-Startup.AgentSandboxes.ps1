@@ -535,11 +535,18 @@ function Assert-RetainedStorageJourney {
         $closeButton.Current.Name -cne 'Cancel') {
         & $fail 'RetainedStorageConsentButtonsFailed;' 'Light consent buttons did not use the exact labels.'
     }
-    # The dialog states what the action does in one line, and the primary action carries the same line.
+    # The dialog states what the action does in one line, and the primary action carries the same line. The dialog finds its
+    # primary button in the visual tree to do that, so a missing description means that it didn't. Cancel carries nothing.
     $removeTag = Get-ResourceValue 'RetainedSandboxRemoveTag'
     $consequence = By-Id 'ConsentConsequence'
-    if (-not $consequence -or $consequence.Current.Name -cne $removeTag -or $primaryButton.Current.HelpText -cne $removeTag) {
-        & $fail 'RetainedStorageConsentTagFailed;' 'Light consent did not show the tag as text and in the primary action description.'
+    if (-not $consequence -or $consequence.Current.Name -cne $removeTag) {
+        & $fail 'RetainedStorageConsentTagFailed;' 'Light consent did not show the tag as a line above the fields (ConsentConsequence).'
+    }
+    if ([string] $primaryButton.Current.HelpText -cne $removeTag) {
+        & $fail 'RetainedStorageConsentTagFailed;' "Light consent found its primary action without the tag in its description (it was '$($primaryButton.Current.HelpText)'): the dialog did not find its primary button in the visual tree."
+    }
+    if ([string] $closeButton.Current.HelpText) {
+        & $fail 'RetainedStorageConsentTagFailed;' "Light consent described Cancel as '$($closeButton.Current.HelpText)'. The tag belongs only to the primary action."
     }
     Save-DetailsScreenshot 'retained-storage-consent-Light'
     Send-Chord ([uint16[]] @()) ([uint16] 0x0D)
@@ -707,18 +714,29 @@ function Assert-AgentOperationDialog(
     if ($primaryButton.Current.Name -cne $Primary) {
         throw "$Title primary action was '$($primaryButton.Current.Name)', not '$Primary'."
     }
-    # An action with a tag states it in one line above the fields and carries it in the primary action's description.
+    # An action with a tag states it in one line above the fields and carries it in the description of its primary action.
+    # The dialog finds its primary button in the visual tree to do that, so a missing description means that it didn't.
     $actionTag = By-Id 'ConsentConsequence'
     if ($Consequence) {
-        if (-not $actionTag -or $actionTag.Current.Name -cne $Consequence -or
-            $primaryButton.Current.HelpText -cne $Consequence) {
-            throw "$Title did not show its action tag as text and in the primary action description."
+        if (-not $actionTag -or $actionTag.Current.Name -cne $Consequence) {
+            throw "$Title did not show its action tag as a line above the fields (ConsentConsequence)."
+        }
+        if ([string] $primaryButton.Current.HelpText -cne $Consequence) {
+            throw "$Title found its primary action '$($primaryButton.Current.Name)' without the action tag in its description (it was '$($primaryButton.Current.HelpText)'): the dialog did not find its primary button in the visual tree."
         }
     }
-    elseif ($actionTag) {
-        throw "$Title showed an action tag that this request does not have."
+    else {
+        if ($actionTag) {
+            throw "$Title showed an action tag that this request does not have."
+        }
+        if ([string] $primaryButton.Current.HelpText) {
+            throw "$Title described its primary action although this request has no action tag: '$($primaryButton.Current.HelpText)'."
+        }
     }
     $closeButton = Wait-ForUi { By-Id 'CloseButton' } "$Title default Close button"
+    if ([string] $closeButton.Current.HelpText) {
+        throw "$Title described Cancel as '$($closeButton.Current.HelpText)'. The action tag belongs only to the primary action."
+    }
     Assert-ConsentFocusedId 'CloseButton' "$Title Close button to receive default focus"
     if (-not $closeButton.Current.IsEnabled) {
         throw "$Title Cancel is not enabled."
