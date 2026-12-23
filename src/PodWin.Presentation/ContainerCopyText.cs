@@ -90,6 +90,10 @@ public static class ContainerCopyText
         OperationResult.NeedsAttention, strings.GetString("ContainerCopyContainerGoneTitle"),
         string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyContainerGoneDetail"), Name(container)));
 
+    public static OperationReport StoppedContainerBlocked(IUiStrings strings, ContainerSummary container) => Report(
+        OperationResult.NeedsAttention, strings.GetString("ContainerCopyStoppedTitle"),
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ContainerCopyStoppedDetail"), Name(container)));
+
     // A copy changes files in a container, which no list shows, so there is nothing for a refresh to find.
     private static OperationReport Report(OperationResult result, string title, string detail) =>
         new(result, title, detail, NothingChanged: true);

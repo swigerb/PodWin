@@ -423,6 +423,27 @@ public sealed class ContainerCopyTextTests
     }
 
     [Fact]
+    public void AContainerThatIsNotRunningCanBeCopiedOnlyWhenWslcMountsItsVolumes()
+    {
+        var stopped = new ContainerSummary(id, "web", "alpine", "exited", "Exited (0) 1 minute ago", "");
+        var old = CopyTestSession.Capabilities with { ClientVersion = "3.0.3", InstalledRuntimeVersion = "3.0.3" };
+        var newer = CopyTestSession.Capabilities with { ClientVersion = "3.0.4", InstalledRuntimeVersion = "3.0.4" };
+
+        var blocked = ReadyModel(stopped, capabilities: old);
+        var reason = blocked.CopyUnavailableReason(Assert.Single(blocked.Items));
+        Assert.Equal(
+            "Copying files from or to a container that isn't running needs WSLc 3.0.4 or later. Start the container first.",
+            reason);
+        Assert.False(blocked.CanCopy(Assert.Single(blocked.Items)));
+
+        var allowed = ReadyModel(stopped, capabilities: newer);
+        Assert.Equal("", allowed.CopyUnavailableReason(Assert.Single(allowed.Items)));
+
+        var running = ReadyModel(container, capabilities: old);
+        Assert.Equal("", running.CopyUnavailableReason(Assert.Single(running.Items)));
+    }
+
+    [Fact]
     public void ARowWithoutAFullUniqueIdCanNeverBeCopied()
     {
         var shortId = new ContainerSummary("abc123", "web", "alpine", "running", "Up", "");

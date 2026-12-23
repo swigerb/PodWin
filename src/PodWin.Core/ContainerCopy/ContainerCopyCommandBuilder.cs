@@ -12,6 +12,18 @@ public static class ContainerCopyCommandBuilder
 {
     public const int MaxLinuxPathBytes = 4096;
     private static readonly UTF8Encoding strictUtf8 = new(false, true);
+    private static readonly Version firstWslcThatMountsVolumesForCopy = new(3, 0, 4, 0);
+
+    /// <summary>
+    /// False for WSLc 3.0.3: its UploadArchive and DownloadArchive (src/windows/wslcsession/WSLCContainer.cpp at tag 3.0.3,
+    /// lines 1836 and 1898) don't mount the volumes of a container that isn't running, so a copy could miss files or put
+    /// them where the container won't see them. Tag 3.0.4 mounts them first (AcquireArchiveVolumeMounts, line 1854).
+    /// </summary>
+    public static bool CanCopyWhileStopped(RuntimeCapabilityContext capabilities)
+    {
+        ArgumentNullException.ThrowIfNull(capabilities);
+        return RuntimeCapabilities.IsAtLeast(capabilities.ClientVersion, firstWslcThatMountsVolumesForCopy);
+    }
 
     /// <summary>From the container: <c>container cp &lt;full id&gt;:&lt;path&gt; -</c>, with the TAR on standard output.</summary>
     public static IReadOnlyList<string> BuildFromContainer(

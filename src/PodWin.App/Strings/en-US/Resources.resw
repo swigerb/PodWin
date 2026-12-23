@@ -1246,6 +1246,7 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>Copying files works only in the session that PodWin created, and only while it is running.</value></data>
   <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>Managed in Agent Sandboxes. Files can't be copied from here.</value></data>
   <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>Copying files is unavailable: {0}</value></data>
+  <data name="ContainersActionUnavailableCopyStopped" xml:space="preserve"><value>Copying files from or to a container that isn't running needs WSLc 3.0.4 or later. Start the container first.</value></data>
   <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>Open folder</value></data>
   <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>Open folder: show the copied files in File Explorer</value></data>
   <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>Couldn't open the folder</value></data>
@@ -1320,6 +1321,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>The session that PodWin created isn't running or can't copy files now. Nothing was copied.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>The container is gone</value></data>
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} isn't in the session any more, so nothing was copied.</value><comment>{0} is the container name.</comment></data>
+  <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Start the container first</value></data>
+  <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} isn't running. This version of WSLc can't reach the volumes of a container that isn't running, so a copy could miss files or put them in the wrong place. Start the container, or update WSLc to 3.0.4 or later. Nothing was copied.</value><comment>{0} is the container name.</comment></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin removed its temporary files.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin couldn't remove its temporary folder, {0}. You can delete it yourself.</value><comment>{0} is the full path of the temporary folder.</comment></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Copied from the container</value></data>

@@ -138,6 +138,33 @@ public sealed class ContainerCopyFlowTests
     }
 
     [Fact]
+    public async Task AContainerThatStoppedDuringTheReviewIsNotCopiedByAWslcThatDoesNotMountItsVolumes()
+    {
+        var old = CopyTestSession.Capabilities with { ClientVersion = "3.0.3", InstalledRuntimeVersion = "3.0.3" };
+        var harness = new FlowHarness { Reread = row => row with { State = "exited", Status = "Exited (0) 1 minute ago" } };
+        using var folder = new CopyTestFolder();
+
+        var from = await harness.Flow.CopyFromAsync(FromRequest() with { Capabilities = old }, harness.Host, CancellationToken.None);
+        var to = await harness.Flow.CopyToAsync(ToRequest(PlanOf(folder)) with { Capabilities = old }, harness.Host, CancellationToken.None);
+
+        Assert.DoesNotContain("download", harness.Log);
+        Assert.DoesNotContain("upload", harness.Log);
+        Assert.All([from, to], outcome =>
+        {
+            Assert.Equal("Start the container first", outcome.Report!.Title);
+            Assert.Contains("web isn't running", outcome.Report.Detail, StringComparison.Ordinal);
+            Assert.EndsWith("Nothing was copied.", outcome.Report.Detail, StringComparison.Ordinal);
+            Assert.Equal(OperationResult.NeedsAttention, outcome.Report.Result);
+            Assert.True(outcome.Report.NothingChanged);
+        });
+
+        // The same WSLc copies a container that is running.
+        var running = new FlowHarness();
+        await running.Flow.CopyFromAsync(FromRequest() with { Capabilities = old }, running.Host, CancellationToken.None);
+        Assert.Contains("download", running.Log);
+    }
+
+    [Fact]
     public async Task CopyToReviewsTheSourceTheContainerAndTheReplacementRuleThenCopies()
     {
         using var folder = new CopyTestFolder();

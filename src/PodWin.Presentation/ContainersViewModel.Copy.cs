@@ -55,10 +55,12 @@ public sealed partial class ContainersViewModel
         if (!ownedSessionRunning)
             return strings.GetString("ContainersActionUnavailableCopyOwner");
         var capability = RuntimeCapabilities.Evaluate(mutationCapabilities, RuntimeOperation.ContainerCopy);
-        return capability.IsAvailable
-            ? ""
-            : string.Format(System.Globalization.CultureInfo.CurrentCulture,
+        if (!capability.IsAvailable)
+            return string.Format(System.Globalization.CultureInfo.CurrentCulture,
                 strings.GetString("ContainersActionUnavailableCopyCapability"), string.Join(" ", capability.UnavailableReasons));
+        return ContainerCopyFlow.IsBlockedWhileStopped(row, mutationCapabilities)
+            ? strings.GetString("ContainersActionUnavailableCopyStopped")
+            : "";
     }
 
     /// <summary>The result of a copy goes into the page's one banner. A declined review says nothing and changes nothing.</summary>

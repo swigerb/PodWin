@@ -59,6 +59,13 @@ public sealed class ContainerCopyHost
 /// </summary>
 public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier copier, LocalDiagnostics? diagnostics = null)
 {
+    /// <summary>
+    /// A container that isn't running can be copied only when WSLc mounts its volumes for the copy, which WSLc 3.0.3
+    /// doesn't. The row menu and the flow ask this same question, the flow after it has read the container again.
+    /// </summary>
+    public static bool IsBlockedWhileStopped(ContainerSummary container, RuntimeCapabilityContext capabilities) =>
+        !ContainerMutationConsentText.IsRunning(container) && !ContainerCopyCommandBuilder.CanCopyWhileStopped(capabilities);
+
     public async Task<ContainerCopyOutcome> CopyFromAsync(
         ContainerCopyFromRequest request, ContainerCopyHost host, CancellationToken cancellationToken)
     {
@@ -80,6 +87,8 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         var current = await host.ReadContainerAsync(container, cancellationToken).ConfigureAwait(false);
         if (current is null || !string.Equals(current.Id, container.Id, StringComparison.Ordinal))
             return new(ContainerCopyText.ContainerGone(strings, container));
+        if (IsBlockedWhileStopped(current, request.Capabilities))
+            return new(ContainerCopyText.StoppedContainerBlocked(strings, container));
 
         var limits = new ContainerCopyLimits { MaxBytes = request.LimitBytes };
         var download = new ContainerDownloadRequest(
@@ -120,6 +129,8 @@ public sealed class ContainerCopyFlow(IUiStrings strings, IContainerFileCopier c
         var current = await host.ReadContainerAsync(container, cancellationToken).ConfigureAwait(false);
         if (current is null || !string.Equals(current.Id, container.Id, StringComparison.Ordinal))
             return new(ContainerCopyText.ContainerGone(strings, container));
+        if (IsBlockedWhileStopped(current, request.Capabilities))
+            return new(ContainerCopyText.StoppedContainerBlocked(strings, container));
 
         var upload = new ContainerUploadRequest(request.Session, container.Id, folder, request.Plan, request.Capabilities);
         ContainerUploadResult? result = null;

@@ -127,6 +127,23 @@ public sealed class ContainerCopyCommandBuilderTests
         Assert.Equal(RuntimeRoute.Cli, RuntimeCapabilities.Evaluate(capabilities, RuntimeOperation.ContainerCopy).Route);
     }
 
+    // WSLc 3.0.3 doesn't mount the volumes of a container that isn't running for UploadArchive and DownloadArchive; 3.0.4 does.
+    [Theory]
+    [InlineData("3.0.3", false)]
+    [InlineData("3.0.2", false)]
+    [InlineData("3.0.4", true)]
+    [InlineData("3.0.5", true)]
+    [InlineData("3.0.10", true)]
+    [InlineData("3.1.0", true)]
+    [InlineData("4.0.0", true)]
+    [InlineData(null, false)]
+    [InlineData("", false)]
+    [InlineData("three", false)]
+    public void ACopyWithAContainerThatIsNotRunningNeedsWslc304OrLater(string? clientVersion, bool expected)
+    {
+        Assert.Equal(expected, ContainerCopyCommandBuilder.CanCopyWhileStopped(capabilities with { ClientVersion = clientVersion }));
+    }
+
     [Theory]
     [InlineData("/home/user/report.txt", "report.txt")]
     [InlineData("/data/a:b", "a:b")]

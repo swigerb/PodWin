@@ -3014,6 +3014,7 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>ファイルのコピーは、PodWin が作成したセッションが実行中の間だけ使用できます。</value></data>
   <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>このコンテナーは [エージェント サンドボックス] で管理されています。ここからはファイルをコピーできません。</value></data>
   <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>ファイルのコピーを利用できません: {0}</value></data>
+  <data name="ContainersActionUnavailableCopyStopped" xml:space="preserve"><value>実行されていないコンテナーとの間でファイルをコピーするには、WSLc 3.0.4 以降が必要です。先にコンテナーを起動してください。</value></data>
   <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>フォルダーを開く</value></data>
   <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>フォルダーを開く: コピーしたファイルをエクスプローラーで表示します</value></data>
   <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>フォルダーを開けませんでした</value></data>
@@ -3088,6 +3089,8 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>PodWin が作成したセッションが実行されていないか、現在ファイルをコピーできません。何もコピーされていません。</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>コンテナーが存在しません</value></data>
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} はセッションに存在しないため、何もコピーされませんでした。</value></data>
+  <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>先にコンテナーを起動してください</value></data>
+  <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} は実行されていません。このバージョンの WSLc では、実行されていないコンテナーのボリュームにアクセスできないため、コピーでファイルが漏れたり、誤った場所に置かれたりする可能性があります。コンテナーを起動するか、WSLc を 3.0.4 以降に更新してください。何もコピーされていません。</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin は一時ファイルを削除しました。</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>コンテナーからコピーしました</value></data>

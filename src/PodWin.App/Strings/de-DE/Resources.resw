@@ -2979,6 +2979,7 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainersActionUnavailableCopyOwner" xml:space="preserve"><value>Das Kopieren von Dateien funktioniert nur in der Sitzung, die PodWin erstellt hat, und nur solange sie ausgeführt wird.</value></data>
   <data name="ContainersActionUnavailableCopyManaged" xml:space="preserve"><value>Verwaltet in Agent Sandboxes. Dateien können von hier aus nicht kopiert werden.</value></data>
   <data name="ContainersActionUnavailableCopyCapability" xml:space="preserve"><value>Das Kopieren von Dateien ist nicht verfügbar: {0}</value></data>
+  <data name="ContainersActionUnavailableCopyStopped" xml:space="preserve"><value>Das Kopieren von Dateien aus einem oder in einen Container, der nicht ausgeführt wird, erfordert WSLc 3.0.4 oder höher. Starten Sie zuerst den Container.</value></data>
   <data name="ContainerCopyOpenFolder.Content" xml:space="preserve"><value>Ordner öffnen</value></data>
   <data name="ContainerCopyOpenFolder.AutomationProperties.Name" xml:space="preserve"><value>Ordner öffnen: kopierte Dateien im Explorer anzeigen</value></data>
   <data name="ContainerCopyOpenFolderFailedTitle" xml:space="preserve"><value>Der Ordner konnte nicht geöffnet werden</value></data>
@@ -3053,6 +3054,8 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyUnavailableDetail" xml:space="preserve"><value>Die von PodWin erstellte Sitzung wird nicht ausgeführt oder kann derzeit keine Dateien kopieren. Es wurde nichts kopiert.</value></data>
   <data name="ContainerCopyContainerGoneTitle" xml:space="preserve"><value>Der Container ist nicht mehr vorhanden</value></data>
   <data name="ContainerCopyContainerGoneDetail" xml:space="preserve"><value>{0} ist nicht mehr in der Sitzung vorhanden, daher wurde nichts kopiert.</value></data>
+  <data name="ContainerCopyStoppedTitle" xml:space="preserve"><value>Starten Sie zuerst den Container</value></data>
+  <data name="ContainerCopyStoppedDetail" xml:space="preserve"><value>{0} wird nicht ausgeführt. Diese Version von WSLc kann nicht auf die Volumes eines Containers zugreifen, der nicht ausgeführt wird. Beim Kopieren könnten daher Dateien fehlen oder an der falschen Stelle landen. Starten Sie den Container, oder aktualisieren Sie WSLc auf 3.0.4 oder höher. Es wurde nichts kopiert.</value></data>
   <data name="ContainerCopyCleanupDone" xml:space="preserve"><value>PodWin hat seine temporären Dateien entfernt.</value></data>
   <data name="ContainerCopyCleanupFailed" xml:space="preserve"><value>PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
   <data name="ContainerCopyFromDoneTitle" xml:space="preserve"><value>Aus dem Container kopiert</value></data>
