@@ -6261,7 +6261,7 @@ La réouverture peut démarrer sa VM et consommer du processeur, de la mémoire 
   <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
   <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Hôtes approuvés personnalisés</value></data>
   <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Rien n'est autorisé. C'est le réglage par défaut.</value></data>
-  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hôtes exacts pour npm, PyPI, NuGet, crates.io et Go.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hôtes exacts pour npm, PyPI, NuGet et crates.io.</value></data>
   <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} hôtes exacts pour GitHub et des sites de documentation.</value></data>
   <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hôtes que vous ajoutez un par un, ci-dessous.</value></data>
   <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Actuel</value></data>

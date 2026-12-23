@@ -38,11 +38,11 @@ public sealed class SandboxCardNetworkRowTests
         var registries = SandboxDestinationPresets.PackageRegistries.Hosts.Reverse().ToArray();
         var active = Status(SandboxNetworkState.Active, notAllowed: 2, notHttps: 1);
 
-        Assert.Equal("Network: Package Registries Only, 9 destinations" + dot + "3 connections refused",
+        Assert.Equal("Network: Package Registries Only, 7 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config(registries), active));
         Assert.Equal("Network: Custom Approved Hosts, 2 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org", "crates.io"), active));
-        Assert.Equal("Network: Custom Approved Hosts, 8 destinations" + dot + "3 connections refused",
+        Assert.Equal("Network: Custom Approved Hosts, 6 destinations" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config(registries[1..]), active));
         Assert.Equal("Network: Custom Approved Hosts, 1 destination" + dot + "3 connections refused",
             AgentSandboxItemViewModel.FormatNetwork(English, Config("pypi.org"), active));
@@ -94,7 +94,7 @@ public sealed class SandboxCardNetworkRowTests
         Assert.Contains("requested; enforcement not qualified", before.CaptionToolTip, StringComparison.Ordinal);
 
         Assert.True(after.HasNetworkRow);
-        Assert.Equal("Network: Package Registries Only, 9 destinations" + dot + "3 connections refused", after.NetworkText);
+        Assert.Equal("Network: Package Registries Only, 7 destinations" + dot + "3 connections refused", after.NetworkText);
         Assert.True(after.HasDestinations);
         Assert.Equal(SandboxDestinationPresets.PackageRegistries.Hosts.ToArray(), after.DestinationHosts.ToArray());
         Assert.DoesNotContain("Allowlist", after.Caption, StringComparison.Ordinal);

@@ -6227,7 +6227,7 @@ Das erneute Öffnen kann die VM starten und CPU, Arbeitsspeicher und Speicherpla
   <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
   <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Benutzerdefinierte zugelassene Hosts</value></data>
   <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Nichts ist zugelassen. Das ist die Standardeinstellung.</value></data>
-  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} genaue Hosts für npm, PyPI, NuGet, crates.io und Go.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} genaue Hosts für npm, PyPI, NuGet und crates.io.</value></data>
   <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} genaue Hosts für GitHub und Dokumentationsseiten.</value></data>
   <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts, die Sie unten einzeln hinzufügen.</value></data>
   <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Aktuell</value></data>

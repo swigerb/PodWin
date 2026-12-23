@@ -8,13 +8,16 @@ public sealed class SandboxDestinationPresetsTests
 {
     // The hosts of every version that has existed. A new version adds a row and a row is never edited, so a person who
     // allowed version 1 can always be told what changed. Changing a list without raising its version fails here.
+    // One exception, once: version 1 of Package Registries Only never shipped (the switch has always been off), and its two
+    // Go hosts were taken out before any release, so its row was edited in that commit. From the first release on, a row
+    // is never edited.
     private static readonly Dictionary<(string Name, int Version), string[]> history = new()
     {
         [(SandboxDestinationPresets.DenyAllName, 1)] = [],
         [(SandboxDestinationPresets.PackageRegistriesName, 1)] =
         [
             "registry.npmjs.org", "pypi.org", "files.pythonhosted.org", "api.nuget.org", "crates.io",
-            "index.crates.io", "static.crates.io", "proxy.golang.org", "sum.golang.org"
+            "index.crates.io", "static.crates.io"
         ],
         [(SandboxDestinationPresets.GitHubDocsName, 1)] =
         [
@@ -68,6 +71,19 @@ public sealed class SandboxDestinationPresetsTests
         Assert.Same(SandboxDestinationPresets.DenyAll, SandboxDestinationPresets.Listed[0]);
         Assert.Empty(SandboxDestinationPresets.DenyAll.Hosts);
         Assert.Empty(SandboxDestinationPresets.DenyAll.Policy.AllowedHosts);
+    }
+
+    // The Go mirror fetches an unknown module from the origin that its path names, so a program could make it send an HTTPS
+    // GET with a chosen host and path to any public server. Exact-host rules cannot close that channel, so a person who
+    // wants Go adds the two hosts one by one.
+    [Fact]
+    public void PackageRegistriesOnlyHasSevenHostsAndNoGoMirror()
+    {
+        var preset = SandboxDestinationPresets.PackageRegistries;
+
+        Assert.Equal(7, preset.Hosts.Length);
+        Assert.DoesNotContain(preset.Hosts, host => host.EndsWith("golang.org", StringComparison.Ordinal));
+        Assert.Equal(1, preset.Version);
     }
 
     [Fact]

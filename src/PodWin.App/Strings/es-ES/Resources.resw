@@ -6261,7 +6261,7 @@ Al volver a abrirla, puede iniciarse su máquina virtual y consumir CPU, memoria
   <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
   <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Hosts aprobados personalizados</value></data>
   <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>No se permite nada. Es el valor predeterminado.</value></data>
-  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hosts exactos para npm, PyPI, NuGet, crates.io y Go.</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} hosts exactos para npm, PyPI, NuGet y crates.io.</value></data>
   <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} hosts exactos para GitHub y sitios de documentación.</value></data>
   <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts que usted agrega uno por uno, más abajo.</value></data>
   <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Actual</value></data>

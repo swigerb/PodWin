@@ -6260,7 +6260,7 @@ ID: {1}
   <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
   <data name="SandboxPresetNameCustom" xml:space="preserve"><value>ユーザー指定の承認済みホスト</value></data>
   <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>何も許可しません。これが既定の設定です。</value></data>
-  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>npm、PyPI、NuGet、crates.io、Go 用の正確なホスト {0} 個。</value></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>npm、PyPI、NuGet、crates.io 用の正確なホスト {0} 個。</value></data>
   <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>GitHub とドキュメント サイト用の正確なホスト {0} 個。</value></data>
   <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>下で 1 つずつ追加するホスト。</value></data>
   <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>現在の設定</value></data>

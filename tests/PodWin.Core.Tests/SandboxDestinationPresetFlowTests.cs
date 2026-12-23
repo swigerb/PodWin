@@ -52,7 +52,7 @@ public sealed class SandboxDestinationPresetFlowTests
 
         var content = Assert.Single(flow.Confirmation.Calls);
         var strings = LocalizationTests.English;
-        Assert.Equal("Destinations to allow (9)", content.HostList!.Heading);
+        Assert.Equal("Destinations to allow (7)", content.HostList!.Heading);
         Assert.All(content.HostList.Hosts, host => Assert.Equal(ConsentHostMark.None, host.Mark));
         Assert.Equal(
             [strings.GetString("SandboxPresetFieldPreset"), strings.GetString("SandboxPresetFieldReplaces"),
@@ -163,13 +163,13 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.False(custom.HasAction);
         Assert.False(custom.HasState);
         Assert.Equal("Custom Approved Hosts", custom.Name);
-        Assert.Contains("9 exact hosts", current.Description, StringComparison.Ordinal);
+        Assert.Equal("7 exact hosts for npm, PyPI, NuGet, and crates.io.", current.Description);
     }
 
     [Fact]
     public async Task AnUpdatedListKeepsTheSavedHostsInForceAndAsksBeforeTheNewOnesAreUsed()
     {
-        var old = Registries.Hosts.Where(host => host != "sum.golang.org").Append("old.example.com").ToArray();
+        var old = Registries.Hosts.Where(host => host != "static.crates.io").Append("old.example.com").ToArray();
         var flow = await Flow.Create(old, RegistriesChoice);
 
         Assert.True(flow.Vm.HasPresetUpdate);
@@ -190,17 +190,17 @@ public sealed class SandboxDestinationPresetFlowTests
         Assert.Equal("Allow the new Package Registries Only list?", shown.Title);
         Assert.Equal("Allow the new list", shown.PrimaryButton);
         Assert.Equal(
-            ["sum.golang.org"],
+            ["static.crates.io"],
             shown.HostList!.Hosts.Where(host => host.Mark == ConsentHostMark.New).Select(host => host.Host));
         // The mark is part of the accessible name, because the mark's own text is not read a second time.
         Assert.Equal(
-            "sum.golang.org, New in this list",
+            "static.crates.io, New in this list",
             Assert.Single(shown.HostList.Hosts, host => host.Mark == ConsentHostMark.New).AccessibleName);
         Assert.All(shown.HostList.Hosts.Where(host => host.Mark == ConsentHostMark.None),
             host => Assert.Equal("", host.AccessibleName));
         Assert.Equal(Registries.Hosts.ToArray(), shown.HostList.Hosts.Select(host => host.Host).ToArray());
         Assert.Contains(shown.Fields, field => field.Label == "No longer listed" && field.Value == "old.example.com");
-        Assert.Contains(shown.Fields, field => field.Label == "Saved list" && field.Value.StartsWith("Your saved destinations (9).", StringComparison.Ordinal));
+        Assert.Contains(shown.Fields, field => field.Label == "Saved list" && field.Value.StartsWith("Your saved destinations (7).", StringComparison.Ordinal));
 
         flow.Confirmation.Result = true;
         await flow.Vm.ReviewUpdateCommand.ExecuteAsync(null);

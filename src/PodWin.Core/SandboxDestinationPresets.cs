@@ -66,14 +66,17 @@ public static class SandboxDestinationPresets
 
     public static SandboxDestinationPreset DenyAll { get; } = new(DenyAllName, 1, []);
 
+    // Version 1 never shipped, because the switch has always been off, so removing hosts from it does not raise the version.
+    // The Go mirror (proxy.golang.org and sum.golang.org) is not in this list: it fetches an unknown module from the origin
+    // that the module path names, so a program could make it send an HTTPS GET with a chosen host and path to any public
+    // server, and exact-host rules cannot close that channel. A person who wants Go adds those hosts one by one.
     public static SandboxDestinationPreset PackageRegistries { get; } = new(
         PackageRegistriesName, 1,
         [
             "registry.npmjs.org",
             "pypi.org", "files.pythonhosted.org",
             "api.nuget.org",
-            "crates.io", "index.crates.io", "static.crates.io",
-            "proxy.golang.org", "sum.golang.org"
+            "crates.io", "index.crates.io", "static.crates.io"
         ]);
 
     public static SandboxDestinationPreset GitHubDocs { get; } = new(

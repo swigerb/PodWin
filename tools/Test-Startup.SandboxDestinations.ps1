@@ -204,7 +204,7 @@ function Assert-SandboxDestinationsJourney {
 # to the one in PodWin.Core.
 function Get-SandboxRegistryHosts {
     @('registry.npmjs.org', 'pypi.org', 'files.pythonhosted.org', 'api.nuget.org', 'crates.io', 'index.crates.io',
-        'static.crates.io', 'proxy.golang.org', 'sum.golang.org')
+        'static.crates.io')
 }
 
 function Assert-ConsentHostNames([string] $Label, [string[]] $Names) {
@@ -316,8 +316,8 @@ function Assert-SandboxPresetsJourney {
     $title = Open-SandboxRegistriesConfirmation
     Invoke-Button 'PrimaryButton'
     $null = Wait-ForUi { -not (Visible-Name $title) } 'the accepted Package Registries Only confirmation to close'
-    Wait-SandboxDestinationCount 9
-    $trace = "$baseTrace,settings:destinations:9"
+    Wait-SandboxDestinationCount 7
+    $trace = "$baseTrace,settings:destinations:7"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the chosen preset'
     $state = Wait-ForUi { By-Id 'SettingsSandboxPresetState_PackageRegistries' } 'the chosen preset state'
     if ($state.Current.Name -cne $current) { throw "Package Registries Only read '$($state.Current.Name)' after it was chosen." }
@@ -325,13 +325,13 @@ function Assert-SandboxPresetsJourney {
     $expectedNames = @((Get-SandboxRegistryHosts) | ForEach-Object { (Get-ResourceValue 'SandboxDestinationName') -f $_ })
     $null = Wait-ForUi {
         $names = @(Get-SandboxDestinationEntryNames)
-        if ($names.Count -eq 9 -and -not (Compare-Object $names $expectedNames -CaseSensitive)) { $true }
-    } 'the nine hosts of the chosen preset in the destination list'
-    Assert-SandboxPresetsIdle 9 $trace 'choosing Package Registries Only'
+        if ($names.Count -eq 7 -and -not (Compare-Object $names $expectedNames -CaseSensitive)) { $true }
+    } 'the seven hosts of the chosen preset in the destination list'
+    Assert-SandboxPresetsIdle 7 $trace 'choosing Package Registries Only'
 
     Add-SandboxDestinationViaUi 'example.com'
-    Wait-SandboxDestinationCount 10
-    $trace = "$trace,settings:destinations:10"
+    Wait-SandboxDestinationCount 8
+    $trace = "$trace,settings:destinations:8"
     $null = Wait-ForUi { if ((@(Get-SandboxDestinationsTrace) -join ',') -ceq $trace) { $true } } 'the trace of the added host'
     $null = Wait-ForUi { By-Id 'SettingsSandboxPresetChoose_PackageRegistries' } 'the preset to be offered again after one host was added'
     $custom = Wait-ForUi { By-Id 'SettingsSandboxPresetState_Custom' } 'Custom Approved Hosts after one host was added'
@@ -345,7 +345,7 @@ function Assert-SandboxPresetsJourney {
     $denyAll = Wait-ForUi { By-Id 'SettingsSandboxPresetState_DenyAll' } 'the Deny All state'
     if ($denyAll.Current.Name -cne $current) { throw "Deny All read '$($denyAll.Current.Name)'." }
     Assert-SandboxPresetsIdle 0 $trace 'choosing Deny All'
-    Write-Host 'PASS: Package Registries Only showed its nine hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog; the trace records only the counts.'
+    Write-Host 'PASS: Package Registries Only showed its seven hosts and was saved only after the list was read to its end; Escape saved nothing; adding one host made the choice Custom; Deny All needed no dialog; the trace records only the counts.'
 }
 
 # The Agent Sandboxes page shows one network row per sandbox, with only words and counts, and opens the full list on request.
@@ -355,7 +355,7 @@ function Assert-SandboxCardNetworkRow {
     $second = '12345678000000000000000000000002'
     $third = '9abcdef0000000000000000000000003'
     $separator = Get-ResourceValue 'AgentSandboxCaptionSeparator'
-    $registries = (Get-ResourceValue 'AgentSandboxNetworkHostsPlural') -f (Get-ResourceValue 'SandboxPresetNamePackageRegistries'), 9
+    $registries = (Get-ResourceValue 'AgentSandboxNetworkHostsPlural') -f (Get-ResourceValue 'SandboxPresetNamePackageRegistries'), 7
     $custom = (Get-ResourceValue 'AgentSandboxNetworkHostsPlural') -f (Get-ResourceValue 'SandboxPresetNameCustom'), 2
     $expectedFirst = $registries + $separator + ((Get-ResourceValue 'AgentSandboxNetworkRefusedPlural') -f 3)
     $expectedSecond = ((Get-ResourceValue 'AgentSandboxNetworkStopped') -f $custom) + $separator +

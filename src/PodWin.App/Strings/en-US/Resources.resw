@@ -2488,7 +2488,7 @@ Reopening can start its VM and consume CPU, memory, and disk space on this PC. T
   <data name="SandboxPresetNameGitHubDocs" xml:space="preserve"><value>GitHub + Docs</value></data>
   <data name="SandboxPresetNameCustom" xml:space="preserve"><value>Custom Approved Hosts</value></data>
   <data name="SandboxPresetDescriptionDenyAll" xml:space="preserve"><value>Nothing is allowed. This is the default.</value></data>
-  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} exact hosts for npm, PyPI, NuGet, crates.io, and Go.</value><comment>{0} is the number of hosts in the preset.</comment></data>
+  <data name="SandboxPresetDescriptionPackageRegistries" xml:space="preserve"><value>{0} exact hosts for npm, PyPI, NuGet, and crates.io.</value><comment>{0} is the number of hosts in the preset.</comment></data>
   <data name="SandboxPresetDescriptionGitHubDocs" xml:space="preserve"><value>{0} exact hosts for GitHub and documentation sites.</value><comment>{0} is the number of hosts in the preset.</comment></data>
   <data name="SandboxPresetDescriptionCustom" xml:space="preserve"><value>Hosts that you add one by one, below.</value></data>
   <data name="SandboxPresetStateCurrent" xml:space="preserve"><value>Current</value></data>
