@@ -65,9 +65,10 @@ function Get-ContainerListFit {
 }
 
 # The container list after the selection area has closed. It is never lower than before, and it uses the room that the area
-# leaves: it is taller, or wider where the area was beside it, or it had no room to use. It had none when it showed all its
-# rows and was no higher than they are. That is how the page leaves it at 200% text in the smallest window: one row (92 DIP)
-# in the least room that the page gives, and nothing to grow into. A list that had room beyond its rows must grow.
+# leaves: it is taller, or wider where the area was beside it, or, at larger text only, it had no room to use. It had none
+# when it showed all its rows and was no higher than they are. That is how the page leaves it at 200% text in the smallest
+# window: one row (92 DIP) in the least room that the page gives, and nothing to grow into. At 100% text the list must grow,
+# also when it was no higher than its rows, and so must a list that had room beyond its rows at any text size.
 function Test-ContainerListUsesTheClosedArea($Before, $After, [bool] $AreaWasBeside) {
     $tolerance = 1.0
     if ($AreaWasBeside) {
@@ -76,7 +77,8 @@ function Test-ContainerListUsesTheClosedArea($Before, $After, [bool] $AreaWasBes
     }
     $smaller = $After.Bounds.Height -lt $Before.Bounds.Height - $tolerance
     $grew = $After.Bounds.Height -gt $Before.Bounds.Height + $tolerance
-    $hadNoRoom = $Before.ShowsAllRows -and $After.ShowsAllRows -and $Before.Bounds.Height -le $Before.RowsHeight + $tolerance
+    $hadNoRoom = (Get-NativeScale).Text -gt 1 -and $Before.ShowsAllRows -and $After.ShowsAllRows -and
+        $Before.Bounds.Height -le $Before.RowsHeight + $tolerance
     [pscustomobject]@{
         Passed = (-not $smaller) -and ($grew -or $hadNoRoom); Grew = $grew; Smaller = $smaller; HadNoRoom = $hadNoRoom
     }

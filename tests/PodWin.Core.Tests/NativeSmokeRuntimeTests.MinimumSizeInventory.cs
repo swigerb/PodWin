@@ -1262,6 +1262,9 @@ public sealed partial class NativeSmokeRuntimeTests
             $script:polls = 0
             $script:vanishOnce = $true
             $TimeoutSeconds = 5
+            # A row that is there: UI Automation answers a request for its properties.
+            $row = [pscustomobject]@{}
+            $row | Add-Member -MemberType ScriptMethod -Name GetCurrentPropertyValue -Value { param($Property) 'row' }
             function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
                 for ($attempt = 0; $attempt -lt 10; $attempt++) {
                     $result = & $Condition
@@ -1291,7 +1294,7 @@ public sealed partial class NativeSmokeRuntimeTests
                 }
                 if ($script:polls -le 3) { "label:$Name" }
             }
-            Close-StackedRow 'row' 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
+            Close-StackedRow $row 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'
             Write-Output ($script:log -join '|')
             Write-Output "polls=$($script:polls)"
             """);

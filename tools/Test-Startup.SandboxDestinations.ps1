@@ -55,15 +55,19 @@ function Add-SandboxDestinationViaUi([string] $Entry) {
     Invoke-Button 'PrimaryButton'
 }
 
-# The destination that a person has just confirmed is the last row of the list. At 200% text the list lies below the visible
-# part of Settings, and the page does not scroll to the new row, so a person scrolls to it. This check does the same, with the
-# primitive that the other journeys use, and only then asks for the row: it is there exactly once, and its name and its Remove
-# button are whole inside the visible part of the window. A name that is cut off is smaller than one line of its caption text
-# (12 DIP, at the text scale), also where UI Automation reports the part that is left.
+# The destination that a person has just confirmed is the last row of the list. At 100% text a person sees the new row at
+# once, so this check does not scroll to it, and a row below the visible part fails. At larger text the list lies below the
+# visible part of Settings and the page does not scroll to the new row yet, which is a fault of the app that #344 fixes. Until
+# then a person scrolls to it. This check does the same, with the primitive that the other journeys use, and leaves the focus
+# where it is: it does not move to the Remove button of the row. Then it asks for the row: it is there exactly once, and
+# its name and its Remove button are whole inside the visible part of the window. A name that is cut off is smaller than one
+# line of its caption text (12 DIP, at the text scale), also where UI Automation reports the part that is left.
 function Assert-SandboxDestinationShown([string] $Entry, [string] $RemoveId) {
     $null = Wait-ForUi { By-Id $RemoveId } 'the confirmed sandbox destination row'
-    $null = Wait-InViewport { By-Id $RemoveId } "the confirmed sandbox destination '$Entry' scrolled into view"
     $scale = Get-NativeScale
+    if ($scale.Text -gt 1) {
+        $null = Wait-InViewport { By-Id $RemoveId } "the confirmed sandbox destination '$Entry' scrolled into view" -PreserveFocus
+    }
     $oneLine = 12 * [Math]::Max(1.0, [double] $scale.Text) * [double] $scale.Rasterization
     $seen = @{ Detail = 'the row was not read' }
     $shown = Wait-ForUiOptional {

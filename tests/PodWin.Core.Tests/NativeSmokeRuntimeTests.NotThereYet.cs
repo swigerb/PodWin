@@ -146,4 +146,97 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.True(run.ExitCode == 0,
             $"The old check of a result does not wait for a bar that is replaced: {run.Output}\n{run.Error}");
     }
+
+    // The wait of Close-StackedRow ends when the labels of a row are gone from the tree. The finder answers nothing for a row that
+    // the page has replaced, as it does for a root that is not there yet, so that wait passed on a row that was no longer there.
+    // The row itself is asked first, with a call: Windows PowerShell gives nothing for a property that fails, so the
+    // Current.AutomationId of a row that is not available is $null and no error. A row that is not available is not drawn closed,
+    // and the wait asks again.
+    [Fact]
+    public async Task AStackedRowThatIsNotAvailableIsNotDrawnClosedAndTheWaitAsksAgain()
+    {
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Close-StackedRow", "Find-DescendantByExactName", "Test-UiElementUnavailable"],
+            """
+            function Assert-True([bool] $Condition, [string] $Message) { if (-not $Condition) { throw $Message } }
+
+            # UI Automation throws when a row that the page has replaced is asked for something. Windows PowerShell gives nothing for
+            # a property that throws, so $row.Current.AutomationId of such a row is $null and no exception, and only a call fails.
+            # The row is a type whose Current has a property that throws and whose calls throw, as the real element does. At each
+            # look of a wait it is in the state that its Plan lists for that look, and in the last listed state for every look
+            # after it: Stale (the page has replaced it, so UI Automation says that it is not available), Open (its labels are in
+            # the tree), Closed (they are gone) or Broken (a fault that is not about availability).
+            Add-Type -TypeDefinition @'
+            public sealed class FakeStackedRow
+            {
+                public string[] Plan = new string[0];
+                public int Look;
+                public System.Exception NotAvailable;
+                public sealed class Information
+                {
+                    private readonly FakeStackedRow row;
+                    public Information(FakeStackedRow row) { this.row = row; }
+                    public string AutomationId { get { row.State(); return "row"; } }
+                }
+                public sealed class Found { public string Name; }
+                private string State()
+                {
+                    string state = Plan[System.Math.Min(Look, Plan.Length - 1)];
+                    if (state == "Stale") { throw NotAvailable; }
+                    if (state == "Broken") { throw new System.InvalidOperationException("the tree is broken"); }
+                    return state;
+                }
+                public Information Current { get { return new Information(this); } }
+                public object GetCurrentPropertyValue(object property) { State(); return "row"; }
+                public Found FindFirst(object scope, object condition)
+                {
+                    if (State() != "Open") { return null; }
+                    return new Found { Name = (string) condition.GetType().GetProperty("Value").GetValue(condition, null) };
+                }
+            }
+            '@
+            $row = [FakeStackedRow]::new()
+            $row.NotAvailable = [System.Windows.Automation.ElementNotAvailableException]::new()
+            $script:endedAt = -1
+            function Find-DescendantByIdPrefix($Root, [string] $Prefix, [switch] $IncludeOffscreen) { 'more' }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) { & $Find }
+            function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [string] $Label) { }
+            # Six looks at the most, so that a wait that never ends is a timeout and not a hang.
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($look = 0; $look -lt 6; $look++) {
+                    $row.Look = $look
+                    $result = & $Condition
+                    if ($result) { $script:endedAt = $look; return $result }
+                }
+                throw "Timed out waiting for $Description."
+            }
+            function Try-Close([string[]] $Plan) {
+                $row.Plan = $Plan
+                $script:endedAt = -1
+                try { Close-StackedRow $row 'VolumesRowMore_' @('Driver', 'Scope') 'Volumes'; 'closed' } catch { $_.Exception.Message }
+            }
+            $timedOut = 'Timed out waiting for Volumes stacked row to be drawn closed again.'
+
+            # The labels are in the tree for two looks and then they are gone: the row is drawn closed at the third look. Labels that
+            # stay are not closed.
+            Assert-True ((Try-Close @('Open', 'Open', 'Closed')) -ceq 'closed') 'A row whose labels are gone must be drawn closed.'
+            Assert-True ($script:endedAt -eq 2) "The wait must end at the look that finds the labels gone, and it ended at $($script:endedAt)."
+            Assert-True ((Try-Close @('Open')) -ceq $timedOut) 'A row whose labels stay must not be drawn closed.'
+
+            # The page replaces the row. While UI Automation says that it is not available it has no labels to find, which is not
+            # the same as having none: the wait asks again, and it ends when the row is there and its labels are gone.
+            Assert-True ((Try-Close @('Stale', 'Stale', 'Open', 'Closed')) -ceq 'closed') 'A row that is back and drawn closed must pass.'
+            Assert-True ($script:endedAt -eq 3) "A row that is not available is not drawn closed: the wait ended at look $($script:endedAt), not at 3."
+            # A row that never comes back is not drawn closed, and the wait says what it waited for.
+            $gone = Try-Close @('Stale')
+            Assert-True ($gone -ceq $timedOut) "A row that is not available must time out in its own words, got: $gone"
+
+            # Any other failure is a fault of the harness or of the page, and stays one.
+            $broken = Try-Close @('Broken')
+            Assert-True ($broken -like '*the tree is broken*') "Any other failure must be thrown, got: $broken"
+            """);
+
+        Assert.True(run.ExitCode == 0,
+            $"A stacked row that is not available counts as drawn closed: {run.Output}\n{run.Error}");
+    }
 }

@@ -534,14 +534,20 @@ function Set-StackedRowExpanded($Row, [string] $MorePrefix, [bool] $Expanded, [s
 # Closes an open stacked row the way a person does, with its own button, and waits until it is drawn closed again. In a
 # small window an open row can be taller than its list, and the last field that was scrolled to leaves the button for the
 # other fields out of view, so the button is brought back into view first. The row reports closed before it is laid out and
-# drawn closed, so its labels have to be gone from the tree. UI Automation reports only the visible part of an element, so
-# no height is compared.
+# drawn closed, so its labels have to be gone from the tree. A row that the page has replaced has no labels either, because
+# the finder answers nothing for a row that is not available, so the row itself is asked first, and a row that is not
+# available is not drawn closed. The question is a call: Windows PowerShell gives nothing for a property that fails, so
+# $Row.Current.AutomationId of a row that is not available is $null and no error. UI Automation reports only the visible
+# part of an element, so no height is compared.
 function Close-StackedRow($Row, [string] $MorePrefix, [string[]] $Labels, [string] $Label) {
     $null = Wait-InViewport { Find-DescendantByIdPrefix $Row $MorePrefix -IncludeOffscreen } `
         "$Label button for the row's other fields" -PreserveFocus
     Set-StackedRowExpanded $Row $MorePrefix $false $Label
     $null = Wait-ForUi {
-        try { @($Labels | Where-Object { Find-DescendantByExactName $Row $_ }).Count -eq 0 }
+        try {
+            $null = $Row.GetCurrentPropertyValue([System.Windows.Automation.AutomationElement]::AutomationIdProperty)
+            @($Labels | Where-Object { Find-DescendantByExactName $Row $_ }).Count -eq 0
+        }
         catch {
             if (-not (Test-UiElementUnavailable $_.Exception)) { throw }
             $false
