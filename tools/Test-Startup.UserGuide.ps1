@@ -31,10 +31,30 @@ function Close-AboutUserGuide {
     }
 }
 
-# The first line of a section's body, read from the guide that the app shows. Reading it keeps the check from going
-# stale when a sentence is reworded, and a plain first line is what the guide window shows word for word.
-function Get-UserGuideSectionStart(
-    [string] $Title, [string] $Guide = (Join-Path $PSScriptRoot '..\docs\user-guide.rst')) {
+# The guide that the app under test shows. The payload ships it at <exe folder>\docs\user-guide.rst and has no docs
+# folder beside tools\, so the harness reads that file, in the VM and on the hosted runner alike.
+function Get-ShippedUserGuidePath { Join-Path (Split-Path -Parent $path) 'docs\user-guide.rst' }
+
+# What the guide window shows for one line of the guide. A link shows only its label, and the window adds an icon-font
+# glyph after it that the reader sees as an icon (see Remove-UserGuideLinkGlyphs). Any other markup would need the
+# renderer's rules, so it is refused instead of being compared as written.
+function Get-UserGuideShownText([string] $Line) {
+    $shown = [regex]::Replace($Line, '`(?<label>[^`<]+?)\s*<[^`>]+>`__?',
+        [Text.RegularExpressions.MatchEvaluator] { param($match) $match.Groups['label'].Value.Trim() })
+    if ($shown -match '[*`\\]') {
+        throw "The line '$Line' uses markup that the guide window draws differently, so it can't be expected to show as written."
+    }
+    $shown
+}
+
+# The window draws the external-link icon from an icon font right after a link's label. UI Automation can report that
+# icon as one private-use character, so it is taken out before the text is compared with what the guide says.
+function Remove-UserGuideLinkGlyphs([string] $Text) { [regex]::Replace($Text, ' ?[\uE000-\uF8FF]', '') }
+
+# The first line of a section's body, as the guide window shows it. It is read from the guide that the app ships, so the
+# check can't go stale when a sentence is reworded and another section can't pass it.
+function Get-UserGuideSectionStart([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    if (-not (Test-Path -LiteralPath $Guide -PathType Leaf)) { throw "The payload has no user guide at $Guide." }
     $lines = [IO.File]::ReadAllLines($Guide)
     $heading = [Array]::FindIndex($lines, [Predicate[string]] { param($line) $line -ceq $Title })
     if ($heading -lt 0 -or $heading + 1 -ge $lines.Length -or $lines[$heading + 1] -notmatch '^[-=~^]{3,}$') {
@@ -44,10 +64,8 @@ function Get-UserGuideSectionStart(
     for ($index = $heading + 2; $index -lt $lines.Length -and -not $first; $index++) {
         if ($lines[$index].Trim().Length -gt 0) { $first = $lines[$index].Trim() }
     }
-    if (-not $first -or $first -match '[*`\\]') {
-        throw "The first line of the '$Title' section is missing or uses markup, so the window can't be expected to show it as written."
-    }
-    $first
+    if (-not $first) { throw "The '$Title' section of the user guide has no text." }
+    Get-UserGuideShownText $first
 }
 
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {

@@ -308,7 +308,7 @@ function Assert-DialogGeometryJourney {
                 try {
                     $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
                     $guideBody = By-Id 'UserGuideText'
-                    $text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }
+                    $text = if ($guideBody) { Remove-UserGuideLinkGlyphs ((Read-ElementText $guideBody) -join '') } else { '' }
                     if ($focused -and (Test-PodWinOwnedElement $focused) -and
                         $focused.Current.ClassName -eq 'ListViewItem' -and
                         $focused.Current.Name -eq 'Getting started' -and

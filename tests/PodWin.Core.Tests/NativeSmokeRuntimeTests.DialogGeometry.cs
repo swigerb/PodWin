@@ -386,7 +386,8 @@ public sealed partial class NativeSmokeRuntimeTests
 
         var geometry = FunctionBody(source, "function Assert-DialogGeometryJourney {");
         Assert.Contains("$guideBody = By-Id 'UserGuideText'", geometry, StringComparison.Ordinal);
-        Assert.Contains("$text = if ($guideBody) { (Read-ElementText $guideBody) -join '' } else { '' }",
+        Assert.Contains(
+            "$text = if ($guideBody) { Remove-UserGuideLinkGlyphs ((Read-ElementText $guideBody) -join '') } else { '' }",
             geometry, StringComparison.Ordinal);
         // The body must start with the section's own first line, read from the guide that ships with the app. Rewording
         // the guide can't break the check, and another section can't pass it.
@@ -423,33 +424,101 @@ public sealed partial class NativeSmokeRuntimeTests
     }
 
     [Fact]
-    public async Task TheGuideSectionStartIsTheLineThatFollowsItsHeadingAndRefusesMarkup()
+    public async Task TheGuideSectionStartIsReadFromTheShippedGuideAndShowsALinkAsItsLabel()
     {
         var guide = RepoFile("docs", "user-guide.rst");
-        var markup = Path.Combine(AppContext.BaseDirectory, $"guide-markup-{Guid.NewGuid():N}.rst");
-        File.WriteAllText(markup, "Title\n=====\n\nIntro\n\nSection\n-------\n\n* **Bold** item\n");
+        var root = Path.Combine(AppContext.BaseDirectory, $"payload-{Guid.NewGuid():N}");
+        var emptyRoot = Path.Combine(AppContext.BaseDirectory, $"payload-empty-{Guid.NewGuid():N}");
+        var fixture = Path.Combine(root, "fixture.rst");
+        Directory.CreateDirectory(Path.Combine(root, "docs"));
+        Directory.CreateDirectory(emptyRoot);
+        File.Copy(guide, Path.Combine(root, "docs", "user-guide.rst"));
+        const string fixtureText =
+            "Title\n=====\n\nIntro\n\n" +
+            "Link\n----\n\nRead `the guide <https://learn.microsoft.com/windows/wsl/wsl-container>`_ first.\n\n" +
+            "Unknown\n-------\n\nOpen `a page <https://example.test/page>`__ now.\n\n" +
+            "Strong\n------\n\n* **Bold** item\n\n" +
+            "Literal\n-------\n\nRun ``wslc`` first.\n";
+        File.WriteAllText(fixture, fixtureText);
+        var realTitles = UserGuideDocument.Parse(File.ReadAllText(guide), "PodWin user guide", "Warning")
+            .Select(section => $"'{section.Title.Replace("'", "''")}'");
         try
         {
+            // The payload has no docs folder beside tools\, so the guide comes from the folder of the executable.
             var run = await RunExtractedHarnessFunctionsAsync(
-                ["Get-UserGuideSectionStart"],
+                [
+                    "Get-ShippedUserGuidePath", "Get-UserGuideShownText", "Get-UserGuideSectionStart",
+                    "Remove-UserGuideLinkGlyphs"
+                ],
                 $$"""
-                Write-Output (Get-UserGuideSectionStart 'Getting started' '{{guide}}')
-                foreach ($case in @(@('No such section', '{{guide}}'), @('Section', '{{markup}}'))) {
-                    try { $null = Get-UserGuideSectionStart $case[0] $case[1]; Write-Output "accepted $($case[0])" }
-                    catch { Write-Output "refused $($case[0])" }
+                function Show([string] $Label, [scriptblock] $Read) {
+                    try {
+                        $text = & $Read
+                        Write-Output ("ok`t$Label`t" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)))
+                    }
+                    catch { Write-Output "refused`t$Label`t$($_.Exception.Message)" }
                 }
+                $path = '{{Path.Combine(root, "PodWin.exe")}}'
+                foreach ($title in @({{string.Join(", ", realTitles)}})) {
+                    Show "real $title" { Get-UserGuideSectionStart $title }
+                }
+                foreach ($title in 'Link', 'Unknown', 'Strong', 'Literal', 'No such section') {
+                    Show "fixture $title" { Get-UserGuideSectionStart $title '{{fixture}}' }
+                }
+                $path = '{{Path.Combine(emptyRoot, "PodWin.exe")}}'
+                Show 'empty payload' { Get-UserGuideSectionStart 'Getting started' }
+                $icon = [string][char]0xE8A7
+                Write-Output ("glyph`t" +
+                    ((Remove-UserGuideLinkGlyphs "Install from the Microsoft Store $icon. The Store keeps it up to date.") -ceq
+                        'Install from the Microsoft Store. The Store keeps it up to date.') + "`t" +
+                    ((Remove-UserGuideLinkGlyphs "Open the guide$icon now.") -ceq 'Open the guide now.') + "`t" +
+                    ((Remove-UserGuideLinkGlyphs 'No icon here.') -ceq 'No icon here.'))
                 """);
 
             Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
-            var lines = run.Output.ReplaceLineEndings("\n").TrimEnd().Split('\n');
-            Assert.Equal(["refused No such section", "refused Section"], lines[1..]);
-            Assert.NotEmpty(lines[0]);
-            Assert.Contains($"Getting started\n---------------\n\n{lines[0]}\n",
-                File.ReadAllText(guide).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            var lines = run.Output.ReplaceLineEndings("\n").TrimEnd().Split('\n').Select(line => line.Split('\t')).ToArray();
+            string[]? Find(string kind, string label) =>
+                lines.SingleOrDefault(parts => parts[0] == kind && parts.Length > 1 && parts[1] == label);
+            string Text(string label)
+            {
+                var parts = Find("ok", label);
+                Assert.True(parts is not null, label);
+                return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts![2]));
+            }
+
+            // A link is its label, and the guide window draws that label for a link whose host the app doesn't open too.
+            Assert.Equal("Read the guide first.", Text("fixture Link"));
+            Assert.Equal("Open a page now.", Text("fixture Unknown"));
+            // Other markup would need the renderer's rules, so it is refused.
+            foreach (var refused in new[] { "Strong", "Literal", "No such section" })
+                Assert.NotNull(Find("refused", $"fixture {refused}"));
+            // An icon that the window draws after a link is not guide text.
+            Assert.Equal(["glyph", "True", "True", "True"], Assert.Single(lines, parts => parts[0] == "glyph"));
+            // A payload without the guide fails with a message, not with a missing folder.
+            var missing = Find("refused", "empty payload");
+            Assert.NotNull(missing);
+            Assert.Contains("The payload has no user guide at", missing[2], StringComparison.Ordinal);
+            Assert.DoesNotContain("DirectoryNotFound", missing[2], StringComparison.Ordinal);
+
+            // The text that the harness expects is what the renderer turns the section into, link labels included.
+            var accepted = 0;
+            foreach (var section in UserGuideDocument.Parse(File.ReadAllText(guide), "PodWin user guide", "Warning"))
+            {
+                if (Find("ok", $"real {section.Title}") is not { } parts)
+                    continue;
+                accepted++;
+                Assert.StartsWith(Text($"real {section.Title}"), section.Text, StringComparison.Ordinal);
+            }
+            Assert.NotNull(Find("ok", "real Getting started"));
+            Assert.True(accepted >= 3, $"Only {accepted} guide sections start with plain text.");
+            foreach (var section in UserGuideDocument.Parse(fixtureText, "Title", "Warning").Where(
+                         section => section.Title is "Link" or "Unknown"))
+                Assert.StartsWith(Text($"fixture {section.Title}"), section.Text, StringComparison.Ordinal);
         }
         finally
         {
-            File.Delete(markup);
+            Directory.Delete(root, recursive: true);
+            Directory.Delete(emptyRoot, recursive: true);
         }
     }
 
