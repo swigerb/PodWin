@@ -167,17 +167,39 @@ Only exact discovery and scoped synthetic inventory arguments are accepted; no
 WSLc process, SDK owner, settings/diagnostic file, or update request is created.
 The smoke has its own process-specific instance key and skips Velopack startup
 hooks. The fake source is excluded from all other configurations, with no command
-line or environment opt-in. ``NativeSmoke`` with ``PodWinChannel=Store`` is rejected.
-Compiled payload gates reject fake types in Direct/Store production artifacts and
-production adapters or Velopack startup references in the smoke assembly.
-The Direct/smoke gate reads metadata type definitions and references without
-loading the app; it does not rely on raw string boundaries, which can miss shared
-metadata string-heap suffixes.
+line or environment opt-in.
+
+``NativeSmoke`` builds for either channel. The channel is chosen when the app is
+built and never at run time, so a production build cannot show another channel's
+screens.
+
+* The Store smoke build is the main one. ``-c NativeSmoke -p:PodWinChannel=Store``
+  compiles the real Store screens: the Microsoft Store footer label, the Store
+  updates card, and the Store **Start at sign-in** section. It is unpackaged and
+  test-only. It has no package identity, ``WindowsPackageType`` is ``None``, and
+  ``ValidatePodWinChannel`` fails a NativeSmoke build that would package or sign
+  anything. The Store startup task is an in-memory fake that starts Disabled and
+  records what the app asks of it. The build never calls ``Package.Current``,
+  ``StartupTask`` or ``ApplicationData``, takes its version from the assembly,
+  and does not reference Velopack.
+* The Direct smoke build, ``-c NativeSmoke`` without a channel, is legacy. Only
+  ``-UpdateRestart`` and ``-UpdateRestartFailure`` use it. They are legacy checks
+  of the Direct updater, which is not distributed, and they refuse a Store build.
+
+Compiled payload gates keep each build to its own channel. They reject fake
+types, the fake startup task and smoke launch arguments in the Direct and Store
+production assemblies, and production adapters, Windows package calls and
+Velopack startup references in either smoke assembly.
+``tools\Test-UiSmokePayloadGate.ps1`` runs them for both pairs of builds. The
+gates read metadata type definitions and references without loading the app; they
+do not rely on raw string boundaries, which can miss shared metadata string-heap
+suffixes.
 
 By default, the fake refuses every owned-session request. Inside ``NativeSmoke``
 only, ``--native-smoke-owned-session`` lets the shipped ``PodWin`` request (two
-CPUs, 2048 MB) create, check, and stop one in-memory owner, and
-``--native-smoke-owned-start-failure`` makes that start fail so the
+CPUs, 2048 MB) create, check, and stop one in-memory owner. New sessions are named
+``PodWin`` in both channels unless the person types another name, so one fake
+answers both. ``--native-smoke-owned-start-failure`` makes that start fail so the
 unknown-outcome recovery text appears. ``--native-smoke-late-termination``
 creates and checks that same owner but raises ``Terminated`` on a background
 thread only after the default 10-second termination confirmation timeout plus a
@@ -265,7 +287,9 @@ immediately before the operation settles, exercising close deferral and resume.
 Each retained-reusable close requires launch-handle integrity and exit with code
 zero within 10 seconds, and no release dialog is shown.
 
-``-UpdateRestart`` launches with ``--native-smoke-update-restart`` (NativeSmoke build only).
+``-UpdateRestart`` is a legacy check of the Direct updater, which is not
+distributed. It runs only against the Direct smoke build and refuses a Store build
+before launch. It launches with ``--native-smoke-update-restart`` (NativeSmoke build only).
 It accepts the synthetic Direct download and **Restart and apply** confirmations, then
 requires the production restart shutdown path to exit within the harness timeout with
 code zero, no crash dialog, and no remaining top-level windows. The fake update
@@ -274,7 +298,8 @@ Compiled payload preflight excludes ``VelopackUpdateBackend`` and the real
 network/runtime adapters, so this scenario performs zero real Velopack or network
 activity. It runs alone and rejects ``-Maximize``.
 
-``-UpdateRestartFailure`` launches with ``--native-smoke-update-restart-failure``
+``-UpdateRestartFailure`` is the same kind of legacy check: Direct smoke build only,
+refused for a Store build. It launches with ``--native-smoke-update-restart-failure``
 (NativeSmoke build only). In Dark mode it accepts the synthetic Direct download
 and **Restart and apply** confirmations, then verifies the restart-failed dialog's
 localized title, message, and Close button while PodWin remains running. The
@@ -309,14 +334,14 @@ dispatches a volume mutation.
 ``-AgentSandboxKill`` launches ``--native-smoke-agent-sandboxes-kill`` with two fixed fake cards. In Light it leaves the focused Kill Switch action uninvoked or cancels it and verifies that no dispatch occurs. In Dark it confirms exactly that row by keyboard, requires the row to disappear with the shipped stop-only status, and requires the exact ``agent:sandbox:stop:<id>`` trace. It then confirms the second row, whose synthetic stop fails; that card and its honest failure status must remain, and the trace must end in the exact ``agent:sandbox:stop-fail:<id>`` attempt with no Destroy dispatch. It runs alone and rejects ``-Maximize``.
 ``-AgentSandboxMcpEnable`` launches ``--native-smoke-agent-sandboxes-mcp-enable`` with the listener Disabled and no sandboxes. In Light the harness declines **Enable MCP for this launch** and requires no fake dispatch and the Disabled badge to remain. In Dark it confirms the same dialog, requires the synthetic client configuration on screen, and records exactly ``agent:mcp:enable``. It then disables the listener and requires the Disabled badge, no client configuration, and exactly ``agent:mcp:disable`` as the final dispatch. The fake listener has process-only state: a fresh launch starts Disabled even if an earlier in-memory settings snapshot was Enabled, so saved preferences and prior consent never start it. It runs alone and rejects ``-Maximize``.
 ``-AgentOperationConsent`` launches ``--native-smoke-agent-operation-consent`` and routes synthetic Create, Execute, and Destroy requests through the shipped presentation consent service. It verifies each operation, exact sandbox configuration summary, and the exact Execute argv, observes Cancel as the default focus, and cancels all three without recording an operation. It then confirms one Create and requires exactly one fake operation. The scenario creates no sandbox, listener, process, or network resource; the recorded count is exposed in the NativeSmoke status text. It runs alone and rejects ``-Maximize``.
-``-RetainedStorage`` launches ``--native-smoke-retained-sandbox-storage`` with five fixed retained-data cards at the app's minimum size. In Light and Dark it verifies C, A, B, D, E ordering; exact sizes, paths, actions, and focus order; D (**In use**) and E (**Can't verify**) offer no Remove action and E shows its link detail; and the section screenshots. It verifies that Enter cancels the A consent by default with no removal, then that Dark confirmation removes only A with the exact ``retained:acquire``/``retained:delete`` trace and a verified 3.00 GB result. It also verifies the registered refusal for C, B's honest partial result, and the exact fake dispatch with no additional calls. The dialog and page are captured as ``retained-storage-consent-<theme>.png`` and ``retained-storage-<theme>.png`` when an evidence directory is supplied. The scenario runs alone and rejects ``-Maximize``.
+``-RetainedStorage`` launches ``--native-smoke-retained-sandbox-storage`` with five fixed retained-data cards at the app's minimum size. In Light and Dark it verifies C, A, B, D, E ordering; exact sizes, paths, actions, and focus order; D (**In use**) and E (**Can't verify**) offer no Remove action and E shows its link detail; and the section screenshots. It verifies that Enter cancels the A consent by default with no removal, then that Dark confirmation removes only A with the exact ``retained:acquire``/``retained:delete`` trace and a verified 3.00 GB result. It also verifies the registered refusal for C, B's honest partial result, and the exact fake dispatch with no additional calls. The dialog and page are captured as ``retained-storage-consent-<theme>.png`` and ``retained-storage-<theme>.png`` when an evidence directory is supplied. The folder text follows the channel: ``%LOCALAPPDATA%\PodWin.Sandboxes.Direct\<id>`` in the Direct build and ``%USERPROFILE%\.podwin\PodWin.Sandboxes.Store\<id>`` in the Store build. The scenario runs alone and rejects ``-Maximize``.
 ``-CommandPalette`` drives the default fake runtime by keyboard only, with no launch argument. It sends ``SendInput`` only to the launched PodWin window after verifying it is foreground, and fails if Windows declines the foreground request. Ctrl+K opens the palette, and it checks the Pages group header and the Ctrl+1 shortcut name on the first result. Filtering "Volumes" narrows it to one result with its Ctrl+3 shortcut name, and Enter navigates to Volumes. Focusing the title-bar search button and pressing Space reopens the palette; Down moves keyboard focus to the Images result, and Esc restores focus to that button. It asserts zero runtime dispatch. It runs alone except with ``-PseudoLocale``. Narrator is not covered.
 ``-AccessKeyTips`` presses Alt only after the launched window is confirmed foreground. It enumerates the process's visible top-level Win32 windows with ``EnumWindows``, excludes tooltips and the main window, and requires each access-key popup for C, I, V, N, E, 8, and S to lie inside the main window. It checks every visible destination in Light and Dark at 1280 x 800 effective pixels, 900 x 640, and maximized, sends Esc to dismiss every set, then proves that those Alt+letter routes still select their destinations. It is also called after the right-to-left launch in ``-TitleBar``. It requires zero runtime dispatch, and high-contrast runs can combine it with ``-ExpectHighContrast``. It runs alone and rejects ``-Maximize``.
 ``-DialogGeometry`` sizes the window to the app minimum and, in Light and again in Dark (switched through Settings), opens every dialog the default fake runtime reaches without mutation consent: the command palette (Ctrl+K, foreground-gated Esc), the user guide three times per theme, the read-only connection consent, container details on the **Overview**, **Inspect**, and **Logs** tabs, image details on all five tabs, the pull-unavailable warning, and View logs. The connection consent requires the session flyout to be absent when its primary button first appears. In the Dark pass, once connected, it filters the palette for "smoke-web", requires the Containers group header, and captures ``command-palette-groups-Dark.png``. The guide gates selected-item initial focus for 500 ms, Tab to the text, Shift+Tab back, and Down to Getting started. Image details are exercised on all five tabs rather than skipped, and the image-pull check opens the unavailable warning, verifies its visible title and message, requires a disabled Pull button, cancels with focus restoration, and records no dispatch. By UI Automation bounding rectangles it asserts that each dialog lies inside the window client, that its text boxes, tab strip, lists and buttons are on screen and horizontally contained in the dialog content, and that the primary and close buttons are visible. Container and image headers and SelectorBars are checked at minimum size, after resizing to a 1280 x 1000 effective-pixel target scaled by the rasterization scale and clamped to the monitor work area, and after restoring the exact original bounds and position. If no larger size fits, the harness skips the cycle and writes a ``DialogResizeSkipped`` line instead of passing; the scroll check runs only when the dialog host has a vertical range, and either pinned region may move at most 1 px. It then closes each dialog and confirms focus returns to the opener. It also captures the launched window with ``PrintWindow(PW_RENDERFULLCONTENT)`` and requires the dialog background to have mean luminance of at least 0.80 in Light and at most 0.30 in Dark. Session create, terminate, network read, and exit consent are skipped because they need mutation consent or a PodWin-owned session. It asserts the expected reads at every step and no other runtime dispatch. It runs alone and rejects ``-Maximize``.
 ``-PseudoLocale`` launches with ``--native-smoke-pseudo-locale``, which sets ``ApplicationLanguages.PrimaryLanguageOverride`` to ``qps-ploc`` before any UI, only in the NativeSmoke build. NativeSmoke generates ``Strings\qps-ploc\Resources.resw`` from the canonical en-US file with ``tools\New-PseudoLocale.ps1`` (accented letters, about 40 percent longer, ``[...~~~]`` markers, format placeholders such as ``{0}`` kept, ``.AccessKey`` values untouched). The generated file is ignored by git and never enters the Direct or Store PRI. At the minimum window size it visits every destination and asserts that the navigation item and page title carry the markers, that key controls are on screen and inside the window, and that no runtime dispatch occurs beyond the expected reads. The flyout's session picker and every visible action button must fit inside the flyout even under pseudo text, and the wrapped page description must stay fully visible. It runs alone except with ``-AgentSandboxes``, ``-CommandPalette``, or ``-ContainerDetails`` and rejects ``-Maximize``.
 ``-OffscreenPlacement`` launches with ``--native-smoke-offscreen-placement``, which seeds the in-memory settings (NativeSmoke build only) with a saved window placement at (20000, 15000) on a nonexistent monitor. It simulates a monitor change without touching display settings, and asserts through Win32 (``GetWindowRect`` and ``GetMonitorInfo``, in physical pixels) that the window opens fully inside one monitor's work area at no less than the 900 x 640 effective minimum for its DPI. It runs alone and then requires the normal clean close.
 ``-TitleBar`` proves the custom title bar natively. With PodWin foreground it captures the title text region with ``PrintWindow`` and records its contrast, then activates a small harness-owned window (closed afterward), requires PodWin to lose the foreground, and requires the title contrast to drop (inactive dimming) and to return on reactivation. After a clean close it launches a second run with ``--native-smoke-rtl`` (NativeSmoke build only; sets the window content ``FlowDirection`` to ``RightToLeft``) and requires, through UI Automation, that the back button, pane toggle, icon and title mirror in order, the session button moves left of search, and neither overlaps the other or the system caption buttons. The RTL pass also runs the access-key-tip bounds check on every visible destination. Both runs require the normal clean close. It runs alone and rejects ``-Maximize``. The title bar alignment gate also runs in the ``-MinimumSize``, ``-PseudoLocale`` and ``-Maximize`` layouts and after each ``-TitleBar`` pass. At 100% text size, it requires the search pill to use its 240–360 DIP label state at 1140 DIP and wider and its 40 DIP icon-only state below 1140; the threshold scales with text size up to 2280 DIP. The search and session centers must be within 3 px of the bar center; the session trailing edge must remain 16 ± 2 DIP before the caption buttons; the native non-client report must place both controls in Passthrough while retaining a Caption region at least 48 DIP wide; and the session flyout right edge must stay at that same caption-relative offset inside the minimum window. The existing bar, caption, back, toggle, icon and title geometry gates still apply (a hidden back button is logged, not silently passed). The default run's theme loop also gates caption glyph contrast: it captures the Minimize caption button through ``PrintWindow`` into ``caption-<theme>.png`` and requires at least four stroke pixels at least 0.25 luminance away from the button background (darker in Light, lighter in Dark), sampled inside a 6 px inset so one window-edge pixel cannot pass. If PrintWindow yields no usable capture, the run fails and reports that native pixel evidence is unsupported on the host. ``-ExpectDisplayScale <s>`` works with every scenario except ``-CrashPreview`` (which ignores it) and, right after launch, fails before the scenario checks unless the native RasterizationScale is within 0.01 of ``<s>``. Owners record title bar evidence at 1.0, 1.25, 1.5, 1.75 and 2.0, for example ``tools\Test-Startup.ps1 -TitleBar -ExpectDisplayScale 1.5 -EvidenceDirectory <dir>``. ``-ExpectTextScale <s>`` (within 0.01) and ``-ExpectHighContrast`` likewise fail right after launch when the native TextScale differs or HighContrast is not True (a missing field fails); the harness never changes either setting, so set them in Windows Settings first. Every run prints a ``MEASURED: environment HighContrast=... TextScale=... RasterizationScale=...`` line, and under high contrast the dialog background luminance and caption glyph contrast checks print ``SKIPPED (high contrast)`` because system colors invalidate them.
-``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only), which uses fake update and startup services. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined, so the harness never applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It runs alone and rejects ``-Maximize``.
+``-ConsentPreview`` launches with ``--native-smoke-consent-preview`` (NativeSmoke build only) and checks the confirmations its channel really has. In the Store build there is one, "Start at sign-in" through the Windows startup task. The harness opens it in Light and Dark, checks its labels, values, geometry, tone, and focus, and always declines, so the in-memory startup task is never asked to enable. The Direct build uses fake update and startup services instead. It checks the update check, then opens the download, restart, and "Start at sign-in" confirmation dialogs in Light and Dark and checks their labels, values, and geometry. Only the download is confirmed, and only in the fake service. The restart and startup dialogs are always declined. Neither build applies an update, registers startup, touches the Windows Run key, runs Velopack, or uses the network. It runs alone and rejects ``-Maximize``.
 The packaged user guide's external-link gate uses an exact, case-insensitive allowlist:
 ``podwin.app``, ``apps.microsoft.com``, and ``learn.microsoft.com``. One trailing
 dot is normalized before comparison. Only HTTPS with no userinfo and the default
@@ -329,12 +354,30 @@ tests so a new host requires an explicit policy and test update.
 
 After restoring the app for ``win-x64``, use built-in Windows PowerShell UIA on an
 unlocked interactive Windows desktop. PowerShell 7 (``pwsh`` on PATH) is also
-required for the metadata-only preflight; no additional NuGet packages are needed::
+required for the metadata-only preflight; no additional NuGet packages are needed.
+The Store channel keeps its own restore assets under ``obj\Store``, so restore it
+too. Build both smoke builds and the two production builds the payload gate
+compares them with, then run the gate::
 
+    dotnet restore src\PodWin.App\PodWin.App.csproj -r win-x64
+    dotnet restore src\PodWin.App\PodWin.App.csproj -r win-x64 -p:PodWinChannel=Store
     dotnet publish src\PodWin.App\PodWin.App.csproj -c Release -r win-x64 --no-restore -o artifacts\qualification\quality-direct
-    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-x64 --no-restore -o artifacts\qualification\native-smoke
-    .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\qualification\native-smoke\PodWin.dll -ProductionAssembly artifacts\qualification\quality-direct\PodWin.dll
-    powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\qualification\native-smoke\PodWin.exe
+    dotnet build src\PodWin.App\PodWin.App.csproj -c Release -p:PodWinChannel=Store -r win-x64 -p:GenerateAppxPackageOnBuild=false --no-restore -o artifacts\qualification\quality-store
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -p:PodWinChannel=Store -r win-x64 --no-restore -o artifacts\qualification\native-smoke
+    dotnet publish src\PodWin.App\PodWin.App.csproj -c NativeSmoke -r win-x64 --no-restore -o artifacts\qualification\native-smoke-direct
+    .\tools\Test-UiSmokePayloadGate.ps1 -SmokeAssembly artifacts\qualification\native-smoke-direct\PodWin.dll -ProductionAssembly artifacts\qualification\quality-direct\PodWin.dll -StoreSmokeAssembly artifacts\qualification\native-smoke\PodWin.dll -StoreProductionAssembly artifacts\qualification\quality-store\PodWin.dll
+
+Run every scenario against the Store smoke build, except ``-UpdateRestart`` and
+``-UpdateRestartFailure``, which run against the Direct smoke build::
+
+    powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\qualification\native-smoke\PodWin.exe -ExpectChannel Store
+    powershell.exe -NoProfile -NonInteractive -STA -File .\tools\Test-Startup.ps1 -Executable .\artifacts\qualification\native-smoke-direct\PodWin.exe -UpdateRestart -ExpectChannel Direct
+
+The harness learns the channel from the compiled payload and confirms it from the
+running app's smoke status line. It then checks that the pane footer shows that
+channel's label and that Settings shows only that channel's update and
+start-at-sign-in controls. ``-ExpectChannel`` fails the run when the build is the
+other channel.
 
 The bounded check verifies native window survival, all seven page titles and
 visible content, navigation names/selection, actual light/dark theme changes,
@@ -462,16 +505,24 @@ the release gate; 1.6.0 ships en-US, de-DE, es-ES, fr-FR, and ja-JP. On x64,
 ``tools\Test-PriResourcesGate.ps1`` proves the check rejects changed, extra,
 removed, unapproved-locale, and corrupt input. This does not replace native
 ARM64 or clean-machine release acceptance.
-Manual runs separately publish ``NativeSmoke`` for x64 and ARM64 and run the
-fake-only native functional checks, including ``-Maximize``, ``-AltF4Close``,
+Manual runs publish two ``NativeSmoke`` builds for x64 and ARM64: the Store smoke
+build in ``artifacts\ci\native-smoke`` and the Direct smoke build in
+``artifacts\ci\native-smoke-direct``. The fake-only native functional checks run
+against the Store build, including ``-Maximize``, ``-AltF4Close``,
 ``-PrerequisiteRetry``, ``-UnknownArchitecture``,
 ``-RetainedReusableCancelRaceClose``, ``-RetainedReusableClose``,
-``-RetainedStorage``, ``-UpdateRestart``, ``-UpdateRestartFailure``, ``-AgentSandboxKill``,
-``-OwnedSession``, ``-OwnedStartFailure``, and ``-ImagePull``. Direct Release
-and Store payloads must exclude the fake type. Thirteen compiled-boundary rejection cases (nine production
-adapters, including the prerequisite probe, plus baseline and shared-suffix cases)
-and 16 Store payload mutations exercise rejection paths. Successful compilation/resources alone are not native
+``-RetainedStorage``, ``-AgentSandboxKill``, ``-OwnedSession``,
+``-OwnedStartFailure``, and ``-ImagePull``. Only the legacy ``-UpdateRestart`` and
+``-UpdateRestartFailure`` checks run against the Direct build. The job also builds
+the Store production assembly without a package, so the payload gate can compare
+each smoke build with its production build. Direct Release and Store payloads must
+exclude the fake types, the fake startup task, and the smoke launch arguments. The
+payload gate proves this with compiled and byte-level rejection cases for both
+pairs of builds, and the Store payload gate rejects mutations of the Store package.
+Successful compilation/resources alone are not native
 XAML proof, and the maximized pass does not close the default-size layout gate.
+The job's time limit is 65 minutes; comments in the workflow show how the budget
+adds up.
 An online interactive runner is required; a queued or skipped job is not evidence.
 
 Configure these exact required status checks in branch protection:
@@ -620,6 +671,10 @@ omits the Velopack package reference, startup code, and the entire
 Store-managed updates are the only intended update mechanism. The Store payload
 gate rejects Direct updater types and the GitHub update endpoint as well as
 Velopack references; mutation tests prove those checks reject contaminated payloads.
+The test-only ``NativeSmoke`` configuration also accepts ``-p:PodWinChannel=Store``.
+That build defines ``PODWIN_STORE`` and ``PODWIN_UI_SMOKE`` and compiles the same
+Store screens, but it stays unpackaged: it has no package identity and never
+produces an MSIX. See the Native UI Automation notes above.
 
 Store builds also declare one opt-in ``windows.startupTask`` manifest extension
 (``TaskId="PodWinStartup"``, ``Enabled="false"``) and show **Settings > Updates and
