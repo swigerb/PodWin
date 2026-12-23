@@ -55,6 +55,24 @@
                      AutomationProperties.AutomationId="SessionEventsStreamWarning"
                      AutomationProperties.Name="{x:Bind ViewModel.Status, Mode=OneWay}"
                      AutomationProperties.LiveSetting="Polite" />
+            <Button x:Name="PauseButton" Click="Pause_Click"
+                    Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.CanPause), Mode=OneWay}"
+                    ToolTipService.ToolTip="{x:Bind ViewModel.PauseHelpText}"
+                    AutomationProperties.AutomationId="SessionEventsPause"
+                    AutomationProperties.Name="{x:Bind ViewModel.PauseActionName, Mode=OneWay}"
+                    AutomationProperties.FullDescription="{x:Bind ViewModel.PauseCountDescription, Mode=OneWay}"
+                    AutomationProperties.HelpText="{x:Bind ViewModel.PauseHelpText}">
+                <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceCompact}">
+                    <FontIcon Glyph="{x:Bind local:SessionEventsDialog.PauseGlyph(ViewModel.IsPaused), Mode=OneWay}"
+                              FontFamily="Segoe Fluent Icons" AutomationProperties.AccessibilityView="Raw" />
+                    <TextBlock Text="{x:Bind ViewModel.PauseButtonText, Mode=OneWay}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="{x:Bind ViewModel.PausedDroppedNote, Mode=OneWay}"
+                       Visibility="{x:Bind local:SessionEventsDialog.Visible(ViewModel.HasPausedDropped), Mode=OneWay}"
+                       AutomationProperties.AutomationId="SessionEventsPausedDropped"
+                       Style="{StaticResource PodWinCaptionStyle}"
+                       TextWrapping="Wrap" />
             <TextBlock Text="{x:Bind CapNote}"
                        AutomationProperties.AutomationId="SessionEventsCapNotice"
                        AutomationProperties.LiveSetting="Polite"

@@ -575,7 +575,7 @@
   <data name="SessionEventsAction.AutomationProperties.Name" xml:space="preserve"><value>Watch session events for the exact PodWin-owned session</value></data>
   <data name="SessionEventsDialog.PrimaryButtonText" xml:space="preserve"><value>Start watching</value></data>
   <data name="SessionEventsTitle" xml:space="preserve"><value>Watch session events: {0}</value></data>
-  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin-owned session while this dialog is open. Events from before Start are not available.</value></data>
+  <data name="SessionEventsConsentExplanation.Text" xml:space="preserve"><value>Start consents to watch future events from this exact Running PodWin-owned session while this dialog is open. Events from before Start are not available. Pause stops showing events, not reading them.</value></data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve"><value>Session</value></data>
   <data name="SessionEventsSessionIdLabel.Text" xml:space="preserve"><value>Session ID</value></data>
   <data name="SessionEventsTimeHeader.Text" xml:space="preserve"><value>Time</value></data>
@@ -1742,6 +1742,16 @@ Metadata:
   <data name="ContainersRowActionName" xml:space="preserve"><value>More read-only actions for {0}, container ID {1}</value></data>
   <data name="ContainersRowDetailsName" xml:space="preserve"><value>Details for {0}, container ID {1}</value></data>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve"><value>{0}, {1} {2}, {3}</value><comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment></data>
+  <data name="SessionEventsPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="SessionEventsResume" xml:space="preserve"><value>Resume</value></data>
+  <data name="SessionEventsResumeNew" xml:space="preserve"><value>Resume ({0:N0} new)</value><comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment></data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve"><value>Pause stops showing events. PodWin keeps reading and counts the new ones.</value></data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve"><value>Paused. PodWin keeps reading and counts new events.</value></data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve"><value>Paused. New events appear when you resume.</value></data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve"><value>{0:N0} new events were dropped. The list holds the {1} most recent events.</value><comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment></data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve"><value>1 new event was dropped. The list holds the {0} most recent events.</value><comment>{0} is the number of events the list holds.</comment></data>
+  <data name="SessionEventsPausedCount" xml:space="preserve"><value>{0:N0} new events since you paused.</value><comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment></data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve"><value>1 new event since you paused.</value></data>
   <data name="ContainersRowAccessibleName" xml:space="preserve"><value>{0}, {1}, {2}, image {3}</value><comment>Accessible name of a container row. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowAccessibleNameStale" xml:space="preserve"><value>{0}, {1}, {2}, image {3}, last-known snapshot; stale</value><comment>Accessible name of a container row when its state may no longer be current. {0} is the name, {1} is the state, {2} is the status, {3} is the image.</comment></data>
   <data name="ContainersRowSummary" xml:space="preserve"><value>{0} · {1}</value></data>

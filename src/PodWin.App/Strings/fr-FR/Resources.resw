@@ -1643,7 +1643,7 @@
     <value>Observer les événements de la session : {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>Le démarrage autorise l’observation des événements futurs de cette session exacte appartenant à PodWin et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles.</value>
+    <value>Le démarrage autorise l’observation des événements futurs de cette session exacte appartenant à PodWin et en cours d’exécution tant que cette boîte de dialogue reste ouverte. Les événements antérieurs au démarrage ne sont pas disponibles. Suspendre arrête seulement l’affichage, pas la lecture.</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>Session</value>
@@ -4376,6 +4376,40 @@ Ports : {5}</value>
   <data name="SessionEventsRowAccessibleName" xml:space="preserve">
     <value>{0}, {1} {2}, {3}</value>
     <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
+  <data name="SessionEventsPause" xml:space="preserve">
+    <value>Suspendre</value>
+  </data>
+  <data name="SessionEventsResume" xml:space="preserve">
+    <value>Reprendre</value>
+  </data>
+  <data name="SessionEventsResumeNew" xml:space="preserve">
+    <value>Reprendre ({0:N0} nouveaux)</value>
+    <comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve">
+    <value>Suspendre arrête l’affichage des événements. PodWin continue de lire et compte les nouveaux.</value>
+  </data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve">
+    <value>En pause. PodWin continue de lire et compte les nouveaux événements.</value>
+  </data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve">
+    <value>En pause. Les nouveaux événements s’affichent à la reprise.</value>
+  </data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve">
+    <value>{0:N0} nouveaux événements ont été ignorés. La liste contient les {1} événements les plus récents.</value>
+    <comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
+    <value>1 nouvel événement a été ignoré. La liste contient les {0} événements les plus récents.</value>
+    <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedCount" xml:space="preserve">
+    <value>{0:N0} nouveaux événements depuis la pause.</value>
+    <comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve">
+    <value>1 nouvel événement depuis la pause.</value>
   </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}, {1}, {2}, image {3}</value>

@@ -1642,7 +1642,7 @@
     <value>セッション イベントを監視: {0}</value>
   </data>
   <data name="SessionEventsConsentExplanation.Text" xml:space="preserve">
-    <value>監視を開始すると、このダイアログが開いている間、PodWin が所有する実行中のこの特定のセッションからの今後のイベントを監視することに同意したことになります。監視を開始する前のイベントは利用できません。</value>
+    <value>監視を開始すると、このダイアログが開いている間、PodWin が所有する実行中のこの特定のセッションからの今後のイベントを監視することに同意したことになります。監視を開始する前のイベントは利用できません。一時停止で止まるのは表示だけで、読み取りは止まりません。</value>
   </data>
   <data name="SessionEventsSessionLabel.Text" xml:space="preserve">
     <value>セッション</value>
@@ -4375,6 +4375,40 @@ ID: {1}
   <data name="SessionEventsRowAccessibleName" xml:space="preserve">
     <value>{0}、{1} {2}、{3}</value>
     <comment>Accessible name of a session event row. {0} is the local time, {1} is the resource type, {2} is the action, {3} is the short identifier.</comment>
+  </data>
+  <data name="SessionEventsPause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="SessionEventsResume" xml:space="preserve">
+    <value>再開</value>
+  </data>
+  <data name="SessionEventsResumeNew" xml:space="preserve">
+    <value>再開 (新着 {0:N0} 件)</value>
+    <comment>Label of the Resume button while events are paused. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPauseHelp" xml:space="preserve">
+    <value>一時停止すると、イベントの表示が止まります。PodWin は読み取りを続け、新しいイベントを数えます。</value>
+  </data>
+  <data name="SessionEventsPausedStatus" xml:space="preserve">
+    <value>一時停止中です。PodWin は読み取りを続け、新しいイベントを数えています。</value>
+  </data>
+  <data name="SessionEventsPausedEmpty" xml:space="preserve">
+    <value>一時停止中です。再開すると、新しいイベントが表示されます。</value>
+  </data>
+  <data name="SessionEventsPausedDropped" xml:space="preserve">
+    <value>新しいイベント {0:N0} 件を破棄しました。一覧には最新の {1} 件が保持されます。</value>
+    <comment>{0} is the number of events dropped during the pause, {1} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedDroppedOne" xml:space="preserve">
+    <value>新しいイベント 1 件を破棄しました。一覧には最新の {0} 件が保持されます。</value>
+    <comment>{0} is the number of events the list holds.</comment>
+  </data>
+  <data name="SessionEventsPausedCount" xml:space="preserve">
+    <value>一時停止後の新しいイベント: {0:N0} 件。</value>
+    <comment>Description of the Resume button. {0} is the number of events that arrived since the pause.</comment>
+  </data>
+  <data name="SessionEventsPausedCountOne" xml:space="preserve">
+    <value>一時停止後の新しいイベント: 1 件。</value>
   </data>
   <data name="ContainersRowAccessibleName" xml:space="preserve">
     <value>{0}、{1}、{2}、イメージ: {3}</value>
