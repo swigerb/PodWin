@@ -3195,6 +3195,8 @@ public sealed class DocsContractTests
             troubleshooting,
             StringComparison.Ordinal);
         Assert.Contains("choose **Retry discovery**", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains("**Create session** and **Reconnect** show the same reason.", troubleshooting,
+            StringComparison.Ordinal);
         Assert.DoesNotContain("or does not allow images from a registry:", troubleshooting, StringComparison.Ordinal);
     }
 

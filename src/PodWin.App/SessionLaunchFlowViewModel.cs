@@ -148,6 +148,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     private bool stateUncertain;
     private SessionLaunchFlowState? unresolvedFlow;
     private bool sessionVmUnavailable;
+    private WslcSdkFailure launchFailureCause;
     private string? storageFailureMessage;
     private string? repairableStoragePath;
     private bool consolidatedConnectAuthorized;
@@ -206,9 +207,13 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
     public SessionState State => stateUncertain ? SessionState.Unknown : state;
     public string? RecoveryText => FlowState == SessionLaunchFlowState.OutcomeUnknown && !sessionVmUnavailable
         ? strings.GetString("SessionLaunchOutcomeUnknownRecovery") : null;
+    private string? LaunchFailureText =>
+        WslcSdkFailureText.MessageKey(launchFailureCause) is { } key ? strings.GetString(key) : null;
     public string StatusText =>
         FlowState == SessionLaunchFlowState.OutcomeUnknown && sessionVmUnavailable
             ? strings.GetString("SessionLaunchVmUnavailable")
+        : FlowState == SessionLaunchFlowState.OutcomeUnknown && LaunchFailureText is { } cause
+            ? string.Concat(cause, " ", strings.GetString("SessionLaunchOutcomeUnknown"))
         : FlowState == SessionLaunchFlowState.Failed && storageFailureMessage is not null
             ? storageFailureMessage
         : strings.GetString(FlowState switch
@@ -382,6 +387,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
 
             stateUncertain = true;
             sessionVmUnavailable = false;
+            launchFailureCause = WslcSdkFailure.None;
             NotifyState();
             SetFlowState(SessionLaunchFlowState.Launching);
             var outcome = reconnect
@@ -394,6 +400,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             if (outcome.FailureKind == SessionLaunchFailureKind.OutcomeUnknown ||
                 outcome.Succeeded && (outcome.Target is null || outcome.Target != Target))
             {
+                launchFailureCause = outcome.SdkFailure;
                 state = SessionState.Unknown;
                 stateUncertain = true;
                 return SetFlowState(SessionLaunchFlowState.OutcomeUnknown);
@@ -432,6 +439,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
                 catch (Exception exception) when (
                     exception is InvalidOperationException or IOException)
                 {
+                    launchFailureCause = WslcSdkFailures.Classify(exception);
                     state = SessionState.Unknown;
                     stateUncertain = true;
                     NotifyState();
@@ -478,7 +486,9 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             }
             else if (outcome.FailureKind != SessionLaunchFailureKind.Canceled)
             {
-                storageFailureMessage = null;
+                storageFailureMessage = WslcSdkFailureText.MessageKey(outcome.SdkFailure) is { } cause
+                    ? strings.GetString(cause)
+                    : null;
                 repairableStoragePath = null;
             }
             return SetFlowState(outcome.FailureKind == SessionLaunchFailureKind.Canceled
@@ -516,6 +526,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             if (cancellationToken.IsCancellationRequested)
                 return SetFlowState(SessionLaunchFlowState.Canceled);
             sessionVmUnavailable = false;
+            launchFailureCause = WslcSdkFailure.None;
             if (Target != target)
             {
                 state = SessionState.Unknown;
@@ -664,6 +675,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
             case SessionLaunchFlowState.Running or SessionLaunchFlowState.Stopped
                 or SessionLaunchFlowState.ReadyForObservation:
                 sessionVmUnavailable = false;
+                launchFailureCause = WslcSdkFailure.None;
                 storageFailureMessage = null;
                 repairableStoragePath = null;
                 unresolvedFlow = null;
@@ -697,6 +709,7 @@ public sealed partial class SessionLaunchFlowViewModel : ObservableObject, IDisp
         stateUncertain = false;
         storageFailureMessage = null;
         repairableStoragePath = null;
+        launchFailureCause = WslcSdkFailure.None;
         unresolvedFlow = null;
         SetFlowState(SessionLaunchFlowState.Ready);
         NotifyState();

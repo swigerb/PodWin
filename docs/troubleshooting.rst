@@ -78,12 +78,14 @@ elevate or start a session as part of these checks.
   PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
   PodWin is built with WSLc SDK 3.1.0. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
   CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
-* **The installed version of WSL is too old for this action:** Run ``wsl --update``
-  in a terminal, then try again. PodWin never updates WSL for you.
+* **The installed version of WSL is too old for this action:** **Create session**,
+  **Reconnect**, **Pull image** and **Run** show this when the installed WSL does not
+  support the request. Run ``wsl --update`` in a terminal, then try again. PodWin never
+  updates WSL for you.
 * **WSL containers are turned off:** A Windows policy (``AllowWSLContainer``) turns
   off WSL containers on this PC, so the WSLc client stops before it lists anything.
-  PodWin cannot change the policy. Ask your administrator, then choose **Retry
-  discovery**.
+  **Create session** and **Reconnect** show the same reason. PodWin cannot change the
+  policy. Ask your administrator, then choose **Retry discovery**.
 * **Your organization does not allow images from a registry:** A policy on this PC
   limits which registries WSLc may use, so an image pull from another registry stops
   with this reason. Use an allowed registry or ask your administrator.

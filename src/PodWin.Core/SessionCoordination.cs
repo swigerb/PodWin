@@ -33,7 +33,7 @@ public enum SessionLaunchFailureKind
 
 public sealed record SessionLaunchOutcome(
     SessionLaunchFailureKind FailureKind, RuntimeSession? Target, string Message,
-    string? RepairableStoragePath = null)
+    string? RepairableStoragePath = null, WslcSdkFailure SdkFailure = WslcSdkFailure.None)
 {
     public bool Succeeded => FailureKind == SessionLaunchFailureKind.None;
 }
@@ -77,9 +77,9 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         {
             return Failure(SessionLaunchFailureKind.CapabilityUnavailable);
         }
-        catch (SessionOwnerException)
+        catch (SessionOwnerException exception)
         {
-            return Failure(SessionLaunchFailureKind.OutcomeUnknown);
+            return Failure(SessionLaunchFailureKind.OutcomeUnknown, WslcSdkFailures.Classify(exception));
         }
         catch (OperationCanceledException)
         {
@@ -106,13 +106,15 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         {
             return Failure(SessionLaunchFailureKind.StorageUnavailable);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            return Failure(SessionLaunchFailureKind.Failed);
+            return Failure(SessionLaunchFailureKind.Failed, WslcSdkFailures.Classify(exception));
         }
     }
 
-    private static SessionLaunchOutcome Failure(SessionLaunchFailureKind kind) => new(kind, null, kind switch
+    // A classified failure names a cause the user can fix. The kind still says what PodWin knows about the session.
+    private static SessionLaunchOutcome Failure(
+        SessionLaunchFailureKind kind, WslcSdkFailure sdkFailure = WslcSdkFailure.None) => new(kind, null, kind switch
     {
         SessionLaunchFailureKind.ConsentRequired =>
             "Confirm these exact session settings before creating or reconnecting.",
@@ -130,5 +132,5 @@ public sealed class SessionLaunchCoordinator(OwnedSessionService ownedSession)
         SessionLaunchFailureKind.CapabilityUnavailable =>
             "This PC is not qualified to create an owned session. Nothing was started or kept.",
         _ => "The session could not be created or reconnected."
-    });
+    }, null, sdkFailure);
 }

@@ -20,14 +20,14 @@ public sealed class WslcSdkFailureTests
         { registryBlocked, "Your organization does not allow images from this registry." }
     };
 
+    // Sessions are in SessionLaunchSdkFailureTests: they reach the user through the launch flow, not through this notice.
     [Theory]
     [MemberData(nameof(KnownFailures))]
-    public async Task EverySurfaceSaysWhatToDo(int hresult, string expected)
+    public async Task ImageSandboxTrialAndSetupSurfacesSayWhatToDo(int hresult, string expected)
     {
         var strings = LocalizationTests.English;
         var native = new IOException("native text", hresult);
 
-        AssertPlain(OperationErrorBoundary.OperationFailureNotice(new SessionOwnerException("create", native), strings).Message);
         AssertPlain(OperationErrorBoundary.OperationFailureNotice(new ImagePullException(hresult), strings).Message);
         var outcome = new OutcomeBannerViewModel(strings);
         await new ImagePullViewModel(strings, outcome).RunAsync(new(70, "PodWin"),
