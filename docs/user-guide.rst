@@ -663,7 +663,8 @@ through 2,147,483,647; default 200), **Timestamps** (on by default),
 **Wrap lines**, and **Pause automatic scrolling**.
 **Tail**, **Since (UTC)**, and **Timestamps** apply on the next Follow.
 If **Tail** or **Since (UTC)** is invalid, PodWin expands **Options**
-and moves focus to that field. **Search logs** shows case-insensitive matches in bold
+and moves focus to that field. The dialog scrolls to show the field, and the note with it
+when both fit. **Search logs** shows case-insensitive matches in bold
 accent text and shows a singular or plural count; the count is hidden while the
 search is empty.
 
@@ -687,7 +688,9 @@ PodWin never reconnects automatically. If the log process exits with a nonzero
 code or the stream fails, the status reads **Log following failed. No automatic
 reconnect was attempted.** and the lines already received stay on screen. A
 normal end reads **Log stream ended**. Choose **Stop** to release a finished
-stream, then **Follow** to start a new one. Switching tabs, closing the dialog,
+stream, then **Follow** to start a new one. When a stream stops or ends while **Stop**
+has the focus, the focus moves to **Follow**, and the dialog scrolls so that **Follow** and
+the status are in view, also at large text sizes. Switching tabs, closing the dialog,
 or exiting PodWin cancels a running stream and ends the log process PodWin
 started.
 

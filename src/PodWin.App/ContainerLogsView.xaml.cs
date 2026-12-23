@@ -150,7 +150,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                     {
                         if (!ViewModel.NeedsPolling && FollowButton.IsEnabled &&
                             FollowButton.Visibility == Visibility.Visible)
-                            FollowButton.Focus(FocusState.Programmatic);
+                            FocusAndReveal(FollowButton, StateRow);
                     });
                 }
             }
@@ -305,7 +305,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             Math.Truncate(TailInput.Value) != TailInput.Value)
         {
             OptionsExpander.IsExpanded = true;
-            SetOptionsStatus(Strings.GetString("ContainerLogsInvalidTail"));
+            SetOptionsStatus(Strings.GetString("ContainerLogsInvalidTail"), TailInput);
             TailInput.Focus(FocusState.Programmatic);
             return;
         }
@@ -316,7 +316,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed))
             {
                 OptionsExpander.IsExpanded = true;
-                SetOptionsStatus(Strings.GetString("ContainerLogsInvalidSince"));
+                SetOptionsStatus(Strings.GetString("ContainerLogsInvalidSince"), SinceInput);
                 SinceInput.Focus(FocusState.Programmatic);
                 return;
             }
@@ -335,7 +335,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
                         ? StopButton
                         : FollowButton;
                     if (target.IsEnabled && target.Visibility == Visibility.Visible)
-                        target.Focus(FocusState.Programmatic);
+                        FocusAndReveal(target, StateRow);
                 });
             }
         }
@@ -423,8 +423,11 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         return false;
     }
 
-    private void SetOptionsStatus(string text) =>
-        SetStatus(OptionsStatus, OptionsStatus, text);
+    // With the control that code has just focused, the note and the control are shown together when they fit, and the
+    // control alone when they do not (see FocusReveal). The note's own request would scroll to the note and could leave the
+    // focused control behind, so this is the only request.
+    private void SetOptionsStatus(string text, Control? focused = null) =>
+        SetStatus(OptionsStatus, focused is null ? OptionsStatus : OptionsContent, text, focused);
 
     private void SetActionStatus(string text, bool requiresSecretsAcknowledgment = false) =>
         ViewModel.SetExportErrorMessage(text, requiresSecretsAcknowledgment);
@@ -470,7 +473,7 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
         SetStatus(FilterNote, FilterNote, text);
     }
 
-    private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text)
+    private void SetStatus(TextBlock status, FrameworkElement bringTarget, string text, Control? focused = null)
     {
         status.Text = text;
         status.Visibility = string.IsNullOrEmpty(text) ?
@@ -485,11 +488,49 @@ public sealed partial class ContainerLogsView : UserControl, IAsyncDisposable, I
             status.UpdateLayout();
             if (status.Visibility != Visibility.Visible || status.ActualHeight <= 0)
                 return;
-            bringTarget.StartBringIntoView();
+            if (focused is null)
+                bringTarget.StartBringIntoView();
+            else
+                RevealFocus(focused, bringTarget);
             (FrameworkElementAutomationPeer.FromElement(status)
                 ?? FrameworkElementAutomationPeer.CreatePeerForElement(status))
                 ?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         });
+    }
+
+    // WinUI does not scroll a dialog to a focus that code sets, so every place in this view that moves the focus by code asks
+    // for it. The focused control comes into view, and the region around it with the state line or the note that says why
+    // when the whole region fits. See FocusReveal.
+    private static void FocusAndReveal(Control focus, FrameworkElement region)
+    {
+        if (focus.Focus(FocusState.Programmatic))
+            RevealFocus(focus, region);
+    }
+
+    private static void RevealFocus(Control focus, FrameworkElement region)
+    {
+        // A callback that was queued can run after the dialog or the window is gone, and an element that left the tree has
+        // no layout. A window that is closing answers nothing.
+        if (AppShutdown.HasBegun || focus.XamlRoot is null || region.XamlRoot is null)
+            return;
+        region.UpdateLayout();
+        var target = FocusReveal.Choose(region.ActualHeight, ViewportHeightOf(region)) == RevealTarget.Region
+            ? region
+            : focus;
+        // Without options the view animates, and an animation ends where the layout was when it began.
+        target.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false });
+    }
+
+    // The scrolled part of the dialog that holds the element: the Logs section, and not the output box inside the view.
+    private static double ViewportHeightOf(FrameworkElement element)
+    {
+        for (var parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(element); parent is not null;
+             parent = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(parent))
+        {
+            if (parent is ScrollViewer scroll)
+                return scroll.ViewportHeight;
+        }
+        return double.NaN;
     }
 
     public async ValueTask DisposeAsync()

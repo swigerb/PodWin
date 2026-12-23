@@ -744,10 +744,10 @@ function Assert-ContainerDetails {
         Assert-FocusedId 'ContainerLogsStop' 'Stop focus before natural stream end'
         $null = Wait-ForUi {
             $status = By-Id 'ContainerLogsState'
-            if ($status -and -not $status.Current.IsOffscreen -and
-                (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
+            if ($status -and (Read-ElementText $status).Trim() -ceq 'Log stream ended') { $status }
         } 'completed status after natural stream end'
         Assert-FocusedId 'ContainerLogsFollow' 'Follow focus after natural stream end'
+        Assert-LogFollowAndStateInView 'Log stream ended' "NaturalEnd-$opening"
         $naturalEndTimer = Wait-ContainerLogTimerStatus 'ContainerDetailsHeaderClose' "NaturalEnd-$opening"
         if ($naturalEndTimer.Ticks -le $stoppedStableTimer.Ticks -or $naturalEndTimer.Running) {
             Throw-LogTimerFailure "NaturalEnd-$opening" 'NaturalEndTimerDidNotStop' `

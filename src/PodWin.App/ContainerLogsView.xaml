@@ -43,7 +43,7 @@
                   Visibility="Collapsed" />
         <FontIcon x:Name="SearchMatchBrush" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                   Visibility="Collapsed" />
-        <StackPanel Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
+        <StackPanel x:Name="StateRow" Orientation="Horizontal" Spacing="{StaticResource PodWinSpaceSmall}">
             <Button x:Name="FollowButton" x:Uid="ContainerLogsFollow" Click="Follow_Click" AccessKey="F"
                     Visibility="{x:Bind ViewModel.ShowsTopBarFollow, Mode=OneWay}"
                     AutomationProperties.AutomationId="ContainerLogsFollow">
@@ -102,7 +102,7 @@
         <Expander x:Name="OptionsExpander" Grid.Row="2" x:Uid="ContainerLogsOptions"
                   AutomationProperties.AutomationId="ContainerLogsOptions" IsExpanded="False"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-            <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
+            <StackPanel x:Name="OptionsContent" Spacing="{StaticResource PodWinSpaceSmall}">
                 <Grid ColumnSpacing="{StaticResource PodWinSpaceSmall}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

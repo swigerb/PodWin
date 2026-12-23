@@ -250,6 +250,25 @@ launch-at-sign-in confirmation):
 
 These checks stay unchecked until that evidence exists.
 
+Container logs focus (owner-gated)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+WinUI does not scroll a dialog to a focus that code sets. The Logs tab moves the focus by code in
+four places: to **Follow** when **Stop** has the focus and the stream stops or ends, to **Stop** or
+**Follow** after you start from the idle prompt, to **Tail** or **Since (UTC)** when an option is
+invalid, and to the acknowledgment when you copy or save without it. So that you see where the
+focus is and what happened, the view brings the focused control into view. For the first two it brings
+the row of **Follow**, **Stop** and the state line ("Log following stopped") when the row fits the
+visible part of the dialog. For an invalid option it brings the options and the note together when they
+fit. When they do not fit, the focused control wins. The announcement does not change: the state line
+speaks once, through ``controls:LiveText.Announces``. The decision is ``FocusReveal.Choose``. Source
+contracts pin the four places and how each one is shown, and the
+``-ContainerDetails`` harness asks, after **Stop** and after a natural end, that the focused **Follow**
+button and the state line are in view before it scrolls anything. If the two could not fit together in
+the viewport, the button must still be in view, and the script scrolls to the state line once and prints a
+note. These checks do not prove what a person sees at 200 percent text in the 900 by 640 window. An
+authorized owner confirms that at 100 percent, 200 percent and in high contrast.
+
 Session events Pause (owner-gated)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

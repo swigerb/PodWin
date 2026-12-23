@@ -1190,6 +1190,22 @@ proves each toggle through the UI Automation toggle pattern, which raises no Cli
 proves with the fake that a stdout-only stream (the ``StdoutOnlyLogSince`` value) shows
 the terminal hint when stderr is shown alone.
 
+The logs view moves the focus by code, for example to **Follow** after **Stop**, and WinUI does
+not scroll a dialog to such a focus. At 200 percent text the focused button and the state line
+("Log following stopped") were out of view. So ``ContainerLogsView`` asks for the view
+(``FocusAndReveal``): ``FocusReveal.Choose`` brings the region around the focused control, such
+as the row of **Follow**, **Stop** and the state line, when its height fits the viewport of the
+scrolled part, and the focused control alone when it does not. The focus moves by code in four
+places in the view. Stop, the end of a stream and the idle prompt use that helper. The two invalid
+options make the request through the status of the option instead of one of their own, so two
+requests never compete. The export note brings the acknowledgment into view itself. A test counts
+the four places, so a fifth has to decide how it is shown. ``-ContainerDetails`` asks, after the keyboard
+**Stop** and after the natural end, that the focused **Follow** button and the state line are in
+view (``Assert-LogFollowAndStateInView``). The verdict (``Get-LogRevealVerdict``) fails when the
+button is out of view, or when the state line is out of view although both fit. Only when both
+could not fit does the script scroll to the state line once, with a note. Tests run the function
+against fake elements in Windows PowerShell.
+
 Copy and Save are available only after the user acknowledges that the output may
 contain secrets. Open in browser is limited to exact loopback URLs. Multi-select
 supports copying full container IDs.
