@@ -1,0 +1,87 @@
+using PodWin.Core.Shells;
+
+namespace PodWin.Core.Tests.Shells;
+
+public sealed class ShellBrokerHostTests
+{
+    private static readonly string token = new string('a', 64);
+
+    [Fact]
+    public void OnlyTheFlagAsFirstArgumentSelectsTheBrokerMode()
+    {
+        Assert.True(ShellBrokerHost.IsBrokerInvocation(["--shell-broker"]));
+        Assert.True(ShellBrokerHost.IsBrokerInvocation(["--shell-broker", token]));
+        Assert.False(ShellBrokerHost.IsBrokerInvocation([]));
+        Assert.False(ShellBrokerHost.IsBrokerInvocation(["--SHELL-BROKER", token]));
+        Assert.False(ShellBrokerHost.IsBrokerInvocation(["--pipe", "x", "--app-executable", "y"]));
+        Assert.False(ShellBrokerHost.IsBrokerInvocation([token, "--shell-broker"]));
+    }
+
+    public static TheoryData<string[]> InvalidArguments() => new()
+    {
+        { [] },
+        { ["--shell-broker"] },
+        { ["--shell-broker", "not-a-token"] },
+        { ["--shell-broker", new string('A', 64)] },
+        { ["--shell-broker", new string('a', 64), "extra"] },
+        { [new string('a', 64), "--shell-broker"] }
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidArguments))]
+    public async Task WithoutAValidArgumentItPrintsOnePlainSentenceAndEndsWithANonzeroExitCode(string[] arguments)
+    {
+        var output = new StringWriter();
+        var ran = false;
+
+        var exit = await ShellBrokerHost.RunAsync(arguments, output, _ =>
+        {
+            ran = true;
+            return Task.FromResult(0);
+        });
+
+        Assert.False(ran);
+        Assert.Equal(ShellBrokerExitCodes.Usage, exit);
+        Assert.NotEqual(0, exit);
+        Assert.Equal(ShellBrokerHost.UsageSentence + Environment.NewLine, output.ToString());
+    }
+
+    [Fact]
+    public void TheSentenceIsOneLineOfPlainText()
+    {
+        var sentence = ShellBrokerHost.UsageSentence;
+
+        Assert.True(ShellInput.IsValidText(sentence));
+        Assert.EndsWith(".", sentence, StringComparison.Ordinal);
+        Assert.Equal(1, sentence.Count(character => character == '.'));
+    }
+
+    [Fact]
+    public async Task AValidTokenRunsTheBrokerAndTheBrokersExitCodeIsTheExitCode()
+    {
+        var output = new StringWriter();
+        ShellLaunchToken? seen = null;
+
+        var exit = await ShellBrokerHost.RunAsync(["--shell-broker", token], output, received =>
+        {
+            seen = received;
+            return Task.FromResult(127);
+        });
+
+        Assert.Equal(127, exit);
+        Assert.Equal(token, seen!.Value);
+        Assert.Equal(string.Empty, output.ToString());
+    }
+
+    [Fact]
+    public async Task AnUnexpectedFailureShowsOneSentenceAndNeverAStackTrace()
+    {
+        var output = new StringWriter();
+
+        var exit = await ShellBrokerHost.RunAsync(
+            ["--shell-broker", token], output, _ => throw new InvalidOperationException(@"secret detail at C:\private\path"));
+
+        Assert.Equal(ShellBrokerExitCodes.Unexpected, exit);
+        Assert.Equal(ShellBrokerSession.NotStartedSentence + Environment.NewLine, output.ToString());
+    }
+}
