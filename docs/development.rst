@@ -1286,10 +1286,10 @@ The second pass is staging. It reads the source from its start once more and wri
 private archive in the order below: the config, each layer unpacked, and the manifest
 last. It hashes every layer again while it writes it and stops at the first difference to
 the first pass. Staging then fails with ``SourceChanged`` and deletes the output. After
-the write, the staged file is made read-only, with a sharing mode that denies writing and
-deleting, read back once more and compared with the plan: the headers, the config, the
-manifest, the hash of every layer and the end. Only that pinned file is given to WSLc. A
-format check is not a trust check.
+the write, the staged file is opened again and held open with a sharing mode that denies
+writing and deleting (it is not made read-only). It is read back once more and compared
+with the plan: the headers, the config, the manifest, the hash of every layer and the
+end. Only that pinned file is given to WSLc. A format check is not a trust check.
 
 **The private archive.** PodWin hands WSLc neither the person's file nor a plain copy of
 it. WSLc sees one layout whatever came in:
