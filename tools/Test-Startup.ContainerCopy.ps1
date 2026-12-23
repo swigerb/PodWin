@@ -349,7 +349,7 @@ function Assert-ContainerCopyFrom {
     $null = Wait-ForUi { By-Id 'ContainerCopyFromReviewDialog' } 'the review for the full drive'
     Invoke-Button 'PrimaryButton'
     $noSpace = (Get-ContainerCopyText 'ContainerCopyReasonNoSpace' @('1 GB')) + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
-    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $noSpace 'copy to a drive without room'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromNotStartedTitle') $noSpace 'copy to a drive without room'
     Assert-ImageLoadTraceDelta 'copy:from' $starts 0 'copy to a drive without room'
     Assert-ContainerCopyNoStaging (Get-ContainerCopyFolder 'full')
     Write-Host 'PASS: a drive without room was refused before wslc started.'
@@ -363,7 +363,7 @@ function Assert-ContainerCopyFrom {
     Remove-Item -LiteralPath (Get-ContainerCopyFolder 'vanish') -Recurse -Force
     Invoke-Button 'PrimaryButton'
     $gone = (Get-ContainerCopyText 'ContainerCopyReasonTargetMissing') + ' ' + (Get-ContainerCopyText 'ContainerCopyRefusedUnchanged')
-    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromRefusedTitle') $gone 'copy into a folder that went away'
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyFromNotStartedTitle') $gone 'copy into a folder that went away'
     Assert-ImageLoadTraceDelta 'copy:from' $starts 0 'copy into a folder that went away'
     Write-Host 'PASS: a folder that went away after the review was refused before wslc started.'
 
@@ -520,17 +520,30 @@ function Assert-ContainerCopyTo {
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToNotFoundTitle') `
         (Get-ContainerCopyText 'ContainerCopyToNotFoundDetail' @('/missing')) 'copy to a folder that is not there'
 
-    # Something changes between the review and the copy: the copy refuses, and says that part may have arrived.
+    # Something changes between the review and the copy: the copy refuses. A single file is checked before its header is
+    # written, so nothing was sent, and the result says that. A change in a later file leaves what was already sent.
     $script:phase = 'copy to the container: source changed after the review'
     Open-ContainerCopyToDialog 'notes.txt' '/srv/inbox'
     Invoke-Button 'ContainerCopyToReview'
     $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review before the change'
     [IO.File]::WriteAllText($notes, 'twelve bytes, and more')
     Invoke-Button 'PrimaryButton'
-    $changed = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToPartial' @('/srv/inbox'))
+    $changed = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToRefusedUnchanged')
     Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changed 'copy of a file that changed'
     [IO.File]::WriteAllText($notes, 'twelve bytes')
-    Write-Host 'PASS: a file that changed after the review was refused, and the result said that part may have arrived.'
+    Write-Host 'PASS: a file that changed after the review was refused, and the result said that nothing was sent.'
+
+    $script:phase = 'copy to the container: a later file changed after the review'
+    $later = Join-Path $src 'tree\sub\b.txt'
+    Open-ContainerCopyToDialog 'tree' '/srv/inbox' -Directory
+    Invoke-Button 'ContainerCopyToReview'
+    $null = Wait-ForUi { By-Id 'ContainerCopyToReviewDialog' } 'the review before the later change'
+    [IO.File]::WriteAllText($later, 'bb, and more')
+    Invoke-Button 'PrimaryButton'
+    $changedLater = (Get-ContainerCopyText 'ContainerCopyUploadReasonChanged') + ' ' + (Get-ContainerCopyText 'ContainerCopyToPartial' @('/srv/inbox'))
+    Assert-ContainerCopyOutcome 'Warning' (Get-ContainerCopyText 'ContainerCopyToRefusedTitle') $changedLater 'copy of a folder with a file that changed'
+    [IO.File]::WriteAllText($later, 'bb')
+    Write-Host 'PASS: a later file that changed after the review was refused, and the result said that part may have arrived.'
 
     # Cancel in the middle: the progress knows the total, and the result says that some files may be there.
     $script:phase = 'copy to the container: cancel'

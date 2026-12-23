@@ -232,6 +232,8 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.Symlink), (hostile.Status, hostile.Refusal));
         Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.TooManyBytes), (tooBig.Status, tooBig.Refusal));
         Assert.Equal(ContainerCopyStatus.PathNotFound, missing.Status);
+        // WSLc ran for all three, so the harness expects the title about what the container sent.
+        Assert.True(hostile.Started && tooBig.Started);
         Assert.True(hostile.Cleanup!.Succeeded && tooBig.Cleanup!.Succeeded);
         Assert.Equal(before, CopyTestFolder.Snapshot(scenario.Target("out")));
     }
@@ -247,6 +249,8 @@ public sealed partial class NativeSmokeRuntimeTests
 
         Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.NotEnoughSpace), (full.Status, full.Refusal));
         Assert.Null(full.Cleanup);
+        // The harness expects the title "PodWin didn't start the copy" for it.
+        Assert.False(full.Started);
         Assert.Equal(0, scenario.Count("copy:from"));
 
         var locked = await scenario.Copier.DownloadAsync(
@@ -343,7 +347,16 @@ public sealed partial class NativeSmokeRuntimeTests
         var changed = await scenario.Copier.UploadAsync(plan, null, default);
 
         Assert.Equal((ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), (changed.Status, changed.Refusal));
-        Assert.True(changed.PartialCopyMayRemain);
+        // The file is checked before its header is written, so nothing reached the container.
+        Assert.False(changed.PartialCopyMayRemain);
+        var treePlan = await scenario.UploadAsync("tree", "/srv/inbox");
+        File.WriteAllText(scenario.Source(Path.Combine("tree", "sub", "b.txt")), "bb, and more");
+
+        var later = await scenario.Copier.UploadAsync(treePlan, null, default);
+
+        Assert.Equal((ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), (later.Status, later.Refusal));
+        // The folders and the first file were sent before the file that changed was reached.
+        Assert.True(later.PartialCopyMayRemain);
         var junction = scenario.Source("jlink");
         PrivateSessionStorageTests.CreateJunction(junction, scenario.Source("tree"));
         try

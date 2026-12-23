@@ -549,6 +549,39 @@ public sealed class ContainerFileUploaderTests
     }
 
     [Fact]
+    public async Task ASingleFileThatChangedAfterTheReviewSendsNothingAndSaysSo()
+    {
+        using var source = new UploadSource();
+        var file = source.Write("a.txt", "alpha");
+        var process = new FakeCopyProcess();
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(file, CancellationToken.None);
+        File.AppendAllText(file, "!");
+
+        var result = await uploader.UploadAsync(Request(plan), null, CancellationToken.None);
+
+        // The file is checked before its header is written, so no byte reached WSLc and nothing can be in the container.
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Refused, ContainerUploadRefusal.SourceChanged), result);
+        Assert.Empty(process.Input);
+    }
+
+    [Fact]
+    public async Task ACopyThatWasCanceledBeforeTheFirstByteSaysThatNothingWasSent()
+    {
+        using var source = new UploadSource();
+        source.Write("a.txt", "alpha");
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+        var process = new FakeCopyProcess();
+        var uploader = new ContainerFileUploader(process);
+        var plan = await uploader.PlanAsync(source.Folder, CancellationToken.None);
+
+        var result = await uploader.UploadAsync(Request(plan), null, cancellation.Token);
+
+        Assert.Equal(new ContainerUploadResult(ContainerCopyStatus.Canceled), result);
+    }
+
+    [Fact]
     public async Task AFolderThatIsNotThereIsReportedAsNotFoundWithNothingInTheContainer()
     {
         using var source = new UploadSource();

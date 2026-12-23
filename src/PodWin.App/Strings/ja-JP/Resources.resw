@@ -3108,6 +3108,8 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>コピーをキャンセルしました</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>何も保存されず、PodWin は一時ファイルを削除しました。</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>何も保存されませんでした。PodWin は一時フォルダー {0} を削除できませんでした。ご自身で削除できます。</value></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin はコピーを開始しませんでした</value></data>
+  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin はコピーを停止しました</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin はコンテナーから送られた内容を拒否しました</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>何も保存されておらず、フォルダーは元のままです。</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>コンテナー内にパスが見つかりません</value></data>

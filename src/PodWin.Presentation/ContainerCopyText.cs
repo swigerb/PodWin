@@ -146,7 +146,7 @@ public static class ContainerCopyText
                         _ => strings.GetString("ContainerCopyFromCanceledDetail")
                     });
             case ContainerCopyStatus.Refused:
-                return Report(OperationResult.NeedsAttention, strings.GetString("ContainerCopyFromRefusedTitle"),
+                return Report(OperationResult.NeedsAttention, strings.GetString(RefusedTitleKey(result)),
                     Join(DownloadRefusal(strings, result.Refusal, limitBytes),
                         strings.GetString("ContainerCopyRefusedUnchanged"), cleanupText));
             case ContainerCopyStatus.PathNotFound:
@@ -161,6 +161,17 @@ public static class ContainerCopyText
     }
 
     private static string Join(params string[] sentences) => string.Join(' ', sentences.Where(sentence => sentence.Length > 0));
+
+    // The container sent nothing before WSLc started, so a refusal then is about the folder or the name that was chosen,
+    // and one about the disk or the folders that changed while WSLc ran says that PodWin stopped. Only what came out of
+    // the container is "what the container sent".
+    private static string RefusedTitleKey(ContainerDownloadResult result) =>
+        !result.Started ? "ContainerCopyFromNotStartedTitle" :
+        result.Refusal is ContainerCopyRefusal.FolderChanged or ContainerCopyRefusal.MarkNotSaved or
+            ContainerCopyRefusal.NotEnoughSpace or ContainerCopyRefusal.TargetMissing or
+            ContainerCopyRefusal.TargetInPodWinStorage
+            ? "ContainerCopyFromStoppedTitle"
+            : "ContainerCopyFromRefusedTitle";
 
     public static OperationReport ToResult(
         IUiStrings strings, ContainerSummary container, string linuxFolder, ContainerUploadPlan plan, ContainerUploadResult result)

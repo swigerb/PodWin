@@ -208,7 +208,13 @@ PodWin won't keep, such as a link, a device, a name that Windows can't store, mo
 files and folders, or more than the size limit that you chose. The result names the reason.
 Nothing was saved, and the folder that you chose is the way it was. Copy a more specific path, or
 make a single archive file in the container with ``tar`` and copy that file, which PodWin saves
-as one file without unpacking it. **PodWin didn't copy this** is the same for a copy into a
+as one file without unpacking it. **PodWin didn't start the copy** means that PodWin refused before
+it asked WSLc for anything: the folder that you chose is gone or is inside PodWin's own storage,
+the drive would keep less than 1 GB free, or the name that you asked for can't be stored on
+Windows. **PodWin stopped the copy** means that something other than the files of the container
+ended it while it ran: the disk filled up, a folder that PodWin was writing to was changed or
+removed, or the drive refused the mark of the web. Nothing was saved in either case, and the
+folder that you chose is the way it was. **PodWin didn't copy this** is the same for a copy into a
 container: the file or folder on this PC holds a link, a junction, a special file or something
 else that PodWin won't send, or it changed while PodWin read it. Nothing was sent. A file that is
 only online in OneDrive needs OneDrive to be running and signed in. If Windows can't download

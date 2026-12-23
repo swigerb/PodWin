@@ -3109,6 +3109,8 @@ Si Windows le permet, PodWin démarrera à chaque fois que vous vous connecterez
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copie annulée</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Rien n'a été enregistré, et PodWin a supprimé ses fichiers temporaires.</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Rien n'a été enregistré. PodWin n'a pas pu supprimer son dossier temporaire, {0}. Vous pouvez le supprimer vous-même.</value></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin n'a pas démarré la copie</value></data>
+  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin a arrêté la copie</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin a refusé ce que le conteneur a envoyé</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>Rien n'a été enregistré, et le dossier est resté tel quel.</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>Chemin introuvable dans le conteneur</value></data>

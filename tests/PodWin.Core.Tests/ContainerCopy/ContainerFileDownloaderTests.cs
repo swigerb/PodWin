@@ -201,6 +201,49 @@ public sealed class ContainerFileDownloaderTests
     }
 
     [Fact]
+    public async Task OnlyACopyThatRanWslcIsMarkedAsStartedAndARefusalBeforeIsNot()
+    {
+        using var folder = new CopyTestFolder();
+        var noWslc = new FakeCopyProcess();
+        var hostile = new FakeCopyProcess { Output = () => new MemoryStream(HostileTars.Symlink()) };
+        var failing = new FakeCopyProcess { ExitCode = 1 };
+
+        var missing = await new ContainerFileDownloader(noWslc).DownloadAsync(
+            CopyTestSession.Download(folder.Combine("no such folder"), "/srv/data"), NeverAsked, null, CancellationToken.None);
+        var reservedName = await new ContainerFileDownloader(noWslc).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/CON"), NeverAsked, null, CancellationToken.None);
+        var refused = await new ContainerFileDownloader(hostile).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+        var failed = await new ContainerFileDownloader(failing).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.TargetMissing, false), (missing.Status, missing.Refusal, missing.Started));
+        Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.ReservedName, false), (reservedName.Status, reservedName.Refusal, reservedName.Started));
+        Assert.Empty(noWslc.Calls);
+        Assert.Equal((ContainerCopyStatus.Refused, ContainerCopyRefusal.Symlink, true), (refused.Status, refused.Refusal, refused.Started));
+        Assert.Equal((ContainerCopyStatus.Failed, true), (failed.Status, failed.Started));
+    }
+
+    [Fact]
+    public async Task AResultBeforeTheTemporaryFolderExistedHasNoCleanupToReport()
+    {
+        using var folder = new CopyTestFolder();
+        var canceling = new ContainerCopyDisk { FreeBytes = _ => throw new OperationCanceledException() };
+        var denied = new ContainerCopyDisk { FreeBytes = _ => throw new UnauthorizedAccessException() };
+
+        var canceled = await new ContainerFileDownloader(new FakeCopyProcess(), canceling).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+        var failed = await new ContainerFileDownloader(new FakeCopyProcess(), denied).DownloadAsync(
+            CopyTestSession.Download(folder.Target, "/srv/data"), NeverAsked, null, CancellationToken.None);
+
+        Assert.Equal((ContainerCopyStatus.Canceled, false), (canceled.Status, canceled.Started));
+        Assert.Null(canceled.Cleanup);
+        Assert.Equal((ContainerCopyStatus.Failed, false), (failed.Status, failed.Started));
+        Assert.Null(failed.Cleanup);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(folder.Target));
+    }
+
+    [Fact]
     public async Task APathThatTheContainerDoesNotHaveIsNotFoundAndNotAFailedStream()
     {
         using var folder = new CopyTestFolder();

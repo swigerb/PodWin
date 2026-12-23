@@ -602,7 +602,8 @@ reparse point (a file or folder that OneDrive keeps is not one of them), a devic
 special file, a source on a network location, a whole drive, a source inside PodWin's own storage,
 more than 100,000 files and folders, a file of 8 GB or more, or a name that can't be sent.
 **Cancel copy** stops the copy. Files that were already sent stay in the container, and the result
-says so.
+says so. A copy that stops before the first byte was sent, for example because the first file
+changed after the review, says that nothing was sent instead.
 
 Files and folders that OneDrive or another Windows cloud service keeps are copied like any other.
 A file that is only online isn't on this PC yet. The review says how many files are only online, for

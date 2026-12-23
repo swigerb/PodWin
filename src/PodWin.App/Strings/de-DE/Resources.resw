@@ -3073,6 +3073,8 @@ Wenn Windows dies zulässt, startet PodWin bei jeder Anmeldung so, als hätten S
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Kopieren abgebrochen</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Es wurde nichts gespeichert, und PodWin hat seine temporären Dateien entfernt.</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Es wurde nichts gespeichert. PodWin konnte seinen temporären Ordner {0} nicht entfernen. Sie können ihn selbst löschen.</value></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin hat das Kopieren nicht gestartet</value></data>
+  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin hat das Kopieren angehalten</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin hat abgelehnt, was der Container gesendet hat</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>Es wurde nichts gespeichert, und der Ordner ist unverändert.</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>Pfad im Container nicht gefunden</value></data>

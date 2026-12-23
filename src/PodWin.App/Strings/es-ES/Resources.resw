@@ -3109,6 +3109,8 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copia cancelada</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>No se guardó nada y PodWin quitó sus archivos temporales.</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>No se guardó nada. PodWin no pudo quitar su carpeta temporal, {0}. Puede eliminarla usted mismo.</value></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin no inició la copia</value></data>
+  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin detuvo la copia</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin rechazó lo que envió el contenedor</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>No se guardó nada y la carpeta está como estaba.</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>No se encontró la ruta en el contenedor</value></data>

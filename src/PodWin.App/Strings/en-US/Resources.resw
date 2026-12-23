@@ -1340,6 +1340,8 @@ If Windows allows it, PodWin will start each time you sign in, just as if you op
   <data name="ContainerCopyFromCanceledTitle" xml:space="preserve"><value>Copy canceled</value></data>
   <data name="ContainerCopyFromCanceledDetail" xml:space="preserve"><value>Nothing was saved, and PodWin removed its temporary files.</value></data>
   <data name="ContainerCopyFromCanceledLeft" xml:space="preserve"><value>Nothing was saved. PodWin couldn't remove its temporary folder, {0}. You can delete it yourself.</value><comment>{0} is the full path of the temporary folder.</comment></data>
+  <data name="ContainerCopyFromNotStartedTitle" xml:space="preserve"><value>PodWin didn't start the copy</value></data>
+  <data name="ContainerCopyFromStoppedTitle" xml:space="preserve"><value>PodWin stopped the copy</value></data>
   <data name="ContainerCopyFromRefusedTitle" xml:space="preserve"><value>PodWin refused what the container sent</value></data>
   <data name="ContainerCopyRefusedUnchanged" xml:space="preserve"><value>Nothing was saved, and the folder is the way it was.</value></data>
   <data name="ContainerCopyFromNotFoundTitle" xml:space="preserve"><value>Path not found in the container</value></data>

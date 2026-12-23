@@ -68,30 +68,49 @@ public sealed class ContainerCopyTextTests
     }
 
     [Theory]
-    [InlineData(ContainerCopyRefusal.Symlink, "The container sent a link")]
-    [InlineData(ContainerCopyRefusal.Hardlink, "The container sent a link")]
-    [InlineData(ContainerCopyRefusal.Device, "The container sent a device")]
-    [InlineData(ContainerCopyRefusal.ParentFolder, "points outside the folder you chose")]
-    [InlineData(ContainerCopyRefusal.AbsoluteName, "points outside the folder you chose")]
-    [InlineData(ContainerCopyRefusal.UnexpectedTopLevel, "something other than the path you asked for")]
-    [InlineData(ContainerCopyRefusal.ReservedName, "a name that Windows can't store")]
-    [InlineData(ContainerCopyRefusal.CaseCollision, "two names that Windows treats as the same")]
-    [InlineData(ContainerCopyRefusal.TooManyEntries, "files and folders")]
-    [InlineData(ContainerCopyRefusal.TarDamaged, "isn't a valid archive")]
-    [InlineData(ContainerCopyRefusal.FolderChanged, "changed a folder that PodWin was writing to")]
-    [InlineData(ContainerCopyRefusal.MarkNotSaved, "couldn't mark a file as downloaded")]
-    public void ARefusedDownloadSaysWhyAndThatTheFolderIsUnchanged(ContainerCopyRefusal refusal, string reason)
+    [InlineData(ContainerCopyRefusal.Symlink, "The container sent a link", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.Hardlink, "The container sent a link", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.Device, "The container sent a device", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.ParentFolder, "points outside the folder you chose", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.AbsoluteName, "points outside the folder you chose", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.UnexpectedTopLevel, "something other than the path you asked for", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.ReservedName, "a name that Windows can't store", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.CaseCollision, "two names that Windows treats as the same", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.TooManyEntries, "files and folders", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.TarDamaged, "isn't a valid archive", "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.FolderChanged, "changed a folder that PodWin was writing to", "PodWin stopped the copy")]
+    [InlineData(ContainerCopyRefusal.MarkNotSaved, "couldn't mark a file as downloaded", "PodWin stopped the copy")]
+    public void ARefusedDownloadSaysWhyAndThatTheFolderIsUnchanged(ContainerCopyRefusal refusal, string reason, string title)
     {
-        var result = new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal, Cleanup: new ContainerCopyCleanup(true));
+        var result = new ContainerDownloadResult(
+            ContainerCopyStatus.Refused, refusal, Started: true, Cleanup: new ContainerCopyCleanup(true));
 
         var report = ContainerCopyText.FromResult(english, container, "/data/report.txt", result, 1L << 30);
 
         Assert.Equal(OperationResult.NeedsAttention, report.Result);
-        Assert.Equal("PodWin refused what the container sent", report.Title);
+        Assert.Equal(title, report.Title);
         Assert.Contains(reason, report.Detail, StringComparison.Ordinal);
         Assert.Contains("Nothing was saved, and the folder is the way it was.", report.Detail, StringComparison.Ordinal);
         Assert.Contains("PodWin removed its temporary files.", report.Detail, StringComparison.Ordinal);
         Assert.True(report.NothingChanged);
+    }
+
+    [Theory]
+    [InlineData(ContainerCopyRefusal.NotEnoughSpace, false, "PodWin didn't start the copy")]
+    [InlineData(ContainerCopyRefusal.TargetMissing, false, "PodWin didn't start the copy")]
+    [InlineData(ContainerCopyRefusal.TargetInPodWinStorage, false, "PodWin didn't start the copy")]
+    [InlineData(ContainerCopyRefusal.ReservedName, false, "PodWin didn't start the copy")]
+    [InlineData(ContainerCopyRefusal.NotEnoughSpace, true, "PodWin stopped the copy")]
+    [InlineData(ContainerCopyRefusal.TargetMissing, true, "PodWin stopped the copy")]
+    [InlineData(ContainerCopyRefusal.TooManyBytes, true, "PodWin refused what the container sent")]
+    [InlineData(ContainerCopyRefusal.ReservedName, true, "PodWin refused what the container sent")]
+    public void ARefusalBeforeWslcStartedIsNotAboutWhatTheContainerSent(ContainerCopyRefusal refusal, bool started, string title)
+    {
+        var result = new ContainerDownloadResult(ContainerCopyStatus.Refused, refusal, Started: started);
+
+        var report = ContainerCopyText.FromResult(english, container, "/data/report.txt", result, 1L << 30);
+
+        Assert.Equal(title, report.Title);
     }
 
     [Fact]
@@ -192,11 +211,14 @@ public sealed class ContainerCopyTextTests
             new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.NotEnoughSpace), 1L << 30);
         var canceled = ContainerCopyText.FromResult(english, container, "/data/report.txt",
             new ContainerDownloadResult(ContainerCopyStatus.Canceled), 1L << 30);
+        var failed = ContainerCopyText.FromResult(english, container, "/data/report.txt",
+            new ContainerDownloadResult(ContainerCopyStatus.Failed), 1L << 30);
 
         Assert.Equal(
             "The drive needs at least 1 GB of free space for a copy. Nothing was saved, and the folder is the way it was.",
             refused.Detail);
         Assert.Equal("Nothing was saved, and the folder is the way it was.", canceled.Detail);
+        Assert.DoesNotContain("temporary", failed.Detail, StringComparison.Ordinal);
     }
 
     [Fact]

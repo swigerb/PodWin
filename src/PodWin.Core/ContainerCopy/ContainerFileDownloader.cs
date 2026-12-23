@@ -59,7 +59,11 @@ public sealed record ContainerCopyTarget(bool CanMarkFiles);
 /// lists, so it still has the private list of the staging folder: only the user and the system can open it. A drive that
 /// keeps none has nothing to reset, and this is false.
 /// </param>
-/// <param name="Cleanup">Whether the staging folder is gone. When it is not, its path is in it.</param>
+/// <param name="Started">
+/// True once WSLc ran. A refusal before that is about the folder or the name that the person chose, not about what a
+/// container sent, and nothing was asked of the container.
+/// </param>
+/// <param name="Cleanup">Whether the staging folder is gone. When it is not, its path is in it. Null when there was none.</param>
 public sealed record ContainerDownloadResult(
     ContainerCopyStatus Status,
     ContainerCopyRefusal? Refusal = null,
@@ -71,6 +75,7 @@ public sealed record ContainerDownloadResult(
     long Bytes = 0,
     int MarksMissing = 0,
     bool AccessNotRestored = false,
+    bool Started = false,
     ContainerCopyCleanup? Cleanup = null);
 
 /// <summary>
@@ -128,6 +133,7 @@ public sealed class ContainerFileDownloader(
 
         PinnedFolder? target = null;
         StagingFolder? staging = null;
+        var started = false;
         try
         {
             if (Precheck(request, top, limits, out target) is { } refusal)
@@ -136,35 +142,36 @@ public sealed class ContainerFileDownloader(
             var targetText = Path.GetFullPath(request.TargetFolder);
             staging = StagingFolder.Create(target!, targetText);
             return await RunAsync(
-                arguments, staging, target!, targetText, top, limits, resolveClash, progress, cancellationToken).ConfigureAwait(false);
+                arguments, staging, target!, targetText, top, limits, resolveClash, progress, () => started = true,
+                cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
-            return await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Canceled), staging).ConfigureAwait(false);
+            return await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Canceled), staging, started).ConfigureAwait(false);
         }
         catch (ContainerCopyRefusedException exception)
         {
             return await FinishAsync(
-                new ContainerDownloadResult(ContainerCopyStatus.Refused, exception.Reason), staging).ConfigureAwait(false);
+                new ContainerDownloadResult(ContainerCopyStatus.Refused, exception.Reason), staging, started).ConfigureAwait(false);
         }
         catch (PinnedFolderException)
         {
             // A folder was exchanged or moved while the copy ran, or something was put into PodWin's temporary folder.
             return await FinishAsync(
-                new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.FolderChanged), staging)
+                new ContainerDownloadResult(ContainerCopyStatus.Refused, ContainerCopyRefusal.FolderChanged), staging, started)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or TimeoutException or
                 System.ComponentModel.Win32Exception)
         {
-            return await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
+            return await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging, started).ConfigureAwait(false);
         }
         catch (Exception)
         {
             // Anything else is a bug or the environment. The folder is still removed. When it can't be, the person has
             // to hear where it is, because nothing else will say so. Otherwise the caller hears about the failure.
-            var failed = await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging).ConfigureAwait(false);
+            var failed = await FinishAsync(new ContainerDownloadResult(ContainerCopyStatus.Failed), staging, started).ConfigureAwait(false);
             if (failed.Cleanup is { Succeeded: false })
                 return failed;
             throw;
@@ -185,12 +192,15 @@ public sealed class ContainerFileDownloader(
         ContainerCopyLimits limits,
         Func<ContainerCopyClash, CancellationToken, Task<ContainerCopyClashChoice>> resolveClash,
         IProgress<ContainerCopyProgress>? progress,
+        Action markStarted,
         CancellationToken cancellationToken)
     {
         var extractor = new ContainerDownloadExtractor(
             staging, top, limits, copyDisk, copyDisk.CanMark(target, targetText), progress);
         ExtractedDownload? extracted = null;
         ContainerCopyRefusedException? endedEarly = null;
+        // From here on WSLc runs, and a refusal is about what came out of it or about what happened meanwhile.
+        markStarted();
         var result = await process.RunAsync(
             arguments,
             new ContainerCopyStreams(ReadOutput: async (stream, token) =>
@@ -217,7 +227,7 @@ public sealed class ContainerFileDownloader(
                 ContainerCopyProcessFailure.ContainerNotFound => ContainerCopyStatus.ContainerNotFound,
                 _ => ContainerCopyStatus.Failed
             };
-            return await FinishAsync(new ContainerDownloadResult(status), staging).ConfigureAwait(false);
+            return await FinishAsync(new ContainerDownloadResult(status), staging, started: true).ConfigureAwait(false);
         }
 
         // An exit code of 0 with a stream that is not a whole TAR is not a copy. WSLc also exits with 0 when a prompt
@@ -240,13 +250,16 @@ public sealed class ContainerFileDownloader(
                 extracted.Files, extracted.Folders, extracted.Bytes, extracted.MarksMissing,
                 AccessNotRestored: !commit.AccessRestored && copyDisk.KeepsAccessLists(target))
             : new ContainerDownloadResult(ContainerCopyStatus.Canceled);
-        return await FinishAsync(done, staging).ConfigureAwait(false);
+        return await FinishAsync(done, staging, started: true).ConfigureAwait(false);
     }
 
-    private async Task<ContainerDownloadResult> FinishAsync(ContainerDownloadResult result, StagingFolder? staging)
+    // The result carries whether WSLc started. When there was no staging folder, nothing was made and nothing is
+    // said about removing it.
+    private async Task<ContainerDownloadResult> FinishAsync(ContainerDownloadResult result, StagingFolder? staging, bool started)
     {
+        result = result with { Started = started };
         if (staging is null)
-            return result with { Cleanup = ContainerCopyCleanup.Done };
+            return result;
         return result with { Cleanup = await staging.RemoveAsync(copyDisk).ConfigureAwait(false) };
     }
 

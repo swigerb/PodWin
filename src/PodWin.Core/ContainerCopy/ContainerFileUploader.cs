@@ -166,10 +166,9 @@ public sealed class ContainerFileUploader(
             var result = await process.RunAsync(
                 arguments,
                 new ContainerCopyStreams(WriteInput: (stream, token) =>
-                {
-                    started = true;
-                    return ContainerUploadWriter.WriteAsync(plan, stream, progress, token);
-                }),
+                    // Files can only be in the container once a byte was handed to WSLc. A source that changes before
+                    // the first header is written has sent nothing.
+                    ContainerUploadWriter.WriteAsync(plan, new FirstWriteStream(stream, () => started = true), progress, token)),
                 cancellationToken).ConfigureAwait(false);
 
             // WSLc that stopped reading early did not take the whole TAR, whatever its exit code says.
