@@ -31,6 +31,17 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [NotifyPropertyChangedFor(nameof(IsInventoryToolbarVisible))]
     public partial bool IsSessionConnected { get; private set; }
 
+    /// <summary>
+    /// The connected session is the one that PodWin created, and it runs now. PodWin creates a volume only there, like a
+    /// network. The window sets it from the owner's state. It is off until it is set, and for every other session.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
+    public partial bool IsOwnedSession { get; set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyStateAction))]
     [NotifyPropertyChangedFor(nameof(EmptyStateActionText))]
@@ -45,6 +56,10 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUseRows))]
     [NotifyPropertyChangedFor(nameof(CanInspectSelected))]
+    [NotifyPropertyChangedFor(nameof(CanCreate))]
+    [NotifyPropertyChangedFor(nameof(CreateUnavailableReason))]
+    [NotifyPropertyChangedFor(nameof(CreateNotice))]
+    [NotifyPropertyChangedFor(nameof(IsCreateNoticeVisible))]
     public partial bool CanRefresh { get; set; }
 
     [ObservableProperty]
@@ -214,7 +229,11 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     public void SetSessionConnected(bool connected, RuntimeSession? session = null)
     {
         DeleteStatus = "";
-        connectedSession = connected ? session : null;
+        var next = connected ? session : null;
+        // The window says again which session is the one that PodWin created; any other session starts as not owned.
+        if (next != connectedSession)
+            IsOwnedSession = false;
+        connectedSession = next;
         Outcome.SetConnectedSession(connectedSession);
         if (IsSessionConnected == connected)
             return;
@@ -270,7 +289,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
             var snapshot = await read(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             Apply(snapshot, capabilities);
-            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt);
+            Outcome.NoteRefreshed(snapshot.Session, snapshot.CapturedAt, ObservedCreate(snapshot));
             return snapshot;
         }
         catch
@@ -292,6 +311,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
     {
         DeleteStatus = "";
         Outcome.Dismiss();
+        unconfirmedCreate = null;
         ArgumentNullException.ThrowIfNull(confirm);
         ArgumentNullException.ThrowIfNull(execute);
         ArgumentNullException.ThrowIfNull(read);
@@ -318,6 +338,13 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
+        }
+        catch (CommandNotStartedException stopped)
+        {
+            // A check ended it before the command, so nothing was changed and there is no list to read again.
+            Outcome.Show(new OperationReport(OperationResult.NotStarted, strings.GetString("VolumesDeleteFailed"),
+                CommandNotStartedText.For(strings, stopped.Reason)), connectedSession);
+            return false;
         }
         catch
         {
@@ -435,6 +462,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(CanUseRows));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void Filter()
@@ -533,6 +561,7 @@ public sealed partial class VolumesViewModel(IUiStrings strings, Func<DateTimeOf
         OnPropertyChanged(nameof(InventoryCaption));
         OnPropertyChanged(nameof(CanInspectSelected));
         OnPropertyChanged(nameof(CanDeleteSelected));
+        NotifyCreateChanged();
     }
 
     private void UpdateEmptyState()

@@ -454,5 +454,9 @@ public sealed class VolumeMutationServiceTests
                 ? Task.FromException<bool>(error)
                 : Task.FromResult(DispatchSucceeded);
         }
+
+        public Task<ResourceCreatePortStatus> CreateVolumeAsync(
+            RuntimeSession target, VolumeCreateRequest request, RuntimeCapabilityContext context,
+            CancellationToken cancellationToken) => throw new NotSupportedException();
     }
 }

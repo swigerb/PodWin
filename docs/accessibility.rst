@@ -109,6 +109,54 @@ The unavailable bar of the Pull dialog opens together with the dialog, so WinUI
 never says it, and a screen reader reads what has the focus. The bar's accessible
 name is therefore "Pull unavailable." followed by the reason (``SessionSwitch.PullName``,
 no fixed ``x:Uid`` name), and its button gives the reason as help text.
+The Volumes page's **Create volume…** button (access key L, ``VolumesCreateButton``) sits beside
+**Refresh**. While it is off, its help text and tooltip give the reason. A reason that lasts until a person changes
+something outside the page, that is, connecting to the session that PodWin created or updating WSLc, is also text on
+the page (``VolumesCreateNotice``), because the keyboard
+can't reach a disabled button. The form (``VolumeCreateDialog``) follows the pattern of the Run form.
+It opens with **Cancel** as the default and the focus in **Volume name**. Each message is a text block right
+after its field (``VolumeCreateNameError``, ``VolumeCreateSizeError``) and describes that field. The
+reason that **Review** (``VolumeCreateReview``) is off is the form's one live region
+(``VolumeCreateReviewHint``, announced by ``controls:LiveText``), outside the scroll area so that it stays in view, and
+a message is announced once, after typing pauses. The messages beside the fields are said as one notification, without
+the one that the hint says (``FormMessageAnnouncer``). The body is kept inside the window at any text size
+(``FormDialogViewport``). Verify in the native app, at 200 percent text and 900 x 640, that Narrator reads each
+message once and that the reason, **Review** and **Cancel** stay in view.
+
+The Networks page's **Create network…** button (access key K, ``NetworksCreateButton``) sits beside
+**Refresh**, and gives its reason the same way (help text, tooltip, and ``NetworksCreateNotice`` for a reason that only
+an update of WSLc or a connection to the PodWin session fixes). The form (``NetworkCreateDialog``) opens with **Cancel** as the default and the focus in
+**Network name**. **Internal only**, **Subnet (optional)**, **Gateway (optional)**, **Enable IPv6** and
+**Driver options (optional)** are in an **Advanced settings** expander that starts closed and opens by itself when
+a message needs it, so a message is never hidden in a closed section. Each message is a text block right after its
+field (``NetworkCreateNameError``, ``NetworkCreateSubnetError``, ``NetworkCreateGatewayError``,
+``NetworkCreateOptionsError``) and a driver option message names its line. The reason that **Review**
+(``NetworkCreateReview``) is off is the form's one live region (``NetworkCreateReviewHint``, announced by
+``controls:LiveText``), outside the scroll
+area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent text and
+900 x 640, that Narrator reads each message once, that **Advanced settings** reads as expanded after a message
+opens it, and that the reason, **Review** and **Cancel** stay in view.
+
+The actions menu of a network row has **Connect container…** (access key C, ``NetworkConnect_<id>``) and
+**Disconnect container…** (access key I, ``NetworkDisconnect_<id>``) before **Delete** (access key D). While one is
+off for a reason of its own, a disabled item with the reason follows it (``NetworkConnect_<id>_Reason``,
+``NetworkDisconnect_<id>_Reason``) and the item's help text carries the same reason. While another operation of the
+window runs, the items are off without one, because the whole window waits. The list that opens from the
+endpoint-count button has a **Disconnect…**
+button for each container (``NetworkEndpointDisconnect_<id>_<container id>``). Its name says the container, the network
+and the container's full ID, and the reason is text right below it while it is off. The dialog (``NetworkAttachDialog``)
+opens with **Cancel** as the default and the focus in the list of containers (``NetworkAttachList``). Its title is the
+same for every network (**Connect container** or **Disconnect container**), because a network name can have 255
+characters and a title that wraps takes room from the buttons and the reason. The first line of the scrolling body names
+the network (``NetworkAttachNetwork``, **Network: {name}**), and so does the dialog's accessible name. Each row's name says
+the container, its short ID, its state and, for a container that can't be chosen, why (``NetworkAttachCandidate_<id>``).
+**Network alias (optional)** (``NetworkAttachAlias``) has its message right after it (``NetworkAttachAliasError``). The
+reason that **Review** (``NetworkAttachReview``) is off is the dialog's one live region (``NetworkAttachReviewHint``,
+announced by ``controls:LiveText``),
+outside the scroll area, and a message is announced once, after typing pauses. Verify in the native app, at 200 percent
+text and 900 x 640, that Narrator reads each container with its state and reason, that it reads each message once, that
+the reason, **Review** and **Cancel** stay in view (also for a network with a name of 255 characters), and that an open
+endpoint list's **Disconnect…** buttons turn off and on again while another operation of the window runs.
 
 Status lines are announced through one helper, ``controls:LiveText.Announces``.
 A ``TextBlock`` never raises the live-region event, so ``AutomationProperties.LiveSetting``

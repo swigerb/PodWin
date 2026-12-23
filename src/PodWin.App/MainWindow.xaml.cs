@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         close = new(this, ownedSession, serviceLifetime, diagnostics);
         this.connection = connection;
         sessionSwitch = new(strings);
+        viewModel.Volumes.FreeBytes = SessionStorageFreeBytes;
         connectionDialogs.Attach(this);
         pages = new(viewModel, settings, RefreshAsync, LogsAsync, OpenLogsFolderAsync, PullImageAsync,
             InspectContainerAsync);
@@ -172,10 +173,14 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             MutateContainerAsync = MutateContainerAsync,
             InspectVolumeAsync = InspectVolumeAsync,
             DeleteVolumeAsync = DeleteVolumeAsync,
+            CreateVolumeAsync = CreateVolumeAsync,
             MutateImagesAsync = MutateImagesAsync,
             ReadNetworkInventoryAsync = (session, context, token) =>
                 connection.ReadNetworkInventoryAsync(session, context, token),
             DeleteNetworkAsync = DeleteNetworkAsync,
+            CreateNetworkAsync = CreateNetworkAsync,
+            ConnectNetworkAsync = ConnectNetworkAsync,
+            DisconnectNetworkAsync = DisconnectNetworkAsync,
             CreateImageTagViewModel = CreateImageTagViewModel,
             TagImageAsync = TagImageAsync,
             CreateContainerRunViewModel = CreateContainerRunViewModel,
@@ -1197,6 +1202,39 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                 context, token);
         });
 
+    // A VHD volume's disk is a file under the session's own storage. PodWin knows that folder only for the session
+    // that it owns, so the free space of any other session is not known.
+    private long? SessionStorageFreeBytes()
+    {
+#if PODWIN_UI_SMOKE
+        return NativeSmokeRuntime.Instance.VolumeFreeBytes;
+#else
+        return connectedSession is { } session && sessionFlow.Target == session
+            ? StorageFreeSpace.Of(AppServices.ResolveStoragePaths().SessionDirectory)
+            : null;
+#endif
+    }
+
+    private Task CreateVolumeAsync(VolumeCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = VolumeCapabilityContext();
+            await viewModel.Volumes.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateVolumeAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session ||
+                        !viewModel.Volumes.IsSessionConnected)
+                        throw new InvalidOperationException();
+                    return connection.ReadVolumeInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
     private Task DeleteNetworkAsync(NetworkListItem row, XamlRoot? xamlRoot) =>
         RunOperationAsync(async token =>
         {
@@ -1207,6 +1245,63 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
                     ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
                 (plan, consent, cancellation) =>
                     connection.RemoveNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task CreateNetworkAsync(NetworkCreateRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.CreateAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.CreateNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task ConnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.ConnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.ConnectNetworkAsync(plan, consent, context, cancellation),
+                readToken =>
+                {
+                    if (connectedSession is not { } session)
+                        throw new InvalidOperationException();
+                    return connection.ReadNetworkInventoryAsync(session, context, readToken);
+                },
+                context, token);
+        });
+
+    private Task DisconnectNetworkAsync(NetworkAttachmentRequest request, XamlRoot? xamlRoot) =>
+        RunOperationAsync(async token =>
+        {
+            var context = NetworkCapabilityContext();
+            await viewModel.Networks.DisconnectAsync(
+                request,
+                (content, cancellation) =>
+                    ContentDialogPresenter.ConfirmAsync(xamlRoot, content, cancellation),
+                (plan, consent, cancellation) =>
+                    connection.DisconnectNetworkAsync(plan, consent, context, cancellation),
                 readToken =>
                 {
                     if (connectedSession is not { } session)
@@ -1993,6 +2088,10 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         viewModel.Containers.SetMutationContext(
             connectedSession, connectedSession, ContainerCapabilityContext());
         viewModel.Volumes.CanRefresh = canRefresh;
+        // PodWin creates a volume only in the session that it created, and only while that session runs.
+        viewModel.Volumes.IsOwnedSession = ownedSession.Lifecycle is { State: SessionState.Running } volumesOwner &&
+            volumesOwner.Target == connectedSession;
+        viewModel.Networks.IsOperationRunning = !canUseRuntime;
         viewModel.Images.Pull.IsOwnerRunning = channelCapabilities.SupportsImagePull &&
             ownedSession.Lifecycle is { State: SessionState.Running } owner &&
             owner.Target == connectedSession;

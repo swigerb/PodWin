@@ -46,9 +46,13 @@ internal sealed record ShellPages(MainViewModel Main, SettingsViewModel Settings
         MutateContainerAsync { get; init; } = null!;
     internal Func<VolumeSummary, CancellationToken, Task<VolumeInspect>> InspectVolumeAsync { get; init; } = null!;
     internal Func<VolumeListItem, XamlRoot?, Task> DeleteVolumeAsync { get; init; } = null!;
+    internal Func<VolumeCreateRequest, XamlRoot?, Task> CreateVolumeAsync { get; init; } = null!;
     internal Func<RuntimeSession, RuntimeCapabilityContext, CancellationToken,
         Task<NetworkMutationInventory>> ReadNetworkInventoryAsync { get; init; } = null!;
     internal Func<NetworkListItem, XamlRoot?, Task> DeleteNetworkAsync { get; init; } = null!;
+    internal Func<NetworkCreateRequest, XamlRoot?, Task> CreateNetworkAsync { get; init; } = null!;
+    internal Func<NetworkAttachmentRequest, XamlRoot?, Task> ConnectNetworkAsync { get; init; } = null!;
+    internal Func<NetworkAttachmentRequest, XamlRoot?, Task> DisconnectNetworkAsync { get; init; } = null!;
 #if PODWIN_DIRECT
     internal DirectUpdates.UpdateViewModel Updates { get; init; } = null!;
     internal Func<DirectStartup.IDirectStartupConfirmation, DirectStartup.StartupViewModel> CreateStartupViewModel { get; init; } = null!;
