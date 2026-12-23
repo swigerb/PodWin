@@ -8,10 +8,11 @@ using Microsoft.Win32.SafeHandles;
 namespace PodWin.Core;
 
 /// <summary>
-/// Measures the volume that a folder is really on. Windows says which volume that is, so a junction, a mounted folder, a
-/// substituted drive, a short name and another spelling of one path give one <see cref="VolumeSpace.Identity"/>. The text
-/// of two paths cannot tell. The identity is the serial number of the volume. Two volumes that happen to share one are
-/// counted as one, which asks for more space and never for less.
+/// Measures the volume that a folder is really on. Windows says which volume that is, so a junction that leads to another
+/// drive gives the identity of that drive, and other spellings of one path give one identity. The text of two paths cannot
+/// tell: a junction, a mounted folder or a substituted drive makes it differ for one volume, or look alike for two. The
+/// identity is the serial number of the volume. Two volumes that happen to share one are counted as one, which asks for more
+/// space and never for less.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class VolumeProbe

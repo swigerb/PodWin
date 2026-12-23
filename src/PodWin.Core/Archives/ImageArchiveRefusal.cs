@@ -122,7 +122,8 @@ public enum ImageArchiveRefusal
 /// <summary>One refusal: its name, the layer it was found in (1 for the first), and a short detail.</summary>
 /// <param name="Detail">
 /// A fixed token such as <c>zstd</c>, a limit as digits, or for a platform list the platforms found, such as
-/// <c>linux/arm64, linux/s390x</c>. Never a name or a message taken from the archive.
+/// <c>linux/arm64, linux/s390x</c>. Never a member name or free text from the archive: a platform is made of short tokens
+/// of lowercase letters and digits that were checked, and at most a few are listed.
 /// </param>
 public sealed record ImageArchiveRefusalInfo(ImageArchiveRefusal Reason, int? Layer = null, string? Detail = null);
 

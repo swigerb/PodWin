@@ -56,7 +56,7 @@ public interface IImageArchiveCheck : IDisposable
     ImageArchiveFacts Facts { get; }
 }
 
-/// <param name="Failure">None when the archive was accepted. UnsupportedFormat for every named refusal.</param>
+/// <param name="Failure">None when the archive was accepted. UnsupportedFormat for a named refusal, TooLarge for a file over the file limit.</param>
 /// <param name="Check">The open check, when the archive was accepted. The caller disposes it.</param>
 /// <param name="Refusal">The named reason, when <paramref name="Failure"/> is UnsupportedFormat or TooLarge.</param>
 /// <param name="StalePlan">The file is not the one that the person confirmed: its size changed.</param>

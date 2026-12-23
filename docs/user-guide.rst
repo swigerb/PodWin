@@ -369,23 +369,33 @@ your PodWin session first. A session that PodWin didn't create cannot receive a 
 In **Images**, select **Load archive…** and pick one trusted local ``.tar`` file.
 Check the file name, size and destination session before selecting **Load**.
 Canceling the picker or declining the confirmation does not read the archive
-contents. After confirmation, PodWin copies the file to a private cache, checks
-the copy and asks WSLc to load it. Allow disk space for both the temporary copy
+contents. After confirmation, PodWin checks the file, writes its own copy of the
+image to a private cache and asks WSLc to load that copy. Allow disk space for both the copy
 and the image. A load can add or replace a tag. PodWin deletes the copy after
 the operation finishes and warns you if cleanup fails.
 
-Ask the sender for a Docker-save-style archive with one Linux/amd64 image, one
-explicit repository tag and one uncompressed layer. The tested layout is the
-flat, uncompressed USTAR format written by go-containerregistry v0.22.1:
-``manifest.json`` (up to 64 KiB), ``sha256:<config hash>`` (up to 1 MiB)
-and ``<layer hash>.tar``. Both hashes are SHA-256. The 16 GiB picker limit
-does not override USTAR's limit of less than 8 GiB per member. The layer
-must contain ordinary files and may include directories, up to 32,768 entries.
-Use relative paths without ``./`` or ``../`` components. Links, extended
-tar headers (PAX or GNU), compression and network paths are not supported.
+PodWin accepts the archive layouts that ``docker save`` (before and since Docker 25),
+``docker buildx build --output type=docker`` or ``type=oci``, ``podman save``,
+``skopeo copy`` and go-containerregistry (``crane``) write. An archive holds one Linux
+image with at least one tag. Its layers can be plain tar or gzip files, and there can
+be several. A layer can hold links, long names and device entries, as real images do.
+PodWin checks the format, the sizes and the hashes of the layers and leaves the
+extraction of their files to WSLc inside the session. This is a format check, not a
+trust check, so load only archives you trust. PodWin does not refuse an image built for
+another type of PC, such as arm64 on an x64 PC, but that image cannot run on this PC.
 
-Do not assume a file produced by ``docker save`` or ``podman save`` will work.
-Per-layer folders, OCI layouts and root filesystem exports do not qualify.
+If an archive is refused, ask the sender for the simplest layout: the flat,
+uncompressed USTAR format written by go-containerregistry v0.22.1, with one Linux/amd64
+image, one explicit repository tag and one uncompressed layer. Its files are
+``manifest.json`` (up to 1 MiB), ``sha256:<config hash>`` (up to 1 MiB)
+and ``<layer hash>.tar``. Both hashes are SHA-256. The names of the three files
+are relative, without ``./`` or ``../`` components.
+
+PodWin refuses, among other cases, an archive with several images or an image without a
+tag, a Windows image, a layer that is not in the archive or is packed with zstd, bzip2
+or xz, a tar of a whole root file system, and a file that is damaged, cut or over a
+limit: 16 GiB for the file, 32 GiB for all layers unpacked, less than 8 GiB for one
+layer, 128 layers and 8 tags. Network paths are not supported.
 Load does not contact a registry, pull or run an image, or guarantee offline
 access to that image in a separate sandbox.
 

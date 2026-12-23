@@ -86,9 +86,9 @@ internal sealed class ScanBudget(ImageArchiveLimits limits)
 }
 
 /// <summary>
-/// The first pass. It reads the whole archive once, keeps only small JSON documents in memory, and records the name, size
-/// and hash of every member. A member that looks like a layer is also read as a tar archive to count its entries and to
-/// hash the unpacked bytes.
+/// The first pass. It reads the whole archive once, keeps only small JSON documents in memory, and records the name and
+/// size of every member and the hash of the files that it reads to the end. A member that looks like a layer is also read
+/// as a tar archive to count its entries and to hash the unpacked bytes.
 /// </summary>
 internal sealed class ImageArchiveScanner(
     ImageArchiveLimits limits, IProgress<ArchiveCopyProgress>? progress, CancellationToken token)
