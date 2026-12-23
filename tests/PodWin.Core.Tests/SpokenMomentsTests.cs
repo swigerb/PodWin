@@ -549,8 +549,8 @@ public sealed class SpokenMomentsTests
 
     // ---- Containers ----
 
-    // The count caption of Containers is not a live line, so the footer says a read of this page and the page says only
-    // what filtering did to the count.
+    // The count caption of Containers has no line of the helper, so the footer says a read of this page and the page says
+    // only what filtering did to the count.
     [Fact]
     public void AContainersReadIsSpokenByTheFooterAndAFilterByThePage()
     {

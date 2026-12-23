@@ -471,7 +471,7 @@ public sealed class LiveRegionContractTests
         var calls = Stripped("ContainersPage.xaml.cs");
         Assert.Matches(@"ScheduleStatusAnnouncement\(\s*InventoryStatus\s*,\s*VoiceSubject\.Read\s*\)", calls);
 
-        // The count caption is not a live line. A new snapshot is a read that the footer says, so the page raises the
+        // The count caption has no line of the helper. A new snapshot is a read that the footer says, so the page raises the
         // event for the count only when filtering changed it.
         Assert.Matches(
             @"var filtered = VoiceOrder\.PageSpeaksForCount\(\s*countSnapshot\s*,\s*ViewModel\.CapturedAt\s*\);\s*" +
