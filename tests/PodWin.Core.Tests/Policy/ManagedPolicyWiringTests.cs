@@ -104,7 +104,7 @@ public sealed class ManagedPolicyWiringTests
     }
 
     [Fact]
-    public void TheEnvironmentSectionHidesItselfScrollsTheListAndWrapsLongNames()
+    public void TheEnvironmentSectionHidesItselfLaysTheListOutInThePageAndWrapsLongNames()
     {
         var page = XDocument.Load(Path.Combine(SourceTree.Root(), "src", "PodWin.App", "EnvironmentPage.xaml"));
         var section = Assert.Single(page.Descendants(presentation + "Border"),
@@ -116,7 +116,10 @@ public sealed class ManagedPolicyWiringTests
         var copy = Assert.Single(page.Descendants(presentation + "Button"), element => Id(element) == "EnvironmentManagedCopyList");
 
         Assert.Contains("ViewModel.Managed.IsVisible", (string?)section.Attribute("Visibility"), StringComparison.Ordinal);
-        Assert.Equal("{StaticResource PodWinDetailsListMaxHeight}", (string?)list.Attribute("MaxHeight"));
+        // The page has one viewport and no element of it has a size (ResponsivePageSourceContractTests), so a long list
+        // lays out in full and the page scrolls. The list has no scroller of its own.
+        Assert.Null(list.Attribute("MaxHeight"));
+        Assert.Equal("Disabled", (string?)list.Attribute("ScrollViewer.VerticalScrollMode"));
         Assert.Equal("Wrap", (string?)template.Attribute("TextWrapping"));
         Assert.Null(template.Attribute("TextTrimming"));
         Assert.Equal("True", (string?)template.Attribute("IsTextSelectionEnabled"));

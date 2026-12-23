@@ -124,7 +124,10 @@
                             <ListView x:Name="ManagedPolicyRegistryList"
                                       ItemsSource="{x:Bind ViewModel.Managed.Registries, Mode=OneWay}"
                                       SelectionMode="None" IsItemClickEnabled="False"
-                                      MaxHeight="{StaticResource PodWinDetailsListMaxHeight}"
+                                      ScrollViewer.VerticalScrollMode="Disabled"
+                                      ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                      ScrollViewer.HorizontalScrollMode="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                       AutomationProperties.Name="{x:Bind ViewModel.Managed.RegistryListName}"
                                       AutomationProperties.AutomationId="EnvironmentManagedRegistryList">
                                 <ListView.ItemsPanel>
