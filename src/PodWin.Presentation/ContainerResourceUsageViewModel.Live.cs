@@ -1,0 +1,299 @@
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using PodWin.Core;
+
+namespace PodWin.Presentation;
+
+// Live usage: the same single read, repeated on a clock after the person confirmed it, until they stop it.
+public sealed partial class ContainerResourceUsageViewModel
+{
+    public const int ShortLiveIntervalSeconds = 2;
+    public const int LongLiveIntervalSeconds = 5;
+
+    private readonly Dictionary<string, LiveUsageRow> liveRowsById = new(StringComparer.Ordinal);
+    private LiveStatsSession? live;
+    private int liveIntervalSeconds = ShortLiveIntervalSeconds;
+    private string liveStatus = "";
+    private bool liveStatusShown;
+    private bool liveFailureShown;
+    private bool lastTurnSkipped;
+
+    /// <summary>The containers of the live run. The rows are updated in place and never rebuilt for a reading.</summary>
+    public ObservableCollection<LiveUsageRow> LiveRows { get; } = [];
+
+    public bool HasLiveRows => LiveRows.Count > 0;
+
+    /// <summary>True from the confirmation until live usage stops, also while it is paused.</summary>
+    public bool IsLive => live is { State: LiveRunState.Running or LiveRunState.Paused };
+
+    public bool IsLivePaused => live is { State: LiveRunState.Paused };
+
+    /// <summary>The stale warning of a snapshot. A live run that has old values says so in its own words.</summary>
+    public bool IsSnapshotStale => IsStale && !IsLive;
+
+    public bool IsLiveValuesOld => IsStale && IsLive;
+
+    /// <summary>The interval is remembered for the next live run. It cannot change while live usage is on.</summary>
+    public int LiveIntervalSeconds
+    {
+        get => liveIntervalSeconds;
+        set
+        {
+            if (IsLive || value is not (ShortLiveIntervalSeconds or LongLiveIntervalSeconds) || value == liveIntervalSeconds)
+                return;
+            liveIntervalSeconds = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LiveConsentSummary));
+        }
+    }
+
+    public string LiveIntervalText(int seconds) =>
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveIntervalOption"), seconds);
+
+    public string LiveConsentSummary => LiveIntervalText(liveIntervalSeconds);
+
+    public string LivePauseButtonText => strings.GetString(IsLivePaused ? "ResourceUsageLiveResume" : "ResourceUsageLivePause");
+
+    /// <summary>Why the interval and Refresh are off, while live usage is on. It is not a live region.</summary>
+    public string LiveLockNote => IsLive ? strings.GetString("ResourceUsageLiveLockNote") : "";
+
+    /// <summary>Shown while the last turn found PodWin busy and read nothing. It is not a live region.</summary>
+    public string LiveBusyNote => IsLive && lastTurnSkipped ? strings.GetString("ResourceUsageLiveBusyNote") : "";
+
+    public string LiveEmptyNote => liveStatusShown && State == ContainerResourceUsageState.Empty
+        ? strings.GetString("ResourceUsageEmpty")
+        : "";
+
+    public ConsentContent LiveConsent(RuntimeSession target) => new(
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentTitle"), target.Name, target.Id),
+        [
+            new(strings.GetString("ResourceUsageConsentSessionLabel"), target.Name),
+            new(strings.GetString("ResourceUsageConsentIdLabel"), target.Id.ToString(CultureInfo.InvariantCulture)),
+            new(strings.GetString("ResourceUsageLiveIntervalLabel"), LiveConsentSummary)
+        ],
+        string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLiveConsentExplanation"),
+            liveIntervalSeconds, (int)LiveStatsSession.InactivityLimit.TotalMinutes),
+        strings.GetString("ResourceUsageLiveConsentConfirm"),
+        strings.GetString("ResourceUsageCancel"));
+
+    /// <summary>
+    /// Starts live usage for the exact session that the person confirmed. Nothing reads before this call, and a
+    /// refused start reads nothing.
+    /// </summary>
+    public bool StartLive(RuntimeSession confirmedTarget)
+    {
+        if (live is not null || !CanRead || !MatchesTarget(confirmedTarget))
+            return false;
+
+        ClearLiveRows();
+        liveFailureShown = false;
+        lastTurnSkipped = false;
+        var session = new LiveStatsSession(
+            timeProvider, TimeSpan.FromSeconds(liveIntervalSeconds),
+            token => ReadLiveTurnAsync(confirmedTarget, token),
+            () => MatchesTarget(confirmedTarget) ? null : LiveStopReason.SessionChanged);
+        session.Transitioned += OnLiveTransition;
+        live = session;
+        liveStatusShown = true;
+        NotifyLiveChanged();
+        session.Start();
+        return true;
+    }
+
+    public void PauseLive() => live?.Pause();
+
+    public void ResumeLive() => live?.Resume();
+
+    /// <summary>Ends live usage and says why. The last values stay on screen until the person reads again.</summary>
+    public void StopLive(LiveStopReason reason) => live?.Stop(reason);
+
+    /// <summary>Tells the live run that the person used PodWin, which keeps the ten-minute limit from ending it.</summary>
+    public void NoteLiveInput() => live?.NoteInput();
+
+    /// <summary>The status line of a live run is not about a reading. It changes only when the run changes.</summary>
+    private void OnLiveTransition(LiveStatsTransition transition)
+    {
+        if (transition.State == LiveRunState.Stopped && live is { } ended)
+        {
+            ended.Transitioned -= OnLiveTransition;
+            live = null;
+            lastTurnSkipped = false;
+        }
+        liveFailureShown = false;
+        SetLiveStatus(transition.State switch
+        {
+            LiveRunState.Paused when transition.PauseReason == LivePauseReason.Failures => string.Format(
+                CultureInfo.CurrentCulture, strings.GetString("ResourceUsageLivePausedFailures"), LiveStatsSession.FailureLimit),
+            LiveRunState.Paused => strings.GetString("ResourceUsageLivePaused"),
+            LiveRunState.Stopped => string.Format(CultureInfo.CurrentCulture, strings.GetString(transition.StopReason switch
+            {
+                LiveStopReason.DialogClosed => "ResourceUsageLiveStoppedDialogClosed",
+                LiveStopReason.WindowMinimized => "ResourceUsageLiveStoppedMinimized",
+                LiveStopReason.SessionChanged => "ResourceUsageLiveStoppedSessionChanged",
+                LiveStopReason.Inactive => "ResourceUsageLiveStoppedInactive",
+                _ => "ResourceUsageLiveStoppedPerson"
+            }), (int)LiveStatsSession.InactivityLimit.TotalMinutes),
+            _ => string.Format(CultureInfo.CurrentCulture, strings.GetString(
+                lastLiveState == LiveRunState.Paused ? "ResourceUsageLiveResumed" : "ResourceUsageLiveStarted"),
+                liveIntervalSeconds)
+        });
+        lastLiveState = transition.State;
+        NotifyLiveChanged();
+    }
+
+    private LiveRunState lastLiveState = LiveRunState.Stopped;
+
+    private async Task<LiveReadOutcome> ReadLiveTurnAsync(RuntimeSession target, CancellationToken cancellationToken)
+    {
+        if (IsBusy || !MatchesTarget(target))
+            return LiveReadOutcome.Skipped;
+        try
+        {
+            var samples = await read(target, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!MatchesTarget(target))
+                return LiveReadOutcome.Skipped;
+            ApplyLiveSamples(samples);
+            SetTurnSkipped(false);
+            if (liveFailureShown)
+            {
+                liveFailureShown = false;
+                SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("ResourceUsageLiveRecovered"), liveIntervalSeconds));
+            }
+            return LiveReadOutcome.Succeeded;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SessionOperationBusyException)
+        {
+            SetTurnSkipped(true);
+            return LiveReadOutcome.Skipped;
+        }
+        catch (Exception)
+        {
+            // The last values stay, marked old. The first failure of a run is said once.
+            SetTurnSkipped(false);
+            IsStale = true;
+            OnPropertyChanged(nameof(IsStale));
+            OnPropertyChanged(nameof(IsSnapshotStale));
+            OnPropertyChanged(nameof(IsLiveValuesOld));
+            if (!liveFailureShown)
+            {
+                liveFailureShown = true;
+                SetLiveStatus(string.Format(CultureInfo.CurrentCulture,
+                    strings.GetString("ResourceUsageLiveFailing"), liveIntervalSeconds));
+            }
+            return LiveReadOutcome.Failed;
+        }
+    }
+
+    private void ApplyLiveSamples(IReadOnlyList<ContainerStatsSample> samples)
+    {
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var sample in samples)
+        {
+            if (!present.Add(sample.ID))
+                continue;
+            if (!liveRowsById.TryGetValue(sample.ID, out var row))
+            {
+                row = new LiveUsageRow(sample.ID, sample.Name, strings);
+                liveRowsById[sample.ID] = row;
+                LiveRows.Add(row);
+            }
+            row.AddReading(CpuMetric(sample.CPUPerc), MemoryMetric(sample.MemUsage),
+                CpuValue(sample.CPUPerc), MemoryUsedBytes(sample.MemUsage));
+        }
+        // A container that is no longer reported is not running, so its row and chart go.
+        foreach (var gone in liveRowsById.Where(pair => !present.Contains(pair.Key)).Select(pair => pair.Value).ToArray())
+        {
+            liveRowsById.Remove(gone.Id);
+            LiveRows.Remove(gone);
+        }
+
+        var rows = samples
+            .GroupBy(sample => sample.ID, StringComparer.Ordinal).Select(group => group.First())
+            .Select(sample => new ContainerResourceUsageRow(
+                sample.ID, sample.Name, CpuMetric(sample.CPUPerc), MemoryMetric(sample.MemUsage)))
+            .ToImmutableArray();
+        Rows = rows;
+        CaptureTime = timeProvider.GetUtcNow();
+        IsStale = false;
+        State = rows.Length == 0 ? ContainerResourceUsageState.Empty : ContainerResourceUsageState.Ready;
+        OnPropertyChanged(nameof(HasLiveRows));
+        OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(CaptureTime));
+        OnPropertyChanged(nameof(HasCapture));
+        OnPropertyChanged(nameof(CaptureText));
+        OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(LiveEmptyNote));
+    }
+
+    private static double? CpuValue(string? value)
+    {
+        var text = value?.Trim();
+        return text is not null && CpuPattern().IsMatch(text) && TryParseNonnegative(text[..^1], out var cpu)
+            ? (double)cpu
+            : null;
+    }
+
+    private static double? MemoryUsedBytes(string? value)
+    {
+        var text = value?.Trim();
+        if (string.IsNullOrEmpty(text) || !MemoryPattern().IsMatch(text))
+            return null;
+        var used = text.Split('/', 2, StringSplitOptions.TrimEntries)[0];
+        return BinarySizeFormatter.TryParse(used, out var bytes) ? bytes : null;
+    }
+
+    private void SetTurnSkipped(bool skipped)
+    {
+        if (lastTurnSkipped == skipped)
+            return;
+        lastTurnSkipped = skipped;
+        OnPropertyChanged(nameof(LiveBusyNote));
+    }
+
+    private void SetLiveStatus(string text)
+    {
+        liveStatus = text;
+        liveStatusShown = true;
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(LiveEmptyNote));
+    }
+
+    /// <summary>A snapshot read takes the status line back from the live run.</summary>
+    private void EndLiveStatus()
+    {
+        if (!liveStatusShown)
+            return;
+        liveStatusShown = false;
+        ClearLiveRows();
+        OnPropertyChanged(nameof(Status));
+        OnPropertyChanged(nameof(LiveEmptyNote));
+    }
+
+    private void ClearLiveRows()
+    {
+        liveRowsById.Clear();
+        LiveRows.Clear();
+        OnPropertyChanged(nameof(HasLiveRows));
+    }
+
+    private void NotifyLiveChanged()
+    {
+        OnPropertyChanged(nameof(IsLive));
+        OnPropertyChanged(nameof(IsLivePaused));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
+        OnPropertyChanged(nameof(LivePauseButtonText));
+        OnPropertyChanged(nameof(LiveLockNote));
+        OnPropertyChanged(nameof(LiveBusyNote));
+        NotifyCanReadChanged();
+    }
+}

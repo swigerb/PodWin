@@ -57,7 +57,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         ? string.Format(CultureInfo.CurrentCulture, strings.GetString("ResourceUsageCaptured"),
             TimeZoneInfo.ConvertTime(value, timeProvider.LocalTimeZone))
         : "";
-    public string Status => strings.GetString(State switch
+    public string Status => liveStatusShown ? liveStatus : strings.GetString(State switch
     {
         ContainerResourceUsageState.Reading => "ResourceUsageReading",
         ContainerResourceUsageState.Ready => "ResourceUsageRead",
@@ -70,10 +70,12 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         _ => "ResourceUsageNotRead"
     });
     public bool CanRead =>
-        !IsBusy && TargetIsEligible;
+        !IsBusy && !IsLive && TargetIsEligible;
     public string UnavailableReason => CanRead
         ? ""
-        : context.UnavailableReason ?? strings.GetString("ResourceUsageUnavailable");
+        : IsLive
+            ? strings.GetString("ResourceUsageLiveRefreshOff")
+            : context.UnavailableReason ?? strings.GetString("ResourceUsageUnavailable");
 
     public void UpdateContext(ContainerResourceUsageContext value)
     {
@@ -82,6 +84,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         if (changed)
         {
             contextVersion++;
+            StopLive(LiveStopReason.SessionChanged);
             if (State is ContainerResourceUsageState.Ready or ContainerResourceUsageState.Empty or
                 ContainerResourceUsageState.Failed or ContainerResourceUsageState.Canceled)
                 MarkStale();
@@ -107,6 +110,7 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         var target = context.ConnectedTarget;
         if (!CanRead || target is null)
             return false;
+        EndLiveStatus();
         if (!await confirm(Consent(target), cancellationToken))
         {
             if (HasRows || CaptureTime is not null)
@@ -214,6 +218,8 @@ public sealed partial class ContainerResourceUsageViewModel : ObservableObject
         OnPropertyChanged(nameof(State));
         OnPropertyChanged(nameof(Status));
         OnPropertyChanged(nameof(IsStale));
+        OnPropertyChanged(nameof(IsSnapshotStale));
+        OnPropertyChanged(nameof(IsLiveValuesOld));
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(HasRows));
         OnPropertyChanged(nameof(CaptureTime));

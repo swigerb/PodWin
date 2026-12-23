@@ -488,7 +488,7 @@ public sealed class OwnedSessionService(
         RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
     {
         if (!await gate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
-            throw new InvalidOperationException("An owner operation is already in progress.");
+            throw new SessionOperationBusyException();
         try
         {
             ObjectDisposedException.ThrowIf(disposed || shuttingDown, this);

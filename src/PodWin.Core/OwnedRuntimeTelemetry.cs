@@ -14,13 +14,17 @@ public sealed class OwnedRuntimeTelemetry(
     public RuntimeSession? Target =>
         owner.Lifecycle is { State: SessionState.Running } lifecycle ? lifecycle.Target : null;
 
-    /// <summary>One finite snapshot of running containers, applied only after successful process exit.</summary>
+    /// <summary>
+    /// One finite snapshot of running containers, applied only after successful process exit. It never waits for an
+    /// operation that holds the owner gate: it refuses with <see cref="SessionOperationBusyException"/>.
+    /// </summary>
     public async Task<IReadOnlyList<ContainerStatsSample>> ReadStatsSnapshotAsync(
         RuntimeSession? confirmedTarget, CancellationToken cancellationToken)
     {
         List<ContainerStatsSample> samples = [];
         await foreach (var sample in ReadAsync(confirmedTarget, RuntimeOperation.JsonStats,
-            ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, cancellationToken).ConfigureAwait(false))
+            ["container", "stats", "--no-trunc"], WslcJson.ParseStatsLine, cancellationToken,
+            skipWhenBusy: true).ConfigureAwait(false))
             samples.Add(sample);
         cancellationToken.ThrowIfCancellationRequested();
         return samples.AsReadOnly();
@@ -32,7 +36,8 @@ public sealed class OwnedRuntimeTelemetry(
 
     private async IAsyncEnumerable<T> ReadAsync<T>(
         RuntimeSession? confirmedTarget, RuntimeOperation operation, IReadOnlyList<string> arguments,
-        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken) where T : class
+        Func<string, T> parseLine, [EnumeratorCancellation] CancellationToken cancellationToken,
+        bool skipWhenBusy = false) where T : class
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (Target is not { } target || target != confirmedTarget)
@@ -42,7 +47,7 @@ public sealed class OwnedRuntimeTelemetry(
             (started, token) => WslcProcessStreamReader.ReadCoreAsync(
                 executable, helper.Target, confirmedTarget, prerequisites, operation, arguments, parseLine,
                 executablePrefixArguments, maxStandardErrorBytes, readerOptions, started, token),
-            cancellationToken).ConfigureAwait(false))
+            cancellationToken, skipWhenBusy).ConfigureAwait(false))
             yield return value;
     }
 

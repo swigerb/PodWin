@@ -3322,6 +3322,87 @@ Windows が許可すると、サインインするたびに、自分で開いた
   <data name="ResourceUsageCancel" xml:space="preserve">
     <value>キャンセル</value>
   </data>
+  <data name="ResourceUsageLiveConsentTitle" xml:space="preserve">
+    <value>「{0}」(ID {1}) のライブ使用状況をオンにしますか？</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve">
+    <value>間隔</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalOption" xml:space="preserve">
+    <value>{0} 秒ごと</value>
+  </data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
+    <value>PodWin は、この PodWin 所有セッションで実行中のすべてのコンテナーの CPU とメモリを、停止するまで {0} 秒ごとに読み取ります。読み取りのたびに CPU を使用し、セッションは起動したままになります。ライブ使用状況は、このダイアログを閉じたとき、ウィンドウを最小化したとき、セッションが変わるか終了したとき、入力がないまま {1} 分たったときにも停止します。PodWin は間隔の選択を実行中は覚えていますが、この確認は覚えていません。</value>
+  </data>
+  <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
+    <value>ライブ使用状況を開始</value>
+  </data>
+  <data name="ResourceUsageLiveStarted" xml:space="preserve">
+    <value>ライブ使用状況はオンです。PodWin は、停止するまで {0} 秒ごとに読み取ります。</value>
+  </data>
+  <data name="ResourceUsageLiveResumed" xml:space="preserve">
+    <value>ライブ使用状況を再開しました。PodWin は {0} 秒ごとに読み取ります。</value>
+  </data>
+  <data name="ResourceUsageLivePaused" xml:space="preserve">
+    <value>ライブ使用状況は一時停止中です。PodWin は、再開するまで読み取りません。</value>
+  </data>
+  <data name="ResourceUsageLivePausedFailures" xml:space="preserve">
+    <value>読み取りが {0} 回連続で失敗したため、ライブ使用状況を一時停止しました。表示中の値は古い値です。再試行するには [再開] を選んでください。</value>
+  </data>
+  <data name="ResourceUsageLiveFailing" xml:space="preserve">
+    <value>読み取りに失敗しました。表示中の値は古い値です。PodWin は {0} 秒後に再試行します。</value>
+  </data>
+  <data name="ResourceUsageLiveRecovered" xml:space="preserve">
+    <value>読み取りが正常に戻りました。PodWin は {0} 秒ごとに読み取ります。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
+    <value>ライブ使用状況はオフです。PodWin は、依頼したときだけ読み取ります。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve">
+    <value>ダイアログが閉じられたため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve">
+    <value>ウィンドウが最小化されたため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
+    <value>セッションが変わったか終了したため、ライブ使用状況を停止しました。セッションに接続して、もう一度オンにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
+    <value>入力がないまま {0} 分たったため、ライブ使用状況を停止しました。続けるには、もう一度オンにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveRefreshOff" xml:space="preserve">
+    <value>ライブ使用状況がオンの間は、更新はオフです。スナップショットを取るには、ライブ使用状況をオフにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveLockNote" xml:space="preserve">
+    <value>ライブ使用状況がオンの間は、間隔の変更と更新はできません。変更するにはオフにしてください。</value>
+  </data>
+  <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
+    <value>PodWin は別の操作で処理中のため、今回の読み取りをスキップします。</value>
+  </data>
+  <data name="ResourceUsageLivePause" xml:space="preserve">
+    <value>一時停止</value>
+  </data>
+  <data name="ResourceUsageLiveResume" xml:space="preserve">
+    <value>再開</value>
+  </data>
+  <data name="ResourceUsageLiveRowName" xml:space="preserve">
+    <value>{0}、コンテナー ID {1}</value>
+    <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ResourceUsageChartMemoryLabel" xml:space="preserve">
+    <value>メモリ</value>
+  </data>
+  <data name="ResourceUsageChartText" xml:space="preserve">
+    <value>{0}: 現在 {1}、最小 {2}、最大 {3}。目盛りは 0 から {4}。表示中の読み取り: {5} 回。</value>
+    <comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment>
+  </data>
+  <data name="ResourceUsageChartNoValues" xml:space="preserve">
+    <value>{0}: 報告なし。表示中の読み取り: {1} 回。</value>
+    <comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment>
+  </data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
     <value>リソース使用状況</value>
   </data>
@@ -3363,6 +3444,24 @@ Windows が許可すると、サインインするたびに、自分で開いた
   </data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
     <value>リソース使用状況を閉じる</value>
+  </data>
+  <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
+    <value>ライブ使用状況</value>
+  </data>
+  <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
+    <value>ライブ使用状況</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.Header" xml:space="preserve">
+    <value>間隔</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
+    <value>ライブ使用状況の間隔</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+    <value>古い値</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+    <value>最後の読み取りに失敗したため、これらの値は以前の読み取りのものです。</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>実行中のみ</value>

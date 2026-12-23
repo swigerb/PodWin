@@ -3323,6 +3323,87 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   <data name="ResourceUsageCancel" xml:space="preserve">
     <value>Cancelar</value>
   </data>
+  <data name="ResourceUsageLiveConsentTitle" xml:space="preserve">
+    <value>¿Activar el uso en vivo de "{0}" (ID {1})?</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalLabel" xml:space="preserve">
+    <value>Intervalo</value>
+  </data>
+  <data name="ResourceUsageLiveIntervalOption" xml:space="preserve">
+    <value>Cada {0} segundos</value>
+  </data>
+  <data name="ResourceUsageLiveConsentExplanation" xml:space="preserve">
+    <value>PodWin leerá la CPU y la memoria de todos los contenedores en ejecución de esta sesión exacta propiedad de PodWin cada {0} segundos hasta que lo detenga. Cada lectura consume CPU y mantiene la sesión activa. El uso en vivo también se detiene al cerrar este cuadro de diálogo, al minimizar la ventana, cuando la sesión cambia o termina y tras {1} minutos sin actividad. PodWin recuerda el intervalo que elija mientras se ejecute, pero no esta confirmación.</value>
+  </data>
+  <data name="ResourceUsageLiveConsentConfirm" xml:space="preserve">
+    <value>Iniciar uso en vivo</value>
+  </data>
+  <data name="ResourceUsageLiveStarted" xml:space="preserve">
+    <value>El uso en vivo está activado. PodWin lee cada {0} segundos hasta que lo detenga.</value>
+  </data>
+  <data name="ResourceUsageLiveResumed" xml:space="preserve">
+    <value>El uso en vivo se reanudó. PodWin lee cada {0} segundos.</value>
+  </data>
+  <data name="ResourceUsageLivePaused" xml:space="preserve">
+    <value>El uso en vivo está en pausa. PodWin no lee hasta que lo reanude.</value>
+  </data>
+  <data name="ResourceUsageLivePausedFailures" xml:space="preserve">
+    <value>El uso en vivo se pausó tras {0} lecturas fallidas seguidas. Los valores mostrados son antiguos. Elija Reanudar para intentarlo de nuevo.</value>
+  </data>
+  <data name="ResourceUsageLiveFailing" xml:space="preserve">
+    <value>Una lectura falló. Los valores mostrados son antiguos. PodWin lo intentará de nuevo en {0} segundos.</value>
+  </data>
+  <data name="ResourceUsageLiveRecovered" xml:space="preserve">
+    <value>Las lecturas funcionan de nuevo. PodWin lee cada {0} segundos.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedPerson" xml:space="preserve">
+    <value>El uso en vivo está desactivado. PodWin solo vuelve a leer cuando usted lo pida.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedDialogClosed" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque se cerró el cuadro de diálogo. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedMinimized" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque se minimizó la ventana. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedSessionChanged" xml:space="preserve">
+    <value>El uso en vivo se detuvo porque la sesión cambió o terminó. Conéctese a la sesión y actívelo de nuevo.</value>
+  </data>
+  <data name="ResourceUsageLiveStoppedInactive" xml:space="preserve">
+    <value>El uso en vivo se detuvo tras {0} minutos sin actividad. Actívelo de nuevo para continuar.</value>
+  </data>
+  <data name="ResourceUsageLiveRefreshOff" xml:space="preserve">
+    <value>Actualizar está desactivado mientras el uso en vivo esté activado. Desactive el uso en vivo para tomar una instantánea.</value>
+  </data>
+  <data name="ResourceUsageLiveLockNote" xml:space="preserve">
+    <value>El intervalo y Actualizar están desactivados mientras el uso en vivo esté activado. Desactívelo para cambiarlos.</value>
+  </data>
+  <data name="ResourceUsageLiveBusyNote" xml:space="preserve">
+    <value>PodWin está ocupado con otra operación, así que omite esta lectura.</value>
+  </data>
+  <data name="ResourceUsageLivePause" xml:space="preserve">
+    <value>Pausar</value>
+  </data>
+  <data name="ResourceUsageLiveResume" xml:space="preserve">
+    <value>Reanudar</value>
+  </data>
+  <data name="ResourceUsageLiveRowName" xml:space="preserve">
+    <value>{0}, ID del contenedor {1}</value>
+    <comment>Accessible name of a live usage row. It has no values, because a name that changed with every reading would be announced again. {0} is the container name, {1} is the container ID.</comment>
+  </data>
+  <data name="ResourceUsageChartCpuLabel" xml:space="preserve">
+    <value>CPU</value>
+  </data>
+  <data name="ResourceUsageChartMemoryLabel" xml:space="preserve">
+    <value>Memoria</value>
+  </data>
+  <data name="ResourceUsageChartText" xml:space="preserve">
+    <value>{0}: ahora {1}, mínimo {2}, máximo {3}. Escala de 0 a {4}. Lecturas mostradas: {5}.</value>
+    <comment>Text of a usage chart. {0} is CPU or Memory, {1} is the newest value, {2} the lowest, {3} the highest, {4} the top of the scale, {5} the number of readings the chart shows.</comment>
+  </data>
+  <data name="ResourceUsageChartNoValues" xml:space="preserve">
+    <value>{0}: no informado. Lecturas mostradas: {1}.</value>
+    <comment>{0} is CPU or Memory, {1} is the number of readings the chart shows.</comment>
+  </data>
   <data name="ContainerResourceUsageDialog.Title" xml:space="preserve">
     <value>Uso de recursos</value>
   </data>
@@ -3364,6 +3445,24 @@ Si Windows lo permite, PodWin se iniciará cada vez que inicie sesión, como si 
   </data>
   <data name="ContainerResourceUsageClose.AutomationProperties.Name" xml:space="preserve">
     <value>Cerrar el uso de recursos</value>
+  </data>
+  <data name="ContainerResourceUsageLive.Header" xml:space="preserve">
+    <value>Uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageLive.AutomationProperties.Name" xml:space="preserve">
+    <value>Uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.Header" xml:space="preserve">
+    <value>Intervalo</value>
+  </data>
+  <data name="ContainerResourceUsageInterval.AutomationProperties.Name" xml:space="preserve">
+    <value>Intervalo del uso en vivo</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Title" xml:space="preserve">
+    <value>Valores antiguos</value>
+  </data>
+  <data name="ContainerResourceUsageLiveOld.Message" xml:space="preserve">
+    <value>La última lectura falló, así que estos valores proceden de una lectura anterior.</value>
   </data>
   <data name="ContainerOnlyRunning.Content" xml:space="preserve">
     <value>Solo en ejecución</value>

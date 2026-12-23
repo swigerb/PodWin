@@ -285,7 +285,8 @@ internal sealed partial class NativeSmokeRuntime(
     private int ownedStage;
     private bool ownedRegistered;
     private int eventSubscriptions;
-    private readonly SemaphoreSlim eventsPauseSignal = new(0);
+    private readonly System.Threading.Channels.Channel<bool> eventsPauseSignal =
+        System.Threading.Channels.Channel.CreateUnbounded<bool>();
     private Action? notifyOwnedTerminated;
     internal bool IsEventsScenario { get; } = eventsScenario;
     internal bool IsImageLoadScenario { get; } = imageLoad;
@@ -562,7 +563,7 @@ internal sealed partial class NativeSmokeRuntime(
                 var held = 0;
                 foreach (var burst in new[] { 12, 130 })
                 {
-                    await fixture.eventsPauseSignal.WaitAsync(cancellationToken);
+                    await fixture.eventsPauseSignal.Reader.ReadAsync(cancellationToken);
                     for (var count = 0; count < burst; count++)
                     {
                         cancellationToken.ThrowIfCancellationRequested();
@@ -589,7 +590,7 @@ internal sealed partial class NativeSmokeRuntime(
     internal void NoteEventsPauseChanged(bool paused)
     {
         if (paused)
-            eventsPauseSignal.Release();
+            eventsPauseSignal.Writer.TryWrite(true);
     }
 
     private static NativeSmokeAgentSandboxSnapshot AgentSandboxSnapshotFor(
