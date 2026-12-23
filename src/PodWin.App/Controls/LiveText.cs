@@ -132,8 +132,6 @@ public static class LiveText
 
         bool ILiveLineHost.IsLoaded => text.IsLoaded;
 
-        bool ILiveLineHost.IsInTree => text.XamlRoot is not null && VisualTreeHelper.GetParent(text) is not null;
-
         bool ILiveLineHost.HasHeight => text.ActualHeight > 0;
 
         bool ILiveLineHost.DialogIsOpen => text.XamlRoot is { } root && ContentDialogPresenter.IsShowing(root);

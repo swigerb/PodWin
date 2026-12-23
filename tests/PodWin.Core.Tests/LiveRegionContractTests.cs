@@ -293,10 +293,11 @@ public sealed class LiveRegionContractTests
         Assert.Matches(@"line\.Loaded\(\)", Member(code, @"\bText_Loaded\s*\(", inClass));
         Assert.Matches(@"line\.Unloaded\(\)", Member(code, @"\bText_Unloaded\s*\(", inClass));
 
-        Assert.Matches(
-            @"text\.XamlRoot is not null\s*&&\s*VisualTreeHelper\.GetParent\(text\) is not null",
-            Member(code, @"bool ILiveLineHost\.IsInTree\b", inClass));
+        // WinUI keeps the parent and the XamlRoot of a line that leaves the tree, so the controller tells a removed line
+        // from a late Unloaded only by IsLoaded. A check on either of them would never see a line leave.
         Assert.Matches(@"text\.IsLoaded", Member(code, @"bool ILiveLineHost\.IsLoaded\b", inClass));
+        Assert.DoesNotContain("IsInTree", code, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"text\.XamlRoot is not null\s*&&", code);
         Assert.Matches(@"text\.ActualHeight\s*>\s*0", Member(code, @"bool ILiveLineHost\.HasHeight\b", inClass));
         Assert.Matches(
             @"ContentDialogPresenter\.IsShowing\(", Member(code, @"bool ILiveLineHost\.DialogIsOpen\b", inClass));

@@ -26,6 +26,8 @@ public sealed class LiveLineTests
         Assert.Equal(["Reading"], stage.Heard.Select(item => item.Text));
     }
 
+    // WinUI keeps the parent and the XamlRoot of a line that leaves the tree, so a removed line is told apart only by
+    // IsLoaded, and the stage's lines have no other way to say it.
     [Fact]
     public void ALineThatLoadsASecondTimeAttachesOnceAndStartsFromWhatItShows()
     {
@@ -34,10 +36,10 @@ public sealed class LiveLineTests
         var line = stage.Add("Status", () => shown);
         stage.Load();
 
-        line.IsInTree = false;
+        line.IsLoaded = false;
         line.Line.Unloaded();
         shown = "Reading";
-        line.IsInTree = true;
+        line.IsLoaded = true;
         line.Line.Loaded();
         line.Line.Loaded();
 
@@ -107,7 +109,7 @@ public sealed class LiveLineTests
         stage.Changed();
         Assert.True(line.IsRunning);
 
-        line.IsInTree = false;
+        line.IsLoaded = false;
         line.Line.Unloaded();
 
         Assert.False(line.IsRunning);

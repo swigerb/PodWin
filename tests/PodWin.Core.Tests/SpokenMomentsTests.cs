@@ -635,13 +635,13 @@ public sealed class SpokenMomentsTests
         var (model, containers, stage) = Images();
         var line = stage.Lines.Single(candidate => candidate.Name == "ImagesInventoryStatus");
 
-        line.IsInTree = false;
+        line.IsLoaded = false;
         line.Line.Unloaded();
         var fresh = ImageInventory(DateTimeOffset.UtcNow.AddSeconds(5), count: 2);
         await ReadImages(model, containers, _ => Task.FromResult(fresh));
         model.Apply(fresh.Images, fresh.Containers, fresh.CapturedAt);
         stage.Advance(second);
-        line.IsInTree = true;
+        line.IsLoaded = true;
         line.Line.Loaded();
         stage.Advance(second);
 

@@ -148,8 +148,6 @@ internal sealed class StageLine : ILiveLineHost, IPauseTimer
 
     public bool IsLoaded { get; set; } = true;
 
-    public bool IsInTree { get; set; } = true;
-
     public bool HasHeight { get; set; } = true;
 
     /// <summary>The visibility of the parents, nearest first.</summary>

@@ -17,14 +17,13 @@ public interface ILiveLineHost
     /// <summary>The line's own visibility, not its parents'.</summary>
     bool IsVisible { get; }
 
-    /// <summary>The line is loaded. It is false while the Loaded event of a line that just entered the tree is pending.</summary>
-    bool IsLoaded { get; }
-
     /// <summary>
     /// The line is in the live tree right now. The Loaded and Unloaded events arrive late and sometimes in the wrong
-    /// order, so they say what happened, and this says what is true.
+    /// order, so they say what happened, and this says what is true. It is false while the Loaded event of a line that
+    /// just entered the tree is pending. WinUI keeps the parent and the XamlRoot of an element that leaves the tree, so
+    /// neither says whether the line is still in it.
     /// </summary>
-    bool IsInTree { get; }
+    bool IsLoaded { get; }
 
     /// <summary>The line has a size on screen.</summary>
     bool HasHeight { get; }
@@ -100,7 +99,7 @@ public sealed class LiveLine
     // screen, so it counts only when the line is really out.
     public void Unloaded()
     {
-        if (!host.IsInTree)
+        if (!host.IsLoaded)
             Detach();
     }
 
