@@ -29,7 +29,7 @@ Prerequisite failures use specific titles: **Container features aren't available
 on this PC**, **Runtime configuration is not qualified**,
 **WSLc was not found**, **Windows WSL was not found**, **WSL version could not
 be read**, **WSL is below the required version**, **Virtual Machine Platform is
-missing**, **Microsoft WSL package is missing**, **WSLc SDK needs attention**,
+missing**, **Microsoft WSL package is missing**, **PodWin needs an update**,
 **WSLc reported an unknown missing component**, **Windows or WSLc details could
 not be checked**, **WSL version check failed**, and **WSLc component check
 failed**. Read the specific reason and any numeric HRESULT. The `Getting
@@ -78,6 +78,10 @@ elevate or start a session as part of these checks.
   PodWin-owned sessions, image pull and Agent Sandboxes need Windows 11 build 26100 or later. On builds 26100 and 26200, owned-session, image-pull and agent-sandbox SDK routes require installed WSLc runtime 3.0.5 or later. On build 26300 and later, installed runtimes 3.0.3 or later work for those routes.
   PodWin is built with WSLc SDK 3.1.0. Ordinary container actions use the SDK-owner route and keep every SDK gate, plus the WSLc client 3.0.3 or later floor. Agent Sandbox streaming requires installed WSLc runtime 3.0.5 or later on every build.
   CLI-route reads and removals require Windows 11 build 22621 or later and WSLc client 3.0.3 or later.
+* **PodWin needs an update:** This version of PodWin does not support the WSL
+  version on this PC. Check the Microsoft Store for a PodWin update, then choose
+  **Check again**. **Create session**, **Reconnect**, **Pull image** and **Run** show the
+  same advice when the SDK that PodWin is built with refuses the request.
 * **The installed version of WSL is too old for this action:** **Create session**,
   **Reconnect**, **Pull image** and **Run** show this when the installed WSL does not
   support the request. Run ``wsl --update`` in a terminal, then try again. PodWin never

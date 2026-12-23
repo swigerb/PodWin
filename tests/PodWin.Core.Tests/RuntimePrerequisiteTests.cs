@@ -76,7 +76,7 @@ public sealed class RuntimePrerequisiteTests
     [InlineData(PrerequisiteFailure.WslTooOld, "2.9.3 minimum")]
     [InlineData(PrerequisiteFailure.PlatformMissing, "Virtual Machine Platform")]
     [InlineData(PrerequisiteFailure.WslPackageMissing, "Microsoft WSL package is missing")]
-    [InlineData(PrerequisiteFailure.SdkNeedsUpdate, "supported version change is required")]
+    [InlineData(PrerequisiteFailure.SdkNeedsUpdate, "Check the Microsoft Store for a PodWin update")]
     [InlineData(PrerequisiteFailure.UnknownComponent, "missing component PodWin does not recognize")]
     [InlineData(PrerequisiteFailure.HostProbe, "could not read Windows or WSLc system details")]
     [InlineData(PrerequisiteFailure.WslProbe, "version query failed or timed out")]
@@ -102,7 +102,7 @@ public sealed class RuntimePrerequisiteTests
         Assert.Equal(3, notice.Checklist.Count);
         Assert.Contains(notice.Checklist, item => item.Detail.Contains("Virtual Machine Platform", StringComparison.Ordinal));
         Assert.Contains(notice.Checklist, item => item.Detail.Contains("Microsoft WSL package", StringComparison.Ordinal));
-        Assert.Contains(notice.Checklist, item => item.Detail.Contains("supported version change", StringComparison.Ordinal));
+        Assert.Contains(notice.Checklist, item => item.Detail.Contains("PodWin update", StringComparison.Ordinal));
     }
 
     [Theory]

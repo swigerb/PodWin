@@ -1511,10 +1511,10 @@
     <value>La comprobación de requisitos previos indica que falta el paquete de Microsoft WSL. Revise la guía de configuración de WSL de Microsoft y elija Volver a comprobar; realice cualquier cambio del entorno fuera de PodWin.</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve">
-    <value>El SDK de WSLc requiere atención</value>
+    <value>PodWin necesita una actualización</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve">
-    <value>El SDK de WSLc indica que se requiere un cambio a una versión admitida. Revise la guía de Microsoft WSLc y la combinación admitida de PodWin y tiempo de ejecución antes de cambiar algo fuera de PodWin; a continuación, elija Volver a comprobar.</value>
+    <value>Esta versión de PodWin no es compatible con la versión de WSL de este equipo. Busque una actualización de PodWin en Microsoft Store y, a continuación, elija Volver a comprobar.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve">
     <value>WSLc notificó que falta un componente desconocido</value>

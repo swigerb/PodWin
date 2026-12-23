@@ -1510,10 +1510,10 @@
     <value>前提条件の確認で、Microsoft WSL パッケージが見つかりませんでした。Microsoft の WSL セットアップ手順を確認し、[再確認] を選択してください。環境の変更が必要な場合は、PodWin の外部で行ってください。</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve">
-    <value>WSLc SDK の確認が必要です</value>
+    <value>PodWin の更新が必要です</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve">
-    <value>WSLc SDK の報告によると、サポート対象のバージョンへの変更が必要です。PodWin の外部で変更を行う前に、Microsoft WSLc のガイダンスと、サポート対象の PodWin とランタイムの組み合わせを確認してください。その後、[再確認] を選択してください。</value>
+    <value>このバージョンの PodWin は、この PC の WSL のバージョンに対応していません。Microsoft Store で PodWin の更新プログラムを確認してから、[再確認] を選択してください。</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve">
     <value>WSLc が不明なコンポーネントの不足を報告しました</value>

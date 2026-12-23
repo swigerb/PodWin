@@ -531,8 +531,8 @@
   <data name="DiscoveryPrerequisitePlatformMissingMessage" xml:space="preserve"><value>The prerequisite check reports that the Windows Virtual Machine Platform feature is missing. Review Microsoft WSL setup guidance, then choose Check again; make any Windows changes outside PodWin.</value></data>
   <data name="DiscoveryPrerequisiteWslPackageMissingTitle" xml:space="preserve"><value>Microsoft WSL package is missing</value></data>
   <data name="DiscoveryPrerequisiteWslPackageMissingMessage" xml:space="preserve"><value>The prerequisite check reports that the Microsoft WSL package is missing. Review Microsoft's WSL setup guidance and choose Check again; make any environment changes outside PodWin.</value></data>
-  <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve"><value>WSLc SDK needs attention</value></data>
-  <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve"><value>The WSLc SDK reports that a supported version change is required. Review Microsoft WSLc guidance and the supported PodWin/runtime combination before changing anything outside PodWin; then choose Check again.</value></data>
+  <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve"><value>PodWin needs an update</value></data>
+  <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve"><value>This version of PodWin does not support the WSL version on this PC. Check the Microsoft Store for a PodWin update, then choose Check again.</value></data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve"><value>WSLc reported an unknown missing component</value></data>
   <data name="DiscoveryPrerequisiteUnknownComponentMessage" xml:space="preserve"><value>The WSLc SDK reported a missing component PodWin does not recognize, so readiness is unknown. Review Microsoft WSLc guidance or ask your administrator, then choose Check again.</value></data>
   <data name="DiscoveryPrerequisiteHostProbeTitle" xml:space="preserve"><value>Windows or WSLc details could not be checked</value></data>

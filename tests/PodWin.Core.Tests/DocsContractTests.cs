@@ -3200,6 +3200,20 @@ public sealed class DocsContractTests
         Assert.DoesNotContain("or does not allow images from a registry:", troubleshooting, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void TroubleshootingNamesThePodWinUpdateNoticeInsteadOfTheOldSdkTitle()
+    {
+        var troubleshooting = Flat(Read("docs", "troubleshooting.rst"));
+        var title = LocalizationTests.English.GetString("DiscoveryPrerequisiteSdkNeedsUpdateTitle");
+        var message = LocalizationTests.English.GetString("DiscoveryPrerequisiteSdkNeedsUpdateMessage");
+        var reason = message[..(message.IndexOf(". ", StringComparison.Ordinal) + 1)];
+
+        Assert.Equal("PodWin needs an update", title);
+        Assert.Contains($"**{title}**,", troubleshooting, StringComparison.Ordinal);
+        Assert.Contains($"**{title}:** {reason}", troubleshooting, StringComparison.Ordinal);
+        Assert.DoesNotContain("WSLc SDK needs attention", troubleshooting, StringComparison.Ordinal);
+    }
+
     private static string Read(params string[] relative) =>
         File.ReadAllText(Path.Combine([Root(), .. relative])).Replace("\r\n", "\n");
 

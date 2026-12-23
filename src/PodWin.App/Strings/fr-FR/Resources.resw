@@ -1511,10 +1511,10 @@
     <value>La vérification des prérequis signale que le package Microsoft WSL est manquant. Consultez les instructions de configuration de WSL de Microsoft et choisissez Vérifier à nouveau; apportez toute modification à l'environnement en dehors de PodWin.</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateTitle" xml:space="preserve">
-    <value>Le SDK WSLc nécessite votre attention</value>
+    <value>PodWin doit être mis à jour</value>
   </data>
   <data name="DiscoveryPrerequisiteSdkNeedsUpdateMessage" xml:space="preserve">
-    <value>Le SDK WSLc signale qu'un changement de version pris en charge est requis. Consultez les instructions Microsoft WSLc et la combinaison PodWin/runtime prise en charge avant de modifier quoi que ce soit en dehors de PodWin ; puis choisissez Vérifier à nouveau.</value>
+    <value>Cette version de PodWin ne prend pas en charge la version de WSL de ce PC. Recherchez une mise à jour de PodWin dans le Microsoft Store, puis choisissez Vérifier à nouveau.</value>
   </data>
   <data name="DiscoveryPrerequisiteUnknownComponentTitle" xml:space="preserve">
     <value>WSLc a signalé un composant manquant inconnu</value>
