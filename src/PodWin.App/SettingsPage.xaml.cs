@@ -25,6 +25,11 @@ public sealed partial class SettingsPage : Page
     private long? aboutExpansionPropertyToken;
     private ShellPages pages = null!;
     private bool ready;
+    // WinUI removes a routed handler by the COM object that it was given, and every new delegate is a new COM object. So
+    // the delegates that were added are the ones that are removed.
+    private readonly PointerEventHandler aboutPointerInput;
+    private readonly ManipulationStartedEventHandler aboutManipulationInput;
+    private readonly KeyEventHandler aboutKeyInput;
     public static readonly DependencyProperty DestinationCardVisibilityProperty =
         DependencyProperty.Register(nameof(DestinationCardVisibility), typeof(Visibility),
             typeof(SettingsPage), new PropertyMetadata(Visibility.Collapsed));
@@ -37,6 +42,9 @@ public sealed partial class SettingsPage : Page
     }
     public SettingsPage()
     {
+        aboutPointerInput = AboutRevealUserInput;
+        aboutManipulationInput = AboutRevealUserInput;
+        aboutKeyInput = AboutRevealKeyInput;
         InitializeComponent();
         NavigationCacheMode = NavigationCacheMode.Required;
         Unloaded += SettingsPage_Unloaded;
@@ -142,7 +150,7 @@ public sealed partial class SettingsPage : Page
         CancelAboutExpansionReveal();
         var generation = aboutRevealGeneration;
         AttachAboutRevealInputHandlers();
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Tick(() =>
         {
             if (generation != aboutRevealGeneration)
                 return;
@@ -165,7 +173,7 @@ public sealed partial class SettingsPage : Page
                 });
             if (SettingsAboutDetails.IsExpanded)
                 StartAboutExpansionReveal();
-        });
+        }, CancelAboutExpansionReveal));
     }
 
     private void StartAboutExpansionReveal()
@@ -184,6 +192,12 @@ public sealed partial class SettingsPage : Page
 
     private void RevealAboutExpansionTarget(bool countStableCheck = false)
     {
+        // A window that is closing takes its elements with it, and they answer nothing.
+        if (AppShutdown.HasBegun)
+        {
+            CancelAboutExpansionReveal();
+            return;
+        }
         if (aboutRevealClock is null)
         {
             CancelAboutExpansionReveal();
@@ -336,14 +350,13 @@ public sealed partial class SettingsPage : Page
             return;
         aboutRevealHandlersAttached = true;
         SettingsScrollViewer.AddHandler(
-            UIElement.PointerWheelChangedEvent, new PointerEventHandler(AboutRevealUserInput), true);
+            UIElement.PointerWheelChangedEvent, aboutPointerInput, true);
         SettingsScrollViewer.AddHandler(
-            UIElement.PointerPressedEvent, new PointerEventHandler(AboutRevealUserInput), true);
+            UIElement.PointerPressedEvent, aboutPointerInput, true);
         SettingsScrollViewer.AddHandler(
-            UIElement.ManipulationStartedEvent,
-            new ManipulationStartedEventHandler(AboutRevealUserInput), true);
+            UIElement.ManipulationStartedEvent, aboutManipulationInput, true);
         SettingsScrollViewer.AddHandler(
-            UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput), true);
+            UIElement.KeyDownEvent, aboutKeyInput, true);
         SettingsScrollViewer.ViewChanging += AboutRevealViewChanging;
         SettingsScrollViewer.ViewChanged += AboutRevealViewChanged;
         SettingsScrollViewer.LayoutUpdated += AboutRevealLayoutUpdated;
@@ -354,15 +367,17 @@ public sealed partial class SettingsPage : Page
         if (!aboutRevealHandlersAttached)
             return;
         aboutRevealHandlersAttached = false;
+        // The window that closes takes its handlers with it, and its elements answer nothing.
+        if (AppShutdown.HasBegun)
+            return;
         SettingsScrollViewer.RemoveHandler(
-            UIElement.PointerWheelChangedEvent, new PointerEventHandler(AboutRevealUserInput));
+            UIElement.PointerWheelChangedEvent, aboutPointerInput);
         SettingsScrollViewer.RemoveHandler(
-            UIElement.PointerPressedEvent, new PointerEventHandler(AboutRevealUserInput));
+            UIElement.PointerPressedEvent, aboutPointerInput);
         SettingsScrollViewer.RemoveHandler(
-            UIElement.ManipulationStartedEvent,
-            new ManipulationStartedEventHandler(AboutRevealUserInput));
+            UIElement.ManipulationStartedEvent, aboutManipulationInput);
         SettingsScrollViewer.RemoveHandler(
-            UIElement.KeyDownEvent, new KeyEventHandler(AboutRevealKeyInput));
+            UIElement.KeyDownEvent, aboutKeyInput);
         SettingsScrollViewer.ViewChanging -= AboutRevealViewChanging;
         SettingsScrollViewer.ViewChanged -= AboutRevealViewChanged;
         SettingsScrollViewer.LayoutUpdated -= AboutRevealLayoutUpdated;
@@ -379,8 +394,10 @@ public sealed partial class SettingsPage : Page
         if (aboutExpansionPropertyToken is { } token)
         {
             aboutExpansionPropertyToken = null;
-            SettingsAboutDetails.UnregisterPropertyChangedCallback(
-                Expander.IsExpandedProperty, token);
+            // A window that is closing takes its elements and their callbacks with it, and they answer nothing.
+            if (!AppShutdown.HasBegun)
+                SettingsAboutDetails.UnregisterPropertyChangedCallback(
+                    Expander.IsExpandedProperty, token);
         }
 
         if (aboutRevealTimer is not null)
@@ -397,10 +414,8 @@ public sealed partial class SettingsPage : Page
 
     private void QueueExpandedSectionIntoView(Expander section, int remainingAttempts)
     {
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(section, () =>
         {
-            if (!section.IsLoaded)
-                return;
             if (!section.IsExpanded)
             {
                 if (remainingAttempts > 0)
@@ -413,7 +428,7 @@ public sealed partial class SettingsPage : Page
                 AnimationDesired = true,
                 VerticalAlignmentRatio = 0
             });
-        });
+        }));
     }
 }
 

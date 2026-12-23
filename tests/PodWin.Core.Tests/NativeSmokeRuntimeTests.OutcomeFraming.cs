@@ -483,7 +483,7 @@ public sealed partial class NativeSmokeRuntimeTests
     public async Task AFramedResultTakesTheFramingPathAndAnUnframedOneKeepsTheOldCheck()
     {
         var run = await RunExtractedHarnessFunctionsAsync(
-            ["Assert-OperationOutcome"],
+            ["Assert-OperationOutcome", "Set-OutcomeSeen"],
             outcomeFramingFakes + """
 
             function Test-ElementText($Element, [string] $Text) { $true }

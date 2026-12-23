@@ -451,6 +451,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
         Closed += (_, _) =>
         {
             closing = true;
+            AppShutdown.Begin();
             titleBarActivationRefresh.Stop();
             titleBarPassthroughRefresh.Stop();
 #if PODWIN_UI_SMOKE
@@ -533,6 +534,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
     async Task IWindowCloseHost.BeginTeardownAsync()
     {
         closing = true;
+        AppShutdown.Begin();
         UpdateControls();
         await CapturePlacementAsync();
         if (!disposed)
@@ -2234,6 +2236,7 @@ public sealed partial class MainWindow : Window, IDisposable, IConnectionDialogs
             }, token);
         ClearConnection();
         closing = true;
+        AppShutdown.Begin();
         UpdateControls();
         await CapturePlacementAsync();
         lifetime.Cancel();

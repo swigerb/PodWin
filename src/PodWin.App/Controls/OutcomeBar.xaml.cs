@@ -53,6 +53,13 @@ public sealed partial class OutcomeBar : UserControl
         // InfoBar announces that it opened only if its automation peer already exists.
         FrameworkElementAutomationPeer.CreatePeerForElement(Bar);
         Bar.Loaded += (_, _) => WrapLongWords();
+        // A bar that left the tree has nothing left to reveal. Unloaded can also arrive late, after the bar was loaded
+        // again, so it counts only while the bar is out of the tree.
+        Unloaded += (_, _) =>
+        {
+            if (!IsLoaded)
+                StopReveal();
+        };
     }
 
     /// <summary>Raised by <b>Refresh inventory</b>. The page reads its list. It must never repeat the operation.</summary>
@@ -136,12 +143,16 @@ public sealed partial class OutcomeBar : UserControl
     /// <summary>
     /// For a page whose list closed with the focused row. Focus would land on the search box above and scroll this
     /// result out of view, and its button is the only next step. Focus moves only while <paramref name="isStillWanted"/>
-    /// says that the person hasn't chosen another place since the operation began.
+    /// says that the person hasn't chosen another place since the operation began. It runs when focus would move, as late
+    /// work: nothing happens if the window is closing.
     /// </summary>
     public void FocusRefresh(Func<bool> isStillWanted) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
     {
-        if (IsLoaded && isStillWanted() && RefreshButton is { Visibility: Visibility.Visible, IsEnabled: true })
-            RefreshButton.Focus(FocusState.Programmatic);
+        AppShutdown.Run(this, () =>
+        {
+            if (isStillWanted() && RefreshButton is { Visibility: Visibility.Visible, IsEnabled: true })
+                RefreshButton.Focus(FocusState.Programmatic);
+        });
     });
 
     private void Outcome_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -154,6 +165,9 @@ public sealed partial class OutcomeBar : UserControl
 
     private void Apply()
     {
+        // The window is closing for good. Nothing it shows matters, and a result that arrives now would touch a closed tree.
+        if (AppShutdown.HasBegun)
+            return;
         if (outcome?.Current is not { } current)
         {
             var wasShown = shown is not null;
@@ -200,9 +214,14 @@ public sealed partial class OutcomeBar : UserControl
     }
 
     private void RaiseResultChanged() =>
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ResultChanged?.Invoke(this, EventArgs.Empty));
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+            AppShutdown.Run(this, () => ResultChanged?.Invoke(this, EventArgs.Empty)));
 
-    private void ApplyRefreshState() => RefreshButton.IsEnabled = CanRead && outcome?.CanReadSession == true;
+    private void ApplyRefreshState()
+    {
+        if (!AppShutdown.HasBegun)
+            RefreshButton.IsEnabled = CanRead && outcome?.CanReadSession == true;
+    }
 
     // The result is the only next step, so it is shown whole when it fits. When it doesn't, it starts at the top of the
     // viewport. The scroll doesn't animate: an animation heads for the offset that was right when it began, and the next
@@ -210,17 +229,19 @@ public sealed partial class OutcomeBar : UserControl
     private void StartReveal()
     {
         StopReveal();
+        if (AppShutdown.HasBegun)
+            return;
         var generation = revealGeneration;
         revealClock = Stopwatch.StartNew();
         revealTimer = DispatcherQueue.CreateTimer();
         revealTimer.Interval = revealInterval;
         revealTimer.Tick += RevealTimer_Tick;
         revealTimer.Start();
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Tick(() =>
         {
             if (generation == revealGeneration)
                 RevealOnce(settleLayout: true);
-        });
+        }, StopReveal));
     }
 
     private void StopReveal()
@@ -237,19 +258,24 @@ public sealed partial class OutcomeBar : UserControl
         UnwatchInput();
     }
 
+    // A tick of the window that is closing ends the reveal and touches nothing: Unloaded may not come before the window
+    // is gone. A tick of a bar that is out of the tree still ends the window on time.
     private void RevealTimer_Tick(DispatcherQueueTimer sender, object args)
     {
-        if (revealClock is not { } clock || clock.Elapsed >= revealWindow || !Bar.IsOpen)
+        AppShutdown.Tick(() =>
         {
-            StopReveal();
-            return;
-        }
-        RevealOnce(settleLayout: false);
+            if (revealClock is not { } clock || clock.Elapsed >= revealWindow || !Bar.IsOpen)
+            {
+                StopReveal();
+                return;
+            }
+            RevealOnce(settleLayout: false);
+        }, StopReveal);
     }
 
     private void RevealOnce(bool settleLayout)
     {
-        if (!IsLoaded || !Bar.IsOpen || FindViewer() is not { } viewer)
+        if (!IsLoaded || XamlRoot is null || !Bar.IsOpen || FindViewer() is not { } viewer)
             return;
         WatchInput(viewer);
         if (settleLayout)
@@ -308,6 +334,9 @@ public sealed partial class OutcomeBar : UserControl
         if (revealViewer is not { } viewer)
             return;
         revealViewer = null;
+        // The window that closes takes its handlers with it, and its elements answer nothing.
+        if (AppShutdown.HasBegun)
+            return;
         viewer.RemoveHandler(PointerPressedEvent, revealPointerInput);
         viewer.RemoveHandler(PointerWheelChangedEvent, revealPointerInput);
         viewer.RemoveHandler(KeyDownEvent, revealKeyInput);
@@ -345,8 +374,8 @@ public sealed partial class OutcomeBar : UserControl
 
     private void Outcome_OpenResultChanged(object? sender, EventArgs e)
     {
-        // A page that isn't on screen stays silent.
-        if (IsLoaded && outcome?.Current is { } current)
+        // A page that isn't on screen stays silent, and so does a window that is closing.
+        if (!AppShutdown.HasBegun && IsLoaded && outcome?.Current is { } current)
             FrameworkElementAutomationPeer.FromElement(Bar)?.RaiseNotificationEvent(
                 AutomationNotificationKind.ActionCompleted,
                 AutomationNotificationProcessing.ImportantMostRecent,

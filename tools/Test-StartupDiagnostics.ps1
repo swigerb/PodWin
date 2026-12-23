@@ -27,6 +27,36 @@ function Assert([bool] $Condition, [string] $Description) {
     if (-not $Condition) { throw "FAIL: $Description" }
 }
 
+# A close that does not end cleanly reports the app's own exit code: the crash of a callback that ran after the window
+# closed is 0xC000027B, and the cleanup kill leaves no other trace of it. The messages of other failures are not repeated.
+$crashed = [pscustomobject]@{ HasExited = $true; ExitCode = -1073741189 }
+$ownCheck = [pscustomobject]@{ Exception = [InvalidOperationException]::new('Native smoke did not exit with code zero.') }
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $crashed) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=-1073741189 (0xC000027B)') `
+    'A crash at close reports its exit code in decimal and in hex'
+$foreign = [pscustomobject]@{ Exception = [TimeoutException]::new('a private path: C:\Users\someone') }
+$running = [pscustomobject]@{ HasExited = $false; ExitCode = $null }
+Assert ((Get-NativeSmokeExitFailureText $foreign $running) -ceq
+    'NativeSmokeExitFailure; Reason=TimeoutException; HasExited=False; ExitCode=none') `
+    'A process that is still up has no exit code, and a foreign message is not repeated'
+Assert ((Get-NativeSmokeExitFailureText $ownCheck ([pscustomobject]@{ HasExited = $true; ExitCode = 1 })) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=1 (0x00000001)') `
+    'An ordinary exit code is reported in both forms'
+Assert ((Get-NativeSmokeExitFailureText $ownCheck $null) -ceq
+    'NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=False; ExitCode=none') `
+    'A process that cannot be read is not an error of its own'
+# How long after its last result the run closed: nothing without a result, a pass inside the 1.5 s of the reveal, a note after.
+Assert ((Get-CloseAfterResultText $null $true) -ceq '') 'A run without a result says nothing about it'
+Assert ((Get-CloseAfterResultText 400 $true) -ceq
+    'PASS: PodWin exited cleanly although it was closed 400 ms after a result appeared, while the reveal of that result still ran.') `
+    'A clean close inside the reveal is a pass'
+Assert ((Get-CloseAfterResultText 1499 $true).StartsWith('PASS: ', [StringComparison]::Ordinal)) 'The reveal runs up to 1500 ms'
+Assert ((Get-CloseAfterResultText 1500 $true).StartsWith('NOTE: ', [StringComparison]::Ordinal)) 'A close after the reveal is no test of it'
+Assert ((Get-CloseAfterResultText 400 $false) -ceq
+    'MEASURED: the close was requested 400 ms after the last result appeared (its reveal runs 1500 ms).') `
+    'A close that failed says when it came, and never passes'
+Write-Output 'PASS: a close that does not end cleanly reports the app exit code and how long after its last result it came.'
+
 function Capture-Diagnostics($Info, $Failure) {
     $writer = [IO.StringWriter]::new()
     $previous = [Console]::Error
@@ -215,6 +245,14 @@ try {
             $expectedCloses = if ($case.Exited) { 0 } else { 1 }
             Assert ($process.CloseCalls -eq $expectedCloses -and $process.Disposals -eq 1) 'Normal close and process disposal occur exactly once'
         }
+        # The failures say what the app exited with, which the cleanup kill would otherwise erase.
+        $exitText = $exitErrors.ToString()
+        Assert ($exitText.Contains('NativeSmokeExitFailure; Reason=Native smoke did not exit with code zero.; HasExited=True; ExitCode=42 (0x0000002A)')) `
+            'A nonzero exit reports its exit code'
+        Assert ($exitText.Contains('NativeSmokeExitFailure; Reason=Native smoke timed out waiting for normal exit.; HasExited=False; ExitCode=none')) `
+            'A process that never exited reports no exit code'
+        Assert ($exitText.Contains('Reason=Native smoke left a top-level window or crash dialog after close.')) `
+            'A window that was left behind is reported'
     }
     finally { [Console]::SetError($previousError); $exitErrors.Dispose() }
     Write-Output 'PASS: actual native finalizer rejects non-clean exits before fake cleanup; seven cases, no app launch.'

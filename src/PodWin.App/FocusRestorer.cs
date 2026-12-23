@@ -13,7 +13,8 @@ internal static class FocusRestorer
     public static void Restore(FocusRestoration state, Control target, FocusState focus = FocusState.Keyboard)
     {
         var token = state.Begin();
-        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        // The callback is queued behind other work, so the window can be closing by the time that it runs.
+        target.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => AppShutdown.Run(target, () =>
         {
             var root = target.XamlRoot;
             var loaded = target.IsLoaded && root is not null;
@@ -22,7 +23,7 @@ internal static class FocusRestorer
             var usable = target.IsEnabled && target.IsTabStop && target.Visibility == Visibility.Visible;
             if (state.ShouldRestore(token, loaded, usable, dialogOpen))
                 target.Focus(focus);
-        });
+        }));
     }
 
     public static void RestoreAfterDialog(

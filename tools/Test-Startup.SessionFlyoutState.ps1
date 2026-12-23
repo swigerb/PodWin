@@ -253,6 +253,10 @@ function Assert-OutcomeIdDrawn([string] $BarId, [string] $IdPattern, [string] $L
     Write-Host "PASS: the ID in the $Label result is drawn whole inside its bar; $measured."
 }
 
+# When the last result appeared. The close at the end of a scenario says how long after it came: a close within the 1.5
+# seconds that a result's reveal runs is the worst moment for a timer or a queued callback of that result.
+function Set-OutcomeSeen { $script:OutcomeSeenAt = [System.Diagnostics.Stopwatch]::StartNew() }
+
 # A result says what the operation did, then whether the list was read again. The text and the refresh button must be
 # on screen together without scrolling. With a framing, the Images page has to show the result as its room allows.
 function Assert-OperationOutcome(
@@ -263,6 +267,7 @@ function Assert-OperationOutcome(
         $bar = By-Id $Id
         (Test-ElementText $bar $Title) -and (Test-ElementText $bar $Message) -and (Test-OutcomeSeverity $bar $Severity)
     } "the $Label result: $Severity, '$Title', '$Message'"
+    Set-OutcomeSeen
     $mode = Get-OutcomeFramingNow $Framing
     if ($mode -ne 'Legacy') {
         Assert-OutcomeFraming $mode $Id $Title $Message $Label $Framing ([bool] $OffersRefresh)
@@ -284,6 +289,33 @@ function Assert-OperationOutcome(
     }
     if (-not $OffersRefresh -and (By-Id $refreshId)) { throw "The $Label result still offers to refresh the inventory." }
     Write-Host "PASS: the $Label result shows $Severity, '$Title' and '$Message'; refresh offered=$OffersRefresh."
+}
+
+# The Close button of a result bar, which is InfoBar's own. It is looked for inside the bar, so that the Close button of a
+# dialog is never taken for it.
+function Find-OutcomeCloseButton($Bar) {
+    $id = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'CloseButton')
+    $name = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::NameProperty, 'Close')
+    $Bar.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.OrCondition]::new($id, $name))
+}
+
+# A person can close PodWin while the reveal of a result still runs (1.5 seconds). The scenario shows its last result
+# again, by closing the bar and repeating the one click that made it, and then ends: the close comes within a few hundred
+# milliseconds. A timer or a queued callback that runs after the window is gone ends the process with an error, and the
+# exit code that the close is checked with is not zero then.
+function Show-ResultAgainBeforeTheClose([string] $Id, [scriptblock] $Show, [string] $Label) {
+    $bar = Wait-ForUi { By-Id $Id } "the $Label result before it is closed"
+    $close = Find-OutcomeCloseButton $bar
+    if (-not $close) { throw "The $Label result has no Close button that the harness can invoke." }
+    $close.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $null = Wait-ForUi { -not (By-Id $Id) } "the $Label result to close"
+    & $Show
+    $null = Wait-ForUi { By-Id $Id } "the $Label result shown again"
+    Set-OutcomeSeen
+    Write-Host "The $Label result is shown again. The scenario ends now, so that PodWin is closed while its reveal runs."
 }
 
 # InfoBar leaves 18 DIP between its action button and its bottom edge. UI Automation reports only the visible part of the

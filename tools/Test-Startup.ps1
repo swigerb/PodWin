@@ -2357,6 +2357,7 @@ finally {
     }
     try {
     if ($process) {
+        $closeAfterResultMs = $null
         try {
             if (-not $failed -and -not $CrashPreview) {
                 $phase = 'normal close and async teardown'
@@ -2370,6 +2371,10 @@ finally {
                         $null = Wait-ForUi { Find-VisibleSessionFlyoutElement 'SessionFlyout' } `
                             'owned-session flyout before normal close'
                     }
+                    # How long ago the scenario's last result appeared: a close within its 1.5 second reveal is the worst
+                    # moment for a timer or a queued callback of that result.
+                    $resultSeen = Get-Variable -Name OutcomeSeenAt -Scope Script -ErrorAction SilentlyContinue
+                    $closeAfterResultMs = if ($resultSeen -and $resultSeen.Value) { [long] $resultSeen.Value.ElapsedMilliseconds } else { $null }
                     if (-not $process.CloseMainWindow()) { throw 'Native smoke could not request normal close.' }
                     if ($OwnedStartFailure) {
                         $unknownExitTitle = Get-ExpectedUiText (
@@ -2405,11 +2410,17 @@ finally {
                         [System.Windows.Automation.AutomationElement]::ProcessIdProperty, $process.Id)).Count
                 Assert-NativeSmokeExit -HasExited $hasExited -ExitCode $exitCode -RemainingWindows $remainingWindows
                 Write-Host 'PASS: normal close exited with code zero and no remaining top-level windows.'
+                $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $true
+                if ($closeAfterResultText) { Write-Host $closeAfterResultText }
             }
         }
         catch {
             $failed = $true
             [Console]::Error.WriteLine("Native smoke failed during ${phase}; non-clean exit recorded before cleanup.")
+            # The app's own exit code is the only trace of a crash at close: the cleanup below kills a process that is still up.
+            [Console]::Error.WriteLine((Get-NativeSmokeExitFailureText $_ $process))
+            $closeAfterResultText = Get-CloseAfterResultText $closeAfterResultMs $false
+            if ($closeAfterResultText) { [Console]::Error.WriteLine($closeAfterResultText) }
         }
         finally {
             if (-not $process.HasExited) {

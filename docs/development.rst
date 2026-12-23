@@ -592,6 +592,18 @@ handlers; runtime operations stay outside the window. Future lifecycle and
 Compose workflows should add independently testable orchestration, not more
 runtime logic in the window.
 
+A timer or a queued callback can run after its window has closed, and Unloaded
+may not come before the window is gone. WinUI then answers "The object has been
+closed", and the process ends with an error. MainWindow calls AppShutdown.Begin
+wherever it decides to close. Every callback that a timer or the dispatcher
+queue delivers (a result bar's reveal, a focus return, a layout correction)
+runs through AppShutdown.Run, or AppShutdown.Tick for a timer that ends itself.
+Both are LateWork in src\PodWin.Presentation: nothing runs in a closing window,
+and a failure that comes with the close is not an error, while any other failure
+is. A routed handler is removed with the delegate that was added, never with a
+new one. The native smoke scenarios close PodWin at their end, in some of them
+within 1.5 seconds after a result, and require exit code zero.
+
 EnableMsixTooling remains enabled even in the unpackaged direct build: its
 SDK targets include the compiled WinUI resources in folder publishing.
 Publishing fails explicitly if PodWin.pri is missing. This tooling flag

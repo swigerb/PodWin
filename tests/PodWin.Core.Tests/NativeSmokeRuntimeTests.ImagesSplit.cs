@@ -193,7 +193,7 @@ public sealed partial class NativeSmokeRuntimeTests
         Assert.Contains("StartReveal();\n                RaiseResultChanged();", apply, StringComparison.Ordinal);
         Assert.Contains("Bar.IsOpen = true;\n        StartReveal();\n        RaiseResultChanged();", apply, StringComparison.Ordinal);
         Assert.Contains(
-            "DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => ResultChanged?.Invoke(this, EventArgs.Empty));",
+            "DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>\n            AppShutdown.Run(this, () => ResultChanged?.Invoke(this, EventArgs.Empty)));",
             bar, StringComparison.Ordinal);
 
         Assert.Contains(
