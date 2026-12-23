@@ -184,7 +184,7 @@ public sealed class SandboxDestinationPresetsTests
     [Fact]
     public void TheHarnessListsTheSameRegistryHostsInTheSameOrderAsThePreset()
     {
-        var script = SourceTree.Read(@"tools\Test-Startup.SandboxDestinations.ps1");
+        var script = File.ReadAllText(HarnessSource.ExpandedSourcePath()).ReplaceLineEndings("\n");
         var function = System.Text.RegularExpressions.Regex.Match(script,
             @"function Get-SandboxRegistryHosts \{\s*@\((?<hosts>[^)]*)\)\s*\}");
 

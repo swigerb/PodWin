@@ -118,7 +118,7 @@
                                 </StackPanel>
                                 <StackPanel Spacing="{StaticResource PodWinSpaceSmall}">
                                     <TextBlock x:Uid="SandboxPresetsHeading"
-                                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                               Style="{StaticResource PodWinCaptionStyle}" FontWeight="SemiBold" />
                                     <ItemsControl x:Name="SandboxPresetsList"
                                                   x:Uid="SandboxPresetsList"
                                                   ItemsSource="{x:Bind Destinations.Presets, Mode=OneWay}"
@@ -135,7 +135,7 @@
                                                               HorizontalAlignment="Left">
                                                             <TextBlock x:Uid="SandboxPresetRowName"
                                                                        Text="{x:Bind Name}" TextWrapping="Wrap"
-                                                                       Style="{StaticResource BodyStrongTextBlockStyle}"
+                                                                       Style="{StaticResource PodWinCaptionStyle}" FontWeight="SemiBold"
                                                                        AutomationProperties.AutomationId="{x:Bind presentation:SandboxDestinationPresetRowViewModel.RowAutomationId(Key)}" />
                                                             <Border Grid.Column="1" Style="{StaticResource PodWinPillStyle}"
                                                                     VerticalAlignment="Center"
