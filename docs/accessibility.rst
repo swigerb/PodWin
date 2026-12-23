@@ -98,9 +98,14 @@ so it does not speak when the louder voice is gone. ``VoiceOrder`` in
 ``PodWin.Presentation`` holds this rule, and every place that speaks asks it:
 
 * A line behind an open dialog waits and is said when the dialog closes, with the
-  text that the page shows then. A line inside the dialog speaks. A dialog that
-  gives the result of what finished behind it, the result of a **Run** or of
-  **Try in sandbox**, says what the page shows for it, so those lines stay silent.
+  text that the page shows then. It speaks only after no dialog has been open for
+  400 ms, the pause that every line waits. A dialog that opens another one, such
+  as the user guide that the command palette opens, leaves a moment with none
+  open, and the line must not talk into the second dialog. The footer and the
+  lines that the Containers page raises wait the same way. A line inside the
+  dialog speaks. A dialog that gives the result of what finished behind it, the
+  result of a **Run** or of **Try in sandbox**, says what the page shows for it,
+  so those lines stay silent.
   The dialog loads its data after its content has loaded, because a line takes the
   text it finds at load for old news (``ContentLoadedGate``); the platform raises
   ``ContentDialog.Opened`` first and the content's ``Loaded`` event on the next

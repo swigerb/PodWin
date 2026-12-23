@@ -897,6 +897,48 @@ public sealed class SpokenMomentsTests
         Assert.Equal(model.InventoryStatus, stage.Heard[0].Text);
     }
 
+    // A dialog that opens another one, such as the command palette that opens the user guide, leaves a moment with none open.
+    // A line that waited behind the first one must not speak in that moment, nor into the second dialog. It speaks once, when
+    // no dialog has been open for a pause. The lines are asked what the app asks: a real dialog tracker, in the same terms.
+    // The line looks again every 400 ms, from the moment that its text changed.
+    [Fact]
+    public void ALineThatWaitedBehindADialogIsNotSaidInTheMomentBetweenTwoDialogsAndIsSaidAPauseAfterTheLastOne()
+    {
+        var stage = new Stage();
+        var dialogs = new DialogPresentationTracker(new DialogGate(TimeSpan.FromSeconds(30), stage.Clock));
+        stage.DialogProbe = () => dialogs.IsActiveWithin(StatusLineAnnouncement.Pause);
+        var behind = "";
+        stage.Add("Behind", () => behind);
+        stage.Load();
+
+        // At 0 ms the first dialog is open and the line changes.
+        Assert.True(dialogs.Gate.TryEnter());
+        behind = "Ready";
+        stage.Changed();
+        stage.Advance(TimeSpan.FromMilliseconds(1000));
+        Assert.Empty(stage.Heard);
+
+        // At 1000 ms the first dialog closes. The line looks at 1200 ms, in the moment before the second one opens at 1250 ms.
+        dialogs.Gate.Exit();
+        stage.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.Empty(stage.Heard);
+        Assert.True(dialogs.Gate.TryEnter());
+        stage.Advance(TimeSpan.FromMilliseconds(2000));
+        Assert.Empty(stage.Heard);
+
+        // At 3250 ms the last dialog closes. The look at 3600 ms is 350 ms after it, so the line waits, and it speaks at 4000 ms.
+        dialogs.Gate.Exit();
+        stage.Advance(TimeSpan.FromMilliseconds(450));
+        Assert.Empty(stage.Heard);
+        stage.Advance(second);
+
+        Assert.Equal(["Behind"], stage.HeardLines);
+        Assert.Equal("Ready", stage.Heard[0].Text);
+        Assert.Equal(TimeSpan.FromMilliseconds(4000), stage.Heard[0].At);
+        stage.Advance(second);
+        Assert.Single(stage.Heard);
+    }
+
     // The command palette or the user guide says nothing about a read that finishes behind it. The read waits, and it is
     // said once when the dialog closes, with the caption that the page shows then.
     [Fact]

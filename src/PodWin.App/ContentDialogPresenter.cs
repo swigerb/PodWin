@@ -15,9 +15,15 @@ internal static class ContentDialogPresenter
     private static readonly ConditionalWeakTable<XamlRoot, DialogPresentationTracker> states = new();
     private static readonly ConditionalWeakTable<XamlRoot, Func<CancellationToken, Task>> beforeShow = new();
 
-    // A page or footer asks this when it is about to speak, and it may already have left the window by then.
+    // Whether a dialog is open now. The asker may already have left the window, and then there is none.
     public static bool IsShowing(XamlRoot? xamlRoot) =>
         xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) && state.IsActive;
+
+    // A voice that waits for a dialog asks this instead. A dialog that opens another one leaves a moment with none open, so
+    // the voice speaks only after no dialog has been open for the pause that every status line waits.
+    public static bool IsShowingOrJustClosed(XamlRoot? xamlRoot) =>
+        xamlRoot is not null && states.TryGetValue(xamlRoot, out var state) &&
+        state.IsActiveWithin(StatusLineAnnouncement.Pause);
 
     // The dialog on screen gives the result of what finished behind it, so what the page shows for it is said.
     public static bool IsGivingResult(XamlRoot? xamlRoot) =>
