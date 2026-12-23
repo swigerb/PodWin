@@ -568,11 +568,20 @@ public sealed class UserGuideTests
         foreach (var phrase in new[] { "first slice", "Remaining:", "not yet natively", "qualification" })
             Assert.DoesNotContain(phrase, source, StringComparison.Ordinal);
 
-        // People start here. The first section is short, starts with the Store, and leaves version rules to Compatibility.
+        // People start here. The first section starts with the Store, states the requirements in a few lines before
+        // the first step, and leaves version rules to Compatibility.
         var start = Assert.Single(UserGuideDocument.Parse(source, "Untitled guide", "Warning"),
             section => section.Title == "Getting started").Text;
         Assert.True(start.Length <= 4000, $"Getting started has {start.Length} characters.");
-        Assert.Contains("1. Install PodWin from the Microsoft Store", start, StringComparison.Ordinal);
+        Assert.StartsWith("Install PodWin from the Microsoft Store.", start, StringComparison.Ordinal);
+        string[] fragments =
+        [
+            "Install PodWin from the Microsoft Store.", "Windows 11 24H2 (build 26100) or later, on an x64 or Arm64 PC",
+            "WSL 3.0.5 or later", "Compatibility lists the tested versions", "1. Open PodWin."
+        ];
+        var order = fragments.Select(fragment => start.IndexOf(fragment, StringComparison.Ordinal)).ToArray();
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order().ToArray(), order);
         Assert.DoesNotMatch(@"\b(?:SDK|CLI|channel|route|gate|malformed)\b", start);
         Assert.DoesNotMatch(@"\b(?:SDK-owner|CLI-route|owned-session SDK|channel-owned)\b", source);
     }

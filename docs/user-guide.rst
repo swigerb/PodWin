@@ -18,30 +18,28 @@ test runtime, not real WSLc output. Each image has a dark-theme variant
 Getting started
 ---------------
 
-You need:
+Install PodWin from the `Microsoft Store <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_.
+The Store also keeps it up to date. PodWin needs:
 
-* **Windows:** Windows 11 24H2 (build 26100) or later, on an x64 or Arm64 PC.
-* **WSL:** WSL 3.0.5 or later. WSL comes from Microsoft, and you install it separately.
-  Follow the `official WSLc setup guide
-  <https://learn.microsoft.com/windows/wsl/wsl-container>`_. To get the latest version, run
-  ``wsl --update`` in a terminal.
+* Windows 11 24H2 (build 26100) or later, on an x64 or Arm64 PC.
+* WSL 3.0.5 or later. WSL comes from Microsoft, and you install it separately. Follow the
+  `official WSLc setup guide <https://learn.microsoft.com/windows/wsl/wsl-container>`_. To
+  get the latest version, run ``wsl --update`` in a terminal.
 
 WSL 3.0.3 and 3.0.4 also work, with limits. `Compatibility`_ lists the tested versions.
 
-To run your first container:
+Then run your first container:
 
-1. Install PodWin from the `Microsoft Store
-   <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_. The Store also keeps it up to date.
-2. Open PodWin. It checks Windows and WSL, and changes nothing. If something is missing, a
+1. Open PodWin. It checks Windows and WSL, and changes nothing. If something is missing, a
    checklist says what to do.
-3. On the **Set up PodWin** card, select **Create session**, then **Continue**, then
+2. On the **Set up PodWin** card, select **Create session**, then **Continue**, then
    **Create & connect**. PodWin creates a private WSLc session for your containers, starts
    it, and connects to it. If the card offers **Reconnect** instead, select that, then
    **Reconnect & connect**.
-4. On **Images**, select **Pull image…** and enter a public image, such as
+3. On **Images**, select **Pull image…** and enter a public image, such as
    ``docker.io/library/nginx:alpine``. Select **Review pull…**, then **Pull image**. When
    the pull finishes, select **Refresh inventory**.
-5. Open the image's menu, select **Run…**, and enter a container name. To open this example
+4. Open the image's menu, select **Run…**, and enter a container name. To open this example
    in your browser, turn on **Publish one port to this PC only**, and set host port 8080
    and container port 80. Select **Review**, then **Run**, then **Open in browser**.
 
