@@ -231,4 +231,37 @@ public sealed class NativeSmokeRefreshFailureTests
         Assert.Contains(recovery, body, StringComparison.Ordinal);
         Assert.Contains(capture, body, StringComparison.Ordinal);
     }
+
+    // 900 x 640 is the smallest window. The failed refresh must show its text and its button there too, and the window must
+    // come back, because the scenario goes on from it.
+    [Fact]
+    public void TheFailedRefreshIsAlsoCheckedAtTheSmallestWindowAndTheWindowComesBack()
+    {
+        var recovery = System.Text.RegularExpressions.Regex.Match(harness, @"(?ms)^function Assert-FailedRefreshRecovery\b.*?^}").Value;
+        var captured = recovery.IndexOf("Save-DetailsScreenshot $Screenshot", StringComparison.Ordinal);
+        var smallest = recovery.IndexOf("Assert-OperationOutcomeAtMinimumSize $Id 'Warning' $warningTitle $warningMessage", captured, StringComparison.Ordinal);
+        var refresh = recovery.IndexOf("Invoke-Button \"${Id}Refresh\"", smallest, StringComparison.Ordinal);
+        Assert.True(captured > 0 && smallest > captured && refresh > smallest,
+            "the smallest-window check must run after the capture and before Refresh inventory");
+        Assert.Contains("if ($AtMinimumSize) {", recovery[captured..smallest], StringComparison.Ordinal);
+
+        var small = System.Text.RegularExpressions.Regex.Match(harness, @"(?ms)^function Assert-OperationOutcomeAtMinimumSize\b.*?^}").Value;
+        var resize = small.IndexOf("$transform.Resize(1, 1)", StringComparison.Ordinal);
+        var settled = small.IndexOf("the window to settle at 900 x 640 for the $Label", resize, StringComparison.Ordinal);
+        var inView = small.IndexOf("Wait-InViewport { By-Id $Id } \"the $Label result at 900 x 640\" -PreserveFocus", settled, StringComparison.Ordinal);
+        var outcome = small.IndexOf("Assert-OperationOutcome $Id $Severity $Title $Message \"$Label at 900 x 640\" -OffersRefresh", inView, StringComparison.Ordinal);
+        var restore = small.IndexOf("$transform.Resize($original.Width, $original.Height)", outcome, StringComparison.Ordinal);
+        var returned = small.IndexOf("the window to return from 900 x 640 after the $Label", restore, StringComparison.Ordinal);
+        Assert.True(resize >= 0 && settled > resize && inView > settled && outcome > inView && restore > outcome && returned > restore);
+        Assert.Contains("finally {", small[outcome..restore], StringComparison.Ordinal);
+        Assert.Contains("if ($Maximize) {", small[..resize], StringComparison.Ordinal);
+        Assert.DoesNotContain("Set-MinimumWindow", small, StringComparison.Ordinal);
+
+        // Only the Volumes journey asks for it, which is where the delete result was never checked at this size.
+        foreach (var journey in new[] { "Assert-VolumesJourney", "Assert-ImagePullJourney", "Assert-ContainerActions", "Assert-ImagePruneJourney", "Assert-OwnedSessionJourney" })
+        {
+            var text = System.Text.RegularExpressions.Regex.Match(harness, $@"(?ms)^function {journey}\b.*?^}}").Value;
+            Assert.Equal(journey == "Assert-VolumesJourney", text.Contains("-AtMinimumSize", StringComparison.Ordinal));
+        }
+    }
 }

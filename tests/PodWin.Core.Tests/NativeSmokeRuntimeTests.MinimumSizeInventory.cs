@@ -1245,4 +1245,103 @@ public sealed partial class NativeSmokeRuntimeTests
         var passed = Step("Write-Host \"PASS: $HeaderId rows are stacked", tolerance);
         Assert.True(passed > tolerance);
     }
+
+    [Fact]
+    public async Task TheSmallestWindowCheckRunsInAWindowThatIsAlreadySmallAndLeavesEveryWindowAsItFoundIt()
+    {
+        // Set-MinimumWindow waits for the window to get smaller. In a scenario that starts at 900 x 640 nothing does, so a
+        // check that called it timed out there. A maximized window is not resized at all.
+        var run = await RunExtractedHarnessFunctionsAsync(
+            ["Assert-OperationOutcomeAtMinimumSize", "Set-MinimumWindow"],
+            """
+            Add-Type -AssemblyName WindowsBase
+            $script:log = [System.Collections.Generic.List[string]]::new()
+            $script:state = @{ Bounds = $null; Shrinks = $true }
+            $script:outcomeFails = $false
+            $Maximize = $false
+            $TimeoutSeconds = 5
+            function Write-Host {
+                param([Parameter(ValueFromRemainingArguments)] $Text)
+                $line = $Text -join ' '
+                if ($line.StartsWith('SKIP:')) { $script:log.Add("host:$line") }
+            }
+            function Wait-ForUi([scriptblock] $Condition, [string] $Description) {
+                for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                    $result = & $Condition
+                    if ($result) { return $result }
+                }
+                throw "Timed out waiting for $Description."
+            }
+            function Assert-TitleBarCaptionAlignment([string] $Description) { }
+            function Wait-InViewport([scriptblock] $Find, [string] $Description, [switch] $PreserveFocus) {
+                $script:log.Add('in-view:' + $script:state.Bounds.Width)
+            }
+            function Assert-OperationOutcome([string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label, [switch] $OffersRefresh) {
+                $script:log.Add("outcome:$($script:state.Bounds.Width)x$($script:state.Bounds.Height):$Label")
+                if ($script:outcomeFails) { throw 'The result is cut off.' }
+            }
+            $transform = [pscustomobject]@{ Current = [pscustomobject]@{ CanResize = $true } }
+            $transform | Add-Member ScriptMethod Resize {
+                param($Width, $Height)
+                $script:log.Add("resize:$Width x $Height")
+                if ($script:state.Shrinks) {
+                    $script:state.Bounds = [System.Windows.Rect]::new(0, 0, [Math]::Max($Width, 900), [Math]::Max($Height, 640))
+                }
+            }
+            $window = [pscustomobject]@{}
+            $window | Add-Member ScriptProperty Current { [pscustomobject]@{ BoundingRectangle = $script:state.Bounds } }
+            $window | Add-Member ScriptMethod GetCurrentPattern { param($Pattern) $transform }
+            $window | Add-Member ScriptMethod FindAll { param($Scope, $Condition) @() }
+
+            function Try-Check([double] $Width, [double] $Height, [switch] $Maximized, [switch] $OutcomeFails, [switch] $CannotShrink) {
+                $script:log.Clear()
+                $script:state.Bounds = [System.Windows.Rect]::new(0, 0, $Width, $Height)
+                $script:state.Shrinks = -not $CannotShrink
+                $script:outcomeFails = $OutcomeFails.IsPresent
+                $script:Maximize = $Maximized.IsPresent
+                $failure = ''
+                try { Assert-OperationOutcomeAtMinimumSize 'VolumesOutcome' 'Warning' 'T' 'M' 'volume Delete' }
+                catch { $failure = $_.Exception.Message }
+                [pscustomobject]@{
+                    Error = $failure
+                    Log = @($script:log)
+                    Final = "$($script:state.Bounds.Width)x$($script:state.Bounds.Height)"
+                }
+            }
+            [pscustomobject]@{
+                Large = Try-Check 1280 800
+                AlreadySmallest = Try-Check 900 640
+                Maximized = Try-Check 1920 1080 -Maximized
+                OutcomeFails = Try-Check 1280 800 -OutcomeFails
+                CannotShrink = Try-Check 1280 800 -CannotShrink
+            } | ConvertTo-Json -Depth 5 -Compress
+            """);
+
+        Assert.True(run.ExitCode == 0, $"Smallest window check run failed: {run.Output}\n{run.Error}");
+        using var document = JsonDocument.Parse(run.Output.Trim());
+        var result = document.RootElement;
+        string[] Log(string name) => result.GetProperty(name).GetProperty("Log").EnumerateArray().Select(entry => entry.GetString()!).ToArray();
+        string Error(string name) => result.GetProperty(name).GetProperty("Error").GetString()!;
+        string Final(string name) => result.GetProperty(name).GetProperty("Final").GetString()!;
+
+        Assert.Equal(["resize:1 x 1", "in-view:900", "outcome:900x640:volume Delete at 900 x 640", "resize:1280 x 800"], Log("Large"));
+        Assert.Equal("", Error("Large"));
+        Assert.Equal("1280x800", Final("Large"));
+
+        Assert.Equal("", Error("AlreadySmallest"));
+        Assert.Equal(["resize:1 x 1", "in-view:900", "outcome:900x640:volume Delete at 900 x 640", "resize:900 x 640"], Log("AlreadySmallest"));
+        Assert.Equal("900x640", Final("AlreadySmallest"));
+
+        Assert.Equal("", Error("Maximized"));
+        Assert.Equal(["host:SKIP: the volume Delete result is not checked at 900 x 640, because the window is maximized."], Log("Maximized"));
+        Assert.Equal("1920x1080", Final("Maximized"));
+
+        Assert.Equal("The result is cut off.", Error("OutcomeFails"));
+        Assert.Equal("resize:1280 x 800", Log("OutcomeFails")[^1]);
+        Assert.Equal("1280x800", Final("OutcomeFails"));
+
+        Assert.Contains("needs a 900 x 640 window", Error("CannotShrink"), StringComparison.Ordinal);
+        Assert.DoesNotContain(Log("CannotShrink"), entry => entry.StartsWith("outcome:", StringComparison.Ordinal));
+        Assert.Equal("1280x800", Final("CannotShrink"));
+    }
 }

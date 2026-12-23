@@ -610,7 +610,7 @@ function Assert-VolumesJourney {
     $failedRefreshTrace = "$rereadTrace,gate:VolumeRemove,info,$volumeRead,volume-remove,gate:Inspect,info,volumes-fail"
     $deletedTrace = "$failedRefreshTrace,gate:Inspect,info,$volumeRead"
     Assert-FailedRefreshRecovery 'VolumesOutcome' 'VolumesDeleteSucceeded' '' 'volume Delete' `
-        'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8
+        'volume-delete-refresh-failed' $failedRefreshTrace $deletedTrace 7 8 -AtMinimumSize
     if (Find-RowByText (Wait-ForUi { By-Id 'VolumeInventory' } 'volume inventory after the Delete') 'smoke-volume') {
         throw 'The deleted volume is still listed after the refresh.'
     }

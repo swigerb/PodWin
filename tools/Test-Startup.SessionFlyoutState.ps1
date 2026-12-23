@@ -52,17 +52,60 @@ function Assert-OutcomeBottomEdgeOnScreen([string] $Id, [string] $Label) {
 # The operation worked, but the list could not be read. The result says both, and its button reads the list once.
 function Assert-FailedRefreshRecovery(
     [string] $Id, [string] $TitleKey, [string] $Detail, [string] $Label, [string] $Screenshot,
-    [string] $FailedTrace, [string] $RecoveredTrace, [int] $FailedReads, [int] $RecoveredReads, [scriptblock] $Confirm) {
+    [string] $FailedTrace, [string] $RecoveredTrace, [int] $FailedReads, [int] $RecoveredReads, [scriptblock] $Confirm,
+    [switch] $AtMinimumSize) {
     $title = Get-OutcomeText $TitleKey
     $prefix = if ($Detail) { "$Detail " } else { '' }
-    Assert-OperationOutcome $Id 'Warning' ((Get-OutcomeText 'OutcomeRefreshFailedTitle') -f $title) `
-        ($prefix + (Get-OutcomeText 'OutcomeRefreshNeeded')) "$Label with a failed refresh" -OffersRefresh
+    $warningTitle = (Get-OutcomeText 'OutcomeRefreshFailedTitle') -f $title
+    $warningMessage = $prefix + (Get-OutcomeText 'OutcomeRefreshNeeded')
+    Assert-OperationOutcome $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh" -OffersRefresh
     Assert-Calls $FailedReads $FailedTrace
     Save-DetailsScreenshot $Screenshot
+    if ($AtMinimumSize) {
+        Assert-OperationOutcomeAtMinimumSize $Id 'Warning' $warningTitle $warningMessage "$Label with a failed refresh"
+    }
     Invoke-Button "${Id}Refresh"
     if ($Confirm) { & $Confirm }
     Assert-OperationOutcome $Id 'Success' $title ($prefix + (Get-OutcomeText 'OutcomeRefreshed')) "$Label after Refresh inventory"
     Assert-Calls $RecoveredReads $RecoveredTrace
+}
+
+# The smallest window leaves the page the least room. The result must still show its text and its refresh button on
+# screen together there, and the window must return to its size, because the scenario goes on from it. A scenario
+# that already runs at the smallest size has nothing left to shrink, and a maximized window is not resized at all.
+function Assert-OperationOutcomeAtMinimumSize(
+    [string] $Id, [string] $Severity, [string] $Title, [string] $Message, [string] $Label) {
+    if ($Maximize) {
+        Write-Host "SKIP: the $Label result is not checked at 900 x 640, because the window is maximized."
+        return
+    }
+    $original = $window.Current.BoundingRectangle
+    $transform = $window.GetCurrentPattern([System.Windows.Automation.TransformPattern]::Pattern)
+    if (-not $transform.Current.CanResize) { throw 'The window cannot be resized.' }
+    $transform.Resize(1, 1)
+    try {
+        $script:smallestBounds = [System.Windows.Rect]::Empty
+        $smallest = Wait-ForUi {
+            $now = $window.Current.BoundingRectangle
+            $same = $now -eq $script:smallestBounds
+            $script:smallestBounds = $now
+            if ($same -and $now.Width -le $original.Width + 2 -and $now.Height -le $original.Height + 2) { $now }
+        } "the window to settle at 900 x 640 for the $Label"
+        if ([Math]::Abs(($smallest.Width / $smallest.Height) / (900 / 640) - 1) -gt 0.03) {
+            throw "The $Label check needs a 900 x 640 window, but the window is $smallest."
+        }
+        $null = Wait-InViewport { By-Id $Id } "the $Label result at 900 x 640" -PreserveFocus
+        Assert-OperationOutcome $Id $Severity $Title $Message "$Label at 900 x 640" -OffersRefresh
+    }
+    finally {
+        $transform.Resize($original.Width, $original.Height)
+    }
+    $null = Wait-ForUi {
+        $bounds = $window.Current.BoundingRectangle
+        if ([Math]::Abs($bounds.Width - $original.Width) -le 2 -and [Math]::Abs($bounds.Height - $original.Height) -le 2) {
+            $bounds
+        }
+    } "the window to return from 900 x 640 after the $Label"
 }
 
 # The footer reports the failed read. It must not say that an operation failed.
