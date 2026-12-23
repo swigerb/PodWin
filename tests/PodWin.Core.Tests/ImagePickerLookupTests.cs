@@ -829,6 +829,177 @@ public sealed class ImagePickerLookupTests
         Assert.Equal("PodWin will ask before it contacts Microsoft Artifact Registry again.", live.Picker.Live.Status);
     }
 
+    private const string takeBackNotSaved = "PodWin couldn't save this. It will ask again until you close PodWin. Choose Take back again to save it.";
+
+    // A save that the test holds open until it lets it end, and that then succeeds, or fails as the file does when another PodWin
+    // holds its lock.
+    private sealed class HeldSave
+    {
+        private readonly TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public HeldSave(FakeShortListsStore store, bool fails) => store.OnSave = async _ =>
+        {
+            started.TrySetResult();
+            await release.Task;
+            if (fails)
+                throw new IOException("Another PodWin holds the lock.");
+        };
+
+        public Task Started => started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+        public void End() => release.TrySetResult();
+    }
+
+    // What the registry view said, and what the dialog announced, each time it changed. The keeper changes them on the thread of its save.
+    private sealed class WatchedView
+    {
+        private readonly Lock gate = new();
+        private readonly List<string> texts = [];
+        private readonly List<string> announcements = [];
+
+        public WatchedView(ImagePickerViewModel picker) => picker.PropertyChanged += (_, args) =>
+        {
+            lock (gate)
+            {
+                if (args.PropertyName == nameof(ImagePickerViewModel.Live))
+                    texts.Add(picker.Live.PermissionText);
+                else if (args.PropertyName == nameof(ImagePickerViewModel.LiveAnnouncement))
+                    announcements.Add(picker.LiveAnnouncement);
+            }
+        };
+
+        public string[] Texts
+        {
+            get { lock (gate) return [.. texts]; }
+        }
+
+        public string[] Announcements
+        {
+            get { lock (gate) return [.. announcements]; }
+        }
+    }
+
+    // A save that runs has not failed. The lists in memory differ from the file until it ends, and that is no failure: while Allow or
+    // Take back is being saved, the view does not say that PodWin couldn't save, and nothing says it out loud.
+    [Fact]
+    public async Task AllowingAndTakingBackWhileTheSaveRunsNeverSaysThatPodWinCouldntSaveAndNeverAnnouncesIt()
+    {
+        var live = await LiveFixture.OpenAsync();
+        live.Mcr.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "dotnet/aspnet"));
+        live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
+        live.Picker.LiveQuery = "dotnet";
+        await live.Picker.SearchAsync();
+        var watched = new WatchedView(live.Picker);
+
+        var allowSave = new HeldSave(live.Fixture.Store, fails: false);
+        var allowing = live.Picker.AllowAndSearchAsync();
+        await allowSave.Started;
+
+        // The choice is in memory, and the file does not hold it yet.
+        Assert.True(live.Picker.Live.IsAllowed);
+        Assert.Equal("You allowed PodWin to contact Microsoft Artifact Registry.", live.Picker.Live.PermissionText);
+        allowSave.End();
+        await allowing.WaitAsync(TimeSpan.FromSeconds(10));
+        await live.Fixture.Keeper.WhenSavedAsync();
+        Assert.Equal("You allowed PodWin to contact Microsoft Artifact Registry.", live.Picker.Live.PermissionText);
+
+        var takeBackSave = new HeldSave(live.Fixture.Store, fails: false);
+        var first = live.Picker.TakeBackAsync();
+        await takeBackSave.Started;
+
+        // The take-back is in memory, and the file allows the registry until the save ends. A second Take back waits for that save.
+        Assert.Equal("", live.Picker.Live.PermissionText);
+        var second = live.Picker.TakeBackAsync();
+        Assert.False(second.IsCompleted);
+        takeBackSave.End();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal("", live.Picker.Live.PermissionText);
+        Assert.False(live.Picker.Live.CanTakeBack);
+        Assert.Equal("PodWin will ask before it contacts Microsoft Artifact Registry again.", live.Picker.Live.Status);
+        Assert.Equal(ImageShortListsNotice.None, live.Fixture.Keeper.Notice);
+        Assert.DoesNotContain(watched.Texts, text => text.Contains("couldn't save", StringComparison.Ordinal));
+        Assert.DoesNotContain(watched.Announcements, text => text.Contains("couldn't save", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ATakeBackThatCannotBeSavedSaysSoAfterTheSaveFailedAndAnnouncesItOnce()
+    {
+        var live = await LiveFixture.OpenAsync();
+        await live.AllowAsync(mcrHost);
+        live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
+        Assert.Equal("You allowed PodWin to contact Microsoft Artifact Registry.", live.Picker.Live.PermissionText);
+        var watched = new WatchedView(live.Picker);
+        var save = new HeldSave(live.Fixture.Store, fails: true);
+
+        var takingBack = live.Picker.TakeBackAsync();
+        await save.Started;
+
+        // The save has not failed yet: the view does not say that it did, and nothing is announced.
+        Assert.Equal("", live.Picker.Live.PermissionText);
+        Assert.Empty(watched.Announcements);
+        save.End();
+        await takingBack.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(ImageShortListsNotice.SaveFailed, live.Fixture.Keeper.Notice);
+        Assert.True(live.Picker.Live.CanTakeBack);
+        Assert.Equal(takeBackNotSaved, live.Picker.Live.PermissionText);
+        Assert.Equal("", live.Picker.Live.Status);
+        Assert.Equal([takeBackNotSaved], watched.Announcements);
+        Assert.Contains(takeBackNotSaved, watched.Texts);
+        Assert.All(watched.Texts.TakeWhile(text => text != takeBackNotSaved), text => Assert.Equal("", text));
+    }
+
+    [Fact]
+    public async Task ASecondTakeBackWhileTheSaveRunsSaysHowTheSaveEndedAndNotBefore()
+    {
+        var live = await LiveFixture.OpenAsync();
+        await live.AllowAsync(mcrHost);
+        live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
+        var watched = new WatchedView(live.Picker);
+        var save = new HeldSave(live.Fixture.Store, fails: true);
+
+        var first = live.Picker.TakeBackAsync();
+        await save.Started;
+        var second = live.Picker.TakeBackAsync();
+
+        Assert.False(second.IsCompleted);
+        Assert.Empty(watched.Announcements);
+        save.End();
+        await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal([takeBackNotSaved, takeBackNotSaved], watched.Announcements);
+        Assert.Equal(takeBackNotSaved, live.Picker.Live.PermissionText);
+    }
+
+    [Fact]
+    public async Task AnAllowThatCannotBeSavedIsCalledNotSavedAfterTheSaveFailedAndNotWhileItRuns()
+    {
+        const string notSaved =
+            "PodWin may contact Microsoft Artifact Registry until you close PodWin. It couldn't save your choice, so it will ask again next time.";
+        var live = await LiveFixture.OpenAsync();
+        live.Mcr.OnSearch = (_, _, _) => Task.FromResult(LiveFixture.Repositories(false, "dotnet/aspnet"));
+        live.Select(ImagePickerSource.MicrosoftArtifactRegistry);
+        live.Picker.LiveQuery = "dotnet";
+        await live.Picker.SearchAsync();
+        var watched = new WatchedView(live.Picker);
+        var save = new HeldSave(live.Fixture.Store, fails: true);
+
+        var allowing = live.Picker.AllowAndSearchAsync();
+        await save.Started;
+
+        Assert.Equal("You allowed PodWin to contact Microsoft Artifact Registry.", live.Picker.Live.PermissionText);
+        save.End();
+        await allowing.WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.Equal(notSaved, live.Picker.Live.PermissionText);
+        Assert.True(live.Picker.Live.IsAllowed);
+        Assert.All(
+            watched.Texts.TakeWhile(text => text != notSaved),
+            text => Assert.DoesNotContain("couldn't save", text, StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task ARegistryThatPolicyBlocksCannotBeSearchedShowsTheReasonAndSendsNothingEvenIfItWasAllowedBefore()
     {

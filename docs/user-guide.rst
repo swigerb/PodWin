@@ -420,7 +420,9 @@ a file. Results stay in memory for a short time and are never saved.
 the **Recent** and **Pinned** lists, so **Start a new list** and a Microsoft Store **Reset**
 forget it. If that file can't be used at all, your answer holds only until you close the
 dialog. If a save fails, for example while another copy of PodWin writes the file, PodWin
-keeps your choice in memory, and the row beside **Take back** says that it is not saved. An
+keeps your choice in memory, and the row beside **Take back** says that it is not saved. While
+a save is still running, the row says what you did, and it says that the save failed only
+after it did. An
 answer that is not saved lasts until you close PodWin, and PodWin asks again after that. A
 **Take back** that is not saved is the one to watch: the file still allows the registry, so a
 restart would search without asking. PodWin asks again until you close it, and the row keeps

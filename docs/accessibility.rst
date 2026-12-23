@@ -193,7 +193,8 @@ stay visible. An authorized owner records, for the Store build:
   **Not now** is not pressed.
 * [ ] While another program holds ``image-lists.json.lock`` in the settings folder, **Take back**
   on a registry that you allowed says that PodWin couldn't save it, keeps **Take back** beside
-  that text, and makes PodWin ask again. Narrator says it once. After the other program lets
+  that text, and makes PodWin ask again. Narrator says it once, and only after the save failed:
+  while a save is still running, nothing says that it failed. After the other program lets
   go, choosing **Take back** again says that PodWin will ask before it contacts the registry
   again.
 * [ ] At 200 percent text scale, at the 900 by 640 minimum window, and in high contrast, the

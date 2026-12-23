@@ -179,8 +179,9 @@ public sealed partial class ImagePickerViewModel
 
     /// <summary>
     /// The person takes the permission back. What the registry showed is forgotten, and the next lookup asks again, in any case.
-    /// When the file can't be saved, it still allows the registry, so PodWin would search without asking after a restart: the
-    /// row beside Take back says so and stays until a save succeeds, and choosing Take back again tries the save again.
+    /// A save that runs is waited for, this take-back's or an earlier one's, so that what PodWin says is how it ended. When the file
+    /// can't be saved, it still allows the registry, so PodWin would search without asking after a restart: the row beside Take
+    /// back says so and stays until a save succeeds, and choosing Take back again tries the save again.
     /// </summary>
     public async Task TakeBackAsync()
     {
@@ -189,6 +190,7 @@ public sealed partial class ImagePickerViewModel
         try
         {
             await lists.RevokeLookupAsync(registry.Host, lifetime.Token);
+            await lists.WhenSavedAsync();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
@@ -564,13 +566,16 @@ public sealed partial class ImagePickerViewModel
     private bool IsAllowed(LiveRegistry registry) =>
         lists.Lists.IsLookupAllowed(registry.Host) || !lists.CanSave && allowedForNow.Contains(registry.Host);
 
-    // The person took the permission back, so PodWin asks again in this run, but the file still allows the registry: the save
-    // failed, and a restart would search without asking.
+    // The person took the permission back, so PodWin asks again in this run, but the file still allows the registry and the last
+    // save failed: a restart would search without asking. A save that runs has not failed, however the lists in memory differ from
+    // the file while it does, so only the keeper's report of a failed save counts.
     private bool IsTakeBackUnsaved(LiveRegistry registry) =>
+        lists.Notice == ImageShortListsNotice.SaveFailed &&
         !lists.Lists.IsLookupAllowed(registry.Host) && lists.OnDisk.IsLookupAllowed(registry.Host);
 
-    // What the row beside Take back says. The file is what makes a choice last, so the row says when it does not hold the last
-    // one: a permission that is not saved and a take-back that is not saved. What can't be saved at all holds for this dialog.
+    // What the row beside Take back says. The file is what makes a choice last, so the row says when a save failed and the file does
+    // not hold the last choice: a permission that is not saved and a take-back that is not saved. What can't be saved at all holds
+    // for this dialog. While a save runs, the row says what the person did.
     private string PermissionTextFor(LiveRegistry registry, bool allowed, bool takeBackUnsaved)
     {
         if (takeBackUnsaved)
@@ -578,8 +583,8 @@ public sealed partial class ImagePickerViewModel
         if (!allowed)
             return "";
         var key = !lists.Lists.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedForNow"
-            : lists.OnDisk.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedStatus"
-            : "ImagePickerAllowedNotSaved";
+            : lists.Notice == ImageShortListsNotice.SaveFailed && !lists.OnDisk.IsLookupAllowed(registry.Host) ? "ImagePickerAllowedNotSaved"
+            : "ImagePickerAllowedStatus";
         return Format(key, registry.Name);
     }
 
