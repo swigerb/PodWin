@@ -447,8 +447,8 @@ public sealed partial class NativeSmokeRuntimeTests
             // The payload has no docs folder beside tools\, so the guide comes from the folder of the executable.
             var run = await RunExtractedHarnessFunctionsAsync(
                 [
-                    "Get-ShippedUserGuidePath", "Get-UserGuideShownText", "Get-UserGuideSectionStart",
-                    "Remove-UserGuideLinkGlyphs"
+                    "Get-ShippedUserGuidePath", "Get-UserGuideShownText", "Get-UserGuideSectionBody",
+                    "Get-UserGuideSectionStart", "Remove-UserGuideLinkGlyphs"
                 ],
                 $$"""
                 function Show([string] $Label, [scriptblock] $Read) {
@@ -519,6 +519,137 @@ public sealed partial class NativeSmokeRuntimeTests
         {
             Directory.Delete(root, recursive: true);
             Directory.Delete(emptyRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task TheFirstLinkOfASectionIsTheFirstOneTheGuideWindowOpensAndHasTheNameTheWindowGivesIt()
+    {
+        var guide = RepoFile("docs", "user-guide.rst");
+        var root = Path.Combine(AppContext.BaseDirectory, $"payload-link-{Guid.NewGuid():N}");
+        var fixture = Path.Combine(root, "fixture.rst");
+        Directory.CreateDirectory(Path.Combine(root, "docs"));
+        File.Copy(guide, Path.Combine(root, "docs", "user-guide.rst"));
+        const string fixtureText =
+            "Title\n=====\n\nIntro with `a link <https://podwin.app>`_ before any section.\n\n" +
+            "First\n-----\n\nSee `an unlisted page <https://example.test/page>`__, `a relative one <troubleshooting.rst>`_, then\n" +
+            "`the Microsoft\nstore <https://apps.microsoft.com/detail/9P48Q1CXZ8KH>`_ and `a later one <https://podwin.app>`_.\n\n" +
+            "Subheading section\n------------------\n\nIntro text.\n\nSub\n~~~\n\n" +
+            "Read `the setup guide <https://learn.microsoft.com/windows/wsl/wsl-container>`_.\n\n" +
+            "Plain\n-----\n\nNo link here.\n\n" +
+            "Next\n----\n\nOpen `the site <https://podwin.app>`_.\n";
+        File.WriteAllText(fixture, fixtureText);
+        string[] targets =
+        [
+            "https://learn.microsoft.com/windows/wsl/wsl-container", "https://apps.microsoft.com/detail/9P48Q1CXZ8KH",
+            "https://podwin.app", "https://podwin.app/privacy#support", "HTTPS://PODWIN.APP/x",
+            "https://learn.microsoft.com./x", "https://learn.microsoft.com:443/x", "http://learn.microsoft.com/x",
+            "https://learn.microsoft.com:8443/x", "https://user@learn.microsoft.com/x",
+            "https://learn.microsoft.com.evil.test/x", "https://evil-learn.microsoft.com/x", "https://sub.podwin.app/x",
+            "https://example.test/page", "https://127.0.0.1/x", "troubleshooting.rst", "troubleshooting.rst#closing-podwin",
+            "https://learn.microsoft.com/a b", "https://learn.microsoft.com/a\\b", "https://xn--lear-9ma.microsoft.com/x",
+            "mailto:someone@learn.microsoft.com", "//learn.microsoft.com/x", ""
+        ];
+        var sections = UserGuideDocument.Parse(File.ReadAllText(guide), "PodWin user guide", "Warning");
+        var format = LocalizationTests.English.GetString("UserGuideExternalLinkName");
+        var model = new UserGuideViewModel(LocalizationTests.English, _ => Task.FromResult("Guide\n=====\n\nBody."));
+        static string? FirstLabel(UserGuideSection section) => section.Blocks.SelectMany(block => block.Inlines)
+            .FirstOrDefault(inline => inline.Kind == UserGuideInlineKind.Hyperlink)?.Text;
+        static string Quote(string value) => $"'{value.Replace("'", "''")}'";
+        try
+        {
+            var run = await RunExtractedHarnessFunctionsAsync(
+                [
+                    "Get-ShippedUserGuidePath", "Get-UserGuideShownText", "Get-UserGuideSectionBody",
+                    "Get-UserGuideSectionStart", "Test-UserGuideLinkTarget", "Get-UserGuideFirstLinkLabel",
+                    "Get-UserGuideFirstLinkName", "Get-UserGuideSectionSamples"
+                ],
+                $$"""
+                function Show([string] $Label, [scriptblock] $Read) {
+                    try {
+                        $value = & $Read
+                        Write-Output ("ok`t$Label`t" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string] $value)))
+                    }
+                    catch { Write-Output "refused`t$Label`t$($_.Exception.Message)" }
+                }
+                $path = '{{Path.Combine(root, "PodWin.exe")}}'
+                foreach ($title in @({{string.Join(", ", sections.Select(section => Quote(section.Title)))}})) {
+                    Show "label $title" { Get-UserGuideFirstLinkLabel $title }
+                }
+                Show 'name' { Get-UserGuideFirstLinkName 'Getting started' '{{format}}' }
+                foreach ($title in 'First', 'Subheading section', 'Plain', 'No such section') {
+                    Show "fixture $title" { Get-UserGuideFirstLinkLabel $title '{{fixture}}' }
+                }
+                foreach ($target in @({{string.Join(", ", targets.Select(Quote))}})) {
+                    Write-Output "target`t$target`t$(Test-UserGuideLinkTarget $target)"
+                }
+                $samples = Get-UserGuideSectionSamples 'Getting started'
+                foreach ($kind in 'Start', 'Bullet', 'Literal') {
+                    Write-Output ("sample`t$kind`t" + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string] $samples.$kind)))
+                }
+                """);
+
+            Assert.True(run.ExitCode == 0, $"{run.Output}\n{run.Error}");
+            var lines = run.Output.ReplaceLineEndings("\n").TrimEnd().Split('\n').Select(line => line.Split('\t')).ToArray();
+            string[]? Find(string kind, string label) =>
+                lines.SingleOrDefault(parts => parts[0] == kind && parts.Length > 1 && parts[1] == label);
+            string Text(string kind, string label)
+            {
+                var parts = Find(kind, label);
+                Assert.True(parts is not null, $"{kind} {label}");
+                return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(parts![2]));
+            }
+
+            // Every section of the shipped guide: the harness finds the link that the renderer makes the first hyperlink, or
+            // none where the renderer makes none.
+            foreach (var section in sections)
+            {
+                var expected = FirstLabel(section);
+                if (expected is null)
+                    Assert.NotNull(Find("refused", $"label {section.Title}"));
+                else
+                    Assert.Equal(expected, Text("ok", $"label {section.Title}"));
+            }
+            Assert.NotNull(FirstLabel(Assert.Single(sections, section => section.Title == "Getting started")));
+            // The name is the one that the window gives the link: the app's format with the label.
+            Assert.Equal(
+                model.ExternalLinkAccessibleName(FirstLabel(Assert.Single(sections, section => section.Title == "Getting started"))!),
+                Text("ok", "name"));
+
+            // Only links that the window opens count, a label may break across lines, a subheading doesn't end the section,
+            // and the next section doesn't lend its link.
+            var parsed = UserGuideDocument.Parse(fixtureText, "Title", "Warning");
+            Assert.Equal("the Microsoft store", FirstLabel(Assert.Single(parsed, section => section.Title == "First")));
+            Assert.Equal("the Microsoft store", Text("ok", "fixture First"));
+            Assert.Equal("the setup guide", FirstLabel(Assert.Single(parsed, section => section.Title == "Subheading section")));
+            Assert.Equal("the setup guide", Text("ok", "fixture Subheading section"));
+            Assert.Null(FirstLabel(Assert.Single(parsed, section => section.Title == "Plain")));
+            Assert.Contains("has no link that the guide window opens", Find("refused", "fixture Plain")![2], StringComparison.Ordinal);
+            Assert.Contains("has no section titled", Find("refused", "fixture No such section")![2], StringComparison.Ordinal);
+
+            // The harness and the app agree on which targets open.
+            foreach (var target in targets)
+            {
+                var parts = Assert.Single(lines, parts => parts[0] == "target" && parts[1] == target);
+                Assert.True(
+                    UserGuideDocument.TryCreateSafeHttpsUri(target, out _) == (parts[2] == "True"),
+                    $"The harness and the app disagree about '{target}'.");
+            }
+
+            // The pseudo-locale journey asks for a line, a bullet and a literal of the section as the window draws them.
+            var gettingStarted = Assert.Single(sections, section => section.Title == "Getting started");
+            foreach (var kind in new[] { "Start", "Bullet", "Literal" })
+            {
+                var sample = Text("sample", kind);
+                Assert.NotEmpty(sample);
+                Assert.Contains(sample, gettingStarted.Text, StringComparison.Ordinal);
+            }
+            Assert.StartsWith(Text("sample", "Start"), gettingStarted.Text, StringComparison.Ordinal);
+            Assert.StartsWith("\u2022 ", Text("sample", "Bullet"), StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
         }
     }
 
@@ -1653,8 +1784,17 @@ public sealed partial class NativeSmokeRuntimeTests
             StringComparison.Ordinal);
         Assert.Contains("Assert-FocusedId 'UserGuideExternalLink' \"$theme user guide hyperlink reached with Tab\"",
             journey, StringComparison.Ordinal);
-        Assert.Contains("$stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser'",
-            journey, StringComparison.Ordinal);
+        // The hyperlink's name comes from the first link of the section in the shipped guide, put into the app's format,
+        // and the journey no longer names a link of its own.
+        var linkName = journey.IndexOf(
+            "$firstLinkName = Get-UserGuideFirstLinkName 'Getting started' `\n" +
+            "                (Get-ExpectedUiText (Get-ResourceValue 'UserGuideExternalLinkName'))",
+            StringComparison.Ordinal);
+        var linkWait = journey.IndexOf("$element.Current.Name -ceq $firstLinkName) {", StringComparison.Ordinal);
+        Assert.True(linkName > 0 && linkWait > linkName, "the expected name is read before the link is waited for");
+        Assert.Contains("$stillPresent.Current.Name -cne $firstLinkName", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("official WSLc setup guide", journey, StringComparison.Ordinal);
+        Assert.DoesNotContain("opens in your browser", journey, StringComparison.Ordinal);
         Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'hyperlink text' 0 0.82 'HotTrack'",
             journey, StringComparison.Ordinal);
         Assert.Contains("Assert-UserGuideHighContrastForeground $externalLink 'external-link glyph' 0.82 1 'HotTrack'",

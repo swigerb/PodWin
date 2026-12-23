@@ -302,6 +302,10 @@ function Assert-DialogGeometryJourney {
             }
             $guideSections = Wait-ForUi { By-Id 'UserGuideSections' } 'the user guide section strip'
             $gettingStartedStart = Get-UserGuideSectionStart 'Getting started'
+            # The first hyperlink that Tab reaches in the section is the first link in the shipped guide that the window
+            # opens. Its name is the app's format with that label, so the guide can change its first link.
+            $firstLinkName = Get-UserGuideFirstLinkName 'Getting started' `
+                (Get-ExpectedUiText (Get-ResourceValue 'UserGuideExternalLinkName'))
             $stripKey = Get-UserGuideStripDirection $guideSections
             Send-Chord ([uint16[]] @()) $stripKey
             $gettingStartedFocused = Wait-ForUiOptional {
@@ -348,7 +352,7 @@ function Assert-DialogGeometryJourney {
                 $element = By-Id 'UserGuideExternalLink'
                 if ($element -and $element.Current.ControlType -eq
                     [System.Windows.Automation.ControlType]::Hyperlink -and
-                    $element.Current.Name -ceq 'official WSLc setup guide, opens in your browser') {
+                    $element.Current.Name -ceq $firstLinkName) {
                     $element
                 }
             } "$theme user guide external hyperlink"
@@ -358,7 +362,7 @@ function Assert-DialogGeometryJourney {
                 "$theme user guide hyperlink retained focus without launching"
             $stillPresent = By-Id 'UserGuideExternalLink'
             if (-not $stillPresent -or
-                $stillPresent.Current.Name -cne 'official WSLc setup guide, opens in your browser') {
+                $stillPresent.Current.Name -cne $firstLinkName) {
                 throw 'Focusing the user guide hyperlink launched it or changed its accessible name.'
             }
             Write-Host ("PASS: $theme user guide hyperlink reached with Tab and retained focus " +

@@ -51,21 +51,85 @@ function Get-UserGuideShownText([string] $Line) {
 # icon as one private-use character, so it is taken out before the text is compared with what the guide says.
 function Remove-UserGuideLinkGlyphs([string] $Text) { [regex]::Replace($Text, ' ?[\uE000-\uF8FF]', '') }
 
-# The first line of a section's body, as the guide window shows it. It is read from the guide that the app ships, so the
-# check can't go stale when a sentence is reworded and another section can't pass it.
-function Get-UserGuideSectionStart([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+# The body of a section of the shipped guide: the lines after the rule under its heading, up to the next heading that
+# starts a section. A heading with a '~' rule only starts a subheading inside the section, as in the guide window.
+function Get-UserGuideSectionBody([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
     if (-not (Test-Path -LiteralPath $Guide -PathType Leaf)) { throw "The payload has no user guide at $Guide." }
     $lines = [IO.File]::ReadAllLines($Guide)
     $heading = [Array]::FindIndex($lines, [Predicate[string]] { param($line) $line -ceq $Title })
     if ($heading -lt 0 -or $heading + 1 -ge $lines.Length -or $lines[$heading + 1] -notmatch '^[-=~^]{3,}$') {
         throw "The user guide has no section titled '$Title'."
     }
-    $first = $null
-    for ($index = $heading + 2; $index -lt $lines.Length -and -not $first; $index++) {
-        if ($lines[$index].Trim().Length -gt 0) { $first = $lines[$index].Trim() }
+    $body = [System.Collections.Generic.List[string]]::new()
+    for ($index = $heading + 2; $index -lt $lines.Length; $index++) {
+        $line = $lines[$index]
+        if ($line.Length -gt 0 -and -not [char]::IsWhiteSpace($line[0]) -and
+            -not $line.StartsWith('..', [StringComparison]::Ordinal) -and
+            $index + 1 -lt $lines.Length -and $lines[$index + 1] -match '^(-{3,}|={3,})\s*$') { break }
+        $body.Add($line)
     }
+    $body.ToArray()
+}
+
+# The first line of a section's body, as the guide window shows it. It is read from the guide that the app ships, so the
+# check can't go stale when a sentence is reworded and another section can't pass it.
+function Get-UserGuideSectionStart([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $first = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() } |
+        Where-Object { $_.Length -gt 0 }) | Select-Object -First 1
     if (-not $first) { throw "The '$Title' section of the user guide has no text." }
     Get-UserGuideShownText $first
+}
+
+# The guide window opens only these HTTPS hosts. A link to any other target is drawn as plain text, and nothing in the
+# window can be tabbed to for it.
+function Test-UserGuideLinkTarget([string] $Target) {
+    $uri = $null
+    if ($Target.IndexOfAny([char[]] @(' ', "`t", "`r", "`n", '\')) -ge 0 -or
+        -not [Uri]::TryCreate($Target, [UriKind]::Absolute, [ref] $uri)) { return $false }
+    $uri.Scheme -ceq 'https' -and -not $uri.UserInfo -and $uri.IsDefaultPort -and
+        @('podwin.app', 'apps.microsoft.com', 'learn.microsoft.com') -contains $uri.Host.TrimEnd('.').ToLowerInvariant()
+}
+
+# The label of the first link in a section that the guide window opens, which is the first hyperlink that Tab reaches in
+# the section's text. A label is the guide's own text. A source line break inside it is a space, as in the window.
+function Get-UserGuideFirstLinkLabel([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $body = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() }) -join ' '
+    foreach ($link in [regex]::Matches($body, '`(?<label>[^`<]+?)\s*<(?<target>[^`>]+)>`__?')) {
+        if (-not (Test-UserGuideLinkTarget $link.Groups['target'].Value)) { continue }
+        $label = $link.Groups['label'].Value.Trim()
+        if ($label -match '[*`\\]') {
+            throw "The link label '$label' uses markup that the guide window draws differently, so it can't be expected as written."
+        }
+        return $label
+    }
+    throw "The '$Title' section of the user guide has no link that the guide window opens."
+}
+
+# What UI Automation calls that link: the app's accessible-name format with the label put in. The label is the guide's
+# English text, which no language and no pseudo-locale changes, so only the format is localized.
+function Get-UserGuideFirstLinkName([string] $Title, [string] $NameFormat, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $NameFormat -f (Get-UserGuideFirstLinkLabel $Title $Guide)
+}
+
+# Something to look for in the guide window for each kind of content in a section: its first line, its first bullet that
+# has no markup, and its first literal. The guide isn't localized, so these are the same in every language.
+function Get-UserGuideSectionSamples([string] $Title, [string] $Guide = (Get-ShippedUserGuidePath)) {
+    $body = @(Get-UserGuideSectionBody $Title $Guide | ForEach-Object { $_.Trim() })
+    $marker = [string] [char] 0x2022
+    $bullet = $null
+    foreach ($line in $body) {
+        $item = [regex]::Match($line, '^[*-] +(?<text>\S.*)$')
+        if (-not $item.Success) { continue }
+        try { $bullet = "$marker " + (Get-UserGuideShownText $item.Groups['text'].Value.Trim()) }
+        catch { continue }
+        break
+    }
+    $literal = [regex]::Match(($body -join ' '), '``(?<literal>.+?)``')
+    [pscustomobject]@{
+        Start = Get-UserGuideSectionStart $Title $Guide
+        Bullet = $bullet
+        Literal = if ($literal.Success) { $literal.Groups['literal'].Value } else { $null }
+    }
 }
 
 function Assert-ImagePullUnavailable([string] $Theme, [int] $Calls, [string] $Trace) {

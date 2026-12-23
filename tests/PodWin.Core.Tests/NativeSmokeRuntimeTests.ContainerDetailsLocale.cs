@@ -868,7 +868,15 @@ public sealed partial class NativeSmokeRuntimeTests
             script, StringComparison.Ordinal);
         var guidePseudo = FunctionBody(script, "function Assert-PseudoLocaleUserGuide {");
         Assert.Contains("Getting started", guidePseudo, StringComparison.Ordinal);
-        Assert.Contains("Monospace = '%LOCALAPPDATA%'", guidePseudo, StringComparison.Ordinal);
+        // What the pseudo guide has to show is read from the section in the shipped guide, not named in the harness.
+        Assert.Contains("$shipped = Get-UserGuideSectionSamples 'Getting started'", guidePseudo, StringComparison.Ordinal);
+        Assert.Contains(
+            "$samples = [ordered]@{ Paragraph = $shipped.Start; List = $shipped.Bullet; Monospace = $shipped.Literal }",
+            guidePseudo, StringComparison.Ordinal);
+        Assert.Contains("$samples['Paragraph']", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("Platform:", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("LOCALAPPDATA", guidePseudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("separately installed", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("pseudo-user-guide", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("pseudo-user-guide-code", guidePseudo, StringComparison.Ordinal);
         Assert.Contains("Assert-PseudoLocaleUserGuide", journey, StringComparison.Ordinal);
